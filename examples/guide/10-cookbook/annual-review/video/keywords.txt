@@ -1,0 +1,17 @@
+# Names and terms in the review's narration, passed to scripts/video/stt.py --keywords.
+Apple
+Apple's
+iPhone
+iPad
+Mac
+Services
+Wearables
+presentlib
+fiscal
+Greater China
+Asia Pacific
+Americas
+Japan
+sparkline
+depreciation
+columns

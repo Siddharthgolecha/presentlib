@@ -47,6 +47,9 @@ pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
     let mut spec = parse_chart_attributes(el);
 
     if let Some(kind) = parse_chart_ex_kind(el) {
+        if !el.attrs.contains_key("show-values") {
+            spec.data_labels.visible = matches!(kind, ChartExKind::Waterfall | ChartExKind::Funnel);
+        }
         spec.chart_ex = Some(ChartExSpec {
             kind,
             entries: Vec::new(),
@@ -75,16 +78,18 @@ pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
 }
 
 fn parse_chart_ex_kind(el: &Element) -> Option<ChartExKind> {
-    match el
-        .attrs
-        .get("kind")
-        .or_else(|| el.attrs.get("chart-type"))
-        .map(|s| s.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("waterfall") => Some(ChartExKind::Waterfall),
-        Some("funnel") => Some(ChartExKind::Funnel),
-        Some("treemap") => Some(ChartExKind::Treemap),
+    chart_kind_attribute(el).and_then(|(_, kind)| parse_chart_ex_name(kind))
+}
+
+pub(super) fn chart_kind_attribute(el: &Element) -> Option<(&'static str, &str)> {
+    super::util::first_attribute(el, &["kind", "chart-type"])
+}
+
+pub(super) fn parse_chart_ex_name(kind: &str) -> Option<ChartExKind> {
+    match kind.to_ascii_lowercase().as_str() {
+        "waterfall" => Some(ChartExKind::Waterfall),
+        "funnel" => Some(ChartExKind::Funnel),
+        "treemap" => Some(ChartExKind::Treemap),
         _ => None,
     }
 }
@@ -145,30 +150,25 @@ fn fill_chart_ex_entries_from_values(spec: &mut ChartSpec, el: &Element) {
         .collect();
 }
 
-fn parse_chart_kind(el: &Element) -> ChartKind {
-    match el
-        .attrs
-        .get("kind")
-        .or_else(|| el.attrs.get("chart-type"))
-        .map(|s| s.to_ascii_lowercase())
-        .as_deref()
-    {
-        Some("bar") => ChartKind::Bar,
-        Some("stacked_bar") | Some("stacked-bar") => ChartKind::StackedBar,
-        Some("stacked_column") | Some("stacked-column") => ChartKind::StackedColumn,
-        Some("stacked_bar_100") | Some("stacked-bar-100") => ChartKind::StackedBar100,
-        Some("stacked_column_100") | Some("stacked-column-100") => ChartKind::StackedColumn100,
-        Some("line") => ChartKind::Line,
-        Some("area") => ChartKind::Area,
-        Some("stacked_area") | Some("stacked-area") => ChartKind::StackedArea,
-        Some("pie") => ChartKind::Pie,
-        Some("doughnut") | Some("donut") => ChartKind::Doughnut,
-        Some("scatter") => ChartKind::Scatter,
-        Some("bubble") => ChartKind::Bubble,
-        Some("radar") => ChartKind::Radar,
-        Some("combo") => ChartKind::Combo,
-        _ => ChartKind::Column,
-    }
+pub(super) fn parse_chart_kind(kind: &str) -> Option<ChartKind> {
+    Some(match kind.to_ascii_lowercase().as_str() {
+        "column" => ChartKind::Column,
+        "bar" => ChartKind::Bar,
+        "stacked_bar" | "stacked-bar" => ChartKind::StackedBar,
+        "stacked_column" | "stacked-column" => ChartKind::StackedColumn,
+        "stacked_bar_100" | "stacked-bar-100" => ChartKind::StackedBar100,
+        "stacked_column_100" | "stacked-column-100" => ChartKind::StackedColumn100,
+        "line" => ChartKind::Line,
+        "area" => ChartKind::Area,
+        "stacked_area" | "stacked-area" => ChartKind::StackedArea,
+        "pie" => ChartKind::Pie,
+        "doughnut" | "donut" => ChartKind::Doughnut,
+        "scatter" => ChartKind::Scatter,
+        "bubble" => ChartKind::Bubble,
+        "radar" => ChartKind::Radar,
+        "combo" => ChartKind::Combo,
+        _ => return None,
+    })
 }
 
 /// Parse everything that is expressed as attributes on the `<chart>` element itself.
@@ -181,9 +181,11 @@ fn parse_chart_attributes(el: &Element) -> ChartSpec {
         .unwrap_or("");
     let (hole_min, hole_max) = DOUGHNUT_HOLE_PCT_RANGE;
     ChartSpec {
-        kind: parse_chart_kind(el),
+        kind: chart_kind_attribute(el)
+            .and_then(|(_, kind)| parse_chart_kind(kind))
+            .unwrap_or(ChartKind::Column),
         title: el.attrs.get("title").cloned(),
-        categories: parse_str_list(categories_raw),
+        categories: parse_categories(categories_raw),
         colors: parse_str_list(attr_str(el, "colors")),
         hole_pct: el
             .attrs
@@ -215,16 +217,59 @@ fn parse_chart_attributes(el: &Element) -> ChartSpec {
     }
 }
 
+fn parse_categories(raw: &str) -> Vec<String> {
+    if raw.trim().is_empty() {
+        return Vec::new();
+    }
+    let mut fields = Vec::new();
+    let mut rest = raw;
+    loop {
+        let (label, tail) = if let Some(quoted) = rest.trim_start().strip_prefix('"')
+            && let Some(field) = quoted_category(quoted)
+        {
+            field
+        } else {
+            let (label, tail) = rest
+                .split_once(',')
+                .map_or((rest, None), |(label, tail)| (label, Some(tail)));
+            (label.trim().to_owned(), tail)
+        };
+        fields.push(label);
+        let Some(tail) = tail else { break };
+        rest = tail;
+    }
+    fields
+}
+
+fn quoted_category(mut rest: &str) -> Option<(String, Option<&str>)> {
+    let mut label = String::new();
+    loop {
+        let (segment, after_quote) = rest.split_once('"')?;
+        label.push_str(segment);
+        if let Some(tail) = after_quote.strip_prefix('"') {
+            label.push('"');
+            rest = tail;
+        } else {
+            let tail = after_quote.trim_start();
+            return if tail.is_empty() {
+                Some((label, None))
+            } else {
+                Some((label, Some(tail.strip_prefix(',')?)))
+            };
+        }
+    }
+}
+
 fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) {
     match ce.tag.as_str() {
         "categories" => {
             let raw = collect_plain_text(&ce.children);
-            spec.categories = parse_str_list(&raw);
+            spec.categories = parse_categories(&raw);
         }
         "series" => apply_series(spec, ce),
         "axis" => spec.axes.push(parse_axis(ce)),
         "ref-line" | "reference-line" => {
-            if let Some(line) = parse_reference_line(ce) {
+            if let Some(line) = parse_reference_line(ce, spec.kind) {
                 spec.ref_lines.push(line);
             }
         }
@@ -277,8 +322,19 @@ fn parse_series_decorations(ce: &Element) -> (Vec<TrendlineSpec>, Option<ErrorBa
     (trendlines, error_bars)
 }
 
+/// A series is positional. An empty or invalid field occupies a gap instead of
+/// shifting every point that follows. A wholly empty attribute has no points.
+fn parse_series_points(raw: &str) -> Vec<f32> {
+    if raw.trim().is_empty() {
+        return Vec::new();
+    }
+    raw.split(',')
+        .map(|value| value.trim().parse().unwrap_or(f32::NAN))
+        .collect()
+}
+
 fn apply_series(spec: &mut ChartSpec, ce: &Element) {
-    let x_values = parse_f32_list(
+    let x_values = parse_series_points(
         ce.attrs
             .get("x")
             .or_else(|| ce.attrs.get("x-values"))
@@ -293,7 +349,7 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
     if let Some(l) = ce.attrs.get("labels")
         && spec.categories.is_empty()
     {
-        spec.categories = parse_str_list(l);
+        spec.categories = parse_categories(l);
     }
     let label_points: Vec<usize> = ce
         .attrs
@@ -310,9 +366,9 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
     spec.series.push(ChartSeries {
         name: ce.attrs.get("name").cloned().unwrap_or_default(),
         color: ce.attrs.get("color").cloned(),
-        values: parse_f32_list(attr_str(ce, "values")),
+        values: parse_series_points(attr_str(ce, "values")),
         x_values,
-        sizes: parse_f32_list(attr_str(ce, "sizes")),
+        sizes: parse_series_points(attr_str(ce, "sizes")),
         show_values: attr_not_false(ce, "show-values"),
         label_color: ce.attrs.get("label-color").cloned(),
         format: ce.attrs.get("format").cloned(),
@@ -322,6 +378,7 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         trendlines,
         error_bars,
         marker: ce.attrs.get("marker").and_then(|m| MarkerStyle::parse(m)),
+        smooth: attr_true(ce, "smooth").unwrap_or(false),
     });
 }
 
@@ -406,11 +463,16 @@ fn parse_axis(ce: &Element) -> ChartAxis {
     let minor_gridlines = attr_not_false(ce, "minor-gridlines");
     let gridlines =
         major_gridlines.unwrap_or_else(|| attr_not_false(ce, "gridlines").unwrap_or(true));
-    let major_unit = attr_f32(ce, "major-interval")
-        .or_else(|| attr_f32(ce, "major-unit"))
+    let axis_unit = |key| {
+        ce.attrs
+            .get(key)
+            .and_then(|value| value.trim().parse::<f64>().ok())
+    };
+    let major_unit = axis_unit("major-interval")
+        .or_else(|| axis_unit("major-unit"))
         .filter(|v| v.is_finite() && *v > 0.0);
-    let minor_unit = attr_f32(ce, "minor-interval")
-        .or_else(|| attr_f32(ce, "minor-unit"))
+    let minor_unit = axis_unit("minor-interval")
+        .or_else(|| axis_unit("minor-unit"))
         .filter(|v| v.is_finite() && *v > 0.0);
     let major_tick_mark = ce
         .attrs
@@ -430,11 +492,16 @@ fn parse_axis(ce: &Element) -> ChartAxis {
         title: ce.attrs.get("title").cloned(),
         visible: attr_not_false(ce, "visible").unwrap_or(true),
         gridlines,
-        min: attr_f32(ce, "min"),
-        max: attr_f32(ce, "max"),
+        min: ce.attrs.get("min").and_then(|v| v.trim().parse().ok()),
+        max: ce.attrs.get("max").and_then(|v| v.trim().parse().ok()),
         scale,
         log_base: attr_f32(ce, "log-base"),
         major_unit,
+        label_interval: ce
+            .attrs
+            .get("label-interval")
+            .and_then(|value| value.parse().ok())
+            .filter(|interval| *interval > 0),
         minor_unit,
         major_tick_mark,
         minor_tick_mark,
@@ -522,7 +589,7 @@ fn apply_gridline_decl(
     }
 }
 
-fn parse_reference_line(ce: &Element) -> Option<ReferenceLine> {
+fn parse_reference_line(ce: &Element, kind: ChartKind) -> Option<ReferenceLine> {
     let axis = match ce
         .attrs
         .get("axis")
@@ -531,6 +598,13 @@ fn parse_reference_line(ce: &Element) -> Option<ReferenceLine> {
         .as_deref()
     {
         Some("bottom") | Some("x") => AxisPos::Bottom,
+        None if matches!(
+            kind,
+            ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100
+        ) =>
+        {
+            AxisPos::Bottom
+        }
         _ => AxisPos::Left,
     };
     let value = attr_f32(ce, "value")?;
@@ -566,6 +640,9 @@ fn apply_data_labels(spec: &mut ChartSpec, ce: &Element) {
     if let Some(f) = ce.attrs.get("format") {
         spec.data_labels.format = Some(f.clone());
     }
+    if let Some(position) = ce.attrs.get("position") {
+        spec.line_label_position = presentlib_ir::LineLabelPosition::parse(position);
+    }
 }
 
 fn parse_plot_area(ce: &Element) -> PlotArea {
@@ -585,7 +662,7 @@ fn apply_values_shorthand(spec: &mut ChartSpec, el: &Element) {
     let Some(vals_raw) = el.attrs.get("values") else {
         return;
     };
-    let values = parse_f32_list(vals_raw);
+    let values = parse_series_points(vals_raw);
     if values.is_empty() {
         return;
     }
@@ -657,4 +734,21 @@ pub(super) fn parse_callouts(el: &Element, spec: &mut ChartSpec) -> Result<(), c
         });
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod category_tests {
+    use super::parse_categories;
+
+    #[test]
+    fn parses_quoted_labels_and_preserves_blank_categories() {
+        assert_eq!(
+            parse_categories(r#" North, "Paris, France", , "A ""quoted"" label", "#),
+            ["North", "Paris, France", "", "A \"quoted\" label", ""]
+        );
+        assert_eq!(
+            parse_categories(r#"6" pipe, 8" pipe"#),
+            ["6\" pipe", "8\" pipe"]
+        );
+    }
 }

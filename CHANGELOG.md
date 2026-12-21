@@ -7,6 +7,123 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Added
+
+- Add four cookbook recipes. A quantum algorithm walkthrough simulates every circuit in its deck script as it builds, so each amplitude, ket and probability chart is computed rather than typed. A research talk on quantum error correction below threshold recomputes the suppression factor from the experiment's open data and checks it against the papers. An engineering conference talk is built from this repository's own crate graph, tests and CI history, with a Morph code walk and a video demo. A report on child survival builds in English, French and right-to-left Arabic from one source and three locale files, and CI publishes the three decks. A shared circuit component draws quantum circuits as editable PowerPoint shapes and connectors.
+- Support category-axis label intervals and line-chart label positions. Accept `--template` and repeatable `--css` options in `verify`.
+- Label each row and column of a titled matrix with `x-axis-labels` and `y-axis-labels`.
+- Add sounds to animation steps and slide transitions, and play background music across a range of slides. Author cues in CSS or deck JavaScript, export editable audio to PowerPoint, and rehearse in Studio Presenter or Playground fullscreen.
+- Open the presentlib launch film on the PL mark, which Morph zooms through into the first scene, and close it on the mark settling into the wordmark. Time its transitions and slide advances to a 130 BPM grid. The 720p movie export includes an original score and scene-synced effects. The editable deck embeds the music track, and the trailer folder includes the credits and synthesis script. `tools/master_audio.py` models PowerPoint's 33 ms export frames, and `mux-mp4` scores the film with your own licensed music kept in an ignored `local-export/` folder, placing each cue by slide name.
+- Give the Escape Velocity film sound, all of it embedded in `deck.pptx`. Each of the 149 captions is spoken, 146 of them by a machine-generated voice (Chatterbox, Resemble AI), and holds until its line has finished, so the film now runs about 20 minutes. Stats, labels and diagrams can appear on the spoken word they illustrate: `tools/align.py` records when each word is said, and a data item pinned with `"at": [caption, "phrase"]` reveals as the narrator says it. NASA's own Apollo 11 recordings supply the launch countdown and liftoff call, "The Eagle has landed" and "one small step". Each act has one background track, which plays across its slides and mixes the original score, the narration and the repeated effects; the music is ducked under the voice in the file itself. The 79 effects that mark single events play on the animations of their elements. PowerPoint's movie export fails on a presentation with more than 100 sounds, counting each background track as one; the film has 91. The scripts in `tools/` make every sound, and `tools/timeline.py` models when each one plays in PowerPoint's movie export and checks the sound count.
+
+### Changed
+
+- Use group-relative coordinates for connectors inside an absolute group. To migrate a deck authored with slide-absolute endpoints, subtract the group's origin from each endpoint.
+- Lay out RTL rows and horizontal chart category axes in reading order. Remove manual `row-reverse` and category-array reversal workarounds when adopting the new behavior.
+
+- Rebuild every guide example on real, openly licensed data, with figures derived and checked in the deck script and a `SOURCES.md` for each dataset. In the cookbook, the quarterly report becomes a TfL ridership report, the branded deck a board pack built against two brand templates, the Morph tabs a kiosk explorer of climate records, and the decision brief uses this repository's own CI history. The pitch deck is folded into the conference talk, and the cookbook opens with the annual review and the film.
+- Correct the user guide where it contradicted the compiler: the CSS it called ignored, component slots and attribute forwarding, loop limits and the script budget, and template placeholders. Every chapter now quotes its example files as they are.
+- Build and lint every example deck in CI with `scripts/check-examples.sh`, including the decks that fail on purpose, and run the cookbook recipes' own CI scripts. Docs preview manifests accept `template=PATH` to render a deck against a template, `diagram-config=PATH` for decks with custom diagram providers, `css=PATH` for an extra stylesheet, and `roundtrip` to preview a deck as decompile gives it back.
+- Rewrite the top-level examples on real data and text. `hello.html` introduces presentlib with its colours named once in `:root` as theme tokens, `data_driven.html` builds from Ember's solar generation figures, the chart gallery shows every chart kind and the SmartArt gallery every layout. `scripts/gen-animation-catalog.py` generates the animation catalog from the compiler's preset table, in native sections by class, and CI checks that it is current. The version-named feature decks move to test fixtures, and the diagram providers example reuses chapter 8's custom provider.
+- Redesign the Playground and the landing page in presentlib's own slide style: sentence headlines, hairline rules, slide footers, the presentlib palette, and Lucide icons in place of text symbols. The Export button now meets WCAG AA contrast. In the Playground, the Examples dialog has a filter and keyboard navigation, Fit zoom shows its real percentage, and a stale preview links to its problems. A new Welcome deck has a native chart and table. The landing page shows the quantum tutorial's real source next to the slide it compiles to.
+
+### Fixed
+
+- Hide the funnel axis rule in PowerPoint while keeping its stage labels. Show vertically stacked series in top-to-bottom order in preview side legends. Add white separators between treemap tiles and keep the label separator with its value when wrapping.
+- Preserve the coordinates of slides whose distinct rows would be merged and shifted by an inferred uniform gap. Keep explicit heights on text shapes with visible fills or borders.
+- Write funnel label typography into PowerPoint and omit preview values that cannot fit their bar. Stagger crowded waterfall category labels and advise an explicit `label-interval` for crowded line charts.
+- Wrap treemap labels inside their tiles and align them at the lower left, with left-aligned group banners. Improve how nested tiles are arranged.
+- Place scatter labels above their points by default in PowerPoint and honor the chart's label position. Reduce the RTL line preview inset when the left axis is hidden, and give labels above points more clearance.
+- Wrap preview text within diamond shapes' native text rectangle and use the same compact triangle bullet face in previews and PowerPoint.
+- Size each wrapped line and align its baseline using its inline runs, so large inline text has room above the next paragraph.
+- Measure and preview font weights of 600 and above with the bold face used in PowerPoint. This can change heading line breaks.
+- Fit slightly overwide horizontal category labels before truncating them. Bring treemap tile placement closer to PowerPoint and use smaller leaf labels in both formats.
+- Apply authored plot-area fractions to the full chart frame. Match clustered horizontal bar and legend order to PowerPoint, fit category labels, and keep negative column labels clear of categories.
+- Draw dashed reference lines as single segments and wrap their captions. Match area previews to PowerPoint’s solid fill and inside labels.
+- Export filled radar charts with unlabelled rings and no tick marks. Cross scatter axes at the plot edges and use the preview’s regular axis-title typography.
+- Preserve top-level treemap tiles, tile colours, and the value separator in PowerPoint. Respect hidden waterfall axes and use circular bubble legend keys in previews.
+- Use preview typography for PowerPoint chart axes and legends. Match waterfall scales and place decrease labels below their bars.
+- Match PowerPoint trendline legend names and ordering, anchor native R² labels at the top right of the plot, and draw lines and markers in preview legend keys.
+- Show requested value labels on narrow stacked-bar segments.
+- Keep chart data labels inside the preview frame and wrap long labels. Use 10 pt for data labels in previews and PowerPoint.
+- Centre category-chart reference labels above their right endpoint in previews. Place default line-chart value labels to the right of their points, matching PowerPoint.
+- Keep negative bars and columns filled in PowerPoint and place category labels at the outside edge when the value axis extends below zero.
+- Hide reference lines from the PowerPoint legend, keep their labels on the plot, and match the preview to the first and last category centres.
+- Use a common category-label font size on line and area axes, with room for the label at the plot edge.
+- Keep PowerPoint line, combo-line and scatter segments straight by default. Preserve smoothing and marker settings in decompile and compare smoothing during native verification.
+- Fit line and area category labels with the column chart's text sizing. When labels need to be skipped, use a regular interval.
+- Use the default theme's fonts for decompile when a PowerPoint package has no theme fonts.
+- Keep unrelated animations on the main slide timeline when a shape-click sequence is present. Harbor's berth note fades in on slide entry while Dispatch still starts the shuttle path.
+- Export autoplay video with native slide-entry playback so PowerPoint opens the deck cleanly and plays the clip in movie exports. Preserve autoplay, loop and mute during decompile.
+- Fix PowerPoint for Mac movie export for slides with shape-click triggers. Write the native trigger timing records and omit the empty main sequence on trigger-only slides.
+- Preserve chart data labels, per-series label colours, number formats, bar gaps, and precise axis intervals during decompile. Keep computed bounds and intervals implicit in the rebuilt HTML. Compare these settings in native verification.
+- Fit horizontal category labels against their neighbours, tighten the advance after inline math, keep org-chart assistants from shrinking the reports' text, and skip layout diagnostics for hidden nodes.
+- Correct zero-axis tick labels and Office-style tie rounding. Respect combo line markers, hidden waterfall axes, and authored or automatically contrasting pie label colours.
+
+- Check unresolved slide links in strict builds and exclude dynamic slide-number fields from round-trip text retention.
+- Preserve object identity and methods on JavaScript loop items. Improve number spacing next to thin spaces in math previews.
+- Preserve authored spaces after inline code and around inline math when rasterising SVG previews.
+- Keep SmartArt org-chart assistants clear of the reports' connector and use a common autofit size per level. Keep nonbreaking spaces, trim nested-item indentation, and preserve dark outline colours.
+- Show titled-matrix axis titles alongside row and column labels. Round-trip the Step Up Process layout, SmartArt quick styles, colour schemes and palettes. Include SmartArt in native verification.
+
+- Respect `gap-width` in SVG and PNG previews of bar, column, and combo charts. Place horizontal bar reference-line labels above the plot.
+
+- Preserve precise chart axis bounds and their logarithmic tick labels. Place outside-end horizontal bar labels beyond their error caps. Accept CSV-style quoted category labels and fit long labels within their preview space.
+- Draw inline radicals and compact ket notation in previews while preserving the font of surrounding text. Fix the PNG crash on mixed-font RTL text with parentheses, and wrap RTL lines that mix words and numbers.
+- Report unknown HTML attributes as non-fatal advisories and suggest valid chart settings for common mistakes. Recognise documented hyphenated names and table span attributes without false advisories.
+- Match deck-level language and direction in CSS selectors, honor logical text alignment, and carry RTL and language settings into native tables and charts. Honor chart font families and right-side value axes.
+- Format default numeric dates for supported locales in deck scripts. Keep explicitly sized spacers fixed unless flex sizing is authored.
+
+- Keep blank chart categories in place, colour individual bars and columns in single-series charts, and explain which axis controls the value bounds on a horizontal bar chart. Scatter charts draw a line when markers are disabled and support point labels and reference lines.
+- Preserve Mermaid group geometry when decompiling, resolve explicit connector positions relative to their group, and keep fractional coordinates on slides with subpoint geometry. Draw line presets as lines in SVG and PNG previews.
+- Honour display-math alignment, improve math glyph spacing, and recognise more LaTeX delimiters, spacing and phantom expressions. Keep surrounding text in its original font and weight when a single glyph needs a fallback.
+- Use cell-level CSS font sizes to estimate table rows and keep table placeholders on the table itself. Reject placeholder bindings on grids with a diagnostic that points to bindable child elements. Diagnose unresolved slide hyperlinks.
+- Name the editable parts of identified code blocks for Morph and accept Morph IDs on display math and connectors. Document how JavaScript loop items handle methods.
+- Preserve blank chart series cells and their category positions in SVG and PNG previews, editable PowerPoint workbooks, and decompiled HTML. Draw horizontal-bar reference lines at the authored value, including stacked and percent-stacked bars, as editable chart drawings that stay out of the data series and legend.
+- Emit scatter and bubble trendlines in PowerPoint and fit them against the numeric x-values in previews.
+- Respect custom characters, indentation and spacing in nested lists. Recover nested list numbering and markers, native connector arrow sizes, picture-filled shapes, and box background images when decompiling PowerPoint.
+- Place fieldset legends above their first child, keep wrapped text at the largest fitting autofit size, and use authored tab stops when measuring text and reporting overflow.
+- Keep Mermaid sequence messages above their arrows and scale sequence diagrams to their box. Respect transparent and named flowchart colors, report unsupported block syntax and incomplete edges, and keep graph edges clear of subgraph titles. Place connector labels on their routed paths, including one-turn elbows.
+- Keep RTL whitespace with its neighbouring font in mixed-font previews. Correct display-math spacing around scripts and thin spaces, and fit the two titled-matrix row labels at a shared font size.
+- Match audio cue targets by visible content and position. Count inherited artwork on both sides of round-trip verification, and preserve positions inside connected groups and on slides whose objects would shift substantially under inferred alignment.
+- Exit quietly when the output pipe for `presentlib inspect` closes and validate PowerPoint Zoom targets during lint.
+- Respect ChartEx value labels and formats in PowerPoint and previews, and honor waterfall value-axis bounds. Match the waterfall series name to the workbook header. Put treemap groups before leaves in Edit Data and use squarified tiles in previews. Leave space above the first funnel bar and keep value labels inside their bars.
+- Respect stacked-bar series label colors, show trendline R² in previews, and style row headers independently of a table's column-header fill.
+- Give checkboxes and their labels room in fieldsets. Keep room for the contents of growing flex rows when a spacer follows.
+- Preserve the marker and numbering of each nested list. Draw Roman and alphabetic numbering in previews, preserve tabs with custom stops, and include abbreviation tooltips in SVG and PowerPoint.
+- Match preview wrapping to measured text, count authored line breaks at the actual line pitch, resolve RTL punctuation in previews, and parse scripts and spacing inside `\mathrm`.
+- Route elbows through the authored anchor sides and draw a backing box under connector labels. Preserve line ends and open polyline routes when decompiling connectors.
+- Render Mermaid cylinders and stadiums with distinct geometry, resolve named and theme colors in classes, and keep unrelated nodes out of subgraph frames.
+- Keep authored absolute coordinates during decompile, including on Zoom slides, and report significant round-trip drift. Compare animation targets by their content and position rather than their position in the XML shape tree.
+- Count leaf padding once and keep text on one line when layout reuses its intrinsic width. Keep growing spacers from inflating the implicit rows of padded grid cards.
+- Warn when in-flow content extends below its parent, including text in a fixed-height absolute box and grid items that enter slide padding.
+- Wrap table text within its weighted columns in SVG and PNG previews. Respect scatter marker settings and omit overlapping line-chart category labels.
+- Return a failing exit status for lint errors in both modes. Treat font substitution as informational in the legacy WASM lint APIs and the Session API.
+- Compare visible rounded-corner radii and ignore inactive arrowheads in native verification, so equivalent DrawingML does not register as lost.
+- Round-trip the ten DrawingML theme colour tokens and use `orange` for accent6. Resolve chart preview font aliases through the same font catalog as slide text.
+- Bind transparent placeholder boxes in PowerPoint and size bound tables to their content by default. Accept slide reuse from `.potx` files, share matching template master parts and give reused slides the same preview scale as authored slides.
+- Preserve bottom borders at their coordinates during decompile. Carry native slide layouts and masters in a reusable template asset, restore slide placeholder bindings, and keep slide-number fields on the layout. Report bindings and artwork that could not be retained. Draw supported template artwork in native CLI previews.
+- Draw titles above the plot in standard and ChartEx chart previews, reserving space for the title. Keep data-table labels at their natural width when they fit and shrink only overflowing labels.
+- Use the deck's accents and body font in ChartEx previews. Show waterfall values, a value axis and full-gap running-total connectors, funnel stage values, and treemap group headers and labelled leaf tiles in distinct shades.
+- Report non-fatal advisories for unknown deck themes and sizes, chart and shape kinds, SmartArt layouts, quick styles and colour schemes, text styles, and icon names. Also report slide-level deck settings, misplaced style and script blocks, CSS-only properties used as attributes, `layout` on boxes, common attribute typos, unsupported `repeat(auto-fill, …)` and `repeat(auto-fit, …)` grid tracks, and undefined components.
+- Match `col`, `img` and `hr` in CSS alongside `column`, `image` and `divider`.
+- Report missing video files with the same read-error wording as missing images.
+- Fix the Escape Velocity audio tools. Count narration and effects already mixed into act tracks once, compare mono and stereo WAVs, rebuild audition decks without narration, create missing take directories, and accept partial act offsets with a reported 0 ms default.
+- Keep the Playground's experimental notice dismissed on later visits, and show which problems filter is selected.
+- Verify animation cues, transition sounds, and background tracks through PowerPoint export, decompile, and rebuild. Report changed or missing audio, point stylesheet audio errors to the winning declaration, and check for AAC audio inside M4A files.
+- Preserve editable text columns, writing modes, paragraph indents, tab stops, list numbering, preset shape adjustments, and legacy paragraph builds when decompiling and rebuilding a PowerPoint deck.
+- Draw chart error bars in previews for horizontal, area, stacked, and combo charts, using the same geometry and value axis as the corresponding series.
+- Keep native error bars horizontal on horizontal bar charts. Preserve the implicit value-axis direction when exporting and decompiling bar and column charts.
+- Keep inline SVG and built-in icons in proportion in PowerPoint. A drawing in a box of another shape is now centred in it, as in the browser, instead of stretched to fill it.
+- Match the SmartArt Venn height to PowerPoint.
+- Align pyramid labels with PowerPoint.
+- Keep text boxes sized to their own text on one line in PowerPoint without shifting centered or right-aligned text.
+- Keep editable SmartArt shapes visible when users add nodes in PowerPoint.
+- Remove divider rules from the decision brief and show its alternate option as a tinted panel.
+- Number slides from 1 in every diagnostic. Advisories for unrecognised HTML tags and unsupported native controls named the first slide as slide 0. The Playground, and the layout warnings in a `verify` round-trip report, named the slide after the real one.
+
 ## [0.8.0] - 2026-12-17
 
 ### Added
@@ -272,7 +389,8 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...v0.6.0

@@ -176,11 +176,11 @@ fn emit_route_shape(em: &mut SlideEmitter<'_>, draw: &ConnectorDraw<'_>, route: 
     let sp = El::new("p:sp")
         .child(
             El::new("p:nvSpPr")
-                .child(
-                    El::new("p:cNvPr")
-                        .attr("id", draw.id)
-                        .attr("name", node_name(draw.ln, "connector")),
-                )
+                .child(object_properties(
+                    draw.id,
+                    node_name(draw.ln, "connector"),
+                    &draw.ln.node,
+                ))
                 .child(El::new("p:cNvSpPr"))
                 .child(El::new("p:nvPr")),
         )
@@ -203,7 +203,11 @@ pub fn emit_connector_shape(
         spec,
         color: connector_color(em, ln),
     };
-    let geometry = if ln.connector_route.is_none() || spec.start.is_some() || spec.end.is_some() {
+    let geometry = if ln.connector_route.is_none()
+        || spec.start.is_some()
+        || spec.end.is_some()
+        || ln.node.attrs.contains_key("elbow-bend")
+    {
         native_geometry(ln.connector_route.as_ref(), spec.routing)
     } else {
         None
@@ -223,7 +227,7 @@ pub fn emit_connector_shape(
         let midpoint = ln
             .connector_route
             .as_ref()
-            .and_then(|r| r.label_at)
+            .and_then(ConnectorRoute::label_position)
             .unwrap_or(((pts.0 + pts.2) * 0.5, (pts.1 + pts.3) * 0.5));
         emit_connector_label(em, &draw, lbl, midpoint);
     }
@@ -233,24 +237,43 @@ fn emit_native_connector_shape(
     em: &mut SlideEmitter<'_>,
     draw: &ConnectorDraw<'_>,
     (x1, y1, x2, y2): (f32, f32, f32, f32),
-    geometry: Option<(&'static str, Option<i32>)>,
+    geometry: Option<NativeGeometry>,
 ) {
-    let x = pt_to_emu(x1.min(x2));
-    let y = pt_to_emu(y1.min(y2));
-    let cx = pt_to_emu((x2 - x1).abs());
-    let cy = pt_to_emu((y2 - y1).abs());
-    let (prst, adj) = geometry.unwrap_or_else(|| (connector_prst(draw.spec.routing), None));
+    let geometry =
+        geometry.unwrap_or_else(|| NativeGeometry::new(connector_prst(draw.spec.routing), None));
+    let NativeGeometry {
+        preset,
+        adjustment,
+        vertical,
+    } = geometry;
+    let (w, h) = ((x2 - x1).abs(), (y2 - y1).abs());
+    let (w, h, flip_h, flip_v) = if vertical {
+        (h, w, y2 < y1, x2 > x1)
+    } else {
+        (w, h, x2 < x1, y2 < y1)
+    };
+    let x = (x1 + x2 - w) / 2.0;
+    let y = (y1 + y2 - h) / 2.0;
     let xfrm = El::new("a:xfrm")
-        .attr_opt("flipH", (x2 < x1).then_some(1))
-        .attr_opt("flipV", (y2 < y1).then_some(1))
-        .child(El::new("a:off").attr("x", x).attr("y", y))
-        .child(El::new("a:ext").attr("cx", cx).attr("cy", cy));
+        .attr_opt("rot", vertical.then_some(5_400_000))
+        .attr_opt("flipH", flip_h.then_some(1))
+        .attr_opt("flipV", flip_v.then_some(1))
+        .child(
+            El::new("a:off")
+                .attr("x", pt_to_emu(x))
+                .attr("y", pt_to_emu(y)),
+        )
+        .child(
+            El::new("a:ext")
+                .attr("cx", pt_to_emu(w))
+                .attr("cy", pt_to_emu(h)),
+        );
     let sp_pr = El::new("p:spPr")
         .child(xfrm)
         .child(
             El::new("a:prstGeom")
-                .attr("prst", prst)
-                .child(El::new("a:avLst").child_opt(adj.map(|value| {
+                .attr("prst", preset)
+                .child(El::new("a:avLst").child_opt(adjustment.map(|value| {
                     El::new("a:gd")
                         .attr("name", "adj1")
                         .attr("fmla", format!("val {value}"))
@@ -291,12 +314,36 @@ pub(crate) fn connector_can_attach(
     native_geometry(route, routing).is_some()
 }
 
+struct NativeGeometry {
+    preset: &'static str,
+    adjustment: Option<i32>,
+    vertical: bool,
+}
+
+impl NativeGeometry {
+    fn new(preset: &'static str, adjustment: Option<i32>) -> Self {
+        Self {
+            preset,
+            adjustment,
+            vertical: false,
+        }
+    }
+
+    fn vertical(preset: &'static str, adjustment: Option<i32>) -> Self {
+        Self {
+            preset,
+            adjustment,
+            vertical: true,
+        }
+    }
+}
+
 fn native_geometry(
     route: Option<&ConnectorRoute>,
     routing: ConnectorRouting,
-) -> Option<(&'static str, Option<i32>)> {
+) -> Option<NativeGeometry> {
     let Some(route) = route.filter(|route| route.points.len() >= 2) else {
-        return Some((connector_prst(routing), None));
+        return Some(NativeGeometry::new(connector_prst(routing), None));
     };
     let near = |a: f32, b: f32| (a - b).abs() <= 0.01;
     let adjustment = |x1: f32, x2: f32, bend: f32| {
@@ -307,15 +354,17 @@ fn native_geometry(
     };
     match (routing, route.points.as_slice()) {
         // 2-point straight connector.
-        (ConnectorRouting::Straight, [_, _]) => Some(("straightConnector1", None)),
+        (ConnectorRouting::Straight, [_, _]) => {
+            Some(NativeGeometry::new("straightConnector1", None))
+        }
         // 3-point elbow connector with 1 right-angle bend:
         // (x1,y1) -> (x2,y1) -> (x2,y2): horizontal then vertical -> bentConnector2.
         // (x1,y1) -> (x1,y2) -> (x2,y2): vertical then horizontal -> bentConnector3 with adj1 = 0.
         (ConnectorRouting::Elbow, [(x1, y1), (bx, by), (x2, y2)]) => {
             if near(*bx, *x2) && near(*by, *y1) {
-                Some(("bentConnector2", None))
+                Some(NativeGeometry::new("bentConnector2", None))
             } else if near(*bx, *x1) && near(*by, *y2) {
-                Some(("bentConnector3", Some(0)))
+                Some(NativeGeometry::vertical("bentConnector2", None))
             } else {
                 None
             }
@@ -325,7 +374,13 @@ fn native_geometry(
         (ConnectorRouting::Elbow, [(x1, y1), (bx1, by1), (bx2, by2), (x2, y2)])
             if near(*y1, *by1) && near(*bx1, *bx2) && near(*by2, *y2) =>
         {
-            adjustment(*x1, *x2, *bx1).map(|adj| ("bentConnector3", Some(adj)))
+            adjustment(*x1, *x2, *bx1).map(|adj| NativeGeometry::new("bentConnector3", Some(adj)))
+        }
+        (ConnectorRouting::Elbow, [(x1, y1), (bx1, by1), (bx2, by2), (x2, y2)])
+            if near(*x1, *bx1) && near(*by1, *by2) && near(*bx2, *x2) =>
+        {
+            adjustment(*y1, *y2, *by1)
+                .map(|adj| NativeGeometry::vertical("bentConnector3", Some(adj)))
         }
         _ => None,
     }

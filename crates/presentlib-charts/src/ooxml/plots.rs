@@ -1,18 +1,19 @@
 //! Plot elements for the single-kind chart types (bar, line, area, radar, pie, scatter, bubble)
 //! and the reference-line overlay.
 
-use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, Color, Theme};
+use presentlib_ir::{AxisPos, ChartKind, ChartSeries, ChartSpec, Color, SeriesKind, Theme};
 use presentlib_xml::El;
 
 use crate::axis::{is_horizontal_bar, xy_point_x};
 
 use super::axes::{axes_els, xy_axes_els};
 use super::elements::{
-    CAT_AXIS_ID, MAX_GAP_WIDTH, VAL_AXIS_ID, no_fill_line, point, series_header, solid_fill, srgb,
+    CAT_AXIS_ID, VAL_AXIS_ID, no_fill_line, point, rich_text_tx, series_header, solid_fill, srgb,
     val_el,
 };
 use super::series::{
-    ShowFlags, build_category_series, cat_ref_el, dlbls_el, num_ref_el, series_tx_ref,
+    ShowFlags, build_category_series, build_data_labels, cat_ref_el, dlbls_el, num_ref_el,
+    series_tx_ref, trendlines_els,
 };
 use crate::{DEFAULT_BUBBLE_SIZE, category_label, resolve_palette, series_color, series_name};
 
@@ -74,10 +75,17 @@ pub(super) fn bar_grouping(kind: ChartKind) -> &'static str {
     }
 }
 
-pub(super) fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+pub(super) fn build_bar_plot(
+    spec: &ChartSpec,
+    theme: &Theme,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     let horizontal = is_horizontal_bar(spec.kind);
     let grouping = bar_grouping(spec.kind);
-    let mut trailing = vec![val_el("c:gapWidth", spec.gap_width.min(MAX_GAP_WIDTH))];
+    let mut trailing = vec![val_el(
+        "c:gapWidth",
+        spec.gap_width.min(crate::MAX_GAP_WIDTH),
+    )];
     if grouping != "clustered" {
         trailing.push(val_el("c:overlap", 100));
     }
@@ -88,23 +96,31 @@ pub(super) fn build_bar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
             val_el("c:grouping", grouping),
             val_el("c:varyColors", 0),
         ],
-        build_category_series(spec, theme, false),
+        build_category_series(spec, theme, SeriesKind::Column, layouts),
         trailing,
     );
     plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, theme))
 }
 
-pub(super) fn build_line_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+pub(super) fn build_line_plot(
+    spec: &ChartSpec,
+    theme: &Theme,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     let chart = plot_chart(
         "c:lineChart",
         vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
-        build_category_series(spec, theme, true),
+        build_category_series(spec, theme, SeriesKind::Line, layouts),
         Vec::new(),
     );
     plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, theme))
 }
 
-pub(super) fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+pub(super) fn build_area_plot(
+    spec: &ChartSpec,
+    theme: &Theme,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     let grouping = if spec.kind == ChartKind::StackedArea {
         "stacked"
     } else {
@@ -113,7 +129,7 @@ pub(super) fn build_area_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     let chart = plot_chart(
         "c:areaChart",
         vec![val_el("c:grouping", grouping), val_el("c:varyColors", 0)],
-        build_category_series(spec, theme, false),
+        build_category_series(spec, theme, SeriesKind::Area, layouts),
         Vec::new(),
     );
     plot_with_overlay_and_axes(chart, spec, theme, axes_els(spec, theme))
@@ -141,7 +157,7 @@ pub(super) fn plot_with_overlay_and_axes(
     out
 }
 
-pub(super) fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_cats: usize) -> El {
+fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_cats: usize) -> El {
     let rl = &spec.ref_lines[r_idx];
     let idx = spec.series.len() + r_idx;
     let color = rl
@@ -150,19 +166,38 @@ pub(super) fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_c
         .and_then(|c| theme.resolve_color(c))
         .unwrap_or(Color::DEFAULT_MUTED);
     let cat_pts = (0..n_cats).map(|i| point(i, category_label(&spec.categories, i)));
-    let val_pts = (0..n_cats)
-        .filter(|_| rl.value.is_finite())
+    let val_pts = [0, n_cats - 1]
+        .into_iter()
+        .take(n_cats.min(2))
         .map(|i| point(i, rl.value.to_string()));
     let line = El::new("a:ln")
         .attr("w", REF_LINE_EMU)
         .child(solid_fill(color))
         .child_opt(rl.dashed.then(|| val_el("a:prstDash", "dash")));
+    let label = rl.label.as_deref().map(|label| {
+        let endpoint = if spec.rtl { 0 } else { n_cats - 1 };
+        let paragraph = El::new("a:p").child(
+            El::new("a:r")
+                .child(El::new("a:rPr").attr("sz", 850).child(solid_fill(color)))
+                .child(El::new("a:t").text(label)),
+        );
+        El::new("c:dLbls")
+            .child(
+                El::new("c:dLbl")
+                    .child(val_el("c:idx", endpoint))
+                    .child(rich_text_tx(paragraph))
+                    .child(val_el("c:dLblPos", "t"))
+                    .children(ShowFlags::NONE.elements()),
+            )
+            .children(ShowFlags::NONE.elements())
+    });
     series_header(idx)
         .child(
             El::new("c:tx").child(El::new("c:v").text(rl.label.as_deref().unwrap_or("Reference"))),
         )
         .child(El::new("c:spPr").child(line))
         .child(El::new("c:marker").child(val_el("c:symbol", "none")))
+        .child_opt(label)
         .child(
             El::new("c:cat").child(
                 El::new("c:strLit")
@@ -178,22 +213,49 @@ pub(super) fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_c
                     .children(val_pts),
             ),
         )
+        .child(val_el("c:smooth", 0))
+        .child(
+            El::new("c:extLst").child(
+                El::new("c:ext")
+                    .attr("uri", presentlib_ir::chart::REFERENCE_LINE_EXT_URI)
+                    .child(
+                        El::new("pl:referenceLine")
+                            .attr("xmlns:pl", "https://presentlib.com/ooxml"),
+                    ),
+            ),
+        )
+}
+
+pub(super) fn reference_series_indices(spec: &ChartSpec) -> impl Iterator<Item = usize> {
+    let has_overlay = crate::axis::category_reference_kind(spec.kind)
+        && !crate::axis::category_reference_drawing(spec);
+    spec.ref_lines
+        .iter()
+        .enumerate()
+        .filter_map(move |(index, reference)| {
+            (has_overlay && reference.axis == AxisPos::Left && reference.value.is_finite())
+                .then_some(index)
+        })
 }
 
 pub(super) fn build_ref_lines_overlay(spec: &ChartSpec, theme: &Theme) -> Option<El> {
-    if spec.ref_lines.is_empty() {
+    let n_cats = spec
+        .categories
+        .len()
+        .max(
+            spec.series
+                .iter()
+                .map(|s| s.values.len())
+                .max()
+                .unwrap_or(1),
+        )
+        .max(1);
+    let series: Vec<_> = reference_series_indices(spec)
+        .map(|idx| ref_line_series(spec, theme, idx, n_cats))
+        .collect();
+    if series.is_empty() {
         return None;
     }
-    let n_cats = spec.categories.len().max(
-        spec.series
-            .iter()
-            .map(|s| s.values.len())
-            .max()
-            .unwrap_or(1),
-    );
-    let series = (0..spec.ref_lines.len())
-        .map(|r_idx| ref_line_series(spec, theme, r_idx, n_cats))
-        .collect();
     Some(plot_chart(
         "c:lineChart",
         vec![val_el("c:grouping", "standard"), val_el("c:varyColors", 0)],
@@ -202,11 +264,15 @@ pub(super) fn build_ref_lines_overlay(spec: &ChartSpec, theme: &Theme) -> Option
     ))
 }
 
-pub(super) fn build_radar_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+pub(super) fn build_radar_plot(
+    spec: &ChartSpec,
+    theme: &Theme,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     let chart = plot_chart(
         "c:radarChart",
-        vec![val_el("c:radarStyle", "marker"), val_el("c:varyColors", 0)],
-        build_category_series(spec, theme, true),
+        vec![val_el("c:radarStyle", "filled"), val_el("c:varyColors", 0)],
+        build_category_series(spec, theme, SeriesKind::Line, layouts),
         Vec::new(),
     );
     let mut out = vec![chart];
@@ -233,21 +299,49 @@ pub(super) fn radial_data_labels(
     theme: &Theme,
     series: Option<&ChartSeries>,
 ) -> El {
-    let label_color = series
+    let color = series
         .and_then(|sr| sr.label_color.as_deref())
         .or(spec.data_labels.color.as_deref())
-        .and_then(|c| theme.resolve_color(c))
-        .or(Some(Color::WHITE));
-    dlbls_el(
-        ShowFlags {
-            value: series
-                .and_then(|sr| sr.show_values)
-                .unwrap_or(spec.data_labels.visible),
-            percent: spec.data_labels.show_percent,
+        .and_then(|c| theme.resolve_color(c));
+    let show = ShowFlags {
+        value: series
+            .and_then(|sr| sr.show_values)
+            .unwrap_or(spec.data_labels.visible),
+        percent: spec.data_labels.show_percent,
+    };
+    let format = series
+        .and_then(|sr| sr.format.as_deref())
+        .or(spec.data_labels.format.as_deref());
+    let selected = series.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]);
+    if color.is_some() || (!show.value && !show.percent && selected.is_empty()) {
+        return dlbls_el(show, color, format, selected, None, None);
+    }
+    let points = series
+        .into_iter()
+        .flat_map(|series| series.values.iter().copied().enumerate())
+        .filter(|(_, value)| value.is_finite() && *value > 0.0)
+        .filter(|(index, _)| selected.is_empty() || selected.contains(index))
+        .map(|(index, _)| {
+            let fill = resolve_palette(theme, spec.colors.get(index).map(String::as_str), index);
+            let flags = ShowFlags {
+                value: show.value || !selected.is_empty(),
+                ..show
+            };
+            (index, flags, Some(crate::contrasting_text(fill)), None)
+        });
+    build_data_labels(
+        if selected.is_empty() {
+            show
+        } else {
+            ShowFlags {
+                value: false,
+                percent: false,
+            }
         },
-        label_color,
-        spec.data_labels.format.as_deref(),
-        series.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]),
+        None,
+        format,
+        None,
+        points,
     )
 }
 
@@ -290,7 +384,11 @@ fn xy_series_x(series: &ChartSeries) -> Vec<f32> {
         .collect()
 }
 
-pub(super) fn build_scatter_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+pub(super) fn build_scatter_plot(
+    spec: &ChartSpec,
+    theme: &Theme,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     let series = spec
         .series
         .iter()
@@ -298,20 +396,53 @@ pub(super) fn build_scatter_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         .map(|(s_idx, s)| {
             let color = series_color(spec, theme, s, s_idx);
             let base_col = s_idx * 2;
-            let marker = El::new("c:marker")
-                .child(val_el("c:symbol", "circle"))
-                .child(val_el("c:size", SCATTER_MARKER_SIZE))
-                .child(
+            let symbol = s
+                .marker
+                .unwrap_or(presentlib_ir::MarkerStyle::Circle)
+                .ooxml_val();
+            let mut marker = El::new("c:marker").child(val_el("c:symbol", symbol));
+            if symbol != "none" {
+                marker = marker.child(val_el("c:size", SCATTER_MARKER_SIZE)).child(
                     El::new("c:spPr")
                         .child(solid_fill(color))
                         .child(no_fill_line()),
                 );
+            }
             series_header(s_idx)
                 .child(series_tx_ref(base_col + 1, &series_name(s, s_idx)))
-                .child(El::new("c:spPr").child(no_fill_line()))
+                .child(El::new("c:spPr").child(if symbol == "none" {
+                    El::new("a:ln").child(solid_fill(color))
+                } else {
+                    no_fill_line()
+                }))
                 .child(marker)
+                .child_opt(
+                    (s.show_values.unwrap_or(spec.data_labels.visible)
+                        || !s.label_points.is_empty())
+                    .then(|| {
+                        dlbls_el(
+                            ShowFlags {
+                                value: s.show_values.unwrap_or(spec.data_labels.visible),
+                                percent: false,
+                            },
+                            s.label_color
+                                .as_deref()
+                                .or(spec.data_labels.color.as_deref())
+                                .and_then(|c| theme.resolve_color(c)),
+                            s.format.as_deref().or(spec.data_labels.format.as_deref()),
+                            &s.label_points,
+                            Some(
+                                spec.line_label_position
+                                    .unwrap_or(presentlib_ir::LineLabelPosition::Above),
+                            ),
+                            None,
+                        )
+                    }),
+                )
+                .children(trendlines_els(s, color, theme, layouts.get(s_idx)))
                 .child(num_ref_el("c:xVal", base_col, &xy_series_x(s)))
                 .child(num_ref_el("c:yVal", base_col + 1, &s.values))
+                .child(val_el("c:smooth", u8::from(s.smooth)))
         })
         .collect();
     let chart = plot_chart(
@@ -328,7 +459,11 @@ pub(super) fn build_scatter_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     out
 }
 
-pub(super) fn build_bubble_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
+pub(super) fn build_bubble_plot(
+    spec: &ChartSpec,
+    theme: &Theme,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     let series = spec
         .series
         .iter()
@@ -354,6 +489,7 @@ pub(super) fn build_bubble_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
             series_header(s_idx)
                 .child(series_tx_ref(base_col + 1, &series_name(s, s_idx)))
                 .child(sp_pr)
+                .children(trendlines_els(s, color, theme, layouts.get(s_idx)))
                 .child(num_ref_el("c:xVal", base_col, &xy_series_x(s)))
                 .child(num_ref_el("c:yVal", base_col + 1, &s.values))
                 .child(num_ref_el("c:bubbleSize", base_col + 2, &sizes))

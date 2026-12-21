@@ -1,51 +1,101 @@
-<deck title="Harbor shuttle dispatch">
+<!doctype html>
+<!-- A harbour shuttle demo. The steps are built with presentlib.motion, a CSS preset adds one more,
+     and slide 2 plays a motion path when the presenter clicks the Dispatch button. -->
+<deck title="Harbor shuttle dispatch" transition="fade">
   <style>
-    .label { font-size: 14pt; font-weight: 700; color: #144154; }
-    .card { animation: pptx-entrance-fade 350ms 100ms, pptx-emphasis-spin 700ms; }
-    #extra { animation-name: pptx-entrance-fade; }
-    #boat {
-      animation: pptx-motion-path-custom 1s;
-      animation-trigger: click(#dispatch);
-      animation-path: path("M 0 0 C 40 -75 160 -75 200 0");
+    slide { padding: 30pt 44pt 26pt; gap: 12pt; }
+    h1 { font-size: 26pt; line-height: 1.15; }
+    p, li, td, th { font-size: 13pt; line-height: 1.3; }
+    .label { font-size: 12pt; color: muted; }
+    .water { background: teal; opacity: 0.12; }
+    .pier { background: navy; color: white; font-size: 11pt; font-weight: bold; text-align: center; vertical-align: middle; }
+    .button { background: primary; color: white; font-size: 14pt; font-weight: bold; text-align: center; vertical-align: middle; }
+    /* The fourth step on slide 1 is a plain CSS preset. Without an order it plays after the ordered steps. */
+    .status {
+      background: green; color: white; padding: 0 12pt; font-weight: bold; vertical-align: middle;
+      animation: pptx-entrance-fade 350ms 2400ms;
+      animation-trigger: with-previous;
     }
   </style>
   <script>
-    const timeline = (() => {
-      const effectLists = new Map();
-      let order = 0;
-      return {
-        add(id, effect) {
-          const list = effectLists.get(id) ?? [];
-          list.push({ ...effect, order: ++order });
-          effectLists.set(id, list);
-          return this;
-        },
-        steps(id) { return effectLists.get(id) ?? []; }
-      };
-    })();
-    timeline
-      .add("route", { effect: "entrance-fade", durationMs: 350 })
-      .add("station", { effect: "entrance-appear" })
-      .add("route", { effect: "emphasis-spin", durationMs: 700, options: { amount: 12 } });
+    const { enter, emphasis, along, seq, smooth } = presentlib.motion;
+
+    // Slide 1: four automatic steps on two objects. `order` interleaves them, so the Animation
+    // Pane lists them as they play: heading, landing, the 12 degree turn, then the CSS status.
+    const heading = seq(
+      enter(0, "fade", 350, { order: 1 }),
+      emphasis("spin", 1400, 700, { order: 3, options: { amount: 12 } }),
+    );
+    const landing = enter(700, "zoom", 400, { order: 2 });
+
+    // The channel from West Pier, south of the breakwater, to the Market landing, in slide points.
+    const channel = [[160, 282], [225, 320], [300, 388], [385, 350], [455, 275], [505, 225]];
+    const dots = [];
+    smooth(channel).forEach(([c1, c2, to], i) => {
+      const from = channel[i];
+      for (let step = 0; step < 5; step++) {
+        const t = step / 5, u = 1 - t;
+        dots.push([0, 1].map((k) => u * u * u * from[k] + 3 * u * u * t * c1[k] + 3 * u * t * t * c2[k] + t * t * t * to[k]));
+      }
+    });
+    // Slide 2: a click on #dispatch starts the run. The note fades in when the slide opens.
+    const run = along(0, 2400, channel, { trigger: "click(#dispatch)" });
+    const berth = enter(600, "fade", 400);
   </script>
 
-  <slide name="Dispatch briefing" background="#f1f7f8">
-    <h1 color="#144154">Harbor shuttle dispatch</h1>
-    <p>Use the next three advances to brief the crew before departure.</p>
-    <row gap="20pt" height="90pt">
-      <shape id="route" kind="rect" width="230pt" height="78pt" fill="#cee8ef"
-          animate-sequence="{{ timeline.steps('route') }}">West Pier route</shape>
-      <shape id="station" kind="rect" width="230pt" height="78pt" fill="#fce2a8"
-          animate-sequence="{{ timeline.steps('station') }}">Market landing</shape>
-    </row>
-    <p id="extra" class="card label">Radio check complete</p>
+  <slide name="Dispatch briefing">
+    <h1>The 08:40 shuttle leaves West Pier and turns 12° to clear the breakwater</h1>
+    <shape class="water" x="44pt" y="110pt" width="560pt" height="380pt" decorative />
+    <shape class="pier" x="58pt" y="269pt" width="76pt" height="26pt">West Pier</shape>
+    <shape class="pier" x="500pt" y="190pt" width="90pt" height="26pt">Market</shape>
+    <shape x="292pt" y="180pt" width="12pt" height="190pt" fill="subtle" aria-label="Breakwater" />
+    <p class="label" x="248pt" y="156pt" width="100pt" text-align="center">Breakwater</p>
+    <p class="label" x="518pt" y="222pt" width="80pt">Berth 2</p>
+    <shape p-for="d in dots" kind="ellipse" x="{{ d[0] - 1.5 }}pt" y="{{ d[1] - 1.5 }}pt" width="3pt" height="3pt" fill="muted" decorative />
+    <shape id="route" kind="arrow" x="166pt" y="268pt" width="96pt" height="28pt" fill="primary"
+           animate-sequence="{{ heading }}" aria-label="Heading arrow, course 090 degrees" />
+    <shape id="station" kind="ellipse" x="484pt" y="220pt" width="28pt" height="28pt" fill="orange"
+           animate-sequence="{{ landing }}" aria-label="Market landing berth marker" />
+    <h3 x="628pt" y="112pt" width="288pt">Dispatch board</h3>
+    <table x="628pt" y="140pt" width="288pt" borders="horizontal" col-widths="1, 2">
+      <tbody>
+        <tr><td color="muted">Departure</td><td>08:40, West Pier</td></tr>
+        <tr><td color="muted">Arrival</td><td>08:52, Market berth 2</td></tr>
+        <tr><td color="muted">Course</td><td>090°, then 102°</td></tr>
+        <tr><td color="muted">Load</td><td>36 of 40 seats</td></tr>
+        <tr><td color="muted">Crew</td><td>2</td></tr>
+        <tr><td color="muted">Next run</td><td>09:10, West Pier</td></tr>
+      </tbody>
+    </table>
+    <p id="extra" class="status" x="628pt" y="342pt" width="288pt" height="34pt">Radio check complete</p>
+    <p class="label" x="628pt" y="390pt" width="288pt">Demo data for an animation example.</p>
   </slide>
 
-  <slide name="Departure rehearsal" background="#f1f7f8" transition="fade">
-    <h1 color="#144154">Departure rehearsal</h1>
-    <p>Click Dispatch to move the vessel along its approach path.</p>
-    <shape id="dispatch" kind="rect" width="135pt" height="56pt" fill="#cee8ef">Dispatch</shape>
-    <shape id="boat" kind="ellipse" width="66pt" height="36pt" fill="#eab84b">Boat</shape>
-    <p class="label" animate="appear">Confirm the landing berth.</p>
+  <slide name="Departure rehearsal">
+    <h1>Click Dispatch to rehearse the run from West Pier to Market</h1>
+    <shape class="water" x="44pt" y="110pt" width="560pt" height="380pt" decorative />
+    <shape class="pier" x="58pt" y="269pt" width="76pt" height="26pt">West Pier</shape>
+    <shape class="pier" x="500pt" y="190pt" width="90pt" height="26pt">Market</shape>
+    <shape x="292pt" y="180pt" width="12pt" height="190pt" fill="subtle" aria-label="Breakwater" />
+    <p class="label" x="248pt" y="156pt" width="100pt" text-align="center">Breakwater</p>
+    <shape p-for="d in dots" kind="ellipse" x="{{ d[0] - 1.5 }}pt" y="{{ d[1] - 1.5 }}pt" width="3pt" height="3pt" fill="muted" decorative />
+    <shape id="boat" kind="ellipse" x="{{ channel[0][0] - 14 }}pt" y="{{ channel[0][1] - 9 }}pt" width="28pt" height="18pt" fill="orange"
+           animate-sequence="{{ run }}" aria-label="Shuttle" />
+    <h3 x="628pt" y="112pt" width="288pt">Rehearsal</h3>
+    <ol x="628pt" y="140pt" width="288pt" gap="8pt">
+      <li>Click <b>Dispatch</b>. The shuttle follows the dotted channel.</li>
+      <li>It passes south of the breakwater and turns up to Market.</li>
+      <li>The crossing takes 12 minutes; here it plays in 2.4 seconds.</li>
+    </ol>
+    <shape id="dispatch" class="button" x="628pt" y="282pt" width="160pt" height="44pt">Dispatch</shape>
+    <table x="628pt" y="342pt" width="288pt" borders="horizontal" col-widths="1, 3">
+      <tbody>
+        <tr><td color="muted">08:40</td><td>West Pier to Market</td></tr>
+        <tr><td color="muted">09:10</td><td>West Pier to Market</td></tr>
+        <tr><td color="muted">09:40</td><td>West Pier to Library</td></tr>
+      </tbody>
+    </table>
+    <p class="label" x="628pt" y="448pt" width="288pt" animate-sequence="{{ berth }}">Confirm berth 2 with the Market landing before you dispatch.</p>
+    <p class="label" x="628pt" y="490pt" width="288pt"><a href="#Dispatch briefing">Back to the briefing</a></p>
   </slide>
 </deck>

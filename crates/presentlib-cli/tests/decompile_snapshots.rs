@@ -20,12 +20,13 @@ use presentlib_style::style_deck;
 
 const DECKS: &[&str] = &[
     "examples/hello.html",
-    "examples/v02_features.html",
-    "examples/v021_features.html",
+    "crates/presentlib-cli/tests/fixtures/features/v02_features.html",
+    "crates/presentlib-cli/tests/fixtures/features/v021_features.html",
+    "crates/presentlib-cli/tests/fixtures/features/v060_features.html",
     "examples/charts_gallery.html",
     "examples/smartart_gallery.html",
     "examples/data_driven.html",
-    "examples/multifile/deck.html",
+    "examples/guide/08-integration/multifile/deck.html",
     "crates/presentlib-cli/tests/fixtures/coverage/deck.html",
     "crates/presentlib-cli/tests/fixtures/coverage/cards.html",
 ];

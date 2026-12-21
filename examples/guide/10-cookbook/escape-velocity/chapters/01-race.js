@@ -23,7 +23,7 @@ const raceTally = memo(function (side) {
   const out = [{ v: 0, seq: leave(hits[0].ms + 230, "fade", 120) }];
   hits.forEach((h, k) => {
     const next = hits[k + 1];
-    out.push({ v: k + 1, seq: seq(enter(h.ms + 250, "zoom", 320), next ? leave(next.ms + 230, "fade", 120) : []) });
+    out.push({ v: k + 1, seq: seq(enter(h.ms + 250, "zoom", 320, sfx("chip-tick")), next ? leave(next.ms + 230, "fade", 120) : []) });
   });
   return out;
 });
@@ -43,12 +43,14 @@ const raceVostokRun = memo(function () {
   const dur = cue("vostok", 3) - cue("vostok", 0);
   return { t0, dur, at: (m) => Math.round(t0 + (dur * m) / 108) };
 });
+// Launch, third-stage cutoff, retro-fire, the snagged cable and the ejection, in data order.
+const RACE_VOSTOK_SFX = ["launch-far", "stage-clunk", "retro-burst", "latch-clank", "chute-pop"];
 const raceVostokEvents = memo(function () {
   const run = raceVostokRun();
   return data("raceVostok").map((e, i) => {
     const p = raceDialPt(e.m);
     const t = run.at(e.m);
-    return Object.assign({ n: i + 1 }, e, { x: r1(p[0] - 8), y: r1(p[1] - 8), seq: enter(t, "zoom", 320), keySeq: enter(t + 100, "fade", 360) });
+    return Object.assign({ n: i + 1 }, e, { x: r1(p[0] - 8), y: r1(p[1] - 8), seq: enter(t, "zoom", 320, sfx(RACE_VOSTOK_SFX[i])), keySeq: enter(t + 100, "fade", 360) });
   });
 });
 const raceVostokFlight = memo(function () {
@@ -111,13 +113,19 @@ function raceFigure(art, cx) {
 function raceLiberty() { return liberty(RACE_SV.k, 110, RACE_SV.top + 111 * RACE_SV.k); }
 
 // ---------------------------------------------------------------------------------------------
-// I.4 Liftoff countdown: one big digit per second, liftoff on the third caption.
+// I.4 Liftoff: NASA's launch commentary (Jack King) counts the film down on the third caption.
+// The big digits land on his words, measured from audio/archival/a11-countdown.wav (ms into the
+// clip). He says "ignition sequence start" over 8 and 7, so those two are spaced evenly between 9
+// and 6. T0 is his "zero"; his "Liftoff!" opens the next caption.
 // ---------------------------------------------------------------------------------------------
-const raceT0 = memo(function () { return cue("liftoff", 2) + 100; });
+const RACE_COUNT = { 12: 3930, 11: 4740, 10: 5690, 9: 6590, 8: 7810, 7: 9040, 6: 10260, 5: 11010, 4: 11990, 3: 12850, 2: 13880, 1: 14860, 0: 16060 };
+const raceT0 = memo(function () { return cue("liftoff", 2) + RACE_COUNT[0]; });
 const raceCountdown = memo(function () {
-  const T0 = raceT0();
-  const out = [];
-  for (let n = 10; n >= 1; n--) out.push({ n, seq: seq(enter(T0 - n * 1000, "zoom", 220), leave(T0 - n * 1000 + 780, "fade", 180)) });
+  const c0 = cue("liftoff", 2), out = [];
+  for (let n = 12; n >= 1; n--) {
+    const t = c0 + RACE_COUNT[n], next = c0 + RACE_COUNT[n - 1];
+    out.push({ n, seq: seq(enter(t, "zoom", 220), leave(Math.min(t + 780, next - 200), "fade", 180)) });
+  }
   return out;
 });
 const raceShake = memo(function () {
@@ -166,7 +174,7 @@ const raceAscentEvents = memo(function () {
   return data("raceAscent").map((e) => {
     const cx = raceChX(e.s), cy = raceChY(e.approx ? alt(e.s) : e.km);
     const t = raceAt(e.s);
-    return Object.assign({}, e, { x: r1(cx - 5), y: r1(cy - 5), lx: r1(cx + e.dx), ly: r1(cy + e.dy), seq: enter(t, "zoom", 260), labelSeq: enter(t + 120, "fade", 300) });
+    return Object.assign({}, e, { x: r1(cx - 5), y: r1(cy - 5), lx: r1(cx + e.dx), ly: r1(cy + e.dy), seq: enter(t, "zoom", 260, sfx("blip")), labelSeq: enter(t + 120, "fade", 300) });
   });
 });
 const raceAxis = memo(function () {
@@ -178,10 +186,10 @@ const raceAxis = memo(function () {
 // The stack beside the chart sheds each stage at its real event time.
 const RACE_ST = { cx: 762, top: 104, k: 3.05 };
 const raceAscentStack = memo(function () { return raceStack(RACE_ST.cx, RACE_ST.top, RACE_ST.k); });
-function raceDrop(s, dy) { return seq(glide(raceAt(s), 1500, 0, dy, { options: { smoothStart: 40, smoothEnd: 0 } }), leave(raceAt(s) + 700, "fade", 800)); }
-function raceFlame(fromS, toS) {
+function raceDrop(s, dy) { return seq(glide(raceAt(s), 1500, 0, dy, sfx("stage-sep", { options: { smoothStart: 40, smoothEnd: 0 } })), leave(raceAt(s) + 700, "fade", 800)); }
+function raceFlame(fromS, toS, sound) {
   const a = raceAt(fromS), b = raceAt(toS);
-  return seq(enter(a, "zoom", 260), loop("emphasis-transparency", a + 260, 160, Math.max(1, Math.floor((b - a - 300) / 320)), { options: { amount: 45, autoReverse: true } }), leave(b, "fade", 160));
+  return seq(enter(a, "zoom", 260, sfx(sound)), loop("emphasis-transparency", a + 260, 160, Math.max(1, Math.floor((b - a - 300) / 320)), { options: { amount: 45, autoReverse: true } }), leave(b, "fade", 160));
 }
 function raceStageLabel(fromS, toS) { return toS ? seq(enter(raceAt(fromS), "fade", 300), leave(raceAt(toS), "fade", 300)) : enter(raceAt(fromS), "fade", 300); }
 function raceSky() { return enter(raceAt(0), "fade", (560 * 1000) / RACE_CH.speed); }
@@ -221,6 +229,8 @@ function raceArc(pts) {
   return cum.map((c) => c / total);
 }
 const raceVoyage = memo(function () { const t0 = cue("apollo-profile", 0) + 500; return { t0, dur: cue("apollo-profile", 4) + 300 - t0 }; });
+// Each step of the mission sounds like what happens there; keyed by step number.
+const RACE_STEP_SFX = { 1: "launch-far", 2: "blip", 3: "burn", 4: "dock-clunk", 5: "burn", 6: "contact-thud", 7: "burn", 8: "burn", 9: "splash" };
 const raceProfile = memo(function () {
   const route = raceRoute();
   const frac = raceArc(route.pts);
@@ -243,7 +253,7 @@ const raceProfile = memo(function () {
     marker: seq(enter(v.t0 - 200, "zoom", 260), along(v.t0, v.dur, route.pts, { options: { smoothStart: 0, smoothEnd: 0 } })),
     steps: data("raceSteps").map((s) => Object.assign({}, s, {
       x: r1(pos[s.n][0] + off[s.n][0] - 8), y: r1(pos[s.n][1] + off[s.n][1] - 8),
-      seq: enter(times[s.n], "zoom", 300), keySeq: enter(times[s.n] + 100, "fade", 360),
+      seq: enter(times[s.n], "zoom", 300, sfx(RACE_STEP_SFX[s.n])), keySeq: enter(times[s.n] + 100, "fade", 360),
     })),
   };
 });
@@ -275,12 +285,14 @@ const raceEagle = memo(function () {
   // Leave room for the scene title on the left as Eagle moves into view.
   const pts = [[440, -100], [435, 10], [414, 112], [390, 182], [368, 228], [356, 254]];
   return {
-    seq: seq(enter(t0, "fade", 500), [fx("motion-path-custom", t0, land - t0, { path: raceArriveD(pts), options: { smoothStart: 0, smoothEnd: 70 } })]),
-    dust: seq(enter(land - 150, "zoom", 500), leave(land + 1600, "fade", 1200)),
+    seq: seq(enter(t0, "fade", 500, sfx("engine-hiss")), [fx("motion-path-custom", t0, land - t0, { path: raceArriveD(pts), options: { smoothStart: 0, smoothEnd: 70 } })]),
+    dust: seq(enter(land - 150, "zoom", 500, sfx("contact-thud")), leave(land + 1600, "fade", 1200)),
   };
 });
+// The read-outs stay quiet except the first program alarm and the low-fuel call.
+const RACE_DESCENT_SFX = [null, "master-alarm", null, "blip"];
 const raceDescent = memo(function () {
-  return data("raceDescent").map((r) => Object.assign({}, r, { seq: enter(when("eagle", r, 0), "float-in", 420) }));
+  return data("raceDescent").map((r, i) => Object.assign({}, r, { seq: enter(when("eagle", r, 0), "float-in", 420, sfx(RACE_DESCENT_SFX[i])) }));
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -301,7 +313,7 @@ const raceWalkers = memo(function () {
       evaW: r.abort ? 0 : r1(Math.max(3, (r.eva / 22.07) * 78)), kgW: r.abort ? 0 : r1(Math.max(3, (r.kg / 110.5) * 70)),
       dot: site ? { x: r1(site.x - 8 + (r.dx || 0)), y: r1(site.y - 8) } : null,
       seq: enter(t, "fly", 560, { direction: "right" }), barSeq: enter(t + 450, "wipe", 700, { direction: "left" }),
-      valSeq: enter(t + 900, "fade", 300), dotSeq: enter(t + 200, "zoom", 320),
+      valSeq: enter(t + 900, "fade", 300), dotSeq: enter(t + 200, "zoom", 320, sfx("blip")),
     });
   });
 });

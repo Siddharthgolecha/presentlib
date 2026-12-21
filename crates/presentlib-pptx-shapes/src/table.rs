@@ -158,7 +158,7 @@ struct CellView<'a> {
 }
 
 impl<'a> CellView<'a> {
-    fn of(cell: Option<&'a TableCell>) -> Self {
+    fn of(cell: Option<&'a TableCell>, rtl: bool) -> Self {
         let merged = cell.is_some_and(|c| c.merged_h || c.merged_v);
         let role = if cell.is_some_and(|c| c.header) {
             CellRole::Header
@@ -168,6 +168,7 @@ impl<'a> CellView<'a> {
         let align = match cell.and_then(|c| c.align) {
             Some(HAlign::Center) => "ctr",
             Some(HAlign::Right) => "r",
+            None if rtl => "r",
             _ => "l",
         };
         Self {
@@ -200,7 +201,7 @@ impl TableRenderCtx<'_> {
             .and_then(|t| self.theme.resolve_color(t));
         if let Some(color) = explicit {
             solid_fill(color)
-        } else if role == CellRole::Header {
+        } else if role == CellRole::Header && cell.is_none_or(|cell| !cell.row_header) {
             solid_fill(self.palette.header_fill)
         } else if self.zebra && row_idx % 2 == 1 {
             solid_fill(self.palette.zebra_fill)
@@ -234,7 +235,17 @@ impl TableRenderCtx<'_> {
         let run_style = self.run_style(Some(cell), role);
         cell.spans
             .iter()
-            .map(|sp| build_rich_run_xml(sp, &run_style, self.theme, rels))
+            .map(|sp| {
+                if sp.lang.is_none()
+                    && let Some(lang) = &self.ln.style.lang
+                {
+                    let mut span = sp.clone();
+                    span.lang = Some(lang.clone());
+                    build_rich_run_xml(&span, &run_style, self.theme, rels)
+                } else {
+                    build_rich_run_xml(sp, &run_style, self.theme, rels)
+                }
+            })
             .collect()
     }
 
@@ -253,7 +264,11 @@ impl TableRenderCtx<'_> {
         let paras = Self::cell_paragraphs(view.cell);
         // Every paragraph mark gets the cell's text size, so an empty cell (for example one
         // that holds a sparkline) is no taller than a cell with text.
-        let end_mark = end_paragraph_properties(&self.run_style(view.cell, view.role));
+        let end_mark = end_paragraph_properties(
+            &self.run_style(view.cell, view.role),
+            self.ln.style.lang.as_deref(),
+        );
+        let rtl = self.ln.style.dir == presentlib_ir::TextDir::Rtl;
         El::new("a:txBody")
             .child(El::new("a:bodyPr"))
             .child(El::new("a:lstStyle"))
@@ -270,7 +285,11 @@ impl TableRenderCtx<'_> {
                     _ => String::new(),
                 };
                 El::new("a:p")
-                    .child(El::new("a:pPr").attr("algn", view.align))
+                    .child(
+                        El::new("a:pPr")
+                            .attr("algn", view.align)
+                            .attr_opt("rtl", rtl.then_some(1)),
+                    )
                     .raw(runs)
                     .child(end_mark.clone())
             }))
@@ -301,7 +320,7 @@ impl TableRenderCtx<'_> {
     }
 
     fn cell(&self, cell: Option<&TableCell>, row_idx: usize, rels: &mut Vec<SlideRel>) -> El {
-        let view = CellView::of(cell);
+        let view = CellView::of(cell, self.ln.style.dir == presentlib_ir::TextDir::Rtl);
         let merged_h = cell.is_some_and(|c| c.merged_h);
         let merged_v = cell.is_some_and(|c| c.merged_v);
         let spans_visible = view.spans == SpanVisibility::Visible;
@@ -376,6 +395,10 @@ fn build_table(
     let mut tbl = El::new("a:tbl")
         .child(
             El::new("a:tblPr")
+                .attr_opt(
+                    "rtl",
+                    (ctx.ln.style.dir == presentlib_ir::TextDir::Rtl).then_some(1),
+                )
                 .attr("firstRow", 1)
                 .attr_opt("lastRow", (params.footer_row_count > 0).then_some(1))
                 .attr("bandRow", 0),
@@ -401,12 +424,15 @@ fn emit_table_overlays(
     params: &TableParams<'_>,
     frame_rect: Rect,
 ) {
-    let cell_rects = table_cell_rectangles_with_heights(
+    let mut cell_rects = table_cell_rectangles_with_heights(
         params.rows,
         params.col_widths,
         frame_rect,
         &ln.table_row_heights_pt,
     );
+    if ln.style.dir == presentlib_ir::TextDir::Rtl {
+        presentlib_layout::mirror_table_cells(&mut cell_rects, frame_rect);
+    }
     for (ri, row) in params.rows.iter().enumerate() {
         for (ci, cell) in row.iter().enumerate() {
             let Some(rect) = cell_rects
@@ -471,6 +497,7 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
             ln.rect.y
         };
         let mut cap_ln = ln.clone();
+        cap_ln.placeholder_match = None;
         cap_ln.rect = Rect {
             x: ln.rect.x,
             y: cap_y,
@@ -498,6 +525,7 @@ fn emit_overlay_shape(
     color: Color,
 ) {
     let mut ln = parent.clone();
+    ln.placeholder_match = None;
     ln.rect = rect;
     ln.node = Node::new("table-overlay", NodeKind::Shape { shape, label: None });
     ln.children.clear();
@@ -509,7 +537,7 @@ fn emit_overlay_shape(
     crate::shapes::emit_geom_shape(em, id, &ln, shape, None);
 }
 
-/// Overlay colour: the authored one, else the theme's `primary`, else IBM blue.
+/// Overlay colour: the authored one, else the theme's `primary`, else the default primary blue.
 fn overlay_color(theme: &Theme, authored: Option<&str>) -> Color {
     authored
         .and_then(|s| theme.resolve_color(s))
@@ -623,6 +651,7 @@ fn emit_cell_overlays(
 
 fn emit_cell_visual(em: &mut SlideEmitter<'_>, parent: &LayoutNode, node: &Node, rect: Rect) {
     let mut child = parent.clone();
+    child.placeholder_match = None;
     child.rect = Rect {
         x: rect.x + rect.width * 0.1,
         y: rect.y + rect.height * 0.1,
@@ -688,6 +717,7 @@ fn emit_sparkline(
         )
     };
     let mut line = parent.clone();
+    line.placeholder_match = None;
     line.node = Node::new("table-sparkline", NodeKind::Spacer);
     line.children.clear();
     line.style.border_color = Some(color);

@@ -185,6 +185,9 @@ pub struct AnimationStep {
     pub delay_ms: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trigger: Option<String>,
+    /// Keeps a sequence of effects on different objects bound to the same shape click.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interactive_group: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub direction: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -205,6 +208,8 @@ pub struct AnimationStep {
     pub repeat_until: Option<RepeatUntil>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sound: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<AnimationOptions>,
 }
@@ -244,6 +249,7 @@ impl AnimationStep {
             self.build.as_deref(),
             self.after.as_deref(),
             self.path.as_deref(),
+            self.sound.as_deref(),
             self.options
                 .as_ref()
                 .and_then(|options| options.color.as_deref()),
@@ -262,6 +268,7 @@ impl AnimationStep {
             duration_ms: None,
             delay_ms: None,
             trigger: None,
+            interactive_group: None,
             direction: None,
             option: None,
             build: None,
@@ -272,6 +279,7 @@ impl AnimationStep {
             iterations: None,
             repeat_until: None,
             path: None,
+            sound: None,
             options: None,
         }
     }

@@ -1,0 +1,173 @@
+{
+ "slides": [
+  {
+   "name": "open",
+   "start": 33,
+   "content": 1254,
+   "end": 14751,
+   "transition": 1200,
+   "transitionKind": "fade",
+   "transitionOption": null,
+   "advance": 13460,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "title",
+   "start": 14751,
+   "content": 16071,
+   "end": 20790,
+   "transition": 1300,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 4670,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "cover",
+   "start": 20790,
+   "content": 22011,
+   "end": 58905,
+   "transition": 1200,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 36830,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "income",
+   "start": 58905,
+   "content": 59829,
+   "end": 101277,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 41410,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "products",
+   "start": 101277,
+   "content": 102201,
+   "end": 144144,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 41910,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "trend",
+   "start": 144144,
+   "content": 145464,
+   "end": 177078,
+   "transition": 1300,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 31558,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "regions",
+   "start": 177078,
+   "content": 178002,
+   "end": 215127,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 37080,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "margins",
+   "start": 215127,
+   "content": 216051,
+   "end": 263901,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 47790,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "cash",
+   "start": 263901,
+   "content": 264825,
+   "end": 311190,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 46330,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "balance",
+   "start": 311190,
+   "content": 312114,
+   "end": 348084,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 35930,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "figures",
+   "start": 348084,
+   "content": 349008,
+   "end": 376200,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 27140,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "sources",
+   "start": 376200,
+   "content": 377124,
+   "end": 395835,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 18660,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "close",
+   "start": 395835,
+   "content": 396759,
+   "end": 408210,
+   "transition": 900,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 11390,
+   "music": null,
+   "musicSlides": null
+  },
+  {
+   "name": "end",
+   "start": 408210,
+   "content": 409629,
+   "end": 417120,
+   "transition": 1400,
+   "transitionKind": "morph",
+   "transitionOption": "objects",
+   "advance": 7480,
+   "music": null,
+   "musicSlides": null
+  }
+ ],
+ "totalMs": 417120
+}

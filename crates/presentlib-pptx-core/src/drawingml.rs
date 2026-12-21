@@ -343,14 +343,35 @@ impl Insets {
 
 /// Nonvisual drawing properties for an authored object.
 pub fn object_properties(id: u32, name: &str, node: &presentlib_ir::Node) -> El {
+    object_properties_with_layout(id, name, node, None, false)
+}
+
+/// Presentlib records authored absolute layout in the DrawingML extension list.
+pub const ABSOLUTE_LAYOUT_EXT_URI: &str = "{4C26FD85-7D7E-4C8A-8B3B-CC9F8C1E7AC0}";
+
+pub(crate) fn object_properties_with_layout(
+    id: u32,
+    name: &str,
+    node: &presentlib_ir::Node,
+    link: Option<El>,
+    absolute: bool,
+) -> El {
     let name = node.morph_id().map_or_else(
         || std::borrow::Cow::Borrowed(name),
         |id| std::borrow::Cow::Owned(format!("!!{id}")),
     );
-    let props = El::new("p:cNvPr").attr("id", id).attr("name", name);
-    if node.is_decorative() {
-        return props.child(
-            El::new("a:extLst").child(
+    let decorative = node.is_decorative();
+    let props = El::new("p:cNvPr")
+        .attr("id", id)
+        .attr("name", name)
+        .attr_opt("descr", (!decorative).then(|| node.alt_text()).flatten())
+        .child_opt(link);
+    if !decorative && !absolute {
+        return props;
+    }
+    props.child(
+        El::new("a:extLst")
+            .child_opt(decorative.then(|| {
                 El::new("a:ext")
                     .attr("uri", "{C183D7F6-B498-43B3-948B-1728B52AA6E4}")
                     .child(
@@ -360,11 +381,14 @@ pub fn object_properties(id: u32, name: &str, node: &presentlib_ir::Node) -> El 
                                 "http://schemas.microsoft.com/office/drawing/2017/decorative",
                             )
                             .attr("val", "1"),
-                    ),
-            ),
-        );
-    }
-    props.attr_opt("descr", node.alt_text())
+                    )
+            }))
+            .child_opt(absolute.then(|| {
+                El::new("a:ext")
+                    .attr("uri", ABSOLUTE_LAYOUT_EXT_URI)
+                    .child(El::new("pl:absolute").attr("xmlns:pl", "https://presentlib.com/ooxml"))
+            })),
+    )
 }
 
 /// `<p:graphicFrame>` placing `graphic_data` (`<a:graphicData>` content) at `rect`.

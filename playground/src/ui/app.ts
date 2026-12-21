@@ -125,7 +125,7 @@ export class PlaygroundApp {
     this.mobileTabsBar.className = "mobile-tabs";
 
     this.mobileTabEditorBtn = document.createElement("button");
-    this.mobileTabEditorBtn.className = "mobile-tab-btn active";
+    this.mobileTabEditorBtn.className = "mobile-tab-btn underline-tab active";
     this.mobileTabEditorBtn.setAttribute("data-testid", "tab-editor");
     this.mobileTabEditorBtn.textContent = "Editor";
     this.mobileTabEditorBtn.addEventListener("click", () => {
@@ -134,7 +134,7 @@ export class PlaygroundApp {
     this.mobileTabsBar.appendChild(this.mobileTabEditorBtn);
 
     this.mobileTabPreviewBtn = document.createElement("button");
-    this.mobileTabPreviewBtn.className = "mobile-tab-btn";
+    this.mobileTabPreviewBtn.className = "mobile-tab-btn underline-tab";
     this.mobileTabPreviewBtn.setAttribute("data-testid", "tab-preview");
     this.mobileTabPreviewBtn.textContent = "Preview";
     this.mobileTabPreviewBtn.addEventListener("click", () => {
@@ -167,7 +167,7 @@ export class PlaygroundApp {
       },
       onPromptNewFile: () => {
         this.dialogs.showPrompt({
-          title: "New File",
+          title: "New file",
           label: "File name (e.g. styles.css, custom.html):",
           placeholder: "styles.css",
           onConfirm: (name) => {
@@ -209,6 +209,9 @@ export class PlaygroundApp {
       },
       onSlideChange: (slide) => {
         this.store.setState({ currentSlide: slide });
+      },
+      onShowProblems: () => {
+        this.store.setState({ bottomPanelOpen: true, bottomPanelTab: "problems" });
       },
     });
     this.mainArea.appendChild(this.previewPane.element);
@@ -528,9 +531,9 @@ export class PlaygroundApp {
 
     if (isModified) {
       this.dialogs.showConfirm({
-        title: "Load Example",
-        message: `Replace current project with example "${ex.title}"? Any unsaved edits will be lost.`,
-        confirmLabel: "Load Example",
+        title: "Load this example?",
+        message: `"${ex.title}" replaces the current project, and your edits are discarded.`,
+        confirmLabel: "Load example",
         onConfirm: () => {
           this.applyExample(ex);
         },

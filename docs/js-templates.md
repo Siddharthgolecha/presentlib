@@ -30,7 +30,7 @@ flowchart LR
     F --> H
 ```
 
-Expansion is available in the CLI and the Python module. **It is not available in the WebAssembly build** (`compile_to_svgs`, `compile_to_pptx`, `lint_html`). There, `<script>` is dropped, and `{{ ... }}` stays as literal text. See the [API Reference](api-reference.md#webassembly).
+The CLI and the Python module run the full expansion. **The WebAssembly build** (`compile_to_svgs`, `compile_to_pptx`, `lint_html`) **has no script engine.** There, `<script>` is dropped, `{{ ... }}` stays as literal text, and built-in components, `p-for` and `p-if` are not expanded. Static components and `<template>` definitions still expand ([Components](#components)). See the [API Reference](api-reference.md#webassembly).
 
 ## Scripts
 
@@ -43,7 +43,7 @@ Expansion is available in the CLI and the Python module. **It is not available i
 <script src="scripts/data.js"></script>
 ```
 
-- Scripts can be inline or loaded with `src`. They run in document order, in one shared global scope. `<script>` can appear anywhere in the deck except inside a `<component>`.
+- Scripts can be inline or loaded with `src`. They run in document order, in one shared global scope. Put `<script>` at deck level. A script inside a slide receives a placement advisory and still runs in the shared scope.
 - Every top-level `const`, `let`, `var`, and `function` is available to expressions in the template.
 - A leading `export ` at the start of a line is removed, so `export const x = 1` and `const x = 1` behave the same. Put each `export` on its own line. A second `export` later on the same line is a `JavaScript error: unsupported keyword: export`. ES `import` statements and `export default` are **not** supported. Put shared code in a `<script src>` file and use globals.
 - The language is the QuickJS ES2020-level engine, so `map`, `filter`, `reduce`, arrow functions, destructuring, template literals and `??` all work. There is no `window`, `document`, `fetch`, `require`, timers or network.
@@ -58,18 +58,18 @@ Two global functions are available. Paths must be **relative**, and are resolved
 | `loadJSON("data/q4.json")` | The parsed JSON value. |
 | `loadCSV("metrics.csv")` | An array of objects, one per row, keyed by the header row. |
 
-`loadCSV` details: the first non-empty line is the header. Fields can be quoted with `"` and a doubled `""` is a literal quote. Values that parse as numbers become numbers (so `r.revenue` can be summed). Empty cells stay `""`. Blank lines are skipped.
+`loadCSV` details: the first non-empty line is the header. Fields can be quoted with `"` and a doubled `""` is a literal quote. Values that parse as numbers become numbers (so `r.solar_2025` can be summed). Empty cells stay `""`. Blank lines are skipped.
 
 ```csv
-region,revenue,growth,color
-North America,4.8,34,primary
-Europe,3.1,26,purple
+area,solar_2024,solar_2025,total_2025,color
+China,839.04,1173.24,10505.74,primary
+United States,303.75,388.82,4519.79,purple
 ```
 
 ```html
 <script>
   export const rows = loadCSV("metrics.csv");
-  export const total = rows.reduce((sum, r) => sum + r.revenue, 0).toFixed(1);
+  export const total = rows.reduce((sum, r) => sum + r.solar_2025, 0).toFixed(1);
 </script>
 ```
 
@@ -105,7 +105,9 @@ Repeats the element it is on, once per item.
 |---|---|
 | `item in expr` | `expr` is an array. |
 | `(item, i) in expr` | Also gives a zero-based index. |
-| `n in 5` | A number repeats `0..4` (limit 500). |
+| `n in 5` | A number repeats `0..4` (limit 5,000 by default). |
+
+Loop bindings retain the JavaScript value and its identity. You can call an item method such as `item.label()` or compare an item to a saved object with `===`.
 
 Any other value, such as `null` or an object, produces no output. Invalid syntax is an error: `Invalid p-for syntax '...' (expected 'item in expr' or '(item, i) in expr')`.
 
@@ -203,7 +205,7 @@ The craft is centred on the first point of the orbit, so it travels along the li
 
 | Function | Returns |
 |---|---|
-| `fx(effect, at, duration, extra?)` | One step for a full preset name, such as `"entrance-fade"`. `extra` adds fields such as `direction` or `options`. |
+| `fx(effect, at, duration, extra?)` | One step for a full preset name, such as `"entrance-fade"`. `extra` adds fields such as `direction`, `options`, or `sound: "chime.wav"`. |
 | `enter(at, kind = "fade", duration = 500, extra?)` | A list with one `entrance-<kind>` step. |
 | `leave(at, kind = "fade", duration = 500, extra?)` | A list with one exit step. `float-in` maps to `exit-float-out`. |
 | `emphasis(kind, at, duration = 500, extra?)` | A list with one `emphasis-<kind>` step. |
@@ -227,9 +229,10 @@ The craft is centred on the first point of the orbit, so it travels along the li
 Important considerations:
 
 - Set `advance-after` from `end()` when a slide plays on its own. The timer starts after the incoming transition and cuts off anything still running. `presentlib lint` warns when it does, but it cannot add reading time for a caption that only fades in.
+- Use `sound` for a PCM WAV cue at an effect’s start. Bind a transition cue and background music to the corresponding slide attributes, as in the [scripted audio example](../examples/animations/audio/scripted.html).
 - Every helper writes an explicit `durationMs`, so the timing does not depend on preset defaults.
 - The helpers need the script engine, which the WASM build and Playground do not have. There, write the steps as CSS `animation` properties or as literal `animate-sequence` JSON.
-- The [Escape Velocity film](guide/10-cookbook.md#scenario-5-self-running-cinematic-film) builds all 33 of its scenes this way.
+- The [Escape Velocity film](guide/10-cookbook.md#scenario-2-self-running-cinematic-film) builds all 33 of its scenes this way.
 
 ## Sankey diagrams
 
@@ -301,7 +304,7 @@ Important considerations:
 - Labels are yours to place. Use `node(id)` for positions and `at(id)` to time each label with its node.
 - Each ribbon is a separate picture, so a diagram adds one object per link.
 - Like the motion helpers, `presentlib.sankey` needs the script engine, which the WASM build and Playground do not have.
-- The [annual results review](guide/10-cookbook.md#scenario-6-annual-results-review-from-published-statements) draws its income and cash flows this way.
+- The [annual results review](guide/10-cookbook.md#scenario-1-annual-results-review-from-published-statements) draws its income and cash flows this way.
 
 ## Sandbox
 
@@ -329,50 +332,59 @@ flowchart LR
 - Scripts can read files. They cannot write files or use the network.
 - QuickJS decimal formatting supports `Number.prototype.toLocaleString` with English, Indian English and Hindi grouping, German, and French conventions. Use `minimumFractionDigits`, `maximumFractionDigits`, `minimumIntegerDigits`, and `useGrouping` as needed. Other locale tags fall back to US English when none in the requested list are supported.
 
+- QuickJS `Date.prototype.toLocaleDateString` formats the default numeric date for `en-GB`, `fr-FR`, `en-IN`, `hi-IN`, and `de-DE`. For longer date formats, use the locale data supplied by your deck.
+
 ## Worked example
 
 Based on [`examples/data_driven.html`](../examples/data_driven.html) and [`examples/metrics.csv`](../examples/metrics.csv).
 
-![Preview of a slide generated from metrics.csv with components, KPI cards and a chart](images/reference/data-driven.png)
+![Preview of a slide generated from metrics.csv: a computed title, two headline figures, four cards for the areas where solar generation grew by more than 20%, a column chart of all six areas and a box listing the two that grew more slowly](images/reference/data-driven.png)
 
-*Preview of the slide this example produces. The three cards, the headline figures and the chart are all computed from `metrics.csv` at build time. Previews approximate PowerPoint.*
+*Preview of the slide this example produces. The title, the headline figures, the cards, the chart and the side box are all computed from `metrics.csv` at build time. The data is solar generation from Ember's Yearly Electricity Data (CC BY 4.0). Previews approximate PowerPoint.*
+
+A shortened version of the deck:
 
 ```html
 <!doctype html>
-<deck title="Q4 Data-Driven Review" theme="default" size="16:9">
+<deck title="Solar generation in 2025" theme="default" size="16:9">
   <link rel="stylesheet" href="data_driven.css" />
 
   <script>
-    export const rows = loadCSV("metrics.csv");
-    export const totalRev = rows.reduce((acc, r) => acc + r.revenue, 0).toFixed(1);
-    export const regionsCsv = rows.map(r => r.region).join(", ");
-    export const revenuesCsv = rows.map(r => r.revenue).join(", ");
+    export const rows = loadCSV("metrics.csv").map((r) => ({
+      ...r,
+      growth: r.solar_2025 / r.solar_2024 - 1,
+      share: r.solar_2025 / r.total_2025,
+    }));
+    export const twh = (x) => Math.round(x).toLocaleString("en-US");
+    export const pct = (x) => (100 * x).toFixed(1) + "%";
+    export const fast = rows.filter((r) => r.growth >= 0.2);
+    export const areasCsv = rows.map((r) => r.area).join(", ");
+    export const solarCsv = rows.map((r) => r.solar_2025.toFixed(1)).join(", ");
+    export const colorsCsv = rows.map((r) => (r.growth >= 0.2 ? r.color : "subtle")).join(", ");
   </script>
 
   <component name="kpi-card">
     <box class="card">
-      <p class="kicker" color="{{ accent }}">{{ label }}</p>
+      <p class="area" color="{{ accent }}">{{ label }}</p>
       <p class="big-num">{{ value }}</p>
       <slot />
     </box>
   </component>
 
-  <slide name="Regional Highlights" transition="fade">
-    <row align="center">
-      <h1 class="title">Q4 Regional Performance</h1>
-      <spacer />
-      <stat value="${{ totalRev }}M" label="total revenue" value-color="primary" />
-    </row>
+  <slide name="Solar in 2025" transition="fade">
+    <h1 class="title">Solar generation grew by more than 20% in {{ fast.length }} of these {{ rows.length }} areas in 2025</h1>
 
-    <grid columns="3" gap="16pt" flex="1">
-      <kpi-card p-for="r in rows" p-if="r.growth >= 20"
-                label="{{ r.region }}" value="${{ r.revenue }}M" accent="{{ r.color }}">
-        <p class="sub">+{{ r.growth }}% YoY growth</p>
+    <grid columns="{{ fast.length }}" gap="14pt">
+      <kpi-card p-for="r in rows" p-if="r.growth >= 0.2"
+                label="{{ r.area }}" value="{{ twh(r.solar_2025) }} TWh" accent="{{ r.color }}">
+        <p class="sub">+{{ pct(r.growth) }} on 2024</p>
+        <p class="sub">{{ pct(r.share) }} of its electricity</p>
       </kpi-card>
     </grid>
 
-    <chart flex="1" kind="column" categories="{{ regionsCsv }}" show-values="true">
-      <series name="Revenue ($M)" color="primary" values="{{ revenuesCsv }}" />
+    <chart flex="1" kind="column" categories="{{ areasCsv }}" show-legend="false" alt="Solar generation in 2025 by area">
+      <series name="Solar, 2025 (TWh)" values="{{ solarCsv }}" colors="{{ colorsCsv }}" show-values="true" format="#,##0" />
+      <axis pos="left" min="0" max="1400" major-interval="200" title="TWh" />
     </chart>
   </slide>
 </deck>
@@ -380,9 +392,10 @@ Based on [`examples/data_driven.html`](../examples/data_driven.html) and [`examp
 
 How it works:
 
-1. The script loads the CSV and computes totals once.
-2. `p-for` makes one `kpi-card` per row, and `p-if` drops rows under 20% growth.
-3. Chart data is passed as comma-separated strings built in the script, because chart attributes take lists as text.
+1. The script loads the CSV once and adds two computed columns, `growth` and `share`, to every row.
+2. `p-for` makes one `kpi-card` per row, and `p-if` drops the areas that grew by less than 20%. The grid has as many columns as there are cards.
+3. Chart data is passed as comma-separated strings built in the script, because chart attributes take lists as text. `colors` gives each bar its area's colour, and grey for the areas without a card.
+4. The value axis stops at 1,400 TWh, above China's 1,173, so the value label on the tallest bar has room.
 
 ## Errors
 
@@ -392,8 +405,9 @@ Script and template errors stop the build with a message starting `error: Script
 |---|---|
 | `JavaScript error: <message>` | A syntax or runtime error in a script or expression, for example `unexpected token in expression: ')'`. |
 | `Script execution exceeded its time budget` | A script or loop ran past the time limit, for example `while (true) {}`. |
-| `I/O error loading '<path>': ...` | `<script src>` file missing, or a disallowed path. |
-| `Error converting from js 'string' into type 'path': disallowed path` | `loadJSON` or `loadCSV` was given an absolute path or a path with `..`. |
+| `I/O error loading '<path>': ...` | The `<script src>` file is missing, or its path is absolute or contains `..` (`parent directory traversal ('..') is not allowed in sandboxed scripts`). |
+| `Error converting from js 'string' into type 'file': asset is unavailable` | `loadJSON` or `loadCSV` was given a missing file, an absolute path or a path with `..`. |
+| `template expansion limit exceeded: p-for iteration count` | A `p-for` ran past its iteration limit. `p-for array length` names the same limit for an array. |
 | `Invalid p-for syntax '...'` | The `p-for` value is not `item in expr` or `(item, i) in expr`. |
 
 Debugging tips:
@@ -425,12 +439,12 @@ order before lowering the resulting markup to the deck model. Mark custom
 elements with `p-extension` so browser users get a specific diagnostic.
 WebAssembly uses the static authoring pipeline.
 
-Run the quarterly operations review through the CLI, or compile it with a
+Run the electric car sales review through the CLI, or compile it with a
 custom Rust host that uses the same public registry:
 
 ```sh
-presentlib build examples/v070-review/deck.html -o review.pptx
-cargo run -p presentlib-cli --example review_host -- examples/v070-review/deck.html review-host.pptx
+presentlib build examples/guide/08-integration/extensions/deck.html -o review.pptx
+cargo run -p presentlib-cli --example review_host -- examples/guide/08-integration/extensions/deck.html review-host.pptx
 ```
 
 The example includes JavaScript type declarations. The stock CLI and Python

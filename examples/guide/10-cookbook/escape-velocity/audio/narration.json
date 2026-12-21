@@ -1,0 +1,1006 @@
+{
+ "voice": "Chatterbox (Resemble AI), built-in voice",
+ "exaggeration": 0.5,
+ "cfgWeight": 0.2,
+ "temperature": 0.8,
+ "rate": 22050,
+ "beats": {
+  "cold-open": [
+   9540
+  ],
+  "sputnik": [
+   5900,
+   7080,
+   5410,
+   6780
+  ],
+  "cannon": [
+   5440,
+   5140,
+   9660,
+   5310,
+   5700
+  ],
+  "title": [
+   4440,
+   4740
+  ],
+  "race": [
+   5210,
+   6480,
+   6300,
+   7570
+  ],
+  "vostok": [
+   9890,
+   6920,
+   5780,
+   6250
+  ],
+  "saturn-v": [
+   6900,
+   6260,
+   6280,
+   8110
+  ],
+  "liftoff": [
+   5650,
+   7340,
+   18250,
+   6550,
+   6680,
+   3380
+  ],
+  "ascent": [
+   5890,
+   10580,
+   6640,
+   9010,
+   4440
+  ],
+  "apollo-profile": [
+   7280,
+   5490,
+   4430,
+   5680,
+   5900
+  ],
+  "eagle": [
+   7700,
+   7100,
+   6740,
+   9240,
+   2830
+  ],
+  "moonwalk": [
+   11830,
+   5570,
+   6700,
+   6320,
+   5910
+  ],
+  "twelve": [
+   5880,
+   5780,
+   6240,
+   6990,
+   5940
+  ],
+  "orb-scale": [
+   6800,
+   8430,
+   7950,
+   8830,
+   6850
+  ],
+  "orb-build": [
+   5900,
+   4900,
+   5680,
+   7020,
+   5040,
+   4970
+  ],
+  "orb-day": [
+   6710,
+   6270,
+   4900,
+   5820,
+   6420
+  ],
+  "orb-shuttle": [
+   7210,
+   6190,
+   5590,
+   7210,
+   7850
+  ],
+  "orb-price": [
+   9270,
+   7160,
+   7820,
+   9050,
+   6660
+  ],
+  "fur-ladder": [
+   7120,
+   5820,
+   4750,
+   9190,
+   8380
+  ],
+  "fur-hubble": [
+   7850,
+   5920,
+   5440,
+   7620
+  ],
+  "fur-patch": [
+   6500,
+   6350,
+   6360
+  ],
+  "fur-deep": [
+   5650,
+   5370,
+   5470,
+   5600,
+   6490
+  ],
+  "fur-voyager": [
+   6920,
+   6540,
+   8450,
+   7150,
+   7530
+  ],
+  "fur-turn": [
+   8420,
+   6540
+  ],
+  "fur-dot": [
+   6820,
+   6220,
+   4280
+  ],
+  "fur-webb": [
+   8870,
+   7500,
+   7450,
+   7760,
+   7150
+  ],
+  "ret-rovers": [
+   6750,
+   9450,
+   7650,
+   8840,
+   7860
+  ],
+  "ret-transfer": [
+   5890,
+   6250,
+   6100,
+   7720,
+   6880,
+   9840
+  ],
+  "ret-rockets": [
+   5480,
+   9720,
+   9850,
+   7480,
+   8820,
+   7260
+  ],
+  "ret-artemis": [
+   8080,
+   5110,
+   6040,
+   5840,
+   11750,
+   7760,
+   6760
+  ],
+  "ret-next": [
+   5370,
+   7520,
+   4220,
+   4290,
+   5840,
+   4970
+  ],
+  "finale": [
+   7370,
+   6950,
+   8860,
+   7270,
+   4830
+  ],
+  "credits": [
+   1190
+  ]
+ },
+ "quotes": {
+  "liftoff/2": 0,
+  "liftoff/3": 0,
+  "eagle/4": 0,
+  "moonwalk/0": 3230
+ },
+ "clips": {
+  "cold-open/0": {
+   "ms": 9540,
+   "recipe": "d2f7604a87862091",
+   "spoken": "Kazakhstan, a few seconds before nineteen twenty-eight UTC. On the pad, a two hundred and sixty-seven-tonne R seven missile holds an eighty-three point six kilogram sphere.",
+   "take": 1
+  },
+  "sputnik/0": {
+   "ms": 5900,
+   "recipe": "8989451253d684fd",
+   "spoken": "Sputnik one is a polished aluminium sphere, fifty-eight centimeters across, trailing four whip antennas."
+  },
+  "sputnik/1": {
+   "ms": 7080,
+   "recipe": "2d6f4b4f6a763724",
+   "spoken": "It circles Earth every ninety-six point two minutes, swinging between two hundred and fifteen and nine hundred and thirty-nine kilometers above the surface."
+  },
+  "sputnik/2": {
+   "ms": 5410,
+   "recipe": "608aa3c94d838072",
+   "spoken": "Two transmitters beep on twenty and forty megahertz, loud enough for amateur radio operators to hear."
+  },
+  "sputnik/3": {
+   "ms": 6780,
+   "recipe": "f1ab6f7f2b1c593b",
+   "spoken": "The batteries die after twenty-two days. Three months later, after about one thousand four hundred and forty orbits, it burns up."
+  },
+  "cannon/0": {
+   "ms": 5440,
+   "recipe": "ff4fb07380dce6f1",
+   "spoken": "Why doesn't it fall? Isaac Newton imagined a cannon on a mountain, so tall it pokes above the air."
+  },
+  "cannon/1": {
+   "ms": 5140,
+   "recipe": "576a5da5b5ab1bc0",
+   "spoken": "Fire at five kilometers a second, and the ball arcs back down. Gravity wins."
+  },
+  "cannon/2": {
+   "ms": 9660,
+   "recipe": "b4bec4a12b39896c",
+   "spoken": "Earth's surface curves down about five meters every eight kilometers. At seven point nine kilometers a second, the ball falls five meters, while the ground drops five meters."
+  },
+  "cannon/3": {
+   "ms": 5310,
+   "recipe": "8810b8660e3878fc",
+   "spoken": "It never lands. That is an orbit. Falling forever, and always missing.",
+   "take": 1
+  },
+  "cannon/4": {
+   "ms": 5700,
+   "recipe": "8162079e25a62331",
+   "spoken": "Above eleven point two kilometers a second, gravity can no longer turn it around. That is escape velocity."
+  },
+  "title/0": {
+   "ms": 4440,
+   "recipe": "54384e6c05676540",
+   "spoken": "Seventy years of leaving Earth, told in four chapters and the numbers behind them."
+  },
+  "title/1": {
+   "ms": 4740,
+   "recipe": "59e803d403ec82a2",
+   "spoken": "Each scene shows the hardware, the physics, and the price paid to go higher, farther and longer."
+  },
+  "race/0": {
+   "ms": 5210,
+   "recipe": "bcbf78fcde225f1a",
+   "spoken": "For twelve years, two superpowers raced through space, and at first, the Soviet Union won almost every lap."
+  },
+  "race/1": {
+   "ms": 6480,
+   "recipe": "c8e50df4023d4120",
+   "spoken": "Moscow put up the first satellite. Then the first animal, man and woman in orbit, and the first spacewalk."
+  },
+  "race/2": {
+   "ms": 6300,
+   "recipe": "dea08014ff09d361",
+   "spoken": "America answered with the first rendezvous and docking, then flew a crew around the Moon, at Christmas nineteen sixty-eight."
+  },
+  "race/3": {
+   "ms": 7570,
+   "recipe": "096da3e157791198",
+   "spoken": "At the nineteen sixty-six peak, NASA's budget was four point four percent of all US federal spending. About four hundred thousand people worked on Apollo."
+  },
+  "vostok/0": {
+   "ms": 9890,
+   "recipe": "f6a72a9773e129e4",
+   "spoken": "The twelfth of April, nineteen sixty-one, oh six oh seven UTC. Yuri Gagarin, twenty-seven, lifts off in Vostok one, shouting, Pah-yeh-khah-lee! Let's go!"
+  },
+  "vostok/1": {
+   "ms": 6920,
+   "recipe": "01e69a2d4e255137",
+   "spoken": "He makes one orbit, one hundred and sixty-nine to three hundred and twenty-seven kilometers up, with the controls locked. The flight runs automatically."
+  },
+  "vostok/2": {
+   "ms": 5780,
+   "recipe": "07b4d58c73d5c2a2",
+   "spoken": "Over Africa, the retro-rocket fires. A cable snags, and the two modules separate ten minutes late."
+  },
+  "vostok/3": {
+   "ms": 6250,
+   "recipe": "470232e605826de8",
+   "spoken": "At about seven kilometers up, he ejects and lands by parachute near Smelovka, one hundred and eight minutes after launch."
+  },
+  "saturn-v/0": {
+   "ms": 6900,
+   "recipe": "077601d13094fc3f",
+   "spoken": "To reach the Moon, NASA built the Saturn five. One hundred and ten point six meters tall, higher than the Statue of Liberty."
+  },
+  "saturn-v/1": {
+   "ms": 6260,
+   "recipe": "7cdf78daeee248e1",
+   "spoken": "Three stages fire in turn and drop away. Only the little cone at the top, the command module, comes home.",
+   "take": 2
+  },
+  "saturn-v/2": {
+   "ms": 6280,
+   "recipe": "cc4331eb7cee9ecf",
+   "spoken": "At the base, five F one engines make thirty-three point four meganewtons of thrust, burning kerosene and liquid oxygen."
+  },
+  "saturn-v/3": {
+   "ms": 8110,
+   "recipe": "cd6864a85512a55e",
+   "spoken": "Fully fuelled, it weighs about two thousand nine hundred and forty tonnes. It flew thirteen times, between nineteen sixty-seven and nineteen seventy-three."
+  },
+  "liftoff/0": {
+   "ms": 5650,
+   "recipe": "b757593861c23d61",
+   "spoken": "Kennedy Space Center, Launch Complex thirty-nine A, the sixteenth of July, nineteen sixty-nine."
+  },
+  "liftoff/1": {
+   "ms": 7340,
+   "recipe": "6b9983a0701f0b31",
+   "spoken": "Ignition at T minus eight point nine seconds. Hold-down arms keep the rocket pinned, until all five engines reach full thrust.",
+   "take": 2
+  },
+  "liftoff/2": {
+   "ms": 18250,
+   "recipe": "11714b3bbc1aa3e5",
+   "spoken": "",
+   "archival": "audio/archival/a11-countdown.wav",
+   "quoteAt": 0
+  },
+  "liftoff/3": {
+   "ms": 6550,
+   "recipe": "3eb1116e0518903c",
+   "spoken": "",
+   "archival": "audio/archival/a11-liftoff.wav",
+   "quoteAt": 0
+  },
+  "liftoff/4": {
+   "ms": 6680,
+   "recipe": "fe357681d92a6d82",
+   "spoken": "Apollo eleven cleared the tower at thirteen thirty-two UTC, with Neil Armstrong, Michael Collins and Buzz Aldrin aboard."
+  },
+  "liftoff/5": {
+   "ms": 3380,
+   "recipe": "e37ff2a9844ed7de",
+   "spoken": "Around a million people watch from the beaches and roads near Cape Canaveral.",
+   "take": 2
+  },
+  "ascent/0": {
+   "ms": 5890,
+   "recipe": "a7ab16448eea1440",
+   "spoken": "The climb to orbit takes under twelve minutes. Here, it plays thirty times faster than real time."
+  },
+  "ascent/1": {
+   "ms": 10580,
+   "recipe": "a6202395f2af70b3",
+   "spoken": "At two minutes forty-one seconds, the first stage is empty, sixty-six kilometers up, at nine thousand nine hundred and fifty kilometers an hour. It falls away, and the escape tower follows."
+  },
+  "ascent/2": {
+   "ms": 6640,
+   "recipe": "5cb66d88f1f3e686",
+   "spoken": "Five hydrogen-burning J two engines push the second stage for six and a half minutes, to one hundred and eighty-seven kilometers."
+  },
+  "ascent/3": {
+   "ms": 9010,
+   "recipe": "43ccaab434730d02",
+   "spoken": "The third stage takes over and reaches orbit at eleven minutes forty-nine seconds. One hundred and ninety-one kilometers up, at twenty-eight thousand kilometers an hour."
+  },
+  "ascent/4": {
+   "ms": 4440,
+   "recipe": "977a7176f6f7085c",
+   "spoken": "Two and a half hours later, the same stage fires again, and sends them to the Moon."
+  },
+  "apollo-profile/0": {
+   "ms": 7280,
+   "recipe": "bdaa560cdd74c5ce",
+   "spoken": "Apollo eleven is a relay of spacecraft. First, a parking orbit. Then the third stage fires again, toward the Moon."
+  },
+  "apollo-profile/1": {
+   "ms": 5490,
+   "recipe": "429aad4cb56a8d44",
+   "spoken": "Columbia turns around, docks with Eagle and pulls it free. The coast to the Moon takes three days."
+  },
+  "apollo-profile/2": {
+   "ms": 4430,
+   "recipe": "b75d3db671692e41",
+   "spoken": "Behind the Moon, out of radio contact, the engine fires to slow them into lunar orbit."
+  },
+  "apollo-profile/3": {
+   "ms": 5680,
+   "recipe": "5c14e439f02f492f",
+   "spoken": "Eagle lands, lifts off a day later and docks again. Another burn behind the Moon sends them home."
+  },
+  "apollo-profile/4": {
+   "ms": 5900,
+   "recipe": "0c8bf32f968d5319",
+   "spoken": "Splashdown in the Pacific, on the twenty-fourth of July, after eight days, three hours and eighteen minutes.",
+   "take": 2
+  },
+  "eagle/0": {
+   "ms": 7700,
+   "recipe": "6e3f792a940d6848",
+   "spoken": "The twentieth of July, twenty oh five UTC. Eagle fires its descent engine fifteen kilometers above the Moon, twelve minutes from touchdown."
+  },
+  "eagle/1": {
+   "ms": 7100,
+   "recipe": "98e86dea33f808cc",
+   "spoken": "The guidance computer flashes twelve oh two and twelve oh one alarms, five in all. Mission Control rules that the landing is still go."
+  },
+  "eagle/2": {
+   "ms": 6740,
+   "recipe": "8f6a073510e82b29",
+   "spoken": "Near one hundred and fifty meters, Armstrong takes over by hand, to fly past a crater full of boulders, looking for flat ground."
+  },
+  "eagle/3": {
+   "ms": 9240,
+   "recipe": "de504ed8ca735060",
+   "spoken": "Contact at twenty seventeen and forty seconds UTC. The call said thirty seconds of fuel. Later analysis showed nearer forty-five."
+  },
+  "eagle/4": {
+   "ms": 2830,
+   "recipe": "2d87113d05c96d88",
+   "spoken": "",
+   "archival": "audio/archival/a11-eagle-has-landed.wav",
+   "quoteAt": 0
+  },
+  "moonwalk/0": {
+   "ms": 11830,
+   "recipe": "2e59594699b77ed1",
+   "spoken": "Oh two fifty-six UTC, the twenty-first of July.",
+   "archival": "audio/archival/a11-one-small-step.wav",
+   "quoteAt": 3230
+  },
+  "moonwalk/1": {
+   "ms": 5570,
+   "recipe": "b44c7c8c7783fd44",
+   "spoken": "Aldrin follows nineteen minutes later. Some six hundred million people watch the grainy live pictures.",
+   "take": 1
+  },
+  "moonwalk/2": {
+   "ms": 6700,
+   "recipe": "884095e018c61f1c",
+   "spoken": "They plant a flag, collect twenty-one point five kilograms of rock and dust, and set up a seismometer and a laser reflector."
+  },
+  "moonwalk/3": {
+   "ms": 6320,
+   "recipe": "2e94328a6a3dec6b",
+   "spoken": "Lasers fired from Earth still bounce off that reflector. They show the Moon drifting away, three point eight centimeters a year.",
+   "take": 1
+  },
+  "moonwalk/4": {
+   "ms": 5910,
+   "recipe": "c6411939656acf24",
+   "spoken": "After two hours and thirty-two minutes outside, they climb back in. Eagle lifts off twenty-one hours after landing."
+  },
+  "twelve/0": {
+   "ms": 5880,
+   "recipe": "eb04bed70c3de774",
+   "spoken": "Between nineteen sixty-nine and nineteen seventy-two, six crews landed on the Moon, and twelve men walked on it."
+  },
+  "twelve/1": {
+   "ms": 5780,
+   "recipe": "25a9fa6476b746f1",
+   "spoken": "Each mission stayed longer and ranged further. The last three brought an electric car, the lunar rover."
+  },
+  "twelve/2": {
+   "ms": 6240,
+   "recipe": "d2f4a09450268c77",
+   "spoken": "Apollo thirteen never landed. An oxygen tank exploded on the way out, and the crew looped around the Moon, and home."
+  },
+  "twelve/3": {
+   "ms": 6990,
+   "recipe": "f9d4848733e629a5",
+   "spoken": "Together, they brought back three hundred and eighty-two kilograms of rock, in two thousand one hundred and ninety-six samples, still being studied today."
+  },
+  "twelve/4": {
+   "ms": 5940,
+   "recipe": "31a7754b68480b98",
+   "spoken": "Gene Cernan took the last steps on the fourteenth of December, nineteen seventy-two. No one has walked on the Moon since."
+  },
+  "orb-scale/0": {
+   "ms": 6800,
+   "recipe": "aaafa746574a581e",
+   "spoken": "In nineteen seventy-one, the Soviet Union launched Salyut one, the first space station. Eighteen tonnes, and sixteen meters long."
+  },
+  "orb-scale/1": {
+   "ms": 8430,
+   "recipe": "d243d388ad22deed",
+   "spoken": "Skylab, America's first station, followed in nineteen seventy-three. Mir grew module by module, from nineteen eighty-six to nineteen ninety-six."
+  },
+  "orb-scale/2": {
+   "ms": 7950,
+   "recipe": "11aee8594ef0defe",
+   "spoken": "The ISS dwarfs them all. Four hundred and twenty tonnes, one hundred and nine meters end to end, one yard short of a football field."
+  },
+  "orb-scale/3": {
+   "ms": 8830,
+   "recipe": "e9941fd063884fba",
+   "spoken": "Inside are three hundred and eighty-eight cubic meters of living space, six sleeping quarters, two bathrooms, a gym, and a three-hundred-and-sixty-degree window."
+  },
+  "orb-scale/4": {
+   "ms": 6850,
+   "recipe": "5500fd2b8830fc5f",
+   "spoken": "China's Tiangong, completed in twenty twenty-two, has about a quarter of the mass of the ISS. Both stations are crewed today."
+  },
+  "orb-build/0": {
+   "ms": 5900,
+   "recipe": "2bcb2ca7700269e4",
+   "spoken": "Assembly began in November nineteen ninety-eight, when a Russian Proton rocket launched Zarya, the first module."
+  },
+  "orb-build/1": {
+   "ms": 4900,
+   "recipe": "87d152048ac14ba4",
+   "spoken": "Two weeks later, Endeavour brought Unity. Zvezda added crew quarters in July two thousand.",
+   "take": 1
+  },
+  "orb-build/2": {
+   "ms": 5680,
+   "recipe": "ac81705c0127147a",
+   "spoken": "On the second of November, two thousand, the first crew moved in. People have lived aboard ever since."
+  },
+  "orb-build/3": {
+   "ms": 7020,
+   "recipe": "9a20c3f02ebe48f5",
+   "spoken": "Then came Destiny, the truss, and labs from Europe and Japan. The last solar wings arrived in two thousand and nine."
+  },
+  "orb-build/4": {
+   "ms": 5040,
+   "recipe": "ea920b9a0708e4a0",
+   "spoken": "It took forty-two assembly flights, thirty-seven of them by Space Shuttle, and more than a decade of work."
+  },
+  "orb-build/5": {
+   "ms": 4970,
+   "recipe": "c9a0fe2e012ab53b",
+   "spoken": "This is the result, photographed from a departing Soyuz, on the fourth of October, twenty eighteen."
+  },
+  "orb-day/0": {
+   "ms": 6710,
+   "recipe": "ef27179ff3e5c9b0",
+   "spoken": "The ISS circles Earth every ninety-three minutes, so its crew sees sixteen sunrises and sixteen sunsets a day.",
+   "take": 1
+  },
+  "orb-day/1": {
+   "ms": 6270,
+   "recipe": "eea1cafe7af804b1",
+   "spoken": "The station keeps Greenwich time. Crews wake at oh six hundred, and plan the day with ground teams around the world."
+  },
+  "orb-day/2": {
+   "ms": 4900,
+   "recipe": "0dcf7250a75ba04c",
+   "spoken": "At least two hours of daily exercise slows the loss of bone and muscle in weightlessness."
+  },
+  "orb-day/3": {
+   "ms": 5820,
+   "recipe": "e9e6aeaac846d602",
+   "spoken": "Science and maintenance fill most of the day. Lunch is at thirteen hundred, and lights out is at twenty-one thirty."
+  },
+  "orb-day/4": {
+   "ms": 6420,
+   "recipe": "bfd71d0846fa5f0e",
+   "spoken": "Nearly every drop of water is reused. The recycling system now recovers ninety-eight percent of it, including urine."
+  },
+  "orb-shuttle/0": {
+   "ms": 7210,
+   "recipe": "0095df695c142b5e",
+   "spoken": "On the twelfth of April, nineteen eighty-one, Columbia launched with two pilots aboard. The first winged, reusable spacecraft to reach orbit."
+  },
+  "orb-shuttle/1": {
+   "ms": 6190,
+   "recipe": "4f9ea58a94b4a3ef",
+   "spoken": "Over thirty years, five orbiters flew one hundred and thirty-five missions, and carried three hundred and fifty-five people from sixteen countries.",
+   "take": 1
+  },
+  "orb-shuttle/2": {
+   "ms": 5590,
+   "recipe": "3e26f0cb9de9d7a1",
+   "spoken": "They launched Hubble, docked with Mir nine times, and flew thirty-seven missions to build and supply the ISS."
+  },
+  "orb-shuttle/3": {
+   "ms": 7210,
+   "recipe": "bd050cdf51354e5f",
+   "spoken": "Two were lost with their crews. Challenger in nineteen eighty-six, Columbia in two thousand and three. Fourteen people died."
+  },
+  "orb-shuttle/4": {
+   "ms": 7850,
+   "recipe": "d77055806a644a66",
+   "spoken": "Atlantis landed for the last time on the twenty-first of July, twenty eleven. The US then flew crews on Russian Soyuz, until twenty twenty.",
+   "take": 2
+  },
+  "orb-price/0": {
+   "ms": 9270,
+   "recipe": "2236b87b7d151f4d",
+   "spoken": "Every kilogram sent to orbit has a price. On the Space Shuttle, a kilogram cost about sixty-five thousand four hundred dollars, adjusted for inflation to twenty twenty-one."
+  },
+  "orb-price/1": {
+   "ms": 7160,
+   "recipe": "1545a0892f225892",
+   "spoken": "Saturn five cost about five thousand four hundred dollars per kilogram, because each launch lifted around one hundred and forty tonnes at once."
+  },
+  "orb-price/2": {
+   "ms": 7820,
+   "recipe": "6f7ab5c73f878301",
+   "spoken": "Falcon nine, whose first stage lands and flies again, brought it to about two thousand six hundred dollars. The first landing came in twenty fifteen."
+  },
+  "orb-price/3": {
+   "ms": 9050,
+   "recipe": "00241939bff07bfd",
+   "spoken": "Falcon Heavy is about one thousand five hundred dollars. A million dollars now lifts six hundred and sixty-seven kilograms. On the shuttle, it bought fifteen."
+  },
+  "orb-price/4": {
+   "ms": 6660,
+   "recipe": "7145257a26420d08",
+   "spoken": "Cheaper launches changed who goes. Since twenty twenty, NASA has bought crew flights to the ISS as a service.",
+   "take": 1
+  },
+  "fur-ladder/0": {
+   "ms": 7120,
+   "recipe": "300acfdcd5209374",
+   "spoken": "Space starts one hundred kilometers up. The ISS circles at four hundred kilometers, and light covers that in about a millisecond."
+  },
+  "fur-ladder/1": {
+   "ms": 5820,
+   "recipe": "8d74772cac3ac11c",
+   "spoken": "Every tick on this ladder is ten times farther than the last. The Moon sits one point three light-seconds out."
+  },
+  "fur-ladder/2": {
+   "ms": 4750,
+   "recipe": "c31c42e0a7a5080a",
+   "spoken": "Mars swings between three and twenty-two light-minutes away, so every rover command arrives late."
+  },
+  "fur-ladder/3": {
+   "ms": 9190,
+   "recipe": "2a17ea44ade4dca3",
+   "spoken": "On the eighteenth of November, twenty twenty-six, Voyager one passed one light-day. Twenty-five point nine billion kilometers, farther than anything else we have built."
+  },
+  "fur-ladder/4": {
+   "ms": 8380,
+   "recipe": "0e55129bfb745b4b",
+   "spoken": "Now scale it down, so the ISS is just one millimeter away. The Moon would then be a meter off, and Voyager one, sixty-five kilometers."
+  },
+  "fur-hubble/0": {
+   "ms": 7850,
+   "recipe": "4b42391a46953674",
+   "spoken": "April nineteen ninety. Discovery carries Hubble to orbit, a thirteen point two meter tube, built around a two point four meter mirror."
+  },
+  "fur-hubble/1": {
+   "ms": 5920,
+   "recipe": "fbd496406d6e838f",
+   "spoken": "The first images came back fuzzy. The mirror's edge had been ground two point two micrometers too flat.",
+   "take": 2
+  },
+  "fur-hubble/2": {
+   "ms": 5440,
+   "recipe": "2127a0b2454f3c22",
+   "spoken": "In December nineteen ninety-three, spacewalkers fitted corrective optics, and Hubble finally saw sharply."
+  },
+  "fur-hubble/3": {
+   "ms": 7620,
+   "recipe": "01608d70bf73b75d",
+   "spoken": "Five shuttle crews serviced it in all. The last left in May two thousand and nine, and it still circles Earth fifteen times a day."
+  },
+  "fur-patch/0": {
+   "ms": 6500,
+   "recipe": "7a6e0dfa9552e1d2",
+   "spoken": "December nineteen ninety-five. Hubble aims at a patch beside the Big Dipper, that looked empty to every earlier telescope."
+  },
+  "fur-patch/1": {
+   "ms": 6350,
+   "recipe": "df1322915b9c1867",
+   "spoken": "The patch is as wide as a dime, seen from twenty-three meters away. A twenty-four-millionth of the sky."
+  },
+  "fur-patch/2": {
+   "ms": 6360,
+   "recipe": "e1b029a0c8d37de2",
+   "spoken": "For ten days, the eighteenth to the twenty-eighth of December, Hubble stares at it, and stacks three hundred and forty-two exposures."
+  },
+  "fur-deep/0": {
+   "ms": 5650,
+   "recipe": "b4ed13112441648d",
+   "spoken": "Almost every speck here is a galaxy. About three thousand of them, inside that empty-looking patch."
+  },
+  "fur-deep/1": {
+   "ms": 5370,
+   "recipe": "48b5902e0555adf7",
+   "spoken": "Only a handful are stars in our own galaxy. The four spikes come from Hubble's optics."
+  },
+  "fur-deep/2": {
+   "ms": 5470,
+   "recipe": "6e35b794ac07e4d2",
+   "spoken": "The faintest red smudges are so far away, that we see them as they were more than ten billion years ago.",
+   "take": 2
+  },
+  "fur-deep/3": {
+   "ms": 5600,
+   "recipe": "ac832ee0c187c32c",
+   "spoken": "Tile the whole sky with patches like this, and you count more than seventy billion galaxies, at this depth."
+  },
+  "fur-deep/4": {
+   "ms": 6490,
+   "recipe": "45f08fb8233d5e63",
+   "spoken": "Hubble looked deeper in two thousand and four. Webb's first deep field, in twenty twenty-two, took just twelve point five hours."
+  },
+  "fur-voyager/0": {
+   "ms": 6920,
+   "recipe": "3404ccfac96df200",
+   "spoken": "Voyager two launched on the twentieth of August, nineteen seventy-seven. Voyager one left on the fifth of September, on a faster path."
+  },
+  "fur-voyager/1": {
+   "ms": 6540,
+   "recipe": "e9ac9121f25bae0d",
+   "spoken": "A planetary line-up, that comes once every one hundred and seventy-five years, let each planet's gravity fling them to the next."
+  },
+  "fur-voyager/2": {
+   "ms": 8450,
+   "recipe": "bb125f4402fbcb2f",
+   "spoken": "Voyager one passed Jupiter and Saturn. Voyager two went on to Uranus in nineteen eighty-six, and Neptune in nineteen eighty-nine, still their only visitor."
+  },
+  "fur-voyager/3": {
+   "ms": 7150,
+   "recipe": "5f9e61ebf4c9d5b3",
+   "spoken": "Both have crossed the heliopause into interstellar space. Voyager one in twenty twelve, Voyager two in twenty eighteen.",
+   "take": 1
+  },
+  "fur-voyager/4": {
+   "ms": 7530,
+   "recipe": "0b47ac6717a355de",
+   "spoken": "Each carries a golden record. One hundred and fifteen images, greetings in fifty-five languages, and ninety minutes of music."
+  },
+  "fur-turn/0": {
+   "ms": 8420,
+   "recipe": "0e47460bb5368dd3",
+   "spoken": "The fourteenth of February, nineteen ninety. Voyager one is six billion kilometers out, when, at Carl Sagan's urging, it turns its cameras back home."
+  },
+  "fur-turn/1": {
+   "ms": 6540,
+   "recipe": "a05d2a1846eb233f",
+   "spoken": "It shoots sixty frames, a family portrait of six planets. Minutes later, its cameras are switched off for good."
+  },
+  "fur-dot/0": {
+   "ms": 6820,
+   "recipe": "e81a1dc0ac062d3f",
+   "spoken": "From six billion kilometers, Earth fills nought point one two of a pixel, caught in a beam of sunlight, scattered inside the camera."
+  },
+  "fur-dot/1": {
+   "ms": 6220,
+   "recipe": "ea426851b3a3ac0d",
+   "spoken": "Carl Sagan called it a pale blue dot. Every human who has ever lived, lived on that speck."
+  },
+  "fur-dot/2": {
+   "ms": 4280,
+   "recipe": "4fbc14f3c7bf89f5",
+   "spoken": "Voyager one has since gone more than four times farther, and it is still going.",
+   "take": 2
+  },
+  "fur-webb/0": {
+   "ms": 8870,
+   "recipe": "95b92356eaae3c45",
+   "spoken": "Christmas Day, twenty twenty-one, twelve twenty UTC. An Ariane five lifts Webb off from Kourou, folded to fit inside the fairing."
+  },
+  "fur-webb/1": {
+   "ms": 7500,
+   "recipe": "3d346ffc78852c78",
+   "spoken": "Over two weeks, it unfolds itself. A sunshield the size of a tennis court, then a six point five meter mirror of eighteen segments.",
+   "take": 1
+  },
+  "fur-webb/2": {
+   "ms": 7450,
+   "recipe": "06a12a51d31a2459",
+   "spoken": "Three hundred and forty-four steps each had to work the first time. On the eighth of January, twenty twenty-two, the last mirror wing latched."
+  },
+  "fur-webb/3": {
+   "ms": 7760,
+   "recipe": "6e21de3c4e4f93fd",
+   "spoken": "Behind five layers of shade, the sunny side reaches one hundred and ten degrees Celsius, while the telescope cools below minus two hundred and twenty-three degrees Celsius."
+  },
+  "fur-webb/4": {
+   "ms": 7150,
+   "recipe": "5f52aa20a414494f",
+   "spoken": "On the twenty-fourth of January, it reached L two, one point five million kilometers out, to see farther back in time than Hubble ever could.",
+   "take": 2
+  },
+  "ret-rovers/0": {
+   "ms": 6750,
+   "recipe": "264b62f366b5d58e",
+   "spoken": "Since nineteen ninety-seven, NASA has landed five rovers on Mars, and each generation has been far bigger than the last."
+  },
+  "ret-rovers/1": {
+   "ms": 9450,
+   "recipe": "12c605124045e528",
+   "spoken": "Sojourner weighed ten point six kilograms. Perseverance, landed in twenty twenty-one, weighs one thousand and twenty-five kilograms. Almost a hundred times more."
+  },
+  "ret-rovers/2": {
+   "ms": 7650,
+   "recipe": "7ee2fdd2fca64535",
+   "spoken": "The twins, Spirit and Opportunity, were built to last ninety sols. Opportunity kept working for five thousand one hundred and eleven."
+  },
+  "ret-rovers/3": {
+   "ms": 8840,
+   "recipe": "7255b4d23f8ad7f9",
+   "spoken": "It drove forty-five point one six kilometers, the off-world record, until the eleventh of October, twenty twenty-six, when Perseverance passed forty-five point two two kilometers."
+  },
+  "ret-rovers/4": {
+   "ms": 7860,
+   "recipe": "e205426267fb4d0a",
+   "spoken": "It also carried Ingenuity, a one point eight kilogram helicopter, that made seventy-two flights before its last one, in January twenty twenty-four."
+  },
+  "ret-transfer/0": {
+   "ms": 5890,
+   "recipe": "d212f2ee7e97053a",
+   "spoken": "Earth and Mars line up for a cheap trip only once every twenty-six months or so. Miss the window, and you wait."
+  },
+  "ret-transfer/1": {
+   "ms": 6250,
+   "recipe": "d379339860960d6d",
+   "spoken": "Launch as Mars leads Earth by about forty-four degrees, coast half an orbit outward, and arrive just as Mars gets there."
+  },
+  "ret-transfer/2": {
+   "ms": 6100,
+   "recipe": "f48d837e4b1626c8",
+   "spoken": "Perseverance took two hundred and three days. Then came the seven minutes of terror, flown entirely by its own computer."
+  },
+  "ret-transfer/3": {
+   "ms": 7720,
+   "recipe": "c9b02e58c9830dc5",
+   "spoken": "It hit the air at about twenty thousand kilometers an hour. Four minutes later, eleven kilometers up, a twenty-one point five meter parachute opened."
+  },
+  "ret-transfer/4": {
+   "ms": 6880,
+   "recipe": "0a2af7e2be8ee5ff",
+   "spoken": "About twenty meters above Jezero crater, a rocket-powered sky crane lowered the rover on six point four meter cables."
+  },
+  "ret-transfer/5": {
+   "ms": 9840,
+   "recipe": "6eba1be1723c7397",
+   "spoken": "Touchdown. The eighteenth of February, twenty twenty-one. Mars is fifty-four point six to four hundred and one million kilometers away, far too far to steer by hand."
+  },
+  "ret-rockets/0": {
+   "ms": 5480,
+   "recipe": "9b6a3fc98981d331",
+   "spoken": "To return to the Moon, NASA built the Space Launch System, its first new Moon rocket since Saturn five."
+  },
+  "ret-rockets/1": {
+   "ms": 9720,
+   "recipe": "31018a687b1df114",
+   "spoken": "Saturn five stood one hundred and ten point six meters tall. SLS is shorter, at ninety-eight meters. Still a third taller than the Statue of Liberty on its pedestal."
+  },
+  "ret-rockets/2": {
+   "ms": 9850,
+   "recipe": "d5a674b339ec3608",
+   "spoken": "SLS weighs less, at two thousand six hundred and eight tonnes, against about two thousand nine hundred and forty. But it pushes harder, with thirty-nine point one meganewtons, against thirty-three point four."
+  },
+  "ret-rockets/3": {
+   "ms": 7480,
+   "recipe": "91cf9a4add047789",
+   "spoken": "Saturn five could still send more toward the Moon. Forty-three point five to forty-eight point five tonnes, against more than twenty-seven for SLS."
+  },
+  "ret-rockets/4": {
+   "ms": 8820,
+   "recipe": "603e9bdd3845d17d",
+   "spoken": "Saturn five first flew on Apollo four, in November nineteen sixty-seven. SLS first flew Artemis one, on the sixteenth of November, twenty twenty-two."
+  },
+  "ret-rockets/5": {
+   "ms": 7260,
+   "recipe": "6c2fe14a83cda1a0",
+   "spoken": "On the first of April, twenty twenty-six, the second SLS lifted off from Launch Complex thirty-nine B, carrying its first crew.",
+   "take": 2
+  },
+  "ret-artemis/0": {
+   "ms": 8080,
+   "recipe": "865694ee4f88ceda",
+   "spoken": "Artemis two lifted off at twenty-two thirty-five UTC, on the first of April, twenty twenty-six, with four astronauts in an Orion named Integrity."
+  },
+  "ret-artemis/1": {
+   "ms": 5110,
+   "recipe": "a62407131af3144f",
+   "spoken": "Commander Reid Wiseman, pilot Victor Glover, Christina Cook, and Canada's Jeremy Hansen flew it."
+  },
+  "ret-artemis/2": {
+   "ms": 6040,
+   "recipe": "4608cd6108372f04",
+   "spoken": "On the second of April, a five-minute, fifty-second engine burn sent them toward the Moon, on a free-return path.",
+   "take": 2
+  },
+  "ret-artemis/3": {
+   "ms": 5840,
+   "recipe": "41cf6a46bd89f188",
+   "spoken": "Free return means no braking burn. The Moon's gravity bends the path, and slings the ship back home."
+  },
+  "ret-artemis/4": {
+   "ms": 11750,
+   "recipe": "6ecad419ad2b5275",
+   "spoken": "On the sixth of April, they passed six thousand five hundred and forty-five kilometers above the far side, and reached four hundred and six thousand seven hundred and seventy-one kilometers, beating Apollo thirteen's record."
+  },
+  "ret-artemis/5": {
+   "ms": 7760,
+   "recipe": "d456356deb1a76c4",
+   "spoken": "Integrity splashed down off San Diego at seven minutes past midnight UTC, on the eleventh of April, after nine days, one hour and thirty-two minutes."
+  },
+  "ret-artemis/6": {
+   "ms": 6760,
+   "recipe": "9cc0b74b593e6c75",
+   "spoken": "About one point one two million kilometers in all. The USS John P Murtha picked the crew out of the Pacific."
+  },
+  "ret-next/0": {
+   "ms": 5370,
+   "recipe": "e504eea046610ca6",
+   "spoken": "From behind the Moon, on the sixth of April, the crew photographed Earth setting below the lunar horizon."
+  },
+  "ret-next/1": {
+   "ms": 7520,
+   "recipe": "606189707d142af4",
+   "spoken": "Next comes Artemis three, targeted for twenty twenty-seven. About fourteen days in Earth orbit, docking with two lunar landers."
+  },
+  "ret-next/2": {
+   "ms": 4220,
+   "recipe": "6699b32e3ed87672",
+   "spoken": "Its crew is Bresnik, Rubio and Douglas of NASA, with Parmitano of ESA."
+  },
+  "ret-next/3": {
+   "ms": 4290,
+   "recipe": "4b4519fb4bcfff79",
+   "spoken": "The first Artemis landing is now planned for Artemis four, targeted for twenty twenty-eight."
+  },
+  "ret-next/4": {
+   "ms": 5840,
+   "recipe": "e4ca6924f6eea294",
+   "spoken": "Other plans have stalled. Gateway was paused in March twenty twenty-six, and Mars Sample Return was cancelled."
+  },
+  "ret-next/5": {
+   "ms": 4970,
+   "recipe": "909f0468fa095e02",
+   "spoken": "Nearly seventy years after Sputnik, the next footprints on the Moon are targeted for twenty twenty-eight."
+  },
+  "finale/0": {
+   "ms": 7370,
+   "recipe": "49a1c7f41cb82970",
+   "spoken": "Since Sputnik, about seven hundred and fifty people have flown above one hundred kilometers, the edge of space, and about six hundred and fifty reached orbit."
+  },
+  "finale/1": {
+   "ms": 6950,
+   "recipe": "822f62f68913a4e0",
+   "spoken": "Only twenty-eight have left low Earth orbit. Twenty-four Apollo astronauts, and the four who flew around the Moon on Artemis two."
+  },
+  "finale/2": {
+   "ms": 8860,
+   "recipe": "7c56ea8ed68c1c7b",
+   "spoken": "Valery Polyakov stayed four hundred and thirty-seven days on a single flight. Oleg Kononenko has spent more than one thousand one hundred and ten days in space."
+  },
+  "finale/3": {
+   "ms": 7270,
+   "recipe": "857d485dd991eeb8",
+   "spoken": "About seventeen thousand three hundred working satellites circle Earth today, and the ISS has had a crew aboard every day since November two thousand."
+  },
+  "finale/4": {
+   "ms": 4830,
+   "recipe": "6a299638011a28e3",
+   "spoken": "And Voyager one, launched in nineteen seventy-seven, still calls home from more than a light-day away."
+  },
+  "credits/0": {
+   "ms": 1190,
+   "recipe": "69dd3a4719227433",
+   "spoken": "Thank you for watching."
+  }
+ }
+}

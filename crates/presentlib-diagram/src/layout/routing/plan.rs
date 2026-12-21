@@ -98,11 +98,14 @@ pub(in crate::layout) fn build_geometry(
         &preferred,
         &min_dist,
     );
-    let candidates = [
-        geometry_for_positions(inputs, &preferred),
-        geometry_for_positions(inputs, &longest),
-        geometry_for_positions(inputs, &shortest),
-    ];
+    let candidates = [preferred, longest, shortest].map(|mut positions| {
+        let geometry = geometry_for_positions(inputs, &positions);
+        if !super::super::placement::needs_subgraph_bands(graph, &geometry.rects) {
+            return geometry;
+        }
+        separate_subgraphs(graph, layered, &cross_size, &mut positions);
+        geometry_for_positions(inputs, &positions)
+    });
     let cmp = |a: &Geometry, b: &Geometry| {
         let (a_bends, a_detours, a_area) = geometry_cost(a);
         let (b_bends, b_detours, b_area) = geometry_cost(b);
@@ -118,6 +121,51 @@ pub(in crate::layout) fn build_geometry(
             best
         }
     })
+}
+
+/// Give each subgraph a disjoint cross-axis band while retaining its layer spacing.
+fn separate_subgraphs(graph: &FlowGraph, layered: &LayeredGraph, cross: &[f32], pos: &mut [f32]) {
+    if graph.subgraphs.is_empty() {
+        return;
+    }
+    let mut bands = std::collections::BTreeMap::<Vec<usize>, Vec<usize>>::new();
+    for (node, spec) in graph.nodes.iter().enumerate() {
+        let mut ancestry = Vec::new();
+        let mut parent = spec.subgraph;
+        while let Some(index) = parent {
+            ancestry.push(index);
+            parent = graph.subgraphs[index].parent;
+        }
+        ancestry.reverse();
+        bands.entry(ancestry).or_default().push(node);
+    }
+    if bands.len() < 2 {
+        return;
+    }
+    let mut shifts = vec![0.0; graph.nodes.len()];
+    let mut right: Option<f32> = None;
+    for (ancestry, nodes) in bands {
+        let min = nodes
+            .iter()
+            .map(|&i| pos[i] - cross[i] / 2.0)
+            .fold(f32::INFINITY, f32::min);
+        let max = nodes
+            .iter()
+            .map(|&i| pos[i] + cross[i] / 2.0)
+            .fold(f32::NEG_INFINITY, f32::max);
+        let padding = 30.0 * (ancestry.len().max(1) as f32);
+        let shift = right.map_or(0.0, |edge| edge + padding - min);
+        for node in nodes {
+            pos[node] += shift;
+            shifts[node] = shift;
+        }
+        right = Some(max + shift + padding);
+    }
+    for (dummy, &chain_index) in layered.dummy_chain.iter().enumerate() {
+        let chain = &layered.chains[chain_index];
+        let edge = &graph.edges[chain.edge];
+        pos[layered.n_real + dummy] += (shifts[edge.from] + shifts[edge.to]) / 2.0;
+    }
 }
 
 fn geometry_for_positions(inputs: Inputs<'_>, pos: &[f32]) -> Geometry {
@@ -248,10 +296,26 @@ impl Plan<'_> {
         if chain.reversed {
             points.reverse();
         }
+        let label = self.label_spot(ci).map(|mut label| {
+            let (x, y) = label.at;
+            if let Some(nearest) = points
+                .windows(2)
+                .map(|segment| {
+                    let [(ax, ay), (bx, by)] = [segment[0], segment[1]];
+                    let px = x.clamp(ax.min(bx), ax.max(bx));
+                    let py = y.clamp(ay.min(by), ay.max(by));
+                    ((px - x).hypot(py - y), (px, py))
+                })
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+            {
+                label.at = nearest.1;
+            }
+            label
+        });
         RoutedEdge {
             edge: chain.edge,
             points,
-            label: self.label_spot(ci),
+            label,
         }
     }
 

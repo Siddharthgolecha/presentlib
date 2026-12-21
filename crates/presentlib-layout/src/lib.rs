@@ -3,6 +3,7 @@
 use presentlib_ir::SlideAdvance;
 
 pub mod animation;
+mod audio;
 mod connectors;
 mod corners;
 pub use corners::{RoundedPathStep, rounded_path};
@@ -20,10 +21,16 @@ mod table_geometry;
 mod taffy_style;
 mod text;
 mod transform;
+pub use measure::table_cell_font_size;
+pub use measure::{DEFAULT_TABLE_CELL_PADDING, MAX_TABLE_FONT_PT};
 pub use table_geometry::{
-    fit_table_row_heights, table_cell_rectangles, table_cell_rectangles_with_heights,
+    fit_table_row_heights, mirror_table_cells, table_cell_rectangles,
+    table_cell_rectangles_with_heights,
 };
-pub use text::{rich_span_attrs, shape_with_tracking, text_wrap_width, tracked_line_width};
+pub use text::{
+    VisualLineBox, paragraph_line_spacing, rich_span_attrs, shape_with_tracking, shaped_line_box,
+    text_wrap_width, tracked_line_width,
+};
 
 use std::path::Path;
 use std::sync::Arc;
@@ -70,6 +77,9 @@ pub struct LayoutNode {
     pub node: Node,
     pub style: ComputedStyle,
     pub effective_font_size: f32,
+    /// Fractional content width used when shaping text before pixel rounding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_content_width: Option<f32>,
     /// Intrinsic native-table row heights in points, before fitting the table frame.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_row_heights_pt: Vec<f32>,
@@ -92,17 +102,13 @@ pub struct LayoutNode {
 
 impl LayoutNode {
     /// A childless node with no image crop, connector geometry or placeholder binding.
-    pub(crate) fn leaf(
-        rect: Rect,
-        node: Node,
-        style: ComputedStyle,
-        effective_font_size: f32,
-    ) -> Self {
+    pub fn leaf(rect: Rect, node: Node, style: ComputedStyle, effective_font_size: f32) -> Self {
         Self {
             rect,
             node,
             style,
             effective_font_size,
+            text_content_width: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,

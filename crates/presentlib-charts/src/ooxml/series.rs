@@ -1,17 +1,19 @@
 //! Category-series XML: data labels, cell references, trendlines and per-series styling.
 
-use presentlib_ir::{ChartSeries, ChartSpec, Color, ErrorBarKind, ErrorBars, Theme, TrendlineKind};
+use presentlib_ir::{
+    ChartSeries, ChartSpec, Color, ErrorBarKind, ErrorBars, SeriesKind, Theme, TrendlineKind,
+};
 use presentlib_xml::El;
 
-use super::elements::{flag, no_fill_line, point, series_header, solid_fill, val_el};
+use super::elements::{
+    chart_text_properties, flag, no_fill_line, point, series_header, solid_fill, srgb, val_el,
+};
 use crate::xlsx::{col_letter, custom_error_column};
 use crate::{category_label, series_color, series_name};
 
 /// Line widths in EMU.
 const SERIES_LINE_EMU: u32 = 25_400;
 const TRENDLINE_EMU: u32 = 19_050;
-/// Data-label font size in 1/100 pt.
-const DATA_LABEL_FONT_SZ: u32 = 1050;
 
 /// Which of the `<c:show*>` data-label flags are switched on.
 #[derive(Clone, Copy)]
@@ -21,13 +23,13 @@ pub(super) struct ShowFlags {
 }
 
 impl ShowFlags {
-    const NONE: Self = Self {
+    pub(super) const NONE: Self = Self {
         value: false,
         percent: false,
     };
 
     /// The `<c:show*>` flag group that ends every data-label block.
-    fn elements(self) -> [El; 5] {
+    pub(super) fn elements(self) -> [El; 5] {
         [
             val_el("c:showLegendKey", 0),
             val_el("c:showVal", flag(self.value)),
@@ -43,55 +45,100 @@ pub(super) fn dlbls_el(
     color: Option<Color>,
     fmt: Option<&str>,
     label_points: &[usize],
+    position: Option<presentlib_ir::LineLabelPosition>,
+    column_values: Option<&[f32]>,
 ) -> El {
-    let tx_pr = color.map(|c| {
-        El::new("c:txPr")
-            .child(El::new("a:bodyPr"))
-            .child(El::new("a:lstStyle"))
-            .child(
-                El::new("a:p")
-                    .child(
-                        El::new("a:pPr").child(
-                            El::new("a:defRPr")
-                                .attr("sz", DATA_LABEL_FONT_SZ)
-                                .child(solid_fill(c)),
-                        ),
-                    )
-                    .child(El::new("a:endParaRPr").attr("lang", "en-US")),
-            )
+    let point_position = |index: usize| {
+        column_values
+            .and_then(|values| values.get(index))
+            .is_some_and(|&value| value < 0.0 && value.is_finite())
+            .then_some("inBase")
+    };
+    let selected = label_points.iter().map(|&index| {
+        (
+            index,
+            ShowFlags {
+                value: true,
+                ..show
+            },
+            color,
+            point_position(index),
+        )
     });
+    let negative_overrides = column_values
+        .into_iter()
+        .flat_map(|values| 0..values.len())
+        .filter(|&index| {
+            label_points.is_empty()
+                && (show.value || show.percent)
+                && point_position(index).is_some()
+        })
+        .map(|index| (index, show, color, point_position(index)));
+    build_data_labels(
+        if label_points.is_empty() {
+            show
+        } else {
+            ShowFlags::NONE
+        },
+        color,
+        fmt,
+        position,
+        selected.chain(negative_overrides),
+    )
+}
+
+fn data_label_text(color: Option<Color>) -> El {
+    El::new("c:txPr")
+        .child(El::new("a:bodyPr"))
+        .child(El::new("a:lstStyle"))
+        .child(
+            El::new("a:p")
+                .child(
+                    El::new("a:pPr").child(
+                        El::new("a:defRPr")
+                            .attr("sz", crate::DATA_LABEL_FONT_PT * 100)
+                            .child_opt(color.map(solid_fill)),
+                    ),
+                )
+                .child(El::new("a:endParaRPr").attr("lang", "en-US")),
+        )
+}
+
+pub(super) fn build_data_labels(
+    show: ShowFlags,
+    color: Option<Color>,
+    fmt: Option<&str>,
+    position: Option<presentlib_ir::LineLabelPosition>,
+    points: impl IntoIterator<Item = (usize, ShowFlags, Option<Color>, Option<&'static str>)>,
+) -> El {
+    let tx_pr = data_label_text(color);
     let num_fmt = fmt.map(|f| {
         El::new("c:numFmt")
             .attr("formatCode", f)
             .attr("sourceLinked", 0)
     });
 
-    if !label_points.is_empty() {
-        let per_point = label_points.iter().map(|&idx| {
-            let [legend_key, _, cat, ser, pct] = ShowFlags {
-                value: true,
-                ..show
-            }
-            .elements();
-            El::new("c:dLbl")
-                .child(val_el("c:idx", idx))
-                .child_opt(num_fmt.clone())
-                .child_opt(tx_pr.clone())
-                .child(legend_key)
-                .child(val_el("c:showVal", 1))
-                .child(cat)
-                .child(ser)
-                .child(pct)
-        });
-        return El::new("c:dLbls")
-            .children(per_point)
-            .child_opt(num_fmt)
-            .child_opt(tx_pr)
-            .children(ShowFlags::NONE.elements());
-    }
+    let position = position.map(|pos| val_el("c:dLblPos", pos.ooxml()));
     El::new("c:dLbls")
+        .children(
+            points
+                .into_iter()
+                .map(|(index, flags, color, point_position)| {
+                    El::new("c:dLbl")
+                        .child(val_el("c:idx", index))
+                        .child_opt(num_fmt.clone())
+                        .child(data_label_text(color))
+                        .child_opt(
+                            point_position
+                                .map(|value| val_el("c:dLblPos", value))
+                                .or_else(|| position.clone()),
+                        )
+                        .children(flags.elements())
+                }),
+        )
         .child_opt(num_fmt)
-        .child_opt(tx_pr)
+        .child(tx_pr)
+        .child_opt(position)
         .children(show.elements())
 }
 
@@ -176,10 +223,16 @@ fn trendline_parameter_el(kind: TrendlineKind) -> Option<El> {
     }
 }
 
-pub(super) fn trendlines_els(s: &ChartSeries, series_clr: Color, theme: &Theme) -> Vec<El> {
+pub(super) fn trendlines_els(
+    s: &ChartSeries,
+    series_clr: Color,
+    theme: &Theme,
+    positions: Option<&Vec<Option<[f32; 2]>>>,
+) -> Vec<El> {
     s.trendlines
         .iter()
-        .map(|tl| {
+        .enumerate()
+        .map(|(index, tl)| {
             let color = tl
                 .color
                 .as_deref()
@@ -196,6 +249,28 @@ pub(super) fn trendlines_els(s: &ChartSeries, series_clr: Color, theme: &Theme) 
                 .child_opt(trendline_parameter_el(tl.kind))
                 .child(val_el("c:dispRSqr", flag(tl.display_r2)))
                 .child(val_el("c:dispEq", flag(tl.display_eq)))
+                .child_opt(
+                    positions
+                        .and_then(|positions| positions[index])
+                        .map(|[x, y]| {
+                            El::new("c:trendlineLbl")
+                                .child(
+                                    El::new("c:layout").child(
+                                        El::new("c:manualLayout")
+                                            .child(val_el("c:xMode", "edge"))
+                                            .child(val_el("c:yMode", "edge"))
+                                            .child(val_el("c:x", format!("{x:.6}")))
+                                            .child(val_el("c:y", format!("{y:.6}"))),
+                                    ),
+                                )
+                                .child(chart_text_properties(
+                                    "c:txPr",
+                                    crate::VALUE_AXIS_FONT_SZ,
+                                    crate::axis::axis_line_color(theme),
+                                    theme,
+                                ))
+                        }),
+                )
         })
         .collect()
 }
@@ -205,8 +280,11 @@ pub(super) fn build_one_category_series(
     theme: &Theme,
     s_idx: usize,
     s: &ChartSeries,
-    is_line: bool,
+    kind: SeriesKind,
+    layouts: &super::TrendlineLayouts,
 ) -> El {
+    let radar = spec.kind == presentlib_ir::ChartKind::Radar;
+    let is_line = kind == SeriesKind::Line && !radar;
     let color = series_color(spec, theme, s, s_idx);
     let lbl_clr = s
         .label_color
@@ -221,6 +299,12 @@ pub(super) fn build_one_category_series(
         lbl_clr,
         s.format.as_deref().or(spec.data_labels.format.as_deref()),
         &s.label_points,
+        if is_line {
+            spec.line_label_position
+        } else {
+            None
+        },
+        crate::is_clustered_column(spec, s).then_some(s.values.as_slice()),
     );
     let marker_el = is_line.then(|| {
         let sym = s
@@ -240,28 +324,52 @@ pub(super) fn build_one_category_series(
     let col_idx = s_idx + 1;
     series_header(s_idx)
         .child(series_tx_ref(col_idx, &series_name(s, s_idx)))
-        .child(category_series_sp_pr(color, is_line))
+        .child(if radar {
+            El::new("c:spPr")
+                .child(El::new("a:solidFill").child(srgb(color).child(val_el("a:alpha", 22000))))
+                .child(
+                    El::new("a:ln")
+                        .attr("w", SERIES_LINE_EMU)
+                        .child(solid_fill(color)),
+                )
+        } else {
+            category_series_sp_pr(color, is_line)
+        })
+        .child_opt((kind == SeriesKind::Column).then(|| val_el("c:invertIfNegative", 0)))
         .child_opt(marker_el)
+        .children(super::plots::radial_data_points(
+            spec,
+            theme,
+            s.values.len().min(crate::category_point_colors(spec).len()),
+        ))
         .child(dlbls)
-        .children(trendlines_els(s, color, theme))
+        .children(trendlines_els(s, color, theme, layouts.get(s_idx)))
         .child_opt(
             s.error_bars
                 .as_ref()
-                .map(|bars| error_bars_el(bars, s_idx, spec.series.len())),
+                .map(|bars| error_bars_el(bars, s_idx, spec.series.len(), kind)),
         )
         .child(cat_ref_el(&spec.categories, s.values.len()))
         .child(num_ref_el("c:val", col_idx, &s.values))
+        .child_opt(is_line.then(|| val_el("c:smooth", u8::from(s.smooth))))
 }
 
-fn error_bars_el(eb: &ErrorBars, series_idx: usize, series_count: usize) -> El {
+fn error_bars_el(
+    eb: &ErrorBars,
+    series_idx: usize,
+    series_count: usize,
+    series_kind: SeriesKind,
+) -> El {
     let direction = if eb.both_directions { "both" } else { "plus" };
     let (kind, value) = match &eb.kind {
         ErrorBarKind::Fixed { value } => ("fixedVal", Some(*value)),
         ErrorBarKind::Percentage { value } => ("percentage", Some(*value)),
         ErrorBarKind::Custom { .. } => ("cust", None),
     };
+    // PowerPoint uses the implicit value axis for bars and columns. An explicit "y"
+    // draws vertical error bars on horizontal bar charts in the Office editor.
     let mut el = El::new("c:errBars")
-        .child(val_el("c:errDir", "y"))
+        .child_opt((series_kind != SeriesKind::Column).then(|| val_el("c:errDir", "y")))
         .child(val_el("c:errBarType", direction))
         .child(val_el("c:errValType", kind))
         .child(val_el("c:noEndCap", 0));
@@ -277,10 +385,15 @@ fn error_bars_el(eb: &ErrorBars, series_idx: usize, series_count: usize) -> El {
     el
 }
 
-pub(super) fn build_category_series(spec: &ChartSpec, theme: &Theme, is_line: bool) -> Vec<El> {
+pub(super) fn build_category_series(
+    spec: &ChartSpec,
+    theme: &Theme,
+    kind: SeriesKind,
+    layouts: &super::TrendlineLayouts,
+) -> Vec<El> {
     spec.series
         .iter()
         .enumerate()
-        .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, is_line))
+        .map(|(s_idx, s)| build_one_category_series(spec, theme, s_idx, s, kind, layouts))
         .collect()
 }

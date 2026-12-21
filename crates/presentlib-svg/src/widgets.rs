@@ -216,6 +216,7 @@ impl SvgRenderer<'_> {
             let mut lbl_ln = ln.clone();
             lbl_ln.rect.x = r.x + box_size + 6.0;
             lbl_ln.rect.width = (r.width - box_size - 6.0).max(10.0);
+            lbl_ln.text_content_width = None;
             let paras = [label.to_vec()];
             self.emit_paragraphs_svg(&lbl_ln, &paras, true);
         }
@@ -268,6 +269,8 @@ impl SvgRenderer<'_> {
         leg_ln.rect.y = r.y;
         leg_ln.rect.width = lw - 8.0;
         leg_ln.rect.height = 14.0;
+        leg_ln.style.padding = Default::default();
+        leg_ln.text_content_width = None;
         let paras = [spans.to_vec()];
         self.emit_paragraphs_svg(&leg_ln, &paras, false);
     }

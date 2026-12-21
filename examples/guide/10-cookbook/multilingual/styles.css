@@ -1,0 +1,101 @@
+/* Child survival in three languages. One stylesheet for English, French and Arabic; arabic.css adds
+   the Arabic face for the Arabic edition only.
+
+   Type is Noto Sans, subset to Latin, under the SIL Open Font License (fonts/OFL-NotoSans.txt) and
+   embedded in each .pptx. Every slide carries the edition's lang and dir, so :dir(rtl) mirrors the
+   rows. Region colours follow the region on every slide, in a fixed order checked for colour-vision
+   separation. */
+@font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Regular.ttf"); font-weight: normal; }
+@font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Bold.ttf"); font-weight: bold; }
+
+:root {
+  --font-heading: "Noto Sans";
+  --font-body: "Noto Sans";
+  --background: #ffffff;
+  --text: #1d2329;
+  --muted: #5b636c;
+  --surface: #f3f4f5;
+  --border: #dfe2e5;
+  --neutral: #c9ced3;
+  /* Regions, in the order the palette was checked in. */
+  --ssf: #257de0;
+  --mea: #f47230;
+  --sas: #00b894;
+  --lcn: #f2a600;
+  --eas: #ee7fac;
+  --ecs: #008a17;
+  --nac: #6a4ce2;
+  --wld: #1d2329;
+}
+
+slide { padding: 24pt 32pt 14pt 32pt; gap: 8pt; background: background; }
+p, h1, li { font-family: "Noto Sans"; color: text; }
+
+/* Page furniture: an action title, one line of method, then the body and a source line. */
+.t { font-size: 20pt; font-weight: bold; line-height: 1.18; }
+.st { font-size: 10pt; line-height: 1.35; color: muted; }
+.body { gap: 22pt; }
+.foot { gap: 16pt; align-items: end; }
+.src { font-size: 7pt; line-height: 1.3; color: muted; }
+.pn { font-size: 7pt; color: muted; width: 40pt; text-align: right; }
+.pn:dir(rtl) { text-align: left; }
+
+/* Body text */
+.k { font-size: 9pt; font-weight: bold; color: text; }
+.note { font-size: 9pt; line-height: 1.35; color: muted; }
+.fig { font-size: 22pt; font-weight: bold; line-height: 1.1; }
+.fig.s { font-size: 16pt; }
+.lede { font-size: 9.5pt; line-height: 1.35; color: text; }
+.stat { gap: 3pt; }
+.stats { gap: 16pt; }
+
+/* Legends drawn as slide objects, so they mirror with the row */
+.legend { gap: 16pt; height: 14pt; }
+.key { gap: 5pt; align-items: center; }
+.key p { font-size: 8.5pt; color: muted; }
+.swatch { width: 10pt; height: 10pt; }
+.swatch.line { width: 18pt; height: 3pt; }
+.facts { gap: 22pt; }
+
+/* Small multiples */
+.minis { gap: 10pt; }
+.mini { gap: 4pt; }
+.mini .k { font-size: 8.5pt; line-height: 1.25; height: 33pt; white-space: pre-line; }
+.mini .note { font-size: 8.5pt; }
+.ends { height: 10pt; }
+.ends p { font-size: 7.5pt; color: muted; }
+
+/* Share of births and deaths */
+.table { gap: 5pt; }
+.tr { gap: 8pt; align-items: center; height: 26pt; }
+.tr .name { font-size: 8.5pt; line-height: 1.2; }
+.tr .v { font-size: 10pt; font-weight: bold; width: 78pt; text-align: right; }
+.tr .v:dir(rtl) { text-align: left; }
+.th p { font-size: 8pt; color: muted; }
+.th .v { font-size: 8pt; font-weight: normal; color: muted; }
+.swatch.blank { background: background; }
+
+/* Dot strips: one dot per economy */
+.strip { gap: 8pt; align-items: center; min-height: 24pt; }
+.strip .name { font-size: 8.5pt; line-height: 1.2; width: 150pt; white-space: pre-line; }
+.strip .v { font-size: 10pt; font-weight: bold; width: 26pt; text-align: right; }
+.strip .v:dir(rtl) { text-align: left; }
+.dots { gap: 3pt; row-gap: 4pt; flex-wrap: wrap; }
+.dot { width: 11pt; height: 11pt; border: 1pt solid text; background: white; }
+.dot.on { background: text; }
+
+/* Sources and notes */
+.notes { gap: 12pt; }
+.note-item { gap: 2pt; }
+.notes p { font-size: 9.5pt; line-height: 1.4; color: muted; }
+.notes .h { font-size: 10pt; font-weight: bold; color: text; }
+.codes { gap: 1pt; }
+.code { gap: 10pt; }
+.code p { font-size: 9pt; line-height: 1.35; }
+.code .c { width: 90pt; color: text; }
+.checks { gap: 0pt; }
+.ck { gap: 8pt; height: 20pt; align-items: center; border-bottom: 0.5pt solid border; }
+.ck p { font-size: 9pt; color: text; }
+.ck .v { width: 52pt; text-align: right; }
+.ck .v:dir(rtl) { text-align: left; }
+.ck.th p { color: muted; }

@@ -8,7 +8,7 @@ use presentlib_layout::{
     LayoutNode, Rect, fit_table_row_heights, table_cell_rectangles_with_heights,
 };
 
-use crate::escape::FontCss;
+use crate::renderer::SvgRenderer;
 
 /// A table node's content and presentation.
 pub(crate) struct TableParams<'a> {
@@ -19,21 +19,17 @@ pub(crate) struct TableParams<'a> {
     pub zebra: bool,
 }
 
-/// Table text is capped at this size (pt) regardless of the node font size.
-const MAX_TABLE_FONT_PT: f32 = 13.0;
 const BORDER_WIDTH_PT: f32 = 0.75;
 
 /// Resolved colours and geometry shared by every cell of one table.
 struct TableStyle<'a> {
     ln: &'a LayoutNode,
     theme: &'a Theme,
-    font: FontCss<'a>,
     borders: TableBorder,
     border: Color,
     header_bg: Color,
     zebra_bg: Color,
     zebra: bool,
-    font_size: f32,
 }
 
 /// Position of a (possibly spanning) cell in SVG space.
@@ -59,12 +55,10 @@ fn resolve_table_style<'a>(
     ln: &'a LayoutNode,
     params: &TableParams<'a>,
     theme: &'a Theme,
-    font: FontCss<'a>,
 ) -> TableStyle<'a> {
     TableStyle {
         ln,
         theme,
-        font,
         borders: params.borders,
         border: theme
             .resolve_color("border")
@@ -78,7 +72,6 @@ fn resolve_table_style<'a>(
             .resolve_color("surface")
             .unwrap_or(Color::rgb(248, 248, 248)),
         zebra: params.zebra,
-        font_size: ln.style.font_size.min(MAX_TABLE_FONT_PT),
     }
 }
 
@@ -87,15 +80,15 @@ fn emit_table_row(
     cell_boxes: &[Option<Rect>],
     r_idx: usize,
     style: &TableStyle<'_>,
-    out: &mut String,
+    renderer: &mut SvgRenderer<'_>,
 ) {
     for (cell, rect) in row.iter().zip(cell_boxes) {
         if let Some(rect) = rect {
             let cell_box = CellBox::from(*rect);
-            emit_cell_background(cell, r_idx, &cell_box, style, out);
-            overlays::emit_cell_overlays(cell, &cell_box, style, out);
-            cell_text::emit_cell_text(cell, &cell_box, style, out);
-            emit_cell_border(cell, &cell_box, style, out);
+            emit_cell_background(cell, r_idx, &cell_box, style, &mut renderer.out);
+            overlays::emit_cell_overlays(cell, &cell_box, style, &mut renderer.out);
+            cell_text::emit_cell_text(cell, *rect, style, renderer);
+            emit_cell_border(cell, &cell_box, style, &mut renderer.out);
         }
     }
 }
@@ -103,26 +96,27 @@ fn emit_table_row(
 pub(crate) fn emit_table_svg(
     ln: &LayoutNode,
     params: &TableParams<'_>,
-    theme: &Theme,
-    font: FontCss<'_>,
-    out: &mut String,
+    renderer: &mut SvgRenderer<'_>,
 ) {
     let rows = params.rows;
     if rows.is_empty() {
         return;
     }
     let r = ln.rect;
-    let boxes =
+    let mut boxes =
         table_cell_rectangles_with_heights(rows, params.col_widths, r, &ln.table_row_heights_pt);
-    let style = resolve_table_style(ln, params, theme, font);
+    if ln.style.dir == presentlib_ir::TextDir::Rtl {
+        presentlib_layout::mirror_table_cells(&mut boxes, r);
+    }
+    let style = resolve_table_style(ln, params, renderer.theme);
 
     let heights = fit_table_row_heights(rows.len(), r.height, &ln.table_row_heights_pt);
     let mut ry = r.y;
     for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
         let row_h = heights[r_idx];
-        emit_table_row(row, cell_boxes, r_idx, &style, out);
+        emit_table_row(row, cell_boxes, r_idx, &style, renderer);
         if params.borders == TableBorder::Horizontal {
-            out.push_str(&format!(
+            renderer.out.push_str(&format!(
                 "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n",
                 r.x,
                 ry + row_h,
@@ -142,7 +136,7 @@ fn emit_cell_background(
     style: &TableStyle<'_>,
     out: &mut String,
 ) {
-    let default_bg = if cell.header {
+    let default_bg = if cell.header && !cell.row_header {
         Some(style.header_bg)
     } else if style.zebra && row_idx % 2 == 1 {
         Some(style.zebra_bg)

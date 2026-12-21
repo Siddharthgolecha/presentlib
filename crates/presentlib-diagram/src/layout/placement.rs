@@ -41,23 +41,107 @@ pub(super) fn node_sizes(graph: &FlowGraph) -> Vec<(f32, f32)> {
         .collect()
 }
 
-/// Bounding box `(x0, y0, x1, y1)` around each subgraph's member nodes, if it has any.
-pub(super) fn subgraph_bounds(graph: &FlowGraph, raw_rects: &[Rect]) -> Vec<Option<Rect>> {
-    let mut sg_rects: Vec<Option<Rect>> = vec![None; graph.subgraphs.len()];
-    for (idx, nd) in graph.nodes.iter().enumerate() {
-        if let Some(sg) = nd.subgraph {
-            let (nx, ny, nw, nh) = raw_rects[idx];
-            let x0 = nx - SUBGRAPH_PAD;
-            let y0 = ny - SUBGRAPH_PAD - SUBGRAPH_HEADER;
-            let x1 = nx + nw + SUBGRAPH_PAD;
-            let y1 = ny + nh + SUBGRAPH_PAD;
-            sg_rects[sg] = Some(match sg_rects[sg] {
-                None => (x0, y0, x1, y1),
-                Some((ax0, ay0, ax1, ay1)) => (ax0.min(x0), ay0.min(y0), ax1.max(x1), ay1.max(y1)),
-            });
+/// Unpadded bounds of each group's member nodes, including nodes of child groups.
+fn member_bounds(graph: &FlowGraph, rects: &[Rect]) -> Vec<Option<Rect>> {
+    let mut bounds = vec![None; graph.subgraphs.len()];
+    let union = |a: Option<Rect>, b: Rect| {
+        Some(a.map_or(b, |a| {
+            (a.0.min(b.0), a.1.min(b.1), a.2.max(b.2), a.3.max(b.3))
+        }))
+    };
+    for (node, &(x, y, w, h)) in graph.nodes.iter().zip(rects) {
+        if let Some(group) = node.subgraph {
+            bounds[group] = union(bounds[group], (x, y, x + w, y + h));
         }
     }
-    sg_rects
+    for (i, group) in graph.subgraphs.iter().enumerate().rev() {
+        if let (Some(parent), Some(bounds_i)) = (group.parent, bounds[i]) {
+            bounds[parent] = union(bounds[parent], bounds_i);
+        }
+    }
+    bounds
+}
+
+fn member_of(graph: &FlowGraph, mut group: Option<usize>, target: usize) -> bool {
+    while let Some(index) = group {
+        if index == target {
+            return true;
+        }
+        group = graph.subgraphs[index].parent;
+    }
+    false
+}
+
+pub(super) fn needs_subgraph_bands(graph: &FlowGraph, rects: &[Rect]) -> bool {
+    let bounds = member_bounds(graph, rects);
+    let overlaps = |a: Rect, b: Rect| a.0 < b.2 && b.0 < a.2 && a.1 < b.3 && b.1 < a.3;
+    bounds.iter().enumerate().any(|(group, &frame)| {
+        let Some(frame) = frame else {
+            return false;
+        };
+        bounds
+            .iter()
+            .enumerate()
+            .skip(group + 1)
+            .any(|(other, &other_bounds)| {
+                other_bounds.is_some_and(|other_bounds| overlaps(frame, other_bounds))
+                    && !member_of(graph, Some(other), group)
+                    && !member_of(graph, Some(group), other)
+            })
+            || graph.nodes.iter().zip(rects).any(|(node, &(x, y, w, h))| {
+                overlaps(frame, (x, y, x + w, y + h)) && !member_of(graph, node.subgraph, group)
+            })
+    })
+}
+
+/// Padded bounds of each frame. Trim adjoining padding where a group has near neighbours.
+pub(super) fn subgraph_bounds(graph: &FlowGraph, rects: &[Rect]) -> Vec<Option<Rect>> {
+    let member_bounds = member_bounds(graph, rects);
+    member_bounds
+        .iter()
+        .enumerate()
+        .map(|(group, &bounds)| {
+            let b = bounds?;
+            let mut frame = (
+                b.0 - SUBGRAPH_PAD,
+                b.1 - SUBGRAPH_PAD - SUBGRAPH_HEADER,
+                b.2 + SUBGRAPH_PAD,
+                b.3 + SUBGRAPH_PAD,
+            );
+            let mut trim = |other: Rect| {
+                // Choose a separating axis. If both suffice, prefer the wider gap.
+                let x_gap = (other.0 - b.2).max(b.0 - other.2);
+                let y_gap = (other.1 - b.3).max(b.1 - other.3);
+                if x_gap >= y_gap && x_gap >= 0.0 {
+                    if other.0 >= b.2 {
+                        frame.2 = frame.2.min(b.2 + x_gap / 2.0);
+                    } else {
+                        frame.0 = frame.0.max(b.0 - x_gap / 2.0);
+                    }
+                } else if y_gap >= 0.0 {
+                    if other.1 >= b.3 {
+                        frame.3 = frame.3.min(b.3 + y_gap / 2.0);
+                    } else {
+                        frame.1 = frame.1.max(b.1 - y_gap / 2.0);
+                    }
+                }
+            };
+            for (other, &other_bounds) in member_bounds.iter().enumerate() {
+                if !member_of(graph, Some(other), group)
+                    && !member_of(graph, Some(group), other)
+                    && let Some(other_bounds) = other_bounds
+                {
+                    trim(other_bounds);
+                }
+            }
+            for (node, &(x, y, w, h)) in graph.nodes.iter().zip(rects) {
+                if !member_of(graph, node.subgraph, group) {
+                    trim((x, y, x + w, y + h));
+                }
+            }
+            Some(frame)
+        })
+        .collect()
 }
 
 /// Uniform scale plus offset that centres the unscaled layout inside the target box.

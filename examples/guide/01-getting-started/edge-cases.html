@@ -1,10 +1,10 @@
 <!doctype html>
 <!--
-  Intentionally sloppy deck. It passes `lint --strict` and `build --strict`
-  because every mistake below is silent. Compare the SVG preview with the
-  intent in each comment.
+  A deck with deliberate mistakes. None of them is a warning, so it passes `lint --strict` and
+  `build --strict`: all but the last print an advisory, which `--strict` does not fail on, and
+  the last one is silent. Compare the preview with the intent in each comment.
 -->
-<deck title="Silent mistakes" theme="midnight" size="widescreen">
+<deck title="Mistakes that still build" theme="midnight" size="widescreen">
   <!-- theme="midnight" is unknown: the deck uses `default`.
        size="widescreen" is invalid: the deck is 960 x 540 pt. -->
 
@@ -13,9 +13,11 @@
     <style>h1 { color: red; }</style>
     <!-- A <style> inside a <slide> is ignored: the title stays text-coloured. -->
     <h1>Title</h1>
-    <h4>Not a supported heading</h4>
-    <!-- <h4> and <headr> become generic containers. Their text renders as body text. -->
+    <h4>A supported heading</h4>
+    <!-- <h4> is a real heading and uses the theme's h4 text style. -->
     <headr>Misspelt tag</headr>
+    <!-- <headr> is not an element: it becomes a generic box, so its text renders as body text. -->
+    <!-- align on a <p> is accepted without an advisory, but it does not align the text. -->
     <p align="center">align does not centre this text.</p>
     <p text-align="center">text-align centres the text.</p>
   </slide>

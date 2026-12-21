@@ -12,8 +12,6 @@ const CONNECTOR_FALLBACK_COLOR: Color = Color::rgb(51, 51, 51);
 const CONNECTOR_DEFAULT_STROKE_PT: f32 = 1.5;
 /// Connector label font size (pt).
 const CONNECTOR_LABEL_FONT_PT: f32 = 9.5;
-/// Gap (pt) between a connector's midpoint and its label baseline.
-const CONNECTOR_LABEL_GAP_PT: f32 = 4.0;
 
 /// A connector node's presentation.
 pub(crate) struct ConnectorSpec<'a> {
@@ -104,23 +102,17 @@ impl SvgRenderer<'_> {
         if let Some(lbl) = spec.label
             && !lbl.trim().is_empty()
         {
-            if let Some((lx, ly)) = route.and_then(|r| r.label_at) {
-                // Label centred on its reserved spot; a halo in the theme background keeps it
-                // legible over the line.
-                let halo = self.theme.background.to_css();
-                self.out.push_str(&format!(
-                    "  <text x=\"{lx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{CONNECTOR_LABEL_FONT_PT}\" fill=\"{clr_css}\" stroke=\"{halo}\" stroke-width=\"3\" stroke-linejoin=\"round\" paint-order=\"stroke\">{}</text>\n",
-                    ly + CONNECTOR_LABEL_FONT_PT * 0.35,
-                    self.font_css().family(&self.theme.body_font),
-                    svg_escape(lbl)
-                ));
-                return;
-            }
-            let mx = (x1 + x2) * 0.5;
-            let my = (y1 + y2) * 0.5;
+            let (lx, ly) = route
+                .and_then(ConnectorRoute::label_position)
+                .unwrap_or(((x1 + x2) * 0.5, (y1 + y2) * 0.5));
+            let width = (lbl.chars().count() as f32 * 6.5 + 10.0).max(28.0);
             self.out.push_str(&format!(
-                "  <text x=\"{mx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{CONNECTOR_LABEL_FONT_PT}\" fill=\"{clr_css}\">{}</text>\n",
-                my - CONNECTOR_LABEL_GAP_PT,
+                "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{width:.2}\" height=\"16\" fill=\"{}\"{opacity}/>\n",
+                lx - width * 0.5, ly - 8.0, self.theme.background.to_css(),
+            ));
+            self.out.push_str(&format!(
+                "  <text x=\"{lx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{CONNECTOR_LABEL_FONT_PT}\" fill=\"{clr_css}\"{opacity}>{}</text>\n",
+                ly + CONNECTOR_LABEL_FONT_PT * 0.35,
                 self.font_css().family(&self.theme.body_font),
                 svg_escape(lbl)
             ));

@@ -1,7 +1,7 @@
 <!-- Chapter III · Seeing Further: how far our instruments reach, from Hubble to Voyager to Webb. -->
 
 <!-- III.1 · Distance ladder: a light front runs out along a log scale and lights each rung. -->
-<slide name="fur-ladder" class="ch-further" transition="fade" transition-option="through-black" transition-duration="1100ms" advance-after="{{ sceneMs('fur-ladder') + 400 }}ms">
+<slide name="fur-ladder" class="ch-further" transition="fade" transition-option="through-black" transition-duration="1100ms" advance-after="{{ sceneMs('fur-ladder') + 400 }}ms" background-audio="audio/acts/fur-ladder.mp3" background-audio-slides="2">
   <star-field scene="fur-ladder" seed="301" count="120" sparkle="5" />
   <p class="ghost fur-ghost" x="330pt" y="40pt" width="630pt" animate-sequence="{{ glide(0, sceneMs('fur-ladder'), -60, 0) }}">FURTHER</p>
 
@@ -21,7 +21,7 @@
   <svg class="fur-ticks" viewBox="0 0 834 8" decorative animate-sequence="{{ enter(500, 'wipe', 900, { direction: 'left' }) }}">{{ furTickSvg() }}</svg>
   <p class="fur-tick-l" p-for="k in furTicks()" x="{{ k.label }}pt" animate-sequence="{{ k.seq }}">{{ k.n }}</p>
   <shape class="fur-axis-lit" x="{{ furFront().x0 }}pt" width="{{ furFront().dx }}pt" decorative
-         animate-sequence="{{ enter(furFront().t0, 'wipe', furFront().dur, { direction: 'left' }) }}" />
+         animate-sequence="{{ enter(furFront().t0, 'wipe', furFront().dur, sfx('whoosh-soft', { direction: 'left' })) }}" />
   <img class="fur-ladder-earth" src="assets/earth-blue-marble.png" alt="Earth"
        animate-sequence="{{ seq(enter(200, 'fade-zoom', 700), [fx('emphasis-grow-shrink', furFront().t0, furFront().dur, { options: { amount: 45 } })]) }}" />
 
@@ -42,7 +42,7 @@
 
   <!-- The same ladder shrunk to everyday sizes. -->
   <column class="panel fur-shrink">
-    <p class="label" animate-sequence="{{ enter(cue('fur-ladder', 4) + 300, 'fade') }}">SHRINK IT · IF THE ISS WERE 1 MM AWAY, THESE WOULD BE</p>
+    <p class="label" animate-sequence="{{ enter(cue('fur-ladder', 4) + 300, 'fade') }}">SCALE IT DOWN · IF THE ISS WERE 1 MM AWAY, THESE WOULD BE</p>
     <row class="fur-shrink-row">
       <group class="stat" p-for="s in stats('fur-ladder').slice(2)" animate-sequence="{{ s.seq }}">
         <row class="stat-row"><p class="stat-v gold">{{ s.v }}</p><p class="stat-u">{{ s.u }}</p></row>
@@ -80,11 +80,11 @@
   <p class="fur-star-l a" animate-sequence="{{ enter(cue('fur-hubble', 1) + 1300, 'fade') }}">1990 · SMEARED</p>
   <p class="fur-arrow" animate-sequence="{{ enter(cue('fur-hubble', 2) + 300, 'wipe', 500, { direction: 'left' }) }}">→</p>
   <svg class="fur-star b" viewBox="0 0 100 100" alt="The same star as a sharp point with four thin diffraction spikes"
-       animate-sequence="{{ seq(enter(cue('fur-hubble', 2) + 600, 'zoom', 500), loop('emphasis-pulse', cue('fur-hubble', 2) + 1200, 600, 2)) }}">
+       animate-sequence="{{ seq(enter(cue('fur-hubble', 2) + 600, 'zoom', 500, sfx('shutter')), loop('emphasis-pulse', cue('fur-hubble', 2) + 1200, 600, 2)) }}">
     <path d="M50 8 L52 48 L92 50 L52 52 L50 92 L48 52 L8 50 L48 48 Z" fill="#fff7d6"/><circle cx="50" cy="50" r="7" fill="#ffffff"/>
   </svg>
   <p class="fur-star-l b" animate-sequence="{{ enter(cue('fur-hubble', 2) + 900, 'fade') }}">1993 · CORRECTED</p>
-  <p class="note fur-flaw" animate-sequence="{{ enter(cue('fur-hubble', 1) + 2400, 'float-in') }}">The error, 2.2 micrometres at the mirror's edge, is about 1/50 the thickness of a sheet of paper. Engineers fixed it with matching optics instead of a new mirror.</p>
+  <p class="note fur-flaw" animate-sequence="{{ enter(said('fur-hubble', 1, 'two point two micrometers'), 'float-in') }}">The error, 2.2 micrometres at the mirror's edge, is about 1/50 the thickness of a sheet of paper. Engineers fixed it with matching optics instead of a new mirror.</p>
 
   <!-- Five servicing missions along the bottom of the photo. -->
   <shape class="fur-svc-line" decorative animate-sequence="{{ enter(cue('fur-hubble', 2) + 200, 'wipe', 2800, { direction: 'left' }) }}" />
@@ -105,7 +105,7 @@
 </slide>
 
 <!-- III.3a · The patch: the Big Dipper, and a speck of sky beside it that seemed empty. -->
-<slide name="fur-patch" class="ch-deep" transition="fade" transition-option="through-black" transition-duration="1000ms" advance-after="{{ sceneMs('fur-patch') + 400 }}ms">
+<slide name="fur-patch" class="ch-deep" transition="fade" transition-option="through-black" transition-duration="1000ms" advance-after="{{ sceneMs('fur-patch') + 400 }}ms" background-audio="audio/acts/fur-patch.mp3" background-audio-slides="2">
   <svg class="stars" viewBox="0 0 960 460" decorative>{{ starSvg(331, 150, 960, 460, 0.3) }}</svg>
   <shape class="twinkle" kind="ellipse" decorative p-for="t in furTwinkles(338, 5, 'fur-patch')" x="{{ t.x }}pt" y="{{ t.y }}pt" width="{{ t.size }}pt" height="{{ t.size }}pt" animate-sequence="{{ t.seq }}" />
   <p class="ghost fur-ghost" x="420pt" y="356pt" width="540pt" animate-sequence="{{ glide(0, sceneMs('fur-patch'), -30, 0) }}">EMPTY?</p>
@@ -119,10 +119,10 @@
 
   <!-- The field itself: a picture of the Deep Field, shrunk to its place on the sky. -->
   <shape kind="ellipse" class="fur-patch-ring" x="{{ furField().cx - 12 }}pt" y="{{ furField().cy - 12 }}pt" decorative
-         animate-sequence="{{ seq(enter(cue('fur-patch', 0) + 2400, 'zoom', 400), loop('emphasis-pulse', cue('fur-patch', 0) + 2900, 800, 8)) }}" />
+         animate-sequence="{{ seq(enter(said('fur-patch', 0, 'a patch beside'), 'zoom', 400, sfx('ping')), loop('emphasis-pulse', said('fur-patch', 0, 'a patch beside') + 500, 800, 8)) }}" />
   <img class="fur-patch-img" src="assets/further-deep-field.jpg" morph-id="fur-field" x="{{ furField().x }}pt" y="{{ furField().y }}pt" alt="The Hubble Deep Field patch, shown at its place in the sky"
-       animate-sequence="{{ enter(cue('fur-patch', 0) + 2600, 'zoom', 400) }}" />
-  <column class="fur-patch-tag" x="{{ furField().cx + 20 }}pt" y="{{ furField().cy - 22 }}pt" group animate-sequence="{{ enter(cue('fur-patch', 0) + 3000, 'float-in') }}">
+       animate-sequence="{{ enter(said('fur-patch', 0, 'a patch beside') + 200, 'zoom', 400) }}" />
+  <column class="fur-patch-tag" x="{{ furField().cx + 20 }}pt" y="{{ furField().cy - 22 }}pt" group animate-sequence="{{ enter(said('fur-patch', 0, 'a patch beside') + 600, 'float-in') }}">
     <p class="label">HUBBLE DEEP FIELD</p>
     <p class="note">2.6 arcminutes across, enlarged here to be seen</p>
   </column>
@@ -186,7 +186,7 @@
 </slide>
 
 <!-- III.4 · Voyager: both probes fly the grand tour leg by leg; the golden record spins. -->
-<slide name="fur-voyager" class="ch-further" transition="fade" transition-option="through-black" transition-duration="1000ms" advance-after="{{ sceneMs('fur-voyager') + 400 }}ms">
+<slide name="fur-voyager" class="ch-further" transition="fade" transition-option="through-black" transition-duration="1000ms" advance-after="{{ sceneMs('fur-voyager') + 400 }}ms" background-audio="audio/acts/fur-voyager.mp3" background-audio-slides="3">
   <star-field scene="fur-voyager" seed="353" count="130" sparkle="5" />
   <p class="ghost fur-ghost" x="500pt" y="356pt" width="460pt" animate-sequence="{{ glide(0, sceneMs('fur-voyager'), -36, 0) }}">TOUR</p>
 
@@ -198,7 +198,7 @@
   <svg class="fur-planet" p-for="p in furPlanetIcons()" x="{{ p.x }}pt" y="{{ p.y }}pt" width="{{ p.w }}pt" height="{{ p.h }}pt" viewBox="{{ p.vb }}" alt="{{ p.name }}"
        animate-sequence="{{ p.seq }}">{{ p.svg }}</svg>
   <p class="fur-planet-l" p-for="p in furPlanetLabels()" x="{{ p.x }}pt" y="{{ p.y }}pt" animate-sequence="{{ p.seq }}">{{ p.name }}</p>
-  <svg class="fur-helio" viewBox="860 96 70 332" decorative animate-sequence="{{ enter(cue('fur-voyager', 3), 'wipe', 900, { direction: 'top' }) }}">
+  <svg class="fur-helio" viewBox="860 96 70 332" decorative animate-sequence="{{ enter(cue('fur-voyager', 3), 'wipe', 900, sfx('whoosh-soft', { direction: 'top' })) }}">
     <path d="M 875.3 104.3 A 275 275 0 0 1 875.3 419.7" stroke="#fde68a" stroke-width="1.4" stroke-dasharray="4 4" fill="none"/>
   </svg>
   <p class="fur-helio-l" animate-sequence="{{ enter(cue('fur-voyager', 3) + 400, 'fade') }}">HELIOPAUSE ≈ 120 AU · NOT TO SCALE</p>
@@ -241,11 +241,11 @@
     </row>
     <row class="fur-record-row">
       <img class="fur-record" src="assets/further-golden-record.png" alt="The Voyager golden record"
-           animate-sequence="{{ seq(enter(cue('fur-voyager', 4), 'fade-zoom', 700), [fx('emphasis-spin', cue('fur-voyager', 4) + 600, 5200, { options: { amount: 720, smoothStart: 0, smoothEnd: 0 } })]) }}" />
+           animate-sequence="{{ seq(enter(cue('fur-voyager', 4), 'fade-zoom', 700), [fx('emphasis-spin', cue('fur-voyager', 4) + 600, 5200, sfx('record', { options: { amount: 720, smoothStart: 0, smoothEnd: 0 } }))]) }}" />
       <column class="fur-record-facts">
-        <p class="fur-record-fact" animate-sequence="{{ enter(cue('fur-voyager', 4) + 700, 'fade') }}"><b>115</b> images encoded in sound</p>
-        <p class="fur-record-fact" animate-sequence="{{ enter(cue('fur-voyager', 4) + 1300, 'fade') }}"><b>55</b> languages of greeting</p>
-        <p class="fur-record-fact" animate-sequence="{{ enter(cue('fur-voyager', 4) + 1900, 'fade') }}"><b>90</b> minutes of music</p>
+        <p class="fur-record-fact" animate-sequence="{{ enter(said('fur-voyager', 4, 'one hundred and fifteen images'), 'fade') }}"><b>115</b> images encoded in sound</p>
+        <p class="fur-record-fact" animate-sequence="{{ enter(said('fur-voyager', 4, 'fifty-five languages'), 'fade') }}"><b>55</b> languages of greeting</p>
+        <p class="fur-record-fact" animate-sequence="{{ enter(said('fur-voyager', 4, 'ninety minutes of music'), 'fade') }}"><b>90</b> minutes of music</p>
       </column>
     </row>
   </column>
@@ -258,7 +258,7 @@
   <shape class="twinkle" kind="ellipse" decorative p-for="t in furTwinkles(374, 5, 'fur-turn')" x="{{ t.x }}pt" y="{{ t.y }}pt" width="{{ t.size }}pt" height="{{ t.size }}pt" animate-sequence="{{ t.seq }}" />
   <img class="fur-turn-earth" src="assets/earth-blue-marble.png" morph-id="fur-earth" alt="Earth, the whole disc lit" />
   <svg class="fur-turn-probe" viewBox="{{ A.voyager.vb }}" alt="Voyager 1 turning its cameras"
-       animate-sequence="{{ seq(enter(cue('fur-turn', 0) + 600, 'fade', 600), [fx('emphasis-spin', cue('fur-turn', 0) + 1400, 2200, { options: { amount: -150 } })]) }}">{{ A.voyager.svg }}</svg>
+       animate-sequence="{{ seq(enter(cue('fur-turn', 0) + 600, 'fade', 600), [fx('emphasis-spin', cue('fur-turn', 0) + 1400, 2200, sfx('servo', { options: { amount: -150 } }))]) }}">{{ A.voyager.svg }}</svg>
 
   <column class="panel fur-turn-panel">
     <p class="kicker" animate-sequence="{{ enter(600, 'fade') }}">VOYAGER 1 · 14 FEBRUARY 1990</p>
@@ -274,7 +274,7 @@
   <p class="label fur-frames-l" animate-sequence="{{ enter(cue('fur-turn', 1), 'fade') }}">THE FAMILY PORTRAIT · ONE TILE PER FRAME</p>
   <svg class="fur-frames" p-for="f in furFrames()" y="{{ f.y }}pt" viewBox="0 0 286 16" decorative animate-sequence="{{ f.seq }}">{{ f.svg }}</svg>
   <row class="fur-family">
-    <row class="fur-family-item" group p-for="(p, i) in data('furFamily')" animate-sequence="{{ enter(cue('fur-turn', 1) + 3000 + i * 260, 'float-in') }}">
+    <row class="fur-family-item" group p-for="(p, i) in data('furFamily')" animate-sequence="{{ enter(said('fur-turn', 1, 'six planets') + i * 260, 'float-in') }}">
       <shape kind="ellipse" class="fur-family-dot" fill="{{ p.c }}" decorative />
       <p class="fur-family-n">{{ p.n }}</p>
     </row>
@@ -310,7 +310,7 @@
 </slide>
 
 <!-- III.6 · Webb: the mirror assembles, the sunshield stretches, the wings unfold, then the real one. -->
-<slide name="fur-webb" class="ch-further" transition="fade" transition-option="through-black" transition-duration="1100ms" advance-after="{{ sceneMs('fur-webb') + 400 }}ms">
+<slide name="fur-webb" class="ch-further" transition="fade" transition-option="through-black" transition-duration="1100ms" advance-after="{{ sceneMs('fur-webb') + 400 }}ms" background-audio="audio/acts/fur-webb.mp3" background-audio-slides="1">
   <star-field scene="fur-webb" seed="389" count="130" sparkle="5" />
   <p class="ghost fur-ghost" x="540pt" y="356pt" width="420pt" animate-sequence="{{ glide(0, sceneMs('fur-webb'), -36, 0) }}">WEBB</p>
 
@@ -319,7 +319,7 @@
        animate-sequence="{{ seq(c.seq, leave(cue('fur-webb', 4) + 300, 'fade', 700)) }}">{{ furSegmentArt().svg }}</svg>
   <svg class="fur-wing" p-for="w in furWings()" x="{{ w.x }}pt" y="{{ w.y }}pt" width="{{ w.w }}pt" height="{{ w.h }}pt" viewBox="{{ w.vb }}" decorative
        animate-sequence="{{ seq(w.seq, leave(cue('fur-webb', 4) + 300, 'fade', 700)) }}">{{ w.svg }}</svg>
-  <p class="fur-dim" animate-sequence="{{ seq(enter(cue('fur-webb', 1) + 3800, 'fade'), leave(cue('fur-webb', 4) + 300, 'fade')) }}">←&nbsp;6.5&nbsp;m,<br />18&nbsp;SEGMENTS&nbsp;→</p>
+  <p class="fur-dim" animate-sequence="{{ seq(enter(said('fur-webb', 1, 'six point five meter'), 'fade'), leave(cue('fur-webb', 4) + 300, 'fade')) }}">←&nbsp;6.5&nbsp;m,<br />18&nbsp;SEGMENTS&nbsp;→</p>
   <svg class="fur-hubble-disc" x="{{ furHubbleDisc().x }}pt" y="{{ furHubbleDisc().y }}pt" width="{{ furHubbleDisc().d }}pt" height="{{ furHubbleDisc().d }}pt" viewBox="0 0 100 100"
        alt="Hubble's 2.4 m mirror drawn to the same scale over Webb's"
        animate-sequence="{{ seq(enter(cue('fur-webb', 2) + 3000, 'zoom', 500), leave(cue('fur-webb', 4) + 300, 'fade')) }}">
@@ -327,7 +327,7 @@
   </svg>
   <p class="fur-disc-l" animate-sequence="{{ seq(enter(cue('fur-webb', 2) + 3300, 'fade'), leave(cue('fur-webb', 4) + 300, 'fade')) }}">DASHED: HUBBLE'S<br />2.4&nbsp;m, SAME SCALE</p>
   <img class="cut fur-webb-photo" src="assets/further-webb-mirror.png" alt="Webb's gold primary mirror and secondary-mirror tripod at NASA Goddard"
-       animate-sequence="{{ enter(cue('fur-webb', 4) + 600, 'fade-zoom', 1000) }}" />
+       animate-sequence="{{ enter(cue('fur-webb', 4) + 600, 'fade-zoom', 1000, sfx('shimmer')) }}" />
 
   <!-- Light-collecting area, sunshield and the temperature drop across it. -->
   <column class="fur-area">
@@ -337,17 +337,17 @@
       <shape class="fur-area-bar {{ a.n === 'HUBBLE' ? 'hubble' : '' }}" width="{{ a.w }}pt" decorative animate-sequence="{{ a.seq }}" />
       <p class="fur-area-v" animate-sequence="{{ a.textSeq }}">{{ a.v }}</p>
     </row>
-    <row class="stat-row" group animate-sequence="{{ enter(cue('fur-webb', 2) + 4600, 'zoom', 420) }}"><p class="fur-area-x">5.6×</p><p class="stat-u">the light</p></row>
+    <row class="stat-row" group animate-sequence="{{ enter(cue('fur-webb', 2) + 4600, 'zoom', 420) }}"><p class="fur-area-x">5.6×</p><p class="stat-u fur-area-u">the light</p></row>
   </column>
   <svg class="fur-shield" viewBox="{{ A.sunshield.vb }}" alt="Webb's five-layer diamond-shaped sunshield"
-       animate-sequence="{{ enter(cue('fur-webb', 1) + 500, 'stretch', 1400, { direction: 'across' }) }}">{{ A.sunshield.svg }}</svg>
-  <p class="fur-shield-l" animate-sequence="{{ enter(cue('fur-webb', 1) + 1700, 'fade') }}">SUNSHIELD · 21.2 × 14.2 m · FIVE LAYERS OF COATED KAPTON</p>
+       animate-sequence="{{ enter(said('fur-webb', 1, 'a sunshield') - 200, 'stretch', 1400, sfx('unfurl', { direction: 'across' })) }}">{{ A.sunshield.svg }}</svg>
+  <p class="fur-shield-l" animate-sequence="{{ enter(said('fur-webb', 1, 'a sunshield') + 1000, 'fade') }}">SUNSHIELD · 21.2 × 14.2 m · FIVE LAYERS OF COATED KAPTON</p>
   <shape class="fur-thermo" decorative animate-sequence="{{ enter(cue('fur-webb', 3) + 300, 'wipe', 1200, { direction: 'bottom' }) }}" />
-  <column class="fur-temp fur-cold" group animate-sequence="{{ enter(cue('fur-webb', 3) + 1500, 'float-in') }}">
+  <column class="fur-temp fur-cold" group animate-sequence="{{ enter(said('fur-webb', 3, 'while the telescope cools'), 'float-in') }}">
     <p class="label">COLDEST LAYER</p>
     <p class="fur-temp-v">−237 °C · 36 K</p>
   </column>
-  <column class="fur-temp fur-sunny" group animate-sequence="{{ enter(cue('fur-webb', 3) + 500, 'float-in') }}">
+  <column class="fur-temp fur-sunny" group animate-sequence="{{ enter(said('fur-webb', 3, 'the sunny side'), 'float-in') }}">
     <p class="label">SUN-FACING SIDE</p>
     <p class="fur-temp-v">110 °C · 383 K</p>
   </column>

@@ -14,14 +14,14 @@
             ],
         "linger": [0, 0, 0, 0, 1600],
         "stats": [
-            {"v": "≈750", "u": "people", "l": "FLOWN ABOVE 100 KM", "at": [0, 500]},
-            {"v": "≈650", "u": "people", "l": "REACHED ORBIT", "at": [0, 1700]},
-            {"v": "28", "u": "people", "l": "BEYOND LOW EARTH ORBIT", "at": [1, 400]},
+            {"v": "≈750", "u": "people", "l": "FLOWN ABOVE 100 KM", "at": [0, "seven hundred and fifty people"]},
+            {"v": "≈650", "u": "people", "l": "REACHED ORBIT", "at": [0, "six hundred and fifty"]},
+            {"v": "28", "u": "people", "l": "BEYOND LOW EARTH ORBIT", "at": [1, "twenty eight"]},
             {"v": "12", "u": "people", "l": "WALKED ON THE MOON", "at": [1, 1500]},
             {"v": "406,771", "u": "km", "l": "FARTHEST HUMANS,\nARTEMIS\u00a0II", "at": [1, 2700]},
-            {"v": "437", "u": "days", "l": "LONGEST FLIGHT · POLYAKOV", "at": [2, 400]},
-            {"v": "1,110+", "u": "days", "l": "MOST DAYS · KONONENKO", "at": [2, 2000]},
-            {"v": "≈17,300", "u": "satellites", "l": "WORKING IN ORBIT, 2026", "at": [3, 400]},
+            {"v": "437", "u": "days", "l": "LONGEST FLIGHT · POLYAKOV", "at": [2, "four hundred and thirty seven days"]},
+            {"v": "1,110+", "u": "days", "l": "MOST DAYS · KONONENKO", "at": [2, "one thousand one hundred and ten days"]},
+            {"v": "≈17,300", "u": "satellites", "l": "WORKING IN ORBIT, 2026", "at": [3, "seventeen thousand three hundred"]},
             {"v": "26", "u": "years", "l": "ISS CREWED NONSTOP", "at": [3, 2600]},
             {"v": "≈25.9", "u": "billion km", "l": "VOYAGER 1 FROM EARTH", "at": [4, 500]}
           ],
@@ -31,7 +31,7 @@
         "id": "credits",
         "year": "1957 – 2026",
         "captions": ["Thank you for watching."],
-        "tail": 2600,
+        "tail": 3100,
         "sources": []
       }
     ],

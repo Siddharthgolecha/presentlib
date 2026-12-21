@@ -10,7 +10,8 @@ use serde_json::{Map, Value};
 
 use crate::ScriptError;
 use crate::runtime::{
-    Scope, eval_bool, eval_json, has_global_binding, is_valid_js_ident, scope_value,
+    Scope, ScopeValue, eval_bool, eval_json, eval_value, format_js_err, has_global_binding,
+    is_valid_js_ident, scope_value,
 };
 
 /// Upper bound for numeric `p-for` ranges (`p-for="i in 1000"`).
@@ -22,22 +23,23 @@ pub(crate) struct Expander<'a, 'js> {
     pub(crate) timed_out: &'a AtomicBool,
     pub(crate) components: &'a HashMap<String, RawElement>,
     pub(crate) depth: Cell<usize>,
+    pub(crate) inside_slide: Cell<bool>,
     pub(crate) remaining: Cell<usize>,
     pub(crate) remaining_bytes: Cell<u64>,
 }
 
 /// Execution frame carrying current scope and slot children for template expansion.
 #[derive(Clone, Copy)]
-struct ExpansionFrame<'a> {
-    scope: &'a Scope,
+struct ExpansionFrame<'a, 'js> {
+    scope: &'a Scope<'js>,
     slot_children: Option<&'a [RawNode]>,
 }
 
-impl Expander<'_, '_> {
+impl<'js> Expander<'_, 'js> {
     pub(crate) fn expand_nodes(
         &self,
         nodes: &[RawNode],
-        scope: &Scope,
+        scope: &Scope<'js>,
         slot_children: Option<&[RawNode]>,
     ) -> Result<Vec<RawNode>, ScriptError> {
         if self.depth.get()
@@ -101,7 +103,7 @@ impl Expander<'_, '_> {
     fn expand_nodes_inner(
         &self,
         nodes: &[RawNode],
-        frame: ExpansionFrame<'_>,
+        frame: ExpansionFrame<'_, 'js>,
     ) -> Result<Vec<RawNode>, ScriptError> {
         let mut out = Vec::new();
         for node in nodes {
@@ -112,15 +114,18 @@ impl Expander<'_, '_> {
                     out.push(RawNode::Text(expanded));
                 }
                 RawNode::Element(el) => {
-                    self.expand_element(el, frame, &mut out)
-                        .map_err(|error| error.at_element(el))?;
+                    let inside_slide = self.inside_slide.get();
+                    self.inside_slide.set(inside_slide || el.tag == "slide");
+                    let result = self.expand_element(el, frame, &mut out);
+                    self.inside_slide.set(inside_slide);
+                    result.map_err(|error| error.at_element(el))?;
                 }
             }
         }
         Ok(out)
     }
 
-    fn interpolate(&self, text: &str, scope: &Scope) -> Result<String, ScriptError> {
+    fn interpolate(&self, text: &str, scope: &Scope<'js>) -> Result<String, ScriptError> {
         let ctx = InterpolationContext {
             ctx: self.ctx,
             timed_out: self.timed_out,
@@ -133,10 +138,25 @@ impl Expander<'_, '_> {
     fn expand_element(
         &self,
         el: &RawElement,
-        frame: ExpansionFrame<'_>,
+        frame: ExpansionFrame<'_, 'js>,
         out: &mut Vec<RawNode>,
     ) -> Result<(), ScriptError> {
         match el.tag.as_str() {
+            "script" if self.inside_slide.get() => {
+                // Scripts have already run. Preserve the source site for the placement advisory.
+                let mut marker = el.clone();
+                marker.children.clear();
+                self.charge_bytes(
+                    marker.tag.len()
+                        + marker
+                            .attrs
+                            .iter()
+                            .map(|(k, v)| k.len() + v.len())
+                            .sum::<usize>(),
+                )?;
+                out.push(RawNode::Element(marker));
+                return Ok(());
+            }
             "script" | "component" | "template" => return Ok(()),
             // Outside a component body `<slot />` is the layout slot, so it falls through and stays.
             "slot" if frame.slot_children.is_some() => {
@@ -208,36 +228,57 @@ impl Expander<'_, '_> {
         &self,
         el: &RawElement,
         for_expr: &str,
-        frame: ExpansionFrame<'_>,
+        frame: ExpansionFrame<'_, 'js>,
         out: &mut Vec<RawNode>,
     ) -> Result<(), ScriptError> {
         let (item_var, idx_var, list_expr) = parse_p_for(for_expr)?;
         let limit = presentlib_ir::security::limits().template_iterations;
-        let items: Vec<Value> = match eval_json(list_expr, self.ctx, self.timed_out, frame.scope)? {
-            Value::Array(arr) => {
-                if arr.len() as u64 > limit {
-                    return Err(ScriptError::ExpansionLimit("p-for array length"));
-                }
-                arr
+        let source = eval_value(list_expr, self.ctx, self.timed_out, frame.scope)?;
+        let array = source.as_array();
+        let count = if let Some(array) = array {
+            let length: rquickjs::Value<'js> = array
+                .as_object()
+                .get("length")
+                .map_err(|error| format_js_err(self.ctx, error, self.timed_out))?;
+            let length = length
+                .as_number()
+                .filter(|n| n.is_finite() && *n >= 0.0 && n.fract() == 0.0)
+                .ok_or_else(|| {
+                    ScriptError::Js("p-for array length must be a nonnegative integer".into())
+                })?;
+            if length > limit as f64 {
+                return Err(ScriptError::ExpansionLimit("p-for array length"));
             }
-            Value::Number(n) => {
-                let count = n.as_u64().unwrap_or(0);
-                if count > limit {
-                    return Err(ScriptError::ExpansionLimit("p-for iteration count"));
-                }
-                (0..count).map(|k| Value::Number(k.into())).collect()
+            length as usize
+        } else {
+            let count = source
+                .as_number()
+                .filter(|n| n.is_finite() && *n >= 0.0 && n.fract() == 0.0)
+                .unwrap_or(0.0);
+            if count > limit as f64 {
+                return Err(ScriptError::ExpansionLimit("p-for iteration count"));
             }
-            _ => Vec::new(),
+            count as usize
         };
 
         let mut template = el.clone();
         template.attrs.remove("p-for");
         let template = [RawNode::Element(template)];
+        let number = |index| rquickjs::Value::new_number(self.ctx.clone(), index as f64);
+        // Take a shallow snapshot so mutations cannot change which entries the loop visits.
+        let items = (0..count)
+            .map(|idx| match array {
+                Some(array) => array
+                    .get(idx)
+                    .map_err(|e| format_js_err(self.ctx, e, self.timed_out)),
+                None => Ok(number(idx)),
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         for (idx, item) in items.into_iter().enumerate() {
             let mut child_scope = frame.scope.clone();
-            child_scope.insert(item_var.to_string(), scope_value(&item));
+            child_scope.insert(item_var.to_string(), ScopeValue::Live(item));
             if let Some(iv) = idx_var {
-                child_scope.insert(iv.to_string(), scope_value(&Value::from(idx as u64)));
+                child_scope.insert(iv.to_string(), ScopeValue::Live(number(idx)));
             }
             out.extend(self.expand_nodes(&template, &child_scope, frame.slot_children)?);
         }
@@ -247,7 +288,7 @@ impl Expander<'_, '_> {
     fn interpolate_attrs(
         &self,
         el: &RawElement,
-        scope: &Scope,
+        scope: &Scope<'js>,
     ) -> Result<HashMap<String, String>, ScriptError> {
         let mut attrs = HashMap::with_capacity(el.attrs.len());
         for (k, v) in &el.attrs {
@@ -267,7 +308,7 @@ impl Expander<'_, '_> {
         comp_def: &RawElement,
         el: &RawElement,
         attrs: &HashMap<String, String>,
-        frame: ExpansionFrame<'_>,
+        frame: ExpansionFrame<'_, 'js>,
     ) -> Result<Vec<RawNode>, ScriptError> {
         let mut comp_scope = frame.scope.clone();
         let mut props_map = Map::new();
@@ -339,7 +380,7 @@ fn charge_remaining_bytes(remaining_bytes: &Cell<u64>, bytes: usize) -> Result<(
 struct InterpolationContext<'a, 'js> {
     ctx: &'a rquickjs::Ctx<'js>,
     timed_out: &'a AtomicBool,
-    scope: &'a Scope,
+    scope: &'a Scope<'js>,
     remaining_bytes: &'a Cell<u64>,
 }
 

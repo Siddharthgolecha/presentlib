@@ -1,11 +1,11 @@
 //! `theme1.xml`: colour, font and (placeholder) format schemes.
 
-use presentlib_ir::{Color, Theme};
+use presentlib_ir::{Color, Theme, theme::DRAWINGML_THEME_TOKENS};
 use presentlib_xml::El;
 
 use super::NS_A;
 
-fn scheme_color(tag: &'static str, hex: String) -> El {
+fn scheme_color(tag: String, hex: String) -> El {
     El::new(tag).child(El::new("a:srgbClr").attr("val", hex))
 }
 
@@ -13,7 +13,7 @@ fn font_group(tag: &'static str, typeface: &str) -> El {
     El::new(tag)
         .child(El::new("a:latin").attr("typeface", typeface))
         .child(El::new("a:ea").attr("typeface", ""))
-        .child(El::new("a:cs").attr("typeface", ""))
+        .child(El::new("a:cs").attr("typeface", typeface))
 }
 
 fn placeholder_solid_fill() -> El {
@@ -34,38 +34,20 @@ fn triple(make: impl Fn() -> El) -> Vec<El> {
     vec![make(), make(), make()]
 }
 
-const FALLBACK_SURFACE: Color = Color::rgb(244, 244, 244);
-const FALLBACK_PURPLE: Color = Color::rgb(165, 110, 255);
-const FALLBACK_TEAL: Color = Color::rgb(0, 157, 154);
-const FALLBACK_NAVY: Color = Color::rgb(0, 45, 92);
-const FALLBACK_RED: Color = Color::rgb(250, 77, 86);
-const FALLBACK_NEUTRAL: Color = Color::rgb(220, 220, 220);
-
-/// OOXML theme colour scheme slot mappings: (element tag, theme token key, fallback colour).
-/// `a:hlink` and `a:folHlink` reuse the `primary` (accent1) and `purple` (accent2) slots.
-const COLOR_SCHEME_SLOTS: [(&str, &str, Color); 12] = [
-    ("a:dk1", "text", Color::DEFAULT_TEXT),
-    ("a:lt1", "background", Color::WHITE),
-    ("a:dk2", "muted", Color::DEFAULT_MUTED),
-    ("a:lt2", "surface", FALLBACK_SURFACE),
-    ("a:accent1", "primary", Color::DEFAULT_PRIMARY),
-    ("a:accent2", "purple", FALLBACK_PURPLE),
-    ("a:accent3", "teal", FALLBACK_TEAL),
-    ("a:accent4", "navy", FALLBACK_NAVY),
-    ("a:accent5", "red", FALLBACK_RED),
-    ("a:accent6", "neutral", FALLBACK_NEUTRAL),
-    ("a:hlink", "primary", Color::DEFAULT_PRIMARY),
-    ("a:folHlink", "purple", FALLBACK_PURPLE),
-];
-
 pub fn theme_xml(theme: &Theme) -> String {
-    let clr_scheme =
-        El::new("a:clrScheme")
-            .attr("name", "presentlib")
-            .children(COLOR_SCHEME_SLOTS.iter().map(|&(tag, key, fallback)| {
-                let hex = theme.resolve_color(key).unwrap_or(fallback).to_ooxml_hex();
-                scheme_color(tag, hex)
-            }));
+    let defaults = Theme::default_theme();
+    let clr_scheme = El::new("a:clrScheme").attr("name", "presentlib").children(
+        DRAWINGML_THEME_TOKENS
+            .into_iter()
+            .chain([("hlink", "primary"), ("folHlink", "purple")])
+            .map(|(slot, token)| {
+                let color = theme
+                    .resolve_color(token)
+                    .or_else(|| defaults.resolve_color(token))
+                    .unwrap_or(Color::DEFAULT_TEXT);
+                scheme_color(format!("a:{slot}"), color.to_ooxml_hex())
+            }),
+    );
     let font_scheme = El::new("a:fontScheme")
         .attr("name", "presentlib")
         .child(font_group("a:majorFont", &theme.heading_font))

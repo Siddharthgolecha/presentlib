@@ -63,16 +63,37 @@ pub(crate) fn bullet(ln: &LayoutNode, default: Option<El>, first: bool) -> Optio
                 .attr_opt("startAt", start.filter(|_| first)),
         );
     }
-    if let Some(mark) = attrs.get("bullet-char") {
-        if mark == "none" {
-            return Some(El::new("a:buNone"));
-        }
-        let mut chars = mark.chars();
-        if let Some(first) = chars.next().filter(|c| !c.is_control())
-            && chars.next().is_none()
-        {
-            return Some(El::new("a:buChar").attr("char", first));
-        }
+    attrs
+        .get("bullet-char")
+        .and_then(|mark| custom_bullet(mark))
+        .or(default)
+}
+
+pub(crate) fn custom_bullet(mark: &str) -> Option<El> {
+    if mark == "none" {
+        return Some(El::new("a:buNone"));
     }
-    default
+    let mut chars = mark.chars();
+    let first = chars.next().filter(|c| !c.is_control())?;
+    chars
+        .next()
+        .is_none()
+        .then(|| El::new("a:buChar").attr("char", first))
+}
+
+pub(crate) fn bullet_font(mark: Option<&str>) -> Option<El> {
+    mark.and_then(presentlib_ir::native_shape::bullet_font_family)
+        .map(|family| El::new("a:buFont").attr("typeface", family))
+}
+
+pub(crate) fn paragraph_bullet_font(ln: &LayoutNode) -> Option<El> {
+    let attrs = &ln.node.attrs;
+    if attrs
+        .get("numbering")
+        .and_then(|value| numbering_scheme(value))
+        .is_some()
+    {
+        return None;
+    }
+    bullet_font(attrs.get("bullet-char").map(String::as_str))
 }

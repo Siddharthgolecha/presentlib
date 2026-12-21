@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::OOXML_PCT_UNITS;
-use presentlib_ir::{Color, HAlign, VAlign};
+use presentlib_ir::{Color, HAlign, SmartArtKind, VAlign};
 use presentlib_xml::El;
 
 use super::drawing::{DrawingRels, native_preset};
@@ -12,6 +12,7 @@ use crate::deterministic_guid;
 use crate::layout::{DiagramConnector, DiagramGeom, DiagramShape, SmartArtLayoutResult};
 
 const LAYOUT_PART_SALT: u64 = 0x6D21_BC07;
+const VENN_VERTICAL_OFFSET_RATIO: f32 = 0.18;
 
 pub(super) struct NativeNode<'a> {
     pub model_id: String,
@@ -26,6 +27,7 @@ pub(super) struct NativeNode<'a> {
     preset: &'static str,
     guide: Option<i64>,
     rotation: f32,
+    text_offset: (f32, f32),
     pub(super) image_rel: Option<String>,
 }
 
@@ -34,6 +36,7 @@ pub(super) struct NativeLayout<'a> {
     pub rels_xml: Option<String>,
     width: f32,
     height: f32,
+    kind: SmartArtKind,
 }
 
 impl<'a> NativeLayout<'a> {
@@ -41,6 +44,7 @@ impl<'a> NativeLayout<'a> {
         layout: &'a SmartArtLayoutResult,
         size: (f32, f32),
         media_targets: &HashMap<String, String>,
+        kind: SmartArtKind,
     ) -> Self {
         let mut nodes = Vec::new();
         let mut relationships = DrawingRels::default();
@@ -52,10 +56,13 @@ impl<'a> NativeLayout<'a> {
             let mut node = NativeNode::from_shape(shape);
             // Draw Venn and target labels over all the rings, where the shared layout placed
             // them. PowerPoint's ellipse text rectangle can put them behind the next ring.
-            if node.preset == "ellipse"
+            if (node.preset == "ellipse"
                 && node
                     .text
-                    .is_some_and(|s| s.v_align == VAlign::Top || s.fill_opacity < 1.0)
+                    .is_some_and(|s| s.v_align == VAlign::Top || s.fill_opacity < 1.0))
+                || (kind == SmartArtKind::Pyramid
+                    && matches!(node.preset, "triangle" | "trapezoid")
+                    && node.text.is_some())
             {
                 overlapping_labels.push(shape);
                 node.text = None;
@@ -81,8 +88,12 @@ impl<'a> NativeLayout<'a> {
             let mut label = NativeNode::from_shape(shape);
             label.model_id = deterministic_guid(LAYOUT_PART_SALT, nodes.len() as u64);
             label.preset = "rect";
-            label.frame.0 += shape.text_offset_x;
-            label.frame.1 += shape.text_offset_y;
+            if kind == SmartArtKind::Venn || kind == SmartArtKind::Target {
+                label.text_offset = (shape.text_offset_x, shape.text_offset_y);
+            } else {
+                label.frame.0 += shape.text_offset_x;
+                label.frame.1 += shape.text_offset_y;
+            }
             label.fill.a = 0.0;
             label.line = None;
             label.effect = false;
@@ -96,6 +107,7 @@ impl<'a> NativeLayout<'a> {
             rels_xml: relationships.into_xml(),
             width: size.0.clamp(60.0, 10_000.0),
             height: size.1.clamp(40.0, 10_000.0),
+            kind,
         }
     }
 
@@ -107,14 +119,76 @@ impl<'a> NativeLayout<'a> {
             .child(El::new("dgm:presOf"))
             .child(
                 El::new("dgm:constrLst")
-                    .children(self.nodes.iter().flat_map(|node| self.placement(node))),
+                    .children(self.nodes.iter().flat_map(|node| self.placement(node)))
+                    .children(self.additional_placement()),
             )
             .child(El::new("dgm:ruleLst"))
             .children(self.nodes.iter().map(NativeNode::layout_node))
+            .child(self.additional_nodes())
+    }
+
+    /// Give nodes added after compilation a repeatable layout entry. The authored nodes keep
+    /// their named constraints; each added point receives its own shape and named position.
+    fn additional_nodes(&self) -> El {
+        let next_item = self
+            .nodes
+            .iter()
+            .filter_map(|node| node.item)
+            .max()
+            .map_or(1, |item| item + 2);
+        let node = El::new("dgm:layoutNode")
+            .attr("name", "extraNode")
+            .attr("styleLbl", "node0")
+            .child(El::new("dgm:alg").attr("type", "tx"))
+            .child(El::new("dgm:shape").attr("type", "roundRect"))
+            .child(El::new("dgm:presOf").attr("axis", "self"))
+            .child(El::new("dgm:constrLst"))
+            .child(El::new("dgm:ruleLst"));
+        El::new("dgm:forEach")
+            .attr("axis", "des")
+            .attr("ptType", "node asst")
+            .attr("st", next_item)
+            .child(node)
+    }
+
+    fn additional_placement(&self) -> Vec<El> {
+        let (w, h, x, y) = self.additional_frame();
+        [
+            ("w", "w", w),
+            ("h", "h", h),
+            ("lOff", "w", x),
+            ("tOff", "h", y),
+        ]
+        .map(|(field, reference, factor)| {
+            El::new("dgm:constr")
+                .attr("type", field)
+                .attr("for", "ch")
+                .attr("forName", "extraNode")
+                .attr("op", "equ")
+                .attr("refType", reference)
+                .attr("fact", factor)
+        })
+        .to_vec()
+    }
+
+    fn additional_frame(&self) -> (f32, f32, f32, f32) {
+        match self.kind {
+            SmartArtKind::HorizontalList | SmartArtKind::ArrowProcess => {
+                (0.2, 0.852_631_57, 1.02, 0.147_368_42)
+            }
+            _ => (0.2, 0.12, 0.4, 1.02),
+        }
     }
 
     fn placement(&self, node: &NativeNode<'_>) -> Vec<El> {
-        let (x, y, w, h) = node.placement_frame();
+        let (x, mut y, w, h) = node.placement_frame();
+        if self.kind == SmartArtKind::Venn {
+            if node.preset == "ellipse" && node.item == Some(0) {
+                y -= self.height * VENN_VERTICAL_OFFSET_RATIO;
+            } else if node.preset == "ellipse" && node.item == Some(2) {
+                y += self.height * VENN_VERTICAL_OFFSET_RATIO;
+            }
+        }
         let mut constraints = [
             ("w", "w", w / self.width),
             ("h", "h", h / self.height),
@@ -173,6 +247,7 @@ impl<'a> NativeNode<'a> {
             preset,
             guide,
             rotation,
+            text_offset: (0.0, 0.0),
             image_rel: None,
         }
     }
@@ -197,6 +272,7 @@ impl<'a> NativeNode<'a> {
             preset,
             guide,
             rotation: 0.0,
+            text_offset: (0.0, 0.0),
             image_rel: None,
         }
     }
@@ -247,12 +323,22 @@ impl<'a> NativeNode<'a> {
                 "trapezoid" => (0.0, text.pad_y),
                 _ => (text.pad_x.min(self.frame.2 * 0.055), text.pad_y),
             };
+            let (left, right) = match self.text_offset.0.total_cmp(&0.0) {
+                std::cmp::Ordering::Greater => (pad_x + 3.5 * self.text_offset.0, pad_x),
+                std::cmp::Ordering::Less => (pad_x, pad_x + 3.5 * self.text_offset.0.abs()),
+                std::cmp::Ordering::Equal => (pad_x, pad_x),
+            };
+            let (top, bottom) = match self.text_offset.1.total_cmp(&0.0) {
+                std::cmp::Ordering::Greater => (pad_y + 3.5 * self.text_offset.1, pad_y),
+                std::cmp::Ordering::Less => (pad_y, pad_y + 3.5 * self.text_offset.1.abs()),
+                std::cmp::Ordering::Equal => (pad_y, pad_y),
+            };
             insets = insets.children(
                 [
-                    ("lMarg", pad_x),
-                    ("rMarg", pad_x),
-                    ("tMarg", pad_y),
-                    ("bMarg", pad_y),
+                    ("lMarg", left),
+                    ("rMarg", right),
+                    ("tMarg", top),
+                    ("bMarg", bottom),
                 ]
                 .map(|(field, value)| {
                     El::new("dgm:constr")

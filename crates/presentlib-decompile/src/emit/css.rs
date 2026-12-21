@@ -102,6 +102,15 @@ pub(super) fn format_element_style_css(s: &ElementStyle) -> String {
     if let Some(bg) = &s.background {
         putln!(out, "  background: {};", format_background(bg));
     }
+    if let Some((path, fit)) = &s.background_image {
+        let size = match fit {
+            presentlib_ir::ImageFit::Cover => "cover",
+            presentlib_ir::ImageFit::Contain => "contain",
+            presentlib_ir::ImageFit::Stretch => "stretch",
+        };
+        putln!(out, "  background-image: url(\"{}\");", css_escape(path));
+        putln!(out, "  background-size: {size};");
+    }
     if s.border_width_pt > 0.0
         && let Some(bc) = s.border_color
     {

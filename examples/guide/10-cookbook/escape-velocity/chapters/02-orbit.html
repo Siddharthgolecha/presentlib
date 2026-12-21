@@ -2,7 +2,7 @@
      and the price of a kilogram. Helpers live in chapters/02-orbit.js, numbers in data/02-orbit.json. -->
 
 <!-- II.1 · Stations to scale: a chapter card, then five stations drawn at 2.6 pt per metre. -->
-<slide name="orb-scale" class="ch-orbit" transition="fade" transition-option="through-black" transition-duration="1000ms" advance-after="{{ sceneMs('orb-scale') + 400 }}ms">
+<slide name="orb-scale" class="ch-orbit" transition="fade" transition-option="through-black" transition-duration="1000ms" advance-after="{{ sceneMs('orb-scale') + 400 }}ms" background-audio="audio/acts/orb-scale.mp3" background-audio-slides="5">
   <p class="ghost orb-ghost-scale" animate-sequence="{{ glide(0, sceneMs('orb-scale'), -40, 0) }}">STATIONS</p>
   <column class="orb-card" group animate-sequence="{{ seq(enter(200, 'fade-zoom', 800), leave(2250, 'fade', 400)) }}">
     <p class="orb-card-n">CHAPTER II</p>
@@ -36,8 +36,8 @@
   <!-- A football field with end zones, at the same scale, slides in behind the ISS. -->
   <svg class="orb-field" x="{{ orbField().x }}pt" y="{{ orbField().y }}pt" width="{{ orbField().w }}pt" height="{{ orbField().h }}pt" viewBox="{{ orbField().vb }}"
        alt="An American football field with end zones, 109.7 m long, drawn at the same scale"
-       animate-sequence="{{ enter(cue('orb-scale', 2) + 3600, 'wipe', 1000, { direction: 'right' }) }}">{{ orbField().svg }}</svg>
-  <p class="orb-field-l" animate-sequence="{{ enter(cue('orb-scale', 2) + 4400, 'fade') }}">FOOTBALL FIELD · 109.7 M</p>
+       animate-sequence="{{ enter(said('orb-scale', 2, 'a football field') - 400, 'wipe', 1000, { direction: 'right' }) }}">{{ orbField().svg }}</svg>
+  <p class="orb-field-l" animate-sequence="{{ enter(said('orb-scale', 2, 'a football field') + 400, 'fade') }}">FOOTBALL FIELD · 109.7 M</p>
 
   <svg p-for="is in orbSmallStations().length" class="orb-stn" x="{{ orbSS(is).x }}pt" y="{{ orbSS(is).y }}pt" width="{{ orbSS(is).w }}pt" height="{{ orbSS(is).h }}pt" viewBox="{{ orbSS(is).vb }}"
        alt="{{ orbSS(is).name }} space station, drawn to scale" animate-sequence="{{ orbSS(is).seq }}">{{ orbStationArt(orbSS(is).kind).svg }}</svg>

@@ -4,7 +4,7 @@
   "providers": {
     "steps": {
       "command": "node",
-      "args": ["steps.mjs"]
+      "args": ["../guide/08-integration/providers/steps.mjs"]
     }
   }
 }

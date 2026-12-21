@@ -1,230 +1,406 @@
 <!doctype html>
-<deck title="presentlib SmartArt Gallery" theme="default" size="16:9">
+<!--
+  SmartArt gallery: all 23 layouts, grouped by family, each with real and checkable text.
+  Every diagram is captioned with the markup that draws it, and each slide's footer names its sources.
+  The photographs are public-domain NASA images reused from the escape-velocity cookbook example;
+  see guide/10-cookbook/escape-velocity/assets/CREDITS.md.
+-->
+<deck title="SmartArt gallery" theme="default" size="16:9" lang="en-GB">
   <link rel="stylesheet" href="smartart_gallery.css" />
 
-  <!-- Slide 1: Process Family + QuickStyles (gradient, subtle, outline) -->
-  <slide name="Process & QuickStyles" class="slide-body">
-    <h1 class="slide-title">Process SmartArt &amp; QuickStyles</h1>
-    <p class="subtitle">Explicit &lt;smartart quick-style="gradient"&gt;, &lt;ul smartart="..."&gt; attribute, and CSS smartart: + smartart-style:</p>
+  <!-- Slide 1: the three authoring forms, on the four stages of the compiler. -->
+  <slide name="Three authoring forms">
+    <h1>Three ways to write the same SmartArt: an element, a list attribute and a CSS rule</h1>
 
-    <col gap="14pt" flex="1">
-      <smartart type="chevron" quick-style="gradient" height="105pt" alt="Four phases of development: discover, architect, build and ship.">
-        <item title="1. Discover">Research <b>users</b> &amp; constraints</item>
-        <item title="2. Architect">Design <i>IR &amp; OOXML</i> parts</item>
-        <item title="3. Build" class="highlight">Shared Rust layout engine</item>
-        <item title="4. Ship">Native PPTX + SVG studio</item>
-      </smartart>
-
-      <ul smartart="arrow-process" quick-style="subtle" height="105pt" colors="navy, primary, purple, teal" alt="The compiler parses HTML and CSS, applies styles, calculates layout and emits diagram XML.">
-        <li><b>Parse</b> HTML + CSS AST</li>
-        <li><b>Style</b> Cascade &amp; vars</li>
-        <li><b>Layout</b> Taffy + autofit</li>
-        <li><b>Emit</b> 5-part Diagram XML</li>
-      </ul>
-
-      <row class="css-steps" height="125pt" alt="Three phases: foundation, core layouts and round-trip support.">
-        <box><p>Phase 1</p><p>Foundation</p></box>
-        <box><p>Phase 2</p><p>Core Layouts</p></box>
-        <box><p>Phase 3</p><p>Round-Trip</p></box>
+    <column gap="8pt" flex="1">
+      <row gap="16pt" flex="1" align="center">
+        <column class="cell" width="206pt">
+          <p class="label">1. A smartart element</p>
+          <p class="spec">&lt;smartart type="chevron"<br />quick-style="gradient"&gt;</p>
+        </column>
+        <smartart type="chevron" quick-style="gradient" flex="1" height="90pt"
+                  alt="The presentlib compiler in four stages: parse HTML and CSS into the IR, apply the cascade and theme tokens, lay out with flexbox, grid and text shaping, then write native PPTX and an SVG preview.">
+          <item title="Parse">HTML and CSS into the IR</item>
+          <item title="Style">Cascade and theme tokens</item>
+          <item title="Layout">Flexbox, grid and text shaping</item>
+          <item title="Write">Native PPTX and an SVG preview</item>
+        </smartart>
       </row>
-    </col>
+
+      <row gap="16pt" flex="1" align="center">
+        <column class="cell" width="206pt">
+          <p class="label">2. A smartart attribute on a list</p>
+          <p class="spec">&lt;ul smartart="arrow-process"<br />quick-style="subtle"<br />colors="navy, primary, purple, teal"&gt;</p>
+        </column>
+        <ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" flex="1" height="90pt"
+            alt="The presentlib compiler in four stages: parse HTML and CSS into the IR, apply the cascade and theme tokens, lay out with flexbox, grid and text shaping, then write native PPTX and an SVG preview.">
+          <li><p>Parse</p><p>HTML and CSS into the IR</p></li>
+          <li><p>Style</p><p>Cascade and theme tokens</p></li>
+          <li><p>Layout</p><p>Flexbox, grid and text shaping</p></li>
+          <li><p>Write</p><p>Native PPTX and an SVG preview</p></li>
+        </ul>
+      </row>
+
+      <row gap="16pt" flex="1" align="center">
+        <column class="cell" width="206pt">
+          <p class="label">3. A CSS rule on a row of boxes</p>
+          <p class="spec">.css-steps { smartart: steps;<br />smartart-style: outline; }</p>
+        </column>
+        <row class="css-steps" flex="1" height="98pt"
+             alt="The presentlib compiler in four stages: parse HTML and CSS into the IR, apply the cascade and theme tokens, lay out with flexbox, grid and text shaping, then write native PPTX and an SVG preview.">
+          <box><p>Parse</p><p>HTML and CSS into the IR</p></box>
+          <box><p>Style</p><p>Cascade and theme tokens</p></box>
+          <box><p>Layout</p><p>Flexbox, grid and text shaping</p></box>
+          <box><p>Write</p><p>Native PPTX and an SVG preview</p></box>
+        </row>
+      </row>
+    </column>
+
+    <p class="source">The four stages of the presentlib compiler, from the workspace crates listed in docs/rust-architecture.md: presentlib-parse, presentlib-style, presentlib-layout, then presentlib-pptx and presentlib-svg.</p>
   </slide>
 
-  <!-- Slide 2: List & Org Chart with Assistant Node + Rich Inline Text -->
-  <slide name="List & Org Chart" class="slide-body">
-    <h1 class="slide-title">List &amp; Hierarchy SmartArt (with Assistant Role)</h1>
-    <row gap="20pt" flex="1">
-      <col flex="1" gap="12pt">
-        <h2 class="section-label">Horizontal List &amp; Accent List</h2>
-        <smartart type="horizontal-list" quick-style="subtle" height="175pt" alt="Authoring supports tags and CSS. OOXML stores the data, layout, colours and drawing. Verification checks fit and the round trip.">
-          <item title="Authoring">
-            <item>Explicit &lt;smartart&gt;</item>
-            <item>CSS smartart: rule</item>
-          </item>
-          <item title="OOXML Parts">
-            <item>data + layout XML</item>
-            <item>colors + drawing XML</item>
-          </item>
-          <item title="Verification">
-            <item>Strict autofit lint</item>
-            <item>Round-trip decompile</item>
-          </item>
-        </smartart>
+  <!-- Slide 2: process, timeline. -->
+  <slide name="Process: timeline">
+    <h1>A timeline sets events in order along one line, alternating above and below it</h1>
 
-        <smartart type="accent-list" height="175pt" alt="The text pane edits data XML. The drawing stores geometry that also drives the SVG preview.">
-          <item title="Text Pane">Live PowerPoint editing via <b>dataN.xml</b></item>
-          <item title="CSS Fidelity">Pre-computed shapes in <i>drawingN.xml</i></item>
-          <item title="Preview">Shared geometry drives <b>SVG studio</b></item>
-        </smartart>
-      </col>
+    <column class="cell" flex="1">
+      <p class="label">Timeline: Apollo 11, July 1969, times in UTC</p>
+      <p class="spec">&lt;smartart type="timeline" quick-style="elevated" color-scheme="accent-gradient"&gt;</p>
+      <smartart type="timeline" quick-style="elevated" color-scheme="accent-gradient" flex="1"
+                alt="Apollo 11 timeline in UTC: launch on 16 July 1969 at 13:32, lunar orbit on 19 July at 17:21, landing on 20 July at 20:17, first step on 21 July at 02:56, lunar liftoff on 21 July at 17:54 and splashdown on 24 July at 16:50.">
+        <item title="16 July, 13:32">Launch from Kennedy Space Center</item>
+        <item title="19 July, 17:21">Enters lunar orbit</item>
+        <item title="20 July, 20:17">Eagle lands at Tranquility Base</item>
+        <item title="21 July, 02:56">Armstrong steps onto the Moon</item>
+        <item title="21 July, 17:54">Eagle lifts off from the Moon</item>
+        <item title="24 July, 16:50">Splashdown in the Pacific Ocean</item>
+      </smartart>
+    </column>
 
-      <col flex="1" gap="12pt">
-        <h2 class="section-label">Org Chart with Side-Branch Assistant</h2>
-        <smartart type="org-chart" quick-style="elevated" flex="1" alt="The VP of Engineering has a chief of staff and leads Compiler Core and Emitters, each with two teams.">
-          <item title="VP Engineering">
-            <item title="Chief of Staff" role="assistant" />
-            <item title="Compiler Core">
-              <item title="Parser &amp; CSS" />
-              <item title="Layout Engine" />
-            </item>
-            <item title="Emitters">
-              <item title="OOXML PPTX" />
-              <item title="SVG Studio" />
-            </item>
-          </item>
+    <column class="cell" flex="1">
+      <p class="label">Timeline: Voyager 1, from launch to interstellar space</p>
+      <p class="spec">&lt;smartart type="timeline" quick-style="flat" color-scheme="monochrome"&gt;</p>
+      <smartart type="timeline" quick-style="flat" color-scheme="monochrome" flex="1"
+                alt="Voyager 1 timeline: launch on 5 September 1977, Jupiter flyby on 5 March 1979, Saturn flyby on 12 November 1980, the Pale Blue Dot image on 14 February 1990, the termination shock on 16 December 2004 and interstellar space on 25 August 2012.">
+        <item title="5 Sep 1977">Launch from Cape Canaveral</item>
+        <item title="5 Mar 1979">Closest approach to Jupiter</item>
+        <item title="12 Nov 1980">Closest approach to Saturn</item>
+        <item title="14 Feb 1990">Takes the Pale Blue Dot image</item>
+        <item title="16 Dec 2004">Crosses the termination shock</item>
+        <item title="25 Aug 2012">Enters interstellar space</item>
+      </smartart>
+    </column>
+
+    <p class="source">Sources: NASA, Apollo 11 Mission Overview (times given in EDT, UTC−4, converted here); NASA Jet Propulsion Laboratory, Voyager mission timeline.</p>
+  </slide>
+
+  <!-- Slide 3: list family. -->
+  <slide name="List layouts">
+    <h1>List layouts set items side by side, in rows, or each with its own accent</h1>
+
+    <column class="cell">
+      <p class="label">Horizontal list: the Apollo 11 crew, with nested items under each name</p>
+      <p class="spec">&lt;smartart type="horizontal-list" quick-style="subtle"&gt;</p>
+      <smartart type="horizontal-list" quick-style="subtle" height="104pt"
+                alt="The Apollo 11 crew: Neil Armstrong, commander, first person on the Moon; Buzz Aldrin, lunar module pilot, second on the Moon; Michael Collins, command module pilot, stayed in lunar orbit.">
+        <item title="Neil Armstrong">
+          <item>Commander</item>
+          <item>First person on the Moon</item>
+        </item>
+        <item title="Buzz Aldrin">
+          <item>Lunar module pilot</item>
+          <item>Second on the Moon</item>
+        </item>
+        <item title="Michael Collins">
+          <item>Command module pilot</item>
+          <item>Stayed in lunar orbit</item>
+        </item>
+      </smartart>
+    </column>
+
+    <row gap="24pt" flex="1">
+      <column class="cell" flex="1">
+        <p class="label">Vertical list: the Green Book’s five cases</p>
+        <p class="spec">&lt;smartart type="vertical-list" color-scheme="monochrome"&gt;</p>
+        <smartart type="vertical-list" color-scheme="monochrome" flex="1"
+                  alt="The Green Book five case model. Strategic: what is the case for change? Economic: what is the net value to society? Commercial: can a credible commercial deal be struck? Financial: what is the impact on the public sector budget? Management: how will the proposal be delivered?">
+          <item title="Strategic">What is the case for change?</item>
+          <item title="Economic">What is the net value to society?</item>
+          <item title="Commercial">Can a credible commercial deal be struck?</item>
+          <item title="Financial">What is the impact on the public sector budget?</item>
+          <item title="Management">How will the proposal be delivered?</item>
         </smartart>
-      </col>
+      </column>
+
+      <column class="cell" flex="1">
+        <p class="label">Accent list: GMPP delivery confidence, 31 March 2026</p>
+        <p class="spec">&lt;smartart type="accent-list" colors="green, orange, red, subtle"&gt;</p>
+        <smartart type="accent-list" colors="green, orange, red, subtle" flex="1"
+                  alt="Delivery confidence ratings of the 189 projects in the Government Major Projects Portfolio at 31 March 2026: 29 green, 109 amber, 34 red and 17 exempt from publication.">
+          <item title="29 green">Successful delivery appears highly likely</item>
+          <item title="109 amber">Feasible, with significant issues to resolve</item>
+          <item title="34 red">Successful delivery appears unachievable</item>
+          <item title="17 exempt">Rating withheld from publication</item>
+        </smartart>
+      </column>
     </row>
+
+    <p class="source">Sources: NASA, Apollo 11 crew biographies; HM Treasury, The Green Book (2022), five case model; NISTA Major Projects Annual Report 2025-26 and NISTA Annual Report 2024-25, Annex A (Open Government Licence v3.0).</p>
   </slide>
 
-  <!-- Slide 3: Cycle, Radial, Matrix, Pyramid & Relationship Families -->
-  <slide name="Cycle, Matrix, Pyramid & Relationship" class="slide-body">
-    <h1 class="slide-title">Cycle, Matrix, Pyramid &amp; Relationship SmartArt</h1>
-    <grid columns="1 1" gap="14pt" flex="1">
-      <col gap="6pt">
-        <h2 class="section-label">Cycle &amp; Radial</h2>
-        <row gap="12pt" height="175pt">
-          <smartart type="cycle" flex="1" height="175pt" alt="Plan, build, measure and learn, then repeat.">
-            <item title="Plan" />
-            <item title="Build" />
-            <item title="Measure" />
-            <item title="Learn" />
-          </smartart>
-          <smartart type="radial" flex="1" height="175pt" alt="HTML and CSS feed Presentlib, which outputs PowerPoint and SVG.">
-            <item title="presentlib">
-              <item title="HTML" />
-              <item title="CSS" />
-              <item title="PPTX" />
-              <item title="SVG" />
-            </item>
-          </smartart>
-        </row>
-      </col>
+  <!-- Slides 4 and 5: hierarchy family. -->
+  <slide name="Hierarchy: org chart">
+    <h1>An org chart reads from the top down, with an assistant as a side branch</h1>
 
-      <col gap="6pt">
-        <h2 class="section-label">2×2 Matrix (CSS-triggered)</h2>
-        <div class="css-matrix" height="175pt" alt="Priority matrix with four quadrants: quick wins, major bets, low effort and defer.">
-          <box><p>High Impact</p><p>Quick Wins</p></box>
-          <box><p>Strategic</p><p>Major Bets</p></box>
-          <box><p>Fill-Ins</p><p>Low Effort</p></box>
-          <box><p>Re-evaluate</p><p>Defer</p></box>
-        </div>
-      </col>
+    <column class="cell" flex="1">
+      <p class="label">Org chart: presentlib-pptx and some of the crates it depends on</p>
+      <p class="spec">&lt;smartart type="org-chart" color-scheme="dark-outline"&gt;, with &lt;item title="xml" role="assistant" /&gt;</p>
+      <smartart type="org-chart" color-scheme="dark-outline" flex="1"
+                alt="presentlib-pptx, the public PPTX API, depends on pptx-core, pptx-shapes and svg, with xml as an assistant side branch; pptx-shapes in turn depends on charts, smartart and math.">
+        <item title="pptx">Public PPTX API
+          <item title="xml" role="assistant" />
+          <item title="pptx-core">Slide emitter state</item>
+          <item title="pptx-shapes">Node emitters
+            <item title="charts">Chart XML and workbook</item>
+            <item title="smartart">23 SmartArt layouts</item>
+            <item title="math">LaTeX to OMML</item>
+          </item>
+          <item title="svg">SVG renderer</item>
+        </item>
+      </smartart>
+    </column>
 
-      <col gap="6pt">
-        <h2 class="section-label">Pyramid</h2>
-        <smartart type="pyramid" height="175pt" alt="Execution and platform form the base, below strategy and roadmap, with vision at the top.">
-          <item title="Vision" />
-          <item title="Strategy &amp; Roadmap" />
-          <item title="Execution &amp; Platform" />
-        </smartart>
-      </col>
-
-      <col gap="6pt">
-        <h2 class="section-label">Venn &amp; Converging</h2>
-        <row gap="12pt" height="175pt">
-          <smartart type="venn" flex="1" height="175pt" alt="Three overlapping circles represent speed, fidelity and editability.">
-            <item title="Speed" />
-            <item title="Fidelity" />
-            <item title="Editable" />
-          </smartart>
-          <smartart type="converging" flex="1" height="175pt" alt="HTML, CSS and JavaScript data converge into a native PowerPoint deck.">
-            <item title="HTML" />
-            <item title="CSS" />
-            <item title="JS Data" />
-            <item title="Native PPTX" />
-          </smartart>
-        </row>
-      </col>
-    </grid>
+    <p class="source">Each line is a direct dependency in cargo metadata; crate names drop the presentlib- prefix and not every dependency is shown. Descriptions from the workspace crates table in docs/rust-architecture.md.</p>
   </slide>
 
-  <!-- Slide 4: New v2 Layouts (Timeline, Funnel, Inverted Pyramid, Target, Titled Matrix, Equation) -->
-  <slide name="Timeline, Funnel, Target & Equation" class="slide-body">
-    <h1 class="slide-title">Timeline, Funnel, Target, Titled Matrix &amp; Equation</h1>
-    <grid columns="1 1" gap="14pt" flex="1">
-      <col gap="6pt">
-        <h2 class="section-label">Timeline (Alternating Milestones)</h2>
-        <smartart type="timeline" quick-style="subtle" height="175pt" alt="Q1 covers the parser, Q2 the OOXML engine, Q3 SVG Studio and Q4 picture SmartArt.">
-          <item title="Q1">IR &amp; Parser</item>
-          <item title="Q2">OOXML Engine</item>
-          <item title="Q3">SVG Studio</item>
-          <item title="Q4">Picture SmartArt</item>
-        </smartart>
-      </col>
+  <slide name="Hierarchy: horizontal">
+    <h1>A horizontal hierarchy reads from left to right, each parent before its children</h1>
 
-      <col gap="6pt">
-        <h2 class="section-label">Funnel &amp; Concentric Target</h2>
-        <row gap="12pt" height="175pt">
-          <smartart type="funnel" color-scheme="monochrome" flex="1" height="175pt" alt="Of 10,000 visitors, 2,400 sign up, 820 become active and 210 pay.">
-            <item title="Visitors (10k)" />
-            <item title="Signups (2.4k)" />
-            <item title="Active (820)" />
-            <item title="Paid (210)" />
-          </smartart>
-          <smartart type="target" color-scheme="accent-gradient" flex="1" height="175pt" alt="Concentric rings narrow from total market to serviceable market to obtainable market.">
-            <item title="TAM" />
-            <item title="SAM" />
-            <item title="SOM" />
-          </smartart>
-        </row>
-      </col>
+    <column class="cell" flex="1">
+      <p class="label">Horizontal hierarchy: NASA’s project life cycle, with two top-level items</p>
+      <p class="spec">&lt;smartart type="horizontal-hierarchy" quick-style="elevated"&gt;</p>
+      <smartart type="horizontal-hierarchy" quick-style="elevated" flex="1"
+                alt="NASA's project life cycle. Formulation: Pre-Phase A concept studies, Phase A concept and technology development, Phase B preliminary design and technology completion. Implementation: Phase C final design and fabrication, Phase D system assembly, integration and test, launch and checkout, Phase E operations and sustainment, Phase F closeout.">
+        <item title="Formulation">Pre-Phase A to Phase B
+          <item title="Pre-Phase A">Concept studies</item>
+          <item title="Phase A">Concept and technology development</item>
+          <item title="Phase B">Preliminary design and technology completion</item>
+        </item>
+        <item title="Implementation">Phase C to Phase F
+          <item title="Phase C">Final design and fabrication</item>
+          <item title="Phase D">System assembly, integration and test, launch and checkout</item>
+          <item title="Phase E">Operations and sustainment</item>
+          <item title="Phase F">Closeout</item>
+        </item>
+      </smartart>
+    </column>
 
-      <col gap="6pt">
-        <h2 class="section-label">Titled Matrix (X/Y Axis Headers)</h2>
-        <smartart type="titled-matrix" x-axis="Effort →" y-axis="Impact" height="175pt" alt="Actions by effort and impact: ship quick wins, plan major bets, automate fill-ins and cut deferred scope.">
-          <item title="Quick Wins">Ship first</item>
-          <item title="Big Bets">Plan roadmap</item>
-          <item title="Fill-Ins">Automate</item>
-          <item title="Defer">Cut scope</item>
-        </smartart>
-      </col>
-
-      <col gap="6pt">
-        <h2 class="section-label">Equation &amp; Inverted Pyramid</h2>
-        <col gap="10pt" height="175pt">
-          <smartart type="equation" quick-style="gradient" height="72pt" alt="HTML plus CSS yields native PowerPoint.">
-            <item title="HTML" />
-            <item title="CSS" />
-            <item title="Native PPTX" />
-          </smartart>
-          <smartart type="inverted-pyramid" color-scheme="accent-gradient" height="93pt" alt="A wide pool of raw data narrows to insights and then to an action.">
-            <item title="Raw Data" />
-            <item title="Insights" />
-            <item title="Action" />
-          </smartart>
-        </col>
-      </col>
-    </grid>
+    <p class="source">Source: NASA Procedural Requirements NPR 7120.5, NASA Space Flight Program and Project Management Requirements: the life cycle phases of a space flight project.</p>
   </slide>
 
-  <!-- Slide 5: Picture SmartArt (8th PowerPoint Category) + Color Schemes -->
-  <slide name="Picture SmartArt" class="slide-body">
-    <h1 class="slide-title">Picture SmartArt (8th PowerPoint Category)</h1>
-    <row gap="20pt" flex="1">
-      <col flex="1" gap="10pt">
-        <h2 class="section-label">Captioned Pictures (Monochrome Scheme)</h2>
-        <smartart type="captioned-pictures" color-scheme="monochrome" quick-style="subtle" height="175pt" alt="Three captioned screenshots illustrate native charts, exact layout and editable export.">
-          <item title="Dashboard" img="assets/sample.png">Native charts</item>
-          <item title="Metrics" img="assets/sample.png">Exact layout</item>
-          <item title="Export" img="assets/sample.png">Editable PPTX</item>
-        </smartart>
+  <!-- Slide 6: cycle family. -->
+  <slide name="Cycle layouts">
+    <h1>Cycle layouts show a loop that repeats, or one item at the centre of its neighbours</h1>
 
-        <h2 class="section-label">Picture Accent (Circular Photo Badges)</h2>
-        <smartart type="picture-accent" color-scheme="accent-gradient" height="170pt" alt="Two picture badges show embedded media and clipped SVG previews.">
-          <item title="Embedded Media" img="assets/sample.png">Bundled into ppt/media/ with drawingN.xml.rels</item>
-          <item title="SVG Parity" img="assets/sample.png">Clipped base64 preview in presentlib dev</item>
+    <row gap="24pt" flex="1">
+      <column class="cell" flex="1">
+        <p class="label">Cycle: one round of surface-code error correction</p>
+        <p class="spec">&lt;smartart type="cycle" quick-style="flat" color-scheme="colorful"&gt;</p>
+        <smartart type="cycle" quick-style="flat" color-scheme="colorful" flex="1"
+                  alt="One round of surface-code error correction, repeated: reset the measure qubits to zero, couple each to its four neighbouring data qubits with CNOT gates, measure them, then decode the changes in the outcomes.">
+          <item title="Reset">Measure qubits to |0⟩</item>
+          <item title="Couple">Four CNOTs to neighbouring data qubits</item>
+          <item title="Measure">One stabiliser outcome each</item>
+          <item title="Decode">Infer errors from changed outcomes</item>
         </smartart>
-      </col>
+      </column>
 
-      <col flex="1" gap="10pt">
-        <h2 class="section-label">Picture Strips (Dark Outline Scheme)</h2>
-        <smartart type="picture-strips" color-scheme="dark-outline" quick-style="subtle" flex="1" alt="Three illustrated steps: add an image in HTML, style it with CSS and edit the diagram in PowerPoint.">
-          <item title="1. Author in HTML" img="assets/sample.png">Add img="photo.png" or nested &lt;img&gt; tags</item>
-          <item title="2. Style with CSS" img="assets/sample.png">Use smartart-style and smartart-colors</item>
-          <item title="3. Edit in PowerPoint" img="assets/sample.png">Full native SmartArt Text Pane support</item>
+      <column class="cell" flex="1">
+        <p class="label">Radial: a Z-type measure qubit and the four data qubits it checks</p>
+        <p class="spec">&lt;smartart type="radial" colors="navy, teal, teal, teal, teal"&gt;</p>
+        <smartart type="radial" colors="navy, teal, teal, teal, teal" flex="1"
+                  alt="A Z-type measure qubit at the centre measures the stabiliser Z1 Z2 Z3 Z4 on the four data qubits around it.">
+          <item title="Measure qubit">Z₁Z₂Z₃Z₄
+            <item title="Qubit 1" />
+            <item title="Qubit 2" />
+            <item title="Qubit 3" />
+            <item title="Qubit 4" />
+          </item>
         </smartart>
-      </col>
+      </column>
     </row>
+
+    <p class="source">Source: A. G. Fowler, M. Mariantoni, J. M. Martinis and A. N. Cleland, “Surface codes: Towards practical large-scale quantum computation”, Phys. Rev. A 86, 032324 (2012). X-type measure qubits add a Hadamard before and after the CNOTs.</p>
+  </slide>
+
+  <!-- Slide 7: matrix family. -->
+  <slide name="Matrix layouts">
+    <h1>Matrix layouts split four items into quadrants, with or without axis labels</h1>
+
+    <row gap="24pt" flex="1">
+      <column class="cell" flex="1">
+        <p class="label">Matrix: the GMPP’s four project categories</p>
+        <p class="spec">.css-matrix { smartart: matrix; smartart-style: subtle;<br />smartart-colors: accent-gradient; }</p>
+        <box class="css-matrix" flex="1"
+             alt="The Government Major Projects Portfolio by category: infrastructure and construction, 68 projects and 450.0 billion pounds; military capability, 38 projects and 305.1 billion pounds; transformation and service delivery, 61 projects and 126.7 billion pounds; ICT, 22 projects and 42.5 billion pounds.">
+          <box><p>Infrastructure</p><p>68 projects, £450.0bn</p></box>
+          <box><p>Military capability</p><p>38 projects, £305.1bn</p></box>
+          <box><p>Transformation</p><p>61 projects, £126.7bn</p></box>
+          <box><p>ICT</p><p>22 projects, £42.5bn</p></box>
+        </box>
+      </column>
+
+      <column class="cell" flex="1">
+        <p class="label">Titled matrix: single-qubit Pauli errors</p>
+        <p class="spec">&lt;smartart type="titled-matrix"<br />x-axis-labels="No phase flip | Phase flip"<br />y-axis-labels="No bit flip | Bit flip"&gt;</p>
+        <smartart type="titled-matrix" x-axis-labels="No phase flip | Phase flip" y-axis-labels="No bit flip | Bit flip" flex="1"
+                  alt="Single-qubit Pauli errors by bit flip and phase flip: I, no error, passes every check; Z, a phase flip, is flagged by X-type checks; X, a bit flip, by Z-type checks; Y, both, by both.">
+          <item title="I: no error">Every check passes</item>
+          <item title="Z: phase flip">Flagged by X-type checks</item>
+          <item title="X: bit flip">Flagged by Z-type checks</item>
+          <item title="Y = iXZ: both">Flagged by both</item>
+        </smartart>
+      </column>
+    </row>
+
+    <p class="source">Matrix: NISTA Major Projects Annual Report 2025-26, projects and whole-life cost by category at 31 March 2026, 2024-25 prices (Open Government Licence v3.0). Titled matrix: Fowler et al., Phys. Rev. A 86, 032324 (2012).</p>
+  </slide>
+
+  <!-- Slide 8: pyramid family. -->
+  <slide name="Pyramid layouts">
+    <h1>Pyramid layouts show levels: a stack, a narrowing count and a funnel of options</h1>
+
+    <row gap="20pt" flex="1">
+      <column class="cell" flex="1">
+        <p class="label">Pyramid: the Saturn V, top to bottom</p>
+        <p class="spec">&lt;smartart type="pyramid" quick-style="gradient"<br />color-scheme="accent-gradient"&gt;</p>
+        <smartart type="pyramid" quick-style="gradient" color-scheme="accent-gradient" flex="1"
+                  alt="The Saturn V stack from top to bottom: the Apollo spacecraft, the S-IVB third stage with one J-2 engine, the S-II second stage with five J-2 engines and the S-IC first stage with five F-1 engines.">
+          <item title="Apollo" />
+          <item title="S-IVB">One J-2 engine</item>
+          <item title="S-II">Five J-2 engines</item>
+          <item title="S-IC">Five F-1 engines</item>
+        </smartart>
+      </column>
+
+      <column class="cell" flex="1">
+        <p class="label">Inverted pyramid: GMPP projects by rating</p>
+        <p class="spec">&lt;smartart type="inverted-pyramid"<br />color-scheme="monochrome"&gt;, last item<br />class="highlight"</p>
+        <smartart type="inverted-pyramid" color-scheme="monochrome" flex="1"
+                  alt="Of 189 projects in the Government Major Projects Portfolio, 172 have a published rating, 138 are rated green or amber and 29 are rated green.">
+          <item title="189 projects" />
+          <item title="172 with a rating" />
+          <item title="138 green or amber" />
+          <item title="29 green" class="highlight" />
+        </smartart>
+      </column>
+
+      <column class="cell" flex="1">
+        <p class="label">Funnel: Green Book option appraisal</p>
+        <p class="spec">&lt;smartart type="funnel" quick-style="subtle"<br />colors="navy, primary, teal"&gt;</p>
+        <smartart type="funnel" quick-style="subtle" colors="navy, primary, teal" flex="1"
+                  alt="Green Book option appraisal narrows a long list of options to a shortlist, then to a preferred option.">
+          <item title="Long list">Options framework filter</item>
+          <item title="Shortlist">Social cost-benefit analysis</item>
+          <item title="Preferred option" />
+        </smartart>
+      </column>
+    </row>
+
+    <p class="source">Sources: NASA, Saturn V News Reference (1968); NISTA Major Projects Annual Report 2025-26, ratings at 31 March 2026 (Open Government Licence v3.0); HM Treasury, The Green Book (2022), long-list and shortlist appraisal.</p>
+  </slide>
+
+  <!-- Slide 9: relationship family. -->
+  <slide name="Relationship layouts">
+    <h1>Relationship layouts show overlap, nesting, convergence and a sum</h1>
+
+    <column gap="10pt" flex="1">
+      <row gap="20pt" flex="2">
+        <column class="cell" flex="1">
+          <p class="label">Venn: the NAO’s three Es</p>
+          <p class="spec">&lt;smartart type="venn"<br />quick-style="subtle"&gt;</p>
+          <smartart type="venn" quick-style="subtle" flex="1"
+                    alt="Three overlapping circles for the National Audit Office's three Es of value for money: economy, spending less; efficiency, spending well; effectiveness, spending wisely.">
+            <item title="Economy" />
+            <item title="Efficiency" />
+            <item title="Effectiveness" />
+          </smartart>
+        </column>
+
+        <column class="cell" flex="1">
+          <p class="label">Target: where Apollo 11 landed</p>
+          <p class="spec">&lt;smartart type="target"<br />color-scheme="accent-gradient"&gt;</p>
+          <smartart type="target" color-scheme="accent-gradient" flex="1"
+                    alt="Concentric rings: the Moon, then Mare Tranquillitatis, then Tranquility Base at 0.674 degrees north, 23.473 degrees east.">
+            <item title="The Moon" />
+            <item title="Mare Tranquillitatis" />
+            <item title="Tranquility Base" />
+          </smartart>
+        </column>
+
+        <column class="cell" flex="1">
+          <p class="label">Converging: how NISTA was formed</p>
+          <p class="spec">&lt;smartart type="converging" quick-style="elevated"<br />colors="teal, teal, navy"&gt;</p>
+          <smartart type="converging" quick-style="elevated" colors="teal, teal, navy" flex="1"
+                    alt="The Infrastructure and Projects Authority and the National Infrastructure Commission converge into NISTA, formed on 1 April 2025.">
+            <item title="Infrastructure and Projects Authority" />
+            <item title="National Infrastructure Commission" />
+            <item title="NISTA">1 April 2025</item>
+          </smartart>
+        </column>
+      </row>
+
+      <column class="cell" flex="1">
+        <p class="label">Equation: qubits in a rotated surface code of distance d = 5</p>
+        <p class="spec">&lt;smartart type="equation" quick-style="outline"&gt;</p>
+        <smartart type="equation" quick-style="outline" flex="1"
+                  alt="25 data qubits plus 24 measure qubits equals 49 qubits: d squared plus d squared minus one equals two d squared minus one, for d equal to 5.">
+          <item title="25 data qubits">d²</item>
+          <item title="24 measure qubits">d² − 1</item>
+          <item title="49 qubits">2d² − 1</item>
+        </smartart>
+      </column>
+    </column>
+
+    <p class="source">Sources: National Audit Office, Assessing value for money (economy: spending less; efficiency: spending well; effectiveness: spending wisely); NASA Space Science Data Coordinated Archive, Apollo 11 landing site, 0.674° N, 23.473° E; NISTA Annual Report 2024-25. A rotated surface code of distance d has d² data qubits and d² − 1 measure qubits.</p>
+  </slide>
+
+  <!-- Slide 10: picture family. -->
+  <slide name="Picture layouts">
+    <h1>Picture layouts draw an image on every item</h1>
+
+    <column class="cell" flex="5">
+      <p class="label">Captioned pictures: Apollo 11, July 1969</p>
+      <p class="spec">&lt;smartart type="captioned-pictures" quick-style="subtle" color-scheme="monochrome"&gt;</p>
+      <smartart type="captioned-pictures" quick-style="subtle" color-scheme="monochrome" flex="1"
+                alt="Three Apollo 11 photographs: the launch on 16 July 1969, Tranquility Base from Eagle's window, and Buzz Aldrin beside the surface experiments.">
+        <item title="Liftoff" img="guide/10-cookbook/escape-velocity/assets/race-liftoff.jpg">16 July 1969</item>
+        <item title="Tranquility Base" img="guide/10-cookbook/escape-velocity/assets/race-landing.jpg">From Eagle’s window</item>
+        <item title="On the surface" img="guide/10-cookbook/escape-velocity/assets/race-moonwalk.jpg">Aldrin beside the experiments</item>
+      </smartart>
+    </column>
+
+    <row gap="24pt" flex="4">
+      <column class="cell" flex="1">
+        <p class="label">Picture strips: Perseverance lands on Mars</p>
+        <p class="spec">&lt;smartart type="picture-strips" color-scheme="dark-outline"&gt;</p>
+        <smartart type="picture-strips" color-scheme="dark-outline" flex="1"
+                  alt="Two picture strips from Perseverance's landing on 18 February 2021: the parachute seen from below, and the sky crane lowering the rover.">
+          <item title="Parachute" img="guide/10-cookbook/escape-velocity/assets/return-chute.jpg">Seen by the up-look camera</item>
+          <item title="Sky crane" img="guide/10-cookbook/escape-velocity/assets/return-skycrane.jpg">Lowering the rover, 18 Feb 2021</item>
+        </smartart>
+      </column>
+      <column class="cell" flex="1">
+        <p class="label">Picture accent: two views from Voyager 1 and Hubble</p>
+        <p class="spec">&lt;smartart type="picture-accent" color-scheme="accent-gradient"&gt;</p>
+        <smartart type="picture-accent" color-scheme="accent-gradient" flex="1"
+                  alt="Two items with picture accents: the Pale Blue Dot, Earth seen by Voyager 1 on 14 February 1990, and the Hubble Deep Field of December 1995.">
+          <item title="Pale Blue Dot" img="guide/10-cookbook/escape-velocity/assets/further-pale-blue-dot.jpg">Earth from Voyager 1, 1990</item>
+          <item title="Hubble Deep Field" img="guide/10-cookbook/escape-velocity/assets/further-deep-field.jpg">Ten days of exposures, 1995</item>
+        </smartart>
+      </column>
+    </row>
+
+    <p class="source">Photographs: NASA, public domain. KSC-69P-446 (NASA/KSC); AS11-37-5458 and AS11-40-5948 (NASA/JSC); PIA24431, PIA24428 and PIA23645 (NASA/JPL-Caltech); PIA12110 (NASA/STScI).</p>
   </slide>
 </deck>

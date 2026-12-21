@@ -6,6 +6,7 @@
 
 import { AppStore, getExportFileName } from "./state";
 import { PresentlibClient } from "../sdk/client";
+import type { Project } from "../sdk/types";
 import { encodeShare } from "./lib/share";
 import { examples } from "../examples";
 import { exportProjectZip, importProjectZip } from "./lib/archive";
@@ -14,6 +15,24 @@ import { utf8Length } from "./lib/encoding";
 import { zipSync, strToU8 } from "fflate";
 import { sanitizeSvg } from "./lib/sanitize-svg";
 import { ToastManager } from "./toast";
+import { icon } from "./icons";
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/** Keeps Tab and Shift+Tab inside an open dialog. */
+function trapFocus(dialog: HTMLElement, e: KeyboardEvent): void {
+  const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hidden && el.offsetParent !== null);
+  if (items.length === 0) return;
+  const first = items[0]!;
+  const last = items[items.length - 1]!;
+  if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+    e.preventDefault();
+    last.focus();
+  } else if (!e.shiftKey && document.activeElement === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
 import { LIMITS, checkAddAssetFile, checkProjectPath, isTextPath, defaultProject, projectFromExample } from "./lib/project";
 
 export class DialogManager {
@@ -27,15 +46,25 @@ export class DialogManager {
     this.toast = toast;
   }
 
-  createModalBase(title: string, onClose: () => void): { backdrop: HTMLElement; dialog: HTMLElement; body: HTMLElement; footer: HTMLElement } {
+  /**
+   * Builds a modal frame: a sentence title (with an optional muted count), a body and a footer.
+   * `close()` removes the modal, its listeners and returns focus to whatever opened it.
+   */
+  createModalBase(
+    title: string,
+    onClose: () => void,
+    opts: { count?: number; size?: "default" | "wide" } = {},
+  ): { backdrop: HTMLElement; dialog: HTMLElement; body: HTMLElement; footer: HTMLElement; close: () => void } {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
     const backdrop = document.createElement("div");
     backdrop.className = "modal-backdrop";
-    backdrop.setAttribute("role", "dialog");
-    backdrop.setAttribute("aria-modal", "true");
-    backdrop.setAttribute("aria-label", title);
 
     const dialog = document.createElement("div");
-    dialog.className = "modal-dialog";
+    dialog.className = `modal-dialog${opts.size === "wide" ? " modal-wide" : ""}`;
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", title);
 
     const header = document.createElement("div");
     header.className = "modal-header";
@@ -43,16 +72,19 @@ export class DialogManager {
     const titleEl = document.createElement("h2");
     titleEl.className = "modal-title";
     titleEl.textContent = title;
+    if (opts.count !== undefined) {
+      const count = document.createElement("span");
+      count.className = "modal-count num";
+      count.textContent = String(opts.count);
+      titleEl.appendChild(count);
+    }
     header.appendChild(titleEl);
 
     const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
     closeBtn.className = "modal-close-btn";
-    closeBtn.innerHTML = "&times;";
+    closeBtn.appendChild(icon("x"));
     closeBtn.setAttribute("aria-label", "Close dialog");
-    closeBtn.addEventListener("click", () => {
-      backdrop.remove();
-      onClose();
-    });
     header.appendChild(closeBtn);
 
     dialog.appendChild(header);
@@ -67,102 +99,109 @@ export class DialogManager {
 
     backdrop.appendChild(dialog);
 
-    // Close on backdrop click or Escape
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) {
-        backdrop.remove();
-        onClose();
-      }
-    });
-
+    let closed = false;
     const keyHandler = (e: KeyboardEvent) => {
+      // Only the topmost modal answers the keyboard.
+      const open = document.querySelectorAll(".modal-backdrop");
+      if (open[open.length - 1] !== backdrop) return;
       if (e.key === "Escape") {
-        backdrop.remove();
-        onClose();
-        document.removeEventListener("keydown", keyHandler);
+        e.preventDefault();
+        close();
+      } else if (e.key === "Tab") {
+        trapFocus(dialog, e);
       }
     };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", keyHandler);
+      backdrop.remove();
+      if (opener?.isConnected) opener.focus();
+      onClose();
+    };
+
+    closeBtn.addEventListener("click", close);
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) close();
+    });
     document.addEventListener("keydown", keyHandler);
 
     document.body.appendChild(backdrop);
-    return { backdrop, dialog, body, footer };
+    // Callers focus their own control after this returns; fall back to the close button.
+    queueMicrotask(() => {
+      if (!closed && !dialog.contains(document.activeElement)) closeBtn.focus();
+    });
+    return { backdrop, dialog, body, footer, close };
+  }
+
+  private footerButton(footer: HTMLElement, label: string, onClick: () => void, variant = ""): HTMLButtonElement {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = variant ? `btn ${variant}` : "btn";
+    btn.textContent = label;
+    btn.addEventListener("click", onClick);
+    footer.appendChild(btn);
+    return btn;
   }
 
   showConfirm(opts: { title: string; message: string; confirmLabel?: string; onConfirm: () => void; isDanger?: boolean }): void {
-    const { backdrop, body, footer } = this.createModalBase(opts.title, () => {});
+    const { body, footer, close } = this.createModalBase(opts.title, () => {});
 
     const msg = document.createElement("p");
     msg.textContent = opts.message;
     body.appendChild(msg);
 
-    const cancelBtn = document.createElement("button");
-    cancelBtn.className = "btn";
-    cancelBtn.textContent = "Cancel";
-    cancelBtn.addEventListener("click", () => backdrop.remove());
-    footer.appendChild(cancelBtn);
-
-    const confirmBtn = document.createElement("button");
-    confirmBtn.className = `btn ${opts.isDanger ? "btn-danger" : "btn-primary"}`;
-    confirmBtn.textContent = opts.confirmLabel ?? "Confirm";
-    confirmBtn.addEventListener("click", () => {
-      backdrop.remove();
+    this.footerButton(footer, "Cancel", close);
+    const confirmBtn = this.footerButton(footer, opts.confirmLabel ?? "Confirm", () => {
+      close();
       opts.onConfirm();
-    });
-    footer.appendChild(confirmBtn);
+    }, opts.isDanger ? "btn-danger" : "btn-primary");
 
     confirmBtn.focus();
   }
 
   showPrompt(opts: { title: string; label: string; defaultValue?: string; placeholder?: string; onConfirm: (val: string) => void }): void {
-    const { backdrop, body, footer } = this.createModalBase(opts.title, () => {});
+    const { body, footer, close } = this.createModalBase(opts.title, () => {});
 
+    const inputId = `prompt-${Date.now()}`;
     const label = document.createElement("label");
+    label.className = "modal-label";
+    label.htmlFor = inputId;
     label.textContent = opts.label;
-    label.style.display = "block";
-    label.style.fontWeight = "500";
     body.appendChild(label);
 
     const input = document.createElement("input");
     input.type = "text";
+    input.id = inputId;
+    input.className = "modal-input";
     input.value = opts.defaultValue ?? "";
     input.placeholder = opts.placeholder ?? "";
-    input.style.width = "100%";
     body.appendChild(input);
 
     const errorMsg = document.createElement("p");
-    errorMsg.style.color = "var(--color-error)";
-    errorMsg.style.fontSize = "var(--font-size-xs)";
-    errorMsg.style.display = "none";
+    errorMsg.className = "modal-error";
+    errorMsg.hidden = true;
     body.appendChild(errorMsg);
-
-    const cancelBtn = document.createElement("button");
-    cancelBtn.className = "btn";
-    cancelBtn.textContent = "Cancel";
-    cancelBtn.addEventListener("click", () => backdrop.remove());
-    footer.appendChild(cancelBtn);
-
-    const submitBtn = document.createElement("button");
-    submitBtn.className = "btn btn-primary";
-    submitBtn.textContent = "OK";
 
     const submit = () => {
       const val = input.value.trim();
       const problem = checkProjectPath(val);
       if (problem) {
         errorMsg.textContent = problem;
-        errorMsg.style.display = "block";
+        errorMsg.hidden = false;
+        input.setAttribute("aria-invalid", "true");
         return;
       }
-      backdrop.remove();
+      close();
       opts.onConfirm(val);
     };
 
-    submitBtn.addEventListener("click", submit);
+    this.footerButton(footer, "Cancel", close);
+    this.footerButton(footer, "OK", submit, "btn-primary");
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") submit();
     });
 
-    footer.appendChild(submitBtn);
     input.focus();
   }
 
@@ -170,62 +209,62 @@ export class DialogManager {
     const state = this.store.getState();
     const share = encodeShare({ entry: state.project.entry, files: state.project.files });
 
-    const { backdrop, body, footer } = this.createModalBase("Share Presentation", () => {});
+    const { body, footer, close } = this.createModalBase("Share this presentation", () => {});
 
     if (!share.fits) {
-      body.innerHTML = `
-        <p>This project is too large (${Math.round(share.bytes / 1024)} KiB) to fit into a URL fragment (limit 8 KiB).</p>
-        <p>To share this project, export it as a <strong>Project .zip</strong> archive instead.</p>
-      `;
-      const exportZipBtn = document.createElement("button");
-      exportZipBtn.className = "btn btn-primary";
-      exportZipBtn.textContent = "Export Project .zip";
-      exportZipBtn.addEventListener("click", () => {
-        backdrop.remove();
+      const tooLarge = document.createElement("p");
+      tooLarge.textContent = `This project is ${Math.round(share.bytes / 1024)} KiB, too large for a link (the limit is 8 KiB).`;
+      const instead = document.createElement("p");
+      instead.textContent = "Export it as a project .zip and send the file instead.";
+      body.append(tooLarge, instead);
+      this.footerButton(footer, "Close", close);
+      this.footerButton(footer, "Export project .zip", () => {
+        close();
         this.exportZip();
-      });
-      footer.appendChild(exportZipBtn);
+      }, "btn-primary");
       return;
     }
 
     const desc = document.createElement("p");
-    desc.textContent = "Anyone with this link can view and edit a copy of your presentation in their browser. Nothing is uploaded — everything is stored in the link fragment.";
+    desc.textContent = "Anyone with this link can open and edit a copy in their browser. Nothing is uploaded: the whole project lives in the part of the link after the #.";
     body.appendChild(desc);
 
     if (share.warn) {
-      const warn = document.createElement("div");
-      warn.className = "notice-banner";
-      warn.style.borderRadius = "var(--radius-xs)";
-      warn.textContent = `Warning: This link is ${Math.round(share.bytes / 1024)} KiB. Some chat applications or email clients may truncate long URLs.`;
+      const warn = document.createElement("p");
+      warn.className = "modal-callout";
+      warn.append(icon("alert-triangle", 14), document.createTextNode(
+        `This link is ${Math.round(share.bytes / 1024)} KiB. Some chat and email apps cut long links short.`,
+      ));
       body.appendChild(warn);
     }
 
     const inputGroup = document.createElement("div");
-    inputGroup.style.display = "flex";
-    inputGroup.style.gap = "8px";
+    inputGroup.className = "share-row";
 
     const urlInput = document.createElement("input");
     urlInput.type = "text";
+    urlInput.className = "modal-input share-url num";
     urlInput.value = share.url;
     urlInput.readOnly = true;
-    urlInput.style.flex = "1";
+    urlInput.setAttribute("aria-label", "Share link");
     inputGroup.appendChild(urlInput);
 
     const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
     copyBtn.className = "btn btn-primary";
     copyBtn.textContent = "Copy link";
     copyBtn.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(share.url);
-        copyBtn.textContent = "Copied!";
-        this.toast.show({ message: "Share link copied to clipboard", type: "success" });
+        copyBtn.textContent = "Copied";
+        this.toast.show({ message: "Share link copied to the clipboard.", type: "success" });
         setTimeout(() => {
           copyBtn.textContent = "Copy link";
         }, 2000);
       } catch {
         urlInput.select();
         document.execCommand("copy");
-        this.toast.show({ message: "Link selected, press Ctrl+C to copy", type: "info" });
+        this.toast.show({ message: "Link selected. Press Ctrl+C to copy it.", type: "info" });
       }
     });
     inputGroup.appendChild(copyBtn);
@@ -233,103 +272,189 @@ export class DialogManager {
     body.appendChild(inputGroup);
 
     const sizeNote = document.createElement("p");
-    sizeNote.style.fontSize = "var(--font-size-xs)";
-    sizeNote.style.color = "var(--text-muted)";
-    sizeNote.textContent = `Link size: ${share.bytes} bytes (${Math.round((share.bytes / 8192) * 100)}% of URL capacity)`;
+    sizeNote.className = "modal-note num";
+    sizeNote.textContent = `${share.bytes} bytes, ${Math.round((share.bytes / 8192) * 100)}% of the 8 KiB link limit`;
     body.appendChild(sizeNote);
 
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "btn";
-    closeBtn.textContent = "Close";
-    closeBtn.addEventListener("click", () => backdrop.remove());
-    footer.appendChild(closeBtn);
+    this.footerButton(footer, "Close", close);
+    urlInput.select();
+    copyBtn.focus();
   }
 
   showExamplesModal(onLoadExample: (exampleId: string) => void): void {
-    const { backdrop, body, footer } = this.createModalBase("Examples", () => {});
+    const { body, footer, close } = this.createModalBase("Examples", () => {}, { count: examples.length, size: "wide" });
+    const currentId = this.store.getState().project.exampleId;
 
-    const container = document.createElement("div");
-    container.className = "examples-grid";
+    const filterWrap = document.createElement("div");
+    filterWrap.className = "examples-filter";
+    const filter = document.createElement("input");
+    filter.type = "search";
+    filter.className = "modal-input";
+    filter.placeholder = "Filter by name, topic or category";
+    filter.setAttribute("aria-label", "Filter examples");
+    filter.setAttribute("data-testid", "examples-filter");
+    filter.autocomplete = "off";
+    filter.spellcheck = false;
+    filterWrap.append(icon("search", 14), filter);
+    body.appendChild(filterWrap);
 
-    // Group examples by category
+    const list = document.createElement("div");
+    list.className = "examples-list";
+    body.appendChild(list);
+
+    const empty = document.createElement("p");
+    empty.className = "examples-empty";
+    empty.hidden = true;
+    body.appendChild(empty);
+
+    // Group examples by category, keeping the catalogue order.
     const categories = new Map<string, typeof examples>();
     for (const ex of examples) {
-      const list = categories.get(ex.category) ?? [];
-      list.push(ex);
-      categories.set(ex.category, list);
+      const group = categories.get(ex.category) ?? [];
+      group.push(ex);
+      categories.set(ex.category, group);
     }
 
-    for (const [cat, list] of categories.entries()) {
-      const section = document.createElement("div");
+    const rows: { el: HTMLButtonElement; text: string }[] = [];
+    const groups: { el: HTMLElement; rows: HTMLButtonElement[] }[] = [];
+    for (const [cat, group] of categories.entries()) {
+      const section = document.createElement("section");
+      section.className = "example-group";
+      section.setAttribute("aria-label", cat);
 
-      const catTitle = document.createElement("div");
+      const catTitle = document.createElement("h3");
       catTitle.className = "example-category-title";
       catTitle.textContent = cat;
       section.appendChild(catTitle);
 
-      for (const ex of list) {
-        const card = document.createElement("button");
-        card.className = "example-card";
-        card.setAttribute("data-testid", `example-${ex.id}`);
-        card.setAttribute("aria-label", `Load example: ${ex.title}`);
+      const groupRows: HTMLButtonElement[] = [];
+      for (const ex of group) {
+        const row = document.createElement("button");
+        row.type = "button";
+        row.className = `example-row${ex.id === currentId ? " current" : ""}`;
+        row.setAttribute("data-testid", `example-${ex.id}`);
+        row.setAttribute("aria-label", `Load example: ${ex.title}`);
+        if (ex.id === currentId) row.setAttribute("aria-current", "true");
 
-        const title = document.createElement("div");
-        title.className = "example-card-title";
+        const text = document.createElement("span");
+        text.className = "example-row-text";
+        const title = document.createElement("span");
+        title.className = "example-row-title";
         title.textContent = ex.title;
-        card.appendChild(title);
-
-        const summary = document.createElement("div");
-        summary.className = "example-card-summary";
+        const summary = document.createElement("span");
+        summary.className = "example-row-summary";
         summary.textContent = ex.summary;
-        card.appendChild(summary);
+        text.append(title, summary);
+        row.appendChild(text);
 
-        card.addEventListener("click", () => {
-          backdrop.remove();
+        if (ex.id === currentId) {
+          const note = document.createElement("span");
+          note.className = "example-row-note";
+          note.textContent = "Open now";
+          row.appendChild(note);
+        }
+
+        row.addEventListener("click", () => {
+          close();
           onLoadExample(ex.id);
         });
 
-        section.appendChild(card);
+        section.appendChild(row);
+        groupRows.push(row);
+        rows.push({ el: row, text: `${ex.title} ${ex.summary} ${ex.category} ${ex.id}`.toLowerCase() });
       }
 
-      container.appendChild(section);
+      list.appendChild(section);
+      groups.push({ el: section, rows: groupRows });
     }
 
-    body.appendChild(container);
+    const visibleRows = () => rows.filter((r) => !r.el.hidden).map((r) => r.el);
 
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "btn";
-    closeBtn.textContent = "Close";
-    closeBtn.addEventListener("click", () => backdrop.remove());
-    footer.appendChild(closeBtn);
+    filter.addEventListener("input", () => {
+      const terms = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+      for (const row of rows) row.el.hidden = !terms.every((t) => row.text.includes(t));
+      for (const group of groups) group.el.hidden = group.rows.every((r) => r.hidden);
+      const matches = visibleRows().length;
+      empty.hidden = matches > 0;
+      empty.textContent = `No examples match “${filter.value.trim()}”.`;
+    });
+
+    // Arrow keys walk the visible rows; Enter in the filter opens the first match.
+    body.addEventListener("keydown", (e) => {
+      const visible = visibleRows();
+      if (visible.length === 0) return;
+      const at = visible.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        visible[at < 0 ? 0 : Math.min(at + 1, visible.length - 1)]?.focus();
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (at <= 0) filter.focus();
+        else visible[at - 1]?.focus();
+      } else if (e.key === "Enter" && e.target === filter) {
+        e.preventDefault();
+        visible[0]?.click();
+      }
+    });
+
+    const hint = document.createElement("p");
+    hint.className = "modal-footer-note";
+    hint.textContent = "Loading an example replaces the current project.";
+    footer.appendChild(hint);
+    this.footerButton(footer, "Close", close);
+
+    filter.focus();
   }
 
   showHelpModal(): void {
-    const { backdrop, body, footer } = this.createModalBase("Keyboard Shortcuts & Help", () => {});
+    const { body, footer, close } = this.createModalBase("Keyboard shortcuts", () => {});
 
-    body.innerHTML = `
-      <table class="shortcut-table">
-        <tbody>
-          <tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>Enter</kbd></td><td>Force compile presentation</td></tr>
-          <tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>S</kbd></td><td>Save project to browser storage</td></tr>
-          <tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>K</kbd></td><td>Open Examples menu</td></tr>
-          <tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>E</kbd></td><td>Open Export menu</td></tr>
-          <tr><td><kbd>Alt</kbd> + <kbd>&larr;</kbd> / <kbd>&rarr;</kbd></td><td>Navigate previous / next slide</td></tr>
-          <tr><td><kbd>Alt</kbd> + <kbd>+</kbd> / <kbd>-</kbd> / <kbd>0</kbd></td><td>Zoom in / Zoom out / Zoom fit</td></tr>
-          <tr><td><kbd>Alt</kbd> + <kbd>Enter</kbd></td><td>Toggle fullscreen presentation mode</td></tr>
-          <tr><td><kbd>Ctrl</kbd> / <kbd>Cmd</kbd> + <kbd>.</kbd> or <kbd>F8</kbd></td><td>Jump to next problem diagnostic marker</td></tr>
-          <tr><td><kbd>Esc</kbd>, then <kbd>Tab</kbd></td><td>Escape editor keyboard trap (accessible focus)</td></tr>
-        </tbody>
-      </table>
-      <div style="margin-top: 12px; font-size: var(--font-size-xs); color: var(--text-muted);">
-        <p>For documentation, guides and full API reference, visit <a href="../" target="_blank" rel="noopener">presentlib documentation</a>.</p>
-      </div>
-    `;
+    const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? "Cmd" : "Ctrl";
+    // Each row: the key combinations, what they do, and the word between the combinations.
+    const shortcuts: [string[][], string, string?][] = [
+      [[[mod, "Enter"]], "Compile now"],
+      [[[mod, "S"]], "Save the project in this browser"],
+      [[[mod, "K"]], "Open the examples"],
+      [[[mod, "Shift", "E"]], "Open the export menu"],
+      [[["Alt", "←"], ["Alt", "→"]], "Previous or next slide"],
+      [[["Alt", "+"], ["Alt", "-"], ["Alt", "0"]], "Zoom in, zoom out, fit"],
+      [[["Alt", "Enter"]], "Present fullscreen"],
+      [[[mod, "."], ["F8"]], "Go to the next problem"],
+      [[["Esc"], ["Tab"]], "Leave the editor with the keyboard", "then"],
+    ];
 
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "btn";
-    closeBtn.textContent = "Close";
-    closeBtn.addEventListener("click", () => backdrop.remove());
-    footer.appendChild(closeBtn);
+    const list = document.createElement("dl");
+    list.className = "shortcut-list";
+    for (const [combos, action, joiner = "or"] of shortcuts) {
+      const keys = document.createElement("dt");
+      combos.forEach((combo, i) => {
+        if (i > 0) keys.appendChild(document.createTextNode(` ${joiner} `));
+        const group = document.createElement("span");
+        group.className = "shortcut-combo";
+        for (const key of combo) {
+          const kbd = document.createElement("kbd");
+          kbd.textContent = key;
+          group.appendChild(kbd);
+        }
+        keys.appendChild(group);
+      });
+      const desc = document.createElement("dd");
+      desc.textContent = action;
+      list.append(keys, desc);
+    }
+    body.appendChild(list);
+
+    const more = document.createElement("p");
+    more.className = "modal-note";
+    const link = document.createElement("a");
+    link.href = "../";
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = "presentlib documentation";
+    more.append(document.createTextNode("Guides and the full element reference are in the "), link, document.createTextNode("."));
+    body.appendChild(more);
+
+    this.footerButton(footer, "Close", close);
   }
 
   showAssetsModal(): void {
@@ -337,13 +462,13 @@ export class DialogManager {
     const assets = state.project.assets;
     const paths = Object.keys(assets).sort();
 
-    const { backdrop, body, footer } = this.createModalBase("Project Assets & Fonts", () => {});
+    const { body, footer, close } = this.createModalBase("Assets and fonts", () => {}, { count: paths.length });
 
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.multiple = true;
     fileInput.accept = "image/*,.ttf,.otf";
-    fileInput.style.display = "none";
+    fileInput.hidden = true;
     fileInput.addEventListener("change", async () => {
       const files = fileInput.files;
       if (!files) return;
@@ -381,31 +506,23 @@ export class DialogManager {
           }
         }
       }
-      backdrop.remove();
+      close();
       this.showAssetsModal();
     });
     body.appendChild(fileInput);
 
-    const uploadBtn = document.createElement("button");
-    uploadBtn.className = "btn btn-primary";
-    uploadBtn.textContent = "+ Upload asset or font";
-    uploadBtn.addEventListener("click", () => fileInput.click());
-    body.appendChild(uploadBtn);
-
     if (paths.length === 0) {
       const empty = document.createElement("p");
-      empty.style.color = "var(--text-muted)";
-      empty.style.margin = "12px 0";
-      empty.textContent = "No binary assets or custom fonts in this project. Drag and drop images (.png, .jpg, .svg) or fonts (.ttf, .otf) into the editor.";
+      empty.className = "modal-note";
+      empty.textContent = "This project has no images or fonts yet. Add them here, or drop .png, .jpg, .svg, .ttf or .otf files onto the editor.";
       body.appendChild(empty);
     } else {
       const table = document.createElement("table");
-      table.className = "output-table";
-      table.style.marginTop = "12px";
+      table.className = "output-table modal-table";
 
       const thead = document.createElement("thead");
       const headRow = document.createElement("tr");
-      for (const heading of ["Path", "Size", "Action"]) {
+      for (const heading of ["Path", "Size", ""]) {
         const th = document.createElement("th");
         th.textContent = heading;
         headRow.appendChild(th);
@@ -425,14 +542,15 @@ export class DialogManager {
         tdPath.appendChild(code);
 
         const tdSize = document.createElement("td");
+        tdSize.className = "num";
         tdSize.textContent = sizeStr;
 
         const tdAction = document.createElement("td");
         const btn = document.createElement("button");
-        btn.className = "btn-status remove-asset-btn";
+        btn.type = "button";
+        btn.className = "btn-text-danger remove-asset-btn";
         btn.setAttribute("data-path", p);
-        btn.style.color = "var(--color-error)";
-        btn.style.cursor = "pointer";
+        btn.setAttribute("aria-label", `Remove ${p}`);
         btn.textContent = "Remove";
         btn.addEventListener("click", async () => {
           await this.client.removeAsset(p);
@@ -441,7 +559,7 @@ export class DialogManager {
           delete nextAssets[p];
           const nextProject = { ...s.project, assets: nextAssets, updatedAt: Date.now() };
           this.store.setState({ project: nextProject });
-          backdrop.remove();
+          close();
           this.showAssetsModal();
         });
         tdAction.appendChild(btn);
@@ -453,11 +571,16 @@ export class DialogManager {
       body.appendChild(table);
     }
 
-    const closeBtn = document.createElement("button");
-    closeBtn.className = "btn";
-    closeBtn.textContent = "Done";
-    closeBtn.addEventListener("click", () => backdrop.remove());
-    footer.appendChild(closeBtn);
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "btn";
+    addBtn.append(icon("plus", 14), document.createTextNode("Add image or font"));
+    addBtn.addEventListener("click", () => fileInput.click());
+    footer.appendChild(addBtn);
+    const spacer = document.createElement("span");
+    spacer.className = "modal-footer-spacer";
+    footer.appendChild(spacer);
+    this.footerButton(footer, "Done", close, "btn-primary");
   }
 
   async exportPptx(): Promise<void> {
@@ -576,17 +699,10 @@ export class DialogManager {
         return;
       }
       this.showConfirm({
-        title: "Import Project Zip",
-        message: `Importing "${result.name}" will replace your current project. Continue?`,
+        title: "Import this project?",
+        message: `Importing "${result.name}" replaces the current project.`,
         confirmLabel: "Import",
-        onConfirm: () => {
-          this.store.setState({
-            project: result,
-            activeFile: result.entry,
-            currentSlide: 1,
-          });
-          this.toast.show({ message: `Imported project "${result.name}"`, type: "success" });
-        },
+        onConfirm: () => void this.applyImportedProject(result),
       });
       return;
     }
@@ -610,8 +726,8 @@ export class DialogManager {
       }
 
       this.showConfirm({
-        title: "Import File",
-        message: `Replace content of entry file (${this.store.getState().project.entry}) with "${name}"?`,
+        title: "Replace the entry file?",
+        message: `The contents of ${this.store.getState().project.entry} will be replaced with "${name}".`,
         confirmLabel: "Replace",
         onConfirm: () => {
           const state = this.store.getState();
@@ -627,10 +743,34 @@ export class DialogManager {
     this.toast.show({ message: "Please select a .zip archive or .html file to import", type: "warning" });
   }
 
+  private async applyImportedProject(project: Project): Promise<void> {
+    const previous = this.store.getState().project;
+    const register = async (assets: Project["assets"]) => {
+      // Post the asset operations together so the WASM worker receives them in order.
+      await Promise.all([
+        this.client.clearAssets(),
+        ...Object.entries(assets).map(([path, bytes]) => this.client.addAsset(path, bytes)),
+      ]);
+    };
+    try {
+      await register(project.assets);
+    } catch (error) {
+      await register(previous.assets).catch(() => {});
+      this.toast.show({ message: `Could not import project assets: ${String(error)}`, type: "error" });
+      return;
+    }
+    this.store.setState({
+      project,
+      activeFile: project.entry,
+      currentSlide: 1,
+    });
+    this.toast.show({ message: `Imported project "${project.name}"`, type: "success" });
+  }
+
   resetProject(): void {
     this.showConfirm({
-      title: "Reset Project",
-      message: "Reset presentation to default blank deck or original example template? Any unsaved edits will be lost.",
+      title: "Reset to the original?",
+      message: "This puts back the example you started from, or the welcome deck, and discards your edits.",
       confirmLabel: "Reset",
       isDanger: true,
       onConfirm: () => {

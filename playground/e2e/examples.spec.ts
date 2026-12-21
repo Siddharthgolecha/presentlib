@@ -34,6 +34,40 @@ test.describe("examples", () => {
     for (const id of EXAMPLE_IDS) await expect(page.getByTestId(`example-${id}`)).toBeVisible();
   });
 
+  test("the filter narrows the list, and Enter loads the first match", async ({ page }) => {
+    await openApp(page);
+    await page.getByTestId("examples-button").click();
+    const filter = page.getByTestId("examples-filter");
+    await expect(filter).toBeFocused();
+    await expect(page.getByTestId("example-welcome")).toHaveAttribute("aria-current", "true");
+
+    await filter.fill("title slide");
+    await expect(page.getByTestId("example-title-slide")).toBeVisible();
+    await expect(page.getByTestId("example-charts")).toBeHidden();
+
+    await filter.fill("no such example");
+    await expect(page.locator(".examples-empty")).toBeVisible();
+
+    await filter.fill("title slide");
+    await filter.press("Enter");
+    // Switching examples asks before replacing the current project.
+    await page.getByRole("button", { name: "Load example", exact: true }).click();
+    await expect(page.locator(".modal-backdrop")).toHaveCount(0);
+    await expect.poll(() => editorText(page)).toContain("A title slide in a dozen lines");
+  });
+
+  test("Escape closes a dialog and returns focus to the button that opened it", async ({ page }) => {
+    await openApp(page);
+    // Opened from the keyboard: WebKit does not focus a button on click, so there is nothing to return to.
+    const opener = page.getByTestId("examples-button");
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("examples-filter")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".modal-backdrop")).toHaveCount(0);
+    await expect(opener).toBeFocused();
+  });
+
   test("loading an example replaces the editor source", async ({ page }) => {
     await openApp(page);
     await loadExample(page, "title-slide");

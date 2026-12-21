@@ -157,11 +157,26 @@ impl SequenceBuilder {
     }
 }
 
-pub(crate) fn parse_sequence(lines: &[&str]) -> Result<SequenceDiagram, DiagramError> {
+pub(crate) fn parse_sequence(
+    lines: &[&str],
+    warn: &mut impl FnMut(String),
+) -> Result<SequenceDiagram, DiagramError> {
     let mut builder = SequenceBuilder::default();
     for &raw_line in &lines[1..] {
         let line = raw_line.trim().trim_end_matches(';');
-        if !line.is_empty() {
+        let keyword = line
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if matches!(
+            keyword.as_str(),
+            "alt" | "else" | "opt" | "loop" | "par" | "and" | "critical" | "break" | "rect" | "end"
+        ) {
+            warn(format!(
+                "unsupported Mermaid sequence directive {keyword:?}"
+            ));
+        } else if !line.is_empty() {
             builder.add_line(line)?;
         }
     }
@@ -234,10 +249,9 @@ struct SequenceLayout {
     muted: Color,
 }
 
-struct MessageSpec<'a> {
+struct MessageSpec {
     from: usize,
     to: usize,
-    label: &'a str,
     dashed: bool,
     y: f32,
 }
@@ -377,17 +391,15 @@ impl SequenceLayout {
     }
 
     /// Arrow between two lifelines, or an elbow loop when a participant calls itself.
-    fn message(&self, msg: MessageSpec<'_>) -> DiagramElement {
+    fn message(&self, msg: MessageSpec) -> DiagramElement {
         let MessageSpec {
             from,
             to,
-            label,
             dashed,
             y,
         } = msg;
         let x1 = self.centers[from];
         let x2 = self.centers[to];
-        let label_text = (!label.is_empty()).then(|| label.to_string());
         if from == to {
             DiagramElement {
                 x: x1,
@@ -397,7 +409,7 @@ impl SequenceLayout {
                 kind: DiagramElementKind::Connector {
                     routing: ConnectorRouting::Elbow,
                     arrow: ArrowHead::End,
-                    label: label_text,
+                    label: None,
                 },
                 bg: None,
                 border: Some(self.muted),
@@ -417,7 +429,7 @@ impl SequenceLayout {
                 kind: DiagramElementKind::Connector {
                     routing: ConnectorRouting::Straight,
                     arrow: ArrowHead::End,
-                    label: label_text,
+                    label: None,
                 },
                 bg: None,
                 border: Some(self.muted),
@@ -428,6 +440,31 @@ impl SequenceLayout {
                 connector_points: Some((x1, y, x2, y)),
                 connector_route: None,
             }
+        }
+    }
+
+    fn message_label(&self, from: usize, to: usize, text: &str, y: f32) -> DiagramElement {
+        let center = (self.centers[from] + self.centers[to]) * 0.5;
+        let width = (text.chars().count() as f32 * 5.4 + 12.0).clamp(25.0, self.width_pt);
+        let x = (center - width * 0.5).clamp(0.0, self.width_pt - width);
+        DiagramElement {
+            x,
+            y: y - 18.0,
+            width,
+            height: 17.0,
+            kind: DiagramElementKind::Shape {
+                shape: ShapeKind::Rect,
+                label: Some(text.to_owned()),
+                bold: false,
+            },
+            bg: None,
+            border: None,
+            border_width: 0.0,
+            dashed: false,
+            text_color: self.text,
+            font_size: 9.5,
+            connector_points: None,
+            connector_route: None,
         }
     }
 
@@ -477,9 +514,12 @@ pub(crate) fn layout_sequence(
     height_pt: f32,
     theme: &Theme,
 ) -> Vec<DiagramElement> {
+    let min_width = 28.0 + 64.0 * seq.participants.len() as f32;
+    let min_height = 14.0 + 34.0 + 18.0 + 24.0 * seq.steps.len() as f32 + 14.0;
+    let scale = (width_pt / min_width).min(height_pt / min_height).min(1.0);
     let layout = SequenceLayout::new(
         (seq.participants.len(), seq.steps.len()),
-        (width_pt, height_pt),
+        (width_pt / scale, height_pt / scale),
         theme,
     );
     let mut elems = Vec::new();
@@ -513,10 +553,12 @@ pub(crate) fn layout_sequence(
                 elems.push(layout.message(MessageSpec {
                     from: *from,
                     to: *to,
-                    label,
                     dashed: *dashed,
                     y,
                 }));
+                if !label.is_empty() {
+                    elems.push(layout.message_label(*from, *to, label, y));
+                }
             }
             SeqStep::Note {
                 p1,
@@ -538,5 +580,19 @@ pub(crate) fn layout_sequence(
         elems.push(layout.activation_bar(p_idx, y0, layout.lifeline_end_y - 12.0));
     }
 
+    for el in &mut elems {
+        el.x *= scale;
+        el.y *= scale;
+        el.width *= scale;
+        el.height *= scale;
+        el.font_size *= scale;
+        el.border_width *= scale;
+        if let Some((x, y, tx, ty)) = &mut el.connector_points {
+            *x *= scale;
+            *y *= scale;
+            *tx *= scale;
+            *ty *= scale;
+        }
+    }
     elems
 }

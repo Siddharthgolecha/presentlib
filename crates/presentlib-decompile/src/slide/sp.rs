@@ -120,7 +120,42 @@ pub(super) fn parse_sp(
 
     let clr_ovr = inheritance.clr_map_override.as_ref();
     let mut style = parse_shape_style(sp_pr, ctx.theme, clr_ovr);
+    if let Some(fill) = sp_pr.and_then(|pr| pr.child("blipFill")) {
+        style.background_image = super::pic::shape_background_image(fill, scope, ctx);
+        if style.background_image.is_none() {
+            scope.warn(
+                ctx,
+                name.clone(),
+                "a:blipFill",
+                "Could not recover the shape's background image".into(),
+            );
+        }
+        if let Some(alpha) = fill
+            .child("blip")
+            .and_then(|blip| blip.child("alphaModFix"))
+            .and_then(|alpha| alpha.attr_f32("amt"))
+        {
+            style.opacity = (alpha / 100_000.0).clamp(0.0, 1.0);
+        }
+    }
     apply_style_ref_fill(&mut style, sp, sp_pr, ctx.theme, clr_ovr);
+
+    if name
+        .as_deref()
+        .is_some_and(|name| name == "connector" || name.starts_with("!!"))
+        && let Some(connector) =
+            sp_pr.and_then(|properties| super::connector::parse_custom_route(properties, rect))
+    {
+        ctx.stats.shapes += 1;
+        return Some(ParsedElement {
+            spid,
+            name,
+            rect,
+            style,
+            animate: scope.animation_for(spid, ctx),
+            payload: ElementPayload::Connector(connector),
+        });
+    }
 
     let (shape_kind, is_custom_geom) = detect_shape_kind(sp_pr, &mut style, rect);
     if is_custom_geom {
@@ -144,9 +179,22 @@ pub(super) fn parse_sp(
             "Unsupported Office Math structure; editable equation could not be recovered".into(),
         );
     }
+    if parsed_tx
+        .as_ref()
+        .is_some_and(|tx| tx.native_controls.incomplete)
+    {
+        scope.warn(
+            ctx,
+            name.clone(),
+            "p:txBody",
+            "Some paragraph or text-body settings cannot be represented together in one HTML element".into(),
+        );
+    }
 
     let animate = scope.animation_for(spid, ctx);
-    let has_visual_box = style.background.is_some() || style.border_width_pt > 0.0;
+    let has_visual_box = style.background.is_some()
+        || style.background_image.is_some()
+        || style.border_width_pt > 0.0;
     let base = SpBase {
         spid,
         name,

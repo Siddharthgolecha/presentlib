@@ -47,6 +47,7 @@ pub struct ChartPart {
     pub xml: String,
     pub rels_xml: String,
     pub xlsx_bytes: Vec<u8>,
+    pub drawing_xml: Option<String>,
     /// True for the Office 2016 ChartEx relationship/content type.
     pub chartex_styles: Option<(String, String)>,
 }
@@ -81,12 +82,40 @@ pub struct SlideCtx {
 pub struct PackageParts {
     media: Vec<MediaItem>,
     images: HashMap<u64, Vec<usize>>,
+    sounds: HashMap<u64, Vec<usize>>,
     pub charts: Vec<ChartPart>,
     pub diagrams: Vec<DiagramPart>,
     /// One static PNG thumbnail per slide, rendered by presentlib-svg for native Zoom covers.
     pub zoom_previews: Vec<Vec<u8>>,
     pub zoom_sections: Vec<presentlib_ir::SlideSection>,
     pub media_offset: usize,
+}
+
+fn register_media<'a>(
+    parts: &'a mut Vec<MediaItem>,
+    cache: &mut HashMap<u64, Vec<usize>>,
+    offset: usize,
+    prefix: &str,
+    ext: &str,
+    bytes: Vec<u8>,
+) -> &'a MediaItem {
+    let hash = cache.hasher().hash_one((ext, bytes.as_slice()));
+    let candidates = cache.entry(hash).or_default();
+    if let Some(&index) = candidates.iter().find(|&&index| {
+        let item = &parts[index];
+        item.ext == ext && item.bytes == bytes
+    }) {
+        return &parts[index];
+    }
+    let index = parts.len();
+    let number = offset + index + 1;
+    parts.push(MediaItem {
+        zip_path: format!("ppt/media/{prefix}{number}.{ext}"),
+        ext: ext.to_owned(),
+        bytes,
+    });
+    candidates.push(index);
+    &parts[index]
 }
 
 impl PackageParts {
@@ -131,23 +160,35 @@ impl PackageParts {
 
     fn register_image(&mut self, ext: &str, bytes: Vec<u8>) -> &MediaItem {
         let ext = ext.trim_start_matches('.').to_ascii_lowercase();
-        let hash = self.images.hasher().hash_one((&ext, bytes.as_slice()));
-        let candidates = self.images.entry(hash).or_default();
-        if let Some(&index) = candidates.iter().find(|&&index| {
-            let item = &self.media[index];
-            item.ext == ext && item.bytes == bytes
-        }) {
-            return &self.media[index];
-        }
-        let index = self.media.len();
-        let number = self.media_offset + index + 1;
-        self.media.push(MediaItem {
-            zip_path: format!("ppt/media/image{number}.{ext}"),
-            ext,
+        register_media(
+            &mut self.media,
+            &mut self.images,
+            self.media_offset,
+            "image",
+            &ext,
             bytes,
-        });
-        candidates.push(index);
-        &self.media[index]
+        )
+    }
+
+    /// Embed a presentation cue or background track, reusing identical audio parts.
+    pub fn embed_sound(
+        &mut self,
+        assets: AssetSource<'_>,
+        source: &str,
+        use_as: presentlib_ir::audio::AudioUse,
+    ) -> Option<String> {
+        let asset = use_as.read(assets, source).ok()?;
+        Some(
+            register_media(
+                &mut self.media,
+                &mut self.sounds,
+                self.media_offset,
+                "audio",
+                asset.extension,
+                asset.bytes,
+            )
+            .slide_target(),
+        )
     }
 
     /// Read a local video/audio file and register it as `ppt/media/{prefix}N.ext`.

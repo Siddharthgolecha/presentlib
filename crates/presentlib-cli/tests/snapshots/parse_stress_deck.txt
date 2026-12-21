@@ -3,9 +3,19 @@
   "diagnostics": [
     {
       "level": "advisory",
+      "message": "Unrecognized attribute 'custom' on <box>.",
+      "node_id": null,
+      "slide": 2,
+      "span": {
+        "col": 5,
+        "line": 27
+      }
+    },
+    {
+      "level": "advisory",
       "message": "unsupported native control 'animate=unknown' on <h2>",
       "node_id": null,
-      "slide": 1,
+      "slide": 2,
       "span": {
         "col": 5,
         "line": 24
@@ -15,7 +25,7 @@
       "level": "advisory",
       "message": "unsupported native control 'animate=' on <h2>",
       "node_id": null,
-      "slide": 1,
+      "slide": 2,
       "span": {
         "col": 33,
         "line": 24
@@ -2616,6 +2626,7 @@
                     "children": [
                       {
                         "children": [],
+                        "nested_marker": "bullet",
                         "spans": [
                           {
                             "bold": null,

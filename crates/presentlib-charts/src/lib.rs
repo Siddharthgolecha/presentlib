@@ -9,14 +9,28 @@ mod ooxml;
 mod svg;
 mod xlsx;
 
-pub use chartex::{build_chartex_styles, build_ooxml_chartex, render_chartex_svg};
-pub use ooxml::build_ooxml_chart;
+/// Maximum bar gap width PowerPoint accepts.
+const MAX_GAP_WIDTH: u32 = 500;
+const DATA_LABEL_FONT_PT: u32 = 10;
+// Native text sizes are in hundredths of a point.
+const VALUE_AXIS_FONT_SZ: u32 = 850;
+const CATEGORY_AXIS_FONT_SZ: u32 = 1000;
+const HORIZONTAL_CATEGORY_FONT_SZ: u32 = 1050;
+const RADAR_CATEGORY_FONT_SZ: u32 = 950;
+const LEGEND_FONT_SZ: u32 = 900;
+
+pub use chartex::{
+    build_chartex_styles, build_configured_chartex, build_ooxml_chartex, build_themed_chartex,
+    build_themed_chartex_styles, render_chartex_svg,
+};
+pub use ooxml::{build_ooxml_chart, build_ooxml_chart_with_size};
 pub use svg::{
     ChartCalloutGeometry, chart_callout_geometry, render_animated_chart_svg, render_chart_svg,
+    render_chart_svg_with_fonts,
 };
 pub use xlsx::build_chart_xlsx;
 
-use presentlib_ir::{ChartSeries, ChartSpec, Color, Theme};
+use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, Color, SeriesKind, Theme};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -37,6 +51,7 @@ pub struct ChartPackage {
     pub chart_xml: String,
     pub chart_rels_xml: String,
     pub xlsx_bytes: Vec<u8>,
+    pub drawing_xml: Option<String>,
 }
 
 /// Bubble size used when a series defines none for a point.
@@ -49,6 +64,43 @@ pub(crate) fn series_name(s: &ChartSeries, idx: usize) -> String {
     } else {
         s.name.clone()
     }
+}
+
+fn effective_series_kind(spec: &ChartSpec, s: &ChartSeries) -> SeriesKind {
+    if let Some(k) = s.kind {
+        return k;
+    }
+    match spec.kind {
+        ChartKind::Line => SeriesKind::Line,
+        ChartKind::Area => SeriesKind::Area,
+        ChartKind::Combo if s.secondary_axis => SeriesKind::Line,
+        _ => SeriesKind::Column,
+    }
+}
+
+fn is_clustered_column(spec: &ChartSpec, series: &ChartSeries) -> bool {
+    (spec.kind == ChartKind::Column && !spec.uses_combo_plot())
+        || (spec.uses_combo_plot() && effective_series_kind(spec, series) == SeriesKind::Column)
+}
+
+fn has_negative_column_labels(spec: &ChartSpec) -> bool {
+    spec.series.iter().any(|series| {
+        is_clustered_column(spec, series)
+            && series.values.iter().enumerate().any(|(i, &v)| {
+                v.is_finite() && v < 0.0 && svg::common::label_visible(spec, series, i)
+            })
+    })
+}
+
+fn show_legend(spec: &ChartSpec) -> bool {
+    spec.legend.visible
+        && (spec.series.len() > 1
+            || spec
+                .series
+                .iter()
+                .any(|series| !series.trendlines.is_empty())
+            || (matches!(spec.kind, ChartKind::Pie | ChartKind::Doughnut)
+                && !spec.categories.is_empty()))
 }
 
 /// Label of category `idx`, falling back to `Item N`.
@@ -83,6 +135,20 @@ pub(crate) fn series_color(spec: &ChartSpec, theme: &Theme, s: &ChartSeries, idx
             .or_else(|| spec.colors.get(idx).map(|c| c.as_str())),
         idx,
     )
+}
+
+fn category_point_colors(spec: &ChartSpec) -> &[String] {
+    if spec.series.len() == 1 && matches!(spec.kind, ChartKind::Bar | ChartKind::Column) {
+        &spec.colors
+    } else {
+        &[]
+    }
+}
+
+fn category_point_color(spec: &ChartSpec, theme: &Theme, point: usize) -> Option<Color> {
+    category_point_colors(spec)
+        .get(point)
+        .map(|color| resolve_palette(theme, Some(color), point))
 }
 
 pub(crate) fn contrasting_text(bg: Color) -> Color {
@@ -187,7 +253,7 @@ mod tests {
 
     #[test]
     fn emits_native_custom_error_bars_and_category_data_table() {
-        let spec = ChartSpec {
+        let mut spec = ChartSpec {
             kind: ChartKind::Column,
             categories: vec!["A".into(), "B".into()],
             data_table: true,
@@ -207,6 +273,7 @@ mod tests {
         };
         let pkg = build_ooxml_chart(&spec, 1, &Theme::default_theme()).unwrap();
         assert!(pkg.chart_xml.contains("<c:errBars>"));
+        assert!(!pkg.chart_xml.contains("<c:errDir"));
         assert!(pkg.chart_xml.contains("<c:errValType val=\"cust\"/>"));
         assert!(pkg.chart_xml.contains("<c:plus><c:numRef>"));
         assert!(pkg.chart_xml.contains("<c:f>Sheet1!$C$2:$C$3</c:f>"));
@@ -223,6 +290,14 @@ mod tests {
             .unwrap();
         assert!(sheet.contains("C2\"><v>1</v>"));
         assert!(sheet.contains("D3\"><v>1.5</v>"));
+
+        spec.kind = ChartKind::Bar;
+        let horizontal = build_ooxml_chart(&spec, 1, &Theme::default_theme()).unwrap();
+        assert!(horizontal.chart_xml.contains(r#"<c:barDir val="bar"/>"#));
+        assert!(!horizontal.chart_xml.contains("<c:errDir"));
+        spec.kind = ChartKind::Line;
+        let line = build_ooxml_chart(&spec, 1, &Theme::default_theme()).unwrap();
+        assert!(line.chart_xml.contains(r#"<c:errDir val="y"/>"#));
     }
 
     #[test]
@@ -333,6 +408,86 @@ mod tests {
             let svg = svg_of(&spec);
             assert_eq!(svg.matches("class=\"chart-error-bar\"").count(), 2);
         }
+    }
+
+    #[test]
+    fn error_bars_share_plot_coordinates_and_value_axes() {
+        use presentlib_ir::{AxisPos, ChartAxis, ChartLegend, PlotArea, SeriesKind};
+
+        let axis = |pos, min, max| ChartAxis {
+            pos,
+            min: Some(min),
+            max: Some(max),
+            ..Default::default()
+        };
+        let source = |name: &str, value| ChartSeries {
+            name: name.into(),
+            values: vec![value],
+            error_bars: Some(ErrorBars {
+                kind: ErrorBarKind::Custom {
+                    plus: vec![2.0],
+                    minus: vec![1.0],
+                },
+                both_directions: true,
+            }),
+            ..Default::default()
+        };
+        let mut spec = ChartSpec {
+            kind: ChartKind::Bar,
+            series: vec![source("First", -5.0), source("Second", -15.0)],
+            plot_area: Some(PlotArea {
+                x: 0.25,
+                y: 0.2,
+                w: 0.5,
+                h: 0.6,
+            }),
+            legend: ChartLegend {
+                visible: false,
+                ..Default::default()
+            },
+            axes: vec![
+                axis(AxisPos::Bottom, -30.0, 20.0),
+                axis(AxisPos::Left, -30.0, 20.0),
+            ],
+            ..Default::default()
+        };
+        let plot = |spec: &ChartSpec| {
+            svg_of(spec)
+                .lines()
+                .filter(|s| s.contains("chart-error-bar"))
+                .map(str::to_owned)
+                .collect::<Vec<_>>()
+        };
+        // Two bars and a gap of 80% of one bar share the 180pt category slot.
+        assert!(plot(&spec)[0].contains("M208.00,182.14 H196.00"));
+        spec.kind = ChartKind::StackedBar;
+        assert!(plot(&spec)[1].contains("M148.00,150.00 H136.00"));
+        spec.kind = ChartKind::StackedColumn;
+        assert!(plot(&spec)[1].contains("M200.00,196.80 V207.60"));
+        spec.kind = ChartKind::StackedArea;
+        assert!(plot(&spec)[1].contains("M200.00,196.80 V207.60"));
+        spec.kind = ChartKind::Area;
+        assert!(plot(&spec)[1].contains("M200.00,178.80 V189.60"));
+        spec.kind = ChartKind::Line;
+        assert!(plot(&spec)[1].contains("M200.00,178.80 V189.60"));
+        spec.kind = ChartKind::StackedColumn100;
+        spec.axes = vec![axis(AxisPos::Left, -1.1, 0.0)];
+        assert!(plot(&spec)[1].contains("M200.00,207.27 V231.82"));
+        spec.kind = ChartKind::StackedBar100;
+        spec.axes[0].pos = AxisPos::Bottom;
+        assert!(plot(&spec)[1].contains("M136.36,150.00 H109.09"));
+
+        spec.kind = ChartKind::Combo;
+        spec.axes = vec![
+            axis(AxisPos::Left, -30.0, 20.0),
+            axis(AxisPos::Right, -100.0, 100.0),
+        ];
+        spec.series[1].secondary_axis = true;
+        spec.series[1].kind = Some(SeriesKind::Line);
+        let mixed = plot(&spec);
+        assert!(mixed[1].contains("M200.00,161.70 V164.40"));
+        spec.kind = ChartKind::Column;
+        assert_eq!(plot(&spec), mixed);
     }
 
     #[test]
@@ -478,6 +633,26 @@ mod tests {
     }
 
     #[test]
+    fn side_legend_lists_vertically_stacked_series_from_the_top() {
+        use presentlib_ir::LegendPos;
+        for kind in [
+            ChartKind::StackedColumn,
+            ChartKind::StackedColumn100,
+            ChartKind::StackedArea,
+        ] {
+            let mut spec = two_series_spec(kind);
+            for pos in [LegendPos::Left, LegendPos::Right] {
+                spec.legend.pos = pos;
+                let svg = svg_of(&spec);
+                assert!(text_y(&svg, "Cost") < text_y(&svg, "Revenue"));
+            }
+            spec.legend.pos = LegendPos::Bottom;
+            let svg = svg_of(&spec);
+            assert!(svg.find(">Revenue</text>").unwrap() < svg.find(">Cost</text>").unwrap());
+        }
+    }
+
+    #[test]
     fn legend_shrinks_the_plot() {
         let mut spec = two_series_spec(ChartKind::Column);
         spec.legend.visible = false;
@@ -599,6 +774,116 @@ mod tests {
     }
 
     #[test]
+    fn scatter_honours_marker_none_in_svg_and_ooxml() {
+        let spec = ChartSpec {
+            kind: ChartKind::Scatter,
+            series: vec![ChartSeries {
+                marker: Some(presentlib_ir::MarkerStyle::None),
+                x_values: vec![1.0, 2.0, 3.0],
+                values: vec![4.0, 5.0, 6.0],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let theme = Theme::default_theme();
+        let mut svg = String::new();
+        render_chart_svg(&spec, 0.0, 0.0, 300.0, 200.0, &theme, &mut svg);
+        assert!(!svg.contains("<circle"));
+        let package = build_ooxml_chart(&spec, 1, &theme).unwrap();
+        assert!(
+            package
+                .chart_xml
+                .contains(r#"<c:marker><c:symbol val="none"/>"#)
+        );
+    }
+
+    #[test]
+    fn dense_line_chart_skips_category_labels_at_a_regular_interval() {
+        let spec = ChartSpec {
+            kind: ChartKind::Line,
+            categories: (1850..2026).map(|year| year.to_string()).collect(),
+            series: vec![ChartSeries {
+                values: vec![2.0; 176],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let mut svg = String::new();
+        render_chart_svg(
+            &spec,
+            0.0,
+            0.0,
+            440.0,
+            200.0,
+            &Theme::default_theme(),
+            &mut svg,
+        );
+        let labels: Vec<_> = svg
+            .lines()
+            .filter_map(|line| {
+                line.strip_suffix("</text>")?
+                    .rsplit_once('>')?
+                    .1
+                    .parse::<usize>()
+                    .ok()
+            })
+            .filter(|year| (1850..2026).contains(year))
+            .collect();
+        let step = labels[1] - labels[0];
+        assert!(step > 1);
+        assert_eq!(labels, (1850..2026).step_by(step).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn svg_title_reserves_plot_space_and_table_only_shrinks_overflow() {
+        let mut spec = ChartSpec {
+            title: Some("Quarterly & annual".into()),
+            categories: vec!["Q1".into()],
+            series: vec![ChartSeries {
+                name: "A very long series name which exceeds the name column".into(),
+                values: vec![3.0],
+                ..Default::default()
+            }],
+            data_table: true,
+            ..Default::default()
+        };
+        let render = |spec: &ChartSpec| {
+            let mut svg = String::new();
+            render_chart_svg(
+                spec,
+                0.0,
+                0.0,
+                200.0,
+                160.0,
+                &Theme::default_theme(),
+                &mut svg,
+            );
+            svg
+        };
+        let titled = render(&spec);
+        let (title, plot) = titled.split_once("</g>").unwrap();
+        assert!(title.contains("Quarterly &amp; annual"));
+        spec.title = None;
+        let untitled = render(&spec);
+        assert_ne!(
+            plot.trim_start().lines().next(),
+            untitled.trim_start().lines().next()
+        );
+        let table = plot.split_once("class=\"chart-data-table\"").unwrap().1;
+        let value = table
+            .lines()
+            .find(|line| line.contains(">3</text>"))
+            .unwrap();
+        let name = table
+            .lines()
+            .find(|line| line.contains("A very long series"))
+            .unwrap();
+        assert!(value.contains("font-size=\"8.000\""));
+        assert!(!name.contains("font-size=\"8.000\""));
+        assert!(!table.contains("textLength="));
+    }
+
+    #[test]
     fn emits_native_chartex_layouts_with_editable_workbook_and_totals() {
         use presentlib_ir::{ChartExEntry, ChartExKind, ChartExSpec};
         for kind in [
@@ -655,6 +940,11 @@ mod tests {
                         .contains("<cx:subtotals><cx:idx val=\"0\"/></cx:subtotals>")
                 );
             }
+            if kind == ChartExKind::Funnel {
+                assert!(pkg.chart_xml.contains(
+                    "<cx:tickLabels/><cx:spPr><a:ln><a:noFill/></a:ln></cx:spPr><cx:txPr>"
+                ));
+            }
             assert!(pkg.chart_xml.contains("<cx:pt idx=\"0\">Start</cx:pt>"));
             assert!(pkg.chart_xml.contains("<cx:v>Quarterly</cx:v>"));
             if kind == ChartExKind::Treemap {
@@ -680,17 +970,102 @@ mod tests {
             if kind == ChartExKind::Treemap {
                 assert!(sheet.contains("Parent") && sheet.contains("Start"));
             }
-            let mut svg = String::new();
-            render_chartex_svg(
-                &cx,
-                0.0,
-                0.0,
-                320.0,
-                180.0,
-                &Theme::default_theme(),
-                &mut svg,
-            );
-            assert!(svg.contains("<rect") && svg.contains("Start"));
+            assert_chartex_preview(cx);
+        }
+    }
+
+    #[test]
+    fn configured_waterfall_exports_labels_and_axis_bounds() {
+        use presentlib_ir::{ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, DataLabels};
+        let spec = ChartSpec {
+            chart_ex: Some(ChartExSpec {
+                kind: ChartExKind::Waterfall,
+                entries: vec![
+                    ChartExEntry {
+                        label: "Start".into(),
+                        value: 45861.0,
+                        total: true,
+                        path: Vec::new(),
+                    },
+                    ChartExEntry {
+                        label: "Change".into(),
+                        value: -107.3,
+                        total: false,
+                        path: Vec::new(),
+                    },
+                ],
+            }),
+            data_labels: DataLabels {
+                visible: true,
+                format: Some("#,##0.0;−#,##0.0".into()),
+                ..Default::default()
+            },
+            axes: vec![ChartAxis {
+                min: Some(40000.0),
+                max: Some(52000.0),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let pkg = build_configured_chartex(&spec, 1).unwrap();
+        assert!(
+            pkg.chart_xml
+                .contains("<cx:valScaling min=\"40000\" max=\"52000\" majorUnit=\"2000\"/>")
+        );
+        assert!(
+            pkg.chart_xml
+                .contains("<cx:dataLabels><cx:numFmt formatCode=\"#,##0.0;−#,##0.0\"")
+        );
+        let mut svg = String::new();
+        render_chart_svg(
+            &spec,
+            0.0,
+            0.0,
+            320.0,
+            180.0,
+            &Theme::default_theme(),
+            &mut svg,
+        );
+        assert!(svg.contains(">45,861.0</text>") && svg.contains(">−107.3</text>"));
+    }
+
+    fn assert_chartex_preview(cx: presentlib_ir::ChartExSpec) {
+        use presentlib_ir::ChartExKind;
+        let kind = cx.kind;
+        let mut svg = String::new();
+        let spec = ChartSpec {
+            chart_ex: Some(cx),
+            title: Some("Quarterly results".into()),
+            data_labels: presentlib_ir::DataLabels {
+                visible: kind != ChartExKind::Treemap,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut theme = Theme::default_theme();
+        theme.body_font = "Inter".into();
+        let accent = if kind == ChartExKind::Waterfall {
+            "teal"
+        } else {
+            "primary"
+        };
+        theme.colors.insert(accent.into(), Color::rgb(12, 34, 56));
+        render_chart_svg(&spec, 0.0, 0.0, 320.0, 180.0, &theme, &mut svg);
+        assert!(svg.contains("Quarterly results</text>") && svg.contains("<rect"));
+        assert!(
+            svg.lines().any(
+                |line| line.contains("font-family=\"Inter\"") && line.contains(">Start</text>")
+            )
+        );
+        assert!(svg.contains("#0c2238"));
+        if kind == ChartExKind::Waterfall {
+            assert!(svg.contains("waterfall-axis"));
+            assert_eq!(svg.matches("waterfall-connector").count(), 1);
+        }
+        if kind != ChartExKind::Treemap {
+            assert!(svg.matches(">12</text>").count() >= 1);
+        } else {
+            assert!(svg.contains(r#"stroke="white" stroke-width="0.5""#));
         }
     }
 }

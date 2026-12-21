@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    AxisPos, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartKind, ChartLegend,
+    AxisPos, AxisScale, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartKind, ChartLegend,
     ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, MarkerStyle,
-    SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
+    ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
 };
 
 use crate::theme::{ColorScope, PptxTheme};
@@ -63,6 +63,8 @@ struct ChartExColumns<'a> {
 struct SeriesPlacement {
     kind: Option<SeriesKind>,
     secondary_axis: bool,
+    implicit_error_direction: bool,
+    smooth: bool,
 }
 
 pub fn parse_chart_space(
@@ -75,14 +77,27 @@ pub fn parse_chart_space(
     }
     let chart = root.child("chart")?;
     let plot_area = chart.child("plotArea")?;
-    let plots = collect_plot_elements(plot_area);
+    let scope = ColorScope { theme, clr_map_ovr };
+    let mut plots = collect_plot_elements(plot_area);
+    let ref_lines = plots
+        .iter()
+        .flat_map(|(_, plot)| plot.children_named("ser"))
+        .filter_map(|series| decode_reference_series(series, scope))
+        .collect();
+    plots.retain(|(_, plot)| {
+        let mut series = plot.children_named("ser").peekable();
+        series.peek().is_none() || series.any(|series| !is_reference_series(series))
+    });
     let (first_kind, first_el) = *plots.first()?;
 
     let right_ax_ids = right_value_axis_ids(plot_area);
     let is_combo = plots.len() > 1
-        || plots
-            .iter()
-            .any(|(_, el)| uses_right_axis(el, &right_ax_ids));
+        || (plot_area.children_named("catAx").count() > 1
+            && uses_right_axis(first_el, &right_ax_ids));
+    let text_defaults = root
+        .child("txPr")
+        .and_then(|tx| tx.child("p"))
+        .and_then(|p| p.child("pPr"));
 
     let mut spec = ChartSpec {
         kind: if is_combo {
@@ -92,10 +107,53 @@ pub fn parse_chart_space(
         },
         title: trimmed_title(chart),
         data_table: plot_area.child("dTable").is_some(),
+        ref_lines,
         ..Default::default()
     };
-    apply_plot_options(&mut spec, first_el);
-    let scope = ColorScope { theme, clr_map_ovr };
+    if let Some(props) = text_defaults {
+        spec.rtl = matches!(props.attr("rtl"), Some("1" | "true"));
+        if let Some(font) = props.child("defRPr") {
+            spec.lang = font.attr("lang").map(str::to_owned);
+            spec.font_family = font
+                .child("latin")
+                .and_then(|latin| latin.attr("typeface"))
+                .filter(|family| !family.starts_with('+') && *family != theme.body_font)
+                .map(str::to_owned);
+        }
+    }
+    apply_plot_options(&mut spec, first_el, scope);
+    if let Some(gap) = plots
+        .iter()
+        .find_map(|(_, plot)| plot.child("gapWidth")?.attr("val")?.parse::<u32>().ok())
+    {
+        spec.gap_width = gap;
+    }
+    spec.data_labels.show_percent |= plots.iter().any(|(_, plot)| {
+        plot.children_named("ser").any(|series| {
+            series.child("dLbls").is_some_and(|labels| {
+                flag_is_set(labels, "showPercent")
+                    || labels
+                        .children_named("dLbl")
+                        .any(|point| flag_is_set(point, "showPercent"))
+            })
+        })
+    });
+    spec.line_label_position = plots
+        .iter()
+        .filter(|(kind, _)| matches!(kind, ChartKind::Line | ChartKind::Scatter))
+        .find_map(|(_, plot)| {
+            plot.children_named("ser")
+                .filter(|series| !is_reference_series(series))
+                .find_map(|series| {
+                    let labels = series.child("dLbls")?;
+                    labels
+                        .child("dLblPos")
+                        .or_else(|| labels.child("dLbl")?.child("dLblPos"))
+                        .and_then(|position| {
+                            presentlib_ir::LineLabelPosition::parse(position.attr("val")?)
+                        })
+                })
+        });
     let axes = AxisLayout {
         is_combo,
         right_ax_ids: &right_ax_ids,
@@ -104,6 +162,125 @@ pub fn parse_chart_space(
     spec.legend = parse_legend(chart);
     parse_axes(&mut spec, plot_area);
     Some(spec)
+}
+
+fn is_reference_series(series: &XmlNode) -> bool {
+    series
+        .child("extLst")
+        .into_iter()
+        .flat_map(|list| list.children_named("ext"))
+        .any(|ext| ext.attr("uri") == Some(presentlib_ir::chart::REFERENCE_LINE_EXT_URI))
+}
+
+fn decode_reference_series(series: &XmlNode, scope: ColorScope<'_>) -> Option<ReferenceLine> {
+    if !is_reference_series(series) {
+        return None;
+    }
+    let value: f32 = series
+        .child("val")?
+        .child("numLit")?
+        .child("pt")?
+        .child("v")?
+        .text_content()
+        .parse()
+        .ok()?;
+    let label = series
+        .child("dLbls")
+        .and_then(|labels| labels.child("dLbl"))
+        .and_then(|label| label.child("tx"))
+        .map(XmlNode::text_content);
+    let dashed = series
+        .child("spPr")
+        .and_then(|props| props.child("ln"))
+        .and_then(|line| line.child("prstDash"))
+        .and_then(|dash| dash.attr("val"))
+        == Some("dash");
+    value.is_finite().then(|| ReferenceLine {
+        axis: AxisPos::Left,
+        value,
+        label,
+        dashed,
+        color: solid_fill_css(series, scope.theme, scope.clr_map_ovr),
+    })
+}
+
+pub(super) fn manual_inner_plot(chart: &XmlNode) -> Option<presentlib_ir::PlotArea> {
+    let layout = chart
+        .child("chart")?
+        .child("plotArea")?
+        .child("layout")?
+        .child("manualLayout")?;
+    if layout.child("layoutTarget")?.attr("val")? != "inner" {
+        return None;
+    }
+    let read = |field| {
+        layout
+            .child(field)?
+            .attr_f32("val")
+            .filter(|v| v.is_finite())
+    };
+    Some(presentlib_ir::PlotArea {
+        x: read("x")?,
+        y: read("y")?,
+        w: read("w")?,
+        h: read("h")?,
+    })
+}
+
+pub(super) fn reference_lines(drawing: &XmlNode, scope: ColorScope<'_>) -> Vec<ReferenceLine> {
+    let anchors: Vec<_> = drawing.children_named("relSizeAnchor").collect();
+    anchors
+        .iter()
+        .enumerate()
+        .filter_map(|(index, anchor)| {
+            let connector = anchor.child("cxnSp")?;
+            let props = connector.child("nvCxnSpPr")?.child("cNvPr")?;
+            if props.attr("name") != Some("Reference line") {
+                return None;
+            }
+            let value: f32 = props
+                .attr("descr")?
+                .strip_prefix("Reference value: ")?
+                .parse()
+                .ok()?;
+            if !value.is_finite() {
+                return None;
+            }
+            let id = props.attr_i64("id")?;
+            let label = anchors.get(index + 1).and_then(|next| {
+                let shape = next.child("sp")?;
+                let props = shape.child("nvSpPr")?.child("cNvPr")?;
+                (props.attr("name") == Some("Reference label")
+                    && props.attr_i64("id") == id.checked_add(1))
+                .then_some(shape.child("txBody")?.text_content())
+            });
+            let dashed = connector
+                .child("spPr")
+                .and_then(|pr| pr.child("ln"))
+                .and_then(|line| line.child("prstDash"))
+                .and_then(|dash| dash.attr("val"))
+                == Some("dash");
+            Some(ReferenceLine {
+                axis: if anchor
+                    .child("from")
+                    .and_then(|p| p.child("y"))
+                    .map(XmlNode::text_content)
+                    == anchor
+                        .child("to")
+                        .and_then(|p| p.child("y"))
+                        .map(XmlNode::text_content)
+                {
+                    AxisPos::Left
+                } else {
+                    AxisPos::Bottom
+                },
+                value,
+                label,
+                dashed,
+                color: solid_fill_css(connector, scope.theme, scope.clr_map_ovr),
+            })
+        })
+        .collect()
 }
 
 fn right_value_axis_ids(plot_area: &XmlNode) -> Vec<&str> {
@@ -140,9 +317,19 @@ fn collect_ordered_series(
     for (plot_kind, chart_el) in plots {
         let placement = SeriesPlacement {
             kind: axes.is_combo.then(|| combo_series_kind(*plot_kind)),
-            secondary_axis: uses_right_axis(chart_el, axes.right_ax_ids),
+            secondary_axis: axes.is_combo && uses_right_axis(chart_el, axes.right_ax_ids),
+            // PowerPoint omits errDir on bar-chart series. Their value axis is implicit,
+            // including horizontal bars and the column portion of a combo chart.
+            implicit_error_direction: chart_el.local_name == "barChart",
+            smooth: matches!(chart_el.local_name.as_str(), "lineChart" | "scatterChart")
+                && chart_el
+                    .child("smooth")
+                    .is_some_and(|value| value.attr("val").is_none_or(is_truthy)),
         };
-        for ser in chart_el.children_named("ser") {
+        for ser in chart_el
+            .children_named("ser")
+            .filter(|series| !is_reference_series(series))
+        {
             let order = ser
                 .child("order")
                 .or_else(|| ser.child("idx"))
@@ -157,10 +344,12 @@ fn collect_ordered_series(
     ordered_series.into_iter().map(|(_, s)| s).collect()
 }
 
-fn parse_error_bars(ser: &XmlNode) -> Option<ErrorBars> {
+fn parse_error_bars(ser: &XmlNode, implicit_direction: bool) -> Option<ErrorBars> {
     let bars = ser.child("errBars")?;
-    if bars.child("errDir").and_then(|n| n.attr("val")) != Some("y") {
-        return None;
+    match bars.child("errDir") {
+        Some(direction) if direction.attr("val") == Some("y") => {}
+        None if implicit_direction => {}
+        _ => return None,
     }
     let both_directions = match bars.child("errBarType").and_then(|n| n.attr("val")) {
         Some("both") => true,
@@ -196,12 +385,10 @@ fn parse_error_bars(ser: &XmlNode) -> Option<ErrorBars> {
 fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
     let data = root.child("chartData")?.children_named("data").next()?;
     let labels = chartex_label_levels(data.child("strDim")?)?;
-    let values = chartex_values(data.child("numDim")?.child("lvl")?)?;
-    let layout = root
-        .child("chart")?
-        .child("plotArea")?
-        .child("plotAreaRegion")?
-        .child("series")?;
+    let numeric = data.child("numDim")?.child("lvl")?;
+    let values = chartex_values(numeric)?;
+    let plot = root.child("chart")?.child("plotArea")?;
+    let layout = plot.child("plotAreaRegion")?.child("series")?;
     let kind = chartex_kind(layout.attr("layoutId")?)?;
     let totals = chartex_subtotal_indices(layout);
     let columns = ChartExColumns {
@@ -214,8 +401,37 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
         .enumerate()
         .map(|(i, &value)| chartex_entry(i, value, &columns))
         .collect();
+    let data_labels = layout.child("dataLabels");
+    let format = data_labels
+        .and_then(|labels| labels.child("numFmt"))
+        .and_then(|fmt| fmt.attr("formatCode"))
+        .or_else(|| numeric.attr("formatCode"))
+        .filter(|code| !code.eq_ignore_ascii_case("General"))
+        .map(str::to_owned);
+    let value_axis = plot.children_named("axis").find_map(|axis| {
+        let scaling = axis.child("valScaling")?;
+        Some(ChartAxis {
+            min: scaling.attr("min").and_then(|v| v.parse().ok()),
+            max: scaling.attr("max").and_then(|v| v.parse().ok()),
+            major_unit: scaling
+                .attr("majorUnit")
+                .and_then(|value| value.parse().ok()),
+            visible: !axis.attr("hidden").is_some_and(is_truthy)
+                && axis.child("tickLabels").is_some(),
+            gridlines: axis.child("majorGridlines").is_some(),
+            ..ChartAxis::default()
+        })
+    });
     Some(ChartSpec {
         title: chartex_title(root),
+        axes: value_axis.into_iter().collect(),
+        data_labels: DataLabels {
+            visible: data_labels
+                .and_then(|labels| labels.child("visibility"))
+                .is_some_and(|visible| matches!(visible.attr("value"), Some("1" | "true"))),
+            format,
+            ..Default::default()
+        },
         chart_ex: Some(ChartExSpec { kind, entries }),
         ..Default::default()
     })
@@ -313,12 +529,9 @@ fn chartex_entry(index: usize, value: f32, columns: &ChartExColumns<'_>) -> Char
 }
 
 /// Doughnut hole, bar gap, first pie slice angle and chart-level data labels.
-fn apply_plot_options(spec: &mut ChartSpec, chart_el: &XmlNode) {
+fn apply_plot_options(spec: &mut ChartSpec, chart_el: &XmlNode, scope: ColorScope<'_>) {
     if let Some(hole) = chart_el.child("holeSize").and_then(|h| h.attr_i64("val")) {
         spec.hole_pct = (hole as u32).clamp(10, 90);
-    }
-    if let Some(gap) = chart_el.child("gapWidth").and_then(|g| g.attr_i64("val")) {
-        spec.gap_width = gap.max(0) as u32;
     }
     if let Some(ang) = chart_el
         .child("firstSliceAng")
@@ -329,8 +542,8 @@ fn apply_plot_options(spec: &mut ChartSpec, chart_el: &XmlNode) {
     if let Some(dlbls) = chart_el.child("dLbls") {
         let show_pct = flag_is_set(dlbls, "showPercent");
         spec.data_labels = DataLabels {
-            visible: flag_is_set(dlbls, "showVal") || show_pct,
-            color: None,
+            visible: flag_is_set(dlbls, "showVal"),
+            color: label_color(dlbls, scope),
             show_percent: show_pct,
             format: dlbls
                 .child("numFmt")
@@ -338,6 +551,14 @@ fn apply_plot_options(spec: &mut ChartSpec, chart_el: &XmlNode) {
                 .map(String::from),
         };
     }
+}
+
+fn label_color(labels: &XmlNode, scope: ColorScope<'_>) -> Option<String> {
+    let fill = labels.child("txPr")?.find_descendant("solidFill")?;
+    scope
+        .theme
+        .resolve_color_with_map(fill, scope.clr_map_ovr)
+        .map(|color| color.to_css())
 }
 
 fn parse_trendlines(ser: &XmlNode, scope: ColorScope<'_>) -> Vec<TrendlineSpec> {
@@ -405,6 +626,19 @@ fn build_series(
         }
     }
     let numbers = |tag: &str| ser.child(tag).map(extract_num_cache).unwrap_or_default();
+    let labels = ser.child("dLbls");
+    let visibility = labels
+        .and_then(|node| node.child("showVal"))
+        .and_then(|node| node.attr("val"))
+        .map(is_truthy);
+    let label_points = labels
+        .filter(|_| visibility != Some(true))
+        .into_iter()
+        .flat_map(|node| node.children_named("dLbl"))
+        .filter(|node| !flag_is_set(node, "delete"))
+        .filter(|node| flag_is_set(node, "showVal") || flag_is_set(node, "showPercent"))
+        .filter_map(|node| node.child("idx")?.attr("val")?.parse().ok())
+        .collect();
     ChartSeries {
         name: ser
             .child("tx")
@@ -418,14 +652,20 @@ fn build_series(
             .unwrap_or_default(),
         x_values: numbers("xVal"),
         sizes: numbers("bubbleSize"),
-        show_values: None,
-        label_color: None,
-        format: None,
-        label_points: Vec::new(),
+        show_values: visibility.filter(|&visible| visible || spec.data_labels.visible),
+        label_color: labels.and_then(|labels| label_color(labels, scope)),
+        format: labels
+            .and_then(|labels| labels.child("numFmt"))
+            .and_then(|format| format.attr("formatCode"))
+            .map(str::to_owned),
+        label_points,
         kind: placement.kind,
         secondary_axis: placement.secondary_axis,
         trendlines: parse_trendlines(ser, scope),
-        error_bars: parse_error_bars(ser),
+        error_bars: parse_error_bars(ser, placement.implicit_error_direction),
+        smooth: ser.child("smooth").map_or(placement.smooth, |value| {
+            value.attr("val").is_none_or(is_truthy)
+        }),
         marker: ser
             .child("marker")
             .and_then(|m| m.child("symbol"))
@@ -464,10 +704,36 @@ fn parse_axes(spec: &mut ChartSpec, plot_area: &XmlNode) {
             let scaling_bound = |tag: &str| {
                 ax.child("scaling")
                     .and_then(|s| s.child(tag))
-                    .and_then(|m| m.attr_f32("val"))
+                    .and_then(|m| m.attr("val")?.parse().ok())
             };
-            let major_unit = ax.child("majorUnit").and_then(|m| m.attr_f32("val"));
-            let minor_unit = ax.child("minorUnit").and_then(|m| m.attr_f32("val"));
+            let log_base = ax
+                .child("scaling")
+                .and_then(|scaling| scaling.child("logBase"))
+                .and_then(|base| base.attr_f32("val"));
+            let unit = |name| {
+                ax.child(name)
+                    .and_then(|unit| unit.attr("val")?.parse().ok())
+            };
+            let computed = ax
+                .child("extLst")
+                .and_then(|list| {
+                    list.children_named("ext").find(|ext| {
+                        ext.attr("uri") == Some(presentlib_ir::chart::COMPUTED_AXIS_EXT_URI)
+                    })
+                })
+                .and_then(|ext| ext.child("computedAxis"));
+            let was_computed = |key| computed.and_then(|marker| marker.attr(key)) == Some("1");
+            let (min, max) = (scaling_bound("min"), scaling_bound("max"));
+            let major_unit = unit("majorUnit");
+            let minor_unit = unit("minorUnit");
+            let autoscale = if ax_tag == "valAx"
+                && computed.is_none()
+                && (min.is_none() || max.is_none() || (log_base.is_none() && major_unit.is_none()))
+            {
+                presentlib_ir::AxisAutoscale::Auto
+            } else {
+                presentlib_ir::AxisAutoscale::Locked
+            };
             let major_tick_mark = ax
                 .child("majorTickMark")
                 .and_then(|t| t.attr("val"))
@@ -483,10 +749,20 @@ fn parse_axes(spec: &mut ChartSpec, plot_area: &XmlNode) {
                 title: trimmed_title(ax),
                 visible: !flag_is_set(ax, "delete"),
                 gridlines: has_major_grid,
-                min: scaling_bound("min"),
-                max: scaling_bound("max"),
-                major_unit,
-                minor_unit,
+                min: min.filter(|_| !was_computed("min")),
+                max: max.filter(|_| !was_computed("max")),
+                autoscale,
+                scale: if log_base.is_some() {
+                    AxisScale::Log
+                } else {
+                    AxisScale::Linear
+                },
+                log_base,
+                major_unit: major_unit.filter(|_| !was_computed("majorUnit")),
+                label_interval: ax
+                    .child("tickLblSkip")
+                    .and_then(|skip| skip.attr("val")?.parse().ok()),
+                minor_unit: minor_unit.filter(|_| !was_computed("minorUnit")),
                 major_tick_mark,
                 minor_tick_mark,
                 major_gridlines: Some(has_major_grid),
@@ -583,21 +859,80 @@ fn extract_num_cache(container: &XmlNode) -> Vec<f32> {
     let Some(cache) = cache else {
         return Vec::new();
     };
-    let mut pts: Vec<(usize, f32)> = cache
-        .children_named("pt")
-        .filter_map(|pt| {
-            let idx = pt.attr_i64("idx").unwrap_or(0).max(0) as usize;
-            let val = pt.child("v")?.text_content().trim().parse::<f32>().ok()?;
-            Some((idx, val))
-        })
-        .collect();
-    pts.sort_by_key(|(idx, _)| *idx);
-    pts.into_iter().map(|(_, v)| v).collect()
+    let limit = presentlib_ir::security::compile_options()
+        .limits
+        .template_nodes;
+    let mut values = vec![
+        f32::NAN;
+        cache
+            .child("ptCount")
+            .and_then(|count| count.attr_i64("val"))
+            .and_then(|count| usize::try_from(count).ok())
+            .unwrap_or(0)
+            .min(limit)
+    ];
+    for pt in cache.children_named("pt") {
+        let Some(index) = pt
+            .attr_i64("idx")
+            .and_then(|i| usize::try_from(i).ok())
+            .filter(|&i| i < limit)
+        else {
+            continue;
+        };
+        if index >= values.len() {
+            values.resize(index + 1, f32::NAN);
+        }
+        if let Some(value) = pt
+            .child("v")
+            .and_then(|v| v.text_content().trim().parse().ok())
+        {
+            values[index] = value;
+        }
+    }
+    values
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_single_right_log_axis_stays_primary() {
+        let xml = r#"<chartSpace><chart><plotArea>
+          <barChart><barDir val="col"/><ser/><axId val="1"/><axId val="2"/></barChart>
+          <catAx><axId val="1"/><axPos val="b"/></catAx>
+          <valAx><axId val="2"/><axPos val="r"/>
+            <scaling><logBase val="10"/><min val="0.001"/><max val="0.01"/></scaling>
+          </valAx>
+        </plotArea></chart></chartSpace>"#;
+        let root = crate::xml_util::parse_xml(xml).unwrap();
+        let spec = parse_chart_space(&root, &PptxTheme::default(), None).unwrap();
+        assert_eq!(spec.kind, ChartKind::Column);
+        assert!(!spec.series[0].secondary_axis);
+        let axis = spec
+            .axes
+            .iter()
+            .find(|axis| axis.pos == AxisPos::Right)
+            .unwrap();
+        assert_eq!((axis.scale, axis.log_base), (AxisScale::Log, Some(10.0)));
+        assert_eq!((axis.min, axis.max), (Some(0.001), Some(0.01)));
+    }
+
+    #[test]
+    fn powerpoint_bar_series_recover_error_bars_with_an_implicit_direction() {
+        let parse = |direction, implicit_direction| {
+            let xml = format!(
+                r#"<ser><errBars>{direction}<errBarType val="both"/>
+                <errValType val="fixedVal"/><val val="2"/></errBars></ser>"#
+            );
+            let series = crate::xml_util::parse_xml(&xml).unwrap();
+            parse_error_bars(&series, implicit_direction)
+        };
+        assert!(parse("", true).is_some());
+        assert!(parse("", false).is_none());
+        assert!(parse(r#"<errDir val="x"/>"#, true).is_none());
+        assert!(parse(r#"<errDir val="y"/>"#, false).is_some());
+    }
 
     #[test]
     fn chartex_label_levels_bounds_total_points_across_many_levels() {

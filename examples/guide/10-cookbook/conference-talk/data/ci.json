@@ -1,0 +1,549 @@
+{
+ "source": "gh run list -R Siddharthgolecha/presentlib --workflow ci.yml --json databaseId,conclusion,createdAt,startedAt,updatedAt,headBranch,event; gh run view <id> --json jobs",
+ "retrieved": "2026-12-19",
+ "runs": [
+  {
+   "id": 48148929770,
+   "date": "2026-12-08",
+   "created": "2026-12-08T20:01:33Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 52.0
+  },
+  {
+   "id": 48149373513,
+   "date": "2026-12-08",
+   "created": "2026-12-08T20:03:49Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 120.0
+  },
+  {
+   "id": 48158444504,
+   "date": "2026-12-08",
+   "created": "2026-12-08T20:50:59Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 49.0
+  },
+  {
+   "id": 48250090189,
+   "date": "2026-12-09",
+   "created": "2026-12-09T07:12:52Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 72.0
+  },
+  {
+   "id": 48306794259,
+   "date": "2026-12-09",
+   "created": "2026-12-09T12:56:00Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 121.0
+  },
+  {
+   "id": 48310427064,
+   "date": "2026-12-09",
+   "created": "2026-12-09T13:16:17Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 69.0
+  },
+  {
+   "id": 48991006297,
+   "date": "2026-12-12",
+   "created": "2026-12-12T15:22:27Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 65.0
+  },
+  {
+   "id": 49082627916,
+   "date": "2026-12-13",
+   "created": "2026-12-13T07:35:57Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 45.0
+  },
+  {
+   "id": 49082847380,
+   "date": "2026-12-13",
+   "created": "2026-12-13T07:38:33Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 48.0
+  },
+  {
+   "id": 49087845038,
+   "date": "2026-12-13",
+   "created": "2026-12-13T08:35:02Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 58.0
+  },
+  {
+   "id": 49091196617,
+   "date": "2026-12-13",
+   "created": "2026-12-13T09:11:15Z",
+   "branch": "branding/presentations-as-code",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 61.0
+  },
+  {
+   "id": 49091918293,
+   "date": "2026-12-13",
+   "created": "2026-12-13T09:18:51Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 46.0
+  },
+  {
+   "id": 49093722498,
+   "date": "2026-12-13",
+   "created": "2026-12-13T09:38:06Z",
+   "branch": "branding/landing-and-versioned-docs",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 46.0
+  },
+  {
+   "id": 49093749292,
+   "date": "2026-12-13",
+   "created": "2026-12-13T09:38:24Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 32.0
+  },
+  {
+   "id": 49094868653,
+   "date": "2026-12-13",
+   "created": "2026-12-13T09:50:27Z",
+   "branch": "branding/technical-positioning-polish",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 48.0
+  },
+  {
+   "id": 49098146927,
+   "date": "2026-12-13",
+   "created": "2026-12-13T10:25:43Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 41.0
+  },
+  {
+   "id": 49104899780,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:38:48Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 28.0
+  },
+  {
+   "id": 49105053773,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:40:27Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 28.0
+  },
+  {
+   "id": 49105141531,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:41:23Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 55.0
+  },
+  {
+   "id": 49105289985,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:43:01Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 31.0
+  },
+  {
+   "id": 49105383895,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:44:04Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 52.0
+  },
+  {
+   "id": 49105460790,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:44:56Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 34.0
+  },
+  {
+   "id": 49105949630,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:50:11Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 41.0
+  },
+  {
+   "id": 49106044569,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:51:10Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 30.0
+  },
+  {
+   "id": 49106090082,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:51:39Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 27.0
+  },
+  {
+   "id": 49106407556,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:55:10Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 43.0
+  },
+  {
+   "id": 49106519560,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:56:25Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 36.0
+  },
+  {
+   "id": 49106603749,
+   "date": "2026-12-13",
+   "created": "2026-12-13T11:57:25Z",
+   "branch": "fix/compiler-correctness",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 28.0
+  },
+  {
+   "id": 49143144390,
+   "date": "2026-12-13",
+   "created": "2026-12-13T17:52:03Z",
+   "branch": "feature/wasm-playground",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 65.0
+  },
+  {
+   "id": 49143845646,
+   "date": "2026-12-13",
+   "created": "2026-12-13T17:58:56Z",
+   "branch": "feature/wasm-playground",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 45.0
+  },
+  {
+   "id": 49144952829,
+   "date": "2026-12-13",
+   "created": "2026-12-13T18:09:05Z",
+   "branch": "feature/wasm-playground",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 117.0
+  },
+  {
+   "id": 49145173182,
+   "date": "2026-12-13",
+   "created": "2026-12-13T18:11:08Z",
+   "branch": "feature/wasm-playground",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 84.0
+  },
+  {
+   "id": 49145821936,
+   "date": "2026-12-13",
+   "created": "2026-12-13T18:17:12Z",
+   "branch": "feature/wasm-playground",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 125.0
+  },
+  {
+   "id": 49147252667,
+   "date": "2026-12-13",
+   "created": "2026-12-13T18:30:39Z",
+   "branch": "feature/wasm-playground",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 126.0
+  },
+  {
+   "id": 49147478447,
+   "date": "2026-12-13",
+   "created": "2026-12-13T18:32:44Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 130.0
+  },
+  {
+   "id": 49155552523,
+   "date": "2026-12-13",
+   "created": "2026-12-13T19:48:40Z",
+   "branch": "release/v0.5.0",
+   "event": "workflow_dispatch",
+   "conclusion": "failure",
+   "seconds": 115.0
+  },
+  {
+   "id": 49220082072,
+   "date": "2026-12-14",
+   "created": "2026-12-14T05:31:45Z",
+   "branch": "release/v0.5.0",
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "seconds": 201.0
+  },
+  {
+   "id": 49220583348,
+   "date": "2026-12-14",
+   "created": "2026-12-14T05:35:41Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 198.0
+  },
+  {
+   "id": 49499457051,
+   "date": "2026-12-15",
+   "created": "2026-12-15T08:39:07Z",
+   "branch": "release/v0.6.0",
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "seconds": 108.0
+  },
+  {
+   "id": 49500800475,
+   "date": "2026-12-15",
+   "created": "2026-12-15T08:47:03Z",
+   "branch": "release/v0.6.0",
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "seconds": 133.0
+  },
+  {
+   "id": 49502205230,
+   "date": "2026-12-15",
+   "created": "2026-12-15T08:55:23Z",
+   "branch": "release/v0.6.0",
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "seconds": 99.0
+  },
+  {
+   "id": 49504247346,
+   "date": "2026-12-15",
+   "created": "2026-12-15T09:07:11Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 112.0
+  },
+  {
+   "id": 49528133986,
+   "date": "2026-12-15",
+   "created": "2026-12-15T11:20:13Z",
+   "branch": "release/v0.7.0",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 168.0
+  },
+  {
+   "id": 49529916360,
+   "date": "2026-12-15",
+   "created": "2026-12-15T11:30:27Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 195.0
+  },
+  {
+   "id": 50065091848,
+   "date": "2026-12-17",
+   "created": "2026-12-17T13:34:10Z",
+   "branch": "release/v0.8.0",
+   "event": "workflow_dispatch",
+   "conclusion": "failure",
+   "seconds": 107.0
+  },
+  {
+   "id": 50067352724,
+   "date": "2026-12-17",
+   "created": "2026-12-17T13:45:50Z",
+   "branch": "release/v0.8.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 114.0
+  },
+  {
+   "id": 50068149666,
+   "date": "2026-12-17",
+   "created": "2026-12-17T13:49:59Z",
+   "branch": "release/v0.8.0",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 228.0
+  },
+  {
+   "id": 50070049109,
+   "date": "2026-12-17",
+   "created": "2026-12-17T13:59:50Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 273.0
+  }
+ ],
+ "latestMain": {
+  "id": 50070049109,
+  "date": "2026-12-17",
+  "created": "2026-12-17T13:59:50Z",
+  "branch": "main",
+  "event": "push",
+  "conclusion": "success",
+  "seconds": 273.0
+ },
+ "steps": [
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Set up job",
+   "seconds": 2.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+   "seconds": 1.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+   "seconds": 0.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Install native dependencies",
+   "seconds": 13.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
+   "seconds": 3.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+   "seconds": 28.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run cargo fmt --all -- --check",
+   "seconds": 2.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run cargo clippy --workspace --all-targets --locked -- -D warnings",
+   "seconds": 46.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run cargo test --workspace --locked --no-fail-fast",
+   "seconds": 100.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run python3 -m unittest discover -s scripts -p 'test_update_versions.py' -v",
+   "seconds": 0.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run cargo run --locked -p presentlib-cli -- build examples/hello.html -o \"$RUNNER_TEMP/hello.pptx\"",
+   "seconds": 40.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Check the corporate Playground deck with the native CLI",
+   "seconds": 1.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run cargo check --locked -p presentlib-wasm --target wasm32-unknown-unknown",
+   "seconds": 13.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+   "seconds": 2.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run node playground/scripts/gen-language-metadata.mjs --check",
+   "seconds": 1.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Post Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+   "seconds": 0.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
+   "seconds": 14.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Post Run actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+   "seconds": 0.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+   "seconds": 0.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Complete job",
+   "seconds": 0.0
+  }
+ ]
+}

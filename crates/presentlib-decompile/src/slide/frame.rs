@@ -6,7 +6,7 @@ use super::transform::GroupTransform;
 use super::types::{ElementPayload, ElementStyle, ParsedElement};
 use crate::chart::parse_chart_space;
 use crate::package::resolve_rel_target;
-use crate::smartart::parse_smartart_data;
+use crate::smartart::{parse_palette, parse_smartart_data};
 use crate::table::parse_table;
 use crate::theme::parse_xfrm_rect;
 use crate::xml_util::XmlNode;
@@ -104,12 +104,36 @@ fn parse_chart_frame(
     };
     let chart_path = resolve_rel_target(scope.slide_path, &rel.target);
     if let Ok(Some(chart_xml)) = ctx.pkg.read_xml(&chart_path)
-        && let Some(spec) = parse_chart_space(
+        && let Some(mut spec) = parse_chart_space(
             &chart_xml,
             ctx.theme,
             scope.inheritance.clr_map_override.as_ref(),
         )
     {
+        if let Some(id) = chart_xml
+            .child("userShapes")
+            .and_then(|shapes| shapes.attr("r:id"))
+        {
+            let chart_rels = ctx.pkg.read_rels_for(&chart_path);
+            if let Some(rel) = chart_rels.get(id)
+                && !rel.external
+                && rel.rel_type.ends_with("/chartUserShapes")
+                && let Ok(Some(drawing)) = ctx
+                    .pkg
+                    .read_xml(&resolve_rel_target(&chart_path, &rel.target))
+            {
+                spec.ref_lines = crate::chart::reference_lines(
+                    &drawing,
+                    crate::theme::ColorScope {
+                        theme: ctx.theme,
+                        clr_map_ovr: scope.inheritance.clr_map_override.as_ref(),
+                    },
+                );
+            }
+        }
+        if !spec.ref_lines.is_empty() {
+            spec.plot_area = crate::chart::manual_inner_plot(&chart_xml);
+        }
         ctx.stats.charts += 1;
         return Ok(ElementPayload::Chart(spec));
     }
@@ -139,12 +163,28 @@ fn parse_smartart_frame(
     };
     let data_path = resolve_rel_target(scope.slide_path, &rel.target);
     if let Ok(Some(data_xml)) = ctx.pkg.read_xml(&data_path)
-        && let Some(spec) = parse_smartart_data(
+        && let Some(mut spec) = parse_smartart_data(
             &data_xml,
             ctx.theme,
             scope.inheritance.clr_map_override.as_ref(),
         )
     {
+        if let Some(rel) = rel_ids
+            .attr("r:cs")
+            .or_else(|| rel_ids.attr("cs"))
+            .and_then(|rid| scope.rels.get(rid))
+            && let Ok(Some(colors)) = ctx
+                .pkg
+                .read_xml(&resolve_rel_target(scope.slide_path, &rel.target))
+        {
+            spec.colors = parse_palette(
+                &colors,
+                crate::theme::ColorScope {
+                    theme: ctx.theme,
+                    clr_map_ovr: scope.inheritance.clr_map_override.as_ref(),
+                },
+            );
+        }
         ctx.stats.smartart += 1;
         return Ok(ElementPayload::SmartArt(spec));
     }

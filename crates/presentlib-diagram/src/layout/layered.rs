@@ -139,7 +139,7 @@ mod tests {
 
     fn build(source: &str) -> LayeredGraph {
         let lines: Vec<&str> = source.lines().collect();
-        LayeredGraph::build(&parse_flowchart(&lines).unwrap()).unwrap()
+        LayeredGraph::build(&parse_flowchart(&lines, &mut |_| {}).unwrap()).unwrap()
     }
 
     fn layer_of(g: &LayeredGraph, node: usize) -> usize {

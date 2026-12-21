@@ -335,7 +335,7 @@ fn render_layers(
 fn render_reused_slide(slide: &LayoutSlide, assets: AssetSource<'_>) -> String {
     let (w, h) = (slide.width_pt, slide.height_pt);
     let mut out = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{w}\" height=\"{h}\" viewBox=\"0 0 {w} {h}\">"
     );
     let preview = slide
         .root

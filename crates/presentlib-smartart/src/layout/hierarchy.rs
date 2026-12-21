@@ -81,7 +81,8 @@ const ASST_HEIGHT_MAX_PT: f32 = 38.0;
 const ASST_WIDTH_RATIO: f32 = 0.72;
 const ASST_WIDTH_MIN_PT: f32 = 64.0;
 const ASST_WIDTH_MAX_PT: f32 = 145.0;
-const ASST_TRUNK_OFFSET_RATIO: f32 = 0.42;
+const ASST_TRUNK_OFFSET_RATIO: f32 = 0.40;
+const ASST_BUS_CLEARANCE_PT: f32 = 4.0;
 
 const HORIZ_NODE_HEIGHT_MIN_PT: f32 = 28.0;
 const HORIZ_NODE_HEIGHT_MAX_PT: f32 = 90.0;
@@ -280,7 +281,13 @@ fn place_assistants(
         bottom: parent_bottom,
         box_w,
     } = manager;
-    let asst_h = (p.v_gap * ASST_HEIGHT_RATIO).clamp(ASST_HEIGHT_MIN_PT, ASST_HEIGHT_MAX_PT);
+    let asst_h = (p.v_gap * ASST_HEIGHT_RATIO)
+        .clamp(ASST_HEIGHT_MIN_PT, ASST_HEIGHT_MAX_PT)
+        .min(
+            (2.0 * (p.v_gap * (MID_Y_WITH_ASST_RATIO - ASST_TRUNK_OFFSET_RATIO)
+                - ASST_BUS_CLEARANCE_PT))
+                .max(4.0),
+        );
     let asst_w = (box_w * ASST_WIDTH_RATIO).clamp(ASST_WIDTH_MIN_PT, ASST_WIDTH_MAX_PT);
     let trunk_asst_y = parent_bottom + p.v_gap * ASST_TRUNK_OFFSET_RATIO;
     for (a_idx, asst) in assistants.iter().enumerate() {

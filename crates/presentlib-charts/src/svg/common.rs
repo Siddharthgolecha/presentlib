@@ -7,20 +7,25 @@ use crate::axis::{ValueAxis, axis_grid_color, axis_line_color};
 use crate::math::trendline_points;
 use crate::series_color;
 
+use super::text::{ChartText, LabelAnchor};
+
 /// Outer bounds of a chart in SVG user units.
 #[derive(Clone, Copy)]
-pub(super) struct Frame {
-    pub(super) x: f32,
-    pub(super) y: f32,
-    pub(super) width: f32,
-    pub(super) height: f32,
-    pub(super) addressable: bool,
+pub(crate) struct Frame {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
+    pub(crate) addressable: bool,
+}
+
+/// PowerPoint expresses the gap between category groups as a percentage of one bar.
+pub(super) fn bar_thickness(slot: f32, bars: usize, gap_width: u32) -> f32 {
+    slot / (bars.max(1) as f32 + gap_width.min(crate::MAX_GAP_WIDTH) as f32 / 100.0)
 }
 
 /// Space reserved for one axis title.
 const TITLE_ROOM: f32 = 12.0;
-/// Font size of axis numbers and data labels.
-const SMALL_FONT: f32 = 8.5;
 
 fn axis_with_title(spec: &ChartSpec, pos: AxisPos) -> Option<&ChartAxis> {
     spec.axes
@@ -36,28 +41,45 @@ fn title_room(spec: &ChartSpec, pos: AxisPos, with_titles: bool) -> f32 {
     }
 }
 
-/// Plot rectangle `(x, y, width, height)` inside `frame`, leaving room for axis numbers, a
-/// secondary axis and (when `with_titles`) the axis titles.
-pub(super) fn plot_rect(frame: Frame, spec: &ChartSpec, with_titles: bool) -> (f32, f32, f32, f32) {
-    if let Some(pa) = spec.plot_area
-        && pa.x.is_finite()
-        && pa.y.is_finite()
-        && pa.w.is_finite()
-        && pa.h.is_finite()
-    {
-        return (
-            frame.x + frame.width * pa.x.clamp(0.0, 0.9),
-            frame.y + frame.height * pa.y.clamp(0.0, 0.9),
-            (frame.width * pa.w.clamp(0.05, 1.0)).max(20.0),
-            (frame.height * pa.h.clamp(0.05, 1.0)).max(20.0),
-        );
+/// Authored plot fractions use the entire chart, including its title and legend.
+pub(super) fn authored_plot_rect(frame: Frame, spec: &ChartSpec) -> Option<(f32, f32, f32, f32)> {
+    let pa = crate::axis::reference_plot(spec).or(spec.plot_area)?;
+    (pa.x.is_finite() && pa.y.is_finite() && pa.w.is_finite() && pa.h.is_finite()).then(|| {
+        (
+            frame.x + frame.width * pa.x.clamp(0.0, 1.0),
+            frame.y + frame.height * pa.y.clamp(0.0, 1.0),
+            frame.width * pa.w.clamp(0.01, 1.0),
+            frame.height * pa.h.clamp(0.01, 1.0),
+        )
+    })
+}
+
+/// The automatic plot uses the frame after space has been reserved for other chart elements.
+pub(super) fn plot_rect(
+    frame: Frame,
+    outer: Frame,
+    spec: &ChartSpec,
+    with_titles: bool,
+) -> (f32, f32, f32, f32) {
+    if let Some(rect) = authored_plot_rect(outer, spec) {
+        return rect;
     }
-    let secondary = spec.series.iter().any(|s| s.secondary_axis);
-    let pad_l = 30.0 + title_room(spec, AxisPos::Left, with_titles);
+    let secondary = spec.series.iter().any(|s| s.secondary_axis)
+        || crate::axis::primary_vertical_axis(spec) == AxisPos::Right;
+    let left_axis_hidden = spec
+        .axes
+        .iter()
+        .any(|axis| axis.pos == AxisPos::Left && !axis.visible);
+    let pad_l = if spec.kind == presentlib_ir::ChartKind::Line && spec.rtl && left_axis_hidden {
+        13.0
+    } else {
+        30.0
+    } + title_room(spec, AxisPos::Left, with_titles);
     let pad_r =
         (if secondary { 34.0 } else { 12.0 }) + title_room(spec, AxisPos::Right, with_titles);
     let pad_t = 12.0 + title_room(spec, AxisPos::Top, with_titles);
-    let pad_b = 22.0 + title_room(spec, AxisPos::Bottom, with_titles);
+    let pad_b =
+        22.0 + category_label_extra_room(spec) + title_room(spec, AxisPos::Bottom, with_titles);
     (
         frame.x + pad_l,
         frame.y + pad_t,
@@ -109,7 +131,7 @@ pub(super) fn draw_axis_titles(
 
 /// Whether the data label of point `idx` of series `s` is shown, as in the `.pptx`: explicit
 /// label points win, otherwise the series (or chart-wide) setting applies.
-pub(super) fn label_visible(spec: &ChartSpec, s: &ChartSeries, idx: usize) -> bool {
+pub(crate) fn label_visible(spec: &ChartSpec, s: &ChartSeries, idx: usize) -> bool {
     if s.label_points.is_empty() {
         s.show_values.unwrap_or(spec.data_labels.visible)
     } else {
@@ -119,33 +141,94 @@ pub(super) fn label_visible(spec: &ChartSpec, s: &ChartSeries, idx: usize) -> bo
 
 /// A position in SVG user units.
 #[derive(Clone, Copy)]
-pub(super) struct Point {
+pub(crate) struct Point {
     pub(super) x: f32,
     pub(super) y: f32,
 }
 
 impl Point {
-    pub(super) fn new(x: f32, y: f32) -> Self {
+    pub(crate) fn new(x: f32, y: f32) -> Self {
         Self { x, y }
     }
 }
 
-/// A small data label centred on `at`, drawn with the label number `format`.
+/// Connect the points with cubic segments while keeping every data point on the curve.
+pub(super) fn append_smoothed_path(path: &mut String, points: &[Point]) {
+    use std::fmt::Write;
+
+    let Some(first) = points.first() else { return };
+    let _ = write!(path, "M{:.2},{:.2} ", first.x, first.y);
+    for (index, pair) in points.windows(2).enumerate() {
+        let (start, end) = (pair[0], pair[1]);
+        let before = points[index.saturating_sub(1)];
+        let after = points.get(index + 2).copied().unwrap_or(end);
+        let _ = write!(
+            path,
+            "C{:.2},{:.2} {:.2},{:.2} {:.2},{:.2} ",
+            start.x + (end.x - before.x) / 6.0,
+            start.y + (end.y - before.y) / 6.0,
+            end.x - (after.x - start.x) / 6.0,
+            end.y - (after.y - start.y) / 6.0,
+            end.x,
+            end.y
+        );
+    }
+}
+
+pub(super) fn draw_smoothed_line(
+    points: impl Iterator<Item = Point>,
+    color: Color,
+    out: &mut String,
+) {
+    use std::fmt::Write;
+
+    let mut path = String::new();
+    append_smoothed_path(&mut path, &points.collect::<Vec<_>>());
+    let _ = writeln!(
+        out,
+        "  <path d=\"{path}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2.2\"/>",
+        color.to_css()
+    );
+}
+
+pub(super) fn category_label_extra_room(spec: &ChartSpec) -> f32 {
+    if crate::has_negative_column_labels(spec) {
+        6.0
+    } else {
+        0.0
+    }
+}
+
+/// PowerPoint uses the inside base for negative columns with room and falls
+/// back below the segment when its label would be taller than the bar.
+pub(super) fn clustered_column_label_y(top: f32, height: f32, plot_top: f32, value: f32) -> f32 {
+    if value >= 0.0 {
+        (top - 7.0).max(plot_top + 4.0)
+    } else if height >= 15.0 {
+        top + 8.0
+    } else {
+        top + height + 7.0
+    }
+}
+
+/// A data label centred on `at`, drawn with the label number `format`.
 pub(super) fn value_label(
     at: Point,
     v: f32,
     format: Option<&str>,
     color: Color,
-    theme: &Theme,
+    frame: Frame,
+    text: &mut ChartText<'_>,
     out: &mut String,
 ) {
-    let Point { x, y } = at;
-    out.push_str(&format!(
-        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{}\">{}</text>\n",
-        xml_escape(&theme.body_font),
-        color.to_css(),
-        xml_escape(&fmt_label(v, format))
-    ));
+    text.draw_data_label(
+        &fmt_label(v, format),
+        at,
+        LabelAnchor::Middle,
+        frame,
+        color,
+        out,
+    );
 }
 
 /// Where the numbers of a value axis sit.
@@ -156,12 +239,23 @@ pub(super) enum TickSide {
     Bottom,
 }
 
+impl TickSide {
+    pub(super) fn vertical(pos: AxisPos) -> Self {
+        if pos == AxisPos::Right {
+            Self::Right
+        } else {
+            Self::Left
+        }
+    }
+}
+
 /// One axis number, placed beside the axis.
-pub(super) fn tick_text(at: Point, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
+pub(crate) fn tick_text(at: Point, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
+    let size = crate::VALUE_AXIS_FONT_SZ as f32 / 100.0;
     let Point { x, y } = at;
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     out.push_str(&format!(
-        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{}\">{text}</text>\n",
+        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{text}</text>\n",
         xml_escape(&theme.body_font),
         muted.to_css(),
     ));
@@ -411,7 +505,7 @@ pub(super) fn draw_category_axis(
 }
 
 /// Number of category slots: the longer of the category list and the longest series.
-pub(super) fn category_count(spec: &ChartSpec) -> usize {
+pub(crate) fn category_count(spec: &ChartSpec) -> usize {
     spec.categories
         .len()
         .max(
@@ -422,6 +516,18 @@ pub(super) fn category_count(spec: &ChartSpec) -> usize {
                 .unwrap_or(1),
         )
         .max(1)
+}
+
+/// Contiguous drawn points, with their original category offset.
+pub(super) fn finite_runs(values: &[f32]) -> impl Iterator<Item = (usize, &[f32])> {
+    let mut offset = 0;
+    values
+        .split(|value| !value.is_finite())
+        .filter_map(move |run| {
+            let start = offset;
+            offset += run.len() + 1;
+            (!run.is_empty()).then_some((start, run))
+        })
 }
 
 /// Value of a series at a category, treating a missing value as zero.
@@ -482,12 +588,16 @@ pub(super) fn stack_segment(
 
 /// Plot rectangle (x, y, width, height) in SVG user units.
 #[derive(Clone, Copy)]
-pub(super) struct PlotArea {
-    pub(super) x: f32,
-    pub(super) y: f32,
-    pub(super) w: f32,
-    pub(super) h: f32,
+pub(crate) struct PlotArea {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) w: f32,
+    pub(crate) h: f32,
 }
+
+pub(crate) const TREND_LABEL_TOP: f32 = 8.0;
+pub(crate) const TREND_LABEL_STEP: f32 = 12.0;
+pub(crate) const TREND_LABEL_RIGHT_INSET: f32 = 2.0;
 
 /// Where a reference line sits (height `y`) and how it looks.
 #[derive(Clone, Copy)]
@@ -513,31 +623,59 @@ fn draw_ref_line(plot: PlotArea, mark: RefMark, out: &mut String) {
     ));
 }
 
-/// Label of a reference line, right-aligned just above the line.
+/// Label of a reference line just above its right endpoint.
 fn draw_ref_line_label(
-    plot: PlotArea,
+    span: PlotArea,
     mark: RefMark,
     label: &str,
     theme: &Theme,
     out: &mut String,
 ) {
+    let right = span.x + span.w;
+    let x = right - 2.0;
+    let y = (mark.y - 3.0).max(span.y + 8.0);
     out.push_str(&format!(
-        "  <text x=\"{:.2}\" y=\"{:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
-        plot.x + plot.w - 2.0,
-        (mark.y - 3.0).max(plot.y + 8.0),
+        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
         xml_escape(&theme.body_font),
         mark.color.to_css(),
         xml_escape(label)
     ));
 }
 
+pub(super) fn category_label_interval(spec: &ChartSpec, axis: AxisPos) -> Option<usize> {
+    spec.axes
+        .iter()
+        .find(|a| a.pos == axis)?
+        .label_interval
+        .filter(|n| *n > 0)
+        .map(|n| n as usize)
+}
+
 pub(super) fn draw_ref_lines_svg(
     spec: &ChartSpec,
     plot: PlotArea,
     axis: ValueAxis,
-    theme: &Theme,
+    frame: Frame,
+    text: &mut ChartText<'_>,
     out: &mut String,
 ) {
+    let theme = text.theme;
+    // Category series run from the first category centre to the last.
+    let span = if matches!(
+        spec.kind,
+        presentlib_ir::ChartKind::Scatter
+            | presentlib_ir::ChartKind::Area
+            | presentlib_ir::ChartKind::StackedArea
+    ) {
+        plot
+    } else {
+        let inset = plot.w / (2.0 * category_count(spec) as f32);
+        PlotArea {
+            x: plot.x + inset,
+            w: plot.w - 2.0 * inset,
+            ..plot
+        }
+    };
     for rl in &spec.ref_lines {
         if rl.axis != AxisPos::Left {
             continue;
@@ -551,9 +689,20 @@ pub(super) fn draw_ref_lines_svg(
                 .unwrap_or(Color::DEFAULT_MUTED),
             dashed: rl.dashed,
         };
-        draw_ref_line(plot, mark, out);
+        draw_ref_line(span, mark, out);
         if let Some(lbl) = &rl.label {
-            draw_ref_line_label(plot, mark, lbl, theme, out);
+            if spec.kind == presentlib_ir::ChartKind::Scatter {
+                draw_ref_line_label(span, mark, lbl, theme, out);
+            } else {
+                text.draw_chart_label(
+                    lbl,
+                    Point::new(span.x + span.w, mark.y - 10.5),
+                    LabelAnchor::Above,
+                    frame,
+                    (mark.color, 8.5),
+                    out,
+                );
+            }
         }
     }
 }
@@ -577,14 +726,21 @@ pub(super) fn label_format<'a>(spec: &'a ChartSpec, s: &'a ChartSeries) -> Optio
 /// separators (`#,##0`), scaling commas (`#,##0,`), percent (`0%`), quoted or escaped literals
 /// (`"$"0.0"B"`) and bracketed colours, which are skipped. A missing, `General` or unrecognised code
 /// falls back to [`fmt_num`].
-pub(super) fn fmt_label(v: f32, format: Option<&str>) -> String {
+pub(crate) fn fmt_label(v: f32, format: Option<&str>) -> String {
     let Some(code) = format
         .map(str::trim)
         .filter(|c| !c.is_empty() && !c.eq_ignore_ascii_case("general"))
     else {
         return fmt_num(v);
     };
-    let section = code.split(';').next().unwrap_or(code);
+    let mut sections = code.split(';');
+    let positive = sections.next().unwrap_or(code);
+    let negative = sections.next().filter(|section| !section.trim().is_empty());
+    let section = if v < 0.0 {
+        negative.unwrap_or(positive)
+    } else {
+        positive
+    };
     let (mut prefix, mut suffix, mut pattern) = (String::new(), String::new(), String::new());
     let mut percent = false;
     let mut chars = section.chars();
@@ -637,7 +793,15 @@ pub(super) fn fmt_label(v: f32, format: Option<&str>) -> String {
     if percent {
         value *= 100.0;
     }
-    let mut digits = format!("{:.*}", required + optional, value.abs());
+    let decimals = required + optional;
+    let factor = 10.0_f64.powi(decimals as i32);
+    let rounded = value.abs() * factor;
+    let display = if rounded.is_finite() && factor.is_finite() {
+        rounded.round() / factor
+    } else {
+        value.abs()
+    };
+    let mut digits = format!("{display:.decimals$}");
     if optional > 0 {
         let keep = digits
             .find('.')
@@ -652,11 +816,12 @@ pub(super) fn fmt_label(v: f32, format: Option<&str>) -> String {
     if grouping {
         digits = group_thousands(&digits);
     }
-    let sign = if value < 0.0 && digits.chars().any(|c| matches!(c, '1'..='9')) {
-        "-"
-    } else {
-        ""
-    };
+    let sign =
+        if value < 0.0 && negative.is_none() && digits.chars().any(|c| matches!(c, '1'..='9')) {
+            "-"
+        } else {
+            ""
+        };
     format!("{sign}{prefix}{digits}{suffix}")
 }
 
@@ -693,15 +858,34 @@ pub(super) fn draw_trendlines_svg(
     theme: &Theme,
     out: &mut String,
 ) {
+    draw_trendlines(spec, scale, None, theme, out);
+}
+
+pub(super) fn draw_trendlines(
+    spec: &ChartSpec,
+    scale: TrendScale,
+    x_axis: Option<ValueAxis>,
+    theme: &Theme,
+    out: &mut String,
+) {
     let TrendScale { plot, cats, axes } = scale;
+    let mut label_y = plot.y + TREND_LABEL_TOP;
     for (s_idx, s) in spec.series.iter().enumerate() {
         if s.trendlines.is_empty() {
             continue;
         }
         let s_clr = series_color(spec, theme, s, s_idx);
         let axis = axes[usize::from(s.secondary_axis)];
+        let x = x_axis.map(|_| {
+            (0..s.values.len())
+                .map(|i| crate::axis::xy_point_x(s, i))
+                .collect::<Vec<_>>()
+        });
         for tl in &s.trendlines {
-            let pts = trendline_points(&s.values, tl.kind);
+            let pts = match x.as_deref() {
+                Some(x) => crate::math::fitted_points(&s.values, Some(x), tl.kind),
+                None => trendline_points(&s.values, tl.kind),
+            };
             if pts.len() < 2 {
                 continue;
             }
@@ -718,7 +902,14 @@ pub(super) fn draw_trendlines_svg(
             let poly: String = pts
                 .iter()
                 .map(|&(idx, val)| {
-                    let cx = plot.x + ((idx + 0.5) / cats as f32) * plot.w;
+                    let ratio =
+                        x_axis.map_or_else(|| (idx + 0.5) / cats as f32, |axis| axis.ratio(idx));
+                    let ratio = if x_axis.is_none() && spec.rtl {
+                        1.0 - ratio
+                    } else {
+                        ratio
+                    };
+                    let cx = plot.x + ratio * plot.w;
                     let cy = plot.y + plot.h - axis.ratio(val) * plot.h;
                     format!("{cx:.2},{cy:.2}")
                 })
@@ -728,6 +919,23 @@ pub(super) fn draw_trendlines_svg(
                 "  <polyline points=\"{poly}\" fill=\"none\" stroke=\"{}\" stroke-width=\"1.6\"{dash}/>\n",
                 clr.to_css()
             ));
+            if tl.display_r2
+                && let Some(value) = crate::math::trendline_r2(&s.values, x.as_deref(), tl.kind)
+            {
+                let label = if let Some(name) = &tl.label {
+                    format!("{name} · R² = {value:.4}")
+                } else {
+                    format!("R² = {value:.4}")
+                };
+                tick_text(
+                    Point::new(plot.x + plot.w - TREND_LABEL_RIGHT_INSET, label_y),
+                    "end",
+                    &label,
+                    theme,
+                    out,
+                );
+                label_y += TREND_LABEL_STEP;
+            }
         }
     }
 }
@@ -756,6 +964,8 @@ mod tests {
     #[test]
     fn label_formats_follow_the_number_format_code() {
         assert_eq!(fmt_label(37.0, None), "37");
+        assert_eq!(fmt_label(2.5, Some("0")), "3");
+        assert_eq!(fmt_label(-180.5, Some("#,##0")), "-181");
         assert_eq!(fmt_label(37.0, Some("General")), "37");
         assert_eq!(fmt_label(37.0, Some("0.0")), "37.0");
         assert_eq!(fmt_label(254.098, Some("0.0")), "254.1");
@@ -765,7 +975,7 @@ mod tests {
         assert_eq!(fmt_label(478834.0, Some("#,##0.0,")), "478.8");
         assert_eq!(fmt_label(0.488, Some("0.0%")), "48.8%");
         assert_eq!(fmt_label(132.2, Some("\"$\"0.0\"B\"")), "$132.2B");
-        assert_eq!(fmt_label(-0.1, Some("0.0;(0.0)")), "-0.1");
+        assert_eq!(fmt_label(-0.1, Some("0.0;(0.0)")), "(0.1)");
         assert_eq!(fmt_label(-0.01, Some("0.0")), "0.0");
         assert_eq!(fmt_label(12.0, Some("[Blue]0")), "12");
         assert_eq!(fmt_label(12.0, Some("@")), "12");

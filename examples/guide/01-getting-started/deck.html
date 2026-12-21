@@ -1,45 +1,57 @@
 <!doctype html>
-<deck title="Team Update" author="Docs Team" theme="default" size="16:9">
+<deck title="presentlib releases" author="presentlib docs" theme="default" size="16:9">
+  <script src="releases.js"></script>
   <style>
     :root { --gap: 16pt; }
 
     slide { padding: 36pt 48pt; gap: var(--gap); }
 
-    .eyebrow { color: primary; font-size: 12pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
-    .lead    { font-size: 18pt; color: muted; }
+    .lead   { font-size: 18pt; color: muted; }
+    .source { font-size: 10pt; color: muted; }
+
+    .release { gap: 4pt; }
+    .bar     { background: primary; border-radius: 3pt; }
+    .count   { font-size: 14pt; font-weight: bold; }
+    .version { font-size: 12pt; font-weight: bold; }
+    .date    { font-size: 11pt; color: muted; }
 
     .card {
       background: surface;
       border: 1pt solid border;
       border-radius: 8pt;
-      padding: 16pt;
-      gap: 6pt;
+      padding: 14pt;
+      gap: 4pt;
     }
+    .value   { font-size: 34pt; font-weight: bold; }
+    .change  { font-size: 12pt; font-weight: bold; }
+    .context { font-size: 12pt; color: muted; }
   </style>
 
   <slide name="Title" justify="center">
-    <p class="eyebrow">Quarterly update</p>
-    <h1 text-style="display">Shipping faster, with fewer surprises</h1>
-    <p class="lead">One HTML file in, one editable PowerPoint file out.</p>
+    <h1 text-style="display">{{ headline }}</h1>
+    <p class="lead">{{ lead }}</p>
+    <row align="end" gap="8pt">
+      <col class="release" p-for="r in releases" flex="1">
+        <p class="count">{{ r.total }}</p>
+        <box class="bar" height="{{ r.bar }}pt"></box>
+        <p class="version">{{ r.tag }}</p>
+        <p class="date">{{ r.day }}</p>
+      </col>
+    </row>
+    <p class="source">{{ source }}</p>
   </slide>
 
   <slide name="What changed">
-    <h1>What changed this quarter</h1>
+    <h1>{{ title }}</h1>
     <grid columns="3" gap="var(--gap)" flex="1">
-      <box class="card">
-        <p class="eyebrow">Speed</p>
-        <h2>Release cycle</h2>
-        <p>Cut from <b>14 days</b> to <b>4 days</b>.</p>
-      </box>
-      <box class="card">
-        <p class="eyebrow">Quality</p>
-        <h2>Escaped defects</h2>
-        <p>Down <b color="green">38%</b> quarter over quarter.</p>
-      </box>
-      <box class="card">
-        <p class="eyebrow">Reach</p>
-        <h2>New regions</h2>
-        <p>Three launched, one in progress.</p>
+      <box class="card" p-for="c in cards" justify="space-between">
+        <col gap="4pt">
+          <h3>{{ c.label }}</h3>
+          <p class="value">{{ c.value }}</p>
+          <p class="change">{{ c.change }}</p>
+          <p class="context">{{ c.context }}</p>
+        </col>
+        <p class="source">{{ c.source }}</p>
       </box>
     </grid>
   </slide>

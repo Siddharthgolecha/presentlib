@@ -1,0 +1,116 @@
+{
+ "open": {
+  "digest": "f711355bf402de87",
+  "ms": 12160,
+  "lead": 500,
+  "spoken": "This is an independent review of Apple's fiscal twenty twenty-six results, built with present lib from the company's published financial statements. It is not an official Apple presentation, and it is not affiliated with or endorsed by Apple.",
+  "take": 0,
+  "notes": []
+ },
+ "title": {
+  "digest": "1fcd2d5c77029f09",
+  "ms": 3570,
+  "lead": 300,
+  "spoken": "Here is Apple's fiscal year twenty twenty-six, in review.",
+  "take": 1,
+  "notes": []
+ },
+ "cover": {
+  "digest": "8b02bf6837fd0dfe",
+  "ms": 35430,
+  "lead": 600,
+  "spoken": "Fiscal twenty twenty-six ended on the twenty-sixth of September, and it was a record year. Net sales rose fifteen point one percent, to four hundred and seventy-eight point eight billion dollars, against growth of six point four percent the year before. Net income grew eighteen percent, to one hundred and thirty-two point two billion, and diluted earnings per share rose twenty point four percent, to eight dollars and ninety-eight cents. Gross margin widened by almost two points, to forty-eight point eight percent, and operating cash flow climbed thirty point two percent, to one hundred and forty-five point one billion. Along the bottom, iPhone brought in more than half of all sales, and Services another quarter.",
+  "take": 0,
+  "notes": []
+ },
+ "income": {
+  "digest": "65b17c8ae1e1c15c",
+  "ms": 40010,
+  "lead": 600,
+  "spoken": "Here is how those sales became profit, reading from left to right. The five categories feed products, at three hundred and fifty-five point five billion dollars, and services, at one hundred and twenty-three point three billion, which together make net sales. After the cost of sales, two hundred and thirty-three point six billion was left as gross margin, or forty-eight point eight percent of sales. Operating expenses took seventy-five point five billion, including forty-five point eight billion for research and development, which leaves operating income of one hundred and fifty-eight point one billion, a margin of thirty-three percent. After tax, at a rate of seventeen percent, net income came to one hundred and thirty-two point two billion, or twenty-seven point six percent of sales.",
+  "take": 0,
+  "notes": []
+ },
+ "products": {
+  "digest": "f2374f837c97b7ad",
+  "ms": 40510,
+  "lead": 600,
+  "spoken": "By category, iPhone did most of the work. Its sales rose twenty-one point two percent, to two hundred and fifty-four point one billion dollars, adding forty-four point five billion, or seventy-one percent of the year's growth. Services grew thirteen percent, to one hundred and twenty-three point three billion, and Mac grew twelve point five percent, to thirty-seven point nine billion. Wearables and Home, and iPad, were both close to flat, each down three tenths of a percent. In the September quarter alone, iPhone grew seventeen point five percent, and Mac almost twenty-four percent. The bar along the bottom is drawn to scale, starting from last year's four hundred and sixteen point two billion and adding each category's change, sixty-two point seven billion in all.",
+  "take": 0,
+  "notes": []
+ },
+ "trend": {
+  "digest": "17e832b01cae22f9",
+  "ms": 30158,
+  "lead": 600,
+  "spoken": "Over four years, net sales grew twenty-four point nine percent, from three hundred and eighty-three point three billion dollars in fiscal twenty twenty-three, and net income grew thirty-six point three percent. Most of that growth came in the latest year. On the right, each small chart has its own scale. Net income dipped in fiscal twenty twenty-four, then rose two years running. Gross margin climbed every year, from forty-four point one percent to forty-eight point eight percent, and research and development rose to nine point six percent of sales, its highest share in the four years.",
+  "take": 1,
+  "notes": [
+   "spliced: take 0 sentence 1 + take 1 rest"
+  ]
+ },
+ "regions": {
+  "digest": "60a64501f47ae923",
+  "ms": 35680,
+  "lead": 600,
+  "spoken": "All five regions grew, and Greater China grew fastest, up twenty-eight percent to eighty-two point four billion dollars, after falling three point eight percent the year before. Rest of Asia Pacific grew eighteen point three percent, and Europe, which includes India, the Middle East and Africa, grew fourteen point nine percent. The Americas grew eleven point one percent, and Japan seven point seven percent. The Americas remain the largest segment, at one hundred and ninety-eight point one billion, or forty-one point four percent of sales, which means fifty-eight point six percent comes from outside the Americas. On the map, a darker shade means faster growth, and the bar below shows each segment's size.",
+  "take": 0,
+  "notes": []
+ },
+ "margins": {
+  "digest": "17ff603ed89ebd2b",
+  "ms": 46390,
+  "lead": 600,
+  "spoken": "Services earn about twice the margin of products. Of each product dollar, thirty-nine point three cents was gross margin, up from thirty-six point eight cents a year earlier, while each services dollar kept seventy-six point two cents. So services, at a quarter of net sales, brought in two-fifths of gross margin. Out of every dollar of sales, fifty-one point two cents went to the cost of sales, nine point six cents to research and development, six point two cents to selling, general and administrative costs, and five point seven cents to tax, leaving twenty-seven point six cents of net income. The gross margin rate has risen every year, from forty-four point one percent in fiscal twenty twenty-three to forty-eight point eight percent. In the September quarter it was forty-seven point nine percent, including about one point from tariff refunds, according to Apple's results release.",
+  "take": 0,
+  "notes": []
+ },
+ "cash": {
+  "digest": "c1ad627e4b7869be",
+  "ms": 44930,
+  "lead": 600,
+  "spoken": "Cash flow grew even faster than profit. Starting from net income, and adding back depreciation, share-based pay and other non-cash items, gives one hundred and sixty billion dollars before working capital. Working capital took fourteen point nine billion, which leaves operating cash flow of one hundred and forty-five point one billion, up thirty point two percent. Most of it went back to shareholders, with eighty-six point four billion of share repurchases and fifteen point seven billion of dividends, one hundred and two point one billion in all. Apple also repaid eighteen point three billion of debt, and spent nine billion on capital expenditure. Over four years, four hundred and eleven billion has been returned to shareholders, and this year the share count fell one point six percent, to fourteen point five three billion.",
+  "take": 0,
+  "notes": []
+ },
+ "balance": {
+  "digest": "def7f580cda42230",
+  "ms": 34530,
+  "lead": 600,
+  "spoken": "At year end, total assets were four hundred and four point five billion dollars, up twelve point six percent, and both columns are drawn to that one scale. Cash and marketable securities came to one hundred and thirty-six point nine billion, against eighty point one billion of debt, so net cash rose to fifty-six point eight billion, from thirty-three point eight billion a year earlier. Debt fell from ninety-eight point seven billion, as eighteen point three billion was repaid. Shareholders' equity reached one hundred and twelve point one billion, and retained earnings turned positive. Inventories are still small, at fourteen point five billion, but that is two and a half times last year's level.",
+  "take": 0,
+  "notes": []
+ },
+ "figures": {
+  "digest": "6b7ce2a3570c7437",
+  "ms": 25740,
+  "lead": 600,
+  "spoken": "This table holds the figures behind every chart, from fiscal twenty twenty-three to fiscal twenty twenty-six, and each sparkline shows a line's four-year shape on its own scale. Over three years, diluted earnings per share rose forty-six percent, from six dollars and thirteen cents to eight dollars and ninety-eight cents. Research and development grew thirty-two point five percent this year, faster than any other line in the table, while share repurchases eased for a second year.",
+  "take": 0,
+  "notes": []
+ },
+ "sources": {
+  "digest": "dc13fd66b0ae6545",
+  "ms": 17260,
+  "lead": 600,
+  "spoken": "Every number in this review comes from Apple's published statements, including its fourth-quarter results release of the second of November twenty twenty-six. Each value is computed when the deck is built, and the build stops if the statements don't reconcile. Fiscal years end on the last Saturday of September, and growth compares with the year before unless stated.",
+  "take": 0,
+  "notes": []
+ },
+ "close": {
+  "digest": "b1f24f317aaed4db",
+  "ms": 8990,
+  "lead": 300,
+  "spoken": "Thank you for watching, and here is the takeaway. Services made twenty-five point eight percent of fiscal twenty twenty-six sales, but forty point two percent of gross margin.",
+  "take": 0,
+  "notes": []
+ },
+ "end": {
+  "digest": "922516d2b92610a3",
+  "ms": 3580,
+  "lead": 900,
+  "spoken": "This review was made with present lib, from Apple's published statements.",
+  "take": 0,
+  "notes": []
+ }
+}

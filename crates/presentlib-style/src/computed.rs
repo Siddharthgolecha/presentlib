@@ -6,6 +6,20 @@ use presentlib_ir::{
 };
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct AudioSource {
+    pub origin: Option<String>,
+    pub span: presentlib_ir::SourceSpan,
+}
+
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct AudioSources {
+    pub transition: Option<AudioSource>,
+    pub background: Option<AudioSource>,
+    pub range: Option<AudioSource>,
+    pub animation: Option<AudioSource>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BackgroundImage {
     pub src: String,
@@ -397,6 +411,8 @@ pub struct ComputedStyle {
     #[serde(default)]
     pub white_space: Option<WhiteSpace>,
     pub text_align: HAlign,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_align_start: Option<bool>,
     pub vertical_align: VAlign,
     #[serde(default)]
     pub letter_spacing: f32,
@@ -417,6 +433,13 @@ pub struct ComputedStyle {
     /// An explicit animation sequence from CSS or HTML. An empty list suppresses legacy effects.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub animations: Option<Vec<presentlib_ir::animation::AnimationStep>>,
+    #[serde(
+        default,
+        skip_serializing_if = "presentlib_ir::audio::SlideAudio::is_default"
+    )]
+    pub slide_audio: presentlib_ir::audio::SlideAudio,
+    #[serde(skip)]
+    pub audio_sources: Option<Box<AudioSources>>,
 }
 
 fn is_default_dir(dir: &TextDir) -> bool {
@@ -485,7 +508,7 @@ impl ComputedStyle {
     }
 
     pub(crate) fn inherit_from(parent: &Self) -> Self {
-        Self::with_initial_non_typography(
+        let mut style = Self::with_initial_non_typography(
             Display::Block,
             Typography {
                 color: parent.color,
@@ -509,7 +532,19 @@ impl ComputedStyle {
                 list_style_type: parent.list_style_type,
                 caption_side: parent.caption_side,
             },
-        )
+        );
+        style.text_align_start = parent.text_align_start;
+        style
+    }
+
+    pub(crate) fn resolve_logical_alignment(&mut self) {
+        if let Some(start) = self.text_align_start {
+            self.text_align = if start == (self.dir == TextDir::Ltr) {
+                HAlign::Left
+            } else {
+                HAlign::Right
+            };
+        }
     }
 
     /// Initial values for every non-inherited property, combined with the given
@@ -598,6 +633,7 @@ impl ComputedStyle {
             line_height_pt: typography.line_height_pt,
             white_space: typography.white_space,
             text_align: typography.text_align,
+            text_align_start: None,
             vertical_align: typography.vertical_align,
             letter_spacing: typography.letter_spacing,
             text_transform: typography.text_transform,
@@ -608,6 +644,8 @@ impl ComputedStyle {
             list_style_type: traits.list_style_type,
             caption_side: traits.caption_side,
             animations: None,
+            slide_audio: Default::default(),
+            audio_sources: None,
         }
     }
 }

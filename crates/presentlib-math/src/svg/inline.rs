@@ -18,7 +18,8 @@ pub fn to_unicode_inline(node: &MathNode) -> String {
                 s.clone()
             }
         }
-        MathNode::Bold(inner) => to_unicode_inline(inner),
+        MathNode::Bold(inner) | MathNode::Upright(inner) => to_unicode_inline(inner),
+        MathNode::Phantom(inner) => "\u{2007}".repeat(to_unicode_inline(inner).chars().count()),
         MathNode::Frac(n, d) => format!("({})/({})", to_unicode_inline(n), to_unicode_inline(d)),
         MathNode::Sqrt(r) => format!("√({})", to_unicode_inline(r)),
         MathNode::Sup(b, s) => format!("{}^{}", to_unicode_inline(b), to_unicode_inline(s)),
@@ -103,7 +104,15 @@ fn matrix_to_unicode(left: &str, right: &str, rows: &[Vec<MathNode>]) -> String 
 /// Convert a `MathNode` into SVG `<tspan>` markup with real superscript/subscript shifts.
 pub fn to_inline_svg_tspans(node: &MathNode, fs: f32) -> String {
     let mut out = String::new();
-    emit_inline_tspans(node, fs, 0, &mut out);
+    emit_inline_tspans(
+        node,
+        InlineSpanContext {
+            fs,
+            shift: 0,
+            upright: false,
+        },
+        &mut out,
+    );
     out
 }
 
@@ -136,44 +145,57 @@ fn push_shifted_text(out: &mut String, text: &str, style: ShiftedTextStyle) {
     }
 }
 
-fn emit_inline_tspans(node: &MathNode, fs: f32, shift: i8, out: &mut String) {
-    if emit_inline_atoms(node, fs, shift, out) {
+fn emit_inline_tspans(node: &MathNode, ctx: InlineSpanContext, out: &mut String) {
+    if emit_inline_atoms(node, ctx, out) {
         return;
     }
     match node {
         MathNode::Row(items) => {
             for item in items {
-                emit_inline_tspans(item, fs, shift, out);
+                emit_inline_tspans(item, ctx, out);
             }
+        }
+        MathNode::Phantom(inner) => {
+            out.push_str("<tspan opacity=\"0\">");
+            emit_inline_tspans(inner, ctx, out);
+            out.push_str("</tspan>");
+        }
+        MathNode::Upright(inner) => {
+            out.push_str("<tspan font-style=\"normal\">");
+            emit_inline_tspans(
+                inner,
+                InlineSpanContext {
+                    upright: true,
+                    ..ctx
+                },
+                out,
+            );
+            out.push_str("</tspan>");
         }
         MathNode::Bold(inner) => {
             out.push_str("<tspan font-weight=\"700\">");
-            emit_inline_tspans(inner, fs, shift, out);
+            emit_inline_tspans(inner, ctx, out);
             out.push_str("</tspan>");
         }
         MathNode::Frac(n, d) => {
-            emit_inline_tspans(n, fs, shift, out);
+            emit_inline_tspans(n, ctx, out);
             out.push('/');
-            emit_inline_tspans(d, fs, shift, out);
+            emit_inline_tspans(d, ctx, out);
         }
         MathNode::Sqrt(r) => {
             out.push_str("√(");
-            emit_inline_tspans(r, fs, shift, out);
+            emit_inline_tspans(r, ctx, out);
             out.push(')');
         }
         MathNode::Sup(..) | MathNode::Sub(..) | MathNode::SubSup { .. } => {
-            emit_inline_scripts(node, InlineSpanContext { fs, shift }, out);
+            emit_inline_scripts(node, ctx, out);
         }
         MathNode::Nary { op, sub, sup, body } => {
-            emit_inline_nary(
-                NaryLimits { op, sub, sup, body },
-                InlineSpanContext { fs, shift },
-                out,
-            );
+            emit_inline_nary(NaryLimits { op, sub, sup, body }, ctx, out);
         }
-        MathNode::GroupChr { expr, .. } => emit_inline_tspans(expr, fs, shift, out),
+        MathNode::GroupChr { expr, .. } => emit_inline_tspans(expr, ctx, out),
         MathNode::Delim { left, right, inner } => {
-            emit_inline_delim((left, right), inner, InlineSpanContext { fs, shift }, out);
+            emit_inline_delim((left, right), inner, ctx, out);
         }
         MathNode::Cases(_) | MathNode::Aligned(_) | MathNode::Matrix { .. } => {
             out.push_str(&xml_escape(&to_unicode_inline(node)));
@@ -182,7 +204,8 @@ fn emit_inline_tspans(node: &MathNode, fs: f32, shift: i8, out: &mut String) {
     }
 }
 
-fn emit_inline_atoms(node: &MathNode, fs: f32, shift: i8, out: &mut String) -> bool {
+fn emit_inline_atoms(node: &MathNode, ctx: InlineSpanContext, out: &mut String) -> bool {
+    let InlineSpanContext { fs, shift, upright } = ctx;
     match node {
         MathNode::Ident(s) => {
             push_shifted_text(
@@ -191,7 +214,7 @@ fn emit_inline_atoms(node: &MathNode, fs: f32, shift: i8, out: &mut String) -> b
                 ShiftedTextStyle {
                     fs,
                     shift,
-                    italic: true,
+                    italic: !upright,
                 },
             );
             true
@@ -229,9 +252,11 @@ fn emit_inline_atoms(node: &MathNode, fs: f32, shift: i8, out: &mut String) -> b
     }
 }
 
+#[derive(Clone, Copy)]
 struct InlineSpanContext {
     fs: f32,
     shift: i8,
+    upright: bool,
 }
 
 struct NaryLimits<'a> {
@@ -244,17 +269,17 @@ struct NaryLimits<'a> {
 fn emit_inline_scripts(node: &MathNode, ctx: InlineSpanContext, out: &mut String) {
     match node {
         MathNode::Sup(b, s) => {
-            emit_inline_tspans(b, ctx.fs, ctx.shift, out);
-            emit_inline_tspans(s, ctx.fs, 1, out);
+            emit_inline_tspans(b, ctx, out);
+            emit_inline_tspans(s, InlineSpanContext { shift: 1, ..ctx }, out);
         }
         MathNode::Sub(b, s) => {
-            emit_inline_tspans(b, ctx.fs, ctx.shift, out);
-            emit_inline_tspans(s, ctx.fs, -1, out);
+            emit_inline_tspans(b, ctx, out);
+            emit_inline_tspans(s, InlineSpanContext { shift: -1, ..ctx }, out);
         }
         MathNode::SubSup { base, sub, sup } => {
-            emit_inline_tspans(base, ctx.fs, ctx.shift, out);
-            emit_inline_tspans(sub, ctx.fs, -1, out);
-            emit_inline_tspans(sup, ctx.fs, 1, out);
+            emit_inline_tspans(base, ctx, out);
+            emit_inline_tspans(sub, InlineSpanContext { shift: -1, ..ctx }, out);
+            emit_inline_tspans(sup, InlineSpanContext { shift: 1, ..ctx }, out);
         }
         _ => {}
     }
@@ -263,14 +288,14 @@ fn emit_inline_scripts(node: &MathNode, ctx: InlineSpanContext, out: &mut String
 fn emit_inline_nary(limits: NaryLimits<'_>, ctx: InlineSpanContext, out: &mut String) {
     out.push_str(&xml_escape(limits.op));
     if let Some(sb) = limits.sub {
-        emit_inline_tspans(sb, ctx.fs, -1, out);
+        emit_inline_tspans(sb, InlineSpanContext { shift: -1, ..ctx }, out);
     }
     if let Some(sp) = limits.sup {
-        emit_inline_tspans(sp, ctx.fs, 1, out);
+        emit_inline_tspans(sp, InlineSpanContext { shift: 1, ..ctx }, out);
     }
     if let Some(bd) = limits.body {
         out.push(' ');
-        emit_inline_tspans(bd, ctx.fs, ctx.shift, out);
+        emit_inline_tspans(bd, ctx, out);
     }
 }
 
@@ -281,6 +306,6 @@ fn emit_inline_delim(
     out: &mut String,
 ) {
     out.push_str(&xml_escape(left));
-    emit_inline_tspans(inner, ctx.fs, ctx.shift, out);
+    emit_inline_tspans(inner, ctx, out);
     out.push_str(&xml_escape(right));
 }

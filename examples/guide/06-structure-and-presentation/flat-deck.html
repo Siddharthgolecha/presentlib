@@ -1,20 +1,92 @@
 <!doctype html>
-<!-- "Before": the same content as navigation-deck.html, with no sections, no links and no notes. -->
-<deck title="Onboarding">
-  <slide name="Welcome" padding="32pt" gap="12pt">
-    <h1>Onboarding</h1>
-    <p>Accounts, tools and first tasks.</p>
+<!-- "Before": the same content as navigation-deck.html, with no sections, no links, no notes and no footer. -->
+<deck title="Artemis II briefing">
+  <script src="artemis.js"></script>
+  <link rel="stylesheet" href="briefing.css" />
+  <slide name="Overview">
+    <h1>Artemis II tested SLS and Orion with a crew of four</h1>
+    <row class="body">
+      <column class="text">
+        <p class="lead">The first crew sent toward the Moon since 1972 launched on 1 April 2026 and splashed down {{ fig.metLong }} later.</p>
+        <ul class="parts">
+          <li>Crew: who flew, and what they had flown before</li>
+          <li>Rocket: SLS, by the numbers</li>
+          <li>Return: splashdown and recovery</li>
+        </ul>
+        <spacer />
+        <grid columns="2" class="facts">
+          <column class="card"><p class="stat">{{ fig.farthestKm }} km</p><p class="small">farthest from Earth, a record</p></column>
+          <column class="card"><p class="stat">{{ fig.closestKm }} km</p><p class="small">above the far side at closest approach</p></column>
+          <column class="card"><p class="stat">{{ fig.totalMillionKm }} M km</p><p class="small">flown in total</p></column>
+          <column class="card"><p class="stat">3 + 1</p><p class="small">crew from NASA and from the Canadian Space Agency</p></column>
+        </grid>
+      </column>
+      <column class="photo">
+        <img src="{{ A.photos.earthset.file }}" flex="1" fit="cover"
+             alt="Earth, half lit, sets behind the grey cratered horizon of the Moon's far side." />
+        <p class="credit">Earthset over the lunar far side, 6 April 2026. Photo: NASA, {{ A.photos.earthset.id }}</p>
+      </column>
+    </row>
   </slide>
-  <slide name="Accounts" padding="32pt" gap="12pt">
-    <h1>Accounts</h1>
-    <p>Request access to the ticket system.</p>
+  <slide name="Crew">
+    <h1>Three of the four had flown before; Hansen made his first flight</h1>
+    <img src="{{ A.photos.crew.file }}" flex="1" fit="contain"
+         alt="The four Artemis II astronauts in blue flight suits, from left Hansen, Koch, Glover and Wiseman." />
+    <row class="crew">
+      <column p-for="c in A.crew" class="card">
+        <h3>{{ c.name }}</h3>
+        <p class="role">{{ c.role }}, {{ c.agency }}</p>
+        <p class="small">{{ c.before }}</p>
+      </column>
+    </row>
+    <p class="credit">Left to right, back in Houston on 11 April 2026. Photo: {{ A.photos.crew.credit }}, {{ A.photos.crew.id }}</p>
   </slide>
-  <slide name="Tools" padding="32pt" gap="12pt">
-    <h1>Tools</h1>
-    <p>Install the editor and the build tool.</p>
+  <slide name="Rocket">
+    <h1>SLS lifted off with 15% more thrust than Saturn V</h1>
+    <row class="body">
+      <column class="text">
+        <column class="rocket-facts">
+          <row>
+            <column class="card"><p class="stat">{{ fig.slsHeightM }} m</p><p class="small">tall, taller than the Statue of Liberty</p></column>
+            <column class="card"><p class="stat">{{ fig.slsMassT }} t</p><p class="small">fuelled at liftoff</p></column>
+          </row>
+          <row>
+            <column class="card"><p class="stat">{{ fig.slsThrustMn }} MN</p><p class="small">maximum thrust</p></column>
+            <column class="card"><p class="stat">{{ A.sls.moonPayloadT }}+ t</p><p class="small">that it can send toward the Moon</p></column>
+          </row>
+        </column>
+        <column class="card" flex="1">
+          <h3>Block 1, the version that flew</h3>
+          <ul class="steps">
+            <li>A core stage with four RS-25 engines</li>
+            <li>Two five-segment solid rocket boosters, more than {{ A.launch.boosterSharePct }}% of the liftoff thrust</li>
+            <li>An interim cryogenic upper stage, which separates from the core stage about 8 minutes into flight</li>
+          </ul>
+        </column>
+      </column>
+      <column class="photo">
+        <img src="{{ A.photos.launch.file }}" flex="1" fit="cover"
+             alt="The orange SLS rocket lifts off between two lightning towers, its boosters firing white flame." />
+        <p class="credit">Liftoff from pad 39B at {{ A.launch.local }}, 1 April 2026. Photo: {{ A.photos.launch.credit }}</p>
+      </column>
+    </row>
   </slide>
-  <slide name="First task" padding="32pt" gap="12pt">
-    <h1>First task</h1>
-    <p>Pick a starter ticket.</p>
+  <slide name="Splashdown">
+    <h1>Integrity splashed down off San Diego at {{ A.splashdown.mph }} mph</h1>
+    <row class="body">
+      <column class="text">
+        <column class="card" justify="center" p-for="s in [[A.splashdown.local, '10 April, in ' + A.splashdown.place], [fig.totalMillionKm + ' million km', 'flown, ' + fmt(A.splashdown.totalMiles) + ' miles'], [fig.met, 'mission elapsed time']]">
+          <p class="stat">{{ s[0] }}</p><p class="small">{{ s[1] }}</p>
+        </column>
+      </column>
+      <column class="text timeline" flex="1.3">
+        <h3>The last 34 minutes, EDT</h3>
+        <row p-for="e in A.entry" class="event">
+          <p class="time">{{ e.at }}</p>
+          <column flex="1"><p>{{ e.event }}</p><p class="small">{{ e.detail }}</p></column>
+        </row>
+        <p class="small">Then the recovery team takes over. Within {{ A.splashdown.extractHours }} hours the crew is out of the capsule and flown by helicopter to the {{ A.splashdown.ship }}.</p>
+      </column>
+    </row>
   </slide>
 </deck>

@@ -48,6 +48,7 @@ pub(crate) fn layout_with_fonts(
         img_cache: &mut img_cache,
         diagnostics: &mut diagnostics,
         animation_bytes: presentlib_ir::security::limits().input_bytes as usize,
+        audio: crate::audio::Validation::new(assets),
     };
 
     let layouts: Vec<LayoutTemplate> = styled
@@ -128,6 +129,7 @@ struct LayoutPass<'a> {
     img_cache: &'a mut ImageDimsCache,
     diagnostics: &'a mut Vec<Diagnostic>,
     animation_bytes: usize,
+    audio: crate::audio::Validation<'a>,
 }
 
 impl LayoutPass<'_> {
@@ -195,12 +197,19 @@ impl LayoutPass<'_> {
             index: slide_idx,
             layout: s.layout.as_deref(),
         };
-        let root = self.layout_tree(&s.root, key, slot);
+        let mut root = self.layout_tree(&s.root, key, slot);
+        self.audio.slide(
+            &mut root,
+            slide_idx + 1,
+            styled.slides.len() - slide_idx,
+            self.diagnostics,
+        );
         let animations = crate::animation::compile(
             &root,
             slide_idx + 1,
             self.diagnostics,
             &mut self.animation_bytes,
+            &mut self.audio,
         );
         LayoutSlide {
             index: slide_idx,
@@ -271,7 +280,10 @@ impl LayoutPass<'_> {
         (width, height): (f32, f32),
     ) -> Result<(TaffyTree<MeasureCtx>, NodeId), taffy::TaffyError> {
         let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
-        let root_id = build_taffy_node(&mut tree, root, false, None)?;
+        if has_fractional_geometry(root) {
+            tree.disable_rounding();
+        }
+        let root_id = build_taffy_node(&mut tree, root, false, None, false)?;
         let avail = Size {
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::Definite(height),
@@ -332,4 +344,32 @@ impl LayoutPass<'_> {
             root.style.font_size,
         )
     }
+}
+
+// Keep exact author coordinates on a slide using subpoint absolute geometry. Normal
+// flex/grid layouts retain Taffy's edge rounding.
+fn has_fractional_geometry(node: &StyledNode) -> bool {
+    use presentlib_ir::{Length, NodeKind};
+    let style = &node.style;
+    let authored = matches!(style.position, presentlib_style::Position::Absolute)
+        && [
+            Some(style.width),
+            Some(style.height),
+            style.left,
+            style.top,
+            style.right,
+            style.bottom,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|length| matches!(length, Length::Pt(points) if points.fract() != 0.0));
+    let endpoint = if let NodeKind::Connector { x1, y1, x2, y2, .. } = node.node.kind {
+        [x1, y1, x2, y2]
+            .into_iter()
+            .flatten()
+            .any(|points| points.fract() != 0.0)
+    } else {
+        false
+    };
+    authored || endpoint || node.children.iter().any(has_fractional_geometry)
 }

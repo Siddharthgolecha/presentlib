@@ -1,412 +1,666 @@
 <!doctype html>
-<deck title="Layout and Styling Guide" theme="default" size="16:9">
+<deck title="Layout and styling: access to electricity and the internet" author="presentlib docs" theme="default" size="16:9">
+  <script src="access.js"></script>
   <style>
     :root {
-      --accent: #0F62FE;
-      --accent-purple: #8A3FFC;
-      --accent-teal: #009D9A;
-      --surface-raised: #FFFFFF;
+      --gap: 14pt;
+      --radius: 8pt;
+      --focus: orange;   /* Sub-Saharan Africa, wherever it appears */
+      --others: subtle;  /* every other region */
       --font-heading: "Helvetica Neue";
       --font-body: "Helvetica Neue";
     }
 
-    slide {
-      padding: 32pt 44pt;
-      gap: 14pt;
-    }
+    slide { padding: 30pt 44pt; gap: 12pt; }
+    h1 { font-size: 24pt; }
 
-    /* Typography helpers */
-    .kicker {
-      color: var(--accent);
-      font-size: 11pt;
-      font-weight: bold;
-      letter-spacing: 1pt;
-      text-transform: uppercase;
-    }
+    .note   { font-size: 13pt; color: muted; }
+    .code   { font-family: mono; font-size: 10pt; color: muted; }
+    .source { font-size: 9.5pt; color: muted; }
 
-    .note {
-      color: muted;
-      font-size: 12pt;
-    }
-
-    /* Card styling */
-    .card {
+    .panel {
       background: surface;
-      border: 1pt solid border;
-      border-radius: 8pt;
-      padding: 14pt;
-      gap: 6pt;
-    }
-
-    .card-shadow {
-      background: var(--surface-raised);
-      border: 1pt solid border;
-      border-radius: 8pt;
-      padding: 14pt;
-      box-shadow: 2pt 4pt 10pt rgba(0, 0, 0, 0.12);
-    }
-
-    .card-accent-border {
-      background: surface;
-      border-left: 4pt solid var(--accent);
-      border-radius: 4pt;
+      border-radius: var(--radius);
       padding: 12pt 14pt;
-      gap: 4pt;
+      gap: 10pt;
     }
+    .panel h3 { font-size: 13pt; }
 
-    /* Slide 1: Flex row & column tiles */
-    .tile-fixed {
-      background: primary;
-      color: white;
-      border-radius: 6pt;
-      padding: 14pt;
-      width: 220pt;
-    }
+    /* Slide 1: flex */
+    .tile { border-radius: 6pt; padding: 10pt 12pt; gap: 2pt; }
+    .tile h3, .tile p { color: white; }
+    .tile-fixed { background: navy; }
+    .tile-flex  { background: primary; }
 
-    .tile-flex1 {
-      background: var(--accent-purple);
-      color: white;
-      border-radius: 6pt;
-      padding: 14pt;
-      flex: 1;
-    }
+    .chips { flex-wrap: wrap; gap: 6pt; }
+    .chip  { background: white; border: 1pt solid border; border-radius: 12pt; padding: 4pt 11pt; }
+    .chip p { font-size: 13pt; white-space: nowrap; }
 
-    .tile-flex2 {
-      background: var(--accent-teal);
-      color: white;
-      border-radius: 6pt;
-      padding: 14pt;
-      flex: 2;
-    }
+    /* Bar lists: a name, a bar on a track and a value */
+    .bars  { gap: 4pt; }
+    .bar-row { gap: 8pt; align-items: center; }
+    .bar-name  { width: 132pt; font-size: 10.5pt; }
+    .bar-value { width: 44pt; font-size: 10.5pt; font-weight: bold; text-align: right; }
+    .track { flex: 1; height: 8pt; background: white; border-radius: 4pt; }
+    .fill  { height: 8pt; border-radius: 4pt; }
+    .focus  { background: focus; }
+    .others { background: others; }
 
-    /* Process row demonstration */
+    /* Slide 2: alignment */
+    .lane { height: 58pt; gap: 6pt; background: white; border-radius: 4pt; padding: 4pt; }
+    .blk  { width: 30pt; border-radius: 3pt; background: primary; }
+    .blk-1 { height: 16pt; }
+    .blk-2 { height: 30pt; }
+    .blk-3 { height: 44pt; }
+    .strip { gap: 8pt; align-items: center; }
+    .strip .code { width: 170pt; }
+    .lane-h { flex: 1; height: 28pt; gap: 6pt; background: white; border-radius: 4pt; align-items: center; }
+    .dot { width: 34pt; height: 18pt; border-radius: 3pt; background: teal; }
+
     .process-row {
       display: flex;
       flex-direction: row;
       align-items: center;
       justify-content: space-between;
-      height: 60pt;
-      background: surface;
+      height: 84pt;
+      background: white;
       border-radius: 6pt;
       padding: 0 16pt;
     }
-
     .process-row > shape {
       background: primary;
       color: white;
       text-align: center;
     }
 
-    /* Slide 2: Grid dashboard */
-    .kpi {
-      background: surface;
-      border: 1pt solid border;
-      border-radius: 8pt;
-      padding: 12pt 14pt;
-      gap: 4pt;
-    }
-
-    .kpi-num {
-      font-size: 28pt;
-      font-weight: bold;
-      color: var(--accent);
-    }
-
-    .grid-advanced {
+    /* Slide 3: the dashboard */
+    .dashboard {
       display: grid;
-      grid-template-columns: repeat(2, 1fr) minmax(120pt, 200pt);
+      grid-template-columns: 196pt 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      grid-template-areas:
+        "world electricity rural"
+        "world internet    without";
       gap: 12pt;
-    }
-
-    /* Slide 3: Stack & Absolute positioning */
-    .hero-banner {
-      background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
-      border-radius: 10pt;
-      padding: 24pt;
-      color: white;
-    }
-
-    .badge-pill {
-      position: absolute;
-      right: 18pt;
-      top: 18pt;
-      background: white;
-      color: var(--accent);
-      font-size: 11pt;
-      font-weight: bold;
-      padding: 4pt 12pt;
-      border-radius: 12pt;
-      box-shadow: 0 2pt 6pt rgba(0, 0, 0, 0.2);
-    }
-
-    .canvas-board {
-      position: relative;
       flex: 1;
-      background: surface;
-      border: 1pt dashed border;
-      border-radius: 8pt;
     }
+    .world       { grid-area: world; justify-content: space-between; }
+    .electricity { grid-area: electricity; }
+    .rural       { grid-area: rural; }
+    .internet    { grid-area: internet; }
+    .without     { grid-area: without; }
+    .stat       { gap: 1pt; }
+    .stat-value { font-size: 20pt; font-weight: bold; }
+    .stat-label { font-size: 10.5pt; }
+    .stat-change { font-size: 10pt; color: muted; }
+    .stat-focus { gap: 4pt; align-items: center; }
+    .stat-focus p { font-size: 10pt; color: muted; }
+    .key { width: 8pt; height: 8pt; border-radius: 4pt; background: focus; }
 
-    .pin {
+    /* Slide 4: stack, absolute and z-index */
+    .globe { width: 384pt; aspect-ratio: 1 / 1; align-self: center; }
+    .credit {
       position: absolute;
-      background: var(--accent);
-      color: white;
-      font-size: 11pt;
-      padding: 6pt 10pt;
+      right: 0;
+      bottom: 0;
+      z-index: 2;
+      background: navy;
+      padding: 3pt 6pt;
       border-radius: 4pt;
     }
+    .credit p { font-size: 8.5pt; color: white; }
+    .pin { position: absolute; gap: 5pt; align-items: center; }
+    .pin-dot { width: 11pt; height: 11pt; border-radius: 6pt; background: focus; border: 1.5pt solid white; }
+    .pin-label {
+      background: white;
+      border-radius: 4pt;
+      padding: 3pt 7pt;
+      box-shadow: 0 1pt 4pt rgba(0, 0, 0, 0.25);
+    }
+    .pin-label p { font-size: 10.5pt; }
+    .pin-focus { left: 39%; top: 31%; }
+    .pin-mena  { left: 44%; top: 9%; }
+    .fact { gap: 2pt; }
+    .fact-value { font-size: 18pt; font-weight: bold; }
+    .fact-label { font-size: 10.5pt; color: muted; }
 
-    .pin-top-left { left: 8%; top: 16%; }
-    .pin-top-right { right: 12%; top: 22%; }
-    .pin-foreground { left: 32%; top: 58%; z-index: 2; background: var(--accent-purple); }
-    .overlay-backdrop {
-      position: absolute;
-      left: 28%;
-      top: 50%;
-      width: 36%;
-      height: 38%;
-      background: primary;
-      opacity: 0.25;
+    /* Slide 5: aspect-ratio, background-image and @media */
+    .photo {
+      background-image: url("assets/iss-sunrise-limb.jpg");
+      background-size: cover;
       border-radius: 6pt;
-      z-index: 1;
     }
+    .photo-contain { background-size: contain; background-color: navy; }
+    .photo-stretch { background-size: stretch; }
+    .ratio-16-9 { aspect-ratio: 16 / 9; }
+    .ratio-4-3  { aspect-ratio: 4 / 3; }
+    .ratio-1-1  { aspect-ratio: 1 / 1; }
+    .mini { border: 1pt solid border; border-radius: 3pt; background: white; padding: 4pt; gap: 3pt; }
+    .mini-16-9 { width: 176pt; aspect-ratio: 16 / 9; }
+    .mini-4-3  { width: 132pt; aspect-ratio: 4 / 3; }
+    .mini-block { background: neutral; border-radius: 2pt; }
+    .mini-hero  { background: navy; border-radius: 2pt; }
 
-    /* Slide 4: Gradients, borders, transforms */
+    /* Slide 6: visual styling */
     .hero-linear {
-      background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
-      color: white;
+      background: linear-gradient(135deg, navy 0%, primary 100%);
       border-radius: 8pt;
       padding: 16pt;
     }
-
     .hero-radial {
-      background: radial-gradient(circle at 30% 30%, #3b82f6 0%, #0f62fe 60%, #002d9c 100%);
-      color: white;
+      background: radial-gradient(circle at 30% 30%, teal 0%, navy 100%);
       border-radius: 8pt;
       padding: 16pt;
     }
-
+    .hero-linear p, .hero-radial p { color: white; }
+    .big { font-size: 30pt; font-weight: bold; }
+    .pair { gap: 5pt; }
+    .pair-row { gap: 8pt; align-items: center; }
+    .pair-label { width: 40pt; font-size: 10pt; }
+    .pair-track { flex: 1; height: 10pt; }
+    .pair-fill { height: 10pt; border-radius: 2pt; background: white; opacity: 0.85; }
+    .card-shadow .pair-fill { background: focus; opacity: 1; }
+    .pair-value { width: 52pt; font-size: 10pt; font-weight: bold; text-align: right; }
+    .card-shadow {
+      background: white;
+      border: 1pt solid border;
+      border-radius: 8pt;
+      box-shadow: 2pt 4pt 10pt rgba(0, 0, 0, 0.12);
+      padding: 16pt;
+    }
     .rotated-tag {
       transform: rotate(-6deg);
-      background: var(--accent-teal);
-      color: white;
+      background: focus;
+      color: text;
       padding: 4pt 10pt;
       border-radius: 4pt;
       font-size: 10pt;
       font-weight: bold;
-      width: 85pt;
+    }
+    .card-bordered { border: 1pt solid border; border-radius: 8pt; }
+    .card-dashed   { border: 1pt dashed subtle; border-radius: 8pt; }
+    .card-corners  { border: 1pt solid border; border-radius: 4pt 16pt 4pt 16pt; }
+    .sample { background: white; padding: 10pt 12pt; gap: 3pt; }
+    .sample .code { font-size: 9pt; }
+    .table-row { border-bottom: 1pt solid border; padding: 3pt 0; gap: 8pt; }
+    .table-row p { font-size: 10.5pt; }
+
+    /* Slide 7: flow and fixed */
+    .compare { background: surface; border-radius: 6pt; padding: 12pt; gap: 8pt; }
+    .finding { background: white; border: 1pt solid border; border-radius: 6pt; padding: 8pt 10pt; }
+    .finding p { font-size: 12pt; }
+    .fixed-wrapper { position: relative; height: 282pt; }
+
+    /* Slide 8: putting it together */
+    .together {
+      display: grid;
+      grid-template-columns: 300pt 1fr;
+      grid-template-rows: max-content 1fr;
+      grid-template-areas:
+        "hero gap"
+        "hero trend";
+      gap: 12pt;
+      flex: 1;
+    }
+    @media (max-width: 800pt) {
+      .together {
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: max-content 1fr;
+        grid-template-areas:
+          "gap  gap"
+          "hero trend";
+      }
+    }
+    .hero  { grid-area: hero; border-radius: var(--radius); }
+    .gap   { grid-area: gap; }
+    .trend { grid-area: trend; }
+    .hero-photo { background-image: url("assets/iss-sunrise-limb.jpg"); background-size: cover; border-radius: var(--radius); }
+    .hero-scrim { background: linear-gradient(to bottom, transparent 25%, navy 85%); border-radius: var(--radius); }
+    .hero-text { padding: 18pt; gap: 4pt; justify-content: end; }
+    .hero-text p { color: white; }
+    .dumbbell { position: relative; flex: 1; height: 12pt; background: white; border-radius: 6pt; }
+    .key-row { gap: 8pt; align-items: center; }
+    .key-row p { font-size: 10pt; color: muted; }
+    .dumbbell-line { position: absolute; top: 5pt; height: 2pt; background: neutral; }
+    .dumbbell-dot  { position: absolute; top: 1pt; width: 10pt; height: 10pt; border-radius: 5pt; margin-left: -5pt; }
+    .rural-dot { background: teal; }
+    .urban-dot { background: navy; }
+    .plot { position: relative; flex: 1; border-bottom: 0.75pt solid subtle; margin-left: 40pt; }
+    .grid-line { position: absolute; left: 0; right: 0; border-top: 0.75pt solid border; }
+    .grid-label { position: absolute; left: -22pt; font-size: 9pt; color: muted; }
+    .year-col { flex: 1; justify-content: end; padding: 0 1pt; }
+    .year-bar { background: focus; border-radius: 2pt 2pt 0 0; }
+    .ticks { position: relative; height: 12pt; margin-left: 40pt; }
+    .tick { position: absolute; top: 0; width: 30pt; margin-left: -15pt; font-size: 9pt; color: muted; text-align: center; }
+    .y-title {
+      position: absolute;
+      left: -84pt;
+      top: 45%;
+      width: 100pt;
+      height: 13pt;
+      transform: rotate(-90deg);
+      font-size: 9pt;
+      color: muted;
       text-align: center;
-    }
-
-    /* Slide 5: Comparison */
-    .compare-container {
-      gap: 16pt;
-    }
-
-    .compare-box {
-      background: surface;
-      border: 1pt solid border;
-      border-radius: 6pt;
-      padding: 10pt;
-      gap: 4pt;
-    }
-
-    .fixed-wrapper {
-      position: relative;
-      height: 180pt;
-      border: 1pt dashed border;
-      border-radius: 6pt;
     }
   </style>
 
-  <!-- Slide 1: Flex Containers and Space Sharing -->
-  <slide name="Flex Containers">
-    <p class="kicker">Flexbox Model</p>
-    <h1>Row, Column, Flex, and Gap</h1>
-    <p class="note">A <code>row</code> arranges children horizontally. Proportional <code>flex</code> shares remaining space after fixed widths.</p>
+  <!-- 1. Flex: fixed widths, shares, spacer, wrap and order -->
+  <slide name="Flex">
+    <h1>Fixed widths are set aside first, and flex shares split the rest</h1>
+    <p class="note">A &lt;row&gt; lays its children out left to right and a &lt;col&gt; top to bottom. The gaps come off before the shares are counted.</p>
 
-    <row gap="14pt" flex="1">
-      <col class="tile-fixed" justify="center">
-        <h3 color="white">Fixed 220pt</h3>
-        <p color="white">Explicit width reserved first.</p>
-      </col>
-      <col class="tile-flex1" justify="center">
-        <h3 color="white">flex: 1</h3>
-        <p color="white">Takes 1 equal share of leftover space.</p>
-      </col>
-      <col class="tile-flex2" justify="center">
-        <h3 color="white">flex: 2</h3>
-        <p color="white">Takes 2 proportional shares.</p>
-      </col>
-    </row>
+    <grid columns="2" gap="var(--gap)" flex="1">
+      <box class="panel" span="2">
+        <h3>One fixed width and two flex shares in a row</h3>
+        <row gap="14pt">
+          <col class="tile tile-fixed" width="220pt">
+            <h3>width="220pt"</h3>
+            <p>Reserved before anything else.</p>
+          </col>
+          <col class="tile tile-flex" flex="1">
+            <h3>flex="1"</h3>
+            <p>One share of what is left.</p>
+          </col>
+          <col class="tile tile-flex" flex="2">
+            <h3>flex="2"</h3>
+            <p>Two shares of what is left.</p>
+          </col>
+        </row>
+        <row gap="10pt" align="center">
+          <p class="code">Pinned to the left</p>
+          <spacer />
+          <p class="code">Pushed to the right by &lt;spacer /&gt;</p>
+        </row>
+      </box>
 
-    <row gap="10pt" align="center">
-      <text class="note">Pinned to left boundary</text>
-      <spacer />
-      <text class="note">Pushed to right boundary via &lt;spacer /&gt;</text>
-    </row>
+      <box class="panel">
+        <h3>flex-wrap: wrap starts a new line when the next item does not fit</h3>
+        <row class="chips">
+          <box class="chip" p-for="name in regionNames"><p>{{ name }}</p></box>
+        </row>
+        <p class="code">.chips { flex-wrap: wrap; gap: 6pt; }</p>
+        <p class="source">The seven World Bank regions, in the publisher's order. *Includes Afghanistan and Pakistan.</p>
+      </box>
+
+      <box class="panel">
+        <h3>order ranks the rows; the source stays alphabetical</h3>
+        <col class="bars">
+          <row class="bar-row" p-for="r in byName" style="order: {{ r.order }}">
+            <p class="bar-name">{{ r.name }}</p>
+            <box class="track"><box class="fill {{ r.fill }}" width="{{ r.width }}"></box></box>
+            <p class="bar-value">{{ r.value }}</p>
+          </row>
+        </col>
+        <p class="source">Internet users, % of population, {{ I }}. Source: ITU via World Bank WDI and Our World in Data, CC BY 4.0.</p>
+      </box>
+    </grid>
   </slide>
 
-  <!-- Slide 2: Alignment and Distribution -->
-  <slide name="Alignment and Distribution">
-    <p class="kicker">Flexbox Alignment</p>
-    <h1>Align-Items and Justify-Content</h1>
+  <!-- 2. Alignment: align-items across, justify-content along -->
+  <slide name="Alignment">
+    <h1>align-items works across a row, justify-content along it</h1>
 
-    <grid columns="2" gap="14pt" flex="1">
-      <box class="card">
-        <h3>align-items: center & justify-content: space-between</h3>
+    <grid columns="2" gap="var(--gap)" flex="1">
+      <box class="panel">
+        <h3>align (align-items) on the cross axis</h3>
+        <grid columns="2" gap="10pt">
+          <col gap="4pt">
+            <p class="code">align="start"</p>
+            <row class="lane" align="start"><box class="blk blk-1"></box><box class="blk blk-2"></box><box class="blk blk-3"></box></row>
+          </col>
+          <col gap="4pt">
+            <p class="code">align="center"</p>
+            <row class="lane" align="center"><box class="blk blk-1"></box><box class="blk blk-2"></box><box class="blk blk-3"></box></row>
+          </col>
+          <col gap="4pt">
+            <p class="code">align="end"</p>
+            <row class="lane" align="end"><box class="blk blk-1"></box><box class="blk blk-2"></box><box class="blk blk-3"></box></row>
+          </col>
+          <col gap="4pt">
+            <p class="code">align="stretch" (the default)</p>
+            <row class="lane" align="stretch"><box class="blk"></box><box class="blk"></box><box class="blk"></box></row>
+          </col>
+        </grid>
+        <p class="note">The three blocks are 16, 30 and 44 pt tall. With stretch they have no height, so each one fills the row.</p>
+      </box>
+
+      <box class="panel">
+        <h3>justify (justify-content) on the main axis</h3>
+        <col gap="10pt">
+          <row class="strip" p-for="j in ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly']">
+            <p class="code">justify="{{ j }}"</p>
+            <row class="lane-h" justify="{{ j }}"><box class="dot"></box><box class="dot"></box><box class="dot"></box></row>
+          </row>
+        </col>
+      </box>
+
+      <box class="panel" span="2">
+        <h3>Both at once: align-items: center and justify-content: space-between</h3>
         <box class="process-row">
-          <shape kind="rect" width="80pt" height="36pt" valign="middle">Plan</shape>
-          <shape kind="rect" width="110pt" height="48pt" valign="middle">Develop</shape>
-          <shape kind="rect" width="90pt" height="40pt" valign="middle">Deliver</shape>
+          <shape kind="rect" width="120pt" height="32pt" valign="middle">fetch_data.py</shape>
+          <shape kind="rect" width="140pt" height="64pt" valign="middle">data/access.csv</shape>
+          <shape kind="rect" width="120pt" height="46pt" valign="middle">deck.pptx</shape>
         </box>
-      </box>
-
-      <box class="card">
-        <h3>align-items: flex-end</h3>
-        <row align="end" gap="12pt" height="60pt">
-          <shape kind="rect" bg="primary" width="40pt" height="24pt" />
-          <shape kind="rect" bg="purple" width="40pt" height="40pt" />
-          <shape kind="rect" bg="teal" width="40pt" height="56pt" />
-        </row>
-      </box>
-
-      <box class="card">
-        <h3>justify-content: center</h3>
-        <row justify="center" align="center" gap="12pt" height="60pt">
-          <shape kind="rounded" bg="primary" width="70pt" height="32pt" />
-          <shape kind="rounded" bg="purple" width="70pt" height="32pt" />
-        </row>
-      </box>
-
-      <box class="card">
-        <h3>align-items: stretch (Default)</h3>
-        <row gap="12pt" height="60pt">
-          <box bg="primary" flex="1" />
-          <box bg="purple" flex="1" />
-          <box bg="teal" flex="1" />
-        </row>
       </box>
     </grid>
   </slide>
 
-  <!-- Slide 3: Grid Tracks, Spans, and Advanced Sizing -->
-  <slide name="Grid Layouts">
-    <p class="kicker">CSS Grid</p>
-    <h1>Tracks, Weights, Spans, and repeat()</h1>
+  <!-- 3. Grid: a dashboard laid out with named areas -->
+  <slide name="Grid areas">
+    <h1>{{ dashboardTitle }}</h1>
 
-    <grid columns="4" gap="12pt" flex="1">
-      <box class="kpi" span="2">
-        <p class="note">Total Revenue (span="2")</p>
-        <p class="kpi-num">$14.2M</p>
+    <box class="dashboard">
+      <box class="panel world">
+        <h3>World</h3>
+        <col class="stat" p-for="s in worldStats">
+          <p class="stat-value">{{ s.value }}</p>
+          <p class="stat-label">{{ s.label }}</p>
+          <p class="stat-change">{{ s.change }}</p>
+          <row class="stat-focus"><box class="key"></box><p>Sub-Saharan Africa: {{ s.focus }}</p></row>
+        </col>
       </box>
-      <box class="kpi">
-        <p class="note">Active Accounts</p>
-        <p class="kpi-num">2,450</p>
-      </box>
-      <box class="kpi">
-        <p class="note">Retention Rate</p>
-        <p class="kpi-num">98.4%</p>
-      </box>
-      <box class="kpi" span="4">
-        <p class="note">span="4" spans the entire four-column width across the second row.</p>
-      </box>
-    </grid>
 
-    <box class="grid-advanced" height="85pt">
-      <box class="card" justify="center"><h3>Track 1 (1fr)</h3></box>
-      <box class="card" justify="center"><h3>Track 2 (1fr)</h3></box>
-      <box class="card" justify="center"><h3>minmax(120pt, 200pt)</h3></box>
+      <box class="panel electricity">
+        <h3>Access to electricity, % of people, {{ E }}</h3>
+        <col class="bars">
+          <row class="bar-row" p-for="r in electricityBars">
+            <p class="bar-name">{{ r.name }}</p>
+            <box class="track"><box class="fill {{ r.fill }}" width="{{ r.width }}"></box></box>
+            <p class="bar-value">{{ r.value }}</p>
+          </row>
+        </col>
+      </box>
+
+      <box class="panel rural">
+        <h3>Rural access, % of rural people, {{ E }}</h3>
+        <col class="bars">
+          <row class="bar-row" p-for="r in ruralBars">
+            <p class="bar-name">{{ r.name }}</p>
+            <box class="track"><box class="fill {{ r.fill }}" width="{{ r.width }}"></box></box>
+            <p class="bar-value">{{ r.value }}</p>
+          </row>
+        </col>
+      </box>
+
+      <box class="panel internet">
+        <h3>Internet users, % of people, {{ I }}</h3>
+        <col class="bars">
+          <row class="bar-row" p-for="r in internetBars">
+            <p class="bar-name">{{ r.name }}</p>
+            <box class="track"><box class="fill {{ r.fill }}" width="{{ r.width }}"></box></box>
+            <p class="bar-value">{{ r.value }}</p>
+          </row>
+        </col>
+      </box>
+
+      <box class="panel without">
+        <h3>People without electricity, millions, {{ E }}</h3>
+        <col class="bars">
+          <row class="bar-row" p-for="r in withoutBars">
+            <p class="bar-name">{{ r.name }}</p>
+            <box class="track"><box class="fill {{ r.fill }}" width="{{ r.width }}"></box></box>
+            <p class="bar-value">{{ r.value }}</p>
+          </row>
+        </col>
+      </box>
     </box>
+
+    <p class="source">{{ SOURCE }}</p>
   </slide>
 
-  <!-- Slide 4: Stack Layering, Absolute Positioning, and Z-Index -->
-  <slide name="Layering and Absolute">
-    <p class="kicker">Stack & Absolute</p>
-    <h1>Overlays, Coordinates, and Z-Index</h1>
-    <p class="note"><code>&lt;stack&gt;</code> paints children in document order. Absolute positioning gives precision overlays.</p>
+  <!-- 4. Stack, absolute positioning and z-index -->
+  <slide name="Layering">
+    <h1>Pins sit at percentage offsets; z-index keeps the credit on top</h1>
 
-    <grid columns="2" gap="14pt" flex="1">
-      <stack>
-        <box class="hero-banner" justify="center" gap="8pt">
-          <h2 color="white">Hero Banner Layer</h2>
-          <p color="white">Base container fills stack area.</p>
-        </box>
-        <text class="badge-pill" wrap="false">FEATURED</text>
+    <row gap="var(--gap)" flex="1">
+      <stack class="globe">
+        <box class="credit"><p>Photo: NASA/JSC, AS17-148-22727</p></box>
+        <img src="assets/earth-blue-marble.png" fit="contain" alt="The Blue Marble photograph of Earth from Apollo 17, showing Africa, the Arabian Peninsula and Antarctica" />
+        <row class="pin pin-focus"><box class="pin-dot"></box><box class="pin-label"><p>{{ pinned[0].name }}: {{ pinned[0].electricity }}</p></box></row>
+        <row class="pin pin-mena"><box class="pin-dot"></box><box class="pin-label"><p>{{ pinned[1].name }}: {{ pinned[1].electricity }}</p></box></row>
       </stack>
 
-      <box class="canvas-board">
-        <text class="pin pin-top-left" wrap="false">Pin A (8%, 16%)</text>
-        <text class="pin pin-top-right" wrap="false">Pin B (Right: 12%)</text>
-        <box class="overlay-backdrop"></box>
-        <text class="pin pin-foreground" wrap="false">Pin C (z-index: 2)</text>
-      </box>
-    </grid>
+      <col flex="1" gap="var(--gap)">
+        <box class="panel">
+          <h3>How the slide is built</h3>
+          <p class="note">The &lt;stack&gt; paints its children in source order, so the photo covers whatever comes before it. The credit comes first but has z-index: 2, so it paints on top. Each pin is position: absolute, with left and top as percentages of the stack.</p>
+          <p class="code">.pin-focus { left: 39%; top: 31%; }</p>
+        </box>
+        <grid columns="2" gap="var(--gap)" flex="1">
+          <box class="panel" p-for="p in pinned">
+            <h3>{{ p.name }}</h3>
+            <col class="fact"><p class="fact-value">{{ p.electricity }}</p><p class="fact-label">had electricity in {{ E }}</p></col>
+            <col class="fact"><p class="fact-value">{{ p.rural }}</p><p class="fact-label">of rural residents had electricity</p></col>
+            <col class="fact"><p class="fact-value">{{ p.internet }}</p><p class="fact-label">used the internet in {{ I }}</p></col>
+            <col class="fact"><p class="fact-value">{{ p.without }}</p><p class="fact-label">people had no electricity</p></col>
+          </box>
+        </grid>
+      </col>
+    </row>
+
+    <p class="source">{{ SOURCE }}</p>
   </slide>
 
-  <!-- Slide 5: Visual Styling, Gradients, Shadows, Transforms -->
-  <slide name="Visual Styling">
-    <p class="kicker">Visual Properties</p>
-    <h1>Gradients, Borders, Shadows, and Transforms</h1>
+  <!-- 5. Sizing: aspect-ratio, background-image and @media -->
+  <slide name="Sizing">
+    <h1>aspect-ratio derives heights, and @media follows the slide size</h1>
 
-    <row gap="14pt" flex="1">
+    <row gap="var(--gap)" flex="1">
+      <box class="panel" flex="3">
+        <h3>Each frame is {{ FRAME_W }} pt wide; aspect-ratio sets its height</h3>
+        <row gap="12pt" align="start">
+          <col gap="4pt" p-for="f in frames">
+            <box class="photo {{ f.cls }}" width="{{ FRAME_W }}pt" alt="Sunrise over Earth's limb, photographed from the International Space Station"></box>
+            <p class="code">aspect-ratio: {{ f.ratio }}</p>
+            <p class="note">{{ f.height }} pt tall</p>
+          </col>
+        </row>
+        <h3>background-size: cover crops to fill, contain shows the whole photo, stretch distorts it</h3>
+        <row gap="12pt">
+          <col gap="4pt">
+            <box class="photo ratio-4-3" width="{{ FRAME_W }}pt" alt="Sunrise over Earth's limb, cropped to fill a 4:3 frame"></box>
+            <p class="code">background-size: cover</p>
+          </col>
+          <col gap="4pt">
+            <box class="photo photo-contain ratio-4-3" width="{{ FRAME_W }}pt" alt="The whole sunrise photograph, letterboxed inside a 4:3 frame"></box>
+            <p class="code">background-size: contain</p>
+          </col>
+          <col gap="4pt">
+            <box class="photo photo-stretch ratio-4-3" width="{{ FRAME_W }}pt" alt="The sunrise photograph squeezed to fill a 4:3 frame"></box>
+            <p class="code">background-size: stretch</p>
+          </col>
+        </row>
+        <p class="source">Photo: NASA/JSC, ISS028-E-007274, sunrise over Earth's limb from the International Space Station, 2011.</p>
+      </box>
+
+      <box class="panel" flex="2">
+        <h3>@media (max-width: 800pt) rearranges slide 8</h3>
+        <p class="note">Media queries test the slide's width, height or orientation. This deck is 960 pt wide, so the rule does not match and the photo sits beside the two charts. Build the deck at size="4:3", 720 pt wide, and it matches: the urban and rural chart spans the top, and the photo moves below it.</p>
+        <col gap="4pt">
+          <p class="code">16:9, 960 pt: the rule does not match</p>
+          <row class="mini mini-16-9">
+            <box class="mini-hero" flex="1"></box>
+            <col flex="1.6" gap="3pt"><box class="mini-block" flex="1"></box><box class="mini-block" flex="1"></box></col>
+          </row>
+        </col>
+        <col gap="4pt">
+          <p class="code">4:3, 720 pt: the rule matches</p>
+          <col class="mini mini-4-3">
+            <box class="mini-block" height="45%"></box>
+            <row flex="1" gap="3pt"><box class="mini-hero" flex="1"></box><box class="mini-block" flex="1"></box></row>
+          </col>
+        </col>
+      </box>
+    </row>
+  </slide>
+
+  <!-- 6. Gradients, borders, shadows and rotation -->
+  <slide name="Visual styling">
+    <h1>Gradients, borders, shadows and rotation stay native and editable</h1>
+
+    <row gap="var(--gap)" flex="1">
       <col class="hero-linear" flex="1" justify="space-between">
-        <box gap="4pt">
-          <h3 color="white">Linear Gradient</h3>
-          <p color="white">linear-gradient(135deg, ...)</p>
-        </box>
-        <box class="rotated-tag"><text color="white">ROTATE -6°</text></box>
+        <col gap="4pt">
+          <p class="big">{{ styled.without }}</p>
+          <p>people had no electricity in {{ styled.withoutYear }}, down from {{ styled.withoutBase }} in {{ styled.baseYear }}</p>
+        </col>
+        <col class="pair">
+          <row class="pair-row" p-for="b in styledBars.without">
+            <p class="pair-label">{{ b.label }}</p>
+            <box class="pair-track"><box class="pair-fill" width="{{ b.width }}"></box></box>
+            <p class="pair-value">{{ b.value }}</p>
+          </row>
+        </col>
+        <p class="code" color="white">linear-gradient(135deg,<br>navy 0%, primary 100%)</p>
       </col>
 
-      <col class="hero-radial" flex="1" justify="center" gap="4pt">
-        <h3 color="white">Radial Gradient</h3>
-        <p color="white">radial-gradient(circle at 30% 30%, ...)</p>
-        <p color="white" size="10pt">Maps to PowerPoint circle path.</p>
+      <col class="hero-radial" flex="1" justify="space-between">
+        <col gap="4pt">
+          <p class="big">{{ styled.internet }}</p>
+          <p>of people used the internet in {{ styled.internetYear }}, up from {{ styled.internetBase }} in {{ styled.baseYear }}</p>
+        </col>
+        <col class="pair">
+          <row class="pair-row" p-for="b in styledBars.internet">
+            <p class="pair-label">{{ b.label }}</p>
+            <box class="pair-track"><box class="pair-fill" width="{{ b.width }}"></box></box>
+            <p class="pair-value">{{ b.value }}</p>
+          </row>
+        </col>
+        <p class="code" color="white">radial-gradient(circle at 30% 30%,<br>teal 0%, navy 100%)</p>
       </col>
 
       <col class="card-shadow" flex="1" justify="space-between">
-        <box gap="4pt">
-          <h3>Box Shadow & Border</h3>
-          <p class="note">A soft shadow with box-shadow.</p>
-        </box>
-        <box class="card-accent-border">
-          <p><strong>border-left:</strong> 4pt accent</p>
-        </box>
+        <col gap="6pt">
+          <text class="rotated-tag" align-self="start">Sub-Saharan Africa</text>
+          <p class="big">{{ styled.focusRural }}</p>
+          <p>of rural residents had electricity in {{ styled.withoutYear }}, up from {{ styled.focusRuralBase }} in {{ styled.baseYear }}, against {{ styled.focusUrban }} in towns and cities</p>
+        </col>
+        <col class="pair">
+          <row class="pair-row" p-for="b in styledBars.focus">
+            <p class="pair-label">{{ b.label }}</p>
+            <box class="pair-track"><box class="pair-fill" width="{{ b.width }}"></box></box>
+            <p class="pair-value">{{ b.value }}</p>
+          </row>
+        </col>
+        <p class="code">box-shadow: 2pt 4pt 10pt …<br>transform: rotate(-6deg)</p>
       </col>
     </row>
+
+    <grid columns="4" gap="var(--gap)">
+      <col class="sample card-bordered">
+        <p class="code">border: 1pt solid border</p>
+        <p class="note">One colour on all four sides</p>
+      </col>
+      <col class="sample card-dashed">
+        <p class="code">border: 1pt dashed subtle</p>
+        <p class="note">Dashed and dotted styles</p>
+      </col>
+      <col class="sample card-corners">
+        <p class="code">border-radius: 4pt 16pt 4pt 16pt</p>
+        <p class="note">A radius for each corner</p>
+      </col>
+      <col class="sample card-bordered">
+        <row class="table-row"><p flex="1">Urban access</p><p>{{ styled.focusUrban }}</p></row>
+        <row class="table-row"><p flex="1">Rural access</p><p>{{ styled.focusRural }}</p></row>
+        <p class="code">border-bottom: 1pt solid border</p>
+      </col>
+    </grid>
+    <p class="source">{{ SOURCE }}</p>
   </slide>
 
-  <!-- Slide 6: Before & After Comparison -->
-  <slide name="Before and After">
-    <p class="kicker">Workflow Comparison</p>
-    <h1>Flow Layout vs. Manual Coordinates</h1>
+  <!-- 7. Before and after: flow layout and fixed coordinates -->
+  <slide name="Before and after">
+    <h1>Flow layout makes room for longer text; fixed coordinates do not</h1>
 
-    <row class="compare-container" flex="1">
-      <col class="compare-box" flex="1">
-        <h3>Flow Layout (Recommended)</h3>
-        <col gap="8pt" flex="1">
-          <box class="card"><p>Item 1: Overview and objectives.</p></box>
-          <box class="card"><p>Item 2: Extended detail paragraph that wraps onto multiple lines without requiring manual recalculation of sibling positions.</p></box>
-          <box class="card"><p>Item 3: Next steps and timeline.</p></box>
+    <row gap="var(--gap)" flex="1">
+      <col class="compare" flex="1">
+        <h3>Flow layout</h3>
+        <col gap="8pt">
+          <box class="finding" p-for="f in findings"><p>{{ f }}</p></box>
         </col>
-        <p class="note">Boxes expand naturally. Subsequent items automatically shift down.</p>
+        <p class="note">Each card is as tall as its text, and the cards below it move down.</p>
       </col>
 
-      <col class="compare-box" flex="1">
-        <h3>Fixed Coordinates (Manual Math)</h3>
+      <col class="compare" flex="1">
+        <h3>Fixed coordinates</h3>
         <box class="fixed-wrapper">
-          <box class="card" style="position: absolute; left: 0; top: 0; width: 100%; height: 32pt;">
-            <p>Item 1: Overview and objectives.</p>
+          <box class="finding" style="position: absolute; left: 0; top: 0; width: 100%; height: 50pt;">
+            <p>{{ findings[0] }}</p>
           </box>
-          <box class="card" style="position: absolute; left: 0; top: 40pt; width: 100%; height: 56pt;">
-            <p>Item 2: Extended detail paragraph that wraps onto multiple lines.</p>
+          <box class="finding" style="position: absolute; left: 0; top: 58pt; width: 100%; height: 50pt;">
+            <p>{{ findings[1] }}</p>
           </box>
-          <box class="card" style="position: absolute; left: 0; top: 104pt; width: 100%; height: 32pt;">
-            <p>Item 3: Next steps and timeline.</p>
+          <box class="finding" style="position: absolute; left: 0; top: 116pt; width: 100%; height: 50pt;">
+            <p>{{ findings[2] }}</p>
+          </box>
+          <box class="finding" style="position: absolute; left: 0; top: 174pt; width: 100%; height: 50pt;">
+            <p>{{ findings[3] }}</p>
+          </box>
+          <box class="finding" style="position: absolute; left: 0; top: 232pt; width: 100%; height: 50pt;">
+            <p>{{ findings[4] }}</p>
           </box>
         </box>
-        <p class="note">Editing item 2 requires recalculating its height and the top offset of item 3.</p>
+        <p class="note">A longer second finding needs a new height for its card and a new top for every card below it.</p>
       </col>
     </row>
+    <p class="source">{{ SOURCE }}</p>
+  </slide>
+
+  <!-- 8. Putting it together -->
+  <slide name="Putting it together">
+    <h1>{{ togetherTitle }}</h1>
+
+    <box class="together">
+      <stack class="hero">
+        <box class="hero-photo" alt="Sunrise over Earth's limb, photographed from the International Space Station"></box>
+        <box class="hero-scrim"></box>
+        <col class="hero-text">
+          <p class="big">{{ heroFigure }}</p>
+          <p>{{ heroText }}</p>
+          <p class="source" color="white">Photo: NASA/JSC, ISS028-E-007274</p>
+        </col>
+      </stack>
+
+      <box class="panel gap">
+        <h3>Rural and urban access to electricity, % of people, {{ E }}</h3>
+        <col class="bars">
+          <row class="bar-row">
+            <p class="bar-name"></p>
+            <row class="key-row" flex="1"><box class="key" bg="teal"></box><p>Rural</p><box class="key" bg="navy"></box><p>Urban</p></row>
+            <p class="bar-value">Rural</p>
+            <p class="bar-value">Urban</p>
+          </row>
+          <row class="bar-row" p-for="r in gaps">
+            <p class="bar-name">{{ r.name }}</p>
+            <box class="dumbbell">
+              <box class="dumbbell-line" style="left: {{ r.rural }}; width: {{ r.span }};"></box>
+              <box class="dumbbell-dot rural-dot" style="left: {{ r.rural }};"></box>
+              <box class="dumbbell-dot urban-dot" style="left: {{ r.urban }};"></box>
+            </box>
+            <p class="bar-value">{{ r.ruralText }}</p>
+            <p class="bar-value">{{ r.urbanText }}</p>
+          </row>
+        </col>
+      </box>
+
+      <box class="panel trend">
+        <h3>{{ ruralGain }}</h3>
+        <row class="plot" flex="1">
+          <box class="grid-line" style="top: 0;"></box>
+          <box class="grid-line" style="top: 50%;"></box>
+          <p class="grid-label" style="top: -6pt;">100</p>
+          <p class="grid-label" style="top: 50%; margin-top: -6pt;">50</p>
+          <p class="y-title">% of rural people</p>
+          <col class="year-col" p-for="c in ruralSeries">
+            <box class="year-bar" height="{{ c.height }}" p-if="c.value !== null"></box>
+          </col>
+        </row>
+        <box class="ticks"><p class="tick" p-for="t in ruralTicks" style="left: {{ t.left }};">{{ t.label }}</p></box>
+        <p class="note" p-if="ruralMissing">No rural estimate for {{ ruralMissing }}.</p>
+      </box>
+    </box>
+
+    <p class="source">{{ SOURCE }}</p>
   </slide>
 </deck>

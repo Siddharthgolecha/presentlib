@@ -12,7 +12,7 @@
   <a href="https://siddharthgolecha.github.io/presentlib/playground/">Try it online</a> (experimental) ·
   <a href="https://siddharthgolecha.github.io/presentlib/dev/">Documentation</a> ·
   <a href="#quickstart">Quickstart</a> ·
-  <a href="examples/showcase/README.md">Showcase</a> ·
+  <a href="docs/guide/10-cookbook.md">Cookbook</a> ·
   <a href="docs/rust-architecture.md">Architecture</a> ·
   <a href="VISION.md">Vision</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
@@ -22,14 +22,14 @@ presentlib is an open-source presentation compiler and toolkit for building pres
 
 ## See what you can build
 
-These fictional case studies are actual generated decks, not promotional mockups. Preview images were rendered from PowerPoint files using LibreOffice; appearance can vary with fonts and PowerPoint.
+Both decks are in the cookbook and build from their source with one command. Their figures come from public sources, the quantum one's computed as the deck builds, and the previews are presentlib's own renderings of the generated slides.
 
-| Harbor Market — operating review | Clinic Access — service design |
+| Escape Velocity: a 20-minute film of spaceflight | Grover search, simulated as the deck builds |
 | --- | --- |
-| [![Harbor trend](examples/showcase/harbor/images/slide-03.png)](examples/showcase/harbor/deck.pptx) | [![Clinic journey](examples/showcase/clinic/images/slide-03.png)](examples/showcase/clinic/deck.pptx) |
-| [Source](examples/showcase/harbor/deck.html) · [PPTX](examples/showcase/harbor/deck.pptx) · [CSV](examples/showcase/harbor/metrics.csv) | [Source](examples/showcase/clinic/deck.html) · [PPTX](examples/showcase/clinic/deck.pptx) |
+| [![The Saturn V scene of Escape Velocity: the rocket beside the Statue of Liberty with seven numbered parts, an F-1 engine photograph and four stats](docs/images/guide/10-cookbook/escape-velocity.png)](docs/guide/10-cookbook.md#scenario-2-self-running-cinematic-film) | [![Thirteen lines of deck markup that build, simulate and chart a two-iteration Grover circuit, beside the circuit and a native column chart with 94.5% on 110](docs/images/guide/10-cookbook/quantum-tutorial-showpiece.png)](docs/guide/10-cookbook.md#scenario-3-quantum-algorithm-walkthrough-simulated-as-the-deck-builds) |
+| 33 narrated scenes that advance on their own, timed by their narration. [Source](examples/guide/10-cookbook/escape-velocity/deck.html) · [PPTX](examples/guide/10-cookbook/escape-velocity/deck.pptx) | The deck script simulates the circuit and binds the probabilities to a native chart. [Source](examples/guide/10-cookbook/quantum-tutorial/deck.html) |
 
-[Explore the complete showcase](examples/showcase/README.md).
+[See all ten decks in the cookbook](docs/guide/10-cookbook.md).
 
 > **Experimental (pre-1.0, started December 2026):** presentlib is in active development and not yet stable. APIs, supported syntax, behavior and generated output may change or break between releases. Pin a tested revision, review generated slides and report issues.
 

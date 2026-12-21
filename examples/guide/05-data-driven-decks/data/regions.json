@@ -1,0 +1,134 @@
+{
+  "retrieved": "2026-12-19",
+  "years": [
+    2005,
+    2024
+  ],
+  "sources": [
+    {
+      "indicator": "internet",
+      "code": "IT.NET.USER.ZS",
+      "title": "Share of the population using the Internet",
+      "unit": "% of population",
+      "citation": "World Telecommunication/ICT Indicators Database - International Telecommunication Union (ITU), via World Bank (2026) – with major processing by Our World in Data",
+      "url": "https://ourworldindata.org/grapher/share-of-individuals-using-the-internet",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "indicator": "electricity",
+      "code": "EG.ELC.ACCS.ZS",
+      "title": "Share of the population with access to electricity",
+      "unit": "% of population",
+      "citation": "Data compiled from multiple sources by the World Bank – with minor processing by Our World in Data",
+      "url": "https://ourworldindata.org/grapher/share-of-the-population-with-access-to-electricity",
+      "licence": "CC BY 4.0"
+    },
+    {
+      "indicator": "gdpPerCapita",
+      "code": "NY.GDP.PCAP.PP.KD",
+      "title": "GDP per capita",
+      "unit": "international-$ in 2021 prices",
+      "citation": "Eurostat, OECD, IMF, and World Bank (2026) – with minor processing by Our World in Data",
+      "url": "https://ourworldindata.org/grapher/gdp-per-capita-worldbank",
+      "licence": "CC BY 4.0"
+    }
+  ],
+  "regions": [
+    {
+      "name": "East Asia and Pacific",
+      "short": "East Asia & Pacific",
+      "electricity": [
+        93.6,
+        98.6
+      ],
+      "gdpPerCapita": [
+        10431,
+        24094
+      ]
+    },
+    {
+      "name": "Europe and Central Asia",
+      "short": "Europe & Central Asia",
+      "electricity": [
+        99.3,
+        100.0
+      ],
+      "gdpPerCapita": [
+        34097,
+        44981
+      ]
+    },
+    {
+      "name": "Latin America and Caribbean",
+      "short": "Latin America & Caribbean",
+      "electricity": [
+        93.5,
+        98.0
+      ],
+      "gdpPerCapita": [
+        15565,
+        19954
+      ]
+    },
+    {
+      "name": "Middle East, North Africa, Afghanistan and Pakistan",
+      "short": "MENAAP",
+      "electricity": [
+        86.0,
+        96.8
+      ],
+      "gdpPerCapita": [
+        11466,
+        14391
+      ]
+    },
+    {
+      "name": "North America",
+      "short": "North America",
+      "electricity": [
+        100.0,
+        100.0
+      ],
+      "gdpPerCapita": [
+        58908,
+        73738
+      ]
+    },
+    {
+      "name": "South Asia",
+      "short": "South Asia",
+      "electricity": [
+        65.9,
+        99.8
+      ],
+      "gdpPerCapita": [
+        3748,
+        9307
+      ]
+    },
+    {
+      "name": "Sub-Saharan Africa",
+      "short": "Sub-Saharan Africa",
+      "electricity": [
+        29.4,
+        55.1
+      ],
+      "gdpPerCapita": [
+        4068,
+        4873
+      ]
+    }
+  ],
+  "world": {
+    "name": "World",
+    "short": "World",
+    "electricity": [
+      80.7,
+      91.9
+    ],
+    "gdpPerCapita": [
+      14377,
+      21393
+    ]
+  }
+}

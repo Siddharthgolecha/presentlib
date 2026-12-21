@@ -1,0 +1,313 @@
+<!doctype html>
+<!--
+  London ridership report: one TfL reporting period, against the same period of 2019/20.
+  An independent presentlib example built from TfL open data. It is not official TfL material.
+
+  data/journeys.csv    journeys by mode for every four-week period since April 2018 (from data/fetch_data.py)
+  ridership.js         reconciliation checks, every figure, series, table row and exception (build time only)
+  styles.css           type scale and colour tokens
+  ci.sh                lint, build and native verification on the committed data
+
+  Refresh: python3 -I data/fetch_data.py, then ./ci.sh. Every number on the slides is computed in
+  ridership.js. The headlines are editorial: read them again when the data changes.
+-->
+<deck title="London ridership report: {{ PERIOD.name }}" author="presentlib example" size="16:9" transition="fade">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="ridership.js"></script>
+
+  <footer>
+    <row align="center" gap="12pt">
+      <p class="foot">{{ DISCLAIMER }}</p>
+      <spacer />
+      <p class="foot"><slide-number /> / <slide-count /></p>
+    </row>
+  </footer>
+
+  <!-- 1 · The period on one page -->
+  <slide name="Summary" notes="{{ NOTES.summary }}">
+    <h1>London's public transport carried {{ m1(total) }} million journeys in {{ PERIOD.name }}, {{ R.all.index }}% of the same period in {{ PERIOD.baseYear }}</h1>
+    <p class="lead">{{ PERIOD.dates }}, {{ PERIOD.days }} days. Journeys a day were {{ R.all.change }} on a year earlier. Without the Elizabeth line, which has no like-for-like 2019 level, the network ran at {{ R.like.index }}%.</p>
+
+    <row class="panels">
+      <grid class="kpi-grid" flex="1">
+        <column class="kpi">
+          <p class="kpi-label">Journeys</p>
+          <p class="kpi-value">{{ m1(total) }}m</p>
+          <p class="kpi-note">{{ PERIOD.tag }}, all seven modes</p>
+        </column>
+        <column class="kpi">
+          <p class="kpi-label">A day</p>
+          <p class="kpi-value">{{ R.all.day }}</p>
+          <p class="kpi-note">{{ R.all.change }} on {{ R.all.dayPrior }} a year earlier</p>
+        </column>
+        <column class="kpi">
+          <p class="kpi-label">Of the {{ PERIOD.baseYear }} level</p>
+          <p class="kpi-value">{{ R.all.index }}%</p>
+          <p class="kpi-note">{{ R.like.index }}% without the Elizabeth line</p>
+        </column>
+        <column class="kpi">
+          <p class="kpi-label">Year to date, periods 1 to {{ PERIOD.number }}</p>
+          <p class="kpi-value">{{ YTD.journeys }}m</p>
+          <p class="kpi-note">{{ YTD.index }}% of {{ PERIOD.baseYear }}; {{ YTD.change }} a day on a year</p>
+        </column>
+      </grid>
+      <column class="panel" flex="1">
+        <p class="panel-title">All modes, % of the same period in {{ PERIOD.baseYear }}, last 13 periods</p>
+        <chart kind="line" flex="1" categories="{{ PERIODS13 }}"
+               alt="Journeys a day on all modes as a share of the same period in {{ PERIOD.baseYear }}, over the last 13 periods, ending at {{ R.all.index }}% in {{ PERIOD.tag }}.">
+          <series name="All modes" color="network" values="{{ TREND.idx13 }}" label-points="12" format="0" />
+          <ref-line axis="left" value="100" label="{{ PERIOD.baseYear }} level" color="baseline" />
+          <axis pos="left" min="60" max="110" major-interval="10" />
+          <legend visible="false" />
+        </chart>
+      </column>
+    </row>
+
+    <p class="panel-title">Journeys by mode, {{ PERIOD.tag }}, to scale</p>
+    <row class="bar">
+      <box p-for="s in SHARE_BAR.segs" class="seg" style="flex: {{ s.r.shareValue }} 1 0pt" bg="{{ s.r.color }}">
+        <p p-if="s.inside" class="seg-label">{{ s.r.name }} {{ s.r.share }}</p>
+      </box>
+    </row>
+    <row class="key">
+      <legend-item p-for="s in SHARE_BAR.outside" color="{{ s.r.color }}" marker="square" size="9.5">{{ s.r.name }} {{ s.r.share }}</legend-item>
+    </row>
+
+    <row class="panels">
+      <column class="finding" flex="1">
+        <p class="finding-value">{{ BRIDGE.busFinding }}</p>
+        <p class="finding-text">Buses carry {{ BRIDGE.busLoss }} fewer journeys a day than in {{ PERIOD.base }}, of {{ BRIDGE.net }} fewer on all modes.</p>
+      </column>
+      <column class="finding" flex="1">
+        <p class="finding-value">Elizabeth line: {{ R.elizabeth.times }}× TfL Rail</p>
+        <p class="finding-text">It carries {{ BRIDGE.elizabethGain }} more journeys a day than TfL Rail did in {{ PERIOD.baseYear }}; the Underground carries {{ BRIDGE.undergroundLoss }} fewer.</p>
+      </column>
+      <column class="finding" flex="1">
+        <p class="finding-value" p-if="EXCEPTIONS.length > 0">{{ cap(WORDS[EXCEPTIONS.length]) }} exception{{ EXCEPTIONS.length > 1 ? "s" : "" }}</p>
+        <p class="finding-text" p-if="EXCEPTIONS.length > 0">{{ exceptionList }} on a year earlier, past the ±{{ LIMIT }}% limit. See slide 6.</p>
+        <p class="finding-value" p-if="EXCEPTIONS.length == 0">No exceptions</p>
+        <p class="finding-text" p-if="EXCEPTIONS.length == 0">No mode moved by more than {{ LIMIT }}% on a year earlier.</p>
+      </column>
+    </row>
+    <spacer />
+    <p class="source">{{ SOURCE }} A trip that uses two modes counts once on each.</p>
+  </slide>
+
+  <!-- 2 · All modes against the 2019/20 baseline -->
+  <slide name="Against 2019/20" notes="Every point is journeys a day as a share of the same period in {{ PERIOD.baseYear }}. Period 13 is compared with 2018/19, because March 2020 ran into the first lockdown.">
+    <h1>Journeys have held at {{ TREND.lo }} to {{ TREND.hi }}% of the {{ PERIOD.baseYear }} level for three years; the last 13 periods averaged {{ TREND.recent }}%, against {{ TREND.before }}% a year before</h1>
+    <p class="lead">Each period against the same period of {{ PERIOD.baseYear }}, in journeys a day. Without the Elizabeth line the range is {{ TREND.likeLo }} to {{ TREND.likeHi }}%.</p>
+    <row class="panels" flex="1">
+      <column class="panel" flex="3">
+        <p class="panel-title">Journeys a day, % of the same period in {{ PERIOD.baseYear }}, {{ TREND.from }} to {{ PERIOD.name }}</p>
+        <chart kind="line" flex="1" categories="{{ TREND.tags }}"
+               alt="Journeys a day on all modes as a share of the same period in {{ PERIOD.baseYear }}, from {{ TREND.from }} to {{ PERIOD.name }}: between {{ TREND.lo }} and {{ TREND.hi }}%, and {{ TREND.likeLo }} to {{ TREND.likeHi }}% without the Elizabeth line.">
+          <series name="All modes" color="network" values="{{ TREND.all }}" marker="none" label-points="{{ TREND.last }}" format="0" />
+          <series name="Without the Elizabeth line" color="like" values="{{ TREND.like }}" marker="none" label-points="{{ TREND.last }}" format="0" />
+          <ref-line axis="left" value="100" label="{{ PERIOD.baseYear }} level" color="baseline" />
+          <axis pos="left" min="60" max="110" major-interval="10" />
+          <!-- 39 periods: label every fourth one. Without an interval, PowerPoint rotates all 39 labels -->
+          <axis pos="bottom" label-interval="4" />
+          <legend pos="top" />
+        </chart>
+      </column>
+      <column class="panel" flex="2">
+        <p class="panel-title">Thousand journeys a day, last 13 periods</p>
+        <chart kind="line" flex="1" categories="{{ PERIODS13 }}"
+               alt="Journeys a day on all modes over the last 13 periods, against the same periods of {{ PERIOD.baseYear }}. {{ PERIOD.tag }}: {{ R.all.daily }} thousand, against {{ R.all.base }} thousand.">
+          <series name="Last 13 periods" color="network" values="{{ TREND.daily13 }}" />
+          <series name="Same periods, {{ PERIOD.baseYear }}" color="baseline" values="{{ TREND.base13 }}" marker="none" />
+          <axis pos="left" min="0" max="{{ TREND.max13 }}" major-interval="2000" />
+          <legend pos="top" />
+        </chart>
+        <p class="panel-note">{{ cap(SPAN13) }}. {{ TREND.above90 }} of the last 39 periods reached 90% of {{ PERIOD.baseYear }}; the best was {{ TREND.best }}, at {{ TREND.bestPct }}%.</p>
+      </column>
+    </row>
+    <p class="source">{{ SOURCE }} Journeys a day, because periods 1 and 13 vary in length. Period 13 is compared with 2018/19.</p>
+  </slide>
+
+  <!-- 3 · Small multiples, one per mode -->
+  <slide name="By mode" notes="Each panel has its own scale, starting at zero. The grey line is the same period of {{ PERIOD.baseYear }}.">
+    <h1>Buses run {{ 100 - R.bus.index }}% below their {{ PERIOD.baseYear }} level and the Underground {{ 100 - R.underground.index }}%, while the Elizabeth line carries {{ R.elizabeth.times }} times TfL Rail's load</h1>
+    <grid class="grid" flex="1">
+      <column p-for="c in PANELS" class="cell">
+        <row class="cell-head">
+          <p class="cell-name">{{ c.name }}</p>
+          <p class="cell-figures">{{ c.daily }}k a day · {{ c.vsBase }} · {{ c.change }} on a year</p>
+        </row>
+        <chart kind="line" flex="1" categories="{{ PERIODS13 }}"
+               alt="{{ c.name }}: thousand journeys a day over the last 13 periods, {{ c.daily }} thousand in {{ PERIOD.tag }}, {{ c.vsBase }}, {{ c.change }} on a year earlier.">
+          <series name="{{ c.name }}" color="{{ c.color }}" values="{{ c.now13 }}" />
+          <series name="{{ PERIOD.baseYear }}" color="baseline" values="{{ c.base13 }}" marker="none" />
+          <callout p-if="c.flagged" series="0" point="12" dx="-64pt" dy="18pt">{{ c.chip }}</callout>
+          <axis pos="left" min="0" />
+          <legend visible="false" />
+        </chart>
+      </column>
+    </grid>
+    <p class="source">Thousand journeys a day, {{ SPAN13 }} (colour), against the same periods of {{ PERIOD.baseYear }} (grey); period 13 against 2018/19. Each panel has its own scale. The Elizabeth line's grey line is TfL Rail. The cable car is in every total but has no panel. {{ SOURCE }}</p>
+  </slide>
+
+  <!-- 4 · Where the journeys went: a bridge from the baseline period, and shares then and now -->
+  <slide name="Bridge" notes="The bridge runs from {{ PERIOD.base }} to {{ PERIOD.name }} in thousand journeys a day. Its steps add up to the change; the build stops if they do not.">
+    <h1>{{ BRIDGE.busHeadline }}</h1>
+    <p class="lead">{{ BRIDGE.rail }} The other steps: {{ BRIDGE.rest }}.</p>
+    <row class="panels" flex="1">
+      <column class="panel" flex="3">
+        <p class="panel-title">Thousand journeys a day, {{ PERIOD.base }} to {{ PERIOD.name }}</p>
+        <chart kind="waterfall" flex="1" format="#,##0"
+               alt="A bridge of journeys a day from {{ BRIDGE.start }} thousand in {{ PERIOD.base }} to {{ BRIDGE.end }} thousand in {{ PERIOD.name }}. Buses lose {{ BRIDGE.busLoss }}, the Underground {{ BRIDGE.undergroundLoss }}, and the Elizabeth line adds {{ BRIDGE.elizabethGain }}.">
+          <item label="{{ PERIOD.baseUsed }}" value="{{ BRIDGE.start }}" total />
+          <item p-for="i in BRIDGE.items" label="{{ i.label }}" value="{{ i.value }}" />
+          <item label="{{ PERIOD.year }}" value="{{ BRIDGE.end }}" total />
+        </chart>
+      </column>
+      <column class="panel" flex="2">
+        <p class="panel-title">Share of journeys in period {{ PERIOD.number }}, %</p>
+        <chart kind="stacked_column_100" flex="1" categories="{{ PERIOD.baseUsed }}, {{ PERIOD.year }}" gap-width="60"
+               alt="Share of journeys by mode in {{ PERIOD.base }} and {{ PERIOD.name }}. Bus {{ SHARES[0].values }}%, Underground {{ SHARES[1].values }}%, Elizabeth line (TfL Rail in {{ PERIOD.baseYear }}) {{ SHARES[2].values }}%.">
+          <series p-for="s in SHARES" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}"
+                  label-points="{{ s.points }}" show-values="{{ s.points !== '' }}" format="0.0" label-color="white" />
+          <legend pos="right" />
+        </chart>
+      </column>
+    </row>
+    <p class="source">{{ SOURCE }} Increases in blue, falls in grey. Tram and cable car share one step. The Elizabeth line's {{ PERIOD.baseYear }} figures are TfL Rail.</p>
+  </slide>
+
+  <!-- 5 · Sparkline table: every mode on one page -->
+  <slide name="Modes table" notes="Sparklines show journeys a day over the last 13 periods, each on its own scale. The bars show each mode's share of all journeys.">
+    <h1>{{ TABLE.below }} of the {{ TABLE.main }} main modes carry fewer journeys a day than in {{ PERIOD.baseYear }}; the {{ TABLE.fallen.toLowerCase() }} fell furthest on a year earlier, by {{ TABLE.fall }}%</h1>
+    <table borders="horizontal" header-fill="surface" flex="1" col-widths="2.3, 1.3, 1.3, 1.2, 1.9, 1.4, 1.4, 2.2, 1.6">
+      <thead>
+        <tr>
+          <th scope="col">Mode</th><th scope="col" align="right">Journeys, m</th><th scope="col" align="right">A day, k</th>
+          <th scope="col" align="right">Share</th><th scope="col">Share, 0 to 50%</th>
+          <th scope="col" align="right">On a year</th><th scope="col" align="right">Of {{ PERIOD.baseYear }}</th>
+          <th scope="col">A day, last 13 periods</th><th scope="col" align="center">Exception</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr p-for="r in MODE_ROWS">
+          <th scope="row">{{ r.name }}</th>
+          <td align="right">{{ r.journeys }}</td>
+          <td align="right">{{ r.daily }}</td>
+          <td align="right">{{ r.share }}</td>
+          <td><data-bar value="{{ r.shareValue }}" max="50" color="{{ r.color }}" track="border" /></td>
+          <td align="right">{{ r.change }}</td>
+          <td align="right">{{ r.key === "elizabeth" ? r.times + "×" : r.index + "%" }}</td>
+          <td><sparkline values="{{ r.spark }}" color="{{ r.color }}" /></td>
+          <td align="center" bg="{{ r.status.fill }}" color="{{ r.status.ink }}"><b p-if="r.flagged">{{ r.chip }}</b><span p-if="!r.flagged">{{ r.status.label }}</span></td>
+        </tr>
+      </tbody>
+      <tfoot>
+        <tr p-for="r in [R.all, R.like]">
+          <th scope="row">{{ r.name }}</th>
+          <td align="right">{{ r.journeys }}</td>
+          <td align="right">{{ r.daily }}</td>
+          <td align="right">{{ r.share }}</td>
+          <td><data-bar value="{{ r.shareValue }}" max="100" color="{{ r.color }}" track="border" /></td>
+          <td align="right">{{ r.change }}</td>
+          <td align="right">{{ r.index }}%</td>
+          <td><sparkline values="{{ r.spark }}" color="{{ r.color }}" /></td>
+          <td align="center" color="muted">Not flagged</td>
+        </tr>
+      </tfoot>
+    </table>
+    <p class="source">{{ PERIOD.tag }}. On a year: journeys a day against {{ PERIOD.prior }}. Of {{ PERIOD.baseYear }}: against {{ PERIOD.base }}; the Elizabeth line as a multiple of TfL Rail. The six main modes carry at least {{ MIN_JOURNEYS }}m journeys a period. Sparklines share no scale; total-row bars run from 0 to 100%. {{ SOURCE }}</p>
+  </slide>
+
+  <!-- 6 · Exceptions: a callout appears only for a mode past the limit -->
+  <slide name="Exceptions" notes="{{ NOTES.exceptions }}">
+    <h1 p-if="EXCEPTIONS.length > 0">{{ EXCEPTION_TITLE }}</h1>
+    <h1 p-if="EXCEPTIONS.length == 0">No mode moved by more than {{ LIMIT }}% on a year earlier in {{ PERIOD.name }}</h1>
+    <row class="panels" flex="1">
+      <column class="panel" flex="3">
+        <p class="panel-title">Journeys a day, % change on {{ PERIOD.prior }}; dashed lines at ±{{ LIMIT }}%</p>
+        <chart kind="stacked_column" flex="1" categories="{{ CHANGE.names }}" gap-width="50"
+               alt="Change in journeys a day on a year earlier by mode, with limits at plus and minus {{ LIMIT }}%: {{ MAIN.map(r => r.name + ' ' + r.change).join(', ') }}.">
+          <series name="Within the limit" color="baseline" values="{{ CHANGE.within }}" show-values="false" />
+          <series name="Past the limit" color="red" values="{{ CHANGE.past }}" label-points="{{ CHANGE.pastPoints }}" format="0.0" label-color="white" />
+          <ref-line axis="left" value="{{ LIMIT }}" color="red" />
+          <ref-line axis="left" value="{{ -LIMIT }}" color="red" />
+          <axis pos="left" min="{{ CHANGE.min }}" max="{{ CHANGE.max }}" major-interval="10" />
+          <legend pos="top" />
+        </chart>
+        <table class="small" borders="horizontal" header-fill="surface" col-widths="1.9, 0.8, 1.25, 1.25, 1.15, 0.7, 0.7">
+          <thead>
+            <tr><th scope="col"></th><th p-for="h in HISTORY" scope="col" align="right">{{ h.name }}</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">On a year, %</th><td p-for="r in MAIN" align="right">{{ r.change }}</td></tr>
+            <tr><th scope="row">Past ±{{ LIMIT }}%, last 13</th><td p-for="h in HISTORY" align="right">{{ h.count }}</td></tr>
+          </tbody>
+        </table>
+      </column>
+      <column class="panel" flex="2" gap="10pt">
+        <column p-for="e in EXCEPTIONS.slice(0, 3)" class="card">
+          <row gap="8pt" align="center">
+            <p class="panel-title">{{ e.name }}</p>
+            <p class="chip" style="background: {{ e.status.fill }}; color: {{ e.status.ink }}">{{ e.chip }}</p>
+          </row>
+          <p class="rule-text">{{ e.journeys }}m journeys, {{ e.day }} a day, against {{ e.dayPrior }} in {{ PERIOD.prior }}{{ e.since ? ": " + e.since : "" }}.</p>
+          <p class="rule-text" p-if="e.rebound">{{ e.rebound }}</p>
+          <p class="panel-note" p-if="EXCEPTIONS.length == 1">Thousand journeys a day, last 26 periods</p>
+          <chart p-if="EXCEPTIONS.length == 1" kind="line" height="128pt" categories="{{ e.recentTags }}"
+                 alt="{{ e.name }}: thousand journeys a day over the last 26 periods, ending at {{ e.daily }} thousand in {{ PERIOD.tag }}.">
+            <series name="{{ e.name }}" color="{{ e.color }}" values="{{ e.recent }}" marker="none" label-points="25" format="0" />
+            <axis pos="left" min="0" />
+            <axis pos="bottom" label-interval="5" />
+            <legend visible="false" />
+          </chart>
+        </column>
+        <p class="rule-text" p-if="EXCEPTIONS.length > 3">Also past the limit: {{ EXCEPTIONS.slice(3).map(e => e.name + " " + e.change).join(", ") }}.</p>
+        <p class="panel-note" p-if="EXCEPTIONS.length > 0">The data gives no cause. Ask TfL about closures or counting changes before the report goes out.</p>
+        <column p-if="EXCEPTIONS.length == 0" class="card">
+          <p class="panel-title">No exceptions</p>
+          <p class="rule-text">Every mode with at least {{ MIN_JOURNEYS }}m journeys stayed within ±{{ LIMIT }}% of {{ PERIOD.prior }}.</p>
+        </column>
+        <column class="rule">
+          <p class="panel-title">Why ±{{ LIMIT }}%</p>
+          <p class="rule-text">Over the previous {{ BAND.count }} periods, all modes together moved by at most {{ BAND.pct }}% on a year earlier, in {{ BAND.at }}. {{ BAND.reason }} Modes under {{ MIN_JOURNEYS }}m journeys are not flagged: published to 0.1m, rounding alone can move them by {{ LIMIT }}%.</p>
+          <p class="rule-text" p-if="mostFlagged.count > 0">{{ mostFlagged.name }} passed the limit in {{ mostFlagged.count }} of the last 13 periods, the most of any mode.</p>
+          <p class="rule-text" p-if="WATCH.length > 0">Within the limit but past {{ WATCH_FROM }}%: {{ WATCH.map(r => r.name + " " + r.change).join(", ") }}.</p>
+        </column>
+      </column>
+    </row>
+    <p class="source">{{ SOURCE }}</p>
+  </slide>
+
+  <!-- 7 · Sources, definitions and method -->
+  <slide name="Sources and method">
+    <h1>Sources, definitions and method</h1>
+    <row class="cols" flex="1">
+      <column class="col" flex="1">
+        <p class="h">Source</p>
+        <p class="t">Transport for London, Public Transport Journeys by Type of Transport, published on the London Datastore by the Greater London Authority. Data to {{ longDate(NOW.end) }}. Contains public sector information licensed under the Open Government Licence v2.0. Powered by TfL Open Data.</p>
+        <p class="h">Periods</p>
+        <p class="t">TfL reports by financial year, 1 April to 31 March, in 13 reporting periods of about four weeks. Periods 1 and 13 vary in length, so every comparison uses journeys a day. {{ PERIOD.Name }} ran from {{ PERIOD.dates }}.</p>
+        <p class="h">Journeys</p>
+        <p class="t">Each mode counts its own journeys, so a trip by bus and Underground counts once on each, and all modes together is a count of journey stages. DLR journeys come from automatic counts at stations, and Overground and tram journeys from counts on board. Since April 2025, TfL has published every figure to the nearest 0.1&nbsp;million.</p>
+      </column>
+      <column class="col" flex="1">
+        <p class="h">Baseline</p>
+        <p class="t">The same period of {{ PERIOD.baseYear }}, the last full year before the pandemic. Period 13 is compared with 2018/19, because period 13 of {{ PERIOD.baseYear }} (March 2020) ran into the first lockdown.</p>
+        <p class="h">Elizabeth line</p>
+        <p class="t">TfL's file reports the Elizabeth line in the column that held TfL Rail, which became the Elizabeth line in May 2022, when its central section opened. Its {{ PERIOD.baseYear }} figures are TfL Rail's, so it has no like-for-like 2019 level, and the report also shows all modes without it.</p>
+        <p class="h">Data file</p>
+        <p class="t">data/journeys.csv has one row per period: the financial year by its first year, the period number, its start and end dates, its days, and journeys in millions for each of the seven modes, as TfL published them.</p>
+        <p class="h">Exceptions</p>
+        <p class="t">A mode is flagged when its journeys a day move by more than {{ LIMIT }}% from the same period a year earlier and it carried at least {{ MIN_JOURNEYS }}m journeys. All modes together moved by at most {{ BAND.pct }}% over the previous {{ BAND.count }} periods.</p>
+      </column>
+      <column class="col" flex="1">
+        <p class="h">How the figures are made</p>
+        <p class="t">data/fetch_data.py downloads TfL's file and keeps every period from April {{ ROWS[0].year }}. It takes each period's financial year and day count from its dates: the download of 19 December 2026 labels the 13 periods of 2020/21 as 2019/20, and six of its day counts disagree with their dates.</p>
+        <p class="t">ridership.js checks that the periods run without gaps, that each complete year covers every day from 1 April to 31 March, and that the bridge steps add up to the change. It computes every figure on these slides from data/journeys.csv.</p>
+        <p class="h">Refresh</p>
+        <p class="t">Run python3 -I data/fetch_data.py, then ci.sh, which lints, builds and verifies the deck. Read every headline again: the numbers update, the words do not.</p>
+        <p class="h">Not official</p>
+        <p class="t">{{ DISCLAIMER }}</p>
+      </column>
+    </row>
+  </slide>
+</deck>

@@ -1,79 +1,349 @@
 <!doctype html>
-<deck title="presentlib-charts Gallery" theme="default" size="16:9">
+<!-- Chart gallery: every chart kind presentlib compiles, each drawn from public data committed
+     in this repository. The values are literal, so the markup is the lesson. The comment at the
+     top of each card names the file, rows and columns its numbers come from. Shares and sums
+     are rounded half-up from those files. -->
+<deck title="Chart gallery" theme="default" size="16:9">
   <link rel="stylesheet" href="charts_gallery.css" />
 
-  <slide name="Standard Chart Catalog">
-    <row align="center" gap="12pt">
-      <h1 class="title">presentlib-charts Gallery</h1>
-      <spacer />
-      <p class="sub">All native OOXML charts with embedded <b>.xlsx</b> Edit Data</p>
-    </row>
+  <slide name="Comparison">
+    <h1>Compare categories with columns, bars and stacks</h1>
 
-    <grid columns="3" gap="14pt" flex="1">
-      <col class="chart-card">
-        <p class="card-title">100% Stacked Bar</p>
-        <chart kind="stacked-bar-100" flex="1" gap-width="65" alt="Strong ratings account for 76% for ease, 44% for quality and 28% for speed.">
-          <categories>Ease, Quality, Speed</categories>
-          <series name="Strong" color="primary" values="76, 44, 28" show-values="true" />
-          <series name="Good" color="primary_light" values="24, 40, 56" show-values="true" />
-          <series name="Other" color="neutral" values="0, 16, 16" show-values="false" />
-          <axis pos="bottom" visible="false" />
+    <grid class="cards" flex="1">
+      <column class="card">
+        <!-- examples/guide/10-cookbook/morph-tabs/data/temperature.csv: column "annual", years
+             1950 to 2025, averaged by decade. The 2020s are 2020 to 2025. -->
+        <p class="card-title">Each decade since the 1950s was warmer than the last</p>
+        <p class="markup"><code>kind="column"</code> with labels and a hidden value axis</p>
+        <chart kind="column" flex="1" gap-width="45" categories="1950s, 1960s, 1970s, 1980s, 1990s, 2000s, 2010s, 2020s"
+               alt="Global surface temperature by decade, in degrees Celsius against the 1951 to 1980 average: −0.05 in the 1950s, −0.03 in the 1960s, 0.04 in the 1970s, 0.25 in the 1980s, 0.39 in the 1990s, 0.59 in the 2000s, 0.81 in the 2010s and 1.07 in 2020 to 2025.">
+          <series name="Anomaly, °C" color="primary" values="-0.05, -0.03, 0.04, 0.25, 0.39, 0.59, 0.81, 1.07" show-values="true" format="0.00" />
+          <axis pos="left" visible="false" min="-0.1" max="1.2" />
+          <plot-area x="0.02" y="0.1" w="0.96" h="0.78" />
           <legend visible="false" />
         </chart>
-      </col>
+        <p class="card-source">NASA GISS, GISTEMP v4. °C against 1951–1980; the 2020s are 2020 to 2025.</p>
+      </column>
 
-      <col class="chart-card">
-        <p class="card-title">Area Trend</p>
-        <chart kind="area" flex="1" alt="Users rise from 18 to 79 over four quarters. Active users rise from 12 to 64.">
-          <categories>Q1, Q2, Q3, Q4</categories>
-          <series name="Users" color="primary" values="18, 34, 52, 79" />
-          <series name="Active" color="purple" values="12, 24, 41, 64" />
-          <legend pos="bottom" />
+      <column class="card">
+        <!-- examples/guide/10-cookbook/multilingual/data/wdi.json: aggregates NAC, ECS, EAS, LCN,
+             SAS, MEA and SSF (bottom bar first), key "u5", years 1990 and 2024. -->
+        <p class="card-title">South Asia cut child mortality by 79% since 1990</p>
+        <p class="markup"><code>kind="bar"</code> with two <code>&lt;series&gt;</code></p>
+        <chart kind="bar" flex="1" gap-width="40"
+               categories="North America, Europe &amp; C. Asia, East Asia &amp; Pacific, Latin Am. &amp; Caribbean, South Asia, Mid. East &amp; N. Africa, Sub-Saharan Africa"
+               alt="Under-5 deaths per 1,000 live births in 1990 and 2024: Sub-Saharan Africa 178.5 and 71.2; Middle East, North Africa, Afghanistan and Pakistan 98.9 and 36.4; South Asia 128.6 and 26.8, a fall of 79%; Latin America and the Caribbean 54.6 and 15.4; East Asia and Pacific 56.4 and 13.2; Europe and Central Asia 30.8 and 7.8; North America 11.0 and 6.4.">
+          <series name="1990" color="subtle" values="11.0, 30.8, 56.4, 54.6, 128.6, 98.9, 178.5" />
+          <series name="2024" color="primary" values="6.4, 7.8, 13.2, 15.4, 26.8, 36.4, 71.2" show-values="true" format="0" />
+          <axis pos="bottom" min="0" max="200" major-interval="50" />
+          <plot-area x="0.42" y="0.14" w="0.52" h="0.74" />
+          <legend pos="top" />
         </chart>
-      </col>
+        <p class="card-source">World Bank WDI, SH.DYN.MORT. Deaths before age 5 per 1,000 births.</p>
+      </column>
 
-      <col class="chart-card">
-        <p class="card-title">Doughnut + Center KPI</p>
-        <stack group flex="1">
-          <chart kind="doughnut" hole="68" alt="Of 25 responses, 14 are in the above-50% band, 10 in the 30–50% band and one below 30%.">
-            <series values="14, 10, 1" labels=">50%, 30-50%, <30%" colors="primary, purple, navy" show-values="true" label-color="white" />
-            <legend visible="false" />
-          </chart>
-          <col align="center" justify="center">
-            <p size="26" color="primary" weight="bold">96%</p>
-            <p size="9" color="muted">positive</p>
-          </col>
-        </stack>
-      </col>
-
-      <col class="chart-card">
-        <p class="card-title">Scatter Plot</p>
-        <chart kind="scatter" flex="1" alt="Scores climb over time in both cohorts, from 12 to 68 in cohort A and from 20 to 74 in cohort B.">
-          <series name="Cohort A" color="primary" x="1, 2.5, 4, 5.5, 7" values="12, 28, 35, 52, 68" />
-          <series name="Cohort B" color="teal" x="1.5, 3, 4.5, 6, 8" values="20, 30, 48, 55, 74" />
-          <axis pos="left" title="Score" gridlines="true" />
-          <axis pos="bottom" title="Weeks" />
-          <legend pos="bottom" />
+      <column class="card">
+        <!-- examples/guide/04-data-visualization/data/electricity.csv: year 2025, areas China,
+             United States, EU, India, Russia and Japan (the six largest totals). Fossil is coal +
+             gas + other_fossil; renewables are hydro + wind + solar + bioenergy +
+             other_renewables. TWh, rounded. -->
+        <p class="card-title">China's fossil power exceeds total US generation</p>
+        <p class="markup"><code>kind="stacked_column"</code> with <code>&lt;ref-line&gt;</code></p>
+        <chart kind="stacked_column" flex="1" gap-width="50" categories="China, US, EU, India, Russia, Japan"
+               alt="Electricity generation in 2025 in TWh from fossil fuels, nuclear and renewables: China 6,191, 485 and 3,830, in all 10,506; US 2,576, 785 and 1,159, in all 4,520; EU 813, 652 and 1,332; India 1,525, 54 and 514; Russia 768, 219 and 208; Japan 688, 94 and 245. China's fossil generation alone is larger than the US total.">
+          <series name="Fossil" color="navy" values="6191, 2576, 813, 1525, 768, 688" label-points="0" format="#,##0" label-color="white" />
+          <series name="Nuclear" color="purple" values="485, 785, 652, 54, 219, 94" />
+          <series name="Renewables" color="teal" values="3830, 1159, 1332, 514, 208, 245" />
+          <ref-line axis="left" value="4520" label="US total, 4,520" color="muted" />
+          <axis pos="left" min="0" max="12000" major-interval="3000" />
+          <legend pos="top" />
         </chart>
-      </col>
+        <p class="card-source">Ember, Yearly Electricity Data. TWh in 2025; fossil is coal, gas and other fossil.</p>
+      </column>
 
-      <col class="chart-card">
-        <p class="card-title">Bubble Chart</p>
-        <chart kind="bubble" flex="1" alt="Of four markets, the point at x equals 8 has the highest value, 75, and the largest bubble, 55.">
-          <series name="Markets" color="purple" x="2, 4, 6, 8" values="25, 55, 40, 75" sizes="15, 40, 22, 55" />
-          <legend visible="false" />
+      <column class="card">
+        <!-- examples/guide/07-templates-and-reuse/data/gmpp-2026.csv: column "wlc_m" summed by
+             "category" (132 rows with a cost), in £bn. report-2026.json: "categories" →
+             "wholeLifeCostBn". Not published is the report total minus the published sum. -->
+        <p class="card-title">70% of military project cost is not published</p>
+        <p class="markup"><code>kind="stacked_bar"</code></p>
+        <chart kind="stacked_bar" flex="1" gap-width="45" categories="ICT, Transformation, Military, Infrastructure"
+               alt="Whole-life cost of major projects by category in £ billion, published and not published: infrastructure 223.2 and 226.8; military 91.0 and 214.1, so 70% is not published; transformation 92.1 and 34.6; ICT 31.4 and 11.1.">
+          <series name="Published" color="primary" values="31.4, 92.1, 91.0, 223.2" label-points="1, 2, 3" format="0" label-color="white" />
+          <series name="Not published" color="neutral" values="11.1, 34.6, 214.1, 226.8" label-points="2, 3" format="0" label-color="text" />
+          <axis pos="bottom" min="0" max="500" major-interval="100" />
+          <plot-area x="0.28" y="0.14" w="0.68" h="0.74" />
+          <legend pos="top" />
         </chart>
-      </col>
+        <p class="card-source">NISTA, GMPP at 31 March 2026. £bn; 132 of 189 projects publish a cost.</p>
+      </column>
 
-      <col class="chart-card">
-        <p class="card-title">Radar Comparison</p>
-        <chart kind="radar" flex="1" alt="The v1 Rust series scores higher on speed, quality, user experience, documentation and cost.">
-          <categories>Speed, Quality, UX, Docs, Cost</categories>
-          <series name="v1 Rust" color="primary" values="95, 90, 92, 85, 94" />
-          <series name="Baseline" color="purple" values="60, 72, 65, 70, 68" />
-          <legend pos="bottom" />
+      <column class="card">
+        <!-- examples/guide/04-data-visualization/data/electricity.csv: year 2025, areas France,
+             Brazil, United Kingdom, Germany, United States, China and India. Each group as a
+             share of "total", %. -->
+        <p class="card-title">Fossil fuels: 5% of France's power, 73% of India's</p>
+        <p class="markup"><code>kind="stacked_column_100"</code></p>
+        <chart kind="stacked_column_100" flex="1" gap-width="45" categories="France, Brazil, UK, Germany, US, China, India"
+               alt="Share of electricity generation in 2025 from fossil fuels, nuclear and renewables: France 5.1%, 68.3% and 26.6%; Brazil 11.1%, 2.1% and 86.9%; UK 35.8%, 12.4% and 51.8%; Germany 41.5%, 0% and 58.5%; US 57.0%, 17.4% and 25.6%; China 58.9%, 4.6% and 36.5%; India 72.9%, 2.6% and 24.6%.">
+          <series name="Fossil" color="navy" values="5.1, 11.1, 35.8, 41.5, 57.0, 58.9, 72.9" label-points="2, 3, 4, 5, 6" format='0"%"' label-color="white" />
+          <series name="Nuclear" color="purple" values="68.3, 2.1, 12.4, 0.0, 17.4, 4.6, 2.6" />
+          <series name="Renewables" color="teal" values="26.6, 86.9, 51.8, 58.5, 25.6, 36.5, 24.6" />
+          <legend pos="top" />
         </chart>
-      </col>
+        <p class="card-source">Ember, Yearly Electricity Data. Share of generation in 2025.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/04-data-visualization/data/ae-boards.csv: rows with dept "ED", months
+             2025-11 to 2026-10, summed by board; the eight boards with the most attendances
+             (87.5% of them), bottom bar first. Bands: within_4h; over_4h − over_8h;
+             over_8h − over_12h; over_12h; each as a share of attendances, %. -->
+        <p class="card-title">In Lanarkshire, 11.7% of ED waits ran over 12&nbsp;hours</p>
+        <p class="markup"><code>kind="stacked_bar_100"</code></p>
+        <chart kind="stacked_bar_100" flex="1" gap-width="40"
+               categories="Tayside, Fife, Glasgow &amp; Clyde, Highland, Lothian, Grampian, Ayrshire &amp; Arran, Lanarkshire"
+               alt="Share of emergency department patients by time in the department, November 2025 to October 2026, in the eight NHS boards with the most attendances. Over 12 hours: Lanarkshire 11.7%, Ayrshire and Arran 11.5%, Grampian 7.7%, Lothian 5.2%, Highland 5.1%, Greater Glasgow and Clyde 4.0%, Fife 3.3% and Tayside 0.1%. Within four hours: from 51.1% in Lanarkshire to 87.0% in Tayside.">
+          <series name="Over 12 h" color="navy" values="0.1, 3.3, 4.0, 5.1, 5.2, 7.7, 11.5, 11.7" label-points="6, 7" format="0.0" label-color="white" />
+          <series name="8–12 h" color="primary" values="0.8, 7.9, 8.3, 4.8, 5.8, 12.2, 6.8, 11.8" />
+          <series name="4–8 h" color="primary_light" values="12.1, 27.1, 25.1, 20.1, 24.3, 24.9, 22.6, 25.5" />
+          <series name="Within 4 h" color="neutral" values="87.0, 61.7, 62.6, 70.0, 64.7, 55.2, 59.2, 51.1" />
+          <plot-area x="0.34" y="0.14" w="0.62" h="0.74" />
+          <legend pos="top" />
+        </chart>
+        <p class="card-source">Public Health Scotland. ED patients, November 2025 to October 2026.</p>
+      </column>
     </grid>
+
+    <p class="footer">Sources, retrieved 19 December 2026: NASA Goddard Institute for Space Studies, GISTEMP v4 (US Government work). World Bank, World Development Indicators, updated 16 December 2026 (CC BY 4.0). Ember, Yearly Electricity Data (CC BY 4.0). NISTA, Major Projects Annual Report 2025-26 data, and Public Health Scotland, Monthly A&amp;E Activity and Waiting Times: contain public sector information licensed under the Open Government Licence v3.0. The World Bank's Middle East and North Africa region includes Afghanistan and Pakistan. Independent examples, not endorsed by any publisher.</p>
+  </slide>
+
+  <slide name="Change over time">
+    <h1>Show change over time with lines, areas, a combo, a bridge and a cycle</h1>
+
+    <grid class="cards" flex="1">
+      <column class="card">
+        <!-- examples/guide/04-data-visualization/data/ae-scotland.csv: rows for ED and MIU summed
+             by month, 2008-01 to 2026-10; within_4h as a share of attendances, %. -->
+        <p class="card-title">A&amp;E last met the 95% four-hour standard in July 2020</p>
+        <p class="markup"><code>kind="line"</code> with <code>&lt;ref-line&gt;</code> and <code>&lt;callout&gt;</code></p>
+        <chart kind="line" flex="1" categories="Jan 2008, Feb 2008, Mar 2008, Apr 2008, May 2008, Jun 2008, Jul 2008, Aug 2008, Sep 2008, Oct 2008, Nov 2008, Dec 2008, Jan 2009, Feb 2009, Mar 2009, Apr 2009, May 2009, Jun 2009, Jul 2009, Aug 2009, Sep 2009, Oct 2009, Nov 2009, Dec 2009, Jan 2010, Feb 2010, Mar 2010, Apr 2010, May 2010, Jun 2010, Jul 2010, Aug 2010, Sep 2010, Oct 2010, Nov 2010, Dec 2010, Jan 2011, Feb 2011, Mar 2011, Apr 2011, May 2011, Jun 2011, Jul 2011, Aug 2011, Sep 2011, Oct 2011, Nov 2011, Dec 2011, Jan 2012, Feb 2012, Mar 2012, Apr 2012, May 2012, Jun 2012, Jul 2012, Aug 2012, Sep 2012, Oct 2012, Nov 2012, Dec 2012, Jan 2013, Feb 2013, Mar 2013, Apr 2013, May 2013, Jun 2013, Jul 2013, Aug 2013, Sep 2013, Oct 2013, Nov 2013, Dec 2013, Jan 2014, Feb 2014, Mar 2014, Apr 2014, May 2014, Jun 2014, Jul 2014, Aug 2014, Sep 2014, Oct 2014, Nov 2014, Dec 2014, Jan 2015, Feb 2015, Mar 2015, Apr 2015, May 2015, Jun 2015, Jul 2015, Aug 2015, Sep 2015, Oct 2015, Nov 2015, Dec 2015, Jan 2016, Feb 2016, Mar 2016, Apr 2016, May 2016, Jun 2016, Jul 2016, Aug 2016, Sep 2016, Oct 2016, Nov 2016, Dec 2016, Jan 2017, Feb 2017, Mar 2017, Apr 2017, May 2017, Jun 2017, Jul 2017, Aug 2017, Sep 2017, Oct 2017, Nov 2017, Dec 2017, Jan 2018, Feb 2018, Mar 2018, Apr 2018, May 2018, Jun 2018, Jul 2018, Aug 2018, Sep 2018, Oct 2018, Nov 2018, Dec 2018, Jan 2019, Feb 2019, Mar 2019, Apr 2019, May 2019, Jun 2019, Jul 2019, Aug 2019, Sep 2019, Oct 2019, Nov 2019, Dec 2019, Jan 2020, Feb 2020, Mar 2020, Apr 2020, May 2020, Jun 2020, Jul 2020, Aug 2020, Sep 2020, Oct 2020, Nov 2020, Dec 2020, Jan 2021, Feb 2021, Mar 2021, Apr 2021, May 2021, Jun 2021, Jul 2021, Aug 2021, Sep 2021, Oct 2021, Nov 2021, Dec 2021, Jan 2022, Feb 2022, Mar 2022, Apr 2022, May 2022, Jun 2022, Jul 2022, Aug 2022, Sep 2022, Oct 2022, Nov 2022, Dec 2022, Jan 2023, Feb 2023, Mar 2023, Apr 2023, May 2023, Jun 2023, Jul 2023, Aug 2023, Sep 2023, Oct 2023, Nov 2023, Dec 2023, Jan 2024, Feb 2024, Mar 2024, Apr 2024, May 2024, Jun 2024, Jul 2024, Aug 2024, Sep 2024, Oct 2024, Nov 2024, Dec 2024, Jan 2025, Feb 2025, Mar 2025, Apr 2025, May 2025, Jun 2025, Jul 2025, Aug 2025, Sep 2025, Oct 2025, Nov 2025, Dec 2025, Jan 2026, Feb 2026, Mar 2026, Apr 2026, May 2026, Jun 2026, Jul 2026, Aug 2026, Sep 2026, Oct 2026"
+               alt="Share of A&amp;E patients in Scotland seen within four hours, monthly from January 2008 to October 2026: 97.4% in January 2008, 95.1% in July 2020, the last month at the 95% standard, and 63.1% in October 2026.">
+          <series name="Seen within four hours, %" color="primary" marker="none" values="97.4, 97.9, 97.5, 97.7, 98.1, 98.2, 98.5, 97.8, 98.2, 98.1, 97.7, 96.6, 96.5, 97.3, 97.7, 97.3, 97.8, 97.9, 98.2, 98.0, 98.0, 97.4, 97.4, 97.2, 96.0, 96.4, 96.5, 97.1, 97.2, 97.4, 97.9, 97.0, 97.1, 96.8, 96.1, 94.8, 93.7, 95.0, 95.3, 95.9, 95.9, 96.0, 97.1, 97.0, 96.0, 95.9, 96.3, 94.7, 94.3, 94.4, 95.4, 94.2, 94.7, 95.1, 96.2, 95.5, 95.0, 94.4, 93.5, 90.3, 89.7, 91.9, 91.9, 91.6, 94.6, 94.6, 95.9, 95.1, 94.8, 93.9, 94.7, 93.5, 92.2, 91.8, 93.3, 93.0, 92.7, 94.0, 94.6, 93.2, 93.5, 91.8, 91.8, 89.9, 87.1, 87.9, 92.2, 92.8, 93.5, 94.3, 95.8, 95.2, 95.4, 94.7, 94.9, 94.9, 91.8, 92.9, 93.1, 95.1, 94.5, 95.7, 95.8, 94.8, 94.9, 93.9, 93.6, 92.6, 91.9, 92.5, 93.8, 93.4, 94.0, 95.5, 95.7, 95.0, 93.5, 94.4, 93.3, 85.1, 87.2, 90.3, 87.9, 90.0, 93.1, 92.8, 93.0, 92.0, 90.9, 92.2, 91.3, 89.6, 88.8, 89.3, 91.3, 89.9, 90.7, 90.3, 91.2, 90.6, 89.3, 88.0, 85.9, 83.8, 86.1, 87.1, 89.2, 94.9, 95.7, 95.6, 95.1, 92.9, 92.1, 89.6, 89.8, 86.5, 86.2, 86.3, 88.6, 88.9, 87.3, 85.2, 81.8, 78.1, 76.4, 73.8, 76.2, 76.0, 76.3, 74.5, 71.9, 72.5, 73.3, 71.6, 70.3, 69.9, 69.3, 67.8, 67.8, 62.4, 69.0, 69.9, 68.3, 69.6, 71.1, 72.9, 73.1, 71.7, 70.5, 68.8, 67.8, 66.5, 66.0, 67.6, 68.0, 68.0, 71.7, 69.9, 70.5, 70.4, 70.3, 67.5, 67.1, 63.4, 66.3, 67.7, 70.6, 71.1, 71.9, 70.8, 71.2, 68.9, 67.8, 66.7, 66.6, 66.9, 65.0, 66.4, 67.5, 68.0, 67.6, 67.9, 69.1, 66.6, 64.8, 63.1" />
+          <ref-line axis="left" value="95" label="95% standard" color="muted" />
+          <callout series="0" point="150" dx="20pt" dy="16pt">July 2020</callout>
+          <axis pos="left" min="50" max="100" major-interval="10" />
+          <axis pos="bottom" label-interval="48" />
+          <legend visible="false" />
+        </chart>
+        <p class="card-source">Public Health Scotland. All A&amp;E sites, January 2008 to October 2026.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/morph-tabs/data/sea-level.csv: column "mm", grouped by the
+             year of "time", every mission; years with at least 30 values (1993 to 2024); each
+             year's mean minus the 1993 mean. -->
+        <p class="card-title">Global sea level has risen 101&nbsp;mm since 1993</p>
+        <p class="markup"><code>kind="area"</code></p>
+        <chart kind="area" flex="1" categories="1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024"
+               alt="Global mean sea level in millimetres against 1993: 0 in 1993, 20.1 in 2000, 46.5 in 2010, 85.1 in 2020 and 101.3 in 2024.">
+          <series name="Sea level, mm" color="teal" label-points="31" format='0" mm"' values="0.0, 4.7, 10.2, 13.6, 17.6, 16.7, 15.9, 20.1, 25.4, 27.0, 30.3, 31.8, 35.2, 37.6, 37.5, 41.5, 45.1, 46.5, 44.9, 55.2, 57.6, 60.5, 69.1, 72.5, 73.2, 76.0, 82.4, 85.1, 89.7, 92.0, 97.9, 101.3" />
+          <axis pos="left" min="0" max="120" major-interval="20" />
+          <axis pos="bottom" label-interval="5" />
+          <legend visible="false" />
+        </chart>
+        <p class="card-source">NOAA LSA, annual mean of 10-day values, mm against 1993.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/multilingual/data/wdi.json: key "u5Deaths", years 1990 to
+             2024, for SSF, SAS, EAS, and MEA + ECS + LCN + NAC as "Other regions"; millions. -->
+        <p class="card-title">Under-5 deaths fell from 13.0 to 4.9 million a year</p>
+        <p class="markup"><code>kind="stacked_area"</code></p>
+        <chart kind="stacked_area" flex="1" categories="1990, 1991, 1992, 1993, 1994, 1995, 1996, 1997, 1998, 1999, 2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024"
+               alt="Under-5 deaths a year by region in millions, 1990 to 2024. The world total fell from 13.0 million to 4.9 million. Sub-Saharan Africa fell from 3.93 to 2.93 million, South Asia from 4.21 to 0.74, East Asia and Pacific from 2.37 to 0.28, and the other four regions from 2.46 to 0.90.">
+          <series name="Sub-Saharan Africa" color="primary" values="3.93, 4.05, 4.11, 4.15, 4.15, 4.12, 4.24, 4.23, 4.29, 4.14, 4.09, 4.07, 3.94, 3.86, 3.79, 3.64, 3.55, 3.47, 3.40, 3.41, 3.29, 3.35, 3.18, 3.12, 3.14, 3.12, 3.11, 3.11, 3.01, 3.01, 2.97, 3.05, 3.14, 2.97, 2.93" />
+          <series name="South Asia" color="teal" values="4.21, 4.08, 3.96, 3.84, 3.72, 3.61, 3.49, 3.37, 3.25, 3.13, 3.02, 2.92, 2.80, 2.66, 2.53, 2.39, 2.24, 2.11, 1.99, 1.88, 1.76, 1.65, 1.55, 1.45, 1.34, 1.25, 1.18, 1.10, 1.03, 0.97, 0.91, 0.85, 0.81, 0.77, 0.74" />
+          <series name="East Asia &amp; Pacific" color="navy" values="2.37, 2.23, 2.02, 1.90, 1.79, 1.71, 1.61, 1.51, 1.41, 1.32, 1.25, 1.17, 1.09, 0.99, 0.96, 0.87, 0.83, 0.79, 0.79, 0.72, 0.69, 0.65, 0.63, 0.60, 0.57, 0.54, 0.51, 0.48, 0.45, 0.41, 0.38, 0.35, 0.32, 0.30, 0.28" />
+          <series name="Other regions" color="neutral" values="2.46, 2.38, 2.30, 2.22, 2.14, 2.07, 1.98, 1.90, 1.84, 1.76, 1.70, 1.63, 1.57, 1.52, 1.47, 1.43, 1.40, 1.38, 1.36, 1.34, 1.33, 1.29, 1.28, 1.25, 1.22, 1.19, 1.15, 1.11, 1.08, 1.04, 1.01, 0.98, 0.95, 0.94, 0.91" />
+          <axis pos="left" min="0" max="14" major-interval="2" />
+          <axis pos="bottom" label-interval="10" />
+          <legend pos="bottom" />
+        </chart>
+        <p class="card-source">World Bank WDI, SH.DTH.MORT. Other: the four remaining regions.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/04-data-visualization/data/electricity.csv: area EU, years 2018 to
+             2025. Fossil is coal + gas + other_fossil; wind and solar is wind + solar. TWh,
+             rounded. -->
+        <p class="card-title">EU wind and solar overtook fossil power in 2024</p>
+        <p class="markup"><code>kind="combo"</code> with <code>&lt;series kind="line"&gt;</code></p>
+        <chart kind="combo" flex="1" gap-width="45" categories="2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025"
+               alt="EU electricity generation in TWh, 2018 to 2025. Fossil generation fell from 1,205 to 813; wind and solar rose from 435 to 845, passing fossil in 2024, at 797 against 792.">
+          <series name="Fossil" kind="column" color="navy" values="1205, 1130, 1010, 1066, 1088, 864, 792, 813" />
+          <series name="Wind and solar" kind="line" color="teal" values="435, 492, 543, 550, 632, 732, 797, 845" label-points="6" format="0" />
+          <axis pos="left" min="0" max="1500" major-interval="300" />
+          <legend pos="top" />
+        </chart>
+        <p class="card-source">Ember, Yearly Electricity Data. EU generation, TWh; one axis.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/transit-ridership/data/journeys.csv: years 2018 and 2025
+             (13 periods and 365 days each), each mode column summed, millions. Other is
+             overground + dlr + tram + cable_car. -->
+        <p class="card-title">Lost bus journeys outweigh the Elizabeth line's gain</p>
+        <p class="markup"><code>kind="waterfall"</code> with <code>&lt;item total&gt;</code></p>
+        <chart kind="waterfall" flex="1" format="#,##0"
+               alt="TfL journeys a year in millions, from 4,001.6 in 2018/19 to 3,532.6 in 2025/26. Bus journeys fell by 436.2, the Underground by 180.5 and the other modes by 39.2, while the Elizabeth line added 186.9.">
+          <item label="2018/19" value="4001.6" total />
+          <item label="Bus" value="-436.2" />
+          <item label="Tube" value="-180.5" />
+          <item label="Elizabeth" value="186.9" />
+          <item label="Other" value="-39.2" />
+          <item label="2025/26" value="3532.6" total />
+          <axis pos="left" visible="false" gridlines="false" min="0" max="4600" />
+        </chart>
+        <p class="card-source">TfL, millions a year. Tube: Underground; other: Overground, DLR, tram, cable car.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/morph-tabs/data/co2-monthly.csv: column "ppm", year 2025,
+             months 1 to 12. 2015 has the same peak (May) and low (September). -->
+        <p class="card-title">CO₂ peaks in May and bottoms out in September</p>
+        <p class="markup"><code>kind="radar"</code> with <code>&lt;axis min max&gt;</code></p>
+        <chart kind="radar" flex="1" categories="Jan, Feb, Mar, Apr, May, Jun, Jul, Aug, Sep, Oct, Nov, Dec"
+               alt="Monthly mean CO₂ at Mauna Loa in 2025, in parts per million: 426.65 in January, rising to a peak of 430.51 in May, falling to a low of 424.37 in September and back to 427.49 in December.">
+          <series name="2025" color="primary" values="426.65, 427.09, 428.15, 429.64, 430.51, 429.61, 427.87, 425.48, 424.37, 424.87, 426.46, 427.49" />
+          <axis pos="left" min="422" max="432" major-interval="2" />
+          <legend visible="false" />
+        </chart>
+        <p class="card-source">NOAA GML, Mauna Loa monthly means, 2025. Rings every 2 ppm, 422 to 432.</p>
+      </column>
+    </grid>
+
+    <p class="footer">Sources, retrieved 19 December 2026: Public Health Scotland (Open Government Licence v3.0). NOAA Laboratory for Satellite Altimetry, global mean sea level: altimetry data are provided by NOAA Laboratory for Satellite Altimetry. World Bank, World Development Indicators (CC BY 4.0). Ember, Yearly Electricity Data (CC BY 4.0). Transport for London: contains public sector information licensed under the Open Government Licence v2.0; powered by TfL Open Data. NOAA Global Monitoring Laboratory: Dr. Xin Lan, NOAA/GML (gml.noaa.gov/ccgg/trends/). The 2018/19 Elizabeth line figure is TfL Rail.</p>
+  </slide>
+
+  <slide name="Parts and relationships">
+    <h1>Show parts of a whole and relationships between measures</h1>
+
+    <grid class="cards" flex="1">
+      <column class="card">
+        <!-- examples/guide/07-templates-and-reuse/data/gmpp-2026.csv: column "rating", all 189
+             rows, counted. -->
+        <p class="card-title">Fewer than one in six major projects is rated green</p>
+        <p class="markup"><code>kind="pie"</code> with <code>labels</code> and <code>colors</code></p>
+        <chart kind="pie" flex="1"
+               alt="Delivery confidence ratings of 189 major government projects at 31 March 2026: 29 green, 109 amber, 34 red and 17 exempt from publication.">
+          <series labels="Green, Amber, Red, Exempt" colors="green, orange, red, neutral" values="29, 109, 34, 17" show-values="true" label-color="text" />
+          <legend pos="right" />
+        </chart>
+        <p class="card-source">NISTA, GMPP at 31 March 2026. Projects; exempt ratings are not published.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/transit-ridership/data/journeys.csv: year 2025 (April 2025
+             to March 2026), each mode column summed, millions. Other is dlr + tram + cable_car. -->
+        <p class="card-title">Buses carry half of the journeys on TfL services</p>
+        <p class="markup"><code>kind="doughnut"</code> in a <code>&lt;stack&gt;</code> with the total</p>
+        <row flex="1" gap="8pt">
+          <stack flex="1">
+            <chart kind="doughnut" hole="62"
+                   alt="TfL journeys in 2025/26 by mode, 3,532.6 million in all: bus 1,784.2 million (50.5%), Underground 1,204.2 (34.1%), Elizabeth line 242.2 (6.9%), Overground 190.0 (5.4%), and DLR, tram and cable car 112.0 (3.2%).">
+              <series labels="Bus, Underground, Elizabeth line, Overground, Other" colors="primary, navy, purple, teal, neutral" values="1784.2, 1204.2, 242.2, 190.0, 112.0" />
+              <legend visible="false" />
+            </chart>
+            <column align="center" justify="center">
+              <p class="hole-value">3.53bn</p>
+              <p class="hole-label">journeys</p>
+            </column>
+          </stack>
+          <column class="key">
+            <row class="key-row"><legend-item color="primary" size="9.5">Bus</legend-item><spacer /><p class="key-value">50.5%</p></row>
+            <row class="key-row"><legend-item color="navy" size="9.5">Underground</legend-item><spacer /><p class="key-value">34.1%</p></row>
+            <row class="key-row"><legend-item color="purple" size="9.5">Elizabeth line</legend-item><spacer /><p class="key-value">6.9%</p></row>
+            <row class="key-row"><legend-item color="teal" size="9.5">Overground</legend-item><spacer /><p class="key-value">5.4%</p></row>
+            <row class="key-row"><legend-item color="neutral" size="9.5">Other</legend-item><spacer /><p class="key-value">3.2%</p></row>
+          </column>
+        </row>
+        <p class="card-source">TfL, April 2025 to March 2026. Other: DLR, tram, cable car.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/07-templates-and-reuse/data/gmpp-2026.csv: column "wlc_m" (132 rows
+             with a cost) summed by "category", £bn; infrastructure also by "department", where Other
+             is its nine other departments. Names from report-2026.json, shortened. -->
+        <p class="card-title">Infrastructure is half of published project cost</p>
+        <p class="markup"><code>kind="treemap"</code> with <code>&lt;item path&gt;</code> and <code>show-values</code></p>
+        <chart kind="treemap" flex="1" show-values format="0"
+               alt="Published whole-life cost of 132 major projects by category, £437.7 billion in all: infrastructure 223.2 (51%), transformation 92.1, military 91.0 and ICT 31.4. Within infrastructure: Transport 71.4, Health and Social Care 47.5, Energy Security and Net Zero 45.6, and nine other departments 58.8.">
+          <item path="Infrastructure/Transport" value="71.4" />
+          <item path="Infrastructure/Health" value="47.5" />
+          <item path="Infrastructure/Energy" value="45.6" />
+          <item path="Infrastructure/Other" value="58.8" />
+          <item label="Transformation" value="92.1" />
+          <item label="Military" value="91.0" />
+          <item label="ICT" value="31.4" />
+        </chart>
+        <p class="card-source">NISTA, GMPP at 31 March 2026. £bn for the 132 projects that publish a cost.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/decision-brief/data/ci-history.json: "ci" runs whose
+             "Rust workspace and CLI" job has rustfmt and Clippy steps (44 runs, 9 to 17 December
+             2026), by the first failed step of any job. -->
+        <p class="card-title">Formatting and lint stopped 26 of 44 CI runs</p>
+        <p class="markup"><code>kind="funnel"</code> with <code>&lt;item&gt;</code></p>
+        <chart kind="funnel" flex="1" format="#,##0"
+               alt="Of 44 CI runs from 9 to 17 December 2026, 33 passed rustfmt, 18 passed Clippy and 12 passed the tests and every later step. Formatting stopped 11 runs and Clippy 15.">
+          <item label="CI runs" value="44" />
+          <item label="Passed rustfmt" value="33" />
+          <item label="Passed Clippy" value="18" />
+          <item label="Passed tests" value="12" />
+        </chart>
+        <p class="card-source">This repository's GitHub Actions CI, 9 to 17 December 2026.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/morph-tabs/data/co2-annual.csv column "ppm" (x) and
+             temperature.csv column "annual" (y), years 1959 to 2025. Slope and r² from a
+             least-squares fit. -->
+        <p class="card-title">Warmer years have tracked CO₂: 1.1&nbsp;°C per 100&nbsp;ppm</p>
+        <p class="markup"><code>kind="scatter"</code> with <code>&lt;trendline&gt;</code></p>
+        <chart kind="scatter" flex="1"
+               alt="Global temperature anomaly against annual mean CO₂ at Mauna Loa for the 67 years from 1959 to 2025. The points rise from 316 ppm and 0.03 °C in 1959 to 427 ppm and 1.19 °C in 2025. A linear fit gives 1.09 °C per 100 ppm, with r² of 0.94. 2024 is the warmest year, at 1.28 °C and 424.6 ppm.">
+          <series name="1959 to 2025" color="primary" label-points="65" format='0.00" °C"'
+                  x="315.98, 316.91, 317.64, 318.45, 318.99, 319.62, 320.04, 321.37, 322.18, 323.05, 324.62, 325.68, 326.32, 327.46, 329.68, 330.19, 331.13, 332.03, 333.84, 335.41, 336.83, 338.76, 340.12, 341.48, 343.15, 344.87, 346.35, 347.61, 349.31, 351.69, 353.20, 354.45, 355.70, 356.54, 357.21, 358.96, 360.97, 362.74, 363.88, 366.84, 368.54, 369.71, 371.32, 373.45, 375.98, 377.70, 379.98, 382.09, 384.02, 385.83, 387.64, 390.10, 391.85, 394.06, 396.74, 398.81, 401.01, 404.41, 406.76, 408.72, 411.65, 414.21, 416.41, 418.53, 421.08, 424.61, 427.35"
+                  values="0.03, -0.02, 0.06, 0.03, 0.05, -0.20, -0.11, -0.06, -0.02, -0.08, 0.05, 0.03, -0.08, 0.01, 0.16, -0.07, -0.01, -0.10, 0.18, 0.07, 0.16, 0.26, 0.32, 0.14, 0.31, 0.16, 0.12, 0.18, 0.32, 0.39, 0.27, 0.45, 0.41, 0.22, 0.23, 0.31, 0.45, 0.33, 0.47, 0.61, 0.38, 0.39, 0.54, 0.63, 0.62, 0.54, 0.68, 0.64, 0.67, 0.55, 0.66, 0.73, 0.61, 0.65, 0.68, 0.75, 0.90, 1.01, 0.92, 0.85, 0.98, 1.01, 0.85, 0.89, 1.17, 1.28, 1.19">
+            <trendline type="linear" color="navy" />
+          </series>
+          <axis pos="bottom" title="CO₂, ppm" min="310" max="430" major-interval="20" />
+          <axis pos="left" title="°C" min="-0.5" max="1.5" major-interval="0.5" />
+          <legend visible="false" />
+        </chart>
+        <p class="card-source">NOAA GML and NASA GISS, 1959 to 2025. Linear fit, r² = 0.94; label: 2024.</p>
+      </column>
+
+      <column class="card">
+        <!-- examples/guide/10-cookbook/multilingual/data/wdi.json: aggregates SSF, MEA, SAS, LCN,
+             EAS, ECS and NAC; keys "le" (x), "u5" (y) and "pop" (size, millions); years 1990
+             and 2024. -->
+        <p class="card-title">Every region lives longer and loses fewer children</p>
+        <p class="markup"><code>kind="bubble"</code> with <code>sizes</code> and a log axis</p>
+        <chart kind="bubble" flex="1"
+               alt="Seven World Bank regions in 1990 and 2024 by life expectancy and under-5 mortality, sized by population. Every region moved to longer lives and fewer deaths: Sub-Saharan Africa from 50.0 years and 178.5 deaths per 1,000 births to 62.8 and 71.2; South Asia from 58.4 and 128.6 to 72.6 and 26.8; East Asia and Pacific from 68.3 and 56.4 to 76.7 and 13.2; North America from 75.4 and 11.0 to 79.2 and 6.4.">
+          <series name="1990" color="subtle" x="50.0, 62.4, 58.4, 67.5, 68.3, 72.2, 75.4" values="178.5, 98.9, 128.6, 54.6, 56.4, 30.8, 11.0" sizes="521, 383, 1013, 441, 1818, 845, 277" />
+          <series name="2024" color="primary" x="62.8, 72.3, 72.6, 75.8, 76.7, 78.6, 79.2" values="71.2, 36.4, 26.8, 15.4, 13.2, 7.8, 6.4" sizes="1290, 813, 1677, 662, 2388, 929, 381" />
+          <axis pos="bottom" title="Life expectancy, years" min="45" max="85" major-interval="10" />
+          <axis pos="left" title="Under-5 deaths per 1,000" scale="log" min="1" max="1000" />
+          <legend pos="top" />
+        </chart>
+        <p class="card-source">World Bank WDI, seven regions. Bubble area: population.</p>
+      </column>
+    </grid>
+
+    <p class="footer">Sources, retrieved 19 December 2026: NISTA, Major Projects Annual Report 2025-26 data (Open Government Licence v3.0). Transport for London (Open Government Licence v2.0; powered by TfL Open Data). GitHub Actions history of this repository. NOAA Global Monitoring Laboratory: Dr. Xin Lan, NOAA/GML (gml.noaa.gov/ccgg/trends/). NASA Goddard Institute for Space Studies, GISTEMP v4. World Bank, World Development Indicators (CC BY 4.0). Independent examples, not endorsed by any publisher.</p>
   </slide>
 </deck>

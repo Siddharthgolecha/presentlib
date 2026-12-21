@@ -1,5 +1,7 @@
-region,revenue,growth,color
-North America,4.8,34,primary
-Europe,3.1,26,purple
-Asia Pacific,2.4,42,teal
-Latin America,0.9,14,navy
+area,solar_2024,solar_2025,total_2025,color
+China,839.04,1173.24,10505.74,primary
+United States,303.75,388.82,4519.79,purple
+EU,307.308,366.328,2797.427,navy
+India,153.167,206.101,2092.886,teal
+Japan,96.789,110.787,1027.353,orange
+Brazil,70.665,88.016,763.673,green

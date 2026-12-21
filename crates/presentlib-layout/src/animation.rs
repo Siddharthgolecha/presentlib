@@ -228,6 +228,7 @@ pub(crate) fn compile(
     slide: usize,
     diagnostics: &mut Vec<Diagnostic>,
     remaining_bytes: &mut usize,
+    audio: &mut crate::audio::Validation<'_>,
 ) -> Timeline {
     let nodes = target_nodes(root);
     let mut named_targets = HashMap::new();
@@ -262,7 +263,9 @@ pub(crate) fn compile(
             legacy_only,
             ..Timeline::default()
         },
-        active: Chain::Entry,
+        main_chain: Chain::Entry,
+        interactive_by_target: HashMap::new(),
+        interactive_groups: HashMap::new(),
         legacy_clicks: HashMap::new(),
         named_targets,
         remaining_effects: MAX_SLIDE_EFFECTS,
@@ -270,7 +273,19 @@ pub(crate) fn compile(
     };
 
     let mut imported_builds = HashMap::new();
-    for (index, item) in steps.into_iter().enumerate() {
+    for (index, mut item) in steps.into_iter().enumerate() {
+        audio.check(
+            &mut item.authored.sound,
+            presentlib_ir::audio::AudioUse::Cue,
+            &item.node.node,
+            item.node
+                .style
+                .audio_sources
+                .as_deref()
+                .and_then(|sources| sources.animation.as_ref()),
+            slide,
+            diagnostics,
+        );
         let build_group = item.authored.build_group.map_or(index, |id| {
             *imported_builds.entry((item.target, id)).or_insert(index)
         });
@@ -425,7 +440,9 @@ fn validate(item: &Pending<'_>) -> Result<usize, String> {
 
 struct TimelineBuilder<'a> {
     timeline: Timeline,
-    active: Chain,
+    main_chain: Chain,
+    interactive_by_target: HashMap<u32, usize>,
+    interactive_groups: HashMap<u32, usize>,
     legacy_clicks: HashMap<&'a str, usize>,
     named_targets: HashMap<&'a str, Option<u32>>,
     remaining_effects: usize,
@@ -438,28 +455,48 @@ impl<'a> TimelineBuilder<'a> {
             return Ok(());
         }
         let paragraphs = validate(&item)?;
-        self.active = self.select_chain(&mut item)?;
+        let mut chain = self.select_chain(&mut item)?;
+        let target = item.target;
         let by_paragraph = item.authored.build.as_deref() == Some("paragraph");
         for (index, mut effect) in self
             .expand_effect(item, paragraphs, build_group)?
             .into_iter()
             .enumerate()
         {
+            let separate_paragraphs = by_paragraph && !matches!(chain, Chain::Interactive(_));
+            if effect.text_build.is_some()
+                && if separate_paragraphs {
+                    effect.authored.background == Some(true)
+                } else {
+                    index > 0
+                }
+            {
+                effect.authored.sound = None;
+            }
             if index > 0 {
-                let trigger = if by_paragraph && !matches!(self.active, Chain::Interactive(_)) {
-                    self.active = self.new_click();
+                let trigger = if by_paragraph && !matches!(chain, Chain::Interactive(_)) {
+                    chain = self.new_click();
                     "on-click"
                 } else {
                     "with-previous"
                 };
                 effect.authored.trigger = Some(trigger.into());
             }
-            let effects = match self.active {
+            let effects = match chain {
                 Chain::Entry => &mut self.timeline.entry,
                 Chain::Click(index) => &mut self.timeline.clicks[index],
                 Chain::Interactive(index) => &mut self.timeline.interactive[index].effects,
             };
             effects.push(effect);
+        }
+        match chain {
+            Chain::Interactive(index) => {
+                self.interactive_by_target.insert(target, index);
+            }
+            chain => {
+                self.main_chain = chain;
+                self.interactive_by_target.remove(&target);
+            }
         }
         Ok(())
     }
@@ -537,6 +574,7 @@ impl<'a> TimelineBuilder<'a> {
             return Ok(self.new_click());
         }
 
+        let group = item.authored.interactive_group;
         Ok(match trigger {
             Trigger::Click => self.new_click(),
             Trigger::Shape(name) => {
@@ -550,14 +588,31 @@ impl<'a> TimelineBuilder<'a> {
                     trigger: id,
                     effects: Vec::new(),
                 });
+                if let Some(group) = group {
+                    self.interactive_groups.insert(group, index);
+                }
+                Chain::Interactive(index)
+            }
+            Trigger::WithPrevious | Trigger::AfterPrevious if let Some(group) = group => {
+                let index = self
+                    .interactive_groups
+                    .get(&group)
+                    .copied()
+                    .ok_or_else(|| {
+                        format!("interactive animation group {group} has no shape click")
+                    })?;
                 Chain::Interactive(index)
             }
             Trigger::WithPrevious | Trigger::AfterPrevious
-                if item.legacy && matches!(self.active, Chain::Entry) =>
+                if item.legacy && matches!(self.main_chain, Chain::Entry) =>
             {
                 self.new_click()
             }
-            Trigger::WithPrevious | Trigger::AfterPrevious => self.active,
+            Trigger::WithPrevious | Trigger::AfterPrevious => self
+                .interactive_by_target
+                .get(&item.target)
+                .copied()
+                .map_or(self.main_chain, Chain::Interactive),
         })
     }
 

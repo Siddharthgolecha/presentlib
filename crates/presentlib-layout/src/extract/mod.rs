@@ -55,6 +55,22 @@ pub(crate) fn extract_layout_node(
     origin: (f32, f32),
     cx: &mut ExtractCtx<'_>,
 ) -> LayoutNode {
+    if styled.style.display == presentlib_style::Display::None {
+        return LayoutNode {
+            rect: Rect::default(),
+            node: styled.node.clone(),
+            style: styled.style.clone(),
+            effective_font_size: styled.style.font_size,
+            text_content_width: None,
+            table_row_heights_pt: Vec::new(),
+            image_src_rect: None,
+            image_content_rect: None,
+            connector_points: None,
+            connector_route: None,
+            placeholder_match: None,
+            children: Vec::new(),
+        };
+    }
     let rect = resolved_rect(tree, node_id, styled, origin, cx);
 
     let inherited_offslide = cx.allow_offslide;
@@ -77,8 +93,14 @@ pub(crate) fn extract_layout_node(
     // Compare against the same fractional frame Taffy used to measure the text.
     // Rounding an intrinsic width down can add a whole line during the fit check.
     let text_layout = tree.unrounded_layout(node_id);
+    let text_content_width = matches!(
+        styled.node.kind,
+        NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }
+    )
+    .then(|| text_layout.size.width - text_layout.padding.left - text_layout.padding.right);
     let effective_font_size = checks::check_text_fit(cx, styled, text_layout);
     checks::check_smartart(cx, styled, rect);
+    checks::check_line_categories(cx, styled, rect);
     media::warn_missing_assets(cx, styled);
     let table_row_heights_pt = checks::check_table_fit(cx, styled, rect);
 
@@ -94,6 +116,20 @@ pub(crate) fn extract_layout_node(
         );
     }
 
+    if let NodeKind::Chart(spec) = &styled.node.kind
+        && matches!(
+            spec.kind,
+            presentlib_ir::ChartKind::Bar
+                | presentlib_ir::ChartKind::StackedBar
+                | presentlib_ir::ChartKind::StackedBar100
+        )
+        && spec.axes.iter().any(|axis| {
+            axis.pos == presentlib_ir::AxisPos::Left && (axis.min.is_some() || axis.max.is_some())
+        })
+    {
+        cx.diagnostic(styled, DiagnosticLevel::Advisory,
+            "<chart> left-axis bounds apply to categories on horizontal bars. Use pos=\"bottom\" for value bounds".into());
+    }
     let (image_content_rect, image_src_rect) =
         media::image_geometry(cx, styled, rect, style.padding);
     let children = extract_children(tree, node_id, styled, rect, cx);
@@ -103,6 +139,7 @@ pub(crate) fn extract_layout_node(
         node: styled.node.clone(),
         style,
         effective_font_size,
+        text_content_width,
         table_row_heights_pt,
         image_src_rect,
         image_content_rect,
@@ -143,6 +180,10 @@ fn resolved_rect(
 /// The corporate-template placeholder this node binds to, if it names one.
 fn match_placeholder(cx: &mut ExtractCtx<'_>, styled: &StyledNode) -> Option<PlaceholderMatch> {
     let spec = styled.node.placeholder.as_deref()?;
+    if matches!(styled.node.kind, NodeKind::Grid { .. }) {
+        cx.warn(styled, format!("cannot bind placeholder '{spec}' to a grid. Bind an editable element inside the grid"));
+        return None;
+    }
     let result = cx
         .template_pkg
         .ok_or("no corporate template was supplied")
@@ -195,7 +236,23 @@ fn extract_children(
     in_source_order
         .into_iter()
         .map(|(index, cid)| {
-            extract_layout_node(tree, cid, &styled.children[index], (rect.x, rect.y), cx)
+            let child = &styled.children[index];
+            if !cx.allow_offslide
+                && !child.node.allows_offslide()
+                && styled.style.display != presentlib_style::Display::Stack
+                && tree.style(cid).is_ok_and(|style| {
+                    style.position != Position::Absolute && style.display != Display::None
+                })
+            {
+                checks::check_parent_height(
+                    cx,
+                    styled,
+                    tree.unrounded_layout(node_id),
+                    child,
+                    tree.unrounded_layout(cid),
+                );
+            }
+            extract_layout_node(tree, cid, child, (rect.x, rect.y), cx)
         })
         .collect()
 }

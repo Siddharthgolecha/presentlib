@@ -27,7 +27,7 @@ pub(super) fn parse_pic(
 
     let media = nv_pic_pr
         .and_then(|n| n.child("nvPr"))
-        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, scope, ctx));
+        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, spid, scope, ctx));
     if let Some(payload) = media {
         let style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
         let animate = scope.animation_for(spid, ctx);
@@ -78,19 +78,47 @@ fn extract_asset(
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<String> {
+    extract_part(rid, scope, ctx, None)
+}
+
+pub(super) fn extract_sound(
+    rid: &str,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<String> {
+    extract_part(rid, scope, ctx, Some(presentlib_ir::audio::AudioUse::Cue))
+}
+
+fn extract_part(
+    rid: &str,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+    audio: Option<presentlib_ir::audio::AudioUse>,
+) -> Option<String> {
     let rel = scope.rels.get(rid)?;
     if rel.external {
         return None;
     }
     let media_zip_path = resolve_rel_target(scope.slide_path, &rel.target);
+    let ext = safe_media_extension(&media_zip_path)?;
     if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
+        if let Some(use_as) = audio {
+            let bytes = &ctx
+                .assets
+                .iter()
+                .find(|asset| asset.rel_path == *existing)?
+                .bytes;
+            return use_as.supports_bytes(&ext, bytes).then(|| existing.clone());
+        }
         return Some(existing.clone());
     }
     let bytes = ctx.pkg.read_bytes(&media_zip_path)?;
     if !presentlib_ir::security::validate_package_part(&media_zip_path, &bytes) {
         return None;
     }
-    let ext = safe_media_extension(&media_zip_path)?;
+    if audio.is_some_and(|use_as| !use_as.supports_bytes(&ext, &bytes)) {
+        return None;
+    }
     let idx = ctx.assets.len() + 1;
     let rel_path = format!("assets/image-{idx:02}.{ext}");
     ctx.assets.push(ExtractedAsset {
@@ -108,6 +136,7 @@ fn extract_asset(
 fn parse_media_payload(
     pic: &XmlNode,
     nv_pr: &XmlNode,
+    spid: Option<u32>,
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ElementPayload> {
@@ -133,10 +162,17 @@ fn parse_media_payload(
         .and_then(|bf| bf.child("blip"))
         .and_then(|b| b.attr("r:embed").or_else(|| b.attr("embed")))
         .and_then(|prid| extract_asset(prid, scope, ctx));
+    let playback = spid
+        .and_then(|id| scope.media.get(&id))
+        .copied()
+        .unwrap_or_default();
     Some(ElementPayload::Media {
         kind,
         asset_rel_path,
         poster_rel_path,
+        autoplay: playback.autoplay,
+        loop_playback: playback.loop_playback,
+        muted: playback.muted,
     })
 }
 
@@ -150,6 +186,27 @@ fn image_rel_id(blip: &XmlNode) -> Option<&str> {
 }
 
 /// Cropped pictures fill their box; uncropped ones are fitted inside it.
+pub(super) fn shape_background_image(
+    fill: &XmlNode,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<(String, ImageFit)> {
+    let rid = image_rel_id(fill.child("blip")?)?;
+    let path = extract_asset(rid, scope, ctx)?;
+    let fit = if fill.child("srcRect").is_some() {
+        ImageFit::Cover
+    } else if fill
+        .child("stretch")
+        .and_then(|s| s.child("fillRect"))
+        .is_some_and(|r| !r.attrs.is_empty())
+    {
+        ImageFit::Contain
+    } else {
+        ImageFit::Stretch
+    };
+    Some((path, fit))
+}
+
 fn image_fit(blip_fill: &XmlNode) -> ImageFit {
     if blip_fill
         .child("srcRect")

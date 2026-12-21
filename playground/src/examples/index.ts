@@ -37,7 +37,7 @@ export const examples: ExampleProject[] = [
   {
     id: "welcome",
     title: "Welcome to presentlib",
-    summary: "Presentations as code. Create. Compose. Compile. A three slide tour in the presentlib palette.",
+    summary: "Three slides on what presentlib does, with a native chart and table you can edit.",
     category: "Basics",
     entry: "deck.html",
     files: { "deck.html": welcomeDeck, "styles.css": welcomeCss },

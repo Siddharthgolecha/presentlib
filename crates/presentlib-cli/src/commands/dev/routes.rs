@@ -109,6 +109,7 @@ async fn player_asset(AxumPath(asset): AxumPath<String>) -> Response {
     let (content_type, body) = match asset.as_str() {
         "studio.mjs" => ("text/javascript", include_str!("../../player/studio.mjs")),
         "player.mjs" => ("text/javascript", include_str!("../../player/player.mjs")),
+        "audio.mjs" => ("text/javascript", include_str!("../../player/audio.mjs")),
         "effects.mjs" => ("text/javascript", include_str!("../../player/effects.mjs")),
         "object-player.mjs" => (
             "text/javascript",

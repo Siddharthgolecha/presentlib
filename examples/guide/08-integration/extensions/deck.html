@@ -1,0 +1,85 @@
+<!doctype html>
+<deck title="Electric car sales, 2020 to 2025">
+  <style>
+    slide { padding: 36pt 44pt; gap: 14pt; }
+    h1 { font-size: 28pt; }
+    .kpi { background: surface; padding: 20pt; gap: 6pt; }
+    .kpi h2 { font-size: 44pt; }
+    .lead { font-size: 16pt; color: muted; }
+    .regions { font-size: 16pt; }
+    .columns { font-size: 15pt; }
+    .step { text-align: center; vertical-align: middle; font-size: 18pt; }
+    .source { font-size: 10.5pt; color: muted; }
+  </style>
+  <script>
+    // review.metrics and review.growth are native Rust extensions (see review_host.rs).
+    const review = presentlib.data("review.metrics", "metrics.json");
+    const world = review.world;
+    const last = world.length - 1;
+    review.years.forEach((year, i) => {
+      const regional = review.regions.reduce((sum, region) => sum + region.sales[i], 0);
+      if (regional > world[i]) throw new Error("regional sales exceed the world total in " + year);
+    });
+    const rest = {
+      name: "Rest of the world",
+      sales: world.map((total, i) => total - review.regions.reduce((sum, r) => sum + r.sales[i], 0)),
+    };
+    const millions = (cars) => (cars / 1e6).toFixed(cars < 1e7 ? 2 : 1);
+    const growth = presentlib.call("review.growth", world.slice(-2));
+    const rise = growth.replace("+", "");
+    const regions = review.regions.concat([rest])
+      .map((region) => ({
+        name: region.name,
+        sales: millions(region.sales[last]),
+        share: Math.round((100 * region.sales[last]) / world[last]),
+        growth: presentlib.call("review.growth", region.sales.slice(-2)),
+        rate: region.sales[last] / region.sales[last - 1],
+      }))
+      .sort((a, b) => b.rate - a.rate);
+    const byName = (name) => regions.find((region) => region.name === name);
+    const timesSince = (world[last] / world[0]).toFixed(1);
+  </script>
+
+  <slide name="Sales">
+    <h1>Electric car sales grew {{ rise }} in 2025, to {{ millions(world[last]) }} million</h1>
+    <row gap="28pt" flex="1">
+      <column width="230pt" gap="14pt">
+        <review-kpi p-extension class="kpi" label="World sales, 2025 vs 2024" value="{{ growth }}" />
+        <p>{{ millions(world[last]) }} million new electric cars were sold in 2025, {{ timesSince }} times as many as in 2020.</p>
+        <p class="lead">Battery-electric and plug-in hybrid cars, all markets.</p>
+      </column>
+      <chart kind="column" flex="1" categories="{{ review.years.join(',') }}" show-values="true" format="0.0" show-legend="false"
+             alt="New electric cars sold worldwide, in millions: {{ review.years.map((year, i) => year + ' ' + millions(world[i])).join(', ') }}.">
+        <series name="Electric cars sold (million)" color="primary" values="{{ world.map((cars) => (cars / 1e6).toFixed(2)).join(',') }}" />
+        <axis pos="left" min="0" max="25" major-interval="5" />
+      </chart>
+    </row>
+    <p class="source">Source: {{ review.source }}. IEA data CC BY 4.0. Retrieved 19 December 2026.</p>
+  </slide>
+
+  <slide name="Regions">
+    <h1>Europe grew twice as fast as China in 2025</h1>
+    <p class="lead">New electric cars sold in 2025 by market, in order of growth on 2024. US sales were flat.</p>
+    <ol class="regions" height="124pt" paragraph-margin="24pt" hanging-indent="14pt"
+        numbering="decimal-paren" animate="appear" animate-by="paragraph">
+      <li p-for="r in regions"><b>{{ r.name }}:</b> {{ r.sales }} million, {{ r.growth }} on 2024, {{ r.share }}% of world sales</li>
+    </ol>
+    <p class="columns" width="872pt" height="66pt" text-columns="2" text-column-gap="24pt">
+      China still sold {{ byName("China").share }}% of the world's new electric cars, {{ byName("China").sales }}&nbsp;million of
+      {{ millions(world[last]) }}&nbsp;million. Europe is the IEA's European region. The rest of the world is the world total
+      minus the three named markets. Each growth figure comes from the review.growth extension, which compares the last
+      two years in metrics.json.
+    </p>
+    <row gap="20pt" align="center">
+      <p width="150pt">World sales of new<br />electric cars</p>
+      <shape class="step" kind="rounded" corner-adjustment="18%" fill="surface" width="210pt" height="72pt"
+             animate="blinds-in" animate-group="timeline">2024: {{ millions(world[last - 1]) }} million</shape>
+      <shape kind="arrow" tip-adjustment="65%" shaft-adjustment="40%" fill="subtle" width="100pt" height="72pt"
+             animate="fade" animate-group="timeline" decorative />
+      <shape class="step" kind="chevron" tip-adjustment="25%" fill="primary" color="bg" width="240pt" height="72pt"
+             animate="fly-in" animate-dir="right">2025: {{ millions(world[last]) }} million</shape>
+    </row>
+    <spacer />
+    <p class="source">Source: {{ review.source }}. IEA data CC BY 4.0. Retrieved 19 December 2026.</p>
+  </slide>
+</deck>

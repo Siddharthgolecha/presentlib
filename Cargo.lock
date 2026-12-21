@@ -1336,8 +1336,10 @@ dependencies = [
 
 [[package]]
 name = "presentlib-charts"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
+ "cosmic-text",
+ "presentlib-fonts",
  "presentlib-ir",
  "presentlib-xml",
  "thiserror",
@@ -1346,7 +1348,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-cli"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "axum",
  "base64",
@@ -1375,7 +1377,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-decompile"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cap-fs-ext",
  "cap-std",
@@ -1394,15 +1396,16 @@ dependencies = [
 
 [[package]]
 name = "presentlib-diagram"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
+ "svgtypes 0.16.2",
  "thiserror",
 ]
 
 [[package]]
 name = "presentlib-fonts"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cosmic-text",
  "presentlib-ir",
@@ -1413,7 +1416,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-ir"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64",
  "cap-std",
@@ -1427,7 +1430,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-layout"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cosmic-text",
  "image",
@@ -1444,14 +1447,14 @@ dependencies = [
 
 [[package]]
 name = "presentlib-math"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
 ]
 
 [[package]]
 name = "presentlib-parse"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-script",
@@ -1462,7 +1465,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-pptx"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cosmic-text",
  "presentlib-ir",
@@ -1481,7 +1484,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-pptx-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-layout",
@@ -1491,7 +1494,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-pptx-shapes"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64",
  "image",
@@ -1508,7 +1511,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-py"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-layout",
@@ -1521,7 +1524,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-script"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
  "rquickjs",
@@ -1532,7 +1535,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-smartart"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-xml",
@@ -1541,7 +1544,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-style"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "presentlib-ir",
  "serde",
@@ -1550,7 +1553,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-svg"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cosmic-text",
  "presentlib-charts",
@@ -1569,7 +1572,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-wasm"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "cosmic-text",
  "presentlib-fonts",
@@ -1587,7 +1590,7 @@ dependencies = [
 
 [[package]]
 name = "presentlib-xml"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "quick-xml",
 ]

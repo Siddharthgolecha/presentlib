@@ -1,51 +1,108 @@
 === hello / hybrid
 <!doctype html>
-<deck title="presentlib v1 (Rust)" size="16:9">
+<deck title="Hello, presentlib" size="16:9">
   <link rel="stylesheet" href="styles.css" />
 
   <slide class="slide-1" name="Overview">
-    <row gap="179pt">
-      <h1 class="txt-1 s1-el-2">HTML + CSS for Native PowerPoint</h1>
-      <p class="txt-2 s1-el-3" wrap="false">RUST v1 ALPHA</p>
-    </row>
-    <p class="txt-3 s1-el-4">Write standard HTML &amp; CSS slide markup. Compile directly to <b>native, editable .pptx</b> with exact layout metrics.</p>
-    <shape kind="rect" class="shp-4 s1-el-5"></shape>
     <row gap="16pt">
-      <box class="card-5 s1-el-7">
-        <p class="txt-6 s1-el-8">01 · PARSE</p>
-        <h3 class="txt-7 s1-el-9">Standard HTML + CSS</h3>
-        <p class="txt-8 s1-el-10">Semantic slide tags, <b>:root</b> variables, cascade specificity, and inline rich text.</p>
+      <h1 class="txt-1 s1-el-2">Write slides in HTML and CSS, and open them as native PowerPoint</h1>
+      <p class="txt-2 s1-el-3" wrap="false">Apache-2.0</p>
+    </row>
+    <p class="txt-3 s1-el-4">presentlib compiles a deck written in HTML, CSS and JavaScript into a <b>.pptx</b> file. Text, charts, tables and diagrams arrive as PowerPoint objects that can be edited, not as pictures.</p>
+    <row gap="16pt">
+      <box class="card-4 s1-el-6">
+        <h3 class="txt-5 s1-el-7">1. Write the deck</h3>
+        <p class="txt-6 s1-el-8">Slides are elements, laid out with Flexbox and Grid and styled by a stylesheet such as this one.</p>
+        <p class="txt-7 s1-el-9">&lt;slide&gt; &lt;h1&gt; &lt;chart&gt; &lt;table&gt;</p>
       </box>
-      <box class="card-5 s1-el-11">
-        <p class="txt-6 s1-el-12">02 · LAYOUT</p>
-        <h3 class="txt-7 s1-el-13">Taffy + cosmic-text</h3>
-        <p class="txt-8 s1-el-14">Real CSS Flexbox &amp; Grid paired with true glyph shaping so text never clips or overflows.</p>
+      <box class="card-4 s1-el-10">
+        <h3 class="txt-5 s1-el-11">2. Check it</h3>
+        <p class="txt-6 s1-el-12">Lint reports text that overflows its box and shapes off the slide, and with --accessibility, missing alternative text.</p>
+        <p class="txt-7 s1-el-13">presentlib lint deck.html --strict</p>
       </box>
-      <box class="card-5 s1-el-15">
-        <p class="txt-6 s1-el-16">03 · EMIT</p>
-        <h3 class="txt-7 s1-el-17">Native OOXML &amp; SVG</h3>
-        <p class="txt-8 s1-el-18">Direct <b>.pptx</b> XML generation plus sub-5ms SVG previews for instant hot-reload iteration.</p>
+      <box class="card-4 s1-el-14">
+        <h3 class="txt-5 s1-el-15">3. Build it</h3>
+        <p class="txt-6 s1-el-16">One command writes the .pptx, and SVG or PNG previews of every slide for review.</p>
+        <p class="txt-7 s1-el-17">presentlib build deck.html -o deck.pptx</p>
       </box>
     </row>
+    <table borders="horizontal" class="tbl-8 s1-el-18" header-fill="#f4f4f4" col-widths="341.5,546.5">
+      <tr>
+        <th align="left" bg="#f4f4f4" border-bottom-color="#e0e0e0">You write</th>
+        <th align="left" bg="#f4f4f4" border-bottom-color="#e0e0e0">PowerPoint gets</th>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;h1&gt;, &lt;p&gt;, &lt;ul&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">Text boxes with real paragraphs and bullets</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;chart kind="line"&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">A native chart with its data in an embedded workbook</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;table&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">A native table with one cell for each table cell in the source</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;smartart type="cycle"&gt;, &lt;diagram&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">SmartArt, or shapes joined by connectors</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">animation: pptx-entrance-fade</td>
+        <td align="left" border-bottom-color="#e0e0e0">A PowerPoint animation on the slide's timeline</td>
+      </tr>
+    </table>
+    <p class="txt-9 s1-el-19">This slide is examples/hello.html. Its colours are theme tokens, named once in the :root of hello.css.</p>
   </slide>
 
   <slide class="slide-2" name="Architecture">
-    <h1 class="txt-1 s2-el-19">Compiler Pipeline</h1>
-    <row gap="24pt">
-      <col gap="12pt">
-        <h2 class="txt-9 s2-el-22">Key Design Principles</h2>
-        <ul class="txt-10 s2-el-23">
-          <li>Single public language:<span style="font-weight: normal"> HTML + CSS + JS with zero YAML boilerplate.</span></li>
-          <li>Typed internal IR:<span style="font-weight: normal"> Decouples parsing from layout and rendering backends.</span></li>
-          <li>Strict layout linting:<span style="font-weight: normal"> Catches overflow and out-of-bounds boxes at compile time.</span></li>
-          <li>Zero external deps:<span style="font-weight: normal"> One native Rust binary with embedded QuickJS and SVG preview.</span></li>
-        </ul>
-      </col>
-      <box class="card-11 s2-el-24">
-        <h2 class="txt-12 s2-el-25">Single Binary</h2>
-        <p class="txt-13 s2-el-26">Compiles decks in milliseconds with exact point-level fidelity across PowerPoint, Keynote, and LibreOffice.</p>
+    <h1 class="txt-1 s2-el-20">One binary takes a deck from markup to a native file</h1>
+    <p class="txt-3 s2-el-21">Each stage is a Rust crate in this repository, and the same core runs in the CLI, in Python and, with some limits, in WebAssembly.</p>
+    <row gap="10pt">
+      <box class="card-4 s2-el-23">
+        <h3 class="txt-5 s2-el-24">Parse</h3>
+        <p class="txt-7 s2-el-25">presentlib-parse</p>
+        <p class="txt-10 s2-el-26">HTML into a typed tree of slides and elements.</p>
+      </box>
+      <box class="card-4 s2-el-27">
+        <h3 class="txt-5 s2-el-28">Script</h3>
+        <p class="txt-7 s2-el-29">presentlib-script</p>
+        <p class="txt-10 s2-el-30">Deck JavaScript in an embedded QuickJS, for data and templates.</p>
+      </box>
+      <box class="card-4 s2-el-31">
+        <h3 class="txt-5 s2-el-32">Style</h3>
+        <p class="txt-7 s2-el-33">presentlib-style</p>
+        <p class="txt-10 s2-el-34">The CSS cascade, custom properties and theme tokens.</p>
+      </box>
+      <box class="card-4 s2-el-35">
+        <h3 class="txt-5 s2-el-36">Lay out</h3>
+        <p class="txt-7 s2-el-37">presentlib-layout</p>
+        <p class="txt-10 s2-el-38">Flexbox and Grid with Taffy, text shaped with cosmic-text.</p>
+      </box>
+      <box class="card-4 s2-el-39">
+        <h3 class="txt-5 s2-el-40">Write</h3>
+        <p class="txt-7 s2-el-41">presentlib-pptx</p>
+        <p class="txt-10 s2-el-42">Office Open XML for PowerPoint; presentlib-svg draws the previews.</p>
       </box>
     </row>
+    <row gap="16pt">
+      <box class="card-4 s2-el-44">
+        <h3 class="txt-5 s2-el-45">Design principles</h3>
+        <ul class="txt-11 s2-el-46">
+          <li>One authoring language:<span style="font-weight: normal"> HTML, CSS and JavaScript, with no separate configuration format.</span></li>
+          <li>A typed intermediate tree:<span style="font-weight: normal"> parsing is separate from layout, so every writer sees the same slides.</span></li>
+          <li>Checked before it is opened:<span style="font-weight: normal"> overflow and off-slide boxes are found when the deck is built.</span></li>
+          <li>Native where PowerPoint has an object:<span style="font-weight: normal"> charts, tables, SmartArt, equations and animations.</span></li>
+          <li>Repeatable output:<span style="font-weight: normal"> the same source builds the same file, which the golden tests check byte for byte.</span></li>
+          <li>Bounded scripts:<span style="font-weight: normal"> deck JavaScript has a time budget, 500 ms by default, and no network access.</span></li>
+        </ul>
+      </box>
+      <box class="card-12 s2-el-47">
+        <h2 class="txt-13 s2-el-48">Round trip</h2>
+        <p class="txt-14 s2-el-49">presentlib decompile<span style="font-weight: normal"> turns a .pptx back into HTML and CSS, and </span>verify --native<span style="font-weight: normal"> builds, decompiles and rebuilds a deck to list anything that did not survive.</span></p>
+      </box>
+    </row>
+    <p class="txt-9 s2-el-50">Crate names from crates/ in this repository. Taffy and cosmic-text are open-source Rust libraries.</p>
   </slide>
 
 </deck>
@@ -62,7 +119,7 @@
   --theme-accent3: #009d9a;
   --theme-accent4: #002d5c;
   --theme-accent5: #fa4d56;
-  --theme-accent6: #dcdcdc;
+  --theme-accent6: #ff832b;
   --font-heading: "Helvetica Neue";
   --font-body: "Helvetica Neue";
 }
@@ -75,7 +132,7 @@ slide {
 /* Deduplicated visual & typography styles */
 .txt-1 {
 font-family: "Helvetica Neue";
-  font-size: 34pt;
+  font-size: 28pt;
   font-weight: bold;
   color: #161616;
   text-align: left;
@@ -98,7 +155,7 @@ background: #0f62fe;
 
 .txt-3 {
 font-family: "Helvetica Neue";
-  font-size: 15pt;
+  font-size: 14pt;
   font-weight: normal;
   color: #525252;
   text-align: left;
@@ -106,29 +163,15 @@ font-family: "Helvetica Neue";
   line-height: 1.35;
 }
 
-.shp-4 {
-background: #e0e0e0;
-}
-
-.card-5 {
+.card-4 {
 background: #f4f4f4;
   border: 1pt solid #e0e0e0;
   border-radius: 8pt;
 }
 
-.txt-6 {
+.txt-5 {
 font-family: "Helvetica Neue";
-  font-size: 11pt;
-  font-weight: bold;
-  color: #0f62fe;
-  text-align: left;
-  vertical-align: top;
-  line-height: 1.35;
-}
-
-.txt-7 {
-font-family: "Helvetica Neue";
-  font-size: 18pt;
+  font-size: 16pt;
   font-weight: bold;
   color: #161616;
   text-align: left;
@@ -136,9 +179,9 @@ font-family: "Helvetica Neue";
   line-height: 1.25;
 }
 
-.txt-8 {
+.txt-6 {
 font-family: "Helvetica Neue";
-  font-size: 14pt;
+  font-size: 12pt;
   font-weight: normal;
   color: #161616;
   text-align: left;
@@ -146,33 +189,57 @@ font-family: "Helvetica Neue";
   line-height: 1.35;
 }
 
-.txt-9 {
-font-family: "Helvetica Neue";
-  font-size: 20pt;
-  font-weight: bold;
-  color: #161616;
+.txt-7 {
+font-family: "Menlo";
+  font-size: 10.5pt;
+  font-weight: normal;
+  color: #0f62fe;
   text-align: left;
   vertical-align: top;
-  line-height: 1.25;
+  line-height: 1.35;
+}
+
+.tbl-8 {
+font-size: 12pt;
+}
+
+.txt-9 {
+font-family: "Helvetica Neue";
+  font-size: 10pt;
+  font-weight: normal;
+  color: #525252;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.35;
 }
 
 .txt-10 {
 font-family: "Helvetica Neue";
-  font-size: 14pt;
+  font-size: 11pt;
+  font-weight: normal;
+  color: #161616;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+.txt-11 {
+font-family: "Helvetica Neue";
+  font-size: 12pt;
   font-weight: bold;
   color: #161616;
   vertical-align: top;
   line-height: 1.35;
 }
 
-.card-11 {
-background: linear-gradient(135deg, #0f62fe 0%, #8a3ffc 100%);
+.card-12 {
+background: linear-gradient(135deg, #0f62fe 0%, #002d5c 100%);
   border-radius: 10pt;
 }
 
-.txt-12 {
+.txt-13 {
 font-family: "Helvetica Neue";
-  font-size: 22pt;
+  font-size: 20pt;
   font-weight: bold;
   color: #ffffff;
   text-align: left;
@@ -180,11 +247,11 @@ font-family: "Helvetica Neue";
   line-height: 1.25;
 }
 
-.txt-13 {
+.txt-14 {
 font-family: "Helvetica Neue";
   font-size: 13pt;
-  font-weight: normal;
-  color: #e8f0fe;
+  font-weight: bold;
+  color: #ffffff;
   text-align: left;
   vertical-align: top;
   line-height: 1.35;
@@ -194,166 +261,338 @@ font-family: "Helvetica Neue";
 .slide-1 {
   background: #ffffff;
   padding: 28pt 36pt 28pt 36pt;
-  gap: 18pt;
+  gap: 18.3pt;
 }
 
 .s1-el-2 {
-  width: 579pt;
+  width: 790pt;
 }
 
 .s1-el-3 {
-  width: 130pt;
+  width: 82pt;
+  height: 24pt;
 }
 
 .s1-el-4 {
   width: 888pt;
 }
 
-.s1-el-5 {
-  width: 888pt;
-  height: 1pt;
+.s1-el-6 {
+  width: 285pt;
+  min-height: 126pt;
+  padding: 14pt 16pt 14pt 16pt;
+  gap: 6pt;
 }
 
 .s1-el-7 {
-  width: 285pt;
-  min-height: 366pt;
-  padding: 18pt 18pt 254pt 18pt;
-  gap: 8pt;
+  width: 253pt;
 }
 
 .s1-el-8 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-9 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-10 {
-  width: 249pt;
+  width: 286pt;
+  min-height: 126pt;
+  padding: 14pt 16pt 14pt 16pt;
+  gap: 6pt;
 }
 
 .s1-el-11 {
-  width: 286pt;
-  min-height: 366pt;
-  padding: 18pt 18pt 235pt 18pt;
-  gap: 8pt;
+  width: 254pt;
 }
 
 .s1-el-12 {
-  width: 250pt;
+  width: 254pt;
 }
 
 .s1-el-13 {
-  width: 250pt;
+  width: 254pt;
 }
 
 .s1-el-14 {
-  width: 250pt;
+  width: 285pt;
+  min-height: 126pt;
+  padding: 14pt 16pt 30pt 16pt;
+  gap: 6pt;
 }
 
 .s1-el-15 {
-  width: 285pt;
-  min-height: 366pt;
-  padding: 18pt 18pt 235pt 18pt;
-  gap: 8pt;
+  width: 253pt;
 }
 
 .s1-el-16 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-17 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-18 {
-  width: 249pt;
+  width: 888pt;
+  height: 164pt;
+}
+
+.s1-el-19 {
+  width: 888pt;
 }
 
 .slide-2 {
   background: #ffffff;
   padding: 28pt 36pt 28pt 36pt;
-  gap: 18pt;
+  gap: 14pt;
 }
 
-.s2-el-19 {
+.s2-el-20 {
   width: 888pt;
 }
 
-.s2-el-22 {
-  width: 584pt;
+.s2-el-21 {
+  width: 888pt;
 }
 
 .s2-el-23 {
-  width: 584pt;
+  width: 170pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 27pt 12pt;
+  gap: 5pt;
 }
 
 .s2-el-24 {
-  width: 280pt;
-  min-height: 424pt;
-  padding: 165pt 24pt 164pt 24pt;
-  gap: 13pt;
+  width: 146pt;
 }
 
 .s2-el-25 {
-  width: 232pt;
+  width: 146pt;
 }
 
 .s2-el-26 {
-  width: 232pt;
+  width: 146pt;
+}
+
+.s2-el-27 {
+  width: 169pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 12pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-28 {
+  width: 145pt;
+}
+
+.s2-el-29 {
+  width: 145pt;
+}
+
+.s2-el-30 {
+  width: 145pt;
+}
+
+.s2-el-31 {
+  width: 170pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 27pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-32 {
+  width: 146pt;
+}
+
+.s2-el-33 {
+  width: 146pt;
+}
+
+.s2-el-34 {
+  width: 146pt;
+}
+
+.s2-el-35 {
+  width: 169pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 27pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-36 {
+  width: 145pt;
+}
+
+.s2-el-37 {
+  width: 145pt;
+}
+
+.s2-el-38 {
+  width: 145pt;
+}
+
+.s2-el-39 {
+  width: 170pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 12pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-40 {
+  width: 146pt;
+}
+
+.s2-el-41 {
+  width: 146pt;
+}
+
+.s2-el-42 {
+  width: 146pt;
+}
+
+.s2-el-44 {
+  width: 572pt;
+  min-height: 244pt;
+  padding: 14pt 16pt 58pt 16pt;
+  gap: 6pt;
+}
+
+.s2-el-45 {
+  width: 540pt;
+}
+
+.s2-el-46 {
+  width: 540pt;
+}
+
+.s2-el-47 {
+  width: 300pt;
+  min-height: 244pt;
+  padding: 68pt 22pt 69pt 22pt;
+  gap: 10pt;
+}
+
+.s2-el-48 {
+  width: 256pt;
+}
+
+.s2-el-49 {
+  width: 256pt;
+}
+
+.s2-el-50 {
+  width: 888pt;
 }
 
 
 === hello / hybrid+exact
 <!doctype html>
-<deck title="presentlib v1 (Rust)" size="16:9">
+<deck title="Hello, presentlib" size="16:9">
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="exact-overrides.css" />
 
   <slide class="slide-1" name="Overview">
-    <row class="s1-el-1" gap="179pt">
-      <h1 class="txt-1 s1-el-2">HTML + CSS for Native PowerPoint</h1>
-      <p class="txt-2 s1-el-3" wrap="false">RUST v1 ALPHA</p>
+    <row class="s1-el-1" gap="16pt">
+      <h1 class="txt-1 s1-el-2">Write slides in HTML and CSS, and open them as native PowerPoint</h1>
+      <p class="txt-2 s1-el-3" wrap="false">Apache-2.0</p>
     </row>
-    <p class="txt-3 s1-el-4">Write standard HTML &amp; CSS slide markup. Compile directly to <b>native, editable .pptx</b> with exact layout metrics.</p>
-    <shape kind="rect" class="shp-4 s1-el-5"></shape>
-    <row class="s1-el-6" gap="16pt">
-      <box class="card-5 s1-el-7">
-        <p class="txt-6 s1-el-8">01 · PARSE</p>
-        <h3 class="txt-7 s1-el-9">Standard HTML + CSS</h3>
-        <p class="txt-8 s1-el-10">Semantic slide tags, <b>:root</b> variables, cascade specificity, and inline rich text.</p>
+    <p class="txt-3 s1-el-4">presentlib compiles a deck written in HTML, CSS and JavaScript into a <b>.pptx</b> file. Text, charts, tables and diagrams arrive as PowerPoint objects that can be edited, not as pictures.</p>
+    <row class="s1-el-5" gap="16pt">
+      <box class="card-4 s1-el-6">
+        <h3 class="txt-5 s1-el-7">1. Write the deck</h3>
+        <p class="txt-6 s1-el-8">Slides are elements, laid out with Flexbox and Grid and styled by a stylesheet such as this one.</p>
+        <p class="txt-7 s1-el-9">&lt;slide&gt; &lt;h1&gt; &lt;chart&gt; &lt;table&gt;</p>
       </box>
-      <box class="card-5 s1-el-11">
-        <p class="txt-6 s1-el-12">02 · LAYOUT</p>
-        <h3 class="txt-7 s1-el-13">Taffy + cosmic-text</h3>
-        <p class="txt-8 s1-el-14">Real CSS Flexbox &amp; Grid paired with true glyph shaping so text never clips or overflows.</p>
+      <box class="card-4 s1-el-10">
+        <h3 class="txt-5 s1-el-11">2. Check it</h3>
+        <p class="txt-6 s1-el-12">Lint reports text that overflows its box and shapes off the slide, and with --accessibility, missing alternative text.</p>
+        <p class="txt-7 s1-el-13">presentlib lint deck.html --strict</p>
       </box>
-      <box class="card-5 s1-el-15">
-        <p class="txt-6 s1-el-16">03 · EMIT</p>
-        <h3 class="txt-7 s1-el-17">Native OOXML &amp; SVG</h3>
-        <p class="txt-8 s1-el-18">Direct <b>.pptx</b> XML generation plus sub-5ms SVG previews for instant hot-reload iteration.</p>
+      <box class="card-4 s1-el-14">
+        <h3 class="txt-5 s1-el-15">3. Build it</h3>
+        <p class="txt-6 s1-el-16">One command writes the .pptx, and SVG or PNG previews of every slide for review.</p>
+        <p class="txt-7 s1-el-17">presentlib build deck.html -o deck.pptx</p>
       </box>
     </row>
+    <table borders="horizontal" class="tbl-8 s1-el-18" header-fill="#f4f4f4" col-widths="341.5,546.5">
+      <tr>
+        <th align="left" bg="#f4f4f4" border-bottom-color="#e0e0e0">You write</th>
+        <th align="left" bg="#f4f4f4" border-bottom-color="#e0e0e0">PowerPoint gets</th>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;h1&gt;, &lt;p&gt;, &lt;ul&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">Text boxes with real paragraphs and bullets</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;chart kind="line"&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">A native chart with its data in an embedded workbook</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;table&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">A native table with one cell for each table cell in the source</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;smartart type="cycle"&gt;, &lt;diagram&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">SmartArt, or shapes joined by connectors</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">animation: pptx-entrance-fade</td>
+        <td align="left" border-bottom-color="#e0e0e0">A PowerPoint animation on the slide's timeline</td>
+      </tr>
+    </table>
+    <p class="txt-9 s1-el-19">This slide is examples/hello.html. Its colours are theme tokens, named once in the :root of hello.css.</p>
   </slide>
 
   <slide class="slide-2" name="Architecture">
-    <h1 class="txt-1 s2-el-19">Compiler Pipeline</h1>
-    <row class="s2-el-20" gap="24pt">
-      <col class="s2-el-21" gap="12pt">
-        <h2 class="txt-9 s2-el-22">Key Design Principles</h2>
-        <ul class="txt-10 s2-el-23">
-          <li>Single public language:<span style="font-weight: normal"> HTML + CSS + JS with zero YAML boilerplate.</span></li>
-          <li>Typed internal IR:<span style="font-weight: normal"> Decouples parsing from layout and rendering backends.</span></li>
-          <li>Strict layout linting:<span style="font-weight: normal"> Catches overflow and out-of-bounds boxes at compile time.</span></li>
-          <li>Zero external deps:<span style="font-weight: normal"> One native Rust binary with embedded QuickJS and SVG preview.</span></li>
-        </ul>
-      </col>
-      <box class="card-11 s2-el-24">
-        <h2 class="txt-12 s2-el-25">Single Binary</h2>
-        <p class="txt-13 s2-el-26">Compiles decks in milliseconds with exact point-level fidelity across PowerPoint, Keynote, and LibreOffice.</p>
+    <h1 class="txt-1 s2-el-20">One binary takes a deck from markup to a native file</h1>
+    <p class="txt-3 s2-el-21">Each stage is a Rust crate in this repository, and the same core runs in the CLI, in Python and, with some limits, in WebAssembly.</p>
+    <row class="s2-el-22" gap="10pt">
+      <box class="card-4 s2-el-23">
+        <h3 class="txt-5 s2-el-24">Parse</h3>
+        <p class="txt-7 s2-el-25">presentlib-parse</p>
+        <p class="txt-10 s2-el-26">HTML into a typed tree of slides and elements.</p>
+      </box>
+      <box class="card-4 s2-el-27">
+        <h3 class="txt-5 s2-el-28">Script</h3>
+        <p class="txt-7 s2-el-29">presentlib-script</p>
+        <p class="txt-10 s2-el-30">Deck JavaScript in an embedded QuickJS, for data and templates.</p>
+      </box>
+      <box class="card-4 s2-el-31">
+        <h3 class="txt-5 s2-el-32">Style</h3>
+        <p class="txt-7 s2-el-33">presentlib-style</p>
+        <p class="txt-10 s2-el-34">The CSS cascade, custom properties and theme tokens.</p>
+      </box>
+      <box class="card-4 s2-el-35">
+        <h3 class="txt-5 s2-el-36">Lay out</h3>
+        <p class="txt-7 s2-el-37">presentlib-layout</p>
+        <p class="txt-10 s2-el-38">Flexbox and Grid with Taffy, text shaped with cosmic-text.</p>
+      </box>
+      <box class="card-4 s2-el-39">
+        <h3 class="txt-5 s2-el-40">Write</h3>
+        <p class="txt-7 s2-el-41">presentlib-pptx</p>
+        <p class="txt-10 s2-el-42">Office Open XML for PowerPoint; presentlib-svg draws the previews.</p>
       </box>
     </row>
+    <row class="s2-el-43" gap="16pt">
+      <box class="card-4 s2-el-44">
+        <h3 class="txt-5 s2-el-45">Design principles</h3>
+        <ul class="txt-11 s2-el-46">
+          <li>One authoring language:<span style="font-weight: normal"> HTML, CSS and JavaScript, with no separate configuration format.</span></li>
+          <li>A typed intermediate tree:<span style="font-weight: normal"> parsing is separate from layout, so every writer sees the same slides.</span></li>
+          <li>Checked before it is opened:<span style="font-weight: normal"> overflow and off-slide boxes are found when the deck is built.</span></li>
+          <li>Native where PowerPoint has an object:<span style="font-weight: normal"> charts, tables, SmartArt, equations and animations.</span></li>
+          <li>Repeatable output:<span style="font-weight: normal"> the same source builds the same file, which the golden tests check byte for byte.</span></li>
+          <li>Bounded scripts:<span style="font-weight: normal"> deck JavaScript has a time budget, 500 ms by default, and no network access.</span></li>
+        </ul>
+      </box>
+      <box class="card-12 s2-el-47">
+        <h2 class="txt-13 s2-el-48">Round trip</h2>
+        <p class="txt-14 s2-el-49">presentlib decompile<span style="font-weight: normal"> turns a .pptx back into HTML and CSS, and </span>verify --native<span style="font-weight: normal"> builds, decompiles and rebuilds a deck to list anything that did not survive.</span></p>
+      </box>
+    </row>
+    <p class="txt-9 s2-el-50">Crate names from crates/ in this repository. Taffy and cosmic-text are open-source Rust libraries.</p>
   </slide>
 
 </deck>
@@ -370,7 +609,7 @@ font-family: "Helvetica Neue";
   --theme-accent3: #009d9a;
   --theme-accent4: #002d5c;
   --theme-accent5: #fa4d56;
-  --theme-accent6: #dcdcdc;
+  --theme-accent6: #ff832b;
   --font-heading: "Helvetica Neue";
   --font-body: "Helvetica Neue";
 }
@@ -383,7 +622,7 @@ slide {
 /* Deduplicated visual & typography styles */
 .txt-1 {
 font-family: "Helvetica Neue";
-  font-size: 34pt;
+  font-size: 28pt;
   font-weight: bold;
   color: #161616;
   text-align: left;
@@ -406,7 +645,7 @@ background: #0f62fe;
 
 .txt-3 {
 font-family: "Helvetica Neue";
-  font-size: 15pt;
+  font-size: 14pt;
   font-weight: normal;
   color: #525252;
   text-align: left;
@@ -414,29 +653,15 @@ font-family: "Helvetica Neue";
   line-height: 1.35;
 }
 
-.shp-4 {
-background: #e0e0e0;
-}
-
-.card-5 {
+.card-4 {
 background: #f4f4f4;
   border: 1pt solid #e0e0e0;
   border-radius: 8pt;
 }
 
-.txt-6 {
+.txt-5 {
 font-family: "Helvetica Neue";
-  font-size: 11pt;
-  font-weight: bold;
-  color: #0f62fe;
-  text-align: left;
-  vertical-align: top;
-  line-height: 1.35;
-}
-
-.txt-7 {
-font-family: "Helvetica Neue";
-  font-size: 18pt;
+  font-size: 16pt;
   font-weight: bold;
   color: #161616;
   text-align: left;
@@ -444,9 +669,9 @@ font-family: "Helvetica Neue";
   line-height: 1.25;
 }
 
-.txt-8 {
+.txt-6 {
 font-family: "Helvetica Neue";
-  font-size: 14pt;
+  font-size: 12pt;
   font-weight: normal;
   color: #161616;
   text-align: left;
@@ -454,33 +679,57 @@ font-family: "Helvetica Neue";
   line-height: 1.35;
 }
 
-.txt-9 {
-font-family: "Helvetica Neue";
-  font-size: 20pt;
-  font-weight: bold;
-  color: #161616;
+.txt-7 {
+font-family: "Menlo";
+  font-size: 10.5pt;
+  font-weight: normal;
+  color: #0f62fe;
   text-align: left;
   vertical-align: top;
-  line-height: 1.25;
+  line-height: 1.35;
+}
+
+.tbl-8 {
+font-size: 12pt;
+}
+
+.txt-9 {
+font-family: "Helvetica Neue";
+  font-size: 10pt;
+  font-weight: normal;
+  color: #525252;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.35;
 }
 
 .txt-10 {
 font-family: "Helvetica Neue";
-  font-size: 14pt;
+  font-size: 11pt;
+  font-weight: normal;
+  color: #161616;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+.txt-11 {
+font-family: "Helvetica Neue";
+  font-size: 12pt;
   font-weight: bold;
   color: #161616;
   vertical-align: top;
   line-height: 1.35;
 }
 
-.card-11 {
-background: linear-gradient(135deg, #0f62fe 0%, #8a3ffc 100%);
+.card-12 {
+background: linear-gradient(135deg, #0f62fe 0%, #002d5c 100%);
   border-radius: 10pt;
 }
 
-.txt-12 {
+.txt-13 {
 font-family: "Helvetica Neue";
-  font-size: 22pt;
+  font-size: 20pt;
   font-weight: bold;
   color: #ffffff;
   text-align: left;
@@ -488,11 +737,11 @@ font-family: "Helvetica Neue";
   line-height: 1.25;
 }
 
-.txt-13 {
+.txt-14 {
 font-family: "Helvetica Neue";
   font-size: 13pt;
-  font-weight: normal;
-  color: #e8f0fe;
+  font-weight: bold;
+  color: #ffffff;
   text-align: left;
   vertical-align: top;
   line-height: 1.35;
@@ -502,153 +751,319 @@ font-family: "Helvetica Neue";
 .slide-1 {
   background: #ffffff;
   padding: 28pt 36pt 28pt 36pt;
-  gap: 18pt;
+  gap: 18.3pt;
 }
 
 .s1-el-2 {
-  width: 579pt;
+  width: 790pt;
 }
 
 .s1-el-3 {
-  width: 130pt;
+  width: 82pt;
+  height: 24pt;
 }
 
 .s1-el-4 {
   width: 888pt;
 }
 
-.s1-el-5 {
-  width: 888pt;
-  height: 1pt;
+.s1-el-6 {
+  width: 285pt;
+  min-height: 126pt;
+  padding: 14pt 16pt 14pt 16pt;
+  gap: 6pt;
 }
 
 .s1-el-7 {
-  width: 285pt;
-  min-height: 366pt;
-  padding: 18pt 18pt 254pt 18pt;
-  gap: 8pt;
+  width: 253pt;
 }
 
 .s1-el-8 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-9 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-10 {
-  width: 249pt;
+  width: 286pt;
+  min-height: 126pt;
+  padding: 14pt 16pt 14pt 16pt;
+  gap: 6pt;
 }
 
 .s1-el-11 {
-  width: 286pt;
-  min-height: 366pt;
-  padding: 18pt 18pt 235pt 18pt;
-  gap: 8pt;
+  width: 254pt;
 }
 
 .s1-el-12 {
-  width: 250pt;
+  width: 254pt;
 }
 
 .s1-el-13 {
-  width: 250pt;
+  width: 254pt;
 }
 
 .s1-el-14 {
-  width: 250pt;
+  width: 285pt;
+  min-height: 126pt;
+  padding: 14pt 16pt 30pt 16pt;
+  gap: 6pt;
 }
 
 .s1-el-15 {
-  width: 285pt;
-  min-height: 366pt;
-  padding: 18pt 18pt 235pt 18pt;
-  gap: 8pt;
+  width: 253pt;
 }
 
 .s1-el-16 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-17 {
-  width: 249pt;
+  width: 253pt;
 }
 
 .s1-el-18 {
-  width: 249pt;
+  width: 888pt;
+  height: 164pt;
+}
+
+.s1-el-19 {
+  width: 888pt;
 }
 
 .slide-2 {
   background: #ffffff;
   padding: 28pt 36pt 28pt 36pt;
-  gap: 18pt;
+  gap: 14pt;
 }
 
-.s2-el-19 {
+.s2-el-20 {
   width: 888pt;
 }
 
-.s2-el-22 {
-  width: 584pt;
+.s2-el-21 {
+  width: 888pt;
 }
 
 .s2-el-23 {
-  width: 584pt;
+  width: 170pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 27pt 12pt;
+  gap: 5pt;
 }
 
 .s2-el-24 {
-  width: 280pt;
-  min-height: 424pt;
-  padding: 165pt 24pt 164pt 24pt;
-  gap: 13pt;
+  width: 146pt;
 }
 
 .s2-el-25 {
-  width: 232pt;
+  width: 146pt;
 }
 
 .s2-el-26 {
-  width: 232pt;
+  width: 146pt;
+}
+
+.s2-el-27 {
+  width: 169pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 12pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-28 {
+  width: 145pt;
+}
+
+.s2-el-29 {
+  width: 145pt;
+}
+
+.s2-el-30 {
+  width: 145pt;
+}
+
+.s2-el-31 {
+  width: 170pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 27pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-32 {
+  width: 146pt;
+}
+
+.s2-el-33 {
+  width: 146pt;
+}
+
+.s2-el-34 {
+  width: 146pt;
+}
+
+.s2-el-35 {
+  width: 169pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 27pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-36 {
+  width: 145pt;
+}
+
+.s2-el-37 {
+  width: 145pt;
+}
+
+.s2-el-38 {
+  width: 145pt;
+}
+
+.s2-el-39 {
+  width: 170pt;
+  min-height: 115pt;
+  padding: 12pt 12pt 12pt 12pt;
+  gap: 5pt;
+}
+
+.s2-el-40 {
+  width: 146pt;
+}
+
+.s2-el-41 {
+  width: 146pt;
+}
+
+.s2-el-42 {
+  width: 146pt;
+}
+
+.s2-el-44 {
+  width: 572pt;
+  min-height: 244pt;
+  padding: 14pt 16pt 58pt 16pt;
+  gap: 6pt;
+}
+
+.s2-el-45 {
+  width: 540pt;
+}
+
+.s2-el-46 {
+  width: 540pt;
+}
+
+.s2-el-47 {
+  width: 300pt;
+  min-height: 244pt;
+  padding: 68pt 22pt 69pt 22pt;
+  gap: 10pt;
+}
+
+.s2-el-48 {
+  width: 256pt;
+}
+
+.s2-el-49 {
+  width: 256pt;
+}
+
+.s2-el-50 {
+  width: 888pt;
 }
 
 
 === hello / exact
 <!doctype html>
-<deck title="presentlib v1 (Rust)" size="16:9">
+<deck title="Hello, presentlib" size="16:9">
   <link rel="stylesheet" href="styles.css" />
 
   <slide class="slide-1" name="Overview">
-    <h1 class="txt-1 s1-el-1">HTML + CSS for Native PowerPoint</h1>
-    <p class="txt-2 s1-el-2" wrap="false">RUST v1 ALPHA</p>
-    <p class="txt-3 s1-el-3">Write standard HTML &amp; CSS slide markup. Compile directly to <b>native, editable .pptx</b> with exact layout metrics.</p>
-    <shape kind="rect" class="shp-4 s1-el-4"></shape>
-    <shape kind="rounded" class="shp-5 s1-el-5"></shape>
-    <p class="txt-6 s1-el-6">01 · PARSE</p>
-    <h3 class="txt-7 s1-el-7">Standard HTML + CSS</h3>
-    <p class="txt-8 s1-el-8">Semantic slide tags, <b>:root</b> variables, cascade specificity, and inline rich text.</p>
-    <shape kind="rounded" class="shp-5 s1-el-9"></shape>
-    <p class="txt-6 s1-el-10">02 · LAYOUT</p>
-    <h3 class="txt-7 s1-el-11">Taffy + cosmic-text</h3>
-    <p class="txt-8 s1-el-12">Real CSS Flexbox &amp; Grid paired with true glyph shaping so text never clips or overflows.</p>
-    <shape kind="rounded" class="shp-5 s1-el-13"></shape>
-    <p class="txt-6 s1-el-14">03 · EMIT</p>
-    <h3 class="txt-7 s1-el-15">Native OOXML &amp; SVG</h3>
-    <p class="txt-8 s1-el-16">Direct <b>.pptx</b> XML generation plus sub-5ms SVG previews for instant hot-reload iteration.</p>
+    <h1 class="txt-1 s1-el-1">Write slides in HTML and CSS, and open them as native PowerPoint</h1>
+    <p class="txt-2 s1-el-2" wrap="false">Apache-2.0</p>
+    <p class="txt-3 s1-el-3">presentlib compiles a deck written in HTML, CSS and JavaScript into a <b>.pptx</b> file. Text, charts, tables and diagrams arrive as PowerPoint objects that can be edited, not as pictures.</p>
+    <shape kind="rounded" class="shp-4 s1-el-4" corner-adjustment="6.349%"></shape>
+    <h3 class="txt-5 s1-el-5">1. Write the deck</h3>
+    <p class="txt-6 s1-el-6">Slides are elements, laid out with Flexbox and Grid and styled by a stylesheet such as this one.</p>
+    <p class="txt-7 s1-el-7">&lt;slide&gt; &lt;h1&gt; &lt;chart&gt; &lt;table&gt;</p>
+    <shape kind="rounded" class="shp-4 s1-el-8" corner-adjustment="6.349%"></shape>
+    <h3 class="txt-5 s1-el-9">2. Check it</h3>
+    <p class="txt-6 s1-el-10">Lint reports text that overflows its box and shapes off the slide, and with --accessibility, missing alternative text.</p>
+    <p class="txt-7 s1-el-11">presentlib lint deck.html --strict</p>
+    <shape kind="rounded" class="shp-4 s1-el-12" corner-adjustment="6.349%"></shape>
+    <h3 class="txt-5 s1-el-13">3. Build it</h3>
+    <p class="txt-6 s1-el-14">One command writes the .pptx, and SVG or PNG previews of every slide for review.</p>
+    <p class="txt-7 s1-el-15">presentlib build deck.html -o deck.pptx</p>
+    <table borders="horizontal" class="tbl-8 s1-el-16" header-fill="#f4f4f4" col-widths="341.5,546.5">
+      <tr>
+        <th align="left" bg="#f4f4f4" border-bottom-color="#e0e0e0">You write</th>
+        <th align="left" bg="#f4f4f4" border-bottom-color="#e0e0e0">PowerPoint gets</th>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;h1&gt;, &lt;p&gt;, &lt;ul&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">Text boxes with real paragraphs and bullets</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;chart kind="line"&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">A native chart with its data in an embedded workbook</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;table&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">A native table with one cell for each table cell in the source</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">&lt;smartart type="cycle"&gt;, &lt;diagram&gt;</td>
+        <td align="left" border-bottom-color="#e0e0e0">SmartArt, or shapes joined by connectors</td>
+      </tr>
+      <tr>
+        <td align="left" border-bottom-color="#e0e0e0">animation: pptx-entrance-fade</td>
+        <td align="left" border-bottom-color="#e0e0e0">A PowerPoint animation on the slide's timeline</td>
+      </tr>
+    </table>
+    <p class="txt-9 s1-el-17">This slide is examples/hello.html. Its colours are theme tokens, named once in the :root of hello.css.</p>
   </slide>
 
   <slide class="slide-2" name="Architecture">
-    <h1 class="txt-1 s2-el-17">Compiler Pipeline</h1>
-    <h2 class="txt-9 s2-el-18">Key Design Principles</h2>
-    <ul class="txt-10 s2-el-19">
-      <li>Single public language:<span style="font-weight: normal"> HTML + CSS + JS with zero YAML boilerplate.</span></li>
-      <li>Typed internal IR:<span style="font-weight: normal"> Decouples parsing from layout and rendering backends.</span></li>
-      <li>Strict layout linting:<span style="font-weight: normal"> Catches overflow and out-of-bounds boxes at compile time.</span></li>
-      <li>Zero external deps:<span style="font-weight: normal"> One native Rust binary with embedded QuickJS and SVG preview.</span></li>
+    <h1 class="txt-1 s2-el-18">One binary takes a deck from markup to a native file</h1>
+    <p class="txt-3 s2-el-19">Each stage is a Rust crate in this repository, and the same core runs in the CLI, in Python and, with some limits, in WebAssembly.</p>
+    <shape kind="rounded" class="shp-4 s2-el-20" corner-adjustment="6.957%"></shape>
+    <h3 class="txt-5 s2-el-21">Parse</h3>
+    <p class="txt-7 s2-el-22">presentlib-parse</p>
+    <p class="txt-10 s2-el-23">HTML into a typed tree of slides and elements.</p>
+    <shape kind="rounded" class="shp-4 s2-el-24" corner-adjustment="6.957%"></shape>
+    <h3 class="txt-5 s2-el-25">Script</h3>
+    <p class="txt-7 s2-el-26">presentlib-script</p>
+    <p class="txt-10 s2-el-27">Deck JavaScript in an embedded QuickJS, for data and templates.</p>
+    <shape kind="rounded" class="shp-4 s2-el-28" corner-adjustment="6.957%"></shape>
+    <h3 class="txt-5 s2-el-29">Style</h3>
+    <p class="txt-7 s2-el-30">presentlib-style</p>
+    <p class="txt-10 s2-el-31">The CSS cascade, custom properties and theme tokens.</p>
+    <shape kind="rounded" class="shp-4 s2-el-32" corner-adjustment="6.957%"></shape>
+    <h3 class="txt-5 s2-el-33">Lay out</h3>
+    <p class="txt-7 s2-el-34">presentlib-layout</p>
+    <p class="txt-10 s2-el-35">Flexbox and Grid with Taffy, text shaped with cosmic-text.</p>
+    <shape kind="rounded" class="shp-4 s2-el-36" corner-adjustment="6.957%"></shape>
+    <h3 class="txt-5 s2-el-37">Write</h3>
+    <p class="txt-7 s2-el-38">presentlib-pptx</p>
+    <p class="txt-10 s2-el-39">Office Open XML for PowerPoint; presentlib-svg draws the previews.</p>
+    <shape kind="rounded" class="shp-4 s2-el-40" corner-adjustment="3.279%"></shape>
+    <h3 class="txt-5 s2-el-41">Design principles</h3>
+    <ul class="txt-11 s2-el-42">
+      <li>One authoring language:<span style="font-weight: normal"> HTML, CSS and JavaScript, with no separate configuration format.</span></li>
+      <li>A typed intermediate tree:<span style="font-weight: normal"> parsing is separate from layout, so every writer sees the same slides.</span></li>
+      <li>Checked before it is opened:<span style="font-weight: normal"> overflow and off-slide boxes are found when the deck is built.</span></li>
+      <li>Native where PowerPoint has an object:<span style="font-weight: normal"> charts, tables, SmartArt, equations and animations.</span></li>
+      <li>Repeatable output:<span style="font-weight: normal"> the same source builds the same file, which the golden tests check byte for byte.</span></li>
+      <li>Bounded scripts:<span style="font-weight: normal"> deck JavaScript has a time budget, 500 ms by default, and no network access.</span></li>
     </ul>
-    <shape kind="rounded" class="shp-11 s2-el-20"></shape>
-    <h2 class="txt-12 s2-el-21">Single Binary</h2>
-    <p class="txt-13 s2-el-22">Compiles decks in milliseconds with exact point-level fidelity across PowerPoint, Keynote, and LibreOffice.</p>
+    <shape kind="rounded" class="shp-12 s2-el-43" corner-adjustment="4.098%"></shape>
+    <h2 class="txt-13 s2-el-44">Round trip</h2>
+    <p class="txt-14 s2-el-45">presentlib decompile<span style="font-weight: normal"> turns a .pptx back into HTML and CSS, and </span>verify --native<span style="font-weight: normal"> builds, decompiles and rebuilds a deck to list anything that did not survive.</span></p>
+    <p class="txt-9 s2-el-46">Crate names from crates/ in this repository. Taffy and cosmic-text are open-source Rust libraries.</p>
   </slide>
 
 </deck>
@@ -665,7 +1080,7 @@ font-family: "Helvetica Neue";
   --theme-accent3: #009d9a;
   --theme-accent4: #002d5c;
   --theme-accent5: #fa4d56;
-  --theme-accent6: #dcdcdc;
+  --theme-accent6: #ff832b;
   --font-heading: "Helvetica Neue";
   --font-body: "Helvetica Neue";
 }
@@ -678,7 +1093,7 @@ slide {
 /* Deduplicated visual & typography styles */
 .txt-1 {
 font-family: "Helvetica Neue";
-  font-size: 34pt;
+  font-size: 28pt;
   font-weight: bold;
   color: #161616;
   text-align: left;
@@ -701,7 +1116,7 @@ background: #0f62fe;
 
 .txt-3 {
 font-family: "Helvetica Neue";
-  font-size: 15pt;
+  font-size: 14pt;
   font-weight: normal;
   color: #525252;
   text-align: left;
@@ -710,28 +1125,14 @@ font-family: "Helvetica Neue";
 }
 
 .shp-4 {
-background: #e0e0e0;
-}
-
-.shp-5 {
 background: #f4f4f4;
   border: 1pt solid #e0e0e0;
   border-radius: 8pt;
 }
 
-.txt-6 {
+.txt-5 {
 font-family: "Helvetica Neue";
-  font-size: 11pt;
-  font-weight: bold;
-  color: #0f62fe;
-  text-align: left;
-  vertical-align: top;
-  line-height: 1.35;
-}
-
-.txt-7 {
-font-family: "Helvetica Neue";
-  font-size: 18pt;
+  font-size: 16pt;
   font-weight: bold;
   color: #161616;
   text-align: left;
@@ -739,9 +1140,9 @@ font-family: "Helvetica Neue";
   line-height: 1.25;
 }
 
-.txt-8 {
+.txt-6 {
 font-family: "Helvetica Neue";
-  font-size: 14pt;
+  font-size: 12pt;
   font-weight: normal;
   color: #161616;
   text-align: left;
@@ -749,33 +1150,57 @@ font-family: "Helvetica Neue";
   line-height: 1.35;
 }
 
-.txt-9 {
-font-family: "Helvetica Neue";
-  font-size: 20pt;
-  font-weight: bold;
-  color: #161616;
+.txt-7 {
+font-family: "Menlo";
+  font-size: 10.5pt;
+  font-weight: normal;
+  color: #0f62fe;
   text-align: left;
   vertical-align: top;
-  line-height: 1.25;
+  line-height: 1.35;
+}
+
+.tbl-8 {
+font-size: 12pt;
+}
+
+.txt-9 {
+font-family: "Helvetica Neue";
+  font-size: 10pt;
+  font-weight: normal;
+  color: #525252;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.35;
 }
 
 .txt-10 {
 font-family: "Helvetica Neue";
-  font-size: 14pt;
+  font-size: 11pt;
+  font-weight: normal;
+  color: #161616;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.35;
+}
+
+.txt-11 {
+font-family: "Helvetica Neue";
+  font-size: 12pt;
   font-weight: bold;
   color: #161616;
   vertical-align: top;
   line-height: 1.35;
 }
 
-.shp-11 {
-background: linear-gradient(135deg, #0f62fe 0%, #8a3ffc 100%);
+.shp-12 {
+background: linear-gradient(135deg, #0f62fe 0%, #002d5c 100%);
   border-radius: 10pt;
 }
 
-.txt-12 {
+.txt-13 {
 font-family: "Helvetica Neue";
-  font-size: 22pt;
+  font-size: 20pt;
   font-weight: bold;
   color: #ffffff;
   text-align: left;
@@ -783,11 +1208,11 @@ font-family: "Helvetica Neue";
   line-height: 1.25;
 }
 
-.txt-13 {
+.txt-14 {
 font-family: "Helvetica Neue";
   font-size: 13pt;
-  font-weight: normal;
-  color: #e8f0fe;
+  font-weight: bold;
+  color: #ffffff;
   text-align: left;
   vertical-align: top;
   line-height: 1.35;
@@ -802,180 +1227,372 @@ font-family: "Helvetica Neue";
   position: absolute;
   left: 36pt;
   top: 28pt;
-  width: 579pt;
-  height: 42pt;
+  width: 790pt;
+  height: 68pt;
 }
 
 .s1-el-2 {
   position: absolute;
-  left: 794pt;
-  top: 33pt;
-  width: 130pt;
-  height: 32pt;
+  left: 842pt;
+  top: 50pt;
+  width: 82pt;
+  height: 24pt;
 }
 
 .s1-el-3 {
   position: absolute;
   left: 36pt;
-  top: 88pt;
+  top: 110pt;
   width: 888pt;
-  height: 21pt;
+  height: 39pt;
 }
 
 .s1-el-4 {
   position: absolute;
   left: 36pt;
-  top: 127pt;
-  width: 888pt;
-  height: 1pt;
+  top: 163pt;
+  width: 285pt;
+  height: 126pt;
 }
 
 .s1-el-5 {
   position: absolute;
-  left: 36pt;
-  top: 146pt;
-  width: 285pt;
-  height: 366pt;
+  left: 52pt;
+  top: 177pt;
+  width: 253pt;
+  height: 21pt;
 }
 
 .s1-el-6 {
   position: absolute;
-  left: 54pt;
-  top: 164pt;
-  width: 249pt;
-  height: 16pt;
+  left: 52pt;
+  top: 204pt;
+  width: 253pt;
+  height: 50pt;
 }
 
 .s1-el-7 {
   position: absolute;
-  left: 54pt;
-  top: 188pt;
-  width: 249pt;
-  height: 23pt;
+  left: 52pt;
+  top: 260pt;
+  width: 253pt;
+  height: 15pt;
 }
 
 .s1-el-8 {
   position: absolute;
-  left: 54pt;
-  top: 219pt;
-  width: 249pt;
-  height: 39pt;
+  left: 337pt;
+  top: 163pt;
+  width: 286pt;
+  height: 126pt;
 }
 
 .s1-el-9 {
   position: absolute;
-  left: 337pt;
-  top: 146pt;
-  width: 286pt;
-  height: 366pt;
+  left: 353pt;
+  top: 177pt;
+  width: 254pt;
+  height: 21pt;
 }
 
 .s1-el-10 {
   position: absolute;
-  left: 355pt;
-  top: 164pt;
-  width: 250pt;
-  height: 16pt;
+  left: 353pt;
+  top: 204pt;
+  width: 254pt;
+  height: 50pt;
 }
 
 .s1-el-11 {
   position: absolute;
-  left: 355pt;
-  top: 188pt;
-  width: 250pt;
-  height: 23pt;
+  left: 353pt;
+  top: 260pt;
+  width: 254pt;
+  height: 15pt;
 }
 
 .s1-el-12 {
   position: absolute;
-  left: 355pt;
-  top: 219pt;
-  width: 250pt;
-  height: 58pt;
+  left: 639pt;
+  top: 163pt;
+  width: 285pt;
+  height: 126pt;
 }
 
 .s1-el-13 {
   position: absolute;
-  left: 639pt;
-  top: 146pt;
-  width: 285pt;
-  height: 366pt;
+  left: 655pt;
+  top: 177pt;
+  width: 253pt;
+  height: 21pt;
 }
 
 .s1-el-14 {
   position: absolute;
-  left: 657pt;
-  top: 164pt;
-  width: 249pt;
-  height: 16pt;
+  left: 655pt;
+  top: 204pt;
+  width: 253pt;
+  height: 33pt;
 }
 
 .s1-el-15 {
   position: absolute;
-  left: 657pt;
-  top: 188pt;
-  width: 249pt;
-  height: 23pt;
+  left: 655pt;
+  top: 243pt;
+  width: 253pt;
+  height: 16pt;
 }
 
 .s1-el-16 {
   position: absolute;
-  left: 657pt;
-  top: 219pt;
-  width: 249pt;
-  height: 58pt;
+  left: 36pt;
+  top: 303pt;
+  width: 888pt;
+  height: 164pt;
+}
+
+.s1-el-17 {
+  position: absolute;
+  left: 36pt;
+  top: 498pt;
+  width: 888pt;
+  height: 14pt;
 }
 
 .slide-2 {
   background: #ffffff;
 }
 
-.s2-el-17 {
+.s2-el-18 {
   position: absolute;
   left: 36pt;
   top: 28pt;
   width: 888pt;
-  height: 42pt;
-}
-
-.s2-el-18 {
-  position: absolute;
-  left: 36pt;
-  top: 88pt;
-  width: 584pt;
-  height: 26pt;
+  height: 35pt;
 }
 
 .s2-el-19 {
   position: absolute;
   left: 36pt;
-  top: 126pt;
-  width: 584pt;
-  height: 97pt;
+  top: 77pt;
+  width: 888pt;
+  height: 20pt;
 }
 
 .s2-el-20 {
   position: absolute;
-  left: 644pt;
-  top: 88pt;
-  width: 280pt;
-  height: 424pt;
+  left: 36pt;
+  top: 111pt;
+  width: 170pt;
+  height: 115pt;
 }
 
 .s2-el-21 {
   position: absolute;
-  left: 668pt;
-  top: 253pt;
-  width: 232pt;
-  height: 28pt;
+  left: 48pt;
+  top: 123pt;
+  width: 146pt;
+  height: 21pt;
 }
 
 .s2-el-22 {
   position: absolute;
-  left: 668pt;
-  top: 294pt;
-  width: 232pt;
-  height: 54pt;
+  left: 48pt;
+  top: 149pt;
+  width: 146pt;
+  height: 15pt;
+}
+
+.s2-el-23 {
+  position: absolute;
+  left: 48pt;
+  top: 169pt;
+  width: 146pt;
+  height: 30pt;
+}
+
+.s2-el-24 {
+  position: absolute;
+  left: 216pt;
+  top: 111pt;
+  width: 169pt;
+  height: 115pt;
+}
+
+.s2-el-25 {
+  position: absolute;
+  left: 228pt;
+  top: 123pt;
+  width: 145pt;
+  height: 21pt;
+}
+
+.s2-el-26 {
+  position: absolute;
+  left: 228pt;
+  top: 149pt;
+  width: 145pt;
+  height: 15pt;
+}
+
+.s2-el-27 {
+  position: absolute;
+  left: 228pt;
+  top: 169pt;
+  width: 145pt;
+  height: 45pt;
+}
+
+.s2-el-28 {
+  position: absolute;
+  left: 395pt;
+  top: 111pt;
+  width: 170pt;
+  height: 115pt;
+}
+
+.s2-el-29 {
+  position: absolute;
+  left: 407pt;
+  top: 123pt;
+  width: 146pt;
+  height: 21pt;
+}
+
+.s2-el-30 {
+  position: absolute;
+  left: 407pt;
+  top: 149pt;
+  width: 146pt;
+  height: 15pt;
+}
+
+.s2-el-31 {
+  position: absolute;
+  left: 407pt;
+  top: 169pt;
+  width: 146pt;
+  height: 30pt;
+}
+
+.s2-el-32 {
+  position: absolute;
+  left: 575pt;
+  top: 111pt;
+  width: 169pt;
+  height: 115pt;
+}
+
+.s2-el-33 {
+  position: absolute;
+  left: 587pt;
+  top: 123pt;
+  width: 145pt;
+  height: 21pt;
+}
+
+.s2-el-34 {
+  position: absolute;
+  left: 587pt;
+  top: 149pt;
+  width: 145pt;
+  height: 15pt;
+}
+
+.s2-el-35 {
+  position: absolute;
+  left: 587pt;
+  top: 169pt;
+  width: 145pt;
+  height: 30pt;
+}
+
+.s2-el-36 {
+  position: absolute;
+  left: 754pt;
+  top: 111pt;
+  width: 170pt;
+  height: 115pt;
+}
+
+.s2-el-37 {
+  position: absolute;
+  left: 766pt;
+  top: 123pt;
+  width: 146pt;
+  height: 21pt;
+}
+
+.s2-el-38 {
+  position: absolute;
+  left: 766pt;
+  top: 149pt;
+  width: 146pt;
+  height: 15pt;
+}
+
+.s2-el-39 {
+  position: absolute;
+  left: 766pt;
+  top: 169pt;
+  width: 146pt;
+  height: 45pt;
+}
+
+.s2-el-40 {
+  position: absolute;
+  left: 36pt;
+  top: 240pt;
+  width: 572pt;
+  height: 244pt;
+}
+
+.s2-el-41 {
+  position: absolute;
+  left: 52pt;
+  top: 254pt;
+  width: 540pt;
+  height: 21pt;
+}
+
+.s2-el-42 {
+  position: absolute;
+  left: 52pt;
+  top: 281pt;
+  width: 540pt;
+  height: 145pt;
+}
+
+.s2-el-43 {
+  position: absolute;
+  left: 624pt;
+  top: 240pt;
+  width: 300pt;
+  height: 244pt;
+}
+
+.s2-el-44 {
+  position: absolute;
+  left: 646pt;
+  top: 308pt;
+  width: 256pt;
+  height: 26pt;
+}
+
+.s2-el-45 {
+  position: absolute;
+  left: 646pt;
+  top: 344pt;
+  width: 256pt;
+  height: 71pt;
+}
+
+.s2-el-46 {
+  position: absolute;
+  left: 36pt;
+  top: 498pt;
+  width: 888pt;
+  height: 14pt;
 }
 
 

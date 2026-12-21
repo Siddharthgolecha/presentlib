@@ -246,6 +246,14 @@ impl SvgRenderer<'_> {
         }
 
         match shape {
+            ShapeKind::Line => {
+                if !stroke.is_empty() {
+                    self.out.push_str(&format!(
+                        "  <line x1=\"{:.2}\" y1=\"{:.2}\" x2=\"{:.2}\" y2=\"{:.2}\"{stroke}{opacity}/>\n",
+                        r.x, r.y, r.x + r.width, r.y + r.height,
+                    ));
+                }
+            }
             ShapeKind::Rect | ShapeKind::Rounded
                 if ln.style.corner_radii.iter().any(Option::is_some)
                     && (shape != ShapeKind::Rounded
@@ -271,6 +279,20 @@ impl SvgRenderer<'_> {
                     r.height / 2.0
                 ));
             }
+            ShapeKind::Cylinder => {
+                let (x, y, w, h) = (r.x, r.y, r.width, r.height);
+                let rx = w / 2.0;
+                let ry = w.min(h) / 6.0;
+                let top = y + ry;
+                let bottom = y + h - ry;
+                let right = x + w;
+                self.out.push_str(&format!(
+                    "  <path d=\"M{x:.2},{top:.2} A{rx:.2},{ry:.2} 0 0 1 {right:.2},{top:.2} V{bottom:.2} A{rx:.2},{ry:.2} 0 0 1 {x:.2},{bottom:.2} Z\" fill=\"{fill}\"{stroke}{opacity}/>",
+                ));
+                self.out.push_str(&format!(
+                    "  <path d=\"M{x:.2},{top:.2} A{rx:.2},{ry:.2} 0 0 0 {right:.2},{top:.2}\" fill=\"none\"{stroke}{opacity}/>",
+                ));
+            }
             ShapeKind::Diamond => self.emit_polygon(&diamond_points(r), &fill, &stroke, opacity),
             ShapeKind::Triangle => self.emit_polygon(&triangle_points(r), &fill, &stroke, opacity),
             ShapeKind::Chevron | ShapeKind::Pentagon => {
@@ -293,7 +315,9 @@ impl SvgRenderer<'_> {
                 );
             }
             _ => {
-                let rx = if shape == ShapeKind::Rounded {
+                let rx = if shape == ShapeKind::Stadium {
+                    r.width.min(r.height) / 2.0
+                } else if shape == ShapeKind::Rounded {
                     presentlib_ir::native_shape::preset_adjustment(
                         &ln.node.attrs,
                         "corner-adjustment",

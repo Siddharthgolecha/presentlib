@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use presentlib_ir::{ArrowHead, Color, ShapeKind};
+use presentlib_ir::{ArrowHead, ShapeKind};
 
 use crate::{DiagramError, strip_prefix_ignore_case};
 
@@ -17,9 +17,9 @@ pub(crate) enum FlowDir {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct NodeStyleOverride {
-    pub fill: Option<Color>,
-    pub stroke: Option<Color>,
-    pub color: Option<Color>,
+    pub fill: Option<String>,
+    pub stroke: Option<String>,
+    pub color: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -43,6 +43,7 @@ pub(crate) struct FlowEdge {
 #[derive(Debug, Clone)]
 pub(crate) struct Subgraph {
     pub title: String,
+    pub parent: Option<usize>,
 }
 
 pub(crate) struct FlowGraph {
@@ -123,13 +124,13 @@ impl GraphBuilder {
 
 fn apply_override(dst: &mut NodeStyleOverride, src: &NodeStyleOverride) {
     if src.fill.is_some() {
-        dst.fill = src.fill;
+        dst.fill.clone_from(&src.fill);
     }
     if src.stroke.is_some() {
-        dst.stroke = src.stroke;
+        dst.stroke.clone_from(&src.stroke);
     }
     if src.color.is_some() {
-        dst.color = src.color;
+        dst.color.clone_from(&src.color);
     }
 }
 
@@ -173,7 +174,11 @@ impl FlowParser {
         }
     }
 
-    fn parse_line(&mut self, line: &str) -> Result<(), DiagramError> {
+    fn parse_line(
+        &mut self,
+        line: &str,
+        warn: &mut impl FnMut(String),
+    ) -> Result<(), DiagramError> {
         if let Some(rest) = strip_prefix_ignore_case(line, "subgraph ") {
             self.open_subgraph(rest.trim());
         } else if line.eq_ignore_ascii_case("end") {
@@ -188,7 +193,7 @@ impl FlowParser {
             self.add_class_assignment(rest);
         } else {
             // Split chained edges on the line: `A[x] -->|ok| B --> C`
-            parse_edge_chain(line, &mut self.b, &mut self.edges)?;
+            parse_edge_chain(line, &mut self.b, &mut self.edges, warn)?;
         }
         Ok(())
     }
@@ -197,6 +202,7 @@ impl FlowParser {
         let sg_idx = self.b.subgraphs.len();
         self.b.subgraphs.push(Subgraph {
             title: parse_subgraph_title(rest),
+            parent: self.b.subgraph_stack.last().copied(),
         });
         self.b.subgraph_stack.push(sg_idx);
     }
@@ -252,13 +258,29 @@ impl FlowParser {
     }
 }
 
-pub(crate) fn parse_flowchart(lines: &[&str]) -> Result<FlowGraph, DiagramError> {
+pub(crate) fn parse_flowchart(
+    lines: &[&str],
+    warn: &mut impl FnMut(String),
+) -> Result<FlowGraph, DiagramError> {
+    if let Some(direction) = lines[0].split_whitespace().nth(1)
+        && !matches!(
+            direction
+                .trim_end_matches(';')
+                .to_ascii_uppercase()
+                .as_str(),
+            "TD" | "TB" | "BT" | "LR" | "RL"
+        )
+    {
+        warn(format!(
+            "unsupported Mermaid flowchart direction {direction:?}"
+        ));
+    }
     let dir = parse_flow_dir(lines[0]);
     let mut parser = FlowParser::new();
     for &raw_line in &lines[1..] {
         let line = raw_line.trim().trim_end_matches(';');
         if !line.is_empty() {
-            parser.parse_line(line)?;
+            parser.parse_line(line, warn)?;
         }
     }
     Ok(parser.finish(dir))
@@ -273,9 +295,9 @@ fn parse_style_kvs(s: &str) -> NodeStyleOverride {
         let key = k.trim().to_ascii_lowercase();
         let val = v.trim();
         match key.as_str() {
-            "fill" => ovr.fill = Color::from_hex(val),
-            "stroke" => ovr.stroke = Color::from_hex(val),
-            "color" => ovr.color = Color::from_hex(val),
+            "fill" => ovr.fill = Some(val.to_owned()),
+            "stroke" => ovr.stroke = Some(val.to_owned()),
+            "color" => ovr.color = Some(val.to_owned()),
             _ => {}
         }
     }
@@ -400,6 +422,7 @@ fn parse_edge_chain(
     line: &str,
     b: &mut GraphBuilder,
     edges: &mut Vec<FlowEdge>,
+    warn: &mut impl FnMut(String),
 ) -> Result<(), DiagramError> {
     let mut cursor = 0usize;
     let mut prev_nodes: Vec<usize> = Vec::new();
@@ -419,6 +442,11 @@ fn parse_edge_chain(
             .unwrap_or(line.len());
         let rhs = line[op.end_pos..rhs_end].trim();
         let rhs_nodes = parse_node_group(rhs, b)?;
+        if sources.is_empty() || rhs_nodes.is_empty() {
+            warn(format!(
+                "Mermaid flowchart edge is missing an endpoint: {line:?}"
+            ));
+        }
 
         for &u in &sources {
             for &v in &rhs_nodes {
@@ -506,8 +534,8 @@ fn parse_single_node(tok: &str, b: &mut GraphBuilder) -> Result<Option<usize>, D
 
 fn parse_node_shape_label(rest: &str) -> (String, ShapeKind) {
     let patterns: &[(&str, &str, ShapeKind)] = &[
-        ("([", "])", ShapeKind::Rounded),
-        ("[(", ")]", ShapeKind::Rounded),
+        ("([", "])", ShapeKind::Stadium),
+        ("[(", ")]", ShapeKind::Cylinder),
         ("((", "))", ShapeKind::Circle),
         ("[[", "]]", ShapeKind::Rect),
         ("{{", "}}", ShapeKind::Diamond),

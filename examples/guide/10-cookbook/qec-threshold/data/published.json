@@ -1,0 +1,101 @@
+{
+  "about": "Values quoted from the cited papers, each with the place it appears. Uncertainties are 1 sigma as published. qec.js recomputes what it can from data/zenodo-logical-errors.json and checks it against these.",
+  "qec2025": {
+    "lambda": {
+      "nn": { "value": 2.14, "sigma": 0.02, "where": "Abstract; main text, 'A surface code memory below threshold'" },
+      "libra": { "value": 2.04, "sigma": 0.02, "where": "Main text, 'A surface code memory below threshold' (ensembled matching synthesis)" }
+    },
+    "eps": {
+      "where": "Supplementary Information, Table S1, Fig. 1d columns (105-qubit processor)",
+      "distances": [3, 5, 7],
+      "nn": { "value": [6.50e-3, 3.03e-3, 1.43e-3], "sigma": [0.06e-3, 0.03e-3, 0.03e-3] },
+      "libra": { "value": [7.12e-3, 3.49e-3, 1.71e-3], "sigma": [0.06e-3, 0.04e-3, 0.03e-3] }
+    },
+    "nnPerGrid": {
+      "where": "Supplementary Information, Table S7 (neural network decoder, each grid and basis)",
+      "rows": [
+        ["distance-3 (0, 0)", 3, 0.00561, 0.00013, 0.00516, 0.00008],
+        ["distance-3 (0, 4)", 3, 0.00562, 0.00015, 0.00526, 0.00014],
+        ["distance-3 (0, 8)", 3, 0.00519, 0.00012, 0.00475, 0.00021],
+        ["distance-3 (4, 0)", 3, 0.00672, 0.00021, 0.00596, 0.00023],
+        ["distance-3 (4, 4)", 3, 0.01044, 0.00045, 0.00800, 0.00030],
+        ["distance-3 (4, 8)", 3, 0.00641, 0.00028, 0.00516, 0.00039],
+        ["distance-3 (8, 0)", 3, 0.00678, 0.00030, 0.00724, 0.00024],
+        ["distance-3 (8, 4)", 3, 0.00982, 0.00021, 0.00854, 0.00012],
+        ["distance-3 (8, 8)", 3, 0.00507, 0.00015, 0.00533, 0.00014],
+        ["distance-5 (0, 0)", 5, 0.00294, 0.00008, 0.00229, 0.00008],
+        ["distance-5 (0, 4)", 5, 0.00311, 0.00007, 0.00238, 0.00009],
+        ["distance-5 (4, 0)", 5, 0.00362, 0.00008, 0.00326, 0.00014],
+        ["distance-5 (4, 4)", 5, 0.00352, 0.00008, 0.00309, 0.00009],
+        ["distance-7 (0, 0)", 7, 0.00155, 0.00004, 0.00130, 0.00004]
+      ],
+      "columns": ["grid", "distance", "X error per cycle", "X sigma", "Z error per cycle", "Z sigma"]
+    },
+    "qubitsD7": { "data": 49, "measure": 48, "leakageRemoval": 4, "total": 101, "where": "Abstract (101 qubits); main text (49 data, 48 measure, 4 leakage removal)" },
+    "processorQubits": { "large": 105, "small": 72, "where": "Main text, introduction" },
+    "pdet": { "distances": [3, 5, 7], "value": [7.7, 8.5, 8.7], "unit": "%", "where": "Main text, 'A surface code memory below threshold'" },
+    "coherence": { "T1": 68, "T2cpmg": 89, "unit": "us", "where": "Main text, 'A surface code memory below threshold' (means, 105-qubit processor)" },
+    "lifetime": {
+      "logical": [291, 6], "median": [85, 7], "best": [119, 13], "factor": [2.4, 0.3], "unit": "us",
+      "where": "Main text, 'A surface code memory below threshold' (distance-7 logical qubit and its constituent physical qubits)"
+    },
+    "cycles": { "max": 250, "shotsPerBasis": 50000, "where": "Main text; Zenodo metadata.json" },
+    "lambdaSim": { "value": 2.25, "sigma": 0.02, "where": "Fig. 1d caption (simulation to d = 11, ensembled matching synthesis)" },
+    "extrapolation": { "target": 1e-6, "distance": 27, "qubits": 1457, "where": "Outlook" },
+    "halving": { "orders": 4, "where": "Outlook ('reducing physical error rates by a factor of two would improve the distance-27 logical performance by four orders of magnitude')" },
+    "realTime": {
+      "where": "Main text, 'Real-time decoding'; Supplementary Information, Table S1, Fig. 4c columns (72-qubit processor)",
+      "cycleTime": 1.1, "latency": [63, 17], "latencyCycles": 1000000, "nnPerCycle": 24, "unit": "us",
+      "rt": { "eps3": [7.1e-3, 0.3e-3], "eps5": [3.5e-3, 0.1e-3], "lambda": [2.0, 0.1] },
+      "nn": { "eps3": [5.9e-3, 0.1e-3], "eps5": [2.69e-3, 0.08e-3], "lambda": [2.18, 0.09] },
+      "libra": { "eps3": [6.1e-3, 0.2e-3], "eps5": [2.70e-3, 0.08e-3] }
+    },
+    "limits": {
+      "where": "Main text, 'Logical error sensitivity' and 'A repetition code memory in the ultralow-error regime'",
+      "powerLawFraction": 0.8,
+      "crossingPdet": 20,
+      "budgetExcessPct": 14,
+      "budgetLeakageStrayPct": 17,
+      "cmLambda72": [1.97, 0.02],
+      "dqlrLambdaGainPct": 35,
+      "dqlrPdetDropPct": 12,
+      "driftLambda": [2.18, 0.07], "driftBest": [2.31, 0.02], "driftRuns": 16, "driftHours": 15,
+      "repDistance": 29, "repLambda": [8.4, 0.1], "repFloor": 1e-10, "repCycles": 2e10, "repHours": 5.5,
+      "bursts": 6, "burstEveryCycles": 3e9, "burstQubits": 30, "burstDecay": [369, 6], "burstDecayUnit": "us",
+      "previousFloor": 1e-6, "previousImpactEverySeconds": 10
+    }
+  },
+  "qec2023": {
+    "where": "Abstract and main text, 'Logical error scaling' (approximate maximum-likelihood decoder, fit from t = 3 to 25)",
+    "eps3": [3.028e-2, 0.023e-2],
+    "eps5": [2.914e-2, 0.016e-2],
+    "relativeReductionPct": 4,
+    "improveNeededPct": 20,
+    "cycles": 25,
+    "fitFrom": 3,
+    "processorQubits": 72,
+    "d5Qubits": { "data": 25, "measure": 24 },
+    "coherence": { "T1": 20, "T2cpmg": 30, "unit": "us" },
+    "pdetW4": { "d5": 0.185, "d3": 0.175 },
+    "repetitionFloor": 1.7e-6
+  },
+  "bravyi2024": {
+    "where": "Abstract; main text (Table 1 discussion, Fig. 3)",
+    "code": { "n": 144, "k": 12, "d": 12 },
+    "physical": 288,
+    "p": 1e-3,
+    "pL": 2e-7,
+    "cycles": "nearly 1 million",
+    "surfaceAbstract": "nearly 3,000",
+    "surfaceText": "more than 3,000",
+    "surfaceD11Rate": 241,
+    "saving": 10,
+    "threshold": 0.7,
+    "degree": 6,
+    "thickness": 2,
+    "checkWeight": 6,
+    "depth": 8,
+    "cnotLayers": 7,
+    "connectionsPerQubit": 7
+  }
+}

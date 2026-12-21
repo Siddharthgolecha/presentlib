@@ -1,0 +1,6 @@
+/* Passed to the WebAssembly build as an asset: <link href> resolves from the asset map. */
+slide { padding: 36pt 44pt; gap: 14pt; }
+h1 { font-size: 28pt; }
+.share { font-size: 34pt; font-weight: bold; }
+.label { font-size: 13pt; color: muted; }
+.source { font-size: 10.5pt; color: muted; }

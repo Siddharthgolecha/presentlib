@@ -12,6 +12,7 @@ use presentlib_ir::{DeckMetadata, NoteBlock, RichSpan, SlideSection, Transition}
 
 pub(super) struct DeckHtmlInputs<'a> {
     pub title: Option<&'a str>,
+    pub template: Option<&'a str>,
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
     pub size_attr: String,
@@ -49,6 +50,9 @@ fn push_deck_head(deck_html: &mut String, inputs: &DeckHtmlInputs<'_>) {
     put!(deck_html, "<deck");
     if let Some(t) = inputs.title {
         put!(deck_html, " title=\"{}\"", html_attr_escape(t));
+    }
+    if let Some(template) = inputs.template {
+        put!(deck_html, r#" template="{}""#, html_attr_escape(template));
     }
     let metadata = inputs.metadata;
     let attrs = [
@@ -154,9 +158,14 @@ pub(super) fn emit_slide(
     let slide_cls = format!("slide-{slide_num}");
     register_slide_layout(inf, &slide_cls, cx);
 
-    push_slide_open_tag(inf, &slide_cls, out);
+    push_slide_open_tag(inf, &slide_cls, cx.preserve_template, out);
     push_notes(inf, out);
 
+    if !cx.preserve_template {
+        for child in &inf.background_children {
+            emit_node(child, slide_num, 1, cx, out);
+        }
+    }
     for child in inf.flow_children.iter().chain(&inf.overlay_children) {
         emit_node(child, slide_num, 1, cx, out);
     }
@@ -164,10 +173,42 @@ pub(super) fn emit_slide(
     putln!(out, "</slide>");
 }
 
-fn push_slide_open_tag(inf: &InferredSlide, slide_cls: &str, out: &mut String) {
+fn push_slide_open_tag(
+    inf: &InferredSlide,
+    slide_cls: &str,
+    preserve_template: bool,
+    out: &mut String,
+) {
     put!(out, "<slide class=\"{slide_cls}\"");
     if let Some(name) = &inf.slide.name {
         put!(out, " name=\"{}\"", html_attr_escape(name));
+    }
+    if preserve_template {
+        if let Some(layout) = inf.slide.source_layout.as_deref() {
+            put!(out, r#" layout="{}""#, html_attr_escape(layout));
+        }
+        if !inf.slide.show_master_artwork {
+            out.push_str(r#" show-master-artwork="false""#);
+        }
+    }
+    let audio = &inf.slide.audio;
+    if let Some(cue) = &audio.transition {
+        put!(out, " transition-sound=\"{}\"", html_attr_escape(cue));
+    }
+    if let Some(track) = &audio.background {
+        put!(out, " background-audio=\"{}\"", html_attr_escape(track));
+        match audio.range {
+            presentlib_ir::audio::MusicRange::Slides(count) if count != 1 => {
+                put!(out, " background-audio-slides=\"{count}\"");
+            }
+            presentlib_ir::audio::MusicRange::End => {
+                out.push_str(r#" background-audio-slides="end""#);
+            }
+            _ => {}
+        }
+        if audio.loop_playback {
+            out.push_str(r#" background-audio-loop="true""#);
+        }
     }
     if !inf.slide.advance.on_click {
         out.push_str(r#" advance-on-click="false""#);

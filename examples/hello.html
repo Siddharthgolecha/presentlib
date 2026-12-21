@@ -1,60 +1,109 @@
 <!doctype html>
-<deck title="presentlib v1 (Rust)" theme="default" size="16:9">
+<!-- A two-slide introduction to presentlib, styled by one theme stylesheet (hello.css).
+     hello.css names its colours once in :root and uses them with var() everywhere else. -->
+<deck title="Hello, presentlib" theme="default" size="16:9">
   <link rel="stylesheet" href="hello.css" />
 
   <slide name="Overview">
     <row class="topbar">
-      <h1 class="hero-title">HTML + CSS for Native PowerPoint</h1>
-      <spacer />
-      <text class="badge" wrap="false">RUST v1 ALPHA</text>
+      <h1 class="hero-title" flex="1">Write slides in HTML and CSS, and open them as native PowerPoint</h1>
+      <text class="badge" wrap="false">Apache-2.0</text>
     </row>
 
     <p class="subtitle">
-      Write standard HTML &amp; CSS slide markup. Compile directly to <b>native, editable .pptx</b> with exact layout metrics.
+      presentlib compiles a deck written in HTML, CSS and JavaScript into a <b>.pptx</b> file. Text, charts, tables
+      and diagrams arrive as PowerPoint objects that can be edited, not as pictures.
     </p>
 
-    <divider />
-
-    <grid columns="3" gap="16pt" flex="1">
+    <grid columns="3" gap="16pt">
       <box class="card">
-        <p class="card-kicker">01 · PARSE</p>
-        <h2 class="card-title">Standard HTML + CSS</h2>
-        <p>Semantic slide tags, <b>:root</b> variables, cascade specificity, and inline rich text.</p>
+        <h2 class="card-title">1. Write the deck</h2>
+        <p>Slides are elements, laid out with Flexbox and Grid and styled by a stylesheet such as this one.</p>
+        <p class="code">&lt;slide&gt; &lt;h1&gt; &lt;chart&gt; &lt;table&gt;</p>
       </box>
 
       <box class="card">
-        <p class="card-kicker">02 · LAYOUT</p>
-        <h2 class="card-title">Taffy + cosmic-text</h2>
-        <p>Real CSS Flexbox &amp; Grid paired with true glyph shaping so text never clips or overflows.</p>
+        <h2 class="card-title">2. Check it</h2>
+        <p>Lint reports text that overflows its box and shapes off the slide, and with --accessibility, missing alternative text.</p>
+        <p class="code">presentlib lint deck.html --strict</p>
       </box>
 
       <box class="card">
-        <p class="card-kicker">03 · EMIT</p>
-        <h2 class="card-title">Native OOXML &amp; SVG</h2>
-        <p>Direct <b>.pptx</b> XML generation plus sub-5ms SVG previews for instant hot-reload iteration.</p>
+        <h2 class="card-title">3. Build it</h2>
+        <p>One command writes the .pptx, and SVG or PNG previews of every slide for review.</p>
+        <p class="code">presentlib build deck.html -o deck.pptx</p>
       </box>
     </grid>
+
+    <table class="native" col-widths="1, 1.6">
+      <thead>
+        <tr><th>You write</th><th>PowerPoint gets</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="mono">&lt;h1&gt;, &lt;p&gt;, &lt;ul&gt;</td><td>Text boxes with real paragraphs and bullets</td></tr>
+        <tr><td class="mono">&lt;chart kind="line"&gt;</td><td>A native chart with its data in an embedded workbook</td></tr>
+        <tr><td class="mono">&lt;table&gt;</td><td>A native table with one cell for each table cell in the source</td></tr>
+        <tr><td class="mono">&lt;smartart type="cycle"&gt;, &lt;diagram&gt;</td><td>SmartArt, or shapes joined by connectors</td></tr>
+        <tr><td class="mono">animation: pptx-entrance-fade</td><td>A PowerPoint animation on the slide's timeline</td></tr>
+      </tbody>
+    </table>
+    <spacer />
+    <p class="foot">This slide is examples/hello.html. Its colours are theme tokens, named once in the :root of hello.css.</p>
   </slide>
 
   <slide name="Architecture">
-    <h1 class="hero-title">Compiler Pipeline</h1>
-    <row gap="24pt" flex="1">
-      <col flex="1" gap="12pt">
-        <h2>Key Design Principles</h2>
-        <ul>
-          <li><b>Single public language:</b> HTML + CSS + JS with zero YAML boilerplate.</li>
-          <li><b>Typed internal IR:</b> Decouples parsing from layout and rendering backends.</li>
-          <li><b>Strict layout linting:</b> Catches overflow and out-of-bounds boxes at compile time.</li>
-          <li><b>Zero external deps:</b> One native Rust binary with embedded QuickJS and SVG preview.</li>
+    <h1 class="hero-title">One binary takes a deck from markup to a native file</h1>
+    <p class="subtitle">Each stage is a Rust crate in this repository, and the same core runs in the CLI, in Python and, with some limits, in WebAssembly.</p>
+
+    <row class="pipeline">
+      <box class="stage">
+        <h2 class="card-title">Parse</h2>
+        <p class="code">presentlib-parse</p>
+        <p>HTML into a typed tree of slides and elements.</p>
+      </box>
+      <box class="stage">
+        <h2 class="card-title">Script</h2>
+        <p class="code">presentlib-script</p>
+        <p>Deck JavaScript in an embedded QuickJS, for data and templates.</p>
+      </box>
+      <box class="stage">
+        <h2 class="card-title">Style</h2>
+        <p class="code">presentlib-style</p>
+        <p>The CSS cascade, custom properties and theme tokens.</p>
+      </box>
+      <box class="stage">
+        <h2 class="card-title">Lay out</h2>
+        <p class="code">presentlib-layout</p>
+        <p>Flexbox and Grid with Taffy, text shaped with cosmic-text.</p>
+      </box>
+      <box class="stage">
+        <h2 class="card-title">Write</h2>
+        <p class="code">presentlib-pptx</p>
+        <p>Office Open XML for PowerPoint; presentlib-svg draws the previews.</p>
+      </box>
+    </row>
+
+    <row gap="16pt" flex="1">
+      <col class="card" flex="1">
+        <h2 class="card-title">Design principles</h2>
+        <ul class="principles" item-gap="5pt">
+          <li><b>One authoring language:</b> HTML, CSS and JavaScript, with no separate configuration format.</li>
+          <li><b>A typed intermediate tree:</b> parsing is separate from layout, so every writer sees the same slides.</li>
+          <li><b>Checked before it is opened:</b> overflow and off-slide boxes are found when the deck is built.</li>
+          <li><b>Native where PowerPoint has an object:</b> charts, tables, SmartArt, equations and animations.</li>
+          <li><b>Repeatable output:</b> the same source builds the same file, which the golden tests check byte for byte.</li>
+          <li><b>Bounded scripts:</b> deck JavaScript has a time budget, 500 ms by default, and no network access.</li>
         </ul>
       </col>
 
       <col class="accent-panel" justify="center">
-        <h2 style="color: #FFFFFF; font-size: 22pt;">Single Binary</h2>
-        <p style="color: #E8F0FE; font-size: 13pt;">
-          Compiles decks in milliseconds with exact point-level fidelity across PowerPoint, Keynote, and LibreOffice.
+        <h2 class="panel-title">Round trip</h2>
+        <p class="panel-text">
+          <b>presentlib decompile</b> turns a .pptx back into HTML and CSS, and <b>verify --native</b> builds, decompiles
+          and rebuilds a deck to list anything that did not survive.
         </p>
       </col>
     </row>
+    <p class="foot">Crate names from crates/ in this repository. Taffy and cosmic-text are open-source Rust libraries.</p>
   </slide>
 </deck>

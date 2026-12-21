@@ -1,27 +1,59 @@
 <!doctype html>
-<!-- Alternative to deck.html: every object has hand-written coordinates. -->
-<deck title="Team Update (absolute positions)" author="Docs Team" theme="default" size="16:9">
+<!-- The second slide of deck.html with hand-written coordinates: every object has x, y, width
+     and height. It looks the same, until a text grows. -->
+<deck title="presentlib releases (absolute positions)" author="presentlib docs" theme="default" size="16:9">
+  <script src="releases.js"></script>
   <style>
-    .eyebrow { color: primary; font-size: 12pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
-    .card { background: surface; border: 1pt solid border; border-radius: 8pt; }
+    .card    { background: surface; border: 1pt solid border; border-radius: 8pt; }
+    .value   { font-size: 34pt; font-weight: bold; }
+    .change  { font-size: 12pt; font-weight: bold; }
+    .context { font-size: 12pt; color: muted; }
+    .source  { font-size: 10pt; color: muted; }
   </style>
 
   <slide name="What changed">
-    <h1 x="48" y="36" width="864" height="40">What changed this quarter</h1>
+    <h1 x="48" y="36" width="864" height="35">{{ title }}</h1>
 
-    <box class="card" x="48" y="92" width="272" height="412"></box>
-    <p class="eyebrow" x="64" y="108" width="240" height="18">Speed</p>
-    <h2 x="64" y="130" width="240" height="28">Release cycle</h2>
-    <p x="64" y="164" width="240" height="40">Cut from <b>14 days</b> to <b>4 days</b>.</p>
+    <box class="card" x="48" y="87" width="277" height="200"></box>
+    <h3 x="62" y="101" width="249" height="21">{{ cards[0].label }}</h3>
+    <p class="value" x="62" y="126" width="249" height="47">{{ cards[0].value }}</p>
+    <p class="change" x="62" y="177" width="249" height="17">{{ cards[0].change }}</p>
+    <p class="context" x="62" y="198" width="249" height="34">{{ cards[0].context }}</p>
+    <p class="source" x="62" y="259" width="249" height="14">{{ cards[0].source }}</p>
 
-    <box class="card" x="344" y="92" width="272" height="412"></box>
-    <p class="eyebrow" x="360" y="108" width="240" height="18">Quality</p>
-    <h2 x="360" y="130" width="240" height="28">Escaped defects</h2>
-    <p x="360" y="164" width="240" height="40">Down <b color="green">38%</b> quarter over quarter.</p>
+    <box class="card" x="341" y="87" width="278" height="200"></box>
+    <h3 x="355" y="101" width="250" height="21">{{ cards[1].label }}</h3>
+    <p class="value" x="355" y="126" width="250" height="47">{{ cards[1].value }}</p>
+    <p class="change" x="355" y="177" width="250" height="17">{{ cards[1].change }}</p>
+    <p class="context" x="355" y="198" width="250" height="34">{{ cards[1].context }}</p>
+    <p class="source" x="355" y="259" width="250" height="14">{{ cards[1].source }}</p>
 
-    <box class="card" x="640" y="92" width="272" height="412"></box>
-    <p class="eyebrow" x="656" y="108" width="240" height="18">Reach</p>
-    <h2 x="656" y="130" width="240" height="28">New regions</h2>
-    <p x="656" y="164" width="240" height="40">Three launched, one in progress.</p>
+    <box class="card" x="635" y="87" width="277" height="200"></box>
+    <h3 x="649" y="101" width="249" height="21">{{ cards[2].label }}</h3>
+    <p class="value" x="649" y="126" width="249" height="47">{{ cards[2].value }}</p>
+    <p class="change" x="649" y="177" width="249" height="17">{{ cards[2].change }}</p>
+    <p class="context" x="649" y="198" width="249" height="34">{{ cards[2].context }}</p>
+    <p class="source" x="649" y="259" width="249" height="14">{{ cards[2].source }}</p>
+
+    <box class="card" x="48" y="304" width="277" height="201"></box>
+    <h3 x="62" y="318" width="249" height="21">{{ cards[3].label }}</h3>
+    <p class="value" x="62" y="343" width="249" height="47">{{ cards[3].value }}</p>
+    <p class="change" x="62" y="394" width="249" height="17">{{ cards[3].change }}</p>
+    <p class="context" x="62" y="415" width="249" height="34">{{ cards[3].context }}</p>
+    <p class="source" x="62" y="476" width="249" height="14">{{ cards[3].source }}</p>
+
+    <box class="card" x="341" y="304" width="278" height="201"></box>
+    <h3 x="355" y="318" width="250" height="21">{{ cards[4].label }}</h3>
+    <p class="value" x="355" y="343" width="250" height="47">{{ cards[4].value }}</p>
+    <p class="change" x="355" y="394" width="250" height="17">{{ cards[4].change }}</p>
+    <p class="context" x="355" y="415" width="250" height="34">{{ cards[4].context }}</p>
+    <p class="source" x="355" y="476" width="250" height="14">{{ cards[4].source }}</p>
+
+    <box class="card" x="635" y="304" width="277" height="201"></box>
+    <h3 x="649" y="318" width="249" height="21">{{ cards[5].label }}</h3>
+    <p class="value" x="649" y="343" width="249" height="47">{{ cards[5].value }}</p>
+    <p class="change" x="649" y="394" width="249" height="17">{{ cards[5].change }}</p>
+    <p class="context" x="649" y="415" width="249" height="34">{{ cards[5].context }}</p>
+    <p class="source" x="649" y="476" width="249" height="14">{{ cards[5].source }}</p>
   </slide>
 </deck>

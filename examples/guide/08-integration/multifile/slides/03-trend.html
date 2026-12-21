@@ -1,0 +1,23 @@
+<h1>Solar grew {{ trend.solarTimes }} times in ten years and passed wind in 2025</h1>
+
+<row flex="1" gap="32pt">
+  <chart kind="line" flex="3" categories="{{ trend.years }}" show-legend="false"
+         alt="World electricity generation from 2015 to 2025. Solar rose from {{ trend.solarFirst }} to {{ trend.solarLast }} TWh and wind from {{ trend.windFirst }} to {{ trend.windLast }} TWh; solar passed wind in 2025.">
+    <series name="Solar" values="{{ trend.solar }}" color="primary" marker="circle" />
+    <series name="Wind" values="{{ trend.wind }}" color="teal" marker="circle" />
+    <axis pos="left" title="TWh" min="0" max="3000" major-interval="500" />
+    <callout series="1" point="4" dx="-6pt" dy="-26pt">Wind</callout>
+    <callout series="0" point="6" dx="14pt" dy="22pt">Solar</callout>
+  </chart>
+  <column flex="2" gap="18pt" justify="center">
+    <column gap="2pt">
+      <p class="fact" color="primary">{{ trend.solarTimes }}×</p>
+      <p>Solar, from {{ trend.solarFirst }} TWh in 2015 to {{ trend.solarLast }} TWh in 2025</p>
+    </column>
+    <column gap="2pt">
+      <p class="fact" color="teal">{{ trend.windTimes }}×</p>
+      <p>Wind, from {{ trend.windFirst }} TWh to {{ trend.windLast }} TWh over the same years</p>
+    </column>
+  </column>
+</row>
+<include src="../partials/source-note.html" />

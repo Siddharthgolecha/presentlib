@@ -9,7 +9,7 @@ mod picture;
 mod process;
 mod pyramid;
 mod relationship;
-mod text_fit;
+pub(crate) mod text_fit;
 mod types;
 
 use presentlib_ir::{
@@ -96,6 +96,8 @@ pub fn compute_layout(
         SmartArtKind::PictureAccent => layout_picture_accent(&mut b, w, h),
     }
 
+    match_level_font_sizes(&mut b.shapes, &b.assistants);
+
     // Apply QuickStyle visual preset across all content shapes
     apply_quick_style(&mut b.shapes, spec.quick_style);
 
@@ -122,6 +124,35 @@ pub fn compute_layout(
     }
 }
 
+fn match_level_font_sizes(
+    shapes: &mut [DiagramShape],
+    assistants: &std::collections::HashSet<usize>,
+) {
+    let mut sizes = std::collections::HashMap::<_, (f32, f32)>::new();
+    for shape in shapes.iter().filter(|shape| !shape.is_chrome) {
+        if let Some(address) = shape.animation_address {
+            let sizes = sizes
+                .entry((address.level, assistants.contains(&address.item)))
+                .or_insert((f32::INFINITY, f32::INFINITY));
+            if !shape.title.is_empty() {
+                sizes.0 = sizes.0.min(shape.title_size_pt);
+            }
+            if !shape.body.is_empty() {
+                sizes.1 = sizes.1.min(shape.font_size_pt);
+            }
+        }
+    }
+    for shape in shapes.iter_mut().filter(|shape| !shape.is_chrome) {
+        if let Some((title, body)) = shape
+            .animation_address
+            .and_then(|address| sizes.get(&(address.level, assistants.contains(&address.item))))
+        {
+            shape.title_size_pt = shape.title_size_pt.min(*title);
+            shape.font_size_pt = shape.font_size_pt.min(*body);
+        }
+    }
+}
+
 fn apply_quick_style(shapes: &mut [DiagramShape], qs: SmartArtQuickStyle) {
     match qs {
         SmartArtQuickStyle::Flat => {}
@@ -143,7 +174,7 @@ fn apply_quick_style(shapes: &mut [DiagramShape], qs: SmartArtQuickStyle) {
         }
         SmartArtQuickStyle::Outline => {
             for sh in shapes.iter_mut().filter(|s| !s.is_chrome) {
-                let accent = sh.fill;
+                let accent = sh.stroke.map_or(sh.fill, |(color, _)| color);
                 sh.fill = Color::WHITE;
                 sh.stroke = Some((accent, 2.0));
                 sh.text_color = Color::DEFAULT_TEXT;

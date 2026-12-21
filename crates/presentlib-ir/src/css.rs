@@ -220,6 +220,9 @@ impl MediaTest {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StyleRuleSource {
     pub span: SourceSpan,
+    /// Declaration indices and positions for presentation audio diagnostics.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audio_spans: Vec<(usize, SourceSpan)>,
     /// Each nested media query must match. Within a query, any comma-separated branch may match.
     pub media: Vec<Vec<Vec<MediaTest>>>,
 }

@@ -326,13 +326,14 @@ fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
 fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "grid-template-columns" | "grid-template-rows" | "grid-auto-columns" | "grid-auto-rows" => {
-            if let Some(tracks) = parse_grid_template_columns(v) {
-                match name {
-                    "grid-template-columns" => style.grid_template_columns = Some(tracks),
-                    "grid-template-rows" => style.grid_template_rows = Some(tracks),
-                    "grid-auto-columns" => style.grid_auto_columns = tracks,
-                    _ => style.grid_auto_rows = tracks,
-                }
+            let Some(tracks) = parse_grid_template_columns(v) else {
+                return false;
+            };
+            match name {
+                "grid-template-columns" => style.grid_template_columns = Some(tracks),
+                "grid-template-rows" => style.grid_template_rows = Some(tracks),
+                "grid-auto-columns" => style.grid_auto_columns = tracks,
+                _ => style.grid_auto_rows = tracks,
             }
         }
         "grid-auto-flow" => match v

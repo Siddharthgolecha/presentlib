@@ -1,32 +1,29 @@
 {
   "draft": false,
-  "weeks": ["Mar 1", "Mar 8", "Mar 15", "Mar 22"],
-  "medianMinutes": [72, 108, 171, 220],
-  "cutoffMinutes": 60,
-  "otherMinutes": 24,
+  "decision": "The presentlib maintainer approves sharding the browser tests by browser and pinning the Rust toolchain for the next 20 Playground runs, then keeps or reverts both.",
+  "owner": "presentlib maintainer",
+  "by": "Wednesday 23 December 2026",
+  "pilotRuns": 20,
+  "passMarginMinutes": 2,
+  "extraRunnerMinutesCap": 5,
   "causes": [
     {
-      "cause": "Tests rebuild the database",
-      "minutes": 128,
-      "evidence": "Seed and migration steps run again in each suite.",
-      "fix": "Restore a test snapshot",
-      "proposedMinutes": 12,
-      "fit": "Store the snapshot in the existing CI artifact registry."
+      "id": "browsers",
+      "cause": "Each browser job runs three browsers in turn",
+      "fix": "Run each browser as its own job",
+      "fit": "A variant × browser matrix in playground.yml: six jobs instead of two, each running one Playwright project. No test changes."
     },
     {
-      "cause": "Browser tests run in series",
-      "minutes": 68,
-      "evidence": "The trace shows one busy worker while three stay idle.",
-      "fix": "Shard the browser suite",
-      "proposedMinutes": 16,
-      "fit": "Reuse the four runners already assigned to this job."
+      "id": "checks",
+      "cause": "Format and lint checks fail only after the push",
+      "fix": "Pin the toolchain and check before pushing",
+      "fit": "A rust-toolchain.toml gives laptops and CI the same rustfmt and Clippy; a pre-push hook runs the two commands CI runs first."
     }
   ],
-  "decision": {
-    "owner": "Engineering director",
-    "by": "31 March 2027",
-    "engineers": 2,
-    "weeks": 4,
-    "weeklyCostPerEngineer": 3000
-  }
+  "measures": [
+    { "question": "Is it faster?", "measure": "Median Playground run over the pilot" },
+    { "question": "Is coverage intact?", "measure": "Tests per variant, summed over its three shards" },
+    { "question": "Are failures caught earlier?", "measure": "CI runs that fail at rustfmt or Clippy" },
+    { "question": "What does it cost?", "measure": "Extra runner-minutes per Playground run" }
+  ]
 }

@@ -72,7 +72,7 @@ pub fn parse_animations(slide_root: &XmlNode) -> HashMap<u32, Animation> {
             .or_else(|| ctn.find_descendant("animScale"))
             .and_then(|ae| ae.find_descendant("cTn"))
             .and_then(|t| t.attr_i64("dur"))
-            .map(|d| d.max(100) as u32)
+            .and_then(|d| u32::try_from(d).ok())
             .unwrap_or(400);
 
         let mut sp_tgts = Vec::new();
@@ -102,10 +102,19 @@ use presentlib_ir::animation::{
     native_presets,
 };
 
+#[derive(Clone, Copy, Default)]
+pub(crate) struct MediaPlayback {
+    pub autoplay: bool,
+    pub loop_playback: bool,
+    pub muted: bool,
+}
+
 #[derive(Default)]
 pub(crate) struct ParsedTimeline {
+    pub media: HashMap<u32, MediaPlayback>,
     pub effects: HashMap<u32, Vec<AnimationStep>>,
     pub targets: BTreeSet<u32>,
+    legacy_paragraphs: BTreeSet<u32>,
 }
 
 /// Read PowerPoint's main and interactive sequences. Legacy Presentlib timing
@@ -115,8 +124,10 @@ pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTi
     let Some(timing) = root.child("timing") else {
         return timeline;
     };
+    timeline.media = media_playback(timing);
     let mut sequence_nodes = Vec::new();
     timing.find_all_descendants("seq", &mut sequence_nodes);
+    let paragraph_counts = paragraph_counts(root);
     let mut order = 0;
     for sequence in sequence_nodes {
         let Some(tree) = sequence.child("cTn") else {
@@ -129,20 +140,28 @@ pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTi
         } else {
             None
         };
+        let interactive_group = trigger_target.and_then(|_| u32_attr(tree, "id"));
         // Effects by click group, so the parts of one chart build can be told apart from a
         // chart that builds again on a later click.
         let mut nodes = Vec::new();
+        let mut entry_effects = BTreeSet::new();
         for (click, par) in tree
             .child("childTnLst")
             .into_iter()
             .flat_map(|list| list.children_named("par"))
             .enumerate()
         {
+            if tree.attr("nodeType") == Some("mainSeq")
+                && let Some(group) = par.child("cTn")
+            {
+                entry_effects.extend(immediate_entry_effects(group, tree));
+            }
             let mut found = Vec::new();
             par.find_all_descendants("cTn", &mut found);
             nodes.extend(found.into_iter().map(|node| (click, node)));
         }
         let mut chart_builds = BTreeSet::new();
+        let paragraph_builds = complete_legacy_paragraph_builds(timing, &nodes, &paragraph_counts);
         let mut first = true;
         for (click, node) in nodes {
             let Some(class) = node.attr("presetClass") else {
@@ -168,13 +187,12 @@ pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTi
             if trigger_target.is_none()
                 && !timeline.effects.contains_key(&id)
                 && group.is_none_or(|g| g == id)
-                && group.is_none_or(|g| {
-                    find_build(timing, id, g).is_none_or(|build| {
-                        build_mode(build) == Some("paragraph") && build.attr("animBg").is_none()
-                    })
-                })
+                && group.is_none_or(|_| paragraph_builds.contains(&id))
                 && is_legacy_effect(node, class)
             {
+                if group.is_some() && shape.find_descendant("pRg").is_some() {
+                    timeline.legacy_paragraphs.insert(id);
+                }
                 continue;
             }
             let active_trigger = first.then_some(trigger_target).flatten();
@@ -182,20 +200,183 @@ pub(crate) fn parse_timeline(root: &XmlNode, dimensions: (f32, f32)) -> ParsedTi
             else {
                 continue;
             };
+            if step.effect == "media-play"
+                && u32_attr(node, "id").is_some_and(|id| entry_effects.contains(&id))
+                && matches!(
+                    step.trigger.as_deref(),
+                    Some("with-previous" | "after-previous")
+                )
+                && node.find_descendant("cmd").is_some_and(|command| {
+                    command.attr("type") == Some("call")
+                        && command.attr("cmd") == Some("playFrom(0.0)")
+                })
+                && let Some(playback) = timeline.media.get_mut(&id)
+            {
+                playback.autoplay = true;
+                continue;
+            }
             if let Some(target) = active_trigger {
                 timeline.targets.insert(target);
             }
             first = false;
             order += 1;
             step.order = Some(order);
+            step.interactive_group = interactive_group;
             timeline.effects.entry(id).or_default().push(step);
         }
     }
     timeline
 }
 
+fn media_playback(timing: &XmlNode) -> HashMap<u32, MediaPlayback> {
+    let mut settings = HashMap::new();
+    let mut media = Vec::new();
+    timing.find_all_descendants("cMediaNode", &mut media);
+    for node in media {
+        if node.attr("numSld").is_some() {
+            continue;
+        }
+        let Some(id) = node
+            .child("tgtEl")
+            .and_then(|target| target.child("spTgt"))
+            .and_then(|shape| u32_attr(shape, "spid"))
+        else {
+            continue;
+        };
+        let clock = node.child("cTn");
+        settings.insert(
+            id,
+            MediaPlayback {
+                autoplay: clock.and_then(|time| time.attr("nodeType")) == Some("afterEffect"),
+                loop_playback: clock.and_then(|time| time.attr("repeatCount"))
+                    == Some("indefinite"),
+                muted: matches!(node.attr("mute"), Some("1" | "true")),
+            },
+        );
+    }
+    settings
+}
+
+fn paragraph_counts(slide: &XmlNode) -> HashMap<u32, usize> {
+    let mut shapes = Vec::new();
+    slide.find_all_descendants("sp", &mut shapes);
+    shapes
+        .into_iter()
+        .filter_map(|shape| {
+            let id = u32_attr(shape.child("nvSpPr")?.child("cNvPr")?, "id")?;
+            Some((id, shape.child("txBody")?.children_named("p").count()))
+        })
+        .collect()
+}
+
+/// Only fold a complete legacy shape-wide paragraph build into `animate-by`.
+/// Individual Office paragraph effects can have different timings or target a subset.
+/// Effects that run as the main sequence begins, with no delay on their block or effect.
+fn immediate_entry_effects(group: &XmlNode, sequence: &XmlNode) -> Vec<u32> {
+    let on_begin = group.child("stCondLst").is_some_and(|list| {
+        list.children_named("cond").any(|condition| {
+            condition.attr("evt") == Some("onBegin")
+                && condition.attr("delay") == Some("0")
+                && condition.child("tn").and_then(|node| node.attr("val")) == sequence.attr("id")
+        })
+    });
+    if !on_begin {
+        return Vec::new();
+    }
+    let starts_immediately = |node: &XmlNode| {
+        node.child("stCondLst")
+            .and_then(|list| list.child("cond"))
+            .and_then(|cond| cond.attr("delay"))
+            == Some("0")
+    };
+    group
+        .child("childTnLst")
+        .into_iter()
+        .flat_map(|children| children.children_named("par"))
+        .filter_map(|par| par.child("cTn"))
+        .filter(|block| starts_immediately(block))
+        .filter_map(|block| block.child("childTnLst"))
+        .flat_map(|children| children.children_named("par"))
+        .filter_map(|par| par.child("cTn"))
+        .filter(|effect| starts_immediately(effect))
+        .filter_map(|effect| u32_attr(effect, "id"))
+        .collect()
+}
+
+fn complete_legacy_paragraph_builds(
+    timing: &XmlNode,
+    nodes: &[(usize, &XmlNode)],
+    paragraph_counts: &HashMap<u32, usize>,
+) -> BTreeSet<u32> {
+    let builds: HashMap<_, _> = timing
+        .child("bldLst")
+        .into_iter()
+        .flat_map(|list| list.children_named("bldP"))
+        .filter(|build| build_mode(build) == Some("paragraph") && build.attr("animBg").is_none())
+        .filter_map(|build| {
+            let id = u32_attr(build, "spid")?;
+            (u32_attr(build, "grpId") == Some(id)).then_some((id, Vec::new()))
+        })
+        .collect();
+    let mut builds = builds;
+    for &(_, node) in nodes {
+        let Some(class) = node.attr("presetClass") else {
+            continue;
+        };
+        let Some(shape) = node.find_descendant("spTgt") else {
+            continue;
+        };
+        let Some(id) = u32_attr(shape, "spid") else {
+            continue;
+        };
+        let Some(build) = builds.get_mut(&id) else {
+            continue;
+        };
+        let entry = (|| {
+            if u32_attr(node, "grpId") != Some(id) || !is_legacy_effect(node, class) {
+                return None;
+            }
+            let range = shape.find_descendant("pRg")?;
+            let index = u32_attr(range, "st")?;
+            if u32_attr(range, "end") != Some(index) {
+                return None;
+            }
+            let filter = node.find_descendant("animEffect");
+            let duration = filter
+                .and_then(|effect| effect.find_descendant("cTn"))
+                .and_then(|timing| timing.attr("dur"));
+            let delay = node
+                .child("stCondLst")
+                .and_then(|list| list.child("cond"))
+                .and_then(|cond| cond.attr("delay"));
+            let settings = (
+                class,
+                node.attr("presetID")?,
+                filter.and_then(|effect| effect.attr("filter")),
+                duration,
+                delay,
+            );
+            Some((index as usize, settings))
+        })();
+        build.push(entry);
+    }
+    builds
+        .into_iter()
+        .filter_map(|(id, entries)| {
+            let (_, model) = entries.first().copied().flatten()?;
+            (paragraph_counts.get(&id) == Some(&entries.len())
+                && entries
+                    .iter()
+                    .enumerate()
+                    .all(|(index, &entry)| entry == Some((index, model))))
+            .then_some(id)
+        })
+        .collect()
+}
+
 fn is_legacy_effect(node: &XmlNode, class: &str) -> bool {
-    if node.attr("presetSubtype") != Some("0")
+    if effect_sound_relationship(node).is_some()
+        || node.attr("presetSubtype") != Some("0")
         || node.attr("repeatCount").is_some()
         || node.attr("autoRev").is_some()
         || node.attr("fill") != Some("hold")
@@ -209,7 +390,7 @@ fn is_legacy_effect(node: &XmlNode, class: &str) -> bool {
     };
     match (class, id) {
         ("entr" | "exit", 1) => {
-            node.attr("grpId").is_none() && behaviors.children_named("set").count() == 1
+            behaviors.children_elements().count() == 1 && behaviors.child("set").is_some()
         }
         ("entr", 2 | 3 | 10 | 16 | 22 | 23 | 42) | ("exit", 2 | 10) => {
             behaviors.children_elements().count() == 2
@@ -232,6 +413,12 @@ fn is_legacy_effect(node: &XmlNode, class: &str) -> bool {
         }
         _ => false,
     }
+}
+
+fn effect_sound_relationship(node: &XmlNode) -> Option<&str> {
+    node.child("subTnLst")?
+        .find_descendant("sndTgt")?
+        .attr("embed")
 }
 
 fn parse_step(
@@ -265,6 +452,8 @@ fn parse_step(
         spec?.name.as_str()
     };
     let mut step = AnimationStep::new(effect);
+    // The relationship is resolved to a local asset by the slide parser.
+    step.sound = effect_sound_relationship(node).map(str::to_owned);
     step.direction = spec.and_then(|preset| preset.direction.clone());
     step.option = spec.and_then(|preset| preset.option.clone());
     step.trigger = Some(if let Some(trigger) = trigger {
@@ -535,6 +724,8 @@ pub(crate) fn attach_timeline(
                 if let Some(effects) = timeline.effects.remove(&id) {
                     stats.animations += effects.len();
                     element.style.animation_sequence = effects;
+                } else if timeline.legacy_paragraphs.contains(&id) {
+                    element.style.animate_by_paragraph = true;
                 }
                 if timeline.targets.contains(&id) {
                     element.style.animation_target = Some(id);

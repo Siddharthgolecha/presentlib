@@ -67,13 +67,7 @@ impl SvgRenderer<'_> {
             header_fill: header_fill.as_deref(),
             zebra: *zebra,
         };
-        emit_table_svg(
-            &table_ln,
-            &params,
-            self.theme,
-            self.font_css(),
-            &mut self.out,
-        );
+        emit_table_svg(&table_ln, &params, self);
         if let Some(paragraphs) = caption {
             self.emit_table_caption(ln, &table_ln, paragraphs, caption_bottom);
         }
@@ -142,32 +136,22 @@ impl SvgRenderer<'_> {
     }
 
     pub(crate) fn emit_chart(&mut self, ln: &LayoutNode, spec: &presentlib_ir::ChartSpec) {
-        // Charts print `theme.body_font` as-is, so give them the resolved stack.
-        let resolved;
-        let theme = if let Some(resolver) = self.opts.font_resolver.as_deref() {
-            let mut themed = self.theme.clone();
-            themed.body_font = resolver.resolve(&themed.body_font).css_stack();
-            resolved = themed;
-            &resolved
-        } else {
-            self.theme
-        };
-        if self.active_animation {
-            presentlib_charts::render_animated_chart_svg(
-                spec,
-                [ln.rect.x, ln.rect.y, ln.rect.width, ln.rect.height],
-                theme,
-                &mut self.out,
-            );
-            return;
+        let mut theme = self.theme.clone();
+        if let Some(family) = &spec.font_family {
+            theme.body_font.clone_from(family);
         }
-        presentlib_charts::render_chart_svg(
+        if let Some(resolver) = self.opts.font_resolver.as_deref() {
+            theme.body_font = resolver.resolve(&theme.body_font).css_stack();
+        } else if let Some(fonts) = &self.fonts {
+            theme.body_font =
+                presentlib_ir::FontResolver::resolve(fonts, &theme.body_font).css_stack();
+        }
+        presentlib_charts::render_chart_svg_with_fonts(
             spec,
-            ln.rect.x,
-            ln.rect.y,
-            ln.rect.width,
-            ln.rect.height,
-            theme,
+            [ln.rect.x, ln.rect.y, ln.rect.width, ln.rect.height],
+            &theme,
+            self.font_system,
+            self.active_animation,
             &mut self.out,
         );
     }
@@ -175,7 +159,7 @@ impl SvgRenderer<'_> {
     pub(crate) fn emit_math(&mut self, ln: &LayoutNode, latex: &str) {
         let r = ln.rect;
         let pad = &ln.style.padding;
-        presentlib_math::render_math_svg_with_params(
+        presentlib_math::render_math_svg_aligned(
             &presentlib_math::MathSvgParams {
                 latex,
                 x: r.x + pad.left,
@@ -185,6 +169,7 @@ impl SvgRenderer<'_> {
                 font_size_pt: ln.effective_font_size,
                 color_css: &ln.style.color.to_css(),
             },
+            ln.style.text_align,
             &mut self.out,
         );
     }

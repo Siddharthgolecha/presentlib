@@ -174,6 +174,81 @@ fn nested_svg_stays_vector_artwork_and_previews_as_an_image() {
 }
 
 #[test]
+fn video_autoplay_uses_a_slide_entry_command_and_survives_decompile() {
+    let source = r#"<deck>
+        <slide><video src="clip.mp4" autoplay loop muted /></slide>
+        <slide>
+            <video src="clip.mp4" autoplay />
+            <p style="animation:pptx-entrance-fade 400ms; animation-trigger:with-previous">Intro</p>
+        </slide>
+        <slide><video src="clip.mp4" muted /></slide>
+    </deck>"#;
+    let path = deck_path();
+    let base_dir = path.parent();
+    let deck = parse_deck_str(source, base_dir).unwrap();
+    let laid = layout_deck_with(
+        &style_deck(&deck),
+        LayoutOptions {
+            base_dir,
+            ..Default::default()
+        },
+    );
+    let pptx = render_pptx_bytes(&laid, base_dir).unwrap();
+    for slide in 1..=3 {
+        let xml = zip_text(&pptx, &format!("ppt/slides/slide{slide}.xml"));
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        let media = doc
+            .descendants()
+            .find(|node| node.has_tag_name("cMediaNode"))
+            .unwrap();
+        let root = media.ancestors().nth(3).unwrap();
+        assert_eq!(root.attribute("nodeType"), Some("tmRoot"));
+        let delay = media
+            .descendants()
+            .find(|node| node.has_tag_name("cond"))
+            .unwrap();
+        assert_eq!(delay.attribute("delay"), Some("indefinite"));
+
+        let play = doc
+            .descendants()
+            .find(|node| node.attribute("cmd") == Some("playFrom(0.0)"));
+        if slide == 3 {
+            assert!(play.is_none());
+            continue;
+        }
+        let play = play.unwrap();
+        let target_id = |node: roxmltree::Node<'_, '_>| {
+            node.descendants()
+                .find_map(|node| node.attribute("spid").map(str::to_owned))
+                .unwrap()
+        };
+        assert_eq!(target_id(media), target_id(play));
+        let entry = play
+            .ancestors()
+            .find(|node| node.attribute("nodeType") == Some("mainSeq"))
+            .unwrap();
+        assert!(entry.descendants().any(|node| {
+            node.attribute("evt") == Some("onBegin")
+                && node.descendants().any(|target| {
+                    target.has_tag_name("tn") && target.attribute("val") == entry.attribute("id")
+                })
+        }));
+    }
+
+    let rebuilt = presentlib_decompile::decompile_pptx_bytes(&pptx, &Default::default()).unwrap();
+    let videos: Vec<_> = rebuilt
+        .files
+        .deck_html
+        .lines()
+        .filter(|line| line.contains("<video "))
+        .collect();
+    assert_eq!(videos.len(), 3);
+    assert!(videos[0].contains(" autoplay loop muted"));
+    assert!(videos[1].contains(" autoplay"));
+    assert!(videos[2].contains(" muted") && !videos[2].contains(" autoplay"));
+}
+
+#[test]
 fn pptx_preserves_background_fits_and_manual_mute() {
     let source = r#"<deck size="400x200">
         <slide style="background-image: url(poster.png); background-size: contain">

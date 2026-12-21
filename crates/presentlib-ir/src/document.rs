@@ -26,6 +26,7 @@ pub enum DiagnosticLevel {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Diagnostic {
     pub level: DiagnosticLevel,
+    /// The slide the diagnostic belongs to, numbered from 1 as users count slides.
     pub slide: Option<usize>,
     pub node_id: Option<String>,
     pub span: Option<SourceSpan>,
@@ -49,9 +50,13 @@ impl SlideSize {
     };
 
     pub fn parse(raw: &str) -> Self {
+        Self::try_parse(raw).unwrap_or_default()
+    }
+
+    pub fn try_parse(raw: &str) -> Option<Self> {
         match raw.trim().to_ascii_lowercase().as_str() {
-            "4:3" => Self::STANDARD_4_3,
-            "16:9" | "" => Self::WIDESCREEN_16_9,
+            "4:3" => Some(Self::STANDARD_4_3),
+            "16:9" | "" => Some(Self::WIDESCREEN_16_9),
             other => {
                 if let Some((w, h)) = other.split_once('x')
                     && let (Ok(w), Ok(h)) = (w.trim().parse::<f32>(), h.trim().parse::<f32>())
@@ -62,12 +67,12 @@ impl SlideSize {
                     && w <= 5000.0
                     && h <= 5000.0
                 {
-                    return Self {
+                    return Some(Self {
                         width_pt: w,
                         height_pt: h,
-                    };
+                    });
                 }
-                Self::WIDESCREEN_16_9
+                None
             }
         }
     }
@@ -123,6 +128,8 @@ pub enum VAlign {
 pub enum ShapeKind {
     Rect,
     Rounded,
+    Stadium,
+    Cylinder,
     Ellipse,
     Circle,
     Chevron,
@@ -152,6 +159,8 @@ impl ShapeKind {
         match self {
             Self::Rect => "rect",
             Self::Rounded => "rounded",
+            Self::Stadium => "stadium",
+            Self::Cylinder => "cylinder",
             Self::Ellipse => "ellipse",
             Self::Circle => "circle",
             Self::Chevron => "chevron",
@@ -179,8 +188,15 @@ impl ShapeKind {
     /// Parse an HTML shape name (case-insensitive, accepts `left-brace` style aliases).
     /// Unknown names fall back to [`ShapeKind::Rect`].
     pub fn from_html_name(name: &str) -> Self {
-        match name.to_ascii_lowercase().as_str() {
+        Self::parse_html_name(name).unwrap_or(Self::Rect)
+    }
+
+    pub fn parse_html_name(name: &str) -> Option<Self> {
+        Some(match name.to_ascii_lowercase().as_str() {
+            "rect" => Self::Rect,
             "rounded" => Self::Rounded,
+            "stadium" => Self::Stadium,
+            "cylinder" | "can" => Self::Cylinder,
             "ellipse" => Self::Ellipse,
             "circle" => Self::Circle,
             "chevron" => Self::Chevron,
@@ -202,8 +218,8 @@ impl ShapeKind {
             "brace-right" | "right-brace" => Self::BraceRight,
             "brace-up" | "up-brace" => Self::BraceUp,
             "brace-down" | "down-brace" => Self::BraceDown,
-            _ => Self::Rect,
-        }
+            _ => return None,
+        })
     }
 }
 
@@ -218,8 +234,7 @@ pub enum ConnectorRouting {
 
 /// An explicit multi-point connector path in points, first point to last point.
 ///
-/// `label_at` is the centre of the connector label; renderers fall back to the
-/// midpoint of the end points when it is absent.
+/// `label_at` fixes the centre of the connector label when set.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct ConnectorRoute {
     pub points: Vec<(f32, f32)>,
@@ -228,6 +243,35 @@ pub struct ConnectorRoute {
 }
 
 impl ConnectorRoute {
+    /// Find a label position on the path. A single elbow centres it on its horizontal leg.
+    pub fn label_position(&self) -> Option<(f32, f32)> {
+        if let Some(label_at) = self.label_at {
+            return Some(label_at);
+        }
+        if let [(ax, ay), (bx, by), (cx, cy)] = self.points.as_slice() {
+            if ay == by && bx == cx && ax != bx && by != cy {
+                return Some(((ax + bx) * 0.5, *ay));
+            }
+            if ax == bx && by == cy && ay != by && bx != cx {
+                return Some(((bx + cx) * 0.5, *by));
+            }
+        }
+        let segment_length = |segment: &[(f32, f32)]| {
+            (segment[1].0 - segment[0].0).hypot(segment[1].1 - segment[0].1)
+        };
+        let mut remaining = self.points.windows(2).map(segment_length).sum::<f32>() * 0.5;
+        for segment in self.points.windows(2) {
+            let length = segment_length(segment);
+            if length > 0.0 && remaining <= length {
+                let ratio = remaining / length;
+                let [(x1, y1), (x2, y2)] = [segment[0], segment[1]];
+                return Some((x1 + (x2 - x1) * ratio, y1 + (y2 - y1) * ratio));
+            }
+            remaining -= length;
+        }
+        self.points.first().copied()
+    }
+
     /// The same route shifted by `(dx, dy)`.
     pub fn translated(&self, dx: f32, dy: f32) -> Self {
         Self {
@@ -386,6 +430,9 @@ pub struct RichSpan {
     pub font_family: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_size: Option<f32>,
+    /// Resolved CSS line height of a styled inline box, in points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_height_pt: Option<f32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub source_path: Vec<SourceBranch>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -419,6 +466,18 @@ pub struct BulletItem {
     pub children: Vec<BulletItem>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_marker: Option<BulletMarker>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_list_type: Option<OrderedListType>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_number: Option<i32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_bullet_char: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_indent_pt: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nested_item_gap_pt: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -443,6 +502,8 @@ pub struct TableCell {
     #[serde(default)]
     pub paragraphs: Vec<Vec<RichSpan>>,
     pub header: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub row_header: bool,
     pub align: Option<HAlign>,
     #[serde(default = "default_span_one")]
     pub colspan: usize,
@@ -481,6 +542,7 @@ impl Default for TableCell {
             spans: Vec::new(),
             paragraphs: Vec::new(),
             header: false,
+            row_header: false,
             align: None,
             colspan: 1,
             rowspan: 1,
@@ -819,6 +881,9 @@ impl Node {
                     | NodeKind::Icon { .. }
                     | NodeKind::Media { .. }
                     | NodeKind::Chart { .. }
+                    | NodeKind::Math { .. }
+                    | NodeKind::Connector { .. }
+                    | NodeKind::CodeBlock { .. }
             );
         (supported && !name.is_empty() && !name.chars().any(char::is_control)).then_some(name)
     }

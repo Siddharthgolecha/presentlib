@@ -38,6 +38,7 @@ struct TextOverrides {
     decoration: bool,
     family: bool,
     size: bool,
+    line_height: bool,
     fill: bool,
     paint: Option<Background>,
     alignment: bool,
@@ -54,6 +55,7 @@ impl TextOverrides {
             "font-style" => self.italic = true,
             "font-family" | "font" => self.family = true,
             "font-size" => self.size = true,
+            "line-height" => self.line_height = true,
             "text-decoration" => self.decoration = true,
             "background" | "background-color" => self.fill = true,
             "text-align" => self.alignment = true,
@@ -424,7 +426,7 @@ fn apply_spans(
                     span.color = Some(style.color.to_css());
                 }
                 if applied.weight {
-                    span.bold = Some(style.font_weight.numeric() >= 700);
+                    span.bold = Some(style.font_weight.is_bold());
                 }
                 if applied.italic {
                     span.italic = Some(style.italic);
@@ -439,10 +441,17 @@ fn apply_spans(
                 if applied.size {
                     span.font_size = Some(style.font_size);
                 }
+                if applied.line_height || applied.size {
+                    span.line_height_pt = Some(style.line_height_at(style.font_size));
+                }
                 if let Some(source) = span.source_text.take() {
                     match style.white_space {
                         Some(WhiteSpace::Pre | WhiteSpace::PreWrap) => {
-                            span.text = source.replace('\t', "    ");
+                            span.text = if span.text.contains('\t') {
+                                source
+                            } else {
+                                source.replace('\t', "    ")
+                            };
                         }
                         Some(WhiteSpace::PreLine) => {
                             span.text = source
@@ -519,7 +528,7 @@ fn append_generated_content(
             color: Some(style.color.to_css()),
             font_family: Some(style.font_family),
             font_size: Some(style.font_size),
-            bold: Some(style.font_weight.numeric() >= 700),
+            bold: Some(style.font_weight.is_bold()),
             italic: Some(style.italic),
             underline: Some(style.text_decoration == TextDecoration::Underline),
             strikethrough: Some(style.text_decoration == TextDecoration::LineThrough),

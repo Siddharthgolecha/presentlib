@@ -1,32 +1,197 @@
 <!doctype html>
-<deck title="Incident handoff training">
-  <slide name="Agenda" padding="32pt" gap="14pt">
-    <h1>Incident handoff training</h1>
-    <zoom type="summary" width="650pt" height="196pt">
-      <zoom target="section:Prepare" />
-      <zoom target="section:Hand off" />
-    </zoom>
-    <row gap="20pt">
-      <zoom type="section" target="Hand off" width="220pt" height="124pt" />
-      <zoom target="Escalation" width="220pt" height="124pt" no-return-to-zoom />
+<deck title="Artemis II return and recovery">
+  <script src="artemis.js"></script>
+  <script>
+    const phase = (name) => A.entry.filter((e) => e.phase === name);
+    const at = (event) => A.entry.find((e) => e.event.startsWith(event)).at;
+    // Minutes between two "HH:MM" times on the same day.
+    const minutes = (from, to) => {
+      const m = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
+      return m(to) - m(from);
+    };
+    const finalBurn = "14:53";
+    const entryEvents = [
+      { at: finalBurn, event: "Third and last return burn", detail: "Fine-tunes Orion's path for entry and splashdown" },
+    ].concat(phase("Entry"));
+    // Parachute altitudes: the planned timeline against the live updates, in feet and kilometres.
+    const alt = (ft) => fmt(ft) + " ft (" + fmt(ft * M_PER_FT / 1000, 1) + " km)";
+    const descent = [
+      { what: "Drogues open", planned: alt(A.entryFacts.drogueFt), flown: alt(A.descentFlown.drogueFt) },
+      { what: "Mains open", planned: alt(A.entryFacts.mainsFt), flown: alt(A.descentFlown.mainsFt) },
+    ];
+  </script>
+  <style>
+    slide { padding: 30pt 44pt 24pt; gap: 12pt; }
+    h1 { font-size: 26pt; line-height: 1.15; }
+    h3 { font-size: 15pt; }
+    p, li { font-size: 13pt; line-height: 1.3; }
+    .label { font-size: 12pt; color: muted; }
+    .credit { font-size: 9pt; color: subtle; }
+    .card { background: surface; border-radius: 6pt; padding: 12pt 14pt; gap: 4pt; }
+    .tiles .card { justify-content: center; }
+    .stat { font-size: 28pt; font-weight: bold; line-height: 1.05; color: navy; }
+    .event { gap: 14pt; padding-bottom: 10pt; border-bottom: 1pt solid border; }
+    .time { width: 58pt; font-size: 17pt; font-weight: bold; color: primary; }
+    .zoomlabel { font-size: 11pt; color: muted; }
+  </style>
+
+  <slide name="Agenda">
+    <h1>Artemis II came home in four phases: open any of them</h1>
+    <row gap="20pt" align="start">
+      <zoom type="summary" width="640pt" height="180pt">
+        <zoom target="section:Entry" />
+        <zoom target="section:Descent" />
+      </zoom>
+      <column flex="1" gap="8pt">
+        <h3>Summary Zoom</h3>
+        <p class="label">One object with a thumbnail for each listed section: Entry, from {{ at("Crew module separates") }} EDT, and Descent, ending at splashdown at {{ at("Splashdown") }} EDT.</p>
+        <p class="label">Each section returns here when it ends.</p>
+      </column>
     </row>
-    <notes>Choose a section or open the escalation slide directly.</notes>
+    <row gap="19pt" align="start">
+      <column gap="6pt">
+        <zoom type="section" target="Recovery" width="278pt" height="156pt" />
+        <p class="zoomlabel">Section Zoom: Recovery, the handover at sea</p>
+      </column>
+      <column gap="6pt">
+        <zoom type="section" target="Home" width="278pt" height="156pt" />
+        <p class="zoomlabel">Section Zoom: Home, the crew back in Houston</p>
+      </column>
+      <column gap="6pt">
+        <zoom target="Blackout" width="278pt" height="156pt" no-return-to-zoom />
+        <p class="zoomlabel">Slide Zoom: Blackout. Playback continues from there.</p>
+      </column>
+    </row>
+    <spacer />
+    <p class="label">No thumbnail needed? A plain link jumps too: <a href="#Parachutes">open the parachute descent</a>.</p>
+    <notes>Let the audience choose. The Summary Zoom covers the two flight phases, the Section Zooms open the recovery and the return to Houston, and the Slide Zoom jumps straight to the blackout.</notes>
   </slide>
-  <section name="Prepare">
-    <slide name="Collect the facts" padding="32pt" gap="20pt">
-      <h1>Collect the facts</h1>
-      <diagram height="260pt" alt="Record the event and verify the facts before assigning an owner.">
-        flowchart LR
-        A[Record the event] --> B[Verify facts] --> C[Assign an owner]
-      </diagram>
-      <notes>Move a flowchart node in PowerPoint to check the connector attachment.</notes>
+
+  <section name="Entry">
+    <slide name="Separation">
+      <h1>Integrity shed its service module {{ minutes(at("Crew module separates"), at("Entry interface")) }} minutes before entry</h1>
+      <column gap="12pt" flex="1">
+        <row p-for="e in entryEvents" class="event">
+          <p class="time">{{ e.at }}</p>
+          <column flex="1" gap="2pt"><h3 size="17pt">{{ e.event }}</h3><p class="label">{{ e.detail }}</p></column>
+        </row>
+      </column>
+      <row gap="14pt">
+        <column class="card" flex="1"><p class="stat">{{ fmt(km(A.splashdown.wakeMiles)) }} km</p><p class="label">from Earth when the crew woke on flight day 10</p></column>
+        <column class="card" flex="1"><p class="stat">{{ minutes(finalBurn, at("Entry interface")) / 60 }} h</p><p class="label">from the last return burn to entry interface</p></column>
+        <column class="card" flex="1"><p class="stat">{{ A.entryFacts.raiseBurnSeconds }} s</p><p class="label">the crew module raise burn, its last engine firing</p></column>
+      </row>
+      <p class="credit">Times EDT on 10 April 2026, from NASA's planned flight day 10 timeline. Splashdown came on time.</p>
+      <notes>After separation only the crew module, with its heat shield, comes home.</notes>
+    </slide>
+    <slide name="Blackout">
+      <h1>Entry at nearly Mach 35 cut contact for six minutes</h1>
+      <row gap="24pt" flex="1" align="stretch">
+        <column width="200pt" gap="6pt">
+          <img src="{{ A.photos.heatShield.file }}" flex="1" fit="cover"
+               alt="An engineer lies on the floor under the charred Artemis II heat shield, inspecting its dark tiles." />
+          <p class="credit">The heat shield after the flight, 30 April 2026. Photo: {{ A.photos.heatShield.credit }}</p>
+        </column>
+        <grid columns="2" gap="12pt" flex="1" class="tiles">
+          <column class="card"><p class="stat">{{ fmt(A.entryFacts.interfaceFt) }} ft</p><p class="label">entry interface, about {{ fig.interfaceKm }} km up, at {{ at("Entry interface") }}</p></column>
+          <column class="card"><p class="stat">Mach {{ A.entryFacts.mach }}</p><p class="label">nearly 35 times the speed of sound at entry</p></column>
+          <column class="card"><p class="stat">{{ A.entryFacts.blackoutMinutes }} min</p><p class="label">planned communications blackout</p></column>
+          <column class="card"><p class="stat">{{ A.entryFacts.peakG }} g</p><p class="label">peak load on the crew</p></column>
+          <column class="card"><p class="stat">{{ fig.heatShieldC }} °C</p><p class="label">on the heat shield, about {{ fmt(A.entryFacts.heatShieldF) }} °F</p></column>
+          <column class="card"><p class="stat">{{ minutes(at("Entry interface"), at("Drogue")) }} min</p><p class="label">from entry interface to the drogue parachutes</p></column>
+        </grid>
+      </row>
+      <p class="credit">NASA, planned flight day 10 timeline, 10 April 2026. Metric values converted by the deck script.</p>
+      <notes>From here playback continues through the deck, because this Zoom does not return to the agenda.</notes>
     </slide>
   </section>
-  <section name="Hand off">
-    <slide name="Escalation" padding="32pt">
-      <h1>Escalation</h1>
-      <p>Share the current status, next action, and owner.</p>
-      <notes>Rehearse this section in Studio presenter mode.</notes>
+
+  <section name="Descent">
+    <slide name="Parachutes">
+      <h1>Parachutes slowed Orion to {{ A.splashdown.mph }} mph in {{ minutes(at("Drogue"), at("Splashdown")) }} minutes</h1>
+      <row gap="28pt" flex="1" align="stretch">
+        <column width="250pt" gap="6pt">
+          <img src="{{ A.photos.parachutes.file }}" flex="1" fit="cover"
+               alt="Three red-and-white main parachutes lower the dark Orion capsule through a clear blue sky." />
+          <p class="credit">Photo: {{ A.photos.parachutes.credit }}</p>
+          <p class="credit">{{ A.photos.parachutes.id }}</p>
+        </column>
+        <column flex="1" gap="12pt">
+          <row p-for="e in phase('Descent')" class="event">
+            <p class="time">{{ e.at }}</p>
+            <column flex="1" gap="2pt"><h3 size="17pt">{{ e.event }}</h3><p class="label">{{ e.detail }}</p></column>
+          </row>
+          <h3 size="15pt">Planned and flown</h3>
+          <table borders="horizontal" col-widths="1, 1, 1">
+            <thead><tr><th></th><th>Planned</th><th>Flown</th></tr></thead>
+            <tbody>
+              <tr p-for="r in descent"><td>{{ r.what }}</td><td>about {{ r.planned }}</td><td>{{ r.flown }}</td></tr>
+            </tbody>
+          </table>
+          <spacer />
+          <grid columns="3" gap="12pt">
+            <column class="card"><p class="stat" size="24pt">{{ fig.drogueKm }} km</p><p class="label">drogues open</p></column>
+            <column class="card"><p class="stat" size="24pt">{{ fig.mainsKmh }} km/h</p><p class="label">at most, under the mains</p></column>
+            <column class="card"><p class="stat" size="24pt">{{ fig.splashKmh }} km/h</p><p class="label">at splashdown</p></column>
+          </grid>
+          <p class="credit">NASA, planned flight day 10 timeline and live re-entry updates, 10 April 2026. Times EDT.</p>
+        </column>
+      </row>
+    </slide>
+  </section>
+
+  <section name="Recovery">
+    <slide name="Handover">
+      <h1>Engineers tested Orion in the water, then handed it to the recovery team</h1>
+      <row gap="24pt" flex="1" align="stretch">
+        <column flex="3" gap="6pt">
+          <img src="{{ A.photos.recovery.file }}" flex="1" fit="cover"
+               alt="Seen from above, a Navy helicopter hovers over an orange raft carrying the crew, ripples spreading across the dark Pacific." />
+          <p class="credit">Navy divers and the crew on the raft as a helicopter arrives. Photo: {{ A.photos.recovery.credit }}, {{ A.photos.recovery.id }}</p>
+        </column>
+        <column flex="2" gap="8pt">
+          <diagram flex="1" alt="Splashdown leads to tests in the water, power down and handover to the recovery team, who move the crew by raft and helicopter to the ship for medical checks.">
+            flowchart TD
+            A([Splashdown, 20:07 EDT]) --> B[Tests in the water]
+            B --> C[Power down Orion]
+            C --> D[Hand over to the recovery team]
+            D --> E[Crew onto a raft]
+            E --> F[Helicopter to the ship]
+            F --> G([Medical checks aboard])
+          </diagram>
+          <p class="label">A combined NASA and US military team had the crew out within {{ A.splashdown.extractHours }} hours and aboard the {{ A.splashdown.ship }}.</p>
+        </column>
+      </row>
+      <notes>Move a flowchart node in PowerPoint: the attached connectors follow it.</notes>
+    </slide>
+  </section>
+
+  <section name="Home">
+    <slide name="Back in Houston">
+      <h1>The crew was back in Houston on 11 April, the day after splashdown</h1>
+      <row gap="24pt" flex="1" align="stretch">
+        <column flex="3" gap="6pt" justify="center">
+          <img src="{{ A.photos.crew.file }}" height="250pt" fit="contain"
+               alt="The four Artemis II astronauts in blue flight suits, smiling; Wiseman raises a fist." />
+          <p class="credit">Hansen, Koch, Glover and Wiseman at Ellington Airport near the Johnson Space Center, 11 April 2026. Photo: {{ A.photos.crew.credit }}, {{ A.photos.crew.id }}</p>
+        </column>
+        <column flex="2" gap="10pt">
+          <h3>From the ship to Houston</h3>
+          <ol gap="6pt">
+            <li>Medical checks aboard the {{ A.splashdown.ship }}</li>
+            <li>Back to shore, then an aircraft to Houston</li>
+            <li>Families, friends and NASA staff meet the crew</li>
+          </ol>
+          <h3 margin="6pt 0 0 0">Next for the crew</h3>
+          <ul gap="6pt">
+            <li>Postflight reconditioning</li>
+            <li>Medical and human performance evaluations</li>
+            <li>Lunar science debriefs</li>
+          </ul>
+          <spacer />
+          <column class="card"><p class="stat">{{ fig.totalMillionKm }} M km</p><p class="label">flown in {{ fig.met }}</p></column>
+        </column>
+      </row>
     </slide>
   </section>
 </deck>

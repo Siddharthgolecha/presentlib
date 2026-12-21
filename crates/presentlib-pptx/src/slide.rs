@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use presentlib_ir::audio::AudioUse;
 use presentlib_ir::{AssetSource, NoteBlock, RichSpan, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
@@ -10,7 +11,9 @@ use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
 use presentlib_pptx_core::{AnimatedShape, EmitterInputs, MediaTiming, SlideEmitter};
-use presentlib_pptx_shapes::{build_notes_tx_body, emit_node, reserve_shape_ids};
+use presentlib_pptx_shapes::{
+    build_notes_tx_body, emit_background_audio, emit_node, reserve_shape_ids,
+};
 use presentlib_xml::El;
 
 use crate::animations;
@@ -33,23 +36,42 @@ struct EmittedTree {
     rels: Vec<SlideRel>,
     animated: Vec<AnimatedShape>,
     media_timing: Vec<MediaTiming>,
+    music: Option<animations::audio::MusicTiming>,
     object_ids: HashMap<*const LayoutNode, u32>,
     companion_ids: HashMap<u32, Vec<u32>>,
 }
 
 /// Emit every child and hand back the accumulated shape tree and relationships.
-fn emit_tree(mut em: SlideEmitter<'_>, children: &[LayoutNode]) -> EmittedTree {
+fn emit_tree(
+    mut em: SlideEmitter<'_>,
+    children: &[LayoutNode],
+    slide: Option<&LayoutSlide>,
+) -> EmittedTree {
     reserve_shape_ids(&mut em, children);
     let mut ordered: Vec<&LayoutNode> = children.iter().collect();
     ordered.sort_by_key(|c| c.style.z_index);
     for child in ordered {
         emit_node(&mut em, child);
     }
+    let music = slide.and_then(|slide| {
+        let audio = &slide.root.style.slide_audio;
+        let source = audio.background.as_deref()?;
+        let slides = audio
+            .range
+            .count(em.sctx.slide_count.checked_sub(slide.index)?)?;
+        let shape = emit_background_audio(&mut em, source, slide.width_pt, slide.height_pt)?;
+        Some(animations::audio::MusicTiming {
+            shape,
+            slides,
+            loop_playback: audio.loop_playback,
+        })
+    });
     EmittedTree {
         sp_tree: em.out,
         rels: em.rels,
         animated: em.animated,
         media_timing: em.media_timing,
+        music,
         object_ids: em.object_ids,
         companion_ids: em.companion_ids,
     }
@@ -99,6 +121,7 @@ pub(crate) fn render_layout(
             master,
         ),
         &inputs.root.children,
+        None,
     );
     let bg_xml = render_background(inputs.root, inputs.assets, parts, &mut tree.rels);
 
@@ -140,6 +163,7 @@ pub(crate) fn render_slide(
             layout_rel,
         ),
         &slide.root.children,
+        Some(slide),
     );
 
     let note_blocks: Option<Vec<NoteBlock>> = slide.rich_notes.clone().or_else(|| {
@@ -176,12 +200,38 @@ pub(crate) fn render_slide(
 
     let bg_xml = render_background(&slide.root, inputs.assets, parts, &mut tree.rels);
 
+    let transition_source = slide.root.style.slide_audio.transition.as_deref();
+    let mut sounds = HashMap::new();
+    for source in transition_source.into_iter().chain(
+        slide
+            .animations
+            .effects()
+            .filter_map(|effect| effect.authored.sound.as_deref()),
+    ) {
+        sounds.entry(source).or_insert_with(|| {
+            let target = parts.embed_sound(inputs.assets, source, AudioUse::Cue)?;
+            Some(add_rel(
+                &mut tree.rels,
+                office_rel_type("audio"),
+                target,
+                false,
+            ))
+        });
+    }
+    let sound = |source| sounds.get(source).and_then(Option::as_deref);
+    let transition_sound = transition_source.and_then(|source| {
+        sound(source).map(|rid| {
+            El::new("p:sndAc").child(
+                El::new("p:stSnd").child(animations::audio::sound_target("p:snd", source, rid)),
+            )
+        })
+    });
     let xml = ooxml::slide_document_xml(
         slide.name.as_deref(),
         &bg_xml,
         &tree.sp_tree,
-        &crate::transition::transition_xml(slide.transition, slide.advance),
-        &slide_timing(slide, &tree),
+        &crate::transition::transition_xml(slide.transition, slide.advance, transition_sound),
+        &slide_timing(slide, &tree, &sounds),
         match slide
             .root
             .node
@@ -204,9 +254,18 @@ pub(crate) fn render_slide(
     }
 }
 
-fn slide_timing(slide: &LayoutSlide, tree: &EmittedTree) -> String {
+fn slide_timing(
+    slide: &LayoutSlide,
+    tree: &EmittedTree,
+    sounds: &HashMap<&str, Option<String>>,
+) -> String {
     if slide.animations.legacy_only || slide.animations.is_empty() {
-        return animations::timing_xml(&tree.animated, &tree.companion_ids, &tree.media_timing);
+        return animations::timing_xml(
+            &tree.animated,
+            &tree.companion_ids,
+            &tree.media_timing,
+            tree.music,
+        );
     }
     let shapes = presentlib_layout::animation::target_nodes(&slide.root)
         .into_iter()
@@ -216,7 +275,14 @@ fn slide_timing(slide: &LayoutSlide, tree: &EmittedTree) -> String {
                 .map(|&id| (key, id))
         })
         .collect();
-    animations::timeline::timing(slide, &shapes, &tree.companion_ids, &tree.media_timing)
+    animations::timeline::timing(
+        slide,
+        &shapes,
+        &tree.companion_ids,
+        &tree.media_timing,
+        tree.music,
+        sounds,
+    )
 }
 
 fn render_background(

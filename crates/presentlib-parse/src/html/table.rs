@@ -35,6 +35,7 @@ pub(super) struct RawCell {
     source_path: Vec<SourceBranch>,
     spans: Vec<RichSpan>,
     header: bool,
+    row_header: bool,
     align: Option<HAlign>,
     colspan: usize,
     rowspan: usize,
@@ -61,6 +62,7 @@ impl RawCell {
             source_path: Vec::new(),
             spans: Vec::new(),
             header: false,
+            row_header: false,
             align: None,
             colspan: 1,
             rowspan: 1,
@@ -87,6 +89,7 @@ impl RawCell {
             source_path: Vec::new(),
             spans: Vec::new(),
             header: self.header,
+            row_header: self.row_header,
             align: self.align,
             colspan: 1,
             rowspan: 1,
@@ -113,6 +116,7 @@ impl RawCell {
             source_path: self.source_path.clone(),
             spans: Vec::new(),
             header: self.header || parent.header,
+            row_header: self.row_header || parent.row_header,
             align: self.align.or(parent.align),
             colspan: 1,
             rowspan: 1,
@@ -675,6 +679,7 @@ pub(super) fn parse_and_flatten_table(el: &Element) -> ParsedTable {
                     source_path: c.source_path,
                     spans: c.spans,
                     header: c.header,
+                    row_header: c.row_header,
                     align: c.align,
                     colspan: c.colspan,
                     rowspan: c.rowspan,
@@ -924,6 +929,11 @@ fn parse_cell_content(
 
 fn parse_raw_cell(ce: &Element, source_path: Vec<SourceBranch>) -> RawCell {
     let header = ce.tag == "th";
+    let row_header = header
+        && ce
+            .attrs
+            .get("scope")
+            .is_some_and(|scope| matches!(scope.to_ascii_lowercase().as_str(), "row" | "rowgroup"));
     let align = parse_cell_halign(ce);
     let colspan = parse_span_attr(ce, "colspan");
     let rowspan = parse_span_attr(ce, "rowspan");
@@ -959,6 +969,7 @@ fn parse_raw_cell(ce: &Element, source_path: Vec<SourceBranch>) -> RawCell {
         source_path,
         spans,
         header,
+        row_header,
         align,
         colspan,
         rowspan,

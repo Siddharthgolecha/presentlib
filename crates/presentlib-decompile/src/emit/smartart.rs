@@ -10,13 +10,42 @@ use super::rich_text::format_rich_spans;
 
 pub(super) fn emit_smartart(spec: &SmartArtSpec, parts: &LeafParts, out: &mut String) {
     let pad = parts.pad();
-    let axis_attrs: String = [("x-axis", &spec.x_axis), ("y-axis", &spec.y_axis)]
+    let mut axis_attrs: String = [("x-axis", &spec.x_axis), ("y-axis", &spec.y_axis)]
         .into_iter()
         .filter_map(|(name, value)| {
             let text = html_attr_escape(value.as_ref()?);
             Some(format!(" {name}=\"{text}\""))
         })
         .collect();
+    for (name, labels) in [
+        ("x-axis-labels", &spec.x_axis_labels),
+        ("y-axis-labels", &spec.y_axis_labels),
+    ] {
+        if let Some(labels) = labels {
+            put!(
+                axis_attrs,
+                " {name}=\"{}\"",
+                html_attr_escape(&labels.join(" | "))
+            );
+        }
+    }
+    if spec.quick_style != Default::default() {
+        put!(axis_attrs, " quick-style=\"{}\"", spec.quick_style.as_str());
+    }
+    if spec.color_scheme != Default::default() {
+        put!(
+            axis_attrs,
+            " color-scheme=\"{}\"",
+            spec.color_scheme.as_str()
+        );
+    }
+    if !spec.colors.is_empty() {
+        put!(
+            axis_attrs,
+            " colors=\"{}\"",
+            html_attr_escape(&spec.colors.join(", "))
+        );
+    }
     putln!(
         out,
         "{pad}<smartart type=\"{}\"{axis_attrs}{}{}>",

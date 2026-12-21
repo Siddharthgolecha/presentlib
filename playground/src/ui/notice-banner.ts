@@ -1,11 +1,12 @@
 /**
  * playground/src/ui/notice-banner.ts
  *
- * Slim dismissible experimental notice banner.
+ * One quiet, dismissible line that says what the browser build cannot do.
  */
 
 import { AppStore } from "./state";
 import { saveMeta } from "./lib/persistence";
+import { icon } from "./icons";
 
 export class NoticeBanner {
   readonly element: HTMLElement;
@@ -23,17 +24,29 @@ export class NoticeBanner {
   }
 
   private render(): void {
-    const textDiv = document.createElement("div");
-    textDiv.className = "notice-banner-text";
-    textDiv.innerHTML = `
-      <span><strong>Experimental:</strong> This is a browser dev build of presentlib (no scripting, no filesystem access, bundled fonts only). Review exported presentations in PowerPoint. <a href="../dev/playground.html" target="_blank" rel="noopener">Learn more</a>.</span>
-    `;
+    const text = document.createElement("p");
+    text.className = "notice-banner-text";
+
+    const strong = document.createElement("strong");
+    strong.textContent = "Experimental.";
+
+    const learnMore = document.createElement("a");
+    learnMore.href = "../dev/playground.html";
+    learnMore.target = "_blank";
+    learnMore.rel = "noopener";
+    learnMore.textContent = "Learn more";
+
+    text.append(
+      strong,
+      " Browser build: no scripts, no file system, bundled fonts only. Check exports in PowerPoint. ",
+      learnMore,
+    );
 
     const closeBtn = document.createElement("button");
     closeBtn.className = "notice-dismiss-btn";
     closeBtn.setAttribute("aria-label", "Dismiss notice");
-    closeBtn.innerHTML = "&times;";
     closeBtn.title = "Dismiss notice";
+    closeBtn.appendChild(icon("x", 14));
 
     closeBtn.addEventListener("click", () => {
       this.store.setState({ noticeDismissed: true });
@@ -41,12 +54,11 @@ export class NoticeBanner {
       this.element.style.display = "none";
     });
 
-    this.element.appendChild(textDiv);
-    this.element.appendChild(closeBtn);
+    this.element.append(icon("info", 14), text, closeBtn);
 
-    const state = this.store.getState();
-    if (state.noticeDismissed) {
-      this.element.style.display = "none";
-    }
+    // Bootstrap reads the stored dismissal after the banner is built, so follow the state.
+    this.store.subscribe((state) => {
+      if (state.noticeDismissed) this.element.style.display = "none";
+    });
   }
 }

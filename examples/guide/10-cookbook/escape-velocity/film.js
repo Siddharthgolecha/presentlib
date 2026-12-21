@@ -69,19 +69,63 @@ function kenburns(id, amount, delay) { return [fx("emphasis-grow-shrink", delay 
 const seq = M.seq;
 const at = M.shift;
 
-// Captions are the narration track in the lower letterbox bar. Hold time follows reading speed.
+// Captions are the narration track in the lower letterbox bar. Each caption holds for its reading
+// time or until the narrator has finished plus a breath, whichever is longer; tools/narrate.py
+// writes the clip lengths. Every clip finishes inside its own caption.
 const WPM = 200;
-function readMs(text) { return Math.max(3000, Math.round(text.split(/\s+/).length * 60000 / WPM) + 1100); }
+const VOICE = loadJSON("audio/narration.json");
+const BREATH = 450;
+function readMs(text) { return Math.max(2500, Math.round(text.split(/\s+/).length * 60000 / WPM) + 500); }
+function voiceMs(id, i) {
+  const clips = VOICE.beats && VOICE.beats[id];
+  if (!clips || clips[i] === undefined) throw new Error("no narration for " + id + "/" + i + "; run tools/narrate.py");
+  return clips[i];
+}
+// Where each sound plays. PowerPoint's movie export fails on a presentation with more than 100
+// sounds, each act's background track counting as one. So the narration and the effects in
+// MIXED_SFX are mixed into each act's track (tools/score.py), at the moment their element
+// appears; every other effect rides on the animation of the element it belongs to.
+// tools/timeline.py compiles a copy of the deck with SOUND_REFERENCE_BUILD set, where every sound
+// sits on its element, to learn when each one plays.
+const MIXED_SFX = ["blip", "ting-1", "ting-2", "ting-3", "chip-tick", "latch-click", "count-tick", "whoosh-soft", "dock-clunk"];
+const SOUND_REFERENCE = typeof SOUND_REFERENCE_BUILD !== "undefined";
+function voice(id, i) { return SOUND_REFERENCE ? { sound: "audio/narration/" + id + "-" + i + ".wav" } : {}; }
+// Sound effects from tools/sfx.py. A missing name leaves the element silent, so per-item lists
+// can skip entries.
+function sfx(name, extra) {
+  const onElement = name && (SOUND_REFERENCE || MIXED_SFX.indexOf(name) < 0);
+  return onElement ? Object.assign({ sound: "audio/sfx/" + name + ".wav" }, extra || {}) : (extra || {});
+}
+// Archival quotes: where in a caption's clip the recorded voice begins (tools/narrate.py).
+function quoteAt(id, i) { return (VOICE.quotes || {})[id + "/" + i] || 0; }
 const track = memo(function (id) {
   const b = beat(id);
   let t = b.lead === undefined ? 900 : b.lead;
   return b.captions.map((text, i) => {
     const start = t;
-    t += readMs(text) + ((b.linger && b.linger[i]) || 0);
+    t += Math.max(readMs(text), voiceMs(id, i) + BREATH) + ((b.linger && b.linger[i]) || 0);
     return { text, start, end: t, i };
   });
 });
 function cue(id, i) { return track(id)[i].start; }
+// Word timings from tools/align.py: when each narrated word starts inside its caption's clip.
+// said(id, i, "sixty-five kilometers") is the moment that phrase starts in caption i, less
+// SAY_LEAD so the picture settles as the word is heard. A phrase the narrator doesn't say is an
+// error, so a re-worded caption can't silently strand its reveal.
+const WORDS = loadJSON("audio/words.json");
+const SAY_LEAD = 150;
+function spokenWords(text) {
+  return (text.toLowerCase().match(/[a-z']+/g) || []).map((w) => w.replace(/^'+|'+$/g, "")).filter(Boolean);
+}
+const said = memo(function (id, i, phrase) {
+  const clip = WORDS.clips[id + "/" + i];
+  if (!clip) throw new Error("no word timings for " + id + "/" + i + "; run tools/align.py");
+  const want = spokenWords(phrase), words = clip.words;
+  for (let k = 0; k + want.length <= words.length; k++) {
+    if (want.every((w, j) => words[k + j][0] === w)) return cue(id, i) + Math.max(0, words[k][1] - SAY_LEAD);
+  }
+  throw new Error('"' + phrase + '" is not spoken in ' + id + "/" + i + ": " + words.map((w) => w[0]).join(" "));
+});
 const sceneMs = memo(function (id) {
   const tr = track(id);
   return tr[tr.length - 1].end + (beat(id).tail || 400);
@@ -89,14 +133,26 @@ const sceneMs = memo(function (id) {
 const captions = memo(function (id) {
   const tr = track(id);
   return tr.map((c, i) => Object.assign({}, c, {
-    seq: i === tr.length - 1 ? enter(c.start, "fade", 320) : seq(enter(c.start, "fade", 320), leave(c.end - 280, "fade", 260)),
+    seq: i === tr.length - 1 ? enter(c.start, "fade", 320, voice(id, i)) : seq(enter(c.start, "fade", 320, voice(id, i)), leave(c.end - 280, "fade", 260)),
   }));
 });
-// Stats for a beat's data rail, revealed one after another from `from` ms.
-// An item may pin its reveal to a caption with "at": [captionIndex, offsetMs].
+// An item may pin its reveal to a caption: "at": [captionIndex, offsetMs] from the caption's
+// start, or "at": [captionIndex, "phrase"] for the moment the narrator says it (see said()).
 function when(id, item, fallback) {
-  return item.at ? cue(id, item.at[0]) + (item.at[1] || 0) : fallback;
+  if (!item.at) return fallback;
+  const where = item.at[1];
+  return typeof where === "string" ? said(id, item.at[0], where) + (item.at[2] || 0) : cue(id, item.at[0]) + (where || 0);
 }
+// Reveal times for a list authored in caption order, such as a data rail: each item at its own
+// time, but never before the one above it, so word-pinned and offset-pinned items stay in
+// sequence. A list pinned to captions out of order (the moonwalk rail fills bottom-up) is left as is.
+function inOrder(list, times, gap) {
+  const caps = list.filter((x) => x.at).map((x) => x.at[0]);
+  if (caps.some((c, i) => i > 0 && c < caps[i - 1])) return times;
+  let last = -Infinity;
+  return times.map((t) => (last = Math.max(t, last + gap)));
+}
+// Stats for a beat's data rail, revealed one after another from `from` ms.
 // The Statue of Liberty to scale: a cut-out photograph of the statue on its pedestal, standing on the
 // ground line. It is 73.2 m from the pedestal's base to the torch (NPS: 46.05 m statue + 27.13 m
 // pedestal); the 19.8 m foundation that makes 93 m is left out. Sizes are metres; k is pt per metre.
@@ -109,15 +165,17 @@ const liberty = memo(function (k, cx, ground) {
 const stats = memo(function (id, from, step) {
   const list = beat(id).stats || [];
   const t0 = from === undefined ? cue(id, 0) + 600 : from;
-  return list.map((s, i) => Object.assign({}, s, { seq: enter(when(id, s, t0 + i * (step || 320)), "float-in", 480) }));
+  const ts = inOrder(list, list.map((s, i) => when(id, s, t0 + i * (step || 320))), 240);
+  return list.map((s, i) => Object.assign({}, s, { seq: enter(ts[i], "float-in", 480) }));
 });
-// Numbered hotspots keyed to labels.
+// Numbered hotspots keyed to labels. A hotspot's "sfx" names the sound its marker makes.
 const hots = memo(function (id, from, step) {
   const list = beat(id).hots || [];
   const t0 = from === undefined ? cue(id, 0) : from;
+  const ts = inOrder(list, list.map((h, i) => when(id, h, t0 + i * (step || 520))), 240);
   return list.map((h, i) => {
-    const t = when(id, h, t0 + i * (step || 520));
-    return Object.assign({ n: i + 1 }, h, { seq: enter(t, "zoom", 360), keySeq: enter(t + 120, "fade", 360) });
+    const t = ts[i];
+    return Object.assign({ n: i + 1 }, h, { seq: enter(t, "zoom", 360, sfx(h.sfx)), keySeq: enter(t + 120, "fade", 360) });
   });
 });
 
@@ -191,16 +249,27 @@ const catmull = M.smooth;
 function svgD(points, ox, oy, closed) { return M.svgPath(points, { origin: [ox || 0, oy || 0], closed: !!closed }); }
 // PowerPoint motion path relative to the first point, in slide px.
 function motionD(points, closed) { return M.motionPath(points, { closed: !!closed }); }
+// A motion path through slide points, relative to `origin` instead of its own first point.
+// PowerPoint draws every motion path of a shape from where the shape was laid out, not from where
+// its previous path ended, so the second and later legs of one journey start away from (0, 0).
+function alongFrom(origin, at, dur, points, extra) {
+  const map = (q) => M.px(q[0] - origin[0]) + " " + M.px(q[1] - origin[1]);
+  const path = "M " + map(points[0]) + catmull(points).map((s) => " C " + s.map(map).join(" ")).join("");
+  return [fx("motion-path-custom", at, dur, Object.assign({ path }, extra || {}))];
+}
 function ellipsePts(cx, cy, rx, ry, startDeg, n, turns) {
   return M.ellipse(cx, cy, rx, ry, { startDeg: startDeg || 0, steps: n || 24, turns: turns || 1 });
 }
 // Earth-Moon free-return figure eight: out over the top, around the far side, home underneath.
+// Index 5 is the far side. The lobe round the Moon follows a circle 16 pt off its limb, so the
+// spline stays at least 11 pt clear of the disc, and the two legs cross once between the bodies.
 function freeReturnPts(ex, ey, mx, my, mr) {
-  const k = (mx - ex);
+  const k = (mx - ex), R = mr + 16;
+  const limb = (deg) => [mx + R * Math.cos(deg * Math.PI / 180), my + R * Math.sin(deg * Math.PI / 180)];
   return [
     [ex + 18, ey - 30], [ex + k * 0.22, ey - 58], [ex + k * 0.5, ey - 34], [ex + k * 0.74, my + 20],
-    [mx - mr * 0.2, my + mr + 14], [mx + mr + 18, my + mr * 0.2], [mx + mr * 0.2, my - mr - 16],
-    [mx - mr - 10, my - 6], [ex + k * 0.5, ey + 30], [ex + k * 0.2, ey + 52], [ex + 20, ey + 30],
+    [mx - mr * 0.2, my + mr + 14], [mx + mr + 18, my + mr * 0.2], limb(-45), limb(-90), limb(-135), limb(-170),
+    [ex + k * 0.84, my + 14], [ex + k * 0.74, ey + 8], [ex + k * 0.5, ey + 30], [ex + k * 0.2, ey + 52], [ex + 20, ey + 30],
   ];
 }
 // Bounding box of a point list (slide pt) for an <svg> whose viewBox uses slide coordinates.
@@ -225,7 +294,7 @@ const shots = memo(function () {
   const escape = [L, [224, 152], [146, 178], [88, 216], [44, 262], [14, 318]];
   const escapeFlight = escape.concat([[-40, 400], [-90, 470]]);
   const make = (n, pts, flight, color, dash, t, dur, wipe, label, text, speed, explain, exit) => ({
-    n, color, dash, t, dur, wipe, text, speed, explain, exit,
+    n, color, dash, t, dur, wipe, text, speed, explain, exit, fly: [null, "whoosh-soft", null, "whoosh"][n],
     box: bbox(pts, 4), d: svgD(pts, 0, 0), motion: flight, start: { x: L[0], y: L[1] }, label,
   });
   return [

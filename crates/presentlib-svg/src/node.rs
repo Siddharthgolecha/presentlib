@@ -167,10 +167,24 @@ impl SvgRenderer<'_> {
                 paragraphs, wrap, ..
             } => self.emit_paragraphs_svg(ln, paragraphs, *wrap),
             NodeKind::Bullets { .. } => self.emit_bullets_node(ln),
-            NodeKind::Shape { label, .. } => {
+            NodeKind::Shape { shape, label, .. } => {
                 if let Some(paras) = label {
+                    let diamond;
+                    let text = if *shape == presentlib_ir::ShapeKind::Diamond {
+                        // DrawingML's diamond text rectangle sits in the middle half.
+                        diamond = {
+                            let mut node = ln.clone();
+                            node.rect.x += node.rect.width * 0.25;
+                            node.rect.width *= 0.5;
+                            node.text_content_width = None;
+                            node
+                        };
+                        &diamond
+                    } else {
+                        ln
+                    };
                     self.emit_paragraphs_svg(
-                        ln,
+                        text,
                         paras,
                         ln.style
                             .white_space
@@ -207,7 +221,9 @@ impl SvgRenderer<'_> {
             marker,
             indent_pt,
             item_gap_pt,
-            ..
+            start,
+            reversed,
+            list_type,
         } = &ln.node.kind
         else {
             return;
@@ -217,6 +233,9 @@ impl SvgRenderer<'_> {
             marker: *marker,
             indent_pt: *indent_pt,
             item_gap_pt: *item_gap_pt,
+            start: *start,
+            reversed: *reversed,
+            list_type: *list_type,
         };
         self.emit_bullets_svg(ln, &list);
     }

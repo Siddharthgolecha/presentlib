@@ -67,6 +67,17 @@ pub fn compile_diagram(
     height_pt: f32,
     theme: &Theme,
 ) -> Result<Vec<DiagramElement>, DiagramError> {
+    compile_diagram_with_warnings(source, width_pt, height_pt, theme, |_| {})
+}
+
+/// Compile a diagram and report unsupported syntax that can be skipped.
+pub fn compile_diagram_with_warnings(
+    source: &str,
+    width_pt: f32,
+    height_pt: f32,
+    theme: &Theme,
+    mut warn: impl FnMut(String),
+) -> Result<Vec<DiagramElement>, DiagramError> {
     if source.len() as u64 > presentlib_ir::security::limits().diagram_source_bytes {
         return Err(DiagramError::LimitExceeded("source byte"));
     }
@@ -90,10 +101,10 @@ pub fn compile_diagram(
     };
     let lower = first.to_ascii_lowercase();
     if lower.starts_with("flowchart") || lower.starts_with("graph") {
-        let graph = flowchart::parse_flowchart(&lines)?;
+        let graph = flowchart::parse_flowchart(&lines, &mut warn)?;
         layout::layout_flowchart(&graph, width_pt, height_pt, theme)
     } else if lower.starts_with("sequencediagram") {
-        let seq = sequence::parse_sequence(&lines)?;
+        let seq = sequence::parse_sequence(&lines, &mut warn)?;
         Ok(sequence::layout_sequence(&seq, width_pt, height_pt, theme))
     } else {
         Err(DiagramError::UnsupportedHeader((*first).to_string()))
@@ -158,10 +169,28 @@ mod tests {
           S-->>-U: 200 OK
         "#;
         let elems = compile_diagram(src, 560.0, 240.0, &Theme::default_theme()).unwrap();
-        assert!(elems.iter().any(|e| matches!(
-            &e.kind,
-            DiagramElementKind::Connector { label: Some(l), .. } if l == "POST /login"
-        )));
+        let message = elems
+            .iter()
+            .find(|e| {
+                matches!(
+                    &e.kind,
+                    DiagramElementKind::Connector {
+                        arrow: ArrowHead::End,
+                        ..
+                    }
+                )
+            })
+            .unwrap();
+        let label = elems
+            .iter()
+            .find(|e| {
+                matches!(
+                    &e.kind,
+                    DiagramElementKind::Shape { label: Some(l), .. } if l == "POST /login"
+                )
+            })
+            .unwrap();
+        assert!(label.y + label.height < message.y);
         assert!(elems.iter().any(|e| matches!(
             &e.kind,
             DiagramElementKind::Shape { label: Some(l), .. } if l == "Verify JWT"

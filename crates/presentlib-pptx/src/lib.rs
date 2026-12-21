@@ -291,7 +291,8 @@ fn slide_layout_target(
     format!("../slideLayouts/slideLayout{layout_num}.xml")
 }
 
-fn validate_zoom_targets(deck: &LayoutDeck) -> Result<(), PptxError> {
+/// Validate the authored slide and section targets used by PowerPoint Zoom objects.
+pub fn validate_zoom_targets(deck: &LayoutDeck) -> Result<(), PptxError> {
     for slide in &deck.slides {
         validate_zoom_tree(&slide.root, deck)?;
     }

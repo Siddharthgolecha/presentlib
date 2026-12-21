@@ -458,3 +458,56 @@ fn playback_outlines_uploaded_fonts_and_keeps_morph_geometry_revision_scoped() {
             .is_err()
     );
 }
+
+#[test]
+fn diagnostics_number_slides_from_one() {
+    let mut session = Session::default();
+    let response = session.compile(&request(
+        r#"<deck size="16:9">
+      <slide><h1>First</h1></slide>
+      <slide transition="morph">
+        <headr>Unknown tag</headr>
+        <p morph-id="a">One</p>
+        <p morph-id="a">Two</p>
+      </slide>
+    </deck>"#,
+    ));
+    // Each diagnostic names the slide its source line belongs to: line 2 is the first slide (where
+    // the theme font is first measured), lines 4 to 6 the second.
+    let located: Vec<_> = response
+        .diagnostics
+        .iter()
+        .map(|d| (d.line, d.slide))
+        .collect();
+    assert!(
+        located.contains(&(Some(4), Some(2))),
+        "the unknown-tag advisory names slide 2: {:?}",
+        response.diagnostics
+    );
+    assert!(
+        located.contains(&(Some(5), Some(2))),
+        "the morph-id warning names slide 2: {:?}",
+        response.diagnostics
+    );
+    for (line, slide) in located {
+        let expected = 1 + usize::from(line.is_some_and(|line| line >= 3));
+        assert_eq!(slide, Some(expected), "{:?}", response.diagnostics);
+    }
+}
+
+#[test]
+fn legacy_lint_treats_font_substitution_as_informational() {
+    let mut session = Session::default();
+    let request = request("<deck><slide><h1>x</h1></slide></deck>");
+    let original: Vec<presentlib_ir::Diagnostic> =
+        serde_json::from_str(&session.lint_core(&request).unwrap()).unwrap();
+    assert!(original.iter().any(|diagnostic| {
+        diagnostic.message.starts_with("missing-font:")
+            && diagnostic.level == presentlib_ir::DiagnosticLevel::Advisory
+    }));
+    let compiled = session.compile(&request);
+    assert!(compiled.ok);
+    assert!(compiled.diagnostics.iter().any(|diagnostic| {
+        diagnostic.code == "missing-font" && diagnostic.severity == Severity::Info
+    }));
+}

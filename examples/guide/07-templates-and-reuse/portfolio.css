@@ -1,0 +1,10 @@
+/* Colours the theme does not carry, shared by the chapter 7 decks.
+   A PowerPoint theme has twelve colour slots, and none of them is a delivery confidence rating or a
+   hairline, so these are declared here. Rating colours always appear beside the rating's name. */
+:root {
+  --rating-red: #DC3C3D;
+  --rating-amber: #FBB315;
+  --rating-green: #0AAC23;
+  --rating-exempt: #B4BCC5;
+  --border: #D5DBE1;
+}

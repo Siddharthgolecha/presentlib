@@ -135,7 +135,7 @@ pub fn parse_deck(
 
     for (index, slide) in deck.slides.iter_mut().enumerate() {
         transition::validate_morph_ids(&mut slide.root, index + 1, &mut deck.diagnostics);
-        advisories::collect_native_advisories(&slide.root, index, &mut deck.diagnostics);
+        advisories::collect_native_advisories(&slide.root, index + 1, &mut deck.diagnostics);
     }
     Ok(deck)
 }
@@ -183,6 +183,7 @@ fn expand_source_roots(
 
 fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: &[DomNode]) {
     if let Some(el) = deck_el {
+        advisories::check_deck_attributes(el, &mut deck.diagnostics);
         if let Some(title) = el.attrs.get("title") {
             deck.title = Some(title.clone());
         }

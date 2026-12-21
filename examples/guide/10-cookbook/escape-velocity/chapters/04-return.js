@@ -43,7 +43,7 @@ const retPart = memo(function (points, from, to, pad) {
   };
   return { box, d: d(r1, 0, 0), motion: d(px, o[0], o[1]), start: point(points, from), end: point(points, to) };
 });
-function retAt(id, item) { return cue(id, item.at[0]) + (item.at[1] || 0); }
+function retAt(id, item) { return when(id, item, 0); }
 
 // ---------------------------------------------------------------------------------------------
 // IV.1 Rovers to scale: side views in metres on one ground line (42 pt per metre).
@@ -93,7 +93,7 @@ const retLineup = memo(function () {
     const o = Object.assign({}, r, {
       n: i + 1, x: r1(x), y: r1(g - h), w, h, t,
       art: retRoverSvg(r.key, i === 3 ? "#fde68a" : "#ffe6dc"),
-      seq: enter(t, "rise-up", 800),
+      seq: enter(t, "rise-up", 800, sfx("servo")),
       labelSeq: enter(t + 360, "fade", 400),
       massSeq: enter(cue(id, 1) + 400 + i * 700, "float-in", 480),
     });
@@ -111,7 +111,7 @@ const retExtras = memo(function () {
   return {
     heli: { x: hx, y: r1(g - 0.49 * k), w: r1(1.2 * k), h: r1(0.49 * k), art: retRoverSvg("ingenuity", "#ffe6dc"),
       seq: seq(enter(cue(id, 0) + 3200, "fade", 500),
-        loop("motion-path-custom", cue(id, 4) + 700, 650, 3, { path: "M 0 0 L 0 " + px(-46), options: { autoReverse: true, smoothStart: 40, smoothEnd: 40 } })) },
+        loop("motion-path-custom", cue(id, 4) + 700, 650, 3, sfx("rotor", { path: "M 0 0 L 0 " + px(-46), options: { autoReverse: true, smoothStart: 40, smoothEnd: 40 } }))) },
     person: { x: px0, y: r1(g - 1.8 * k), w: k, h: r1(1.8 * k), seq: enter(cue(id, 0) + 3000, "rise-up", 700) },
     labelSeq: enter(cue(id, 0) + 3500, "fade", 400),
   };
@@ -143,9 +143,9 @@ const retSols = memo(function () {
 });
 // Ingenuity's 72 flights, one dot each, in three rows of 24 that fill left to right in turn.
 const retFlightRows = memo(function () {
-  const t0 = cue("ret-rovers", 4) + 1500, per = 770;
+  const per = 770, t0 = Math.max(cue("ret-rovers", 4) + 300, said("ret-rovers", 4, "seventy-two flights") - 3 * per);
   const dots = Array.from({ length: 24 }, (_, c) => '<circle cx="' + (3 + c * 10) + '" cy="3" r="3" fill="#ffe6dc"/>').join("");
-  return [0, 1, 2].map((r) => ({ y: 437 + r * 10, svg: dots, seq: enter(t0 + r * per, "wipe", per, { direction: "left" }) }));
+  return [0, 1, 2].map((r) => ({ y: 437 + r * 10, svg: dots, seq: enter(t0 + r * per, "wipe", per, sfx("blip", { direction: "left" })) }));
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -180,7 +180,7 @@ const retHohmann = memo(function () {
     marsIntro: Object.assign(dot(mIntro, 11), { seq: seq(enter(tIn - 400, "zoom", 400), along(tIn, dIn, mIntro, lin), leave(tIn + dIn, "appear", 1)) }),
     earth: Object.assign(dot(eRun, 12), { seq: seq(enter(tIn + dIn, "appear", 1), along(tTr, dTr, eRun, lin)) }),
     mars: Object.assign(dot(mRun, 11), { seq: seq(enter(tIn + dIn, "appear", 1), along(tTr, dTr, mRun, lin), loop("emphasis-pulse", tTr + dTr, 500, 2)) }),
-    craft: Object.assign(dot(craft, 7), { seq: seq(enter(tTr - 300, "zoom", 300), along(tTr, dTr, craft, lin)) }),
+    craft: Object.assign(dot(craft, 7), { seq: seq(enter(tTr - 300, "zoom", 300, sfx("burn")), along(tTr, dTr, craft, lin)) }),
     path: { box, d: svgD(craft, 0, 0), seq: enter(cue(id, 1) + 900, "wipe", 1400, { direction: "bottom" }) },
     orbitBox: { x: S.x - S.rm - 3, y: S.y - S.rm - 3, w: 2 * S.rm + 6, h: 2 * S.rm + 6, vb: (S.x - S.rm - 3) + " " + (S.y - S.rm - 3) + " " + (2 * S.rm + 6) + " " + (2 * S.rm + 6) },
     wedge: {
@@ -204,7 +204,7 @@ const retEdl = memo(function () {
   const id = "ret-transfer";
   const pts = RET_EDL_PROFILE.map(([t, km]) => retEdlPt(t, km));
   const iChute = 6, iCrane = 11, iEnd = pts.length - 1;
-  const t1 = cue(id, 3) + 200, t2 = cue(id, 3) + 3400, t3 = cue(id, 4) + 600, t4 = cue(id, 5) + 200;
+  const t1 = cue(id, 3) + 200, t2 = said(id, 3, "eleven kilometers up"), t3 = cue(id, 4) + 600, t4 = cue(id, 5) + 200;
   const lin = { options: { smoothStart: 0, smoothEnd: 0 } };
   const legs = [
     { part: retPart(pts, 0, iChute), t: t1, end: t2, size: 9, tone: "heat" },
@@ -218,7 +218,7 @@ const retEdl = memo(function () {
   }));
   const offsets = [[-8, -26], [6, -24], [-26, -30], [2, -28]];
   const marks = [0, iChute, iCrane, iEnd].map((k, i) => ({ x: r1(pts[k][0] + offsets[i][0]), y: r1(pts[k][1] + offsets[i][1]), t: [t1, t2, t3, t4][i] }));
-  const keys = beat(id).hots.map((h, i) => Object.assign({ n: i + 1 }, h, { seq: enter(marks[i].t, "zoom", 360), keySeq: enter(marks[i].t + 120, "fade", 360), x: marks[i].x, y: marks[i].y }));
+  const keys = beat(id).hots.map((h, i) => Object.assign({ n: i + 1 }, h, { seq: enter(marks[i].t, "zoom", 360, sfx(["entry-roar", "chute-pop", "retro-burst", "contact-thud"][i])), keySeq: enter(marks[i].t + 120, "fade", 360), x: marks[i].x, y: marks[i].y }));
   const reads = [
     { v: "≈20,000 km/h", l: "ENTRY SPEED", t: t1, out: t2 },
     { v: "1,512 km/h", l: "PARACHUTE OPENS · 11 KM UP", t: t2, out: t3 },
@@ -227,7 +227,7 @@ const retEdl = memo(function () {
   ].map((r) => Object.assign(r, { seq: r.out ? seq(enter(r.t, "fade", 260), leave(r.out - 160, "fade", 200)) : enter(r.t, "zoom", 360) }));
   return {
     pts, legs, keys, reads, t1, t2, t3, t4,
-    curve: { box: bbox(pts, 3), d: svgD(pts, 0, 0), seq: enter(cue(id, 2) + 2600, "wipe", 1800, { direction: "left" }) },
+    curve: { box: bbox(pts, 3), d: svgD(pts, 0, 0), seq: enter(said(id, 2, "seven minutes of terror") + 600, "wipe", 1800, { direction: "left" }) },
   };
 });
 
@@ -278,14 +278,16 @@ const retRocketArt = memo(function () {
   };
   const t = cue(id, 1);
   const launch = cue(id, 5) + 1500, rise = 3400;
+  // audio/sfx/launch-roar.wav runs 7.5 s; the slide holds until it has died away (see the slide's advance-after).
+  const roarMs = 7500;
   const up = { path: "M 0 0 L 0 " + px(-560), options: { smoothStart: 85, smoothEnd: 0 } };
   const sv = Object.assign(fig(A.saturnV("#e5e7eb"), 92), { seq: enter(t + 300, "wipe", 1500, { direction: "bottom" }) });
   const sls = Object.assign(fig(A.sls("#f8fafc", "#e8772e"), 826), {
-    seq: seq(enter(t + 800, "wipe", 1500, { direction: "bottom" }), loop("emphasis-teeter", launch - 300, 180, 2), [fx("motion-path-custom", launch, rise, up)]),
+    seq: seq(enter(t + 800, "wipe", 1500, { direction: "bottom" }), loop("emphasis-teeter", launch - 300, 180, 2), [fx("motion-path-custom", launch, rise, sfx("launch-roar", up))]),
   });
-  const lib = Object.assign({}, liberty(R.k, 907, R.g), { seq: enter(t + 1500, "fade", 900) });
+  const lib = Object.assign({}, liberty(R.k, 907, R.g), { seq: enter(said(id, 1, "the Statue of Liberty") - 600, "fade", 900) });
   return {
-    sv, sls, lib, launch, rise,
+    sv, sls, lib, launch, rise, hold: launch + roarMs,
     flame: { x: 812, y: 462, w: 28, h: 30, seq: seq(enter(launch - 500, "zoom", 300), loop("emphasis-pulse", launch - 200, 240, 6), [fx("motion-path-custom", launch, rise, up)]) },
     smoke: [[748, 452, 62, 34], [858, 454, 70, 32], [790, 460, 48, 26]].map((s, i) => ({ x: s[0], y: s[1], w: s[2], h: s[3],
       seq: seq(enter(launch - 300 + i * 160, "zoom", 500), [fx("emphasis-grow-shrink", launch + 200 + i * 160, 2600, { options: { amount: 150 } })], leave(launch + 2600, "fade", 900)) })),
@@ -303,27 +305,27 @@ const retFree = memo(function () {
   const pts = freeReturnPts(F.ex, F.ey, F.mx, F.my, F.mr);
   const arcs = retArcs(pts);
   const f5 = arcs[5] / arcs[pts.length - 1];
-  const tStart = cue(id, 3) + 200, tFar = cue(id, 4) + 1200;
+  const tStart = cue(id, 3) + 200, tFar = cue(id, 4) + 1200, tli = said(id, 2, "a five-minute, fifty-second engine burn");
   const dur = Math.round((tFar - tStart) / f5);
   const lin = { options: { smoothStart: 0, smoothEnd: 0 } };
   const fly = seq(enter(cue(id, 0) + 900, "zoom", 400), along(tStart, dur, pts, lin));
   const start = point(pts, 0);
   return {
     pts, f5, tStart, tFar, dur, tEnd: tStart + dur, start, far: point(pts, 5),
-    out: Object.assign(retPart(pts, 0, 5), { seq: enter(cue(id, 2) + 500, "wipe", 2400, { direction: "left" }) }),
-    back: Object.assign(retPart(pts, 5, pts.length - 1), { seq: enter(cue(id, 2) + 2300, "wipe", 2400, { direction: "right" }) }),
+    out: Object.assign(retPart(pts, 0, 5), { seq: enter(tli - 200, "wipe", 2400, { direction: "left" }) }),
+    back: Object.assign(retPart(pts, 5, pts.length - 1), { seq: enter(tli + 1600, "wipe", 2400, { direction: "right" }) }),
     orion: { x: r1(start.x - 4.5), y: r1(start.y - 4.5), seq: fly },
     halo: { x: r1(start.x - 10), y: r1(start.y - 10), seq: seq(fly, loop("emphasis-pulse", tStart + 200, 600, Math.max(1, Math.floor(dur / 1200)))) },
     tag: { x: r1(start.x + 8), y: r1(start.y - 15), seq: fly },
-    tli: { x: r1(start.x - 13), y: r1(start.y - 13), seq: seq(enter(cue(id, 2) + 700, "zoom", 300), loop("emphasis-pulse", cue(id, 2) + 1000, 420, 6), leave(cue(id, 2) + 3800, "fade", 400)) },
-    ring: { x: r1(pts[5][0] - 14), y: r1(pts[5][1] - 14), seq: seq(enter(tFar - 300, "zoom", 300), loop("emphasis-pulse", tFar, 500, 4)) },
+    tli: { x: r1(start.x - 13), y: r1(start.y - 13), seq: seq(enter(tli, "zoom", 300, sfx("burn")), loop("emphasis-pulse", tli + 300, 420, 6), leave(tli + 3100, "fade", 400)) },
+    ring: { x: r1(pts[5][0] - 14), y: r1(pts[5][1] - 14), seq: seq(enter(tFar - 300, "zoom", 300, sfx("ping")), loop("emphasis-pulse", tFar, 500, 4)) },
   };
 });
 // Mission elapsed time (days) to slide time: launch to TLI wipes in during the first captions,
 // TLI to splashdown runs in step with Orion's flight.
 const retMetT = memo(function (m) {
   const F = retFree(), id = "ret-artemis";
-  const a0 = cue(id, 0) + 1200, a1 = cue(id, 2) + 1400;
+  const a0 = cue(id, 0) + 1200, a1 = said(id, 2, "a five-minute, fifty-second engine burn") + 700;
   if (m <= RET_MET.tli) return Math.round(a0 + (m / RET_MET.tli) * (a1 - a0));
   return Math.round(F.tStart + ((m - RET_MET.tli) / (RET_MET.end - RET_MET.tli)) * F.dur);
 });
@@ -337,7 +339,7 @@ const retChart = memo(function () {
   const pts = RET_DIST.map(([m, f]) => [retChX(m), retChY(f * C.peak)]);
   const a = retPart(pts, 0, 2, 3), b = retPart(pts, 2, pts.length - 1, 3);
   const tA0 = retMetT(0), tA1 = retMetT(RET_MET.tli);
-  const dot = (k, t) => ({ x: r1(pts[k][0] - 4), y: r1(pts[k][1] - 4), seq: enter(t, "zoom", 300) });
+  const dot = (k, t, sound) => ({ x: r1(pts[k][0] - 4), y: r1(pts[k][1] - 4), seq: enter(t, "zoom", 300, sfx(sound)) });
   const days = data("retDays").map((d, i) => {
     const m0 = Math.max(0, i - 1 + RET_MET.day2), m1 = Math.min(RET_MET.end, i + RET_MET.day2);
     const x = retChX(m0), w = r1(Math.max(1.5, retChX(m1) - x - 1.5));
@@ -348,7 +350,7 @@ const retChart = memo(function () {
     pts, days, cells,
     a: Object.assign(a, { seq: enter(tA0, "wipe", tA1 - tA0, { direction: "left" }) }),
     b: Object.assign(b, { seq: enter(F.tStart, "wipe", F.dur, { direction: "left" }) }),
-    dots: [dot(0, cue(id, 0) + 900), dot(2, tA1), dot(6, retMetT(RET_MET.far)), dot(pts.length - 1, F.tEnd)],
+    dots: [dot(0, cue(id, 0) + 900, "launch-far"), dot(2, tA1), dot(6, retMetT(RET_MET.far)), dot(pts.length - 1, F.tEnd, "splash")],
     peak: { x: r1(retChX(RET_MET.far) - 60), y: r1(retChY(C.peak) - 17), seq: enter(retMetT(RET_MET.far) + 200, "float-in", 400) },
     a13: { y: retChY(C.apollo13), seq: enter(cue(id, 4) + 600, "wipe", 900, { direction: "left" }), labelSeq: enter(cue(id, 4) + 1300, "fade", 400) },
     tli: { x: r1(retChX(RET_MET.tli) + 2) },
@@ -363,10 +365,22 @@ const retCrew = memo(function () {
 // ---------------------------------------------------------------------------------------------
 // IV.5 What's next: a four-stop road over the Earthset photograph.
 // ---------------------------------------------------------------------------------------------
+// The photograph and its cut-out ground (tools/earthset_ground.py) both push in about Earth's
+// centre on the limb, the near ground faster than Earth: the parallax of flying toward it. With
+// the anchor on a limb that curves away below it, the ground's edge always stays above the
+// photograph's own. Grow/shrink scales about the plate's centre, so a straight glide of
+// -(s - 1) * (anchor - centre) over the same time holds the anchor still.
+const RET_EARTHSET = { ax: 682 / 1440, ay: 404 / 690, far: 105, near: 114 };
+function retPush(amount) {
+  const dur = sceneMs("ret-next"), s = amount / 100;
+  const dx = (RET_EARTHSET.ax - 0.5) * 960, dy = (RET_EARTHSET.ay - 0.5) * 460; // .plate is 960 x 460 pt
+  const lin = { options: { smoothStart: 0, smoothEnd: 0 } };
+  return seq(fx("emphasis-grow-shrink", 0, dur, { options: { amount } }), glide(0, dur, -(s - 1) * dx, -(s - 1) * dy, lin));
+}
 const retRoad = memo(function () {
   const id = "ret-next";
   return data("retRoad").map((r, i) => {
     const t = retAt(id, r);
-    return Object.assign({}, r, { x: 48 + i * 220, seq: enter(t, "float-in", 520), chipSeq: enter(t + 200, "zoom", 320) });
+    return Object.assign({}, r, { x: 48 + i * 220, seq: enter(t, "float-in", 520, sfx("blip")), chipSeq: enter(t + 200, "zoom", 320) });
   });
 });

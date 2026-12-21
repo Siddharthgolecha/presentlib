@@ -1,7 +1,19 @@
 <slide name="Cover">
-  <spacer />
-  <p class="kicker">{{ deckMeta.quarter }} review</p>
-  <h1 text-style="display">Engineering Review</h1>
-  <p color="muted">One deck, split across files.</p>
-  <spacer />
+  <row flex="1" gap="48pt" align="center">
+    <column flex="3" gap="16pt">
+      <h1 text-style="display">Solar overtook wind in 2025</h1>
+      <p class="lead">World electricity generation from solar and wind, {{ deckMeta.years }}. Each slide is its own file; the data, styles, header and footer are shared.</p>
+    </column>
+    <column flex="2" class="card" gap="8pt">
+      <p class="fact">{{ combinedShare }}%</p>
+      <p>of the world's electricity came from solar and wind in 2025.</p>
+      <include src="../partials/source-note.html" />
+    </column>
+  </row>
+  <grid columns="3" class="cards">
+    <column p-for="s in contents" gap="4pt">
+      <p class="label">{{ s.name }}</p>
+      <p class="note">{{ s.about }}</p>
+    </column>
+  </grid>
 </slide>

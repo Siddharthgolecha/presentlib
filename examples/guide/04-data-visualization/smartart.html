@@ -1,143 +1,320 @@
 <!doctype html>
+<!--
+  SmartArt: every layout family, with text drawn from this chapter's data and methods.
+  The timeline reads data/ae-scotland.csv (Public Health Scotland, OGL v3.0), so its dates and
+  percentages are computed, not typed. The picture layouts use previews of this chapter's own
+  slides, rendered by presentlib, in assets/.
+-->
 <deck title="SmartArt" theme="default" size="16:9">
   <style>
-    :root { --accent: #0F62FE; }
-
-    slide { padding: 30pt 44pt; gap: 12pt; }
-
-    .kicker { color: var(--accent); font-size: 11pt; font-weight: bold; letter-spacing: 1pt; text-transform: uppercase; }
-    .label  { font-size: 12pt; font-weight: bold; color: muted; }
-    .note   { color: muted; font-size: 12pt; }
+    slide { padding: 28pt 40pt 16pt; gap: 8pt; }
+    h1 { font-size: 24pt; line-height: 1.15; }
+    .lead { font-size: 13pt; line-height: 1.3; color: muted; }
+    .source { font-size: 9pt; line-height: 1.25; color: muted; }
+    .label { font-size: 12pt; font-weight: bold; }
+    .cell { gap: 4pt; }
 
     /* CSS-driven SmartArt: the children of this row become the items. */
-    .css-steps { smartart: steps; smartart-style: outline; gap: 14pt; }
+    .pathway { smartart: chevron; smartart-style: subtle; gap: 10pt; }
 
     /* Per-item styling for explicit <item> elements. */
-    .highlight { background: #6929c4; color: #ffffff; }
+    .highlight { background: navy; color: white; }
   </style>
 
-  <slide name="Three ways to author">
-    <p class="kicker">SmartArt</p>
-    <h1>One diagram, three spellings</h1>
+  <script>
+    // Milestones for the timeline, from Public Health Scotland's monthly A&E data.
+    const AE = loadCSV("data/ae-scotland.csv");
+    AE.forEach((r) => {
+      if (r.within_4h + r.over_4h !== r.attendances) throw new Error(`ae-scotland.csv does not reconcile in ${r.month}`);
+    });
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const pct = (rows) => (100 * rows.reduce((a, r) => a + r.within_4h, 0)) / rows.reduce((a, r) => a + r.attendances, 0);
+    const monthPct = (m) => pct(AE.filter((r) => r.month === m));
+    const yearPct = (y) => pct(AE.filter((r) => r.month.startsWith(y)));
+    const months = [...new Set(AE.map((r) => r.month))].sort();
+    const label = (m) => `${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}`;
+    const fullYears = [...new Set(months.map((m) => m.slice(0, 4)))].filter((y) => months.filter((m) => m.startsWith(y)).length === 12);
+    const lastYear = fullYears.filter((y) => yearPct(y) >= 95).pop();
+    const lastMonth = months.filter((m) => monthPct(m) >= 95).pop();
+    export const milestones = [
+      { title: label(months[0]), body: `First month of data: ${monthPct(months[0]).toFixed(1)}%` },
+      { title: lastYear, body: `Last full year at 95%: ${yearPct(lastYear).toFixed(1)}%` },
+      { title: label(lastMonth), body: `Last month at 95%: ${monthPct(lastMonth).toFixed(1)}%` },
+      { title: label(months[months.length - 1]), body: `Latest month: ${monthPct(months[months.length - 1]).toFixed(1)}%` },
+    ];
+  </script>
 
-    <column gap="12pt" flex="1">
-      <p class="label">Explicit element, with one item styled by a class</p>
-      <smartart type="chevron" quick-style="gradient" height="95pt" alt="Three phases: discover, build, measure.">
-        <item title="1. Discover">Research <b>users</b></item>
-        <item title="2. Build" class="highlight">Ship a slice</item>
-        <item title="3. Measure">Check results</item>
+  <slide name="One diagram, three spellings">
+    <h1>The same four items, written three ways, compile to the same SmartArt</h1>
+    <p class="lead">The four-hour A&amp;E standard runs from arrival to admission, discharge or transfer. Each form below produces this chevron process with the subtle quick style.</p>
+
+    <column gap="8pt" flex="1">
+      <p class="label">1. A smartart element with item children</p>
+      <smartart type="chevron" quick-style="subtle" gap="10pt" height="100pt" alt="Four steps of an A&amp;E attendance: arrival, assessment, treatment, then admission, discharge or transfer.">
+        <item title="Arrival">The clock starts</item>
+        <item title="Assessment">Triage and tests</item>
+        <item title="Treatment">In the department</item>
+        <item title="Leaving">Admission, discharge or transfer</item>
       </smartart>
 
-      <p class="label">Attribute on a list</p>
-      <ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple, teal" height="95pt" alt="Four stages: parse, style, layout, emit.">
-        <li><b>Parse</b></li>
-        <li><b>Style</b></li>
-        <li><b>Layout</b></li>
-        <li><b>Emit</b></li>
-      </ul>
+      <p class="label">2. A smartart attribute on a list</p>
+      <ol smartart="chevron" quick-style="subtle" gap="10pt" height="100pt" alt="Four steps of an A&amp;E attendance: arrival, assessment, treatment, then admission, discharge or transfer.">
+        <li><p>Arrival</p><p>The clock starts</p></li>
+        <li><p>Assessment</p><p>Triage and tests</p></li>
+        <li><p>Treatment</p><p>In the department</p></li>
+        <li><p>Leaving</p><p>Admission, discharge or transfer</p></li>
+      </ol>
 
-      <p class="label">CSS rule on a container</p>
-      <row class="css-steps" height="95pt" alt="Three phases in sequence.">
-        <box><p>Phase 1</p></box>
-        <box><p>Phase 2</p></box>
-        <box><p>Phase 3</p></box>
+      <p class="label">3. A CSS smartart rule on a row of boxes</p>
+      <row class="pathway" height="100pt" alt="Four steps of an A&amp;E attendance: arrival, assessment, treatment, then admission, discharge or transfer.">
+        <box><p>Arrival</p><p>The clock starts</p></box>
+        <box><p>Assessment</p><p>Triage and tests</p></box>
+        <box><p>Treatment</p><p>In the department</p></box>
+        <box><p>Leaving</p><p>Admission, discharge or transfer</p></box>
       </row>
     </column>
+    <p class="source">Standard as defined by Public Health Scotland: 95% of patients wait no longer than four hours from arrival to admission, discharge or transfer for A&amp;E treatment.</p>
   </slide>
 
-  <slide name="Structure">
-    <p class="kicker">SmartArt</p>
-    <h1>Hierarchy and relationships</h1>
+  <slide name="Hierarchy and matrix">
+    <h1>Nested items make a hierarchy; axis labels turn four quadrants into a decision</h1>
 
-    <row gap="20pt" flex="1">
-      <column flex="1" gap="6pt">
-        <p class="label">Org chart with an assistant</p>
-        <smartart type="org-chart" quick-style="elevated" flex="1" alt="Head of Product with an assistant, a design team and an engineering team.">
-          <item title="Head of Product">
-            <item title="Chief of Staff" role="assistant" />
-            <item title="Design">
-              <item title="Research" />
-              <item title="Systems" />
+    <row gap="28pt" flex="1">
+      <!-- Wider than the matrix: the org chart's narrow one-report boxes set the text size of their level. -->
+      <column class="cell" flex="1.6">
+        <p class="label">Org chart: this chapter’s examples, with the data script as an assistant</p>
+        <smartart type="org-chart" quick-style="elevated" flex="1" alt="The chapter 4 examples folder: fetch_data.py supports three decks; charts-tables.html reads Ember, Census and NOAA data, and operations-review.html reads Public Health Scotland data.">
+          <item title="Chapter 4 examples">
+            <item title="fetch_data.py" role="assistant" />
+            <item title="Charts and tables">
+              <item title="Ember" />
+              <item title="Census" />
+              <item title="NOAA" />
             </item>
-            <item title="Engineering">
-              <item title="Web" />
-              <item title="Platform" />
+            <item title="Operations review">
+              <item title="PHS" />
+            </item>
+            <item title="SmartArt">
+              <item title="PHS" />
             </item>
           </item>
         </smartart>
       </column>
 
-      <column flex="1" gap="6pt">
-        <p class="label">Titled matrix</p>
-        <smartart type="titled-matrix" x-axis="Effort" y-axis="Impact" flex="1" alt="Impact against effort matrix with four quadrants.">
-          <item title="Quick wins">Ship first</item>
-          <item title="Big bets">Plan a roadmap</item>
-          <item title="Fill-ins">Automate</item>
-          <item title="Defer">Cut scope</item>
+      <column class="cell" flex="1">
+        <p class="label">Titled matrix: two measures on one slide</p>
+        <smartart type="titled-matrix" x-axis-labels="Same unit | Different units" y-axis-labels="Levels | Growth" flex="1"
+                  alt="A two-by-two matrix. Same unit, compare levels: one axis. Different units, compare levels: small multiples. Same unit, compare growth: a log axis. Different units, compare growth: index both to a base year.">
+          <item title="One axis">Plot both series</item>
+          <item title="Small multiples">One chart per unit</item>
+          <item title="Log axis">Equal slopes, equal growth</item>
+          <item title="Index to a base year">Base year = 100</item>
         </smartart>
       </column>
     </row>
   </slide>
 
-  <slide name="Cycles, funnels and colour schemes">
-    <p class="kicker">SmartArt</p>
-    <h1>Cycles, funnels and colour schemes</h1>
+  <slide name="Cycle and funnel">
+    <h1>A cycle shows a loop that repeats; a funnel shows a narrowing, here from download to headline</h1>
 
-    <grid columns="2" gap="14pt" flex="1">
-      <column gap="6pt">
-        <p class="label">Cycle (default scheme)</p>
-        <smartart type="cycle" flex="1" alt="A four-step improvement cycle: plan, build, measure, learn.">
-          <item title="Plan" />
-          <item title="Build" />
-          <item title="Measure" />
-          <item title="Learn" />
+    <row gap="28pt" flex="1">
+      <column class="cell" flex="1">
+        <p class="label">Cycle, colorful scheme: how these example decks are refreshed</p>
+        <smartart type="cycle" flex="1" alt="A four-step cycle: fetch the data, derive the small files, build the decks, review the previews, then fetch again.">
+          <item title="Fetch">fetch_data.py</item>
+          <item title="Derive">Small files in data/</item>
+          <item title="Build">presentlib build</item>
+          <item title="Review">lint, verify, previews</item>
         </smartart>
       </column>
-      <column gap="6pt">
-        <p class="label">Funnel (monochrome)</p>
-        <smartart type="funnel" color-scheme="monochrome" flex="1" alt="Conversion funnel from 10 thousand visitors to 210 paying customers.">
-          <item title="Visitors (10k)" />
-          <item title="Signups (2.4k)" />
-          <item title="Active (820)" />
-          <item title="Paid (210)" />
+      <column class="cell" flex="1">
+        <p class="label">Funnel, monochrome scheme, one item highlighted</p>
+        <smartart type="funnel" color-scheme="monochrome" flex="1" alt="A funnel from the full download to the data file, to the figures the script computes, to one headline per slide.">
+          <item title="Full download" />
+          <item title="Data file in data/" />
+          <item title="Figures in the script" />
+          <item title="One headline" class="highlight" />
         </smartart>
       </column>
-    </grid>
+    </row>
   </slide>
 
   <slide name="Quick styles">
-    <p class="kicker">SmartArt</p>
-    <h1>One diagram, five quick styles</h1>
-    <p class="note">From the top: flat, subtle, elevated, outline with dark-outline colours, gradient with accent-gradient colours.</p>
+    <h1>Quick styles change the look of the same diagram without touching its items</h1>
 
-    <column gap="8pt" flex="1">
-      <smartart type="arrow-process" quick-style="flat" height="60pt" alt="Three-step process in the flat quick style.">
-        <item title="flat" /><item title="Build" /><item title="Ship" />
-      </smartart>
-      <smartart type="arrow-process" quick-style="subtle" height="60pt" alt="Three-step process in the subtle quick style.">
-        <item title="subtle" /><item title="Build" /><item title="Ship" />
-      </smartart>
-      <smartart type="arrow-process" quick-style="elevated" height="60pt" alt="Three-step process in the elevated quick style.">
-        <item title="elevated" /><item title="Build" /><item title="Ship" />
-      </smartart>
-      <smartart type="arrow-process" quick-style="outline" color-scheme="dark-outline" height="60pt" alt="Three-step process in the outline quick style.">
-        <item title="outline" /><item title="Build" /><item title="Ship" />
-      </smartart>
-      <smartart type="arrow-process" quick-style="gradient" color-scheme="accent-gradient" height="60pt" alt="Three-step process in the gradient quick style.">
-        <item title="gradient" /><item title="Build" /><item title="Ship" />
-      </smartart>
+    <column gap="10pt" flex="1">
+      <row p-for="s in ['flat', 'subtle', 'elevated', 'outline', 'gradient']" gap="16pt" flex="1" align="center">
+        <p class="label" width="80pt">{{ s }}</p>
+        <smartart type="arrow-process" quick-style="{{ s }}" color-scheme="{{ s === 'outline' ? 'dark-outline' : s === 'gradient' ? 'accent-gradient' : 'colorful' }}" flex="1" height="62pt"
+                  alt="The four-step refresh process in the {{ s }} quick style.">
+          <item title="Fetch" /><item title="Derive" /><item title="Build" /><item title="Review" />
+        </smartart>
+      </row>
+    </column>
+    <p class="source">The outline row uses the dark-outline colour scheme and the gradient row uses accent-gradient; the others use the default, colorful.</p>
+  </slide>
+
+  <slide name="Process and list layouts">
+    <h1>Process layouts show order and progress; list layouts group points that have no order</h1>
+
+    <column gap="14pt" flex="1">
+      <row gap="28pt">
+        <column class="cell" flex="1">
+          <p class="label">Timeline: Scotland’s A&amp;E four-hour performance</p>
+          <smartart type="timeline" height="150pt" alt="Timeline of Scotland's A&amp;E four-hour performance from the first month of data to the latest month.">
+            <item p-for="m in milestones" title="{{ m.title }}">{{ m.body }}</item>
+          </smartart>
+        </column>
+        <column class="cell" flex="1">
+          <p class="label">Steps: the operations review’s status, against a year earlier</p>
+          <smartart type="steps" height="150pt" alt="Three rising steps: worse, then improving, then meets standard.">
+            <item title="Worse">Below 95% and no higher</item>
+            <item title="Improving">Below 95% but higher</item>
+            <item title="Meets standard">95% or more</item>
+          </smartart>
+        </column>
+      </row>
+      <row gap="24pt">
+        <column class="cell" flex="1">
+          <p class="label">Horizontal list: what stays editable</p>
+          <smartart type="horizontal-list" height="150pt" alt="Charts keep an embedded workbook, tables stay native tables and SmartArt keeps its Text Pane.">
+            <item title="Chart">Edit Data</item>
+            <item title="Table">Native cells</item>
+            <item title="SmartArt">Text Pane</item>
+          </smartart>
+        </column>
+        <column class="cell" flex="1">
+          <p class="label">Vertical list: checks before presenting</p>
+          <smartart type="vertical-list" height="150pt" alt="Four checks: strict lint, strict build, native verify, and reading every preview.">
+            <item title="lint --strict">With accessibility and typography</item>
+            <item title="build --strict">Writes the .pptx</item>
+            <item title="verify --native">Renders the built deck</item>
+            <item title="Read the previews">Overlap, clipping, wraps</item>
+          </smartart>
+        </column>
+        <column class="cell" flex="1">
+          <p class="label">Accent list: this chapter’s data licences</p>
+          <smartart type="accent-list" height="150pt" alt="Data licences: Ember CC BY 4.0, US Census Bureau and NOAA public domain, Public Health Scotland Open Government Licence.">
+            <item title="Ember">CC BY 4.0</item>
+            <item title="US Census Bureau">Public domain</item>
+            <item title="NOAA GML">Public domain</item>
+            <item title="Public Health Scotland">Open Government Licence v3.0</item>
+          </smartart>
+        </column>
+      </row>
+    </column>
+    <p class="source">Timeline: Public Health Scotland, Monthly A&amp;E Activity and Waiting Times (OGL v3.0), share of all attendances seen within four hours.</p>
+  </slide>
+
+  <slide name="Hierarchy, radial and matrix layouts">
+    <h1>A horizontal hierarchy reads left to right, a radial diagram puts one idea at the hub, a matrix splits four ways</h1>
+
+    <row gap="24pt" flex="1">
+      <column class="cell" flex="4">
+        <p class="label">Horizontal hierarchy: how Ember groups sources</p>
+        <smartart type="horizontal-hierarchy" flex="1" alt="Total generation splits into fossil (coal, gas, other fossil) and clean (nuclear and renewables).">
+          <item title="Total generation">
+            <item title="Fossil">
+              <item title="Coal" /><item title="Gas" /><item title="Other fossil" />
+            </item>
+            <item title="Clean">
+              <item title="Nuclear" /><item title="Renewables" />
+            </item>
+          </item>
+        </smartart>
+      </column>
+      <column class="cell" flex="3">
+        <p class="label">Radial: the parts of a native chart</p>
+        <smartart type="radial" colors="primary, teal, purple, navy, primary_light" flex="1" alt="A native chart at the hub, with its workbook, series, axes, legend and data labels around it.">
+          <item title="Native chart">
+            <item title="Workbook" /><item title="Series" /><item title="Axes" /><item title="Legend" /><item title="Labels" />
+          </item>
+        </smartart>
+      </column>
+      <column class="cell" flex="3">
+        <p class="label">Matrix: which form to use</p>
+        <smartart type="matrix" flex="1" alt="Four forms: a table for exact values, a chart for the shape of numbers, SmartArt for words and relationships, a diagram for free-form flows.">
+          <item title="Table">Exact values</item>
+          <item title="Chart">The shape of numbers</item>
+          <item title="SmartArt">Words in a structure</item>
+          <item title="Diagram">Free-form flows</item>
+        </smartart>
+      </column>
+    </row>
+    <p class="source">Source groups as defined in Ember’s Yearly Electricity Data: clean is nuclear plus renewables.</p>
+  </slide>
+
+  <slide name="Pyramid and relationship layouts">
+    <h1>Pyramids show levels; relationship layouts show overlap, convergence, nesting and sums</h1>
+
+    <column gap="14pt" flex="1">
+      <row gap="24pt">
+        <column class="cell" flex="1">
+          <p class="label">Pyramid: what a figure rests on</p>
+          <smartart type="pyramid" height="170pt" alt="A pyramid with the headline at the top, then charts and tables, figures computed in the script, and source data at the base.">
+            <item title="Headline" /><item title="Charts and tables" /><item title="Script figures" /><item title="Source data" />
+          </smartart>
+        </column>
+        <column class="cell" flex="1">
+          <p class="label">Inverted pyramid: what a slide says first</p>
+          <smartart type="inverted-pyramid" height="170pt" alt="An inverted pyramid: the takeaway in the heading, then key figures, then the chart, then the source line.">
+            <item title="Takeaway" /><item title="Key figures" /><item title="Chart" /><item title="Source line" />
+          </smartart>
+        </column>
+        <column class="cell" flex="1">
+          <p class="label">Venn: three native forms</p>
+          <smartart type="venn" height="170pt" alt="Three overlapping circles: charts, tables and SmartArt.">
+            <item title="Charts" /><item title="Tables" /><item title="SmartArt" />
+          </smartart>
+        </column>
+      </row>
+      <row gap="24pt">
+        <column class="cell" flex="1">
+          <p class="label">Converging: four sources, one chapter</p>
+          <smartart type="converging" colors="teal, teal, teal, teal, primary" height="170pt" alt="Four data sources, Ember, the US Census Bureau, NOAA and Public Health Scotland, converge on this chapter's decks.">
+            <item title="Ember" /><item title="Census" /><item title="NOAA" /><item title="PHS" /><item title="Chapter 4" />
+          </smartart>
+        </column>
+        <column class="cell" flex="1">
+          <p class="label">Target: the scope of the A&amp;E data</p>
+          <smartart type="target" height="170pt" alt="Concentric rings: NHS Scotland, then its NHS boards, then their emergency departments and minor injuries units.">
+            <item title="NHS Scotland" /><item title="NHS boards" /><item title="A&amp;E departments" />
+          </smartart>
+        </column>
+        <column class="cell" flex="1.7">
+          <p class="label">Equation: how Ember defines demand</p>
+          <smartart type="equation" height="170pt" alt="Generation plus net imports equals demand.">
+            <item title="Generation" /><item title="Net imports" /><item title="Demand" />
+          </smartart>
+        </column>
+      </row>
     </column>
   </slide>
 
-  <slide name="Picture layout">
-    <p class="kicker">SmartArt</p>
-    <h1>Picture layouts need images</h1>
-    <p class="note">Each item draws its <code>img</code>. An item without one is drawn as an empty tile.</p>
+  <slide name="Picture layouts">
+    <h1>Picture layouts need an image on every item; these are previews of this chapter’s own slides</h1>
 
-    <smartart type="captioned-pictures" color-scheme="monochrome" quick-style="subtle" flex="1" alt="Three captioned pictures: dashboard, metrics, export.">
-      <item title="Dashboard" img="assets/sample.png">Native charts</item>
-      <item title="Metrics" img="assets/sample.png">Exact layout</item>
-      <item title="Export" img="assets/sample.png">Editable PPTX</item>
+    <smartart type="captioned-pictures" color-scheme="monochrome" quick-style="subtle" flex="3" alt="Three captioned previews: a native chart slide, a native table slide and a table with in-cell visuals.">
+      <item title="Charts" img="assets/chart-slide.png">Column and line, with a reference line</item>
+      <item title="Tables" img="assets/table-slide.png">A board table with derived status</item>
+      <item title="In-cell visuals" img="assets/in-cell-slide.png">Data bars and sparklines</item>
     </smartart>
+
+    <row gap="28pt" flex="2">
+      <column class="cell" flex="1">
+        <p class="label">Picture strips</p>
+        <smartart type="picture-strips" flex="1" alt="Two picture strips: a chart slide and a table slide.">
+          <item title="Charts" img="assets/chart-slide.png">Native chart</item>
+          <item title="Tables" img="assets/table-slide.png">Native table</item>
+        </smartart>
+      </column>
+      <column class="cell" flex="1">
+        <p class="label">Picture accent</p>
+        <smartart type="picture-accent" flex="1" alt="Two items with picture accents: a chart slide and a table with in-cell visuals.">
+          <item title="Charts" img="assets/chart-slide.png">Native chart</item>
+          <item title="In-cell visuals" img="assets/in-cell-slide.png">Bars and sparklines</item>
+        </smartart>
+      </column>
+    </row>
   </slide>
 </deck>

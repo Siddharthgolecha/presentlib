@@ -67,7 +67,7 @@ fn text_anchor(node: &LayoutNode) -> &'static str {
     }
 }
 
-fn paragraph_align(node: &LayoutNode) -> &'static str {
+pub(crate) fn paragraph_align(node: &LayoutNode) -> &'static str {
     match node.style.text_align {
         HAlign::Left => "l",
         HAlign::Center => "ctr",
@@ -120,6 +120,9 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
                 .attr_opt("tooltip", extra.hyperlink_tooltip),
         );
     }
+    if let Some(title) = extra.abbr {
+        rpr = rpr.child(El::new("a:hlinkMouseOver").attr("tooltip", title));
+    }
     rpr
 }
 
@@ -128,9 +131,9 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
 /// Without it the paragraph mark keeps PowerPoint's default size of 18 pt. The mark sets the
 /// height of an empty paragraph, so an empty table cell would make its row taller than the
 /// layout planned, and every row below it would move down.
-pub(crate) fn end_paragraph_properties(style: &RunStyle<'_>) -> El {
+pub(crate) fn end_paragraph_properties(style: &RunStyle<'_>, lang: Option<&str>) -> El {
     El::new("a:endParaRPr")
-        .attr("lang", "en-US")
+        .attr("lang", lang.unwrap_or("en-US"))
         .attr("sz", pt_to_hundredths(style.font_size_pt))
         .attr("b", u8::from(style.bold))
         .attr("i", u8::from(style.italic))
@@ -152,6 +155,7 @@ struct RunPropsExtra<'a> {
     hyperlink_rid: Option<&'a str>,
     hyperlink_action: Option<&'a str>,
     hyperlink_tooltip: Option<&'a str>,
+    abbr: Option<&'a str>,
     lang: Option<&'a str>,
 }
 
@@ -305,6 +309,7 @@ pub(crate) fn build_rich_run_xml(
         hyperlink_rid: rid.as_deref(),
         hyperlink_action: action,
         hyperlink_tooltip: span.tooltip.as_deref(),
+        abbr: span.abbr.as_deref(),
         lang: span.lang.as_deref(),
     };
     let text = style.text_transform.apply(&span.text);
@@ -373,7 +378,8 @@ pub(crate) fn build_tx_body(
                 ln,
                 None,
             )
-            .child(styled_line_spacing(&ln.style))
+            .child(mixed_line_spacing(&ln.style, para, ln.effective_font_size))
+            .child_opt(crate::native_text::paragraph_bullet_font(ln))
             .child_opt(crate::native_text::bullet(ln, None, index == 0))
             .child_opt(crate::native_text::tabs(ln));
             let runs: String = para
@@ -392,6 +398,23 @@ pub(crate) fn build_tx_body(
         }
     }
     tx_body.to_xml()
+}
+
+pub(crate) fn mixed_line_spacing(
+    style: &presentlib_style::ComputedStyle,
+    para: &[RichSpan],
+    font_size: f32,
+) -> El {
+    presentlib_layout::paragraph_line_spacing(para, style, font_size).map_or_else(
+        || styled_line_spacing(style),
+        |spacing| {
+            if style.line_height_pt.is_some() {
+                El::new("a:lnSpc").child(El::new("a:spcPts").attr("val", pt_to_hundredths(spacing)))
+            } else {
+                line_spacing(spacing)
+            }
+        },
+    )
 }
 
 /// `<a:lnSpc>` for the style's `line-height`: exact points, or a multiplier scaled to PowerPoint's

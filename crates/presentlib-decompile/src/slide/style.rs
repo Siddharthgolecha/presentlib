@@ -127,6 +127,7 @@ pub(super) fn detect_shape_kind(
         "rightArrow" => ShapeKind::Arrow,
         "triangle" | "rtTriangle" => ShapeKind::Triangle,
         "diamond" => ShapeKind::Diamond,
+        "can" => ShapeKind::Cylinder,
         "hexagon" => ShapeKind::Hexagon,
         "octagon" => ShapeKind::Octagon,
         "trapezoid" => ShapeKind::Trapezoid,
@@ -138,6 +139,26 @@ pub(super) fn detect_shape_kind(
         "downArrow" => ShapeKind::DownArrow,
         "line" | "straightConnector1" => ShapeKind::Line,
         _ => ShapeKind::Rect,
+    };
+    let read = |name: &str, max| {
+        let value: u32 = prst_geom
+            .child("avLst")?
+            .children_named("gd")
+            .find(|guide| guide.attr("name") == Some(name))?
+            .attr("fmla")?
+            .strip_prefix("val ")?
+            .trim()
+            .parse()
+            .ok()?;
+        (value <= max).then_some(value)
+    };
+    style.preset_adjustments = match kind {
+        ShapeKind::Rounded if prst == "roundRect" => [read("adj", 50_000), None],
+        ShapeKind::Chevron => [read("adj", 100_000), None],
+        ShapeKind::Arrow | ShapeKind::LeftArrow | ShapeKind::UpArrow | ShapeKind::DownArrow => {
+            [read("adj1", 100_000), read("adj2", 100_000)]
+        }
+        _ => [None; 2],
     };
     (kind, false)
 }

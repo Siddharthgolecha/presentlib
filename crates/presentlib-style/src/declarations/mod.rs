@@ -1,6 +1,7 @@
 //! Applying individual CSS declarations and presentational HTML attributes to a [`ComputedStyle`].
 
 mod attrs;
+pub(crate) mod audio;
 mod background;
 mod border;
 mod box_model;

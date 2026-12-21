@@ -147,14 +147,15 @@ pub fn expand_dom_with_extensions(
     run_scripts(&context, &scripts, &timed_out)?;
 
     // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
-    let empty_scope = HashMap::new();
     context.with(|ctx| {
+        let empty_scope = HashMap::new();
         let limits = presentlib_ir::security::limits();
         let expander = Expander {
             ctx: &ctx,
             timed_out: &timed_out,
             components: &components,
             depth: std::cell::Cell::new(0),
+            inside_slide: std::cell::Cell::new(false),
             remaining: std::cell::Cell::new(limits.template_nodes),
             remaining_bytes: std::cell::Cell::new(limits.input_bytes),
         };
@@ -194,11 +195,13 @@ mod tests {
             expand_dom(&recursive, None),
             Err(ScriptError::ExpansionLimit(_))
         ));
-        let array = vec![el("box", &[("p-for", "x in Array(5001).fill(0)")], vec![])];
-        assert!(matches!(
-            expand_dom(&array, None),
-            Err(ScriptError::ExpansionLimit(_))
-        ));
+        for expression in ["x in Array(5001).fill(0)", "x in Array(2147483648)"] {
+            let array = vec![el("box", &[("p-for", expression)], vec![])];
+            assert!(matches!(
+                expand_dom(&array, None),
+                Err(ScriptError::ExpansionLimit(_))
+            ));
+        }
     }
 
     #[test]
@@ -239,6 +242,23 @@ mod tests {
         } else {
             panic!("expected element");
         }
+    }
+
+    #[test]
+    fn loop_items_keep_methods_and_identity() {
+        let dom = vec![
+            el("script", &[], vec![RawNode::Text(
+                "const first = { n: 2, double() { return this.n * 2; } }; const items = [first];".into()
+            )]),
+            el("p", &[("p-for", "item in items")], vec![RawNode::Text(
+                "{{ item.double() }} {{ item === first }}".into()
+            )]),
+        ];
+        let result = expand_dom(&dom, None).unwrap();
+        let [RawNode::Element(item)] = result.as_slice() else {
+            panic!("expected one paragraph");
+        };
+        assert!(matches!(item.children.as_slice(), [RawNode::Text(text)] if text == "4 true"));
     }
 
     #[test]

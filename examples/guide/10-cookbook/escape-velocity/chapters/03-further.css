@@ -138,7 +138,9 @@
 .fur-area-bar { height: 12pt; background: #f2c14e; }
 .fur-area-bar.hubble { background: #c9bff7; }
 .fur-area-v { white-space: nowrap; font-size: 9pt; font-weight: bold; color: #ffffff; }
-.fur-area-x { white-space: nowrap; font-size: 26pt; font-weight: bold; color: var(--accent); }
+.fur-area-x { white-space: nowrap; font-size: 26pt; font-weight: bold; line-height: 1.0; color: var(--accent); }
+/* presentlib aligns a baseline row by its items' bottom edges; a point of padding lifts the unit onto the number's baseline. */
+.fur-area-u { padding-bottom: 1pt; }
 .fur-webb-photo { position: absolute; left: 44pt; top: 74pt; width: 312pt; height: 242pt; }
 .fur-webb-panel { left: 584pt; top: 56pt; width: 336pt; gap: 9pt; }
 .fur-steps { gap: 6pt; }

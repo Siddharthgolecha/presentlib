@@ -20,7 +20,7 @@ pub(super) fn separate_overlaps(
         let overlaps_existing = flow
             .iter()
             .any(|other| overlap_ratio(other.slide_rect, node.slide_rect) > OVERLAY_OVERLAP_RATIO);
-        if overlaps_existing {
+        if node.is_absolute || overlaps_existing {
             overlay.push(node);
         } else {
             flow.push(node);

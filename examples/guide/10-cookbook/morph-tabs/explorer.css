@@ -1,0 +1,67 @@
+/* Climate indicators explorer. White slides, one colour per indicator (checked for colour-vision
+   separation), text in the text inks. The tab bar and the accordion are laid out by Flexbox: the
+   open panel takes the free width, the closed ones keep a fixed width, and Morph moves between them. */
+:root {
+  --font-heading: "Arial";
+  --font-body: "Arial";
+  --text: #1D232B;
+  --muted: #59636E;
+  --background: #FFFFFF;
+  --surface: #F2F4F6;
+  --border: #D9DEE3;
+  --purple: #A23B72;   /* carbon dioxide */
+  --orange: #D2691E;   /* temperature */
+  --primary: #1F6AA5;  /* sea level */
+  --teal: #2A9D8F;     /* Arctic sea ice */
+}
+slide { padding: 20pt 32pt 14pt; gap: 0; background: background; }
+p { color: text; }
+
+/* Header: the explorer's name, then the tabs. Each tab is as wide as its label, and the active
+   tab's marker is a child of the tab, so it underlines the whole label. */
+.top { height: 40pt; justify-content: space-between; align-items: start; }
+.app { font-size: 13pt; font-weight: bold; }
+.app-sub { font-size: 8.5pt; color: muted; margin-top: 2pt; }
+.tabs { gap: 22pt; padding-top: 4pt; }
+.tab { gap: 5pt; }
+.tab p { font-size: 11.5pt; color: muted; }
+.tab.on p { color: text; font-weight: bold; }
+.marker { height: 3pt; border-radius: 1.5pt; }
+
+h1 { font-size: 20pt; font-weight: bold; line-height: 1.15; color: text; margin-top: 8pt; }
+.sub { font-size: 10.5pt; color: muted; margin-top: 6pt; margin-bottom: 12pt; }
+
+/* The accordion. Closed panels keep 104pt, the open one grows; on the overview all four share. */
+.accordion { flex: 1; gap: 8pt; }
+.panel { position: relative; width: 104pt; padding: 12pt 10pt 10pt; gap: 2pt; }
+.panel.card { flex: 1; padding: 14pt 14pt 12pt; gap: 4pt; }
+.panel.open { flex: 1; padding: 14pt 16pt 12pt; }
+.panel .bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 6pt; background: surface; }
+.panel.open .bg { background: background; border: 1pt solid border; }
+.panel .hit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: transparent; }
+
+.name { font-size: 10pt; font-weight: bold; line-height: 1.15; }
+.card .name, .open .name { font-size: 12pt; }
+.value { font-size: 16pt; font-weight: bold; margin-top: 4pt; }
+.card .value { font-size: 28pt; }
+.unit { font-size: 8pt; color: muted; line-height: 1.2; }
+.card .unit { font-size: 10pt; }
+.change { font-size: 9pt; font-weight: bold; margin-top: 8pt; }
+.card .change { font-size: 11pt; margin-top: 10pt; }
+.spark { flex: none; height: 140pt; margin-top: 12pt; }
+.card .spark { flex: 1; height: auto; }
+.finding { font-size: 8.5pt; line-height: 1.3; color: text; margin-top: 10pt; }
+.card .finding { font-size: 10pt; }
+
+/* Inside the open panel: the full record on the left, three facts and the decades on the right. */
+.body { flex: 1; gap: 18pt; margin-top: 6pt; }
+.full { flex: 1; }
+.facts { width: 190pt; gap: 9pt; }
+.fact { gap: 1pt; }
+.fact-value { font-size: 17pt; font-weight: bold; }
+.fact-label { font-size: 8.5pt; color: muted; line-height: 1.25; }
+.decade-title { font-size: 8.5pt; font-weight: bold; margin-top: 4pt; }
+.decades { flex: 1; }
+
+.foot { margin-top: 8pt; gap: 1pt; }
+.src { font-size: 7.5pt; color: muted; line-height: 1.25; }

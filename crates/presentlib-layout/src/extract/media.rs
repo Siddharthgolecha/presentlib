@@ -108,9 +108,7 @@ pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) 
             continue;
         }
         let error = match what {
-            "media" | "poster image" => {
-                (!cx.env.assets.exists(src)).then(|| format!("'{src}' is not in the project"))
-            }
+            "media" | "poster image" => cx.env.assets.try_read(src).err(),
             _ => probe_image(src, cx.env.assets, cx.img_cache).error.clone(),
         };
         if let Some(error) = error {

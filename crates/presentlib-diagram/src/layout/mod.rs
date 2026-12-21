@@ -61,7 +61,7 @@ pub(crate) fn layout_flowchart(
     };
 
     let mut elements = Vec::new();
-    emit_subgraphs(graph, &sg_rects, &emit_ctx, &mut elements);
+    emit_subgraphs(graph, &sg_rects, &geometry, &emit_ctx, &mut elements);
     emit_nodes(graph, &geometry.rects, &emit_ctx, &mut elements);
     emit_connectors(graph, &geometry, &emit_ctx, &mut elements);
     Ok(elements)

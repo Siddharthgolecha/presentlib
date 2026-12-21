@@ -53,6 +53,11 @@ impl LineEnd<'_> {
 
 use crate::OrderedListType;
 
+/// Use the same compact triangle glyph in native lists and static previews.
+pub fn bullet_font_family(mark: &str) -> Option<&'static str> {
+    (mark == "▸").then_some("Arial Unicode MS")
+}
+
 pub fn format_ordered_marker(n: i32, list_type: OrderedListType) -> String {
     match list_type {
         OrderedListType::Decimal => format!("{n}."),

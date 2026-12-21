@@ -44,13 +44,13 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | List | `h1, h2` | |
 | `:root` | `:root { --accent: #0F62FE; }` | Only its `--custom` properties are used. Other declarations in a `:root` rule are discarded. |
 
-**Tags are matched against the internal name, not the source tag:**
+**Tag selectors accept these aliases:**
 
 | Source tag | Selector |
 |---|---|
-| `col`, `column` | `column` |
-| `img`, `image` | `image` |
-| `hr`, `divider` | `divider` |
+| `col`, `column` | `col`, `column` |
+| `img`, `image` | `img`, `image` |
+| `hr`, `divider` | `hr`, `divider` |
 | `box`, `div`, `card`, `section`, `group` | the same name |
 | `h1 h2 h3 h4 h5 h6 p text span subtitle caption figcaption dt dd cite time a ul ol bullets row grid stack shape spacer math chart axis table smartart progress meter fieldset legend label input` | the same name |
 | the deck's slides | `slide` |
@@ -124,9 +124,9 @@ flowchart LR
     K --> F[font-family heading, body, mono]
 ```
 
-![Preview of a slide styled by a theme stylesheet with a badge and three cards](images/reference/hello-theme.png)
+![Preview of a slide styled by a theme stylesheet: a title with a licence badge, three cards for writing, checking and building a deck, and a table of what PowerPoint gets for each element](images/reference/hello-theme.png)
 
-*Preview of [`examples/hello.html`](../examples/hello.html), slide 1. Its [`hello.css`](../examples/hello.css) sets `--accent`, `--surface`, `--border` and `--muted` in `:root` and uses them with `var()`. Previews approximate PowerPoint.*
+*Preview of [`examples/hello.html`](../examples/hello.html), slide 1. Its [`hello.css`](../examples/hello.css) sets `--accent`, `--surface`, `--border` and `--muted` in `:root` to theme tokens, such as `--accent: primary`, and uses them with `var()`, so the deck follows its theme. Previews approximate PowerPoint.*
 
 Token values depend on the deck theme (`<deck theme="default | plex | dark">`):
 
@@ -156,8 +156,8 @@ Declare variables in a `:root` rule:
 
 ```css
 :root {
-  --accent: #0F62FE;
-  --font-heading: "IBM Plex Sans";
+  --accent: #B84A14;
+  --font-heading: "Inter";
   --color-brand-mint: #00CC88;
 }
 ```
@@ -166,7 +166,7 @@ Declare variables in a `:root` rule:
 - Define deck-wide defaults in `:root`. Other selectors can override individual elements and their descendants.
 - **Theme overrides.** Variables also reshape the theme:
   - Fonts: `--font-heading` (or `--heading-font`), `--font-body` (`--body-font`, `--font-sans`), `--font-mono` (`--mono-font`).
-  - Colours: any `--name` or `--color-name` whose value is a valid colour becomes a theme token `name`. After `--accent: #0F62FE`, you can write `color="accent"` in HTML. `--primary: #FF5500` replaces the `primary` token. `--bg` or `--background` also sets the slide background.
+  - Colours: any `--name` or `--color-name` whose value is a valid colour becomes a theme token `name`. After `--accent: #B84A14`, you can write `color="accent"` in HTML. `--primary: #FF5500` replaces the `primary` token. `--bg` or `--background` also sets the slide background.
   - Text styles are rebuilt with the new fonts and colours.
 
 ## Properties
@@ -176,7 +176,7 @@ Declare variables in a `:root` rule:
 | Property | Values | Notes |
 |---|---|---|
 | `display` | `flex`, `grid`, `stack`, `block`, `none` | `none` hides the element in layout, SVG and PPTX output. |
-| `flex-direction` | `row`, `column`, `row-reverse`, `column-reverse` | |
+| `flex-direction` | `row`, `column`, `row-reverse`, `column-reverse` | Rows follow the inherited inline direction. |
 | `flex-flow` | Direction and wrapping | Shorthand for `flex-direction` and `flex-wrap`. |
 | `flex-wrap` | `nowrap`, `wrap`, `wrap-reverse` | |
 | `flex` | Grow, shrink, basis; `auto`, `none`, `initial` | A bare number retains PresentLib's legacy grow shorthand. |
@@ -269,7 +269,7 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `font-style` | `italic` | Anything else clears italic. Inherited. |
 | `line-height` | Multiplier, length, percentage, or `normal` | Lengths become exact point spacing. Multipliers and percentages become proportional spacing divided by 1.2, because PowerPoint's single spacing is 1.2 times the font size, so `1.35` is written as 112.5%. Lines are never tighter than 1.05 times the font size. Inherited. |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
-| `text-align` | `left` (`start`), `center`, `right` (`end`), `justify` | Inherited. |
+| `text-align` | `left`, `center`, `right`, `start`, `end`, `justify` | Inherited. `start` and `end` follow the text direction. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |
 | `letter-spacing` | length (or `normal`) | Supports negative values. Inherited. |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` | Inherited. |
@@ -303,13 +303,15 @@ A container (`row`, `column`, `grid`, `box`, `stack`) or a list (`ul`, `ol`, `bu
 
 ```css
 .css-steps  { smartart: steps;  smartart-style: outline; gap: 14pt; }
-.css-matrix { smartart: matrix; smartart-style: subtle;  gap: 10pt; }
+.css-matrix { smartart: matrix; smartart-style: subtle;  smartart-colors: accent-gradient; gap: 10pt; }
 ```
 
 ```html
-<row class="css-steps" height="125pt">
-  <box><p>Phase 1</p><p>Foundation</p></box>
-  <box><p>Phase 2</p><p>Core layouts</p></box>
+<row class="css-steps" height="98pt">
+  <box><p>Parse</p><p>HTML and CSS into the IR</p></box>
+  <box><p>Style</p><p>Cascade and theme tokens</p></box>
+  <box><p>Layout</p><p>Flexbox, grid and text shaping</p></box>
+  <box><p>Write</p><p>Native PPTX and an SVG preview</p></box>
 </row>
 ```
 
@@ -318,10 +320,10 @@ A container (`row`, `column`, `grid`, `box`, `stack`) or a list (`ul`, `ol`, `bu
 - **Per-item styling.** For explicit `<item>` elements, selectors match the item's tag, class and id. These properties are used: `background` (fill), `color` (text), `border-color`, `border-width`, `border-radius`.
 
 ```css
-.highlight { background: #6929c4; color: #ffffff; }
+.highlight { background: green; color: white; }
 ```
 
-See [`examples/smartart_gallery.css`](../examples/smartart_gallery.css).
+[`examples/smartart_gallery.css`](../examples/smartart_gallery.css) uses these properties: `smartart`, `smartart-style` and `smartart-colors` for the gallery's CSS-driven `steps` and `matrix`, and a `.highlight` rule in theme tokens (`background: green; color: white`) for one item of its inverted pyramid.
 
 ## Object animation
 
@@ -342,6 +344,18 @@ Use `animation: pptx-entrance-fade 350ms` to apply a PowerPoint preset. The
 | `animation-after-effect` | Visibility after the effect |
 | `animation-repeat-until` | Repeat until next click or slide end |
 | `animation-path` | SVG path in slide CSS pixels |
+| `animation-sound` | List of local PCM WAV `url(…)` values or `none`. Plays each cue at the start of its effect. |
+
+### Slide audio
+
+Apply these properties to a `slide` selector or a slide’s inline style. See the [audio rehearsal](animations.md#animation-sounds).
+
+| Property | Values |
+| --- | --- |
+| `transition-sound` | A local PCM WAV `url(…)` or `none`. |
+| `background-audio` | A local MP3, PCM WAV, or AAC M4A `url(…)`, or `none`. |
+| `background-audio-slides` | A positive slide count, including the slide declaring the track, or `end`. Defaults to `1`. |
+| `background-audio-loop` | `true` or `false`. Defaults to `false`. |
 
 ## Compatibility and editability
 

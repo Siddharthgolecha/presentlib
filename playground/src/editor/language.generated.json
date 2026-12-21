@@ -32876,6 +32876,8 @@
             "rounded",
             "ellipse",
             "circle",
+            "stadium",
+            "cylinder",
             "chevron",
             "pentagon",
             "arrow",
@@ -32940,6 +32942,8 @@
             "rounded",
             "ellipse",
             "circle",
+            "stadium",
+            "cylinder",
             "chevron",
             "pentagon",
             "arrow",
@@ -33165,6 +33169,28 @@
         {
           "name": "background",
           "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "background-audio",
+          "description": "Local MP3, PCM WAV, or AAC M4A background track",
+          "values": [
+            "none"
+          ]
+        },
+        {
+          "name": "background-audio-loop",
+          "description": "Repeat the track within its slide range",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "background-audio-slides",
+          "description": "Slide count including this slide, or end",
+          "values": [
+            "end"
+          ]
         },
         {
           "name": "bg",
@@ -33581,6 +33607,13 @@
             "rectangle-out",
             "single",
             "double"
+          ]
+        },
+        {
+          "name": "transition-sound",
+          "description": "Local PCM WAV cue played as the slide enters",
+          "values": [
+            "none"
           ]
         },
         {
@@ -35751,12 +35784,20 @@
           "description": "Top X-axis header label for titled-matrix"
         },
         {
+          "name": "x-axis-labels",
+          "description": "Pair of column labels separated by a vertical bar for titled-matrix"
+        },
+        {
           "name": "y",
           "description": "Absolute top coordinate (switches position to absolute)"
         },
         {
           "name": "y-axis",
           "description": "Left Y-axis header label for titled-matrix"
+        },
+        {
+          "name": "y-axis-labels",
+          "description": "Pair of row labels separated by a vertical bar for titled-matrix"
         }
       ]
     },
@@ -46877,6 +46918,10 @@
       "description": "CSS property animation-repeat-until"
     },
     {
+      "name": "animation-sound",
+      "description": "CSS property animation-sound"
+    },
+    {
       "name": "animation-trigger",
       "description": "CSS property animation-trigger"
     },
@@ -46887,6 +46932,18 @@
     {
       "name": "background",
       "description": "See below."
+    },
+    {
+      "name": "background-audio",
+      "description": "CSS property background-audio"
+    },
+    {
+      "name": "background-audio-loop",
+      "description": "CSS property background-audio-loop"
+    },
+    {
+      "name": "background-audio-slides",
+      "description": "CSS property background-audio-slides"
     },
     {
       "name": "background-color",
@@ -47153,7 +47210,7 @@
     },
     {
       "name": "flex-direction",
-      "description": "CSS property flex-direction",
+      "description": "Rows follow the inherited inline direction.",
       "values": [
         "column",
         "row"
@@ -47730,7 +47787,7 @@
     },
     {
       "name": "text-align",
-      "description": "Inherited.",
+      "description": "Inherited. `start` and `end` follow the text direction.",
       "values": [
         "center",
         "end",
@@ -47781,6 +47838,10 @@
     {
       "name": "transform-origin",
       "description": "Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped."
+    },
+    {
+      "name": "transition-sound",
+      "description": "CSS property transition-sound"
     },
     {
       "name": "vertical-align",

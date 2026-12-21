@@ -196,6 +196,12 @@ pub(crate) fn lower_css_smartart(
             .get("y-axis")
             .or_else(|| attrs.get("left-label"))
             .cloned(),
+        x_axis_labels: attrs
+            .get("x-axis-labels")
+            .and_then(|value| presentlib_ir::smartart::matrix_axis_labels(value)),
+        y_axis_labels: attrs
+            .get("y-axis-labels")
+            .and_then(|value| presentlib_ir::smartart::matrix_axis_labels(value)),
         items,
     }))
 }

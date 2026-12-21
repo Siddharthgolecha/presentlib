@@ -40,21 +40,28 @@ button {
   padding: 0;
 }
 
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+[tabindex]:focus-visible {
   outline: 2px solid var(--border-focus);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 a {
-  color: var(--accent-primary);
+  color: var(--accent-text);
   text-decoration: none;
 }
 
 a:hover {
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 input, select, textarea {
@@ -62,9 +69,32 @@ input, select, textarea {
   font-size: inherit;
   color: inherit;
   background-color: var(--bg-surface);
-  border: 1px solid var(--border-color);
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
-  padding: 4px 8px;
+  padding: 5px 8px;
+}
+
+input:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 1px var(--border-focus);
+}
+
+/* Lucide icons from ui/icons.ts: stroked with the current text colour. */
+svg.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Tabular figures for counters, timings and versions. */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-size-sm);
 }
 
 /* Accessibility skip link */
@@ -72,12 +102,12 @@ input, select, textarea {
   position: absolute;
   top: -40px;
   left: 8px;
-  background: var(--brand-teal);
-  color: #FFFFFF;
+  background: var(--primary-bg);
+  color: var(--primary-fg);
   padding: 6px 12px;
   z-index: 1000;
   border-radius: var(--radius-sm);
-  font-weight: 500;
+  font-weight: 600;
   transition: top var(--transition-fast);
 }
 

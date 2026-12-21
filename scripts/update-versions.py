@@ -29,6 +29,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LANDING = ROOT / "docs-assets" / "landing" / "index.html"
 STATIC = ROOT / "docs-assets" / "static"
+# Real compiled slides shown on the landing page: (repository path, local name).
+LANDING_IMAGES = (
+    ("docs/images/guide/10-cookbook/quantum-tutorial-showpiece.png", "quantum-tutorial-showpiece.png"),
+    ("docs/images/guide/10-cookbook/escape-velocity.png", "escape-velocity.png"),
+    ("docs/images/guide/10-cookbook/conference-talk-pipeline.png", "conference-talk-pipeline.png"),
+    ("docs/images/guide/10-cookbook/decision-brief.png", "decision-brief.png"),
+    ("docs/images/guide/10-cookbook/decision-brief.png", "decision-brief.png"),
+)
 VERSION_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$")
 # Top-level site directories that are not documentation versions.
 PLAYGROUND = "playground"
@@ -71,14 +79,12 @@ def publish_branding(site, versions, latest):
     if social.is_file():
         shutil.copyfile(social, assets / "social-preview.png")
     template = LANDING.read_text(encoding="utf-8")
-    # Prefer local, version-independent copies of the real compiled showcases.
+    # Prefer local, version-independent copies of the real compiled slides.
     # Older publishing refs may not have these examples; keep the original URLs
     # in that case instead of creating broken local links.
-    for example in ("harbor", "clinic"):
-        relative = f"examples/showcase/{example}/images/slide-03.png"
+    for relative, name in LANDING_IMAGES:
         source = ROOT / relative
         if source.is_file():
-            name = f"{example}-slide-03.png"
             shutil.copyfile(source, assets / name)
             template = template.replace(
                 f"https://raw.githubusercontent.com/Siddharthgolecha/presentlib/main/{relative}",

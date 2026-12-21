@@ -58,6 +58,7 @@ const MATRIX_STROKE_PT: f32 = 1.2;
 struct Paint<'a> {
     color: &'a str,
     bold: bool,
+    upright: bool,
 }
 
 impl Paint<'_> {
@@ -118,13 +119,21 @@ pub struct MathBoxParams<'a> {
 }
 
 /// Render a `MathNode` centered inside `(x, y, width, height)` into SVG elements.
-pub fn render_svg_box(params: &MathBoxParams<'_>, out: &mut String) {
+pub fn render_svg_box(params: &MathBoxParams<'_>, align: presentlib_ir::HAlign, out: &mut String) {
+    use presentlib_ir::HAlign;
     let b = measure_node(params.node, params.fs);
-    let start_x = params.x + ((params.width - b.width) * 0.5).max(0.0);
+    let extra = (params.width - b.width).max(0.0);
+    let start_x = params.x
+        + match align {
+            HAlign::Center => extra * 0.5,
+            HAlign::Right => extra,
+            _ => 0.0,
+        };
     let baseline_y = params.y + ((params.height - b.height()) * 0.5).max(0.0) + b.ascent;
     let paint = Paint {
         color: params.color_css,
         bold: false,
+        upright: false,
     };
     let cur = DrawCursor {
         x: start_x,
@@ -133,6 +142,42 @@ pub fn render_svg_box(params: &MathBoxParams<'_>, out: &mut String) {
         paint,
     };
     emit_svg(params.node, cur, out);
+}
+
+pub(crate) fn render_inline(
+    node: &MathNode,
+    (x, baseline_y): (f32, f32),
+    advance: f32,
+    fs: f32,
+    color: &str,
+    out: &mut String,
+) -> f32 {
+    use std::fmt::Write;
+    let width = measure_node(node, fs).width;
+    if width <= 0.0 || advance <= 0.0 {
+        return 0.0;
+    }
+    let scale = (advance / width).min(1.0);
+    let _ = writeln!(
+        out,
+        "<g transform=\"translate({x:.2} {baseline_y:.2}) scale({scale:.4} 1)\">"
+    );
+    emit_svg(
+        node,
+        DrawCursor {
+            x: 0.0,
+            baseline_y: 0.0,
+            fs,
+            paint: Paint {
+                color,
+                bold: false,
+                upright: false,
+            },
+        },
+        out,
+    );
+    out.push_str("</g>\n");
+    width * scale
 }
 
 /// `<text>` element; `extra_attrs` is inserted between `font-size` and `fill`.
@@ -159,9 +204,23 @@ fn stroke_line((x1, y1): (f32, f32), (x2, y2): (f32, f32), color: &str, width: f
 fn emit_svg(node: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
     match node {
         MathNode::Row(items) => emit_row(items, cur, out),
+        MathNode::Ident(s) if cur.paint.upright => emit_plain_text(s, cur, out),
         MathNode::Ident(s) => emit_ident(s, cur, out),
+        MathNode::Phantom(_) => {}
+        MathNode::Text(s) if s == "\u{200b}" || s.chars().all(char::is_whitespace) => {}
         MathNode::Number(s) | MathNode::Text(s) => emit_plain_text(s, cur, out),
         MathNode::Operator(s) => emit_operator(s, cur, out),
+        MathNode::Upright(inner) => emit_svg(
+            inner,
+            DrawCursor {
+                paint: Paint {
+                    upright: true,
+                    ..cur.paint
+                },
+                ..cur
+            },
+            out,
+        ),
         MathNode::Bold(inner) => emit_svg(inner, cur.bold(), out),
         MathNode::Frac(num, den) => emit_frac(node, (num, den), cur, out),
         MathNode::Sqrt(rad) => emit_sqrt(rad, cur, out),

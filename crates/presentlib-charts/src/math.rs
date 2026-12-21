@@ -70,73 +70,151 @@ fn fit_ln_y(xs: &[f64], ys: &[f64], x_transform: impl Fn(f64) -> f64) -> (f64, f
     ols_line(&px, &py)
 }
 
-/// Sample `curve` at `2 * n` evenly spaced category positions spanning `0..=n - 1`.
-///
-/// `curve` receives the 1-based x position and returns the trendline value.
-fn sample_curve(n: usize, curve: impl Fn(f64) -> f64) -> Vec<(f32, f32)> {
-    (0..n * 2)
-        .map(|step| {
-            let idx = (step as f64) * (n - 1) as f64 / ((n * 2 - 1) as f64);
-            (idx as f32, curve(idx + 1.0) as f32)
+fn regression_data(values: &[f32], x: Option<&[f32]>, kind: TrendlineKind) -> (Vec<f64>, Vec<f64>) {
+    values
+        .iter()
+        .enumerate()
+        .filter_map(|(index, &y)| {
+            let x = x.map_or((index + 1) as f64, |values| f64::from(values[index]));
+            let valid_x = x.is_finite()
+                && (!matches!(kind, TrendlineKind::Logarithmic | TrendlineKind::Power) || x > 0.0);
+            let valid_y = y.is_finite()
+                && (!matches!(kind, TrendlineKind::Exponential | TrendlineKind::Power) || y > 0.0);
+            (valid_x && valid_y).then_some((x, f64::from(y)))
+        })
+        .unzip()
+}
+
+/// Trendline coordinates, using zero-based category positions when numeric X is absent.
+pub(crate) fn trendline_points(values: &[f32], kind: TrendlineKind) -> Vec<(f32, f32)> {
+    fitted_points(values, None, kind)
+}
+
+pub(crate) fn fitted_points(
+    values: &[f32],
+    x: Option<&[f32]>,
+    kind: TrendlineKind,
+) -> Vec<(f32, f32)> {
+    if let TrendlineKind::MovingAverage(period) = kind
+        && x.is_none()
+    {
+        if values.len() < 2 {
+            return Vec::new();
+        }
+        let period = (period as usize).max(2);
+        let finite_or_zero = |value: f32| {
+            if value.is_finite() {
+                f64::from(value)
+            } else {
+                0.0
+            }
+        };
+        let mut sum = 0.0;
+        return values
+            .iter()
+            .enumerate()
+            .map(|(index, &value)| {
+                sum += finite_or_zero(value);
+                if index >= period {
+                    sum -= finite_or_zero(values[index - period]);
+                }
+                (index as f32, (sum / (index + 1).min(period) as f64) as f32)
+            })
+            .collect();
+    }
+    let (xs, ys) = regression_data(values, x, kind);
+    if xs.len() < 2 {
+        return Vec::new();
+    }
+    let position = |value: f64| (value - if x.is_none() { 1.0 } else { 0.0 }) as f32;
+    if let TrendlineKind::MovingAverage(period) = kind {
+        let period = (period as usize).max(2);
+        let mut sum = 0.0;
+        return xs
+            .iter()
+            .zip(&ys)
+            .enumerate()
+            .map(|(index, (&x, &y))| {
+                sum += y;
+                if index >= period {
+                    sum -= ys[index - period];
+                }
+                let count = (index + 1).min(period);
+                (position(x), (sum / count as f64) as f32)
+            })
+            .collect();
+    }
+    let min = xs.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let Some(curve) = regression_curve(&xs, &ys, kind) else {
+        return Vec::new();
+    };
+    let steps = if kind == TrendlineKind::Linear {
+        2
+    } else {
+        xs.len() * 2
+    };
+    (0..steps)
+        .filter_map(|step| {
+            let x = min + step as f64 * (max - min) / (steps - 1) as f64;
+            let y = curve(x) as f32;
+            y.is_finite().then_some((position(x), y))
         })
         .collect()
 }
 
-/// Points `(category_index, value)` of a trendline over `values`.
-pub(crate) fn trendline_points(values: &[f32], kind: TrendlineKind) -> Vec<(f32, f32)> {
-    let n = values.len();
-    if n < 2 {
-        return Vec::new();
-    }
-    let xs: Vec<f64> = (1..=n).map(|i| i as f64).collect();
-    let ys: Vec<f64> = values.iter().map(|&v| v as f64).collect();
-    match kind {
-        TrendlineKind::MovingAverage(period) => {
-            let p = (period as usize).max(2);
-            let mut sum = 0.0_f64;
-            let mut out = Vec::with_capacity(n);
-            for (i, &val) in values.iter().enumerate() {
-                sum += if val.is_finite() { f64::from(val) } else { 0.0 };
-                if i >= p {
-                    let old = values[i - p];
-                    sum -= if old.is_finite() { f64::from(old) } else { 0.0 };
-                }
-                let count = (i + 1).min(p) as f64;
-                out.push((i as f32, (sum / count) as f32));
-            }
-            out
-        }
+fn regression_curve(
+    xs: &[f64],
+    ys: &[f64],
+    kind: TrendlineKind,
+) -> Option<Box<dyn Fn(f64) -> f64>> {
+    Some(match kind {
+        TrendlineKind::MovingAverage(_) => return None,
         TrendlineKind::Linear => {
-            let (m, b) = ols_line(&xs, &ys);
-            vec![
-                (0.0, (m + b) as f32),
-                ((n - 1) as f32, (m * n as f64 + b) as f32),
-            ]
+            let (m, b) = ols_line(xs, ys);
+            Box::new(move |x| m * x + b)
         }
         TrendlineKind::Exponential => {
-            let (m, b) = fit_ln_y(&xs, &ys, |x| x);
-            sample_curve(n, |x| b.exp() * (m * x).exp())
+            let (m, b) = fit_ln_y(xs, ys, |x| x);
+            Box::new(move |x| b.exp() * (m * x).exp())
         }
         TrendlineKind::Logarithmic => {
             let lxs: Vec<f64> = xs.iter().map(|x| x.ln()).collect();
-            let (m, b) = ols_line(&lxs, &ys);
-            sample_curve(n, |x| m * x.ln() + b)
+            let (m, b) = ols_line(&lxs, ys);
+            Box::new(move |x| m * x.ln() + b)
         }
         TrendlineKind::Power => {
-            let (m, b) = fit_ln_y(&xs, &ys, f64::ln);
-            sample_curve(n, |x| b.exp() * x.powf(m))
+            let (m, b) = fit_ln_y(xs, ys, f64::ln);
+            Box::new(move |x| b.exp() * x.powf(m))
         }
         TrendlineKind::Polynomial(deg) => {
-            let coeffs = solve_poly(&xs, &ys, deg.clamp(2, 6) as usize);
-            sample_curve(n, |x| {
+            let coeffs = solve_poly(xs, ys, deg.clamp(2, 6) as usize);
+            Box::new(move |x| {
                 coeffs
                     .iter()
-                    .enumerate()
-                    .map(|(p, c)| c * x.powi(p as i32))
-                    .sum()
+                    .rev()
+                    .fold(0.0, |sum, coefficient| sum * x + coefficient)
             })
         }
+    })
+}
+
+pub(crate) fn trendline_r2(values: &[f32], x: Option<&[f32]>, kind: TrendlineKind) -> Option<f64> {
+    let logarithmic_y = matches!(kind, TrendlineKind::Exponential | TrendlineKind::Power);
+    let (xs, ys) = regression_data(values, x, kind);
+    if xs.len() < 2 {
+        return None;
     }
+    let curve = regression_curve(&xs, &ys, kind)?;
+    let scale = |value: f64| if logarithmic_y { value.ln() } else { value };
+    let mean = ys.iter().copied().map(scale).sum::<f64>() / ys.len() as f64;
+    let total = ys.iter().map(|&y| (scale(y) - mean).powi(2)).sum::<f64>();
+    let residual = xs
+        .iter()
+        .zip(&ys)
+        .map(|(&x, &y)| (scale(y) - scale(curve(x))).powi(2))
+        .sum::<f64>();
+    (total > 0.0 && residual.is_finite()).then_some(1.0 - residual / total)
 }
 
 #[cfg(test)]

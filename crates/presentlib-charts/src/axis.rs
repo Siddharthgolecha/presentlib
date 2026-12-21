@@ -183,12 +183,12 @@ struct AuthoredOverrides {
 
 impl AuthoredOverrides {
     fn from_axis(axis: Option<&ChartAxis>) -> Self {
-        let value = |field: fn(&ChartAxis) -> Option<f32>, accept: fn(f64) -> bool| {
-            axis.and_then(field).map(f64::from).filter(|v| accept(*v))
+        let value = |field: fn(&ChartAxis) -> Option<f64>, accept: fn(f64) -> bool| {
+            axis.and_then(field).filter(|v| accept(*v))
         };
         Self {
-            min: value(|a| a.min, f64::is_finite),
-            max: value(|a| a.max, f64::is_finite),
+            min: axis.and_then(|a| a.min).filter(|v| v.is_finite()),
+            max: axis.and_then(|a| a.max).filter(|v| v.is_finite()),
             major_unit: value(|a| a.major_unit, is_finite_positive),
             minor_unit: value(|a| a.minor_unit, is_finite_positive),
         }
@@ -272,11 +272,127 @@ fn resolve_grid_style(
     (color, width_pt, dash)
 }
 
+pub(crate) fn primary_vertical_axis(spec: &ChartSpec) -> AxisPos {
+    if !spec.uses_combo_plot()
+        && spec.axes.iter().any(|axis| axis.pos == AxisPos::Right)
+        && !spec.axes.iter().any(|axis| axis.pos == AxisPos::Left)
+    {
+        AxisPos::Right
+    } else {
+        AxisPos::Left
+    }
+}
+
 pub(crate) fn is_horizontal_bar(kind: ChartKind) -> bool {
     matches!(
         kind,
         ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100
     )
+}
+
+pub(crate) fn category_reference_kind(kind: ChartKind) -> bool {
+    matches!(
+        kind,
+        ChartKind::Column
+            | ChartKind::StackedColumn
+            | ChartKind::StackedColumn100
+            | ChartKind::Line
+            | ChartKind::Area
+            | ChartKind::StackedArea
+            | ChartKind::Combo
+    )
+}
+
+pub(crate) fn has_series_gaps(spec: &ChartSpec) -> bool {
+    spec.series
+        .iter()
+        .any(|series| series.values.iter().any(|v| !v.is_finite()))
+}
+
+/// A chart-wide span setting would join authored gaps. Use a separate
+/// chart-relative segment for references when the data has gaps.
+pub(crate) fn category_reference_drawing(spec: &ChartSpec) -> bool {
+    category_reference_kind(spec.kind)
+        && has_series_gaps(spec)
+        && spec
+            .ref_lines
+            .iter()
+            .any(|line| line.axis == AxisPos::Left && line.value.is_finite())
+}
+
+/// Charts that carry a relative reference drawing use an explicit inner plot
+/// so both renderers place the drawing against the same value scale.
+pub(crate) fn reference_plot(spec: &ChartSpec) -> Option<presentlib_ir::PlotArea> {
+    use presentlib_ir::{LegendPos, PlotArea};
+    if spec.ref_lines.is_empty()
+        || !(is_horizontal_bar(spec.kind)
+            || spec.kind == ChartKind::Scatter
+            || category_reference_drawing(spec))
+    {
+        return None;
+    }
+    if let Some(plot) = spec.plot_area
+        && plot.x.is_finite()
+        && plot.y.is_finite()
+        && plot.w.is_finite()
+        && plot.h.is_finite()
+    {
+        let x = plot.x.clamp(0.0, 0.95);
+        let y = plot.y.clamp(0.0, 0.95);
+        return Some(PlotArea {
+            x,
+            y,
+            w: plot.w.clamp(0.01, 1.0 - x),
+            h: plot.h.clamp(0.01, 1.0 - y),
+        });
+    }
+    let legend = spec.legend.visible.then_some(spec.legend.pos);
+    let x = if legend == Some(LegendPos::Left) {
+        0.30
+    } else if !is_horizontal_bar(spec.kind) {
+        0.12
+    } else {
+        0.20
+    };
+    let right = if legend == Some(LegendPos::Right) {
+        0.79
+    } else {
+        0.95
+    };
+    let y =
+        0.06 + if spec
+            .title
+            .as_ref()
+            .is_some_and(|title| !title.trim().is_empty())
+        {
+            0.08
+        } else {
+            0.0
+        } + if legend == Some(LegendPos::Top) {
+            0.07
+        } else {
+            0.0
+        };
+    let bottom = if legend == Some(LegendPos::Bottom) {
+        0.79
+    } else {
+        0.88
+    };
+    Some(PlotArea {
+        x,
+        y,
+        w: right - x,
+        h: bottom - y,
+    })
+}
+
+pub(crate) fn horizontal_reference_ratio(
+    reference: &presentlib_ir::ReferenceLine,
+    axis: ValueAxis,
+) -> Option<f32> {
+    let value = f64::from(reference.value);
+    (value.is_finite() && (axis.min..=axis.max).contains(&value))
+        .then(|| axis.ratio(reference.value))
 }
 
 pub(crate) fn xy_point_x(series: &ChartSeries, index: usize) -> f32 {
@@ -287,17 +403,17 @@ pub(crate) fn xy_point_x(series: &ChartSeries, index: usize) -> f32 {
         .unwrap_or((index + 1) as f32)
 }
 
-pub(crate) fn error_amount(series: &ChartSeries, index: usize) -> (f32, f32) {
+pub(crate) fn error_amount(series: &ChartSeries, index: usize) -> (f64, f64) {
     match series.error_bars.as_ref().map(|bars| &bars.kind) {
-        Some(ErrorBarKind::Fixed { value }) => (*value, *value),
+        Some(ErrorBarKind::Fixed { value }) => (f64::from(*value), f64::from(*value)),
         Some(ErrorBarKind::Percentage { value }) => {
-            let amount =
-                series.values.get(index).copied().unwrap_or_default().abs() * value / 100.0;
+            let point = series.values.get(index).copied().unwrap_or_default();
+            let amount = f64::from(point).abs() * f64::from(*value) / 100.0;
             (amount, amount)
         }
         Some(ErrorBarKind::Custom { plus, minus }) => (
-            plus.get(index).copied().unwrap_or_default(),
-            minus.get(index).copied().unwrap_or_default(),
+            f64::from(plus.get(index).copied().unwrap_or_default()),
+            f64::from(minus.get(index).copied().unwrap_or_default()),
         ),
         None => (0.0, 0.0),
     }
@@ -353,19 +469,15 @@ fn data_extent(spec: &ChartSpec, pos: AxisPos) -> Extent {
         }
         for (index, &value) in series.values.iter().enumerate() {
             if stacked && value.is_finite() {
-                totals[index][usize::from(value >= 0.0)] += f64::from(value);
+                let end = &mut totals[index][usize::from(value >= 0.0)];
+                *end += f64::from(value);
+                extend_error_bounds(&mut extent, series, index, *end);
             } else if xy && pos == AxisPos::Bottom {
                 extent.include(f64::from(xy_point_x(series, index)));
             } else {
                 let value = f64::from(value);
                 extent.include(value);
-                if let Some(bars) = &series.error_bars {
-                    let (plus, minus) = error_amount(series, index);
-                    extent.include(value + f64::from(plus));
-                    if bars.both_directions {
-                        extent.include(value - f64::from(minus));
-                    }
-                }
+                extend_error_bounds(&mut extent, series, index, value);
             }
         }
     }
@@ -382,6 +494,15 @@ fn data_extent(spec: &ChartSpec, pos: AxisPos) -> Extent {
     extent
 }
 
+fn extend_error_bounds(extent: &mut Extent, series: &ChartSeries, index: usize, center: f64) {
+    if let Some(bars) = &series.error_bars {
+        let (plus, minus) = error_amount(series, index);
+        extent.include(center + plus);
+        if bars.both_directions {
+            extent.include(center - minus);
+        }
+    }
+}
 fn linear_bounds(
     extent: Extent,
     min: Option<f64>,
@@ -455,7 +576,7 @@ fn log_bounds(extent: Extent, min: Option<f64>, max: Option<f64>, base: f64) -> 
     }
 }
 
-fn nice_unit(value: f64) -> f64 {
+pub(crate) fn nice_unit(value: f64) -> f64 {
     let magnitude = 10.0_f64.powf(value.log10().floor());
     for multiple in [1.0, 2.0, 2.5, 5.0] {
         if value <= multiple * magnitude * (1.0 + 1e-12) {

@@ -194,6 +194,11 @@ fn emit_box(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>, out: &mut String) {
         put!(out, " class=\"{}\"", classes.join(" "));
     }
     putln!(out, ">");
+    let previous_origin = cx.connector_origin;
+    if *grouped {
+        cx.connector_origin = (node.slide_rect.x, node.slide_rect.y);
+    }
     emit_children(children, site, cx, out);
+    cx.connector_origin = previous_origin;
     putln!(out, "{pad}</box>");
 }

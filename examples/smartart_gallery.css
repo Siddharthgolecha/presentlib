@@ -1,35 +1,39 @@
-:root {
-  --accent-highlight: #6929c4;
+/* SmartArt gallery: type scale and the CSS-driven SmartArt rules.
+   Every colour is a theme token, so the deck follows the theme it is built with. */
+
+slide {
+  padding: 26pt 36pt 14pt;
+  gap: 8pt;
 }
 
-.slide-body {
-  padding: 28pt 36pt;
-  gap: 10pt;
+h1 {
+  font-size: 22pt;
+  line-height: 1.15;
 }
 
-.slide-title {
-  font-size: 24pt;
-  font-weight: 700;
-  color: #161616;
+/* A diagram with its caption: what it shows, then the markup that draws it. */
+.cell {
+  gap: 3pt;
 }
 
-.subtitle {
-  font-size: 12pt;
-  color: #525252;
-  margin-bottom: 4pt;
+.label {
+  font-size: 11.5pt;
+  font-weight: bold;
 }
 
-.section-label {
-  font-size: 13pt;
-  font-weight: 600;
-  color: #393939;
+.spec {
+  font-family: mono;
+  font-size: 9pt;
+  color: muted;
 }
 
-.highlight {
-  background: var(--accent-highlight);
-  color: #ffffff;
+.source {
+  font-size: 9pt;
+  line-height: 1.25;
+  color: muted;
 }
 
+/* CSS-driven SmartArt: the children of the element become the items. */
 .css-steps {
   smartart: steps;
   smartart-style: outline;
@@ -39,5 +43,12 @@
 .css-matrix {
   smartart: matrix;
   smartart-style: subtle;
+  smartart-colors: accent-gradient;
   gap: 10pt;
+}
+
+/* Per-item styling: matches an explicit <item class="highlight">. */
+.highlight {
+  background: green;
+  color: white;
 }

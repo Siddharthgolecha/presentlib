@@ -220,6 +220,15 @@ jobs:
       - name: Install system dependencies only (browsers restored from cache)
         if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium firefox webkit
+      # Headless Firefox needs an audio sink for media playback time to advance.
+      - name: Start a virtual audio output
+        run: |
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          if ! pactl info >/dev/null 2>&1; then
+            pulseaudio --start --exit-idle-time=-1
+          fi
+          pactl load-module module-null-sink sink_name=playwright
+          pactl set-default-sink playwright
       # playwright.config.ts serves the already built dist/ with `vite preview` under PLAYGROUND_BASE.
       - run: npx playwright test
       - name: Upload Playwright report and traces

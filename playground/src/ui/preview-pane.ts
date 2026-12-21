@@ -10,6 +10,7 @@ import { sanitizeSvg } from "./lib/sanitize-svg";
 import { SlidePlayer } from "../../../crates/presentlib-cli/src/player/player.mjs";
 import type { LayerMode, PlaybackArtwork } from "../../../crates/presentlib-cli/src/player/player.mjs";
 import type { CompileResponse } from "../sdk/types";
+import { icon, setIconLabel } from "./icons";
 import "../../../crates/presentlib-cli/src/player/transitions.css";
 
 export interface PreviewPaneCallbacks {
@@ -17,6 +18,8 @@ export interface PreviewPaneCallbacks {
   onSlideChange(slideIndex: number): void;
   preparePlayback?(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork>;
   onPlaybackError?(): void;
+  /** Opens the problems panel from the stale-preview banner. */
+  onShowProblems?(): void;
 }
 
 export class PreviewPane {
@@ -32,6 +35,7 @@ export class PreviewPane {
   private slideLabel!: HTMLElement;
   private zoomLabel!: HTMLElement;
   private boxesBtn!: HTMLElement;
+  private zoomFitBtn!: HTMLElement;
   private prevBtn!: HTMLElement;
   private nextBtn!: HTMLElement;
   private fullscreenCounter!: HTMLElement;
@@ -39,6 +43,12 @@ export class PreviewPane {
   private presentation: CompileResponse | null = null;
   private forward = false;
   private fullscreenCounterTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Zoom factor the slide is drawn at in Fit mode, in the same units as `state.zoom`. */
+  private fitZoom = 1;
+  /** Slide width in points, for working out the fitted zoom. */
+  private slideWidth = 720;
+  /** The response the thumbnails were last built from. */
+  private thumbsFor: CompileResponse | null = null;
 
   constructor(store: AppStore, callbacks: PreviewPaneCallbacks) {
     this.store = store;
@@ -57,6 +67,7 @@ export class PreviewPane {
       prepare: async (revision, index, mode) => {
         if (!this.callbacks.preparePlayback) throw new Error("Playback artwork is unavailable");
         const artwork = await this.callbacks.preparePlayback(revision, index, mode);
+        if (mode === "audio") return artwork;
         const sanitize = (svg: string, label: string) => sanitizeSvg(svg, {idPrefix: label}).svg;
         return {
           svg: sanitize(artwork.svg,"art-"),
@@ -97,106 +108,94 @@ export class PreviewPane {
     const toolbar = document.createElement("div");
     toolbar.className = "preview-toolbar";
 
-    // Left group: Slide navigation
+    // Left group: slide navigation
     const navGroup = document.createElement("div");
     navGroup.className = "toolbar-group";
 
-    this.prevBtn = document.createElement("button");
-    this.prevBtn.className = "toolbar-btn";
-    this.prevBtn.setAttribute("data-testid", "prev-slide");
-    this.prevBtn.setAttribute("aria-label", "Previous slide");
-    this.prevBtn.title = "Previous slide (Alt+Left)";
-    this.prevBtn.innerHTML = "&larr;";
+    this.prevBtn = this.toolbarButton("prev-slide", "Previous slide", "Previous slide (Alt+Left)");
+    this.prevBtn.classList.add("toolbar-btn-icon");
+    this.prevBtn.appendChild(icon("chevron-left"));
     navGroup.appendChild(this.prevBtn);
 
     this.slideLabel = document.createElement("span");
-    this.slideLabel.className = "slide-counter";
+    this.slideLabel.className = "slide-counter num";
     this.slideLabel.setAttribute("data-testid", "slide-label");
     this.slideLabel.textContent = "1 / 1";
     navGroup.appendChild(this.slideLabel);
 
-    this.nextBtn = document.createElement("button");
-    this.nextBtn.className = "toolbar-btn";
-    this.nextBtn.setAttribute("data-testid", "next-slide");
-    this.nextBtn.setAttribute("aria-label", "Next slide");
-    this.nextBtn.title = "Next slide (Alt+Right)";
-    this.nextBtn.innerHTML = "&rarr;";
+    this.nextBtn = this.toolbarButton("next-slide", "Next slide", "Next slide (Alt+Right)");
+    this.nextBtn.classList.add("toolbar-btn-icon");
+    this.nextBtn.appendChild(icon("chevron-right"));
     navGroup.appendChild(this.nextBtn);
 
     toolbar.appendChild(navGroup);
 
-    // Right group: Zoom, Boxes, Fullscreen
+    // Right group: zoom, fit, boxes, present
     const toolGroup = document.createElement("div");
     toolGroup.className = "toolbar-group";
 
-    const zoomOutBtn = document.createElement("button");
-    zoomOutBtn.className = "toolbar-btn";
-    zoomOutBtn.setAttribute("data-testid", "zoom-out");
-    zoomOutBtn.setAttribute("aria-label", "Zoom out");
-    zoomOutBtn.title = "Zoom out (Alt+-)";
-    zoomOutBtn.innerHTML = "&minus;";
+    const zoomSegment = document.createElement("div");
+    zoomSegment.className = "zoom-segment";
+    zoomSegment.setAttribute("role", "group");
+    zoomSegment.setAttribute("aria-label", "Zoom");
+
+    const zoomOutBtn = this.toolbarButton("zoom-out", "Zoom out", "Zoom out (Alt+-)");
+    zoomOutBtn.classList.add("toolbar-btn-icon");
+    zoomOutBtn.appendChild(icon("minus", 14));
     zoomOutBtn.addEventListener("click", () => {
-      const nextZoom = calculateZoomOut(this.store.getState().zoom);
-      this.store.setState({ zoom: nextZoom });
+      this.store.setState({ zoom: calculateZoomOut(this.effectiveZoom()) });
     });
-    toolGroup.appendChild(zoomOutBtn);
+    zoomSegment.appendChild(zoomOutBtn);
 
     this.zoomLabel = document.createElement("span");
-    this.zoomLabel.className = "zoom-label";
-    this.zoomLabel.textContent = "Fit";
-    toolGroup.appendChild(this.zoomLabel);
+    this.zoomLabel.className = "zoom-label num";
+    this.zoomLabel.textContent = "100%";
+    zoomSegment.appendChild(this.zoomLabel);
 
-    const zoomInBtn = document.createElement("button");
-    zoomInBtn.className = "toolbar-btn";
-    zoomInBtn.setAttribute("data-testid", "zoom-in");
-    zoomInBtn.setAttribute("aria-label", "Zoom in");
-    zoomInBtn.title = "Zoom in (Alt+=)";
-    zoomInBtn.innerHTML = "+";
+    const zoomInBtn = this.toolbarButton("zoom-in", "Zoom in", "Zoom in (Alt+=)");
+    zoomInBtn.classList.add("toolbar-btn-icon");
+    zoomInBtn.appendChild(icon("plus", 14));
     zoomInBtn.addEventListener("click", () => {
-      const nextZoom = calculateZoomIn(this.store.getState().zoom);
-      this.store.setState({ zoom: nextZoom });
+      this.store.setState({ zoom: calculateZoomIn(this.effectiveZoom()) });
     });
-    toolGroup.appendChild(zoomInBtn);
+    zoomSegment.appendChild(zoomInBtn);
+    toolGroup.appendChild(zoomSegment);
 
-    const zoomFitBtn = document.createElement("button");
-    zoomFitBtn.className = "toolbar-btn";
-    zoomFitBtn.setAttribute("data-testid", "zoom-fit");
-    zoomFitBtn.setAttribute("aria-label", "Fit slide to view");
-    zoomFitBtn.title = "Fit slide to view (Alt+0)";
-    zoomFitBtn.textContent = "Fit";
-    zoomFitBtn.addEventListener("click", () => {
+    this.zoomFitBtn = this.toolbarButton("zoom-fit", "Fit slide to view", "Fit slide to view (Alt+0)");
+    this.zoomFitBtn.textContent = "Fit";
+    this.zoomFitBtn.addEventListener("click", () => {
       this.store.setState({ zoom: 0 }); // 0 means fit
     });
-    toolGroup.appendChild(zoomFitBtn);
+    toolGroup.appendChild(this.zoomFitBtn);
 
-    this.boxesBtn = document.createElement("button");
-    this.boxesBtn.className = "toolbar-btn";
-    this.boxesBtn.setAttribute("data-testid", "toggle-boxes");
-    this.boxesBtn.setAttribute("aria-label", "Toggle layout boxes overlay");
-    this.boxesBtn.title = "Toggle layout boxes overlay";
-    this.boxesBtn.textContent = "Boxes";
+    this.boxesBtn = this.toolbarButton("toggle-boxes", "Toggle layout boxes overlay", "Show the layout box of every element");
+    setIconLabel(this.boxesBtn, "layers", "Boxes", 14);
     this.boxesBtn.addEventListener("click", () => {
       this.callbacks.onToggleBoxes();
     });
     toolGroup.appendChild(this.boxesBtn);
 
-    const fsBtn = document.createElement("button");
-    fsBtn.className = "toolbar-btn";
-    fsBtn.setAttribute("data-testid", "fullscreen");
-    fsBtn.setAttribute("aria-label", "Fullscreen presentation mode");
-    fsBtn.title = "Fullscreen presentation mode (Alt+Enter)";
-    fsBtn.innerHTML = "&#x26F6;";
-    fsBtn.addEventListener("click", () => this.toggleFullscreen());
-    toolGroup.appendChild(fsBtn);
+    const presentBtn = this.toolbarButton("fullscreen", "Present fullscreen", "Present fullscreen (Alt+Enter)");
+    setIconLabel(presentBtn, "play", "Present", 14);
+    presentBtn.addEventListener("click", () => this.toggleFullscreen());
+    toolGroup.appendChild(presentBtn);
 
     toolbar.appendChild(toolGroup);
     container.appendChild(toolbar);
 
-    // Stale banner
+    // Stale banner: the last good build stays on screen while the source has errors.
     this.staleBanner = document.createElement("div");
     this.staleBanner.className = "preview-stale-banner";
     this.staleBanner.setAttribute("data-testid", "preview-stale");
-    this.staleBanner.innerHTML = "<span>⚠️ Showing last successful build</span>";
+    const staleText = document.createElement("span");
+    staleText.className = "preview-stale-text";
+    staleText.append(icon("alert-triangle", 14), document.createTextNode("Showing the last successful build."));
+    const staleBtn = document.createElement("button");
+    staleBtn.type = "button";
+    staleBtn.className = "preview-stale-action";
+    staleBtn.textContent = "View problems";
+    staleBtn.addEventListener("click", () => this.callbacks.onShowProblems?.());
+    this.staleBanner.append(staleText, staleBtn);
     container.appendChild(this.staleBanner);
 
     // Stage
@@ -223,6 +222,22 @@ export class PreviewPane {
     container.appendChild(this.thumbnailsStrip);
 
     this.element.appendChild(container);
+  }
+
+  private toolbarButton(testId: string, label: string, title: string): HTMLButtonElement {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "toolbar-btn";
+    btn.setAttribute("data-testid", testId);
+    btn.setAttribute("aria-label", label);
+    btn.title = title;
+    return btn;
+  }
+
+  /** The zoom the slide is drawn at now; in Fit mode that is the fitted factor. */
+  private effectiveZoom(): number {
+    const zoom = this.store.getState().zoom;
+    return zoom === 0 ? this.fitZoom : zoom;
   }
 
   private navigateForward(slide: number): void {
@@ -324,19 +339,14 @@ export class PreviewPane {
     (this.prevBtn as HTMLButtonElement).disabled = state.currentSlide <= 1;
     (this.nextBtn as HTMLButtonElement).disabled = state.currentSlide >= total;
 
-    if (state.zoom === 0) {
-      this.zoomLabel.textContent = "100%";
-      (this.element.querySelector('[data-testid="zoom-fit"]') as HTMLElement | null)?.classList.add("active");
-    } else {
-      this.zoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
-      (this.element.querySelector('[data-testid="zoom-fit"]') as HTMLElement | null)?.classList.remove("active");
-    }
+    // In Fit mode the label shows the fitted factor; applyFitZoom keeps it current.
+    const fit = state.zoom === 0;
+    this.zoomLabel.textContent = `${Math.round((fit ? this.fitZoom : state.zoom) * 100)}%`;
+    this.zoomFitBtn.classList.toggle("active", fit);
+    this.zoomFitBtn.setAttribute("aria-pressed", String(fit));
 
-    if (state.showBoxes) {
-      this.boxesBtn.classList.add("active");
-    } else {
-      this.boxesBtn.classList.remove("active");
-    }
+    this.boxesBtn.classList.toggle("active", state.showBoxes);
+    this.boxesBtn.setAttribute("aria-pressed", String(state.showBoxes));
   }
 
   private updateStaleBanner(state: Readonly<import("./state").AppState>): void {
@@ -368,15 +378,15 @@ export class PreviewPane {
       const placeholder = document.createElement("div");
       placeholder.className = "preview-placeholder";
       const title = document.createElement("span");
+      title.className = "preview-placeholder-title";
       if (state.compilerStatus === "failed") {
-        title.textContent = "Compiler failed to load";
+        title.textContent = "The compiler failed to load.";
         const detail = document.createElement("span");
-        detail.style.fontSize = "11px";
-        detail.style.color = "var(--text-muted)";
+        detail.className = "preview-placeholder-detail";
         detail.textContent = state.compilerFailMessage || "";
         placeholder.append(title, detail);
       } else {
-        title.textContent = "Compiling presentation...";
+        title.textContent = "Compiling the presentation…";
         placeholder.appendChild(title);
       }
       this.slideContainer.replaceChildren(placeholder);
@@ -399,6 +409,7 @@ export class PreviewPane {
     // Size aspect ratio
     const width = res.width || 720;
     const height = res.height || 405;
+    this.slideWidth = width;
     const aspectRatio = width / height;
 
     this.slideContainer.style.aspectRatio = `${width} / ${height}`;
@@ -422,12 +433,14 @@ export class PreviewPane {
     this.slideContainer.style.maxHeight = "100%";
 
     const ratio = aspectRatio || (16 / 9);
-    if (stageWidth / stageHeight > ratio) {
-      this.slideContainer.style.height = `${stageHeight}px`;
-      this.slideContainer.style.width = `${stageHeight * ratio}px`;
-    } else {
-      this.slideContainer.style.width = `${stageWidth}px`;
-      this.slideContainer.style.height = `${stageWidth / ratio}px`;
+    const fittedWidth = stageWidth / stageHeight > ratio ? stageHeight * ratio : stageWidth;
+    this.slideContainer.style.width = `${fittedWidth}px`;
+    this.slideContainer.style.height = `${fittedWidth / ratio}px`;
+
+    // Same units as a fixed zoom, where 100% draws a slide at 1.2 px per point.
+    this.fitZoom = fittedWidth / (this.slideWidth * 1.2);
+    if (this.store.getState().zoom === 0) {
+      this.zoomLabel.textContent = `${Math.round(this.fitZoom * 100)}%`;
     }
   }
 
@@ -438,37 +451,47 @@ export class PreviewPane {
 
     if (!res || !res.svgs || res.svgs.length <= 1) {
       this.thumbnailsStrip.style.display = "none";
+      this.thumbnailsStrip.replaceChildren();
+      this.thumbsFor = null;
       return;
     }
 
     this.thumbnailsStrip.style.display = "flex";
-    this.thumbnailsStrip.innerHTML = "";
 
-    const total = res.svgs.length;
+    // Rebuild only when the slides change; otherwise just move the selection.
+    if (this.thumbsFor !== res) {
+      this.thumbsFor = res;
+      this.thumbnailsStrip.replaceChildren();
+      res.svgs.forEach((rawSvg, i) => {
+        const slideNum = i + 1;
+        const thumb = document.createElement("button");
+        thumb.type = "button";
+        thumb.className = "thumb-item";
+        thumb.setAttribute("role", "tab");
+        thumb.setAttribute("data-testid", `thumb-${slideNum}`);
+        thumb.setAttribute("aria-label", `Slide ${slideNum}`);
 
-    for (let i = 0; i < total; i++) {
-      const slideNum = i + 1;
-      const thumb = document.createElement("button");
-      thumb.className = `thumb-item ${slideNum === state.currentSlide ? "active" : ""}`;
-      thumb.setAttribute("role", "tab");
-      thumb.setAttribute("aria-selected", slideNum === state.currentSlide ? "true" : "false");
-      thumb.setAttribute("data-testid", `thumb-${slideNum}`);
-      thumb.setAttribute("aria-label", `Slide ${slideNum}`);
+        const frame = document.createElement("span");
+        frame.className = "thumb-frame";
+        frame.innerHTML = sanitizeSvg(rawSvg || "", { idPrefix: `t${slideNum}-` }).svg;
 
-      const rawSvg = res.svgs[i] || "";
-      const sanitized = sanitizeSvg(rawSvg, { idPrefix: `t${slideNum}-` });
-      thumb.innerHTML = sanitized.svg;
+        const num = document.createElement("span");
+        num.className = "thumb-num num";
+        num.setAttribute("aria-hidden", "true");
+        num.textContent = String(slideNum);
 
-      const badge = document.createElement("span");
-      badge.className = "thumb-badge";
-      badge.textContent = String(slideNum);
-      thumb.appendChild(badge);
-
-      thumb.addEventListener("click", () => {
-        this.callbacks.onSlideChange(slideNum);
+        thumb.append(frame, num);
+        thumb.addEventListener("click", () => {
+          this.callbacks.onSlideChange(slideNum);
+        });
+        this.thumbnailsStrip.appendChild(thumb);
       });
-
-      this.thumbnailsStrip.appendChild(thumb);
     }
+
+    this.thumbnailsStrip.querySelectorAll<HTMLElement>(".thumb-item").forEach((thumb, i) => {
+      const active = i + 1 === state.currentSlide;
+      thumb.classList.toggle("active", active);
+      thumb.setAttribute("aria-selected", String(active));
+    });
   }
 }

@@ -10,12 +10,16 @@ fn transition_element(advance: SlideAdvance) -> El {
         .attr_opt("advTm", advance.after_ms)
 }
 
-pub fn transition_xml(effect: Option<Transition>, advance: SlideAdvance) -> String {
+pub fn transition_xml(
+    effect: Option<Transition>,
+    advance: SlideAdvance,
+    sound: Option<El>,
+) -> String {
     let Some(effect) = effect.map(Transition::resolved) else {
-        return if advance.is_default() {
+        return if advance.is_default() && sound.is_none() {
             String::new()
         } else {
-            format!("  {}\n", transition_element(advance))
+            format!("  {}\n", transition_element(advance).child_opt(sound))
         };
     };
     let spec = effect.kind.spec();
@@ -30,7 +34,7 @@ pub fn transition_xml(effect: Option<Transition>, advance: SlideAdvance) -> Stri
     }
     let extended = namespace != TransitionNamespace::Standard;
     if !extended && effect.speed.is_some() {
-        return format!("  {}\n", base.child(child));
+        return format!("  {}\n", base.child(child).child_opt(sound));
     }
 
     let required = if extended {
@@ -55,7 +59,7 @@ pub fn transition_xml(effect: Option<Transition>, advance: SlideAdvance) -> Stri
     };
     let both = El::new("mc:AlternateContent")
         .attr("xmlns:mc", COMPATIBILITY_NS)
-        .child(choice.child(modern.child(child)))
-        .child(El::new("mc:Fallback").child(base.child(fallback)));
+        .child(choice.child(modern.child(child).child_opt(sound.clone())))
+        .child(El::new("mc:Fallback").child(base.child(fallback).child_opt(sound)));
     format!("  {both}\n")
 }

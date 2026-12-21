@@ -18,6 +18,7 @@ struct RunStyle<'a> {
     font_size_pt: f32,
     color: &'a str,
     bold: bool,
+    upright: bool,
 }
 
 impl RunStyle<'_> {
@@ -68,15 +69,27 @@ enum GroupSide {
 }
 
 /// Emit a display-mode OMML `<a14:m><m:oMathPara><m:oMath>...</m:oMath></m:oMathPara></a14:m>` block.
-pub fn to_omml_display(node: &MathNode, font_size_pt: f32, color_hex: &str) -> String {
+pub fn to_omml_display(
+    node: &MathNode,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+) -> String {
+    use presentlib_ir::HAlign;
+    let justification = match align {
+        HAlign::Center => "center",
+        HAlign::Right => "right",
+        _ => "left",
+    };
     let style = RunStyle {
         font_size_pt,
         color: color_hex,
         bold: false,
+        upright: false,
     };
     let inner = emit_node(node, style);
     format!(
-        "<a14:m xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\"><m:oMathPara xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:oMath>{inner}</m:oMath></m:oMathPara></a14:m>"
+        "<a14:m xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\"><m:oMathPara xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:oMathParaPr><m:jc m:val=\"{justification}\"/></m:oMathParaPr><m:oMath>{inner}</m:oMath></m:oMathPara></a14:m>"
     )
 }
 
@@ -87,6 +100,7 @@ pub fn to_omml_inline(node: &MathNode, font_size_pt: f32, color_hex: &str) -> St
         font_size_pt,
         color: color_hex,
         bold: false,
+        upright: false,
     };
     let inner = emit_node(node, style);
     let mut fallback_runs = String::new();
@@ -136,7 +150,16 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
                 emit_fallback_runs(item, style, out);
             }
         }
-        MathNode::Ident(s) => emit_fallback_run(s, RunForm::Italic, style, out),
+        MathNode::Ident(s) => emit_fallback_run(
+            s,
+            if style.run.upright {
+                RunForm::Normal
+            } else {
+                RunForm::Italic
+            },
+            style,
+            out,
+        ),
         MathNode::Number(s) | MathNode::Text(s) => {
             emit_fallback_run(s, RunForm::Normal, style, out);
         }
@@ -149,7 +172,19 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
             };
             emit_fallback_run(&txt, RunForm::Normal, style, out);
         }
+        MathNode::Upright(inner) => emit_fallback_runs(
+            inner,
+            FallbackStyle {
+                run: RunStyle {
+                    upright: true,
+                    ..style.run
+                },
+                ..style
+            },
+            out,
+        ),
         MathNode::Bold(inner) => emit_fallback_runs(inner, style.bold(), out),
+        MathNode::Phantom(_) => emit_fallback_run("\u{2007}", RunForm::Normal, style, out),
         MathNode::Frac(n, d) => {
             emit_fallback_runs(n, style, out);
             emit_fallback_run("/", RunForm::Normal, style, out);
@@ -219,14 +254,33 @@ fn emit_run(text: &str, style: RunStyle<'_>, form: RunForm) -> String {
 fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
     match node {
         MathNode::Row(items) => items.iter().map(|n| emit_node(n, style)).collect(),
-        MathNode::Ident(s) => emit_run(s, style, RunForm::Italic),
+        MathNode::Ident(s) => emit_run(
+            s,
+            style,
+            if style.upright {
+                RunForm::Normal
+            } else {
+                RunForm::Italic
+            },
+        ),
         MathNode::Operator(s) => {
             let pad = is_spaced_operator(s);
             let txt = if pad { format!(" {s} ") } else { s.clone() };
             emit_run(&txt, style, RunForm::Normal)
         }
         MathNode::Number(s) | MathNode::Text(s) => emit_run(s, style, RunForm::Normal),
+        MathNode::Upright(inner) => emit_node(
+            inner,
+            RunStyle {
+                upright: true,
+                ..style
+            },
+        ),
         MathNode::Bold(inner) => emit_node(inner, style.bold()),
+        MathNode::Phantom(inner) => format!(
+            "<m:phant><m:phantPr><m:show m:val=\"0\"/></m:phantPr><m:e>{}</m:e></m:phant>",
+            emit_node(inner, style)
+        ),
         MathNode::Frac(num, den) => format!(
             "<m:f><m:num>{}</m:num><m:den>{}</m:den></m:f>",
             emit_node(num, style),

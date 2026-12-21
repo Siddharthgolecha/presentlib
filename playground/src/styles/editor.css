@@ -1,4 +1,4 @@
-/* Editor Pane */
+/* Editor pane */
 .editor-pane-container {
   display: flex;
   flex-direction: column;
@@ -10,15 +10,21 @@
 
 .file-tabs-bar {
   height: var(--tab-bar-height);
-  background-color: var(--bg-surface-subtle);
+  background-color: var(--bg-page);
   border-bottom: 1px solid var(--border-color);
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: space-between;
-  padding: 0 4px;
+  padding: 0 8px 0 4px;
   flex-shrink: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  transition: border-color var(--transition-fast);
+}
+
+/* A focused editor shows a teal rule under its tab bar instead of a ring round the code. */
+.editor-pane-container:focus-within .file-tabs-bar {
+  border-bottom-color: var(--accent-primary);
 }
 
 .file-tabs-bar::-webkit-scrollbar {
@@ -27,37 +33,15 @@
 
 .file-tabs-list {
   display: flex;
-  align-items: center;
-  gap: 2px;
+  align-items: stretch;
   height: 100%;
   overflow-x: auto;
 }
 
 .file-tab {
-  height: 26px;
-  padding: 0 8px;
-  display: inline-flex;
-  align-items: center;
   gap: 6px;
+  font-family: var(--font-mono);
   font-size: var(--font-size-sm);
-  color: var(--text-muted);
-  background-color: transparent;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.file-tab:hover {
-  background-color: var(--bg-surface-hover);
-  color: var(--text-main);
-}
-
-.file-tab.active {
-  background-color: var(--bg-surface);
-  color: var(--text-main);
-  border-color: var(--border-color);
-  font-weight: 500;
 }
 
 .tab-diagnostic-dot {
@@ -71,22 +55,18 @@
   background-color: var(--color-warning);
 }
 
-.tab-close-btn,
-.tab-rename-btn {
+.tab-close-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 16px;
   height: 16px;
+  margin-right: -4px;
   border-radius: var(--radius-xs);
   color: var(--text-dim);
-  font-size: 11px;
-  opacity: 0.7;
 }
 
-.tab-close-btn:hover,
-.tab-rename-btn:hover {
-  opacity: 1;
+.tab-close-btn:hover {
   background-color: var(--bg-surface-active);
   color: var(--text-main);
 }
@@ -94,17 +74,18 @@
 .file-tab-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding-left: 6px;
 }
 
 .btn-tab-action {
-  height: 22px;
+  height: 28px;
+  min-width: 28px;
   padding: 0 6px;
-  font-size: var(--font-size-xs);
+  font-size: 12.5px;
   color: var(--text-muted);
-  border-radius: var(--radius-xs);
-  gap: 4px;
+  border-radius: var(--radius-sm);
+  gap: 6px;
 }
 
 .btn-tab-action:hover {
@@ -129,26 +110,17 @@
   height: 100%;
 }
 
-.cm-scroller {
-  font-family: var(--font-mono) !important;
-  font-size: var(--font-size-sm) !important;
-  line-height: 1.5 !important;
-}
-
-/* Drag drop overlay */
+/* Drag and drop overlay */
 .editor-drop-overlay {
   display: none;
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-color: rgba(21, 154, 145, 0.15);
-  border: 2px dashed var(--brand-teal);
+  inset: 0;
+  background-color: var(--accent-primary-subtle);
+  border: 1px dashed var(--accent-primary);
   z-index: 50;
   align-items: center;
   justify-content: center;
-  color: var(--brand-teal);
+  color: var(--accent-text);
   font-weight: 600;
   pointer-events: none;
 }

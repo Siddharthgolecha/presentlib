@@ -96,7 +96,7 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--accessibility` | Check that supported informative visuals have descriptions |
 | `--typography` | Report short text (six words or fewer) that wraps in the previews, and numbers split from their units |
 
-Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Parse and script errors always fail.
+Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Errors always fail: parse and script errors, and errors reported on an element, such as a diagram provider that cannot run.
 
 ### `inspect <INPUT>`
 
@@ -114,6 +114,8 @@ Prints JSON to stdout. Use it to see what the parser and template engine produce
 | `-o`, `--output DIR` | `./verify/<deck-stem>/`, or a temporary directory with `--native` | Output directory |
 
 Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. Use `--native` to check the editable package and decompile/rebuild it without LibreOffice. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
+
+For decks with presentation sounds, `verify --native --json` includes an `audio` array with the original and rebuilt cues and music settings for each affected slide. The report compares the embedded sound bytes, effect targets, background track range, looping, and playback options. Asset renames during extraction preserve identity.
 
 ### `decompile <INPUT.pptx>`
 
@@ -164,7 +166,7 @@ problems = presentlib_rs.lint_file("deck.html")              # list[str]
 | `render_svgs(html: str, base_dir: str \| None = None, show_boxes: bool = False)` | `list[str]` | One SVG string per slide. |
 | `lint_file(input_path: str)` | `list[str]` | Layout diagnostics and CSS advisories. Strings include the line and column when available. Linked stylesheet advisories also name the stylesheet. |
 
-- `base_dir` is the directory used to resolve `<link>`, `<include>`, images, data files and scripts. Without it, relative paths resolve from the current working directory.
+- `base_dir` is the directory used to resolve `<link>`, `<include>`, images, data files and scripts. Without it, the string cannot read files, not even from the current working directory: an `<include>` fails with `asset is unavailable under the compiler security policy`.
 - With `strict=True`, any warning raises `ValueError("strict layout check failed:\n...")` and no output is produced.
 - Warnings are strings like `[slide 2] <p> text overflows box vertically (needs 40.0pt, has 28.0pt)`.
 - The CLI `--css` option has no Python equivalent. Put the CSS in the deck with `<style>` or `<link>`.
@@ -193,7 +195,7 @@ Limits of the WebAssembly build:
 
 - **Fonts.** Layout and SVG use only the bundled, open-licensed fonts (Liberation, Carlito, Caladea) plus fonts you add to the session; the browser has no operating-system font database. Other family names fall back predictably to a bundled face. See [Playground fonts](playground-fonts.md) for the fallback table and for how PowerPoint substitutes fonts.
 - **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed and produce an `unsupported-script` diagnostic. Pre-expand the deck first if you need them. [Playground architecture](playground-architecture.md) describes the plan for scripting.
-- **No file system.** There is no base directory. File references (`<include src>`, `<slide src>`, `<link href>`, `<img src>`, `@font-face`) resolve against the files and assets given to the session, not the disk. A missing file is a `missing-asset` diagnostic. `<video>` and `<audio>` need files that a browser session cannot supply.
+- **Project assets.** File references resolve against the source files and assets registered with the session. Register binary assets for embedded media, animation sounds, transition sounds, and background music. A missing file produces a `missing-asset` diagnostic.
 
 The WASM bindings apply the untrusted compiler profile. The one-shot functions also offer `compile_to_svgs_with_assets`, `compile_to_pptx_with_assets`, and `lint_html_with_assets` with a JSON map from project-relative paths to byte arrays.
 

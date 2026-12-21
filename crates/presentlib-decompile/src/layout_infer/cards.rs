@@ -31,7 +31,9 @@ fn absorb_cards_at(elements: &[ParsedElement], depth: usize) -> Vec<InferredNode
         }
         consumed[i] = true;
 
-        if let ElementPayload::Group { children } = &el.payload {
+        if el.style.authored_absolute {
+            result.push(super::build_exact_node(el.clone(), 0.0, 0.0));
+        } else if let ElementPayload::Group { children } = &el.payload {
             result.push(group_node(el, children, depth));
         } else if let Some(card) = take_card(elements, i, &mut consumed, depth) {
             result.push(card);
@@ -76,13 +78,28 @@ fn take_card(
 
 /// A group element becomes a `<box group>`; its overlapping children stay absolute.
 fn group_node(el: &ParsedElement, children: &[ParsedElement], depth: usize) -> InferredNode {
+    if children
+        .iter()
+        .any(|child| matches!(child.payload, ElementPayload::Connector(_)))
+    {
+        let mut group = super::build_exact_node(el.clone(), 0.0, 0.0);
+        // The group can still flow with siblings. Its connector network uses the original
+        // local offsets so the layout does not move the connected shapes within the group.
+        group.is_absolute = false;
+        return group;
+    }
     let inner = if depth < MAX_CARD_DEPTH {
         absorb_cards_at(children, depth + 1)
     } else {
         children.iter().map(leaf_node).collect()
     };
-    let (kids, gap) = arrange_children(inner);
-    InferredNode::flow(
+    let (strips, inner): (Vec<_>, Vec<_>) = inner.into_iter().partition(|child| {
+        matches!(&child.kind, InferredKind::Leaf(element) if element.name.as_deref() == Some("border-side"))
+    });
+    let anchored = !strips.is_empty();
+    let (mut kids, gap) = arrange_children(inner);
+    kids.extend(into_absolute(strips));
+    let mut group = InferredNode::flow(
         el.rect,
         InferredKind::Box {
             grouped: true,
@@ -91,7 +108,10 @@ fn group_node(el: &ParsedElement, children: &[ParsedElement], depth: usize) -> I
             gap_pt: gap,
             children: kids,
         },
-    )
+    );
+    // Side-border geometry is relative to the exact frame of the exported shape.
+    group.is_absolute = anchored;
+    group
 }
 
 /// A filled or bordered rectangle without text that is big enough to hold content.
@@ -115,7 +135,11 @@ fn is_card_background(el: &ParsedElement) -> bool {
 fn enclosed_indices(elements: &[ParsedElement], card: usize, consumed: &[bool]) -> Vec<usize> {
     let rect = elements[card].rect;
     ((card + 1)..elements.len())
-        .filter(|&j| !consumed[j] && encloses(rect, elements[j].rect, ENCLOSE_TOLERANCE_PT))
+        .filter(|&j| {
+            !consumed[j]
+                && !elements[j].style.authored_absolute
+                && encloses(rect, elements[j].rect, ENCLOSE_TOLERANCE_PT)
+        })
         .collect()
 }
 

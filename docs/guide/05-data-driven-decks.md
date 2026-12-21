@@ -15,42 +15,42 @@ A data-driven deck separates slide content from visual structure. You load exter
 - [Debugging with inspect](#debugging-with-inspect)
 - [See also](#see-also)
 
-The running example is [`examples/guide/05-data-driven-decks/deck.html`](../../examples/guide/05-data-driven-decks/deck.html), supported by [`data/sales.csv`](../../examples/guide/05-data-driven-decks/data/sales.csv) and [`data/meta.json`](../../examples/guide/05-data-driven-decks/data/meta.json). It loads 12 quarterly regional records alongside report metadata, computes margins, and generates a summary slide, three regional breakdown slides, and a strategic review slide.
+The running example is [`examples/guide/05-data-driven-decks/deck.html`](../../examples/guide/05-data-driven-decks/deck.html). It reads two files. [`data/internet-use.csv`](../../examples/guide/05-data-driven-decks/data/internet-use.csv) holds the share of people using the internet in each of the seven World Bank regions and the world, for every year from 2005 to 2024. [`data/regions.json`](../../examples/guide/05-data-driven-decks/data/regions.json) adds access to electricity and GDP per capita for 2005 and 2024. Both come from the World Bank's World Development Indicators as republished by Our World in Data, under CC BY 4.0. [`data/SOURCES.md`](../../examples/guide/05-data-driven-decks/data/SOURCES.md) lists the datasets and what is derived from them, and [`data/fetch_data.py`](../../examples/guide/05-data-driven-decks/data/fetch_data.py) downloads them again. The script checks the two files against each other, ranks the regions and works out the highlights. The template then generates nine slides: an overview of all regions, one slide per region and a summary in French. No figure on the slides is typed by hand.
 
 ## When templates run
 
 Template expansion runs after `<include>` files are merged and before CSS styling or layout calculations begin. The compiler activates the embedded QuickJS engine only when the deck contains at least one of the following:
 
 - A `<script>` tag
-- A `<component>` definition or usage
+- A `<component>` or `<template>` definition, or a use of a component, including the built-in ones
 - A `p-for` or `p-if` attribute
 - A `{{ ... }}` template expression in text or attributes
 
 Plain static slide decks skip JavaScript initialization entirely.
 
-Template expansion is supported in the CLI and Python bindings. In WebAssembly builds (`presentlib-wasm`), `<script>` elements are stripped and `{{ ... }}` expressions remain as literal text.
+Template expansion is supported in the CLI and Python bindings. WebAssembly builds (`presentlib-wasm`) have no script engine: `<script>` elements are stripped, `{{ ... }}` expressions remain as literal text, and `p-for` and `p-if` are not evaluated. Static components and `<template>` definitions, which use none of these, still expand there. The built-in components come with the script engine, so WebAssembly builds do not have them.
 
 ```mermaid
 flowchart TD
-  subgraph DataSources[External Data Files]
-    CSV[data/sales.csv]
-    JSON[data/meta.json]
+  subgraph DataSources[External data files]
+    CSV[data/internet-use.csv]
+    JSON[data/regions.json]
   end
 
-  subgraph ScriptStage[Script Execution & Transformation]
+  subgraph ScriptStage[Script execution and transformation]
     Script[deck script block: loadCSV and loadJSON]
-    Aggregate[JS Aggregations: filter, map, reduce, compute margins]
+    Aggregate[JS: reconcile the files, rank regions, derive highlights]
   end
 
-  subgraph TemplateStage[Build-Time Template Expansion]
+  subgraph TemplateStage[Build-time template expansion]
     Interpolate[Expressions: evaluate double-brace values]
     Directives[Directives: p-for loops and p-if conditions]
-    Components[Components: expand custom tags and default slots]
+    Components[Components: expand custom tags and slots]
   end
 
-  subgraph RenderStage[Compile and Emit]
+  subgraph RenderStage[Compile and emit]
     DOM[Evaluated HTML and CSS DOM]
-    Compiler[Layout Engine and OpenXML Generator]
+    Compiler[Layout engine and OpenXML generator]
     Slides[Native deck.pptx and slide previews]
   end
 
@@ -69,53 +69,92 @@ flowchart TD
 
 ## Loading and shaping data
 
-Place `<script>` tags at the deck level to load datasets, validate inputs, and compute derived variables. All `<script>` blocks run in document order within a single shared global scope.
+Place `<script>` tags at the deck level to load datasets, validate inputs, and compute derived variables. All `<script>` blocks run in document order within a single shared global scope. The example's script starts by loading both files and checking them before it builds anything:
 
-```html
-<script>
-  export const meta = loadJSON("data/meta.json");
-  export const rows = loadCSV("data/sales.csv");
+```js
+const profile = loadJSON("data/regions.json");
+const rows = loadCSV("data/internet-use.csv");
 
-  const quarters = ["Q1", "Q2", "Q3", "Q4"];
+export const [FIRST, LATEST] = profile.years;
+export const years = [];
+for (let y = FIRST; y <= LATEST; y++) years.push(y);
+export const yearList = years.join(", ");
 
-  if (rows.length === 0) {
-    throw new Error("Sales file has no data rows");
-  }
+// A region keeps its colour on every slide. A region added to the data needs a colour here.
+const COLOR = {
+  "East Asia and Pacific": "teal",
+  "Europe and Central Asia": "purple",
+  "Latin America and Caribbean": "red",
+  "Middle East, North Africa, Afghanistan and Pakistan": "orange",
+  "North America": "navy",
+  "South Asia": "primary",
+  "Sub-Saharan Africa": "green",
+  "World": "subtle",
+};
 
-  for (const row of rows) {
-    if (!row.region || !quarters.includes(row.quarter) ||
-        !Number.isFinite(row.revenue) || !Number.isFinite(row.cost)) {
-      throw new Error("Each sales row requires region, quarter, numeric revenue and numeric cost");
-    }
-  }
+// Reconcile first: the build stops with a message if the two files disagree.
+function check(ok, what) {
+  if (!ok) throw new Error("data does not reconcile: " + what);
+}
+const places = [...profile.regions, profile.world];
+check(rows.length === places.length * years.length, `internet-use.csv has ${rows.length} rows`);
 
-  export const regions = [...new Set(rows.map(r => r.region))];
-
-  export const byRegion = regions.map(name => {
-    const regionRows = quarters.map(quarter => {
-      const match = rows.filter(r => r.region === name && r.quarter === quarter);
-      if (match.length !== 1) {
-        throw new Error(`Expected exactly one sales row for ${name} ${quarter}`);
-      }
-      return match[0];
-    });
-
-    const totalRev = regionRows.reduce((sum, r) => sum + r.revenue, 0);
-    const totalCost = regionRows.reduce((sum, r) => sum + r.cost, 0);
-    const marginPct = Math.round(((totalRev - totalCost) / totalRev) * 100);
-
-    return {
-      name,
-      color: regionRows[0].color,
-      revenue: totalRev.toFixed(1),
-      margin: marginPct,
-      series: regionRows.map(r => r.revenue).join(", "),
-    };
+function shares(name) {
+  return years.map(year => {
+    const match = rows.filter(r => r.region === name && r.year === year);
+    check(match.length === 1, `${match.length} rows for ${name} in ${year}`);
+    check(match[0].share >= 0 && match[0].share <= 100, `${name} ${year} is not a percentage`);
+    return match[0].share;
   });
+}
 
-  export const totalRevenue = rows.reduce((sum, r) => sum + r.revenue, 0).toFixed(1);
-  export const quarterList = quarters.join(", ");
-</script>
+function describe(place) {
+  check(COLOR[place.name], `${place.name} has no colour`);
+  const series = shares(place.name);
+  const first = series[0];
+  const latest = series[series.length - 1];
+  return { ...place, color: COLOR[place.name], series, values: series.join(", "),
+           first, latest, gain: latest - first };
+}
+export const world = describe(profile.world);
+const regions = profile.regions.map(describe);
+```
+
+`loadJSON` returns the parsed file. `loadCSV` returns one object per row, so `r.year` and `r.share` are already numbers. The checks come first: the CSV must hold exactly one row for every place and year, every share must be a percentage, and every place needs a colour. `describe` turns a record into what the slides use, including `values`, the comma-separated text that a chart's `values` attribute takes.
+
+The world is an average over the seven regions, so the script also checks that it lies between the lowest and the highest region: for internet use in every year, and for electricity and GDP per capita in both years. Then it ranks the regions and records the highlights:
+
+```js
+// The world is an average of the seven regions, so it must lie between the lowest and highest.
+function between(value, all, what) {
+  check(value >= Math.min(...all) && value <= Math.max(...all), `world ${what} is outside the regional range`);
+}
+years.forEach((year, i) => between(world.series[i], regions.map(r => r.series[i]), `internet use in ${year}`));
+for (const key of ["electricity", "gdpPerCapita"]) {
+  [0, 1].forEach(i => between(world[key][i], regions.map(r => r[key][i]), `${key} in ${profile.years[i]}`));
+}
+
+// Highlights, derived rather than typed. A loop hands each item to the template as a copy,
+// so the highlights are stored as flags on the items instead of compared with ===.
+export const ranked = regions.slice().sort((a, b) => b.latest - a.latest);
+const leader = ranked[0];
+export const laggard = ranked[ranked.length - 1];
+export const fastest = regions.reduce((a, b) => (b.gain > a.gain ? b : a));
+ranked.forEach((r, i) => {
+  r.rank = i + 1;
+  r.gap = r.latest - world.latest;
+  r.isLeader = r === leader;
+  r.isLaggard = r === laggard;
+  r.isFastest = r === fastest;
+});
+export const allRose = regions.every(r => r.gain > 0);
+check(laggard.gap < 0 && leader.gap > 0, "the world average is not between the leader and the laggard");
+```
+
+If a check fails, the build stops before any slide is made. With one row deleted from the CSV, the build prints:
+
+```text
+error: Script error: JavaScript error: deck.html:25:3: data does not reconcile: internet-use.csv has 159 rows
 ```
 
 Key rules for loading data:
@@ -123,22 +162,36 @@ Key rules for loading data:
 - **`loadCSV(path)`** parses CSV text into an array of objects keyed by the header row. Values that parse as numbers are automatically cast to JavaScript numbers. Empty cells remain empty strings `""`.
 - **`loadJSON(path)`** parses JSON files into structured objects or arrays.
 - **Paths are relative** to the directory containing the main deck file, even when called from an included partial. Absolute paths and paths containing `..` are rejected by the sandbox.
-- **Top-level declarations are globals.** Top-level `const`, `let`, `var`, and `function` declarations become accessible across all slide expressions. A leading `export ` at the beginning of a line is stripped automatically. Put each `export` on its own line.
+- **Top-level declarations are globals.** Top-level `const`, `let`, `var`, and `function` declarations become accessible across all slide expressions. A leading `export ` at the beginning of a line is stripped automatically. Put each `export` on its own line. The example marks the names its slides use with `export`, and leaves it off names such as `profile` and `rows` that only the script reads. Both kinds are globals.
 - **Validate before rendering.** Throw descriptive JavaScript errors during data transformation to halt the build if rows are missing or malformed.
-- **Pre-format complex strings.** Pre-join chart categories and series arrays into comma-separated strings (`"Q1, Q2, Q3, Q4"`) in the script block, as chart attributes accept comma-separated text.
+- **Pre-format complex strings.** Join chart categories and series values into comma-separated strings in the script block (`series.join(", ")`), as chart attributes accept comma-separated text.
+- **Format numbers for a locale.** `Number.prototype.toLocaleString` supports English, Indian English and Hindi grouping, German and French conventions, with `minimumFractionDigits`, `maximumFractionDigits`, `minimumIntegerDigits` and `useGrouping`. `(1234567.891).toLocaleString("de-DE", { maximumFractionDigits: 2 })` gives `1.234.567,89`, and `"en-IN"` with no fraction digits gives `12,34,568`. Other locale tags fall back to US English.
+
+The example's last slide repeats the figures for French-speaking readers. Its formatters pass every number through `fr-FR`, which writes a decimal comma and groups thousands with a narrow no-break space (U+202F), so `frInt(73738)` gives `73 738` and `fr(71.2)` gives `71,2`:
+
+```js
+export const frName = r => FR[r.name][0];
+export const frThe = r => FR[r.name][1];
+export const fr = v => v.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const frInt = v => v.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
+```
+
+![Preview of the French summary slide: three headline figures and a table of all seven regions and the world, with French number formatting such as 71,2 % and 73 738](../images/guide/05-data-driven-decks/french-summary.png)
+*Slide preview rendered by presentlib: the French summary. The title, the three `stat` figures and every table cell come from the same data as the English slides, formatted with `toLocaleString("fr-FR")`.*
 
 ## Expressions
 
 Use `{{ expression }}` anywhere in element text or attribute values.
 
 ```html
-<h1>{{ meta.title }}</h1>
-<p class="big" color="{{ r.color }}">${{ r.revenue }}M</p>
-<stat value="{{ regions.length }}" label="active regions" />
+<h1>{{ headline(r) }}</h1>
+<p class="panel-value">{{ pct(r.latest) }}</p>
+<stat value="{{ fr(world.latest) }}&nbsp;%" label="Monde" detail="part de la population en {{ LATEST }}" value-size="30" />
 ```
 
 - Expressions evaluate in JavaScript. Results are converted to text. `null` and `undefined` become empty strings. Objects and arrays format as JSON.
-- Literal characters around expressions are preserved. In `${{ r.revenue }}M`, the leading `$` and trailing `M` remain plain text, producing `$19.8M`.
+- An expression can call any function the script defines. `headline(r)` returns each region slide's title, a sentence built from that region's figures.
+- Literal characters around expressions are preserved. In `value="{{ pts(r.gain) }} pts"`, the trailing ` pts` remains plain text, producing `+60.7 pts` on the South Asia slide.
 - Unclosed expressions like `{{ unclosed` are left as literal text without stopping the build.
 - Content inside `<style>` tags is never interpolated. To parameterize styles from data, apply values via element attributes or inline `style` properties.
 
@@ -146,177 +199,227 @@ Use `{{ expression }}` anywhere in element text or attribute values.
 
 ### `p-for`
 
-The `p-for` attribute repeats its host element once per collection item.
+The `p-for` attribute repeats its host element once per collection item. The overview slide repeats one panel per region, then one for the world:
 
 ```html
-<!-- Array iteration -->
-<region-card p-for="r in byRegion" name="{{ r.name }}" revenue="{{ r.revenue }}" />
-
-<!-- Indexed iteration -->
-<li p-for="(h, i) in meta.highlights">
-  <b color="{{ h.good ? 'green' : 'red' }}">{{ i + 1 }}. {{ h.text }}</b>
-</li>
-
-<!-- Numeric iteration (0 to N-1) -->
-<process-step p-for="n in 3" title="Step {{ n + 1 }}">Phase {{ n + 1 }} execution</process-step>
+<column class="panel" p-for="r in [...ranked, world]">
+  <p class="panel-name">{{ r.short }}</p>
+  <p class="panel-value">{{ pct(r.latest) }}</p>
+  <p class="panel-note" p-if="!r.isFastest">{{ pts(r.gain) }} points since {{ FIRST }}</p>
+  <p class="panel-note" p-if="r.isFastest"><b>{{ pts(r.gain) }} points since {{ FIRST }}, the largest rise</b></p>
+  <chart kind="line" height="110pt" categories="{{ yearList }}"
+         alt="Internet users in {{ r.name }}, {{ FIRST }} to {{ LATEST }}: {{ pct(r.first) }} rising to {{ pct(r.latest) }}.">
+    <series p-for="s in lines(r)" name="{{ s.short }}" color="{{ s.color }}" values="{{ s.values }}" marker="none" />
+    <axis pos="left" min="0" max="100" major-interval="50" />
+    <axis pos="bottom" visible="false" />
+    <legend visible="false" />
+  </chart>
+</column>
 ```
 
-| Directive Form | Behavior |
+`[...ranked, world]` is an ordinary JavaScript expression, so a loop can run over any array the script can build.
+
+| Directive form | Behavior |
 |---|---|
 | `p-for="item in expr"` | Iterates over each element in an array expression. |
 | `p-for="(item, i) in expr"` | Provides both the current item and a zero-based index `i`. |
-| `p-for="n in 5"` | Iterates numeric indices `0..4` (capped at 500 iterations). |
+| `p-for="n in 5"` | Iterates numeric indices `0..4`. |
 
-If the expression evaluates to `null`, `undefined`, or an object, no elements are rendered. Invalid loop syntax raises a build error: `Invalid p-for syntax`.
+If the expression evaluates to `null`, `undefined`, or an object, no elements are rendered. Invalid loop syntax raises a build error: `Invalid p-for syntax`. Each `p-for` runs at most 5,000 times by default, over an array or a number. A longer loop stops the build with `template expansion limit exceeded`. Set `--template-iterations` on `build`, `lint`, `inspect`, `dev` or `verify` to change the limit.
+
+**Loop bindings keep their JavaScript identity.** A template can call an item method or compare an item to a saved object using `===`. This example computes the highlight flag in the deck script alongside the rest of the derived data.
 
 ### `p-if`
 
-The `p-if` attribute conditionally includes the host element when the JavaScript expression evaluates to a truthy value.
+The `p-if` attribute conditionally includes the host element when the JavaScript expression evaluates to a truthy value. The overview title has two versions, and the build keeps the one whose condition holds:
 
 ```html
-<p class="note" p-if="r.margin < meta.targetMargin * 100">Below {{ meta.targetMargin * 100 }}% target</p>
-<p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
+<h1 p-if="allRose">Internet use rose in every region since {{ FIRST }}, but {{ laggard.short }} is still {{ num(laggard.gap) }} points below the world</h1>
+<h1 p-if="!allRose">{{ laggard.short }} is {{ num(laggard.gap) }} points below the world average in internet use</h1>
 ```
 
 - When `p-for` and `p-if` appear on the same element, `p-for` executes first. The `p-if` expression can reference the loop variable.
-- There is no `p-else` directive. Use two sibling elements with inverted `p-if` conditions.
+- There is no `p-else` directive. Use two sibling elements with inverted `p-if` conditions, as the title above and each panel's note (`p-if="!r.isFastest"` and `p-if="r.isFastest"`) do.
+
+![Preview of the overview slide: eight small line charts of internet use from 2005 to 2024, one per World Bank region ranked by 2024 and one for the world, each region drawn in its own colour against the grey world line](../images/guide/05-data-driven-decks/regional-overview.png)
+*Slide preview rendered by presentlib: the overview. `p-for` makes the eight panels, the title comes from `laggard`, and `p-if` picks the bold note for the region with the largest rise.*
 
 ## Generating dynamic slides
 
 Applying `p-for` directly to a `<slide>` generates one complete slide per item in the data collection:
 
 ```html
-<slide p-for="r in byRegion" name="{{ r.name }}">
-  <p class="kicker">Region {{ regions.indexOf(r.name) + 1 }} of {{ regions.length }}</p>
-  <h1>{{ r.name }} Performance</h1>
-  <chart flex="1" kind="column" categories="{{ quarterList }}" show-values="true">
-    <series name="Revenue ($M)" color="{{ r.color }}" values="{{ r.series }}" />
-    <legend visible="false" />
-  </chart>
+<!-- One slide per region, in rank order -->
+<slide p-for="r in ranked" name="{{ r.short }}">
+  <h1>{{ headline(r) }}</h1>
+  <p class="lead">{{ r.name }}: internet users went from {{ pct(r.first) }} to {{ pct(r.latest) }} of the population between {{ FIRST }} and {{ LATEST }}, while access to electricity reached {{ pct(r.electricity[1]) }}.</p>
+  <row flex="1" gap="26pt">
+    <chart kind="line" flex="3" categories="{{ yearLabels }}"
+           alt="Line chart of internet users as a share of the population, {{ FIRST }} to {{ LATEST }}. {{ r.name }} rose from {{ pct(r.first) }} to {{ pct(r.latest) }}; the world rose from {{ pct(world.first) }} to {{ pct(world.latest) }}.">
+      <series p-for="s in lines(r)" name="{{ s.short }}" color="{{ s.color }}" values="{{ s.values }}"
+              marker="none" label-points="{{ years.length - 1 }}" format='"{{ s.short }} "0.0"%"' />
+      <axis pos="left" min="0" max="100" major-interval="25" />
+      <!-- The plot stops short of the right edge, so the end labels sit beside the lines, not on them -->
+      <plot-area x="0.08" y="0.08" w="0.64" h="0.82" />
+      <legend visible="false" />
+    </chart>
+    <column flex="2" gap="10pt">
+      <fact-card value="{{ pct(r.latest) }}" label="used the internet in {{ LATEST }}">
+        <p slot="note" class="fact-note">{{ ordinal(r.rank) }} of {{ ranked.length }} regions</p>
+      </fact-card>
+      <fact-card value="{{ pts(r.gain) }} pts" label="change since {{ FIRST }}">
+        <p slot="note" class="fact-note" p-if="r.isFastest">The largest rise of any region</p>
+      </fact-card>
+      <fact-card value="{{ pts(r.gap) }} pts" label="against the world average">
+        <p slot="note" class="fact-note">World: {{ pct(world.latest) }} in {{ LATEST }}</p>
+      </fact-card>
+      <table class="profile" borders="horizontal" col-widths="2.3, 1, 1, 1">
+        <thead><tr><th>Indicator</th><th align="right">{{ FIRST }}</th><th align="right">{{ LATEST }}</th><th align="right">World</th></tr></thead>
+        <tbody>
+          <tr p-for="row in profileRows(r)"><td>{{ row.label }}</td><td align="right">{{ row.a }}</td><td align="right">{{ row.b }}</td><td align="right">{{ row.w }}</td></tr>
+        </tbody>
+      </table>
+    </column>
+  </row>
+  <source-note />
 </slide>
 ```
 
-In the running example, three regions exist in `data/sales.csv`, producing three region slides between the executive summary and the highlights slide. Adding or removing regions in the CSV automatically scales the output deck without editing HTML markup.
+`ranked` holds the seven regions in order of 2024 internet use, so the deck has seven region slides between the overview and the French summary. A region added to both data files gets its own slide with no change to the slide markup, once the script's `COLOR` and `FR` tables have an entry for it. Until then, a check stops the build with `data does not reconcile: <region> has no colour`.
 
-![Dynamic regional slide preview](../images/guide/05-data-driven-decks/dynamic-region-slide.png)
-*Slide preview rendered by presentlib, showing a regional performance slide generated dynamically via p-for loop over dataset rows.*
+`p-for` also works on chart children. `lines(r)` returns the region and the world, so one `<series>` element writes both lines. On the overview's world panel, the same element writes the world alone. The `format` code (`"South Asia "0.0"%"` on the South Asia slide) puts the series name into the label at the last point, which `label-points` selects, so each line is named where it ends instead of in a legend.
+
+![Preview of the generated South Asia slide: a line chart of South Asia against the world from 2005 to 2024 with labelled end points, three fact cards and a table of internet use, electricity access and GDP per capita](../images/guide/05-data-driven-decks/region-slide.png)
+*Slide preview rendered by presentlib: the South Asia slide, the fifth of the seven slides that one `<slide p-for>` generates. The title, chart, cards and table are all computed from the region's data.*
 
 ## Components and slots
 
-Define reusable markup templates with `<component>` and invoke them as custom HTML tags.
+Define reusable markup templates with `<component>` and invoke them as custom HTML tags. Each region slide shows three facts with one component:
 
 ```html
-<component name="region-card">
-  <box class="{{ alert == 1 ? 'card-alert' : 'card' }}">
-    <p class="note">{{ name }}</p>
-    <p class="big" color="{{ accent }}">${{ revenue }}M</p>
-    <p class="note">{{ margin }}% margin</p>
-    <slot />
-  </box>
+<!-- A fact with a value, a label and an optional note. Without a note, the fallback prints. -->
+<component name="fact-card">
+  <row class="fact">
+    <p class="fact-value">{{ value }}</p>
+    <column class="fact-text">
+      <p class="fact-label">{{ label }}</p>
+      <slot name="note"><p class="fact-note">Percentage points of the population</p></slot>
+    </column>
+  </row>
 </component>
-
-<grid columns="3" gap="14pt">
-  <region-card p-for="r in byRegion"
-               name="{{ r.name }}"
-               revenue="{{ r.revenue }}"
-               margin="{{ r.margin }}"
-               accent="{{ r.color }}"
-               alert="{{ r.margin < meta.targetMargin * 100 ? 1 : 0 }}">
-    <p class="note" p-if="r.margin < meta.targetMargin * 100">Below target</p>
-    <p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
-  </region-card>
-</grid>
 ```
+
+```html
+<fact-card value="{{ pct(r.latest) }}" label="used the internet in {{ LATEST }}">
+  <p slot="note" class="fact-note">{{ ordinal(r.rank) }} of {{ ranked.length }} regions</p>
+</fact-card>
+<fact-card value="{{ pts(r.gain) }} pts" label="change since {{ FIRST }}">
+  <p slot="note" class="fact-note" p-if="r.isFastest">The largest rise of any region</p>
+</fact-card>
+<fact-card value="{{ pts(r.gap) }} pts" label="against the world average">
+  <p slot="note" class="fact-note">World: {{ pct(world.latest) }} in {{ LATEST }}</p>
+</fact-card>
+```
+
+The first and third cards always fill the `note` slot. The second fills it only on the East Asia & Pacific slide, the region with the largest rise. On the other six slides, `p-if` removes the note, nothing is left for the slot, and the fallback inside `<slot name="note">` prints instead.
 
 Component behavior and conventions:
 
-- **Tag names:** The `name` attribute is lowercased. Use hyphens for multi-word components (such as `region-card`).
-- **Props:** Attributes passed at the use site become props. They are exposed both as bare variables (`name`, `revenue`) and on the `props` object (`props.name`). Hyphenated attribute names map to underscores (`value-color` becomes `value_color`).
+- **Tag names:** The `name` attribute is lowercased. Use hyphens for multi-word components (such as `fact-card`).
+- **Props:** Attributes passed at the use site become props. They are exposed both as bare variables (`value`, `label`) and on the `props` object (`props.label`). Hyphenated attribute names map to underscores (`value-color` becomes `value_color`).
 - **Numeric props:** Attribute values that parse as valid numbers arrive as JavaScript numbers. Other attributes arrive as strings.
-- **Slots:** The `<slot />` element is replaced by child nodes provided at the use site. Components support a single default slot.
-- **Attributes not forwarded:** Attributes like `class`, `id`, and `style` on a component call site are not forwarded to internal container elements automatically. Pass styling flags under explicit prop names (such as `alert` or `variant`) and map them to classes inside the component.
+- **Slots:** The `<slot />` element is replaced by the use site's children that have no `slot` attribute. A named `<slot name="footer">` takes the children marked `slot="footer"`. Content written inside a `<slot>...</slot>` is the fallback when the use site supplies nothing for that slot.
+- **Forwarded attributes:** When a component has a single root element, that root receives the call site's `id`, `class`, `style`, `x`, `y`, `width`, `height`, `morph-id`, `data-*` and `aria-*` attributes. Classes are merged with the root's own, and the inline style is appended to the root's. A component with several root elements receives none of them. To choose a class from data, pass a prop and map it to a class inside the component.
+- **Templates:** A `<template id="badge">` defines markup that is used as its own tag, `<badge x="40pt" y="30pt" />`. Its single root receives the same forwarded attributes. A template with several roots expands as siblings, and when the call site carries any of those attributes, presentlib wraps the roots in an editable group to receive them.
 - **External component files:** Components can be defined in separate files and imported using `<link rel="component" href="components.html">`. Local definitions override imported ones of the same name.
 - **Removal:** `<component>` definition blocks are removed from final slide output.
 
-![Executive summary slide preview](../images/guide/05-data-driven-decks/executive-summary.png)
-*Slide preview rendered by presentlib, showing executive summary KPI cards and alert borders generated from data and components.*
+The example's source line is a template. It is defined once, and every English slide ends with `<source-note />`:
+
+```html
+<!-- The source line every English slide ends with. -->
+<template id="source-note">
+  <p class="source">Source: World Bank, World Development Indicators, via Our World in Data (CC BY 4.0). Internet users: International Telecommunication Union. GDP per capita is in constant 2021 international dollars. MENAAP is the Middle East, North Africa, Afghanistan and Pakistan.</p>
+</template>
+```
+
+It contains no expressions, so it also expands in WebAssembly builds.
 
 ## Built-in components
 
 presentlib provides four built-in components available without prior declaration:
 
-| Component | Key Props | Default Slot Content |
+| Component | Key props | Default slot content |
 |---|---|---|
 | `<stat>` | `value`, `label`, `detail`, `layout` (`stacked` or `inline`), `value_color`, `value_size` | None |
 | `<callout>` | `value`, `title`, `value_color`, `value_size`, `value_width` | Body description text |
 | `<legend-item>` | `color`, `marker` (`circle` or `square`), `size`, `text_color` | Legend label text |
 | `<process-step>` | `title`, `color`, `kind` (`chevron`) | Step description text |
 
-Example usage:
+The overview's key for the grey world line is a `legend-item`:
 
 ```html
-<row gap="16pt">
-  <stat value="$19.8M" label="total revenue" value-color="primary" />
-  <callout value="4.2x" title="Execution Speed">Automated pipelines reduced cycle time.</callout>
-</row>
+<legend-item color="subtle" marker="square">World average</legend-item>
+```
 
-<row gap="12pt">
-  <legend-item color="teal" marker="circle">Production</legend-item>
-  <legend-item color="purple" marker="square">Staging</legend-item>
-</row>
+The French summary leads with three `stat` figures:
 
-<row gap="12pt">
-  <process-step title="Extract" color="primary">Load CSV datasets</process-step>
-  <process-step title="Transform" color="teal">Aggregate metrics</process-step>
-  <process-step title="Render" color="purple">Compile native deck</process-step>
+```html
+<row justify="space-around">
+  <stat value="{{ fr(world.latest) }}&nbsp;%" label="Monde" detail="part de la population en {{ LATEST }}" value-size="30" />
+  <stat value="+{{ fr(fastest.gain) }} points" label="{{ frName(fastest) }}" detail="plus forte hausse depuis {{ FIRST }}" value-size="30" />
+  <stat value="{{ fr(laggard.latest) }}&nbsp;%" label="{{ frName(laggard) }}" detail="taux le plus bas en {{ LATEST }}" value-size="30" />
 </row>
 ```
+
+`stat` centres its text and does not wrap it, so keep its label and detail short.
 
 You can override any built-in component by declaring a `<component>` with the same name.
 
+The built-in `<callout>` shares its name with the chart `<callout>` that labels one data point ([chapter 4](04-data-visualization.md#charts)). A `<callout>` written directly inside `<chart>` is the chart label, even when the deck overrides the `callout` component. Anywhere else, `<callout>` is the component.
+
 ## Before and after
 
-Compare manually maintaining repeated card structures against using a data-driven component loop:
+Without the script, each of the seven region slides needs its facts typed by hand. This is the South Asia slide's first two cards written that way:
 
 ```html
-<!-- Before: Hand-duplicated card markup -->
-<box class="card">
-  <p class="note">EMEA</p>
-  <p class="big" color="primary">$19.8M</p>
-  <p class="note">31% margin</p>
-  <p class="note">On target</p>
-</box>
-<box class="card">
-  <p class="note">APAC</p>
-  <p class="big" color="teal">$13.3M</p>
-  <p class="note">31% margin</p>
-  <p class="note">On target</p>
-</box>
-<box class="card-alert">
-  <p class="note">Americas</p>
-  <p class="big" color="purple">$18.6M</p>
-  <p class="note">13% margin</p>
-  <p class="note">Below target</p>
-</box>
-
-<!-- After: Reusable component combined with p-for -->
-<region-card p-for="r in byRegion"
-             name="{{ r.name }}"
-             revenue="{{ r.revenue }}"
-             margin="{{ r.margin }}"
-             accent="{{ r.color }}"
-             alert="{{ r.margin < meta.targetMargin * 100 ? 1 : 0 }}">
-  <p class="note" p-if="r.margin < meta.targetMargin * 100">Below target</p>
-  <p class="note" p-if="r.margin >= meta.targetMargin * 100">On target</p>
-</region-card>
+<!-- Before: typed on each of seven slides, and again after every data refresh -->
+<row class="fact">
+  <p class="fact-value">62.8%</p>
+  <column class="fact-text">
+    <p class="fact-label">used the internet in 2024</p>
+    <p class="fact-note">5th of 7 regions</p>
+  </column>
+</row>
+<row class="fact">
+  <p class="fact-value">+60.7 pts</p>
+  <column class="fact-text">
+    <p class="fact-label">change since 2005</p>
+    <p class="fact-note">Percentage points of the population</p>
+  </column>
+</row>
 ```
 
-| Dimension | Manual Maintenance | Data-Driven Template |
+The example writes the cards once, inside `<slide p-for="r in ranked">`:
+
+```html
+<fact-card value="{{ pct(r.latest) }}" label="used the internet in {{ LATEST }}">
+  <p slot="note" class="fact-note">{{ ordinal(r.rank) }} of {{ ranked.length }} regions</p>
+</fact-card>
+<fact-card value="{{ pts(r.gain) }} pts" label="change since {{ FIRST }}">
+  <p slot="note" class="fact-note" p-if="r.isFastest">The largest rise of any region</p>
+</fact-card>
+<fact-card value="{{ pts(r.gap) }} pts" label="against the world average">
+  <p slot="note" class="fact-note">World: {{ pct(world.latest) }} in {{ LATEST }}</p>
+</fact-card>
+```
+
+| Dimension | Manual maintenance | Data-driven template |
 |---|---|---|
-| **Data updates** | Edit every number across slides by hand | Replace or refresh `sales.csv` |
-| **New categories** | Copy-paste boxes, adjust grid columns, add slides | Rebuild; loops expand automatically |
-| **Design adjustments** | Modify styling attributes on every duplicate element | Update `<component name="region-card">` once |
-| **Integrity** | High risk of mismatched totals or inconsistent rounding | Calculations run in script assertions |
+| **Data updates** | Retype every figure on nine slides | Rerun `fetch_data.py` and rebuild |
+| **New categories** | Copy a slide and retype its chart, cards and table | Add the region to both data files and give it a colour; the loop adds its slide |
+| **Design adjustments** | Edit every copy of the card | Update `<component name="fact-card">` once |
+| **Integrity** | Ranks, gaps and totals can drift apart | The script reconciles the files and derives every figure |
 
 ## Sandbox rules and limits
 
@@ -325,11 +428,12 @@ JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds
 | Boundary | Restriction |
 |---|---|
 | **Engine** | QuickJS (ES2020 standard features supported) |
-| **Execution Timeout** | 500 ms total across all scripts and expressions |
-| **Memory Limit** | 32 MB heap space |
-| **Stack Limit** | 1 MB execution stack |
-| **File System** | Read-only access via `loadCSV`, `loadJSON`, and `<script src>` |
-| **Path Constraints** | Relative paths within deck tree only (no absolute paths, no `..`) |
+| **Execution time** | 500 ms by default across all scripts and template expansion. Set `--script-timeout-ms` to change it. |
+| **Loop iterations** | 5,000 per `p-for` by default. Set `--template-iterations` to change it. Node and byte budgets also apply. |
+| **Memory limit** | 32 MB heap space |
+| **Stack limit** | 1 MB execution stack |
+| **File system** | Read-only access via `loadCSV`, `loadJSON`, and `<script src>` |
+| **Path constraints** | Relative paths within deck tree only (no absolute paths, no `..`) |
 
 ### What is not available in the sandbox
 
@@ -337,17 +441,21 @@ JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds
 - **No Node.js or browser globals:** `window`, `document`, `process`, `require`, and `fs` do not exist.
 - **No asynchronous timers:** `setTimeout`, `setInterval`, and `setImmediate` are unavailable.
 - **No file writes:** Scripts cannot create, modify, or delete files on disk.
-- **No parent directory traversal:** Passing paths containing `..` or absolute paths raises a security error: `disallowed path`.
+- **No parent directory traversal:** Passing paths containing `..` or absolute paths stops the build with `asset is unavailable`, the same error as a missing file.
 
 ## Edge cases and considerations
 
-- **Component props evaluate as strings:** Passing a boolean expression like `alert="{{ r.margin < 30 }}"` passes the string `"true"` or `"false"`. In JavaScript, non-empty strings are truthy, so `"false"` evaluates as true. Pass numbers (`alert="{{ condition ? 1 : 0 }}"`) or compare string values explicitly (`alert === 'true'`).
+- **Component props evaluate as strings:** Passing a boolean expression like `below="{{ r.gap < 0 }}"` passes the string `"true"` or `"false"`. In JavaScript, non-empty strings are truthy, so `"false"` evaluates as true. Pass numbers (`below="{{ r.gap < 0 ? 1 : 0 }}"`) or compare string values explicitly (`below === 'true'`).
+- **A leading `+` is lost.** A prop that parses as a number arrives as a number, so `value="+60.7"` becomes `60.7`. The example appends a unit (`value="{{ pts(r.gain) }} pts"`), which keeps the value a string. A value that starts with the minus sign `−` (U+2212) is not a number, so it stays as written.
+- **Loop items are copies.** Compare items by a key, or store flags on them in the script ([`p-for`](#p-for)).
 - **Component prop scope.** Use `props.class` for a reserved name and `props.label` when a script variable named `label` already exists.
+- **A misspelt component tag builds as a box.** `<fact-crad>` prints `Undefined component <fact-crad> was lowered as a generic box` and does not fail `--strict`, so read the advisories.
+- **`<script>` belongs on the deck.** A `<script>` inside a `<slide>` still runs, in the same global scope as the others, and prints `<script> inside <slide> has no slide scope. Move it to deck level.`
 - **Paths resolve relative to main deck:** `loadCSV` and `loadJSON` resolve relative to the main deck file directory, regardless of whether the call appears in an included sub-file.
 - **`{{ }}` in `<style>` blocks:** Stylesheets are parsed as static CSS before template evaluation. Interpolation expressions inside `<style>` are not evaluated. Pass dynamic colors or sizes via element attributes or inline `style="..."`.
 - **Empty CSV values:** Missing or empty cells in CSV rows parse as empty strings `""` rather than `null` or `0`. Use `Number(r.val) || 0` when performing arithmetic on optional columns.
-- **Numeric loop iteration cap:** Numeric loops (`p-for="n in count"`) are capped at 500 iterations.
-- **WebAssembly limitations:** In WebAssembly environments (`presentlib-wasm`), `<script>` blocks are dropped and template expressions remain unexpanded. Compile data-driven decks using the CLI or Python library before distribution.
+- **Loop limit:** A `p-for` over more than 5,000 items, or a number above 5,000, stops the build. Raise the limit with `--template-iterations`, or aggregate the data in the script.
+- **WebAssembly limitations:** In WebAssembly environments (`presentlib-wasm`), `<script>` blocks are dropped and template expressions remain unexpanded. Static components and templates still expand. Compile data-driven decks using the CLI or Python library before distribution.
 
 ## Debugging with inspect
 
@@ -365,12 +473,16 @@ presentlib inspect examples/guide/05-data-driven-decks/deck.html --layout
 
 ### Common build errors
 
-| Error Output | Root Cause | Fix |
+Each message starts with `error: Script error:`.
+
+| Error output | Cause | Fix |
 |---|---|---|
-| `JavaScript error: <name> is not defined` | A variable referenced in `{{ }}` or `<script>` was not declared. | Ensure top-level variables are declared in `<script>`. |
-| `disallowed path` | `loadCSV` or `loadJSON` received an absolute path or path with `..`. | Place data files inside the deck folder and use relative paths. |
-| `Script execution timed out (>500ms)` | An infinite loop or heavy computation exceeded the sandbox time limit. | Simplify calculations or pre-process data before compilation. |
+| `JavaScript error: ...: <name> is not defined` | A variable referenced in `{{ }}` or `<script>` was not declared. The message names the file, line and column. | Ensure top-level variables are declared in `<script>`. |
+| `Error converting from js 'string' into type 'file': asset is unavailable` | `loadCSV` or `loadJSON` received an absolute path, a path with `..`, or a file that does not exist. | Place data files inside the deck folder and use relative paths. |
+| `Script execution exceeded its time budget` | An infinite loop or heavy computation exceeded the sandbox time limit. | Simplify calculations, pre-process data before compilation, or raise `--script-timeout-ms`. |
+| `template expansion limit exceeded: p-for iteration count` (or `p-for array length`) | A `p-for` ran past the iteration limit. | Aggregate the data in the script, or raise `--template-iterations`. |
 | `Invalid p-for syntax` | The directive was not formatted as `item in expr` or `(item, i) in expr`. | Correct the loop expression syntax. |
+| `JavaScript error: ...: circular reference` | A `p-for` item refers to itself, directly or through another object, so it cannot be copied into the loop. | Keep links between items out of the looped objects, for example in a function such as `lines(r)`. |
 
 ## See also
 

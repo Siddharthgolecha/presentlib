@@ -126,7 +126,7 @@ impl SmartArtKind {
         match self {
             Self::Chevron => "urn:microsoft.com/office/officeart/2005/8/layout/chevron1",
             Self::ArrowProcess => "urn:microsoft.com/office/officeart/2005/8/layout/process1",
-            Self::Steps => "urn:microsoft.com/office/officeart/2005/8/layout/default",
+            Self::Steps => "urn:microsoft.com/office/officeart/2009/3/layout/StepUpProcess",
             Self::Timeline => "urn:microsoft.com/office/officeart/2005/8/layout/arrow4",
             Self::HorizontalList => "urn:microsoft.com/office/officeart/2005/8/layout/hList1",
             Self::VerticalList => "urn:microsoft.com/office/officeart/2005/8/layout/vList2",
@@ -214,6 +214,10 @@ const URI_MATCH_RULES: &[UriMatchRule] = &[
     UriMatchRule {
         needles: &["arrow4", "timeline"],
         kind: SmartArtKind::Timeline,
+    },
+    UriMatchRule {
+        needles: &["stepupprocess"],
+        kind: SmartArtKind::Steps,
     },
     UriMatchRule {
         needles: &["process", "step"],
@@ -339,6 +343,28 @@ impl SmartArtQuickStyle {
         }
     }
 
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Flat => "flat",
+            Self::Subtle => "subtle",
+            Self::Elevated => "elevated",
+            Self::Outline => "outline",
+            Self::Gradient => "gradient",
+        }
+    }
+
+    pub fn from_ooxml_uri(uri: &str) -> Option<Self> {
+        [
+            Self::Flat,
+            Self::Subtle,
+            Self::Elevated,
+            Self::Outline,
+            Self::Gradient,
+        ]
+        .into_iter()
+        .find(|preset| preset.ooxml_style_uri().eq_ignore_ascii_case(uri))
+    }
+
     pub fn ooxml_style_uri(self) -> &'static str {
         match self {
             Self::Flat => "urn:microsoft.com/office/officeart/2005/8/quickstyle/simple1",
@@ -370,6 +396,26 @@ impl SmartArtColorScheme {
             "dark-outline" | "outline" | "light" => Some(Self::DarkOutline),
             _ => None,
         }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Colorful => "colorful",
+            Self::Monochrome => "monochrome",
+            Self::AccentGradient => "accent-gradient",
+            Self::DarkOutline => "dark-outline",
+        }
+    }
+
+    pub fn from_ooxml_uri(uri: &str) -> Option<Self> {
+        [
+            Self::Colorful,
+            Self::Monochrome,
+            Self::AccentGradient,
+            Self::DarkOutline,
+        ]
+        .into_iter()
+        .find(|preset| preset.ooxml_colors_uri().eq_ignore_ascii_case(uri))
     }
 
     pub fn ooxml_colors_uri(self) -> &'static str {
@@ -469,8 +515,20 @@ pub struct SmartArtSpec {
     pub x_axis: Option<String>,
     #[serde(default)]
     pub y_axis: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_axis_labels: Option<[String; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y_axis_labels: Option<[String; 2]>,
     /// Top-level items in the diagram.
     pub items: Vec<SmartArtItem>,
+}
+
+/// Two labels for the columns or rows of a titled matrix.
+pub fn matrix_axis_labels(value: &str) -> Option<[String; 2]> {
+    let (first, second) = value.split_once('|')?;
+    let (first, second) = (first.trim(), second.trim());
+    (!first.is_empty() && !second.is_empty() && !second.contains('|'))
+        .then(|| [first.to_owned(), second.to_owned()])
 }
 
 impl Default for SmartArtSpec {
@@ -484,6 +542,8 @@ impl Default for SmartArtSpec {
             gap_pt: None,
             x_axis: None,
             y_axis: None,
+            x_axis_labels: None,
+            y_axis_labels: None,
             items: Vec::new(),
         }
     }

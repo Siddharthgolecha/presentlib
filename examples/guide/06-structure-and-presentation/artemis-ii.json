@@ -1,0 +1,151 @@
+{
+  "retrieved": "19 December 2026",
+  "sources": {
+    "launch": {
+      "title": "Artemis II launch day updates",
+      "date": "1 April 2026",
+      "url": "https://www.nasa.gov/blogs/missions/2026/04/01/live-artemis-ii-launch-day-updates/"
+    },
+    "tli": {
+      "title": "Flight day 2: Orion completes TLI burn",
+      "date": "2 April 2026",
+      "url": "https://www.nasa.gov/blogs/missions/2026/04/02/artemis-ii-flight-day-2-orion-completes-tli-burn-crew-begins-journey-to-the-moon/"
+    },
+    "record": {
+      "title": "Artemis II crew eclipses record for farthest human spaceflight",
+      "date": "6 April 2026",
+      "url": "https://www.nasa.gov/news-release/nasas-artemis-ii-crew-eclipses-record-for-farthest-human-spaceflight/"
+    },
+    "fd10": {
+      "title": "Flight day 10: crew sets for final burn, splashdown",
+      "date": "10 April 2026",
+      "url": "https://www.nasa.gov/blogs/missions/2026/04/10/artemis-ii-flight-day-10-crew-sets-for-final-burn-splashdown/"
+    },
+    "reentry": {
+      "title": "Flight day 10: live re-entry updates",
+      "date": "10 April 2026",
+      "url": "https://www.nasa.gov/blogs/missions/2026/04/10/artemis-ii-flight-day-10-re-entry-live-updates/"
+    },
+    "houston": {
+      "title": "Artemis II astronauts back in Houston, reunite with families",
+      "date": "11 April 2026",
+      "url": "https://www.nasa.gov/blogs/missions/2026/04/11/artemis-ii-astronauts-back-in-houston-reunite-with-families/"
+    },
+    "milestones": {
+      "title": "Artemis II mission milestones: an image and video recap",
+      "date": "21 April 2026",
+      "url": "https://www.nasa.gov/centers-and-facilities/johnson/artemis-ii-mission-milestones-an-image-and-video-recap/"
+    },
+    "crew": {
+      "title": "NASA names astronauts to next Moon mission",
+      "date": "5 April 2023",
+      "url": "https://www.nasa.gov/centers-and-facilities/marshall/nasa-names-astronauts-to-next-moon-mission-first-crew-under-artemis/"
+    },
+    "sls": {
+      "title": "Space Launch System fact sheet",
+      "date": "June 2023",
+      "url": "https://www.nasa.gov/wp-content/uploads/2023/07/0080-sls-fact-sheet-jun2023-508-1.pdf"
+    },
+    "presskit": {
+      "title": "Artemis II press kit",
+      "date": "January 2026",
+      "url": "https://www.nasa.gov/wp-content/uploads/2026/01/artemis-ii-press-kit.pdf"
+    },
+    "mission": {
+      "title": "Artemis II mission page",
+      "date": "updated 6 October 2026",
+      "url": "https://www.nasa.gov/mission/artemis-ii/"
+    }
+  },
+  "launch": {
+    "at": "2026-04-01T18:35:00-04:00",
+    "local": "6:35 p.m. EDT",
+    "site": "Launch Complex 39B, Kennedy Space Center",
+    "boosterSharePct": 75,
+    "source": "launch"
+  },
+  "tli": {
+    "at": "2026-04-02T19:49:00-04:00",
+    "local": "7:49 p.m. EDT",
+    "burnSeconds": 350,
+    "engineThrustLbf": 6700,
+    "source": "tli"
+  },
+  "flyby": {
+    "date": "6 April 2026",
+    "closestMiles": 4067,
+    "farthestMiles": 252756,
+    "apollo13Miles": 248655,
+    "apollo13Year": 1970,
+    "recordLocal": "12:56 p.m. CDT",
+    "flybyHours": 7,
+    "source": "record"
+  },
+  "splashdown": {
+    "at": "2026-04-10T20:07:00-04:00",
+    "local": "8:07 p.m. EDT",
+    "place": "the Pacific Ocean off San Diego",
+    "mph": 20,
+    "totalMiles": 694481,
+    "ship": "USS John P. Murtha",
+    "extractHours": 2,
+    "wakeMiles": 61326,
+    "source": "fd10"
+  },
+  "entry": [
+    { "at": "19:33", "phase": "Entry", "event": "Crew module separates from the service module", "detail": "Exposes the heat shield, which faces about 3,000 °F" },
+    { "at": "19:37", "phase": "Entry", "event": "Crew module raise burn", "detail": "An 18-second burn by the crew module" },
+    { "at": "19:53", "phase": "Entry", "event": "Entry interface at 400,000 ft", "detail": "Nearly 35 times the speed of sound; six-minute blackout" },
+    { "at": "20:03", "phase": "Descent", "event": "Drogue parachutes deploy", "detail": "At about 22,000 ft" },
+    { "at": "20:04", "phase": "Descent", "event": "Three main parachutes deploy", "detail": "At about 6,000 ft; under 136 mph" },
+    { "at": "20:07", "phase": "Descent", "event": "Splashdown", "detail": "20 mph, off San Diego" }
+  ],
+  "descentFlown": { "source": "reentry", "drogueFt": 23400, "mainsFt": 5400 },
+  "entryFacts": {
+    "interfaceFt": 400000,
+    "mach": 35,
+    "peakG": 3.9,
+    "blackoutMinutes": 6,
+    "heatShieldF": 3000,
+    "drogueFt": 22000,
+    "mainsFt": 6000,
+    "mainsMph": 136,
+    "raiseBurnSeconds": 18
+  },
+  "crew": [
+    { "name": "Jeremy Hansen", "role": "Mission specialist", "agency": "CSA", "before": "First spaceflight. Colonel in the Canadian Armed Forces and former fighter pilot." },
+    { "name": "Christina Koch", "role": "Mission specialist", "agency": "NASA", "before": "Second flight. 328 days on the ISS, the longest single spaceflight by a woman." },
+    { "name": "Victor Glover", "role": "Pilot", "agency": "NASA", "before": "Second flight. Pilot of SpaceX Crew-1, 168 days in space." },
+    { "name": "Reid Wiseman", "role": "Commander", "agency": "NASA", "before": "Second flight. Flight engineer on Expedition 41 in 2014, more than 165 days in space." }
+  ],
+  "sls": {
+    "heightFt": 322,
+    "massLb": 5750000,
+    "thrustLbf": 8800000,
+    "thrustOverSaturnVPct": 15,
+    "moonPayloadT": 27,
+    "source": "sls"
+  },
+  "flightDays": [
+    { "day": 1, "date": "1 Apr", "event": "Launch", "key": true },
+    { "day": 2, "date": "2 Apr", "event": "TLI burn", "key": true },
+    { "day": 3, "date": "3 Apr", "event": "Outbound coast" },
+    { "day": 4, "date": "4 Apr", "event": "Outbound coast" },
+    { "day": 5, "date": "5 Apr", "event": "Outbound coast" },
+    { "day": 6, "date": "6 Apr", "event": "Far side", "key": true },
+    { "day": 7, "date": "7 Apr", "event": "Return coast" },
+    { "day": 8, "date": "8 Apr", "event": "Return coast" },
+    { "day": 9, "date": "9 Apr", "event": "Return coast" },
+    { "day": 10, "date": "10 Apr", "event": "Splashdown", "key": true }
+  ],
+  "photos": {
+    "launch": { "file": "assets/artemis-ii-launch.jpg", "id": "SLS_MAF_20260401_ArtemisIILaunch_03", "credit": "NASA/Michael DeMocker", "title": "Artemis II lifts off from Launch Complex 39B, 1 April 2026" },
+    "earthset": { "file": "assets/artemis-ii-earthset.jpg", "id": "art002e021278", "credit": "NASA", "title": "Earthset from Orion during the lunar flyby, 6 April 2026" },
+    "crew": { "file": "assets/artemis-ii-crew.jpg", "id": "jsc2026e022311", "credit": "NASA/Helen Arase Vargas", "title": "The crew back in Houston, 11 April 2026" },
+    "earth": { "file": "assets/earth.png", "id": "AS17-148-22727", "credit": "NASA/JSC", "title": "The Blue Marble, Apollo 17, 1972" },
+    "parachutes": { "file": "assets/artemis-ii-parachutes.jpg", "id": "KSC-20260410-PH-JNV01_0001", "credit": "NASA/Josh Valcarcel", "title": "Orion under its three main parachutes before splashdown, 10 April 2026" },
+    "recovery": { "file": "assets/artemis-ii-recovery.jpg", "id": "jsc2026e022261", "libraryId": "JB5_0855", "credit": "NASA/James Blair", "title": "Navy divers and the crew on a raft as a helicopter arrives, 10 April 2026" },
+    "heatShield": { "file": "assets/artemis-ii-heat-shield.jpg", "id": "KSC-20260430-PH_KED01-0629", "credit": "NASA/Kevin Davis", "title": "An engineer inspects the Artemis II heat shield at Kennedy, 30 April 2026" },
+    "moon": { "file": "assets/moon.png", "id": "GSFC_20171208_Archive_e000868", "credit": "NASA/GSFC", "title": "Full Moon from the Lunar Reconnaissance Orbiter" }
+  }
+}

@@ -82,3 +82,9 @@ impl TableGrid {
         })
     }
 }
+
+pub fn mirror_table_cells(cells: &mut [Vec<Option<Rect>>], frame: Rect) {
+    for cell in cells.iter_mut().flatten().flatten() {
+        cell.x = frame.x + frame.width - (cell.x - frame.x) - cell.width;
+    }
+}

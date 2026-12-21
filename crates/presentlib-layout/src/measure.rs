@@ -23,8 +23,8 @@ const SMARTART_DEFAULT_WIDTH_PT: f32 = 560.0;
 const TABLE_DEFAULT_WIDTH_PT: f32 = 480.0;
 const TABLE_ROW_LINE_HEIGHT_RATIO: f32 = 1.45;
 const TABLE_ROW_PADDING_PT: f32 = 10.0;
-const MAX_TABLE_FONT_PT: f32 = 13.0;
-const DEFAULT_TABLE_CELL_PADDING: [f32; 4] = [3.0, 6.0, 3.0, 6.0];
+pub const MAX_TABLE_FONT_PT: f32 = 13.0;
+pub const DEFAULT_TABLE_CELL_PADDING: [f32; 4] = [3.0, 6.0, 3.0, 6.0];
 const CODEBLOCK_TITLE_HEIGHT_PT: f32 = 24.0;
 const CODEBLOCK_LINE_NUM_GUTTER_PT: f32 = 28.0;
 const CODEBLOCK_CHAR_WIDTH_RATIO: f32 = 0.62;
@@ -47,43 +47,31 @@ pub(crate) struct MeasureCtx {
 struct LeafInputs {
     known: Size<Option<f32>>,
     max_content_w: Option<f32>,
-    pad_h: f32,
-    pad_v: f32,
 }
 
 impl LeafInputs {
-    fn new(
-        style: &ComputedStyle,
-        known: Size<Option<f32>>,
-        available_space: Size<AvailableSpace>,
-    ) -> Self {
-        let pad_h = style.padding.horizontal();
-        let pad_v = style.padding.vertical();
-        let max_content_w = known
-            .width
-            .or(match available_space.width {
-                AvailableSpace::Definite(w) => Some(w),
+    fn new(known: Size<Option<f32>>, available: Size<AvailableSpace>) -> Self {
+        fn definite(space: AvailableSpace) -> Option<f32> {
+            match space {
+                AvailableSpace::Definite(size) => Some(size.max(0.0)),
                 _ => None,
-            })
-            .map(|w| (w - pad_h).max(1.0));
+            }
+        }
+
+        // Taffy passes content-box availability and adds the insets to the
+        // returned measurement. Its known dimensions are border-box sizes.
+        let max_content_w = definite(available.width);
         Self {
-            known,
+            known: Size {
+                width: known.width.and(max_content_w),
+                height: known.height.and(definite(available.height)),
+            },
             max_content_w,
-            pad_h,
-            pad_v,
         }
     }
 
-    /// Size of padded `content`, honouring any dimension Taffy already knows.
-    fn padded(&self, (content_w, content_h): (f32, f32)) -> Size<f32> {
-        Size {
-            width: self.known.width.unwrap_or(content_w + self.pad_h),
-            height: self.known.height.unwrap_or(content_h + self.pad_v),
-        }
-    }
-
-    /// Size of unpadded `intrinsic` content, honouring any dimension Taffy already knows.
-    fn unpadded(&self, (w, h): (f32, f32)) -> Size<f32> {
+    /// Measured content size, honoring any dimension Taffy already knows.
+    fn content_size(&self, (w, h): (f32, f32)) -> Size<f32> {
         Size {
             width: self.known.width.unwrap_or(w),
             height: self.known.height.unwrap_or(h),
@@ -106,14 +94,25 @@ impl LeafMeasurer<'_> {
         known_dims: Size<Option<f32>>,
         available_space: Size<AvailableSpace>,
     ) -> Size<f32> {
-        let inputs = LeafInputs::new(&ctx.style, known_dims, available_space);
+        let inputs = LeafInputs::new(known_dims, available_space);
         let max_content_w = inputs.max_content_w;
         let style = &ctx.style;
 
         match &ctx.node.kind {
             NodeKind::Text {
                 paragraphs, wrap, ..
-            } => measure_text(&mut self.text(), &inputs, style, (paragraphs, *wrap)),
+            } => measure_text(
+                &mut self.text(),
+                &inputs,
+                style,
+                paragraphs,
+                TextConstraints {
+                    font_size_override: None,
+                    max_width_pt: inputs.max_content_w,
+                    wrap: *wrap,
+                    tab_stops: ctx.node.attrs.get("tab-stops").map(String::as_str),
+                },
+            ),
             NodeKind::Bullets {
                 items,
                 marker,
@@ -135,15 +134,33 @@ impl LeafMeasurer<'_> {
             NodeKind::Shape { label, .. } => {
                 measure_shape(&mut self.text(), &inputs, style, label.as_deref())
             }
+            NodeKind::Checkbox { label, .. } => {
+                let label_offset = if label.is_empty() { 0.0 } else { 18.0 };
+                let (width, height) = self.text().measure_paragraphs(
+                    std::slice::from_ref(label),
+                    style,
+                    TextConstraints::wrapping(max_content_w.map(|w| (w - label_offset).max(1.0))),
+                );
+                inputs.content_size((
+                    if label.is_empty() {
+                        12.0
+                    } else {
+                        width + label_offset
+                    },
+                    height.max(12.0),
+                ))
+            }
             NodeKind::Image { src, crop, .. } => {
                 measure_image(&inputs, src, *crop, self.env.assets, self.img_cache)
             }
             NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
-            NodeKind::Icon { .. } => inputs.unpadded((24.0, 24.0)),
-            NodeKind::Diagram { .. } => inputs.unpadded((max_content_w.unwrap_or(560.0), 240.0)),
+            NodeKind::Icon { .. } => inputs.content_size((24.0, 24.0)),
+            NodeKind::Diagram { .. } => {
+                inputs.content_size((max_content_w.unwrap_or(560.0), 240.0))
+            }
             NodeKind::Media { kind, .. } => measure_media(&inputs, *kind),
             NodeKind::Math { latex } => {
-                inputs.padded(presentlib_math::measure_math(latex, style.font_size))
+                inputs.content_size(presentlib_math::measure_math(latex, style.font_size))
             }
             NodeKind::CodeBlock {
                 code,
@@ -157,7 +174,7 @@ impl LeafMeasurer<'_> {
                 };
                 measure_code_block(&inputs, style, code, flags)
             }
-            NodeKind::Chart(_) => inputs.unpadded((
+            NodeKind::Chart(_) => inputs.content_size((
                 max_content_w.unwrap_or(CHART_DEFAULT_SIZE_PT.0),
                 CHART_DEFAULT_SIZE_PT.1,
             )),
@@ -165,7 +182,7 @@ impl LeafMeasurer<'_> {
             NodeKind::Table {
                 rows, col_widths, ..
             } => measure_table(&mut self.text(), &inputs, style, rows, col_widths),
-            _ => inputs.unpadded((0.0, 0.0)),
+            _ => inputs.content_size((0.0, 0.0)),
         }
     }
 
@@ -181,25 +198,17 @@ fn measure_text(
     text: &mut TextMeasurer<'_>,
     inputs: &LeafInputs,
     style: &ComputedStyle,
-    (paragraphs, wrap): (&[Vec<RichSpan>], bool),
+    paragraphs: &[Vec<RichSpan>],
+    constraints: TextConstraints<'_>,
 ) -> Size<f32> {
-    let content = text.measure_paragraphs(
-        paragraphs,
-        style,
-        TextConstraints {
-            font_size_override: None,
-            max_width_pt: inputs.max_content_w,
-            wrap,
-        },
-    );
-    inputs.padded(content)
+    inputs.content_size(text.measure_paragraphs(paragraphs, style, constraints))
 }
 
 fn measure_divider(inputs: &LeafInputs, vertical: bool, thickness_pt: f32) -> Size<f32> {
     if vertical {
-        inputs.unpadded((thickness_pt, DIVIDER_LENGTH_PT))
+        inputs.content_size((thickness_pt, DIVIDER_LENGTH_PT))
     } else {
-        inputs.unpadded((DIVIDER_LENGTH_PT, thickness_pt))
+        inputs.content_size((DIVIDER_LENGTH_PT, thickness_pt))
     }
 }
 
@@ -218,13 +227,13 @@ fn measure_shape(
         ),
         None => SHAPE_DEFAULT_SIZE_PT,
     };
-    inputs.padded(content)
+    inputs.content_size(content)
 }
 
 fn measure_media(inputs: &LeafInputs, kind: MediaKind) -> Size<f32> {
     match kind {
-        MediaKind::Video => inputs.unpadded((320.0, 180.0)),
-        MediaKind::Audio => inputs.unpadded((260.0, 56.0)),
+        MediaKind::Video => inputs.content_size((320.0, 180.0)),
+        MediaKind::Audio => inputs.content_size((260.0, 56.0)),
     }
 }
 
@@ -275,7 +284,7 @@ fn measure_bullets(
     bullets: BulletMetrics,
 ) -> Size<f32> {
     let content = text.measure_bullets(items, bullets, style, inputs.max_content_w);
-    inputs.padded(content)
+    inputs.content_size(content)
 }
 
 struct CodeBlockFlags {
@@ -314,7 +323,7 @@ fn measure_code_block(
     };
     let line_h = style.font_size * style.line_height;
     let content_h = (line_count as f32) * line_h + title_h;
-    inputs.padded((content_w, content_h))
+    inputs.content_size((content_w, content_h))
 }
 
 /// Table: one estimated row height per row (at least one row).
@@ -330,10 +339,9 @@ pub(crate) fn required_table_row_heights(
     let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
     let fractions = presentlib_ir::table_column_fractions(weights, cols);
     let baseline = style.font_size * TABLE_ROW_LINE_HEIGHT_RATIO + TABLE_ROW_PADDING_PT;
-    let mut heights = vec![baseline.max(20.0); rows.len()];
+    let mut heights = vec![20.0_f32; rows.len()];
     let mut spans = Vec::new();
     let mut cell_style = style.clone();
-    cell_style.font_size = style.font_size.min(MAX_TABLE_FONT_PT);
     cell_style.line_height = style.line_height.max(1.2);
     for (ri, row) in rows.iter().enumerate() {
         for (ci, cell) in row.iter().enumerate() {
@@ -357,12 +365,22 @@ pub(crate) fn required_table_row_heights(
             } else {
                 &cell.paragraphs
             };
+            cell_style.font_size = table_cell_font_size(paragraphs, style.font_size);
             let (_, measured) = text.measure_paragraphs(
                 paragraphs,
                 &cell_style,
                 TextConstraints::wrapping(Some(available)),
             );
             let required = measured + padding[0] + padding[2];
+            let required = if paragraphs
+                .iter()
+                .flatten()
+                .any(|span| span.font_size.is_some())
+            {
+                required
+            } else {
+                required.max(baseline)
+            };
             if rowspan == 1 {
                 heights[ri] = heights[ri].max(required);
             } else {
@@ -380,6 +398,17 @@ pub(crate) fn required_table_row_heights(
     heights
 }
 
+/// Resolve the line-size basis from the styled runs in a table cell.
+pub fn table_cell_font_size(paragraphs: &[Vec<RichSpan>], default: f32) -> f32 {
+    let default = default.min(MAX_TABLE_FONT_PT);
+    paragraphs
+        .iter()
+        .flatten()
+        .map(|span| span.font_size.unwrap_or(default))
+        .reduce(f32::max)
+        .unwrap_or(default)
+}
+
 fn measure_table(
     text: &mut TextMeasurer<'_>,
     inputs: &LeafInputs,
@@ -387,16 +416,9 @@ fn measure_table(
     rows: &[Vec<TableCell>],
     weights: &[f32],
 ) -> Size<f32> {
-    let width = inputs
-        .known
-        .width
-        .unwrap_or(inputs.max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT) + inputs.pad_h);
+    let width = inputs.max_content_w.unwrap_or(TABLE_DEFAULT_WIDTH_PT);
     let heights = required_table_row_heights(text, style, rows, weights, width);
-    let height = heights.iter().sum::<f32>();
-    Size {
-        width,
-        height: inputs.known.height.unwrap_or(height + inputs.pad_v),
-    }
+    inputs.content_size((width, heights.iter().sum()))
 }
 
 fn measure_image(

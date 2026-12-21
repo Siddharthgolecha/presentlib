@@ -3,8 +3,8 @@
 use std::fmt::Write;
 
 use presentlib_ir::{
-    AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, ErrorBarKind, LegendPos, SeriesKind,
-    TrendlineKind, TrendlineSpec,
+    AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, ErrorBarKind, LegendPos, MarkerStyle,
+    SeriesKind, TrendlineKind, TrendlineSpec,
 };
 
 use super::format::{fmt_f, html_attr_escape, html_text_escape, join_floats};
@@ -62,17 +62,69 @@ pub(super) fn emit_chart(spec: &ChartSpec, parts: &LeafParts, out: &mut String) 
         putln!(
             out,
             "{pad}  <categories>{}</categories>",
-            html_text_escape(&spec.categories.join(", "))
+            html_text_escape(
+                &spec
+                    .categories
+                    .iter()
+                    .map(|label| {
+                        if label.contains([',', '"'])
+                            || label.trim() != label
+                            || (spec.categories.len() == 1 && label.is_empty())
+                        {
+                            format!("\"{}\"", label.replace('"', "\"\""))
+                        } else {
+                            label.clone()
+                        }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
         );
     }
     for series in &spec.series {
         push_series(series, &pad, out);
+    }
+    if let Some(pos) = spec.line_label_position {
+        putln!(
+            out,
+            "{pad}  <data-labels visible=\"{}\" position=\"{}\" />",
+            spec.data_labels.visible,
+            pos.html()
+        );
     }
     if spec.data_table {
         putln!(out, "{pad}  <data-table />");
     }
     for axis in &spec.axes {
         push_axis(axis, &pad, out);
+    }
+    if let Some(plot) = spec.plot_area {
+        putln!(
+            out,
+            "{pad}  <plot-area x=\"{}\" y=\"{}\" w=\"{}\" h=\"{}\" />",
+            plot.x,
+            plot.y,
+            plot.w,
+            plot.h
+        );
+    }
+    for line in &spec.ref_lines {
+        put!(
+            out,
+            "{pad}  <ref-line axis=\"{}\" value=\"{}\"",
+            axis_pos_name(line.axis),
+            line.value
+        );
+        if let Some(label) = &line.label {
+            put!(out, " label=\"{}\"", html_attr_escape(label));
+        }
+        if let Some(color) = &line.color {
+            put!(out, " color=\"{}\"", html_attr_escape(color));
+        }
+        if line.dashed {
+            put!(out, " dashed");
+        }
+        putln!(out, " />");
     }
     if spec.legend.visible {
         putln!(
@@ -100,8 +152,25 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
         parts.class_attr(),
         parts.object_attrs
     );
+    if spec.rtl {
+        put!(out, " dir=\"rtl\"");
+    }
+    if let Some(lang) = &spec.lang {
+        put!(out, " lang=\"{}\"", html_attr_escape(lang));
+    }
+    if let Some(family) = &spec.font_family {
+        let font = family.replace('\\', r"\\").replace('"', r#"\""#);
+        put!(
+            out,
+            " style=\"{}\"",
+            html_attr_escape(&format!("font-family: \"{font}\""))
+        );
+    }
     if let Some(title) = &spec.title {
         put!(out, " title=\"{}\"", html_attr_escape(title));
+    }
+    if spec.chart_ex.is_some() && !spec.data_labels.visible {
+        put!(out, " show-values=\"false\"");
     }
     if !spec.colors.is_empty() {
         put!(
@@ -109,6 +178,15 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
             " colors=\"{}\"",
             html_attr_escape(&spec.colors.join(","))
         );
+    }
+    if spec.gap_width != ChartSpec::default().gap_width {
+        put!(out, " gap-width=\"{}\"", spec.gap_width);
+    }
+    if let Some(format) = &spec.data_labels.format {
+        put!(out, " format=\"{}\"", html_attr_escape(format));
+    }
+    if let Some(color) = &spec.data_labels.color {
+        put!(out, " label-color=\"{}\"", html_attr_escape(color));
     }
     if !spec.legend.visible {
         put!(out, " show-legend=\"false\"");
@@ -145,6 +223,12 @@ fn push_series_open_tag(ser: &ChartSeries, pad: &str, out: &mut String) {
         "{pad}  <series name=\"{}\"",
         html_attr_escape(&ser.name)
     );
+    if ser.smooth {
+        out.push_str(r#" smooth="true""#);
+    }
+    if let Some(marker) = ser.marker.filter(|&marker| marker != MarkerStyle::Circle) {
+        put!(out, r#" marker="{}""#, marker.ooxml_val());
+    }
     if let Some(kind) = ser.kind {
         put!(out, " kind=\"{}\"", series_kind_name(kind));
     }
@@ -154,13 +238,43 @@ fn push_series_open_tag(ser: &ChartSeries, pad: &str, out: &mut String) {
     if let Some(c) = &ser.color {
         put!(out, " color=\"{}\"", html_attr_escape(c));
     }
+    if let Some(show_values) = ser.show_values {
+        put!(out, " show-values=\"{show_values}\"");
+    }
+    if let Some(format) = &ser.format {
+        put!(out, " format=\"{}\"", html_attr_escape(format));
+    }
+    if let Some(color) = &ser.label_color {
+        put!(out, " label-color=\"{}\"", html_attr_escape(color));
+    }
+    if !ser.label_points.is_empty() {
+        let indices = ser
+            .label_points
+            .iter()
+            .map(usize::to_string)
+            .collect::<Vec<_>>()
+            .join(",");
+        put!(out, " label-points=\"{indices}\"");
+    }
     for (attr, values) in [
         ("values", &ser.values),
         ("x", &ser.x_values),
         ("sizes", &ser.sizes),
     ] {
         if !values.is_empty() {
-            put!(out, " {attr}=\"{}\"", join_floats(values));
+            put!(
+                out,
+                " {attr}=\"{}\"",
+                values
+                    .iter()
+                    .map(|v| if v.is_finite() {
+                        v.to_string()
+                    } else {
+                        String::new()
+                    })
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
         }
     }
 }
@@ -252,17 +366,29 @@ fn push_axis(ax: &ChartAxis, pad: &str, out: &mut String) {
     if let Some(t) = &ax.title {
         put!(out, " title=\"{}\"", html_attr_escape(t));
     }
+    if ax.scale == presentlib_ir::AxisScale::Log {
+        put!(out, " scale=\"log\"");
+        if let Some(base) = ax.log_base {
+            put!(out, " log-base=\"{base}\"");
+        }
+    }
+    if ax.autoscale == presentlib_ir::AxisAutoscale::Auto {
+        put!(out, " autoscale=\"auto\"");
+    }
     if let Some(mn) = ax.min {
-        put!(out, " min=\"{}\"", fmt_f(mn));
+        put!(out, " min=\"{}\"", mn);
     }
     if let Some(mx) = ax.max {
-        put!(out, " max=\"{}\"", fmt_f(mx));
+        put!(out, " max=\"{}\"", mx);
+    }
+    if let Some(interval) = ax.label_interval {
+        put!(out, " label-interval=\"{interval}\"");
     }
     if let Some(mu) = ax.major_unit {
-        put!(out, " major-interval=\"{}\"", fmt_f(mu));
+        put!(out, " major-interval=\"{mu}\"");
     }
     if let Some(miu) = ax.minor_unit {
-        put!(out, " minor-interval=\"{}\"", fmt_f(miu));
+        put!(out, " minor-interval=\"{miu}\"");
     }
     if let Some(tm) = ax.major_tick_mark
         && tm != presentlib_ir::TickMark::None

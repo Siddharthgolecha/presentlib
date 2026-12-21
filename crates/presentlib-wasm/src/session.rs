@@ -476,10 +476,9 @@ impl Session {
                     diagnostics,
                 };
                 if ok
-                    && response
-                        .playback
-                        .iter()
-                        .any(|slide| slide.effect.is_some() || slide.has_animations)
+                    && response.playback.iter().any(|slide| {
+                        slide.effect.is_some() || slide.has_animations || slide.has_audio
+                    })
                 {
                     self.playback_source = Some((built.deck, built.project));
                 }
@@ -563,7 +562,16 @@ impl Session {
     /// The diagnostics that stopped the build.
     pub fn lint_core(&mut self, request: &Request) -> Result<String, Vec<Diagnostic>> {
         let (built, _) = self.build(request, false)?;
-        serde_json::to_string(&built.deck.diagnostics).map_err(|e| {
+        let diagnostics: Vec<_> = built
+            .deck
+            .diagnostics
+            .iter()
+            .map(|diagnostic| presentlib_ir::Diagnostic {
+                level: diag::core_level(diagnostic),
+                ..diagnostic.clone()
+            })
+            .collect();
+        serde_json::to_string(&diagnostics).map_err(|e| {
             vec![Diagnostic::error(
                 "internal-panic",
                 format!("could not serialise diagnostics: {e}"),

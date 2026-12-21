@@ -1,0 +1,17 @@
+/* The heritage brand: a second theme for the same template layouts. make-template.sh applies it with
+   `presentlib build template-source.html --css brands/heritage.css`, so it overrides the theme that
+   template-source.html declares and nothing else. Georgia and Trebuchet MS ship with Windows and macOS. */
+:root {
+  --font-heading: "Georgia";
+  --font-body: "Trebuchet MS";
+  --text: #2A2522;
+  --muted: #6B5F57;
+  --background: #FFFFFF;
+  --surface: #F4EEE8;
+  --primary: #8A2846;
+  --purple: #5D4B8A;
+  --teal: #2F7F78;
+  --navy: #46505E;
+  --red: #B5462F;
+  --border: #DDD2C6;
+}

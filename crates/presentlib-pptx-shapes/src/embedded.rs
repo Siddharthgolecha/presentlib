@@ -17,6 +17,7 @@ use presentlib_pptx_core::drawingml::object_properties;
 use crate::charts::{chart_graphic_frame_xml, chartex_graphic_frame_xml};
 use crate::shapes::{MediaPictureInputs, emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
+use crate::svg_fit::fit_svg_to_frame;
 use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_png};
 
 /// Corner radius (pt) SmartArt shapes use when the node does not set one.
@@ -95,12 +96,14 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
         .then(|| ln.node.attrs.get("fallback-png"))
         .flatten()
         .and_then(|png| BASE64_STANDARD.decode(png).ok());
-    let png_bytes = fallback
-        .unwrap_or_else(|| rasterize_svg_fallback_png(raw_svg, ln.rect.width, ln.rect.height));
+    // PowerPoint stretches the picture to its frame, so give the drawing the frame's shape first.
+    let frame = ln.image_content_rect.unwrap_or(ln.rect);
+    let fitted = fit_svg_to_frame(raw_svg, frame.width, frame.height);
+    let svg = fitted.as_deref().unwrap_or(raw_svg);
+    let png_bytes =
+        fallback.unwrap_or_else(|| rasterize_svg_fallback_png(svg, frame.width, frame.height));
     let png_target = em.parts.embed_media_bytes("png", png_bytes);
-    let svg_target = em
-        .parts
-        .embed_media_bytes("svg", raw_svg.as_bytes().to_vec());
+    let svg_target = em.parts.embed_media_bytes("svg", svg.as_bytes().to_vec());
     let png_rid = add_rel(&mut em.rels, office_rel_type("image"), png_target, false);
     let svg_rid = add_rel(&mut em.rels, office_rel_type("image"), svg_target, false);
     let id = em.alloc_id();
@@ -139,13 +142,63 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
     else {
         return;
     };
-    let is_video = inputs.kind == MediaKind::Video;
-    let poster_target = inputs
-        .poster
+    let id = emit_media_with_target(em, inputs.ln, inputs.kind, inputs.poster, media_target);
+    if inputs.autoplay || inputs.loop_playback || inputs.muted {
+        em.media_timing.push(MediaTiming {
+            spid: id,
+            is_video: inputs.kind == MediaKind::Video,
+            autoplay: inputs.autoplay,
+            loop_playback: inputs.loop_playback,
+            muted: inputs.muted,
+        });
+    }
+}
+
+/// Add an editable media picture for an embedded background track.
+pub fn emit_background_audio(
+    em: &mut SlideEmitter<'_>,
+    src: &str,
+    width_pt: f32,
+    height_pt: f32,
+) -> Option<u32> {
+    let target = em
+        .parts
+        .embed_sound(em.assets, src, presentlib_ir::audio::AudioUse::Music)?;
+    let size = 28.0_f32.min(width_pt).min(height_pt);
+    let mut node = presentlib_ir::Node::new("audio", presentlib_ir::NodeKind::Spacer);
+    node.id = Some("Background audio".into());
+    let icon = LayoutNode::leaf(
+        presentlib_layout::Rect {
+            x: (width_pt - size - 8.0).max(0.0),
+            y: (height_pt - size - 8.0).max(0.0),
+            width: size,
+            height: size,
+        },
+        node,
+        presentlib_style::ComputedStyle::root_default(em.theme),
+        12.0,
+    );
+    Some(emit_media_with_target(
+        em,
+        &icon,
+        MediaKind::Audio,
+        None,
+        target,
+    ))
+}
+
+fn emit_media_with_target(
+    em: &mut SlideEmitter<'_>,
+    ln: &LayoutNode,
+    kind: MediaKind,
+    poster: Option<&str>,
+    media_target: String,
+) -> u32 {
+    let is_video = kind == MediaKind::Video;
+    let poster_target = poster
         .and_then(|p| em.parts.embed_media_from(em.assets, p))
         .unwrap_or_else(|| {
-            let bytes =
-                generate_media_poster_png(is_video, inputs.ln.rect.width, inputs.ln.rect.height);
+            let bytes = generate_media_poster_png(is_video, ln.rect.width, ln.rect.height);
             em.parts.embed_media_bytes("png", bytes)
         });
     let poster_rid = add_rel(&mut em.rels, office_rel_type("image"), poster_target, false);
@@ -167,32 +220,29 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
         em,
         &MediaPictureInputs {
             id,
-            ln: inputs.ln,
+            ln,
             poster_rid: &poster_rid,
             media_link_rid: &media_link_rid,
             media_embed_rid: &media_embed_rid,
             is_video,
         },
     );
-    if inputs.autoplay || inputs.loop_playback || inputs.muted {
-        em.media_timing.push(MediaTiming {
-            spid: id,
-            is_video,
-            autoplay: inputs.autoplay,
-            loop_playback: inputs.loop_playback,
-            muted: inputs.muted,
-        });
-    }
+    id
 }
 
 /// Build a native chart part (with embedded workbook) and emit its graphic frame.
 pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) {
     let chart_idx = em.parts.charts.len() + 1;
     let is_chartex = spec.chart_ex.is_some();
-    let result = if let Some(cx) = &spec.chart_ex {
-        presentlib_charts::build_ooxml_chartex(cx, chart_idx, spec.title.as_deref())
+    let result = if is_chartex {
+        presentlib_charts::build_themed_chartex(spec, chart_idx, em.theme)
     } else {
-        presentlib_charts::build_ooxml_chart(spec, chart_idx, em.theme)
+        presentlib_charts::build_ooxml_chart_with_size(
+            spec,
+            chart_idx,
+            em.theme,
+            [ln.rect.width, ln.rect.height],
+        )
     };
     let Ok(pkg) = result else {
         return;
@@ -205,7 +255,9 @@ pub fn emit_chart(em: &mut SlideEmitter<'_>, ln: &LayoutNode, spec: &ChartSpec) 
         xml: pkg.chart_xml,
         rels_xml: pkg.chart_rels_xml,
         xlsx_bytes: pkg.xlsx_bytes,
-        chartex_styles: is_chartex.then(presentlib_charts::build_chartex_styles),
+        drawing_xml: pkg.drawing_xml,
+        chartex_styles: is_chartex
+            .then(|| presentlib_charts::build_themed_chartex_styles(spec, em.theme)),
     });
     let rid = add_rel(
         &mut em.rels,

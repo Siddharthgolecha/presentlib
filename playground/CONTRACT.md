@@ -276,9 +276,11 @@ downloadBlob(name: string, data: Uint8Array | string, mime: string): void;
 `app`, `compiler-status` (text: `Loading compiler` / `Ready` / `Compiling` / `Recovering` / `Failed`),
 `compiler-version`, `editor` (CodeMirror root), `file-tab-<path>`, `preview` (current slide container),
 `preview-stale` (visible only when showing a stale preview), `slide-label` (`1 / 3`), `prev-slide`, `next-slide`,
-`thumb-<n>` (1-based), `zoom-in`, `zoom-out`, `zoom-fit`, `fullscreen`, `toggle-boxes`, `problems-count`,
-`problems-list`, `problem-item`, `examples-button`, `example-<id>`, `export-pptx`, `export-svg`,
-`export-svg-all`, `export-source`, `export-zip`, `import-file` (file input), `share`, `reset`, `theme-toggle`,
-`tab-editor`, `tab-preview` (mobile), `experimental-notice`.
+`thumb-<n>` (1-based), `zoom-in`, `zoom-out`, `zoom-fit`, `fullscreen` (the toolbar's Present button),
+`toggle-boxes`, `problems-count`, `problems-list`, `problem-item`, `examples-button` (the project title in the
+top bar), `examples-filter` (the filter field in the Examples dialog), `example-<id>`, `export-menu` (opens the
+menu that holds the next eight), `export-pptx`, `export-svg`, `export-svg-all`, `export-source`, `export-zip`,
+`import-file` (file input), `share`, `reset`, `theme-toggle`, `tab-editor`, `tab-preview` (mobile),
+`experimental-notice`.
 The page exposes `window.__presentlib = { ready: Promise, client: PresentlibClient }` for tests only
 (crash injection: `client.debugTrap()`; timeout injection: `client.debugHang()`).

@@ -35,9 +35,12 @@ pub(crate) fn apply_html_attrs(
     cx: AttrContext<'_>,
     pass: CascadePass,
     mut on_declaration: impl FnMut(&str),
+    mut on_invalid_audio: impl FnMut(&str, &str),
 ) {
     for (name, raw_value) in &node.attrs {
-        if !pass.includes(matches!(name.as_str(), "size" | "font-size")) {
+        if (node.tag == "slide" && name == "size")
+            || !pass.includes(matches!(name.as_str(), "size" | "font-size"))
+        {
             continue;
         }
         let Some(value) = expand_vars(raw_value, cx.vars) else {
@@ -51,7 +54,15 @@ pub(crate) fn apply_html_attrs(
         } else {
             value
         };
-        if apply_attr(name, value, style, cx) {
+        if node.tag == "slide"
+            && let Some(valid) = super::audio::apply(name, &value, &mut style.slide_audio, true)
+        {
+            if valid {
+                super::audio::set_source(style, name, None);
+            } else {
+                on_invalid_audio(name, &value);
+            }
+        } else if apply_attr(name, value, style, cx) {
             on_declaration(name);
         }
     }

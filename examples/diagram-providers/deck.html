@@ -1,9 +1,12 @@
 <!doctype html>
+<!-- One diagram per provider. Slides 2 and 3 need the Mermaid CLI and draw.io, and slide 4 runs the
+     custom "steps" provider from chapter 8 (guide/08-integration/providers/steps.mjs). Build with
+     --diagram-config providers.json. -->
 <deck title="Diagram providers" size="16:9">
   <style>slide { padding: 32pt; gap: 16pt; }</style>
   <slide name="Editable Presentlib flowchart">
     <h1>Intake</h1>
-    <diagram flex="1">
+    <diagram flex="1" alt="Flowchart of an intake: a request goes to the question Ready?; yes leads to Schedule, no leads to Ask for details.">
       flowchart LR
         A[Request] --> B{Ready?}
         B -->|yes| C[Schedule]
@@ -12,7 +15,8 @@
   </slide>
   <slide name="Mermaid state diagram">
     <h1>Review lifecycle</h1>
-    <diagram engine="mermaid" output="svg" flex="1">
+    <diagram engine="mermaid" output="svg" flex="1"
+             alt="State diagram of a review lifecycle: Draft goes to Review; Review returns to Draft to revise, or goes to Published on approval, which ends the lifecycle.">
       stateDiagram-v2
         [*] --> Draft
         Draft --> Review
@@ -23,10 +27,12 @@
   </slide>
   <slide name="Draw.io diagram">
     <h1>Publishing pipeline</h1>
-    <diagram engine="drawio" src="publishing.drawio" flex="1"></diagram>
+    <diagram engine="drawio" src="publishing.drawio" flex="1"
+             alt="Publishing pipeline drawn in draw.io: Draft, then Editorial check, then Publish."></diagram>
   </slide>
   <slide name="Custom native provider">
     <h1>Delivery</h1>
-    <diagram engine="steps" output="native" flex="1">Export → Publish → Archive</diagram>
+    <diagram engine="steps" output="native" flex="1"
+             alt="Three delivery steps drawn by a custom provider as native shapes: Export, then Publish, then Archive.">Export → Publish → Archive</diagram>
   </slide>
 </deck>

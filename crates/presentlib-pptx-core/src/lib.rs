@@ -123,24 +123,28 @@ impl<'a> SlideEmitter<'a> {
 
     /// Build `<p:cNvPr>` for `ln`, attaching `<a:hlinkClick>` when `ln` or an ancestor `<a>` has an `href`.
     pub fn shape_props(&mut self, id: u32, name: &str, ln: &LayoutNode) -> El {
-        let mut props = drawingml::object_properties(id, name, &ln.node);
         let link = ln
             .node
             .href
             .as_ref()
             .map(|h| (h.clone(), ln.node.tooltip.clone()))
             .or_else(|| self.active_link.clone());
-        if let Some((href, tooltip)) = link
-            && let Some((rid, action)) = self.register_hyperlink(&href)
-        {
-            props = props.child(
+        let link = link.and_then(|(href, tooltip)| {
+            let (rid, action) = self.register_hyperlink(&href)?;
+            Some(
                 El::new("a:hlinkClick")
                     .attr("r:id", rid)
                     .attr_opt("action", action)
                     .attr_opt("tooltip", tooltip.as_deref()),
-            );
-        }
-        props
+            )
+        });
+        drawingml::object_properties_with_layout(
+            id,
+            name,
+            &ln.node,
+            link,
+            ln.style.position == presentlib_style::Position::Absolute,
+        )
     }
 
     /// Reserve the next free shape id.

@@ -28,13 +28,14 @@ use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
 use presentlib_svg::{SvgOptions, render_deck_svgs};
 
+// Paths from the workspace root. Manifest keys drop the leading `examples/`.
 const EXAMPLE_DECKS: &[&str] = &[
-    "hello.html",
-    "v02_features.html",
-    "charts_gallery.html",
-    "smartart_gallery.html",
-    "data_driven.html",
-    "multifile/deck.html",
+    "examples/hello.html",
+    "crates/presentlib-cli/tests/fixtures/features/v02_features.html",
+    "examples/charts_gallery.html",
+    "examples/smartart_gallery.html",
+    "examples/data_driven.html",
+    "examples/guide/08-integration/multifile/deck.html",
 ];
 
 fn workspace_root() -> PathBuf {
@@ -83,7 +84,8 @@ fn pptx_part_lines(deck_name: &str, pptx: &[u8]) -> String {
 }
 
 fn render_deck_manifest(deck_name: &str) -> String {
-    let path = workspace_root().join("examples").join(deck_name);
+    let path = workspace_root().join(deck_name);
+    let deck_name = deck_name.strip_prefix("examples/").unwrap_or(deck_name);
     let deck = match parse_deck_file(&path) {
         Ok(d) => d,
         Err(e) => return format!("{deck_name} parse-error {e}\n"),
@@ -174,7 +176,7 @@ fn pipeline_output_is_deterministic() {
 #[test]
 fn example_decks_compile_without_errors() {
     for deck_name in EXAMPLE_DECKS {
-        let path = workspace_root().join("examples").join(deck_name);
+        let path = workspace_root().join(deck_name);
         let deck =
             parse_deck_file(&path).unwrap_or_else(|e| panic!("failed to parse {deck_name}: {e}"));
         let styled = style_deck(&deck);

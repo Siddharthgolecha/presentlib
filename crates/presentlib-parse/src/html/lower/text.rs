@@ -44,7 +44,33 @@ pub(super) fn lower_text_element(el: &Element) -> Node {
         .map(|v| !v.eq_ignore_ascii_case("false"))
         .unwrap_or(true);
     let autofit = attr_flag(el, "autofit");
-    let paragraphs = extract_rich_paragraphs_with_source(&el.children);
+    let mut paragraphs = extract_rich_paragraphs_with_source(&el.children);
+    if el.attrs.contains_key("tab-stops") {
+        for span in paragraphs.iter_mut().flatten() {
+            if let Some(source) = span
+                .source_text
+                .as_deref()
+                .filter(|text| text.contains('\t'))
+            {
+                let text = source
+                    .split('\t')
+                    .map(super::super::inline::collapse_whitespace)
+                    .collect::<Vec<_>>()
+                    .join("\t");
+                let text = if span.text.starts_with(' ') {
+                    &text
+                } else {
+                    text.trim_start_matches(' ')
+                };
+                span.text = if span.text.ends_with(' ') {
+                    text
+                } else {
+                    text.trim_end_matches(' ')
+                }
+                .to_owned();
+            }
+        }
+    }
     build_ir_node(
         el,
         el.tag.as_str(),
@@ -74,8 +100,8 @@ fn default_text_style(tag: &str) -> &'static str {
     }
 }
 
-pub(super) fn lower_bullets(el: &Element) -> Node {
-    let marker = match attr_lowercase(el, "marker") {
+fn list_marker(el: &Element) -> BulletMarker {
+    match attr_lowercase(el, "marker") {
         Some(m) => match m.as_str() {
             "number" | "numbered" => BulletMarker::Number,
             "dash" => BulletMarker::Dash,
@@ -84,15 +110,10 @@ pub(super) fn lower_bullets(el: &Element) -> Node {
         },
         None if el.tag == "ol" => BulletMarker::Number,
         None => BulletMarker::Bullet,
-    };
-    let indent_pt = attr_pt(el, "indent").unwrap_or(DEFAULT_BULLET_INDENT_PT);
-    let item_gap_pt = el
-        .attrs
-        .get("item-gap")
-        .or_else(|| el.attrs.get("gap"))
-        .and_then(|s| presentlib_ir::units::parse_pt(s).ok())
-        .unwrap_or(DEFAULT_BULLET_ITEM_GAP_PT);
-    let items = extract_bullet_items(&el.children);
+    }
+}
+
+fn list_order(el: &Element) -> (i32, bool, OrderedListType) {
     let start = el
         .attrs
         .get("start")
@@ -108,6 +129,19 @@ pub(super) fn lower_bullets(el: &Element) -> Node {
         .get("type")
         .and_then(|t| OrderedListType::parse_html_type(t))
         .unwrap_or(OrderedListType::Decimal);
+    (start, reversed, list_type)
+}
+
+fn list_gap(el: &Element) -> Option<f32> {
+    attr_pt(el, "item-gap").or_else(|| attr_pt(el, "gap"))
+}
+
+pub(super) fn lower_bullets(el: &Element) -> Node {
+    let marker = list_marker(el);
+    let (start, reversed, list_type) = list_order(el);
+    let indent_pt = attr_pt(el, "indent").unwrap_or(DEFAULT_BULLET_INDENT_PT);
+    let item_gap_pt = list_gap(el).unwrap_or(DEFAULT_BULLET_ITEM_GAP_PT);
+    let items = extract_bullet_items(&el.children);
     build_ir_node(
         el,
         el.tag.as_str(),
@@ -212,7 +246,25 @@ fn extract_bullet_items_at(
                         index,
                         siblings: nested_siblings.clone(),
                     });
-                    extract_bullet_items_at(&sub.children, &path)
+                    let marker = list_marker(sub);
+                    let (mut number, reversed, list_type) = list_order(sub);
+                    let mut items = extract_bullet_items_at(&sub.children, &path);
+                    if reversed && !sub.attrs.contains_key("start") {
+                        number = items.len() as i32;
+                    }
+                    for item in &mut items {
+                        item.nested_marker = Some(marker);
+                        item.nested_bullet_char = sub.attrs.get("bullet-char").cloned();
+                        item.nested_indent_pt = attr_pt(sub, "indent");
+                        item.nested_item_gap_pt = list_gap(sub);
+                        if marker == BulletMarker::Number {
+                            number = item.value.unwrap_or(number);
+                            item.nested_list_type = Some(list_type);
+                            item.nested_number = Some(number);
+                            number = number.saturating_add(if reversed { -1 } else { 1 });
+                        }
+                    }
+                    items
                 })
                 .collect();
             let spans = extract_list_item_spans(&el.children, path);
@@ -224,6 +276,12 @@ fn extract_bullet_items_at(
                 spans,
                 children,
                 value,
+                nested_marker: None,
+                nested_list_type: None,
+                nested_number: None,
+                nested_bullet_char: None,
+                nested_indent_pt: None,
+                nested_item_gap_pt: None,
             }
         })
         .collect()

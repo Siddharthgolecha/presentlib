@@ -15,8 +15,22 @@ pub fn measure_math(latex: &str, font_size_pt: f32) -> (f32, f32) {
 
 /// Compile LaTeX to native display PowerPoint OMML (`<a14:m><m:oMathPara>...</m:oMathPara></a14:m>`).
 pub fn latex_to_omml_display(latex: &str, font_size_pt: f32, color_hex: &str) -> String {
+    latex_to_omml_display_aligned(
+        latex,
+        font_size_pt,
+        color_hex,
+        presentlib_ir::HAlign::Center,
+    )
+}
+
+pub fn latex_to_omml_display_aligned(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_display(&ast, font_size_pt, color_hex)
+    omml::to_omml_display(&ast, font_size_pt, color_hex, align)
 }
 
 /// Compile LaTeX to native inline PowerPoint OMML (`<a14:m><m:oMath>...</m:oMath></a14:m>`).
@@ -39,6 +53,14 @@ pub struct MathSvgParams<'a> {
 
 /// Render a LaTeX math expression centered inside `(x, y, width, height)` as vector SVG.
 pub fn render_math_svg_with_params(params: &MathSvgParams<'_>, out: &mut String) {
+    render_math_svg_aligned(params, presentlib_ir::HAlign::Center, out);
+}
+
+pub fn render_math_svg_aligned(
+    params: &MathSvgParams<'_>,
+    align: presentlib_ir::HAlign,
+    out: &mut String,
+) {
     let ast = parse_latex(params.latex);
     svg::render_svg_box(
         &svg::MathBoxParams {
@@ -50,6 +72,7 @@ pub fn render_math_svg_with_params(params: &MathSvgParams<'_>, out: &mut String)
             fs: params.font_size_pt,
             color_css: params.color_css,
         },
+        align,
         out,
     );
 }
@@ -58,6 +81,30 @@ pub fn render_math_svg_with_params(params: &MathSvgParams<'_>, out: &mut String)
 pub fn latex_to_inline_unicode(latex: &str) -> String {
     let ast = parse_latex(latex);
     svg::to_unicode_inline(&ast)
+}
+
+/// Shaping proxy for an inline formula. Word joiners keep it together when it fits on a line.
+pub fn inline_math_for_shaping(latex: &str) -> String {
+    let mut result = String::new();
+    for ch in latex_to_inline_unicode(latex).chars() {
+        if !result.is_empty() {
+            result.push('\u{2060}');
+        }
+        result.push(if ch == ' ' { '\u{a0}' } else { ch });
+    }
+    result
+}
+
+/// Draw an inline formula at its shaped baseline and return the advance it used.
+pub fn render_inline_math_svg(
+    latex: &str,
+    origin: (f32, f32),
+    advance: f32,
+    font_size: f32,
+    color: &str,
+    out: &mut String,
+) -> f32 {
+    svg::render_inline(&parse_latex(latex), origin, advance, font_size, color, out)
 }
 
 /// Convert an inline LaTeX expression to SVG `<tspan>` markup with real superscript/subscript shifts.

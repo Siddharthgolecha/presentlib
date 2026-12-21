@@ -1,6 +1,6 @@
 # 2. Layout and styling
 
-This chapter covers the presentlib layout system and visual styling capabilities. You learn how to arrange elements with flexbox rows and columns, CSS grid tracks, layered stacks, and absolute positioning. It also covers theme tokens, `:root` custom properties, linear and radial gradients, borders, shadows, and transforms.
+This chapter covers the presentlib layout system and visual styling capabilities. You learn how to arrange elements with flexbox rows and columns, CSS grid tracks and named areas, layered stacks, and absolute positioning. It also covers sizing with `aspect-ratio`, background images, slide-size `@media` rules, theme tokens, `:root` custom properties, linear and radial gradients, borders, shadows, and rotation.
 
 - [The layout model](#the-layout-model)
 - [Flex rows, columns, and spacing](#flex-rows-columns-and-spacing)
@@ -8,20 +8,25 @@ This chapter covers the presentlib layout system and visual styling capabilities
 - [Grid layouts and track sizing](#grid-layouts-and-track-sizing)
 - [Layering with stack and absolute positioning](#layering-with-stack-and-absolute-positioning)
 - [Box model, sizing, and units](#box-model-sizing-and-units)
+- [Aspect ratio, background images, and media queries](#aspect-ratio-background-images-and-media-queries)
 - [Theme tokens and custom properties](#theme-tokens-and-custom-properties)
 - [Visual styling and decorations](#visual-styling-and-decorations)
+- [Other supported properties](#other-supported-properties)
 - [Before and after: Flow layout vs. fixed coordinates](#before-and-after-flow-layout-vs-fixed-coordinates)
+- [Putting it together](#putting-it-together)
 - [Selectors, internal names, and specificity](#selectors-internal-names-and-specificity)
 - [Ignored CSS properties and rules](#ignored-css-properties-and-rules)
 - [Edge cases and considerations](#edge-cases-and-considerations)
 - [See also](#see-also)
 
-All code snippets in this chapter are taken from the runnable sample deck in [`examples/guide/02-layout-and-styling/deck.html`](../../examples/guide/02-layout-and-styling/deck.html). Build and inspect the deck with:
+The code snippets in this chapter come from the sample deck in [`examples/guide/02-layout-and-styling/deck.html`](../../examples/guide/02-layout-and-styling/deck.html); a `…` marks lines left out. The deck shows World Bank figures on access to electricity and the internet for the World and the seven World Bank regions. [`access.js`](../../examples/guide/02-layout-and-styling/access.js) computes every number and bar from [`data/access.csv`](../../examples/guide/02-layout-and-styling/data/access.csv), and [`SOURCES.md`](../../examples/guide/02-layout-and-styling/SOURCES.md) lists the data and photo sources. Build and inspect the deck with:
 
 ```bash
-presentlib lint examples/guide/02-layout-and-styling/deck.html --strict
-presentlib build examples/guide/02-layout-and-styling/deck.html --strict -o /tmp/ch02-layout.pptx --svg /tmp/ch02-svg --show-boxes
+presentlib lint examples/guide/02-layout-and-styling/deck.html --strict --accessibility --typography
+presentlib build examples/guide/02-layout-and-styling/deck.html --strict -o layout.pptx --svg layout-preview --show-boxes
 ```
+
+`lint` prints `ok: no layout warnings (8 slides)`.
 
 ---
 
@@ -55,19 +60,28 @@ flowchart LR
 
 ### Minimal example
 
+The first panel of slide 1 puts one fixed-width tile and two flex tiles in a row:
+
+```css
+.tile { border-radius: 6pt; padding: 10pt 12pt; gap: 2pt; }
+.tile h3, .tile p { color: white; }
+.tile-fixed { background: navy; }
+.tile-flex  { background: primary; }
+```
+
 ```html
-<row gap="14pt" flex="1">
-  <col class="tile-fixed" width="220pt">
-    <h3>Fixed Width</h3>
-    <p>Explicit 220pt reserved first.</p>
+<row gap="14pt">
+  <col class="tile tile-fixed" width="220pt">
+    <h3>width="220pt"</h3>
+    <p>Reserved before anything else.</p>
   </col>
-  <col class="tile-flex" flex="1">
-    <h3>flex: 1</h3>
-    <p>Takes 1 share of leftover space.</p>
+  <col class="tile tile-flex" flex="1">
+    <h3>flex="1"</h3>
+    <p>One share of what is left.</p>
   </col>
-  <col class="tile-flex" flex="2">
-    <h3>flex: 2</h3>
-    <p>Takes 2 proportional shares.</p>
+  <col class="tile tile-flex" flex="2">
+    <h3>flex="2"</h3>
+    <p>Two shares of what is left.</p>
   </col>
 </row>
 ```
@@ -81,17 +95,62 @@ flowchart LR
 
 ```html
 <row gap="10pt" align="center">
-  <text class="note">Pinned to left boundary</text>
+  <p class="code">Pinned to the left</p>
   <spacer />
-  <text class="note">Pushed to right boundary via &lt;spacer /&gt;</text>
+  <p class="code">Pushed to the right by &lt;spacer /&gt;</p>
 </row>
 ```
 
-![Flex containers and spacing preview](../images/guide/02-layout-and-styling/flex-layout.png)
-*Slide preview rendered by presentlib, showing fixed width and proportional flex columns alongside spacer element distribution.*
+`presentlib inspect deck.html --layout` reports the three tiles as 220, 207 and 389 pt wide. The row is 844 pt wide, so 596 pt are left after the fixed tile and the two 14 pt gaps. Each flex tile keeps its 24 pt of horizontal padding, and the remaining 548 pt split one to two: 183 and 365 pt of content width.
 
-![Flex layout with bounding boxes preview](../images/guide/02-layout-and-styling/layout-boxes.png)
-*Slide preview rendered by presentlib with layout bounding boxes enabled, illustrating computed box model boundaries.*
+### Wrapping with `flex-wrap`
+
+A row keeps its children on one line unless it has `flex-wrap: wrap`. With it, an item that does not fit starts a new line, and `gap` spaces both the items and the lines:
+
+```css
+.chips { flex-wrap: wrap; gap: 6pt; }
+.chip  { background: white; border: 1pt solid border; border-radius: 12pt; padding: 4pt 11pt; }
+.chip p { font-size: 13pt; white-space: nowrap; }
+```
+
+```html
+<row class="chips">
+  <box class="chip" p-for="name in regionNames"><p>{{ name }}</p></box>
+</row>
+```
+
+The seven region names wrap onto three lines in the 401 pt the panel leaves. `white-space: nowrap` keeps each name on one line inside its chip.
+
+### Reordering with `order`
+
+`order` moves an item within its Flexbox or Grid container without moving it in the source. The bar list on slide 1 is written in the publisher's alphabetical order, and each row's `order` is its rank:
+
+```html
+<col class="bars">
+  <row class="bar-row" p-for="r in byName" style="order: {{ r.order }}">
+    <p class="bar-name">{{ r.name }}</p>
+    <box class="track"><box class="fill {{ r.fill }}" width="{{ r.width }}"></box></box>
+    <p class="bar-value">{{ r.value }}</p>
+  </row>
+</col>
+```
+
+```js
+// Source order stays alphabetical; CSS `order` places each row by its internet rank.
+const internetRank = ranked("internet");
+const byName = regions.map((r) => ({
+  name: r.name, fill: r.fill, value: pct(r.internet), width: r.internet.toFixed(1) + "%",
+  order: internetRank.indexOf(r) + 1,
+}));
+```
+
+The slide shows North America first, at 95.6%, and Sub-Saharan Africa last, at 35.7%. Only the positions follow `order`: in the `.pptx` the shapes stay in source order, with East Asia & Pacific's row first.
+
+![Slide 1 of the layout deck: a navy 220 pt tile and two blue flex tiles in a row, region names wrapping onto three lines as chips, and internet use by region as a bar list ranked from North America at 95.6% to Sub-Saharan Africa at 35.7%](../images/guide/02-layout-and-styling/flex-layout.png)
+*Slide 1: a fixed width and two flex shares, a spacer, `flex-wrap` and `order`.*
+
+![The same slide with layout boxes drawn: dashed outlines around every box, including the three tiles, the labels either side of the spacer, each chip and each bar row](../images/guide/02-layout-and-styling/layout-boxes.png)
+*Slide 1 built with `--show-boxes`, which outlines every box the layout computed.*
 
 ---
 
@@ -107,35 +166,55 @@ You can set alignment with HTML presentational attributes (`align`, `justify`) o
 | `align-self` | `align-self` | `start`, `center`, `end`, `stretch`, `baseline` | `auto` | Child override |
 | `justify` | `justify-content` | `start` (`flex-start`), `center`, `end` (`flex-end`), `space-between`, `space-around`, `space-evenly` | `start` | Main axis |
 
-### Centering and distributing items
+Slide 2 shows each value. Each `align` demo is a row of three blocks, 16, 30 and 44 pt tall; with `stretch`, the blocks have no height and each fills the row:
 
 ```html
-<style>
-  .process-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    height: 60pt;
-    background: surface;
-    border-radius: 6pt;
-    padding: 0 16pt;
-  }
-</style>
+<row class="lane" align="center"><box class="blk blk-1"></box><box class="blk blk-2"></box><box class="blk blk-3"></box></row>
+```
 
+The `justify` demos come from one loop over the six values:
+
+```html
+<row class="strip" p-for="j in ['start', 'center', 'end', 'space-between', 'space-around', 'space-evenly']">
+  <p class="code">justify="{{ j }}"</p>
+  <row class="lane-h" justify="{{ j }}"><box class="dot"></box><box class="dot"></box><box class="dot"></box></row>
+</row>
+```
+
+### Centering and distributing items
+
+```css
+.process-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  height: 84pt;
+  background: white;
+  border-radius: 6pt;
+  padding: 0 16pt;
+}
+.process-row > shape {
+  background: primary;
+  color: white;
+  text-align: center;
+}
+```
+
+```html
 <box class="process-row">
-  <shape kind="rect" width="80pt" height="36pt" valign="middle">Plan</shape>
-  <shape kind="rect" width="110pt" height="48pt" valign="middle">Develop</shape>
-  <shape kind="rect" width="90pt" height="40pt" valign="middle">Deliver</shape>
+  <shape kind="rect" width="120pt" height="32pt" valign="middle">fetch_data.py</shape>
+  <shape kind="rect" width="140pt" height="64pt" valign="middle">data/access.csv</shape>
+  <shape kind="rect" width="120pt" height="46pt" valign="middle">deck.pptx</shape>
 </box>
 ```
 
 - `align-items: center` vertically aligns shapes of unequal heights along a shared centreline.
-- `justify-content: space-between` distributes shapes evenly across the available horizontal width.
+- `justify-content: space-between` puts the first shape at the start, the last at the end, and equal space between them.
 - `align-items: stretch` (the default) ensures sibling cards in a row match the height of the tallest card automatically.
 
-![Alignment and distribution preview](../images/guide/02-layout-and-styling/alignment.png)
-*Slide preview rendered by presentlib, demonstrating cross-axis alignment and main-axis justify-content spacing.*
+![Slide 2 of the layout deck: blocks of three heights aligned to the start, centre and end of a row and stretched to fill it, three teal dots in six justify-content arrangements, and three blue shapes of different heights centred and spread across a white row](../images/guide/02-layout-and-styling/alignment.png)
+*Slide 2: `align` on the cross axis, `justify` on the main axis, and both at once.*
 
 ---
 
@@ -143,70 +222,86 @@ You can set alignment with HTML presentational attributes (`align`, `justify`) o
 
 The `<grid>` element creates a two-dimensional grid layout. You can configure grid tracks using the `columns` attribute or the CSS `grid-template-columns` property.
 
-```mermaid
-flowchart TD
-  subgraph Grid[2D Grid Container with gap]
-    subgraph Row1[Row 1]
-      K1[KPI Card 1: span 2 tracks]
-      K2[KPI Card 2: 1 track]
-      K3[KPI Card 3: 1 track]
-    end
-    subgraph Row2[Row 2]
-      K4[Full-width Summary Card: span 4 tracks]
-    end
-  end
-```
+### Grid columns and spans
 
-### Grid columns and track definitions
+Slide 1 is a two-column grid. Its first panel spans both columns, and the next two fill the second row:
 
 ```html
-<!-- Four equal columns -->
-<grid columns="4" gap="12pt" flex="1">
-  <box class="kpi" span="2">
-    <p class="note">Total Revenue (span="2")</p>
-    <p class="kpi-num">$14.2M</p>
+<grid columns="2" gap="var(--gap)" flex="1">
+  <box class="panel" span="2">
+    <h3>One fixed width and two flex shares in a row</h3>
+    …
   </box>
-  <box class="kpi">
-    <p class="note">Active Accounts</p>
-    <p class="kpi-num">2,450</p>
+
+  <box class="panel">
+    <h3>flex-wrap: wrap starts a new line when the next item does not fit</h3>
+    …
   </box>
-  <box class="kpi">
-    <p class="note">Retention Rate</p>
-    <p class="kpi-num">98.4%</p>
-  </box>
-  <box class="kpi" span="4">
-    <p class="note">span="4" spans the entire four-column width across the second row.</p>
+
+  <box class="panel">
+    <h3>order ranks the rows; the source stays alphabetical</h3>
+    …
   </box>
 </grid>
 ```
 
-### Advanced CSS grid tracks
+### Named areas with `grid-template-areas`
 
-You can define track sizing in CSS with `fr` fraction weights, fixed lengths, percentages, `repeat()`, and `minmax()`:
+Slide 3 is a dashboard. `grid-template-areas` draws the layout as rows of names, and each panel takes its place with `grid-area`. The World panel spans both rows because its name appears in both:
 
 ```css
-.grid-advanced {
+.dashboard {
   display: grid;
-  grid-template-columns: repeat(2, 1fr) minmax(120pt, 200pt);
+  grid-template-columns: 196pt 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas:
+    "world electricity rural"
+    "world internet    without";
   gap: 12pt;
+  flex: 1;
 }
+.world       { grid-area: world; justify-content: space-between; }
+.electricity { grid-area: electricity; }
+.rural       { grid-area: rural; }
+.internet    { grid-area: internet; }
+.without     { grid-area: without; }
 ```
 
 ```html
-<box class="grid-advanced" height="85pt">
-  <box class="card" justify="center"><h3>Track 1 (1fr)</h3></box>
-  <box class="card" justify="center"><h3>Track 2 (1fr)</h3></box>
-  <box class="card" justify="center"><h3>minmax(120pt, 200pt)</h3></box>
+<box class="dashboard">
+  <box class="panel world">
+    <h3>World</h3>
+    <col class="stat" p-for="s in worldStats">
+      …
+    </col>
+  </box>
+
+  <box class="panel electricity">
+    <h3>Access to electricity, % of people, {{ E }}</h3>
+    <col class="bars">
+      <row class="bar-row" p-for="r in electricityBars">
+        …
+      </row>
+    </col>
+  </box>
+  …
 </box>
 ```
+
+The order of the panels in the source does not matter; the area names place them. `flex: 1` lets the grid fill the slide below the title, and the two `1fr` rows split that height: the World panel is 196 × 412 pt, and the four chart panels are 326 × 200 pt each. Areas must be rectangles.
+
+### Track sizes
+
+You can define track sizing in CSS with `fr` fraction weights, fixed lengths, percentages, `min-content`, `max-content`, `repeat()`, and `minmax()`. The dashboard mixes a fixed 196 pt column with two `1fr` columns, and slide 8 uses `grid-template-rows: max-content 1fr` so the first row is as tall as its content.
 
 - **Track weights:** `columns="2 1 1"` or `grid-template-columns: 2fr 1fr 1fr` creates three tracks where the first track is twice as wide as the others.
 - **Track spans:** `span="N"` or `grid-column: span N` causes an item to span N tracks (minimum 1).
 - **Track functions:** `repeat(N, tracks)` repeats track patterns N times; `minmax(min, max)` uses the maximum size for initial track allocation.
-- **Fallback:** If an unsupported track token is provided (such as `auto-fill` or `max-content`), the declaration is ignored and the layout falls back to the HTML `columns` attribute, or 2 equal columns.
+- **`auto` tracks:** An explicit `auto` track is one fraction, the same as `1fr`. Use `max-content` for a track sized to its content.
+- **Fallback:** If an unsupported track token is provided (such as `auto-fill` or `auto-fit` in `repeat()`), the declaration is skipped with an advisory and the layout falls back to the HTML `columns` attribute, or 2 equal columns.
 
-![Grid layout preview](../images/guide/02-layout-and-styling/grid-layout.png)
-*Slide preview rendered by presentlib, showing four-column KPI metrics with spanning items and minmax tracks.*
+![Slide 3 of the layout deck: a tall World panel with four headline figures beside four bar-list panels for access to electricity, rural access, internet use and people without electricity, with Sub-Saharan Africa in orange and the other regions in grey](../images/guide/02-layout-and-styling/grid-layout.png)
+*Slide 3: a dashboard placed with `grid-template-areas`. The title states the finding: 88% of people without electricity live in Sub-Saharan Africa.*
 
 ---
 
@@ -216,86 +311,60 @@ When content requires overlapping elements, badges, or precise pin overlays, use
 
 ```mermaid
 flowchart TD
-  subgraph Stack[Stack: overlapping layers in document order]
-    Layer1[Base Layer: Hero Banner background]
-    Layer2[Foreground Layer: Featured Badge Pill]
-  end
-  subgraph Canvas[Relative Canvas: absolute coordinate offsets]
-    PinA[Pin A: left 8% top 16%]
-    PinB[Pin B: right 12% top 22%]
-    PinC[Pin C: left 32% top 58% z-index 2]
+  subgraph Stack["stack.globe: 384 x 384 pt"]
+    Credit["1. .credit: absolute, right 0, bottom 0, z-index 2"]
+    Photo["2. img: fills the stack"]
+    PinA["3. .pin-focus: left 39%, top 31%"]
+    PinB["4. .pin-mena: left 44%, top 9%"]
   end
 ```
 
 ### Stack containers
 
-A `<stack>` places its children directly on top of each other. Later children in document order paint on top of earlier children:
+A `<stack>` places its children directly on top of each other. Later children in document order paint on top of earlier children. Slide 4 stacks a photograph of Earth, two pins and a photo credit:
 
 ```html
-<stack>
-  <box class="hero-banner" justify="center" gap="8pt">
-    <h2 color="white">Hero Banner Layer</h2>
-    <p color="white">Base container fills stack area.</p>
-  </box>
-  <text class="badge-pill" wrap="false">FEATURED</text>
+<stack class="globe">
+  <box class="credit"><p>Photo: NASA/JSC, AS17-148-22727</p></box>
+  <img src="assets/earth-blue-marble.png" fit="contain" alt="The Blue Marble photograph of Earth from Apollo 17, showing Africa, the Arabian Peninsula and Antarctica" />
+  <row class="pin pin-focus"><box class="pin-dot"></box><box class="pin-label"><p>{{ pinned[0].name }}: {{ pinned[0].electricity }}</p></box></row>
+  <row class="pin pin-mena"><box class="pin-dot"></box><box class="pin-label"><p>{{ pinned[1].name }}: {{ pinned[1].electricity }}</p></box></row>
 </stack>
 ```
 
 ### Absolute positioning and z-index
 
-Set `position: relative` on a parent canvas container and `position: absolute` on children to place items using coordinate offsets:
+Children of a `<stack>`, or of a container with `position: relative`, can use `position: absolute` and coordinate offsets:
 
 ```css
-.canvas-board {
-  position: relative;
-  flex: 1;
-  background: surface;
-  border: 1pt dashed border;
-  border-radius: 8pt;
-}
-
-.pin {
+.globe { width: 384pt; aspect-ratio: 1 / 1; align-self: center; }
+.credit {
   position: absolute;
-  background: var(--accent);
-  color: white;
-  font-size: 11pt;
-  padding: 6pt 10pt;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  background: navy;
+  padding: 3pt 6pt;
   border-radius: 4pt;
 }
-
-.pin-top-left   { left: 8%; top: 16%; }
-.pin-top-right  { right: 12%; top: 22%; }
-.pin-foreground { left: 32%; top: 58%; z-index: 2; background: var(--accent-purple); }
-
-.overlay-backdrop {
-  position: absolute;
-  left: 28%;
-  top: 50%;
-  width: 36%;
-  height: 38%;
-  background: primary;
-  opacity: 0.25;
-  border-radius: 6pt;
-  z-index: 1;
-}
+.credit p { font-size: 8.5pt; color: white; }
+.pin { position: absolute; gap: 5pt; align-items: center; }
 ```
 
-```html
-<box class="canvas-board">
-  <text class="pin pin-top-left" wrap="false">Pin A (8%, 16%)</text>
-  <text class="pin pin-top-right" wrap="false">Pin B (Right: 12%)</text>
-  <box class="overlay-backdrop"></box>
-  <text class="pin pin-foreground" wrap="false">Pin C (z-index: 2)</text>
-</box>
+```css
+.pin-focus { left: 39%; top: 31%; }
+.pin-mena  { left: 44%; top: 9%; }
 ```
+
+The credit comes first in the source, so without `z-index` the photo would cover it. With `z-index: 2` it paints last, and the `.pptx` lists it after the picture. The pins resolve against the 384 pt stack: `left: 39%` is 150 pt from its left edge.
 
 - **Offsets (`top`, `right`, `bottom`, `left`):** Accept absolute lengths (`pt`, `px`, `cm`, `in`) or percentages (`%`) relative to the parent box dimensions.
 - **HTML shortcuts (`x`, `y`):** Writing `x="40pt"` or `y="10%"` sets `left` or `top` and automatically switches the element to `position: absolute`.
 - **`z-index`:** An integer that controls the stacking order of siblings in PPTX shape trees and SVG output.
 - **`opacity`:** A decimal value from `0` to `1` applied to shape fills, text, and borders.
 
-![Stack and absolute layering preview](../images/guide/02-layout-and-styling/stack-and-layers.png)
-*Slide preview rendered by presentlib, showing layered stack cards and absolutely positioned pins with z-index stacking.*
+![Slide 4 of the layout deck: the Blue Marble photograph with two pinned labels, Sub-Saharan Africa at 55.1% and Middle East and North Africa at 96.8%, a navy photo credit in the corner, and two panels of figures for the pinned regions](../images/guide/02-layout-and-styling/stack-and-layers.png)
+*Slide 4: a stack with a photo, pins at percentage offsets, and a credit lifted by `z-index`.*
 
 ---
 
@@ -321,26 +390,115 @@ flowchart TD
 | `cm` | Centimetres | 1 cm = 28.346 pt |
 | `mm` | Millimetres | 1 mm = 2.835 pt |
 | `px` | CSS reference pixel | 1 px = 0.75 pt (96 px = 1 inch = 72 pt) |
-| `%` | Percentage | Allowed for `width`, `height`, `min-*`, `max-*`, `top`, `right`, `bottom`, `left`. |
+| `%` | Percentage | Allowed for sizes, offsets, `padding`, `margin`, `gap` and grid tracks. |
+| `em`, `rem` | Font-relative | `em` is the element's font size (the parent's, inside `font-size`), `rem` the deck's default body font size. |
+| `vw`, `vh`, `vmin`, `vmax` | Slide-relative | 1% of the slide width, height, smaller side or larger side. |
 | `auto` | Automatic sizing | Sizes element based on intrinsic content or layout rules. |
+
+`calc()`, `min()`, `max()` and `clamp()` resolve lengths, numbers and percentages, such as `calc(2em + 4pt)`. An expression that mixes a percentage with a length, such as `calc(100% - 20pt)`, is reported and skipped. See [CSS reference: units](../css-reference.md#units).
 
 *Note:* Standard slide dimensions in presentlib are 960 x 540 pt for 16:9 widescreen decks, and 720 x 540 pt for 4:3 standard decks.
 
 ### Sizing and spacing properties
 
+Every panel in the deck uses one rule. `padding` takes the vertical value first, then the horizontal one:
+
 ```css
-.card {
-  width: 300pt;
-  min-height: 120pt;
-  max-width: 100%;
-  padding: 16pt 20pt;       /* vertical horizontal */
-  margin: 10pt 0 14pt 0;    /* top right bottom left */
+.panel {
+  background: surface;
+  border-radius: var(--radius);
+  padding: 12pt 14pt;
+  gap: 10pt;
 }
 ```
 
-- `padding` and `margin` accept 1 to 4 absolute length values following standard CSS shorthand order.
+The bar track on slide 3 takes its width from `flex: 1` and sets only a height:
+
+```css
+.track { flex: 1; height: 8pt; background: white; border-radius: 4pt; }
+```
+
+- `padding` and `margin` accept 1 to 4 lengths or percentages following standard CSS shorthand order. `margin` also accepts `auto`.
 - Per-side properties (`padding-top`, `padding-right`, `margin-bottom`, etc.) are fully supported.
-- Percentages are **not** accepted for `padding`, `margin`, or `gap`.
+- Percentages on `padding` and `margin` resolve against the width of the containing box, on all four sides, as in CSS.
+- `width` and `height` take lengths, percentages or `auto`; `min-width`, `min-height`, `max-width` and `max-height` take lengths or percentages.
+
+---
+
+## Aspect ratio, background images, and media queries
+
+Slide 5 sizes photo frames with `aspect-ratio`, fills them with `background-image`, and describes the `@media` rule that rearranges slide 8.
+
+### `aspect-ratio`
+
+`aspect-ratio` derives one dimension from the other. Each frame sets only a width:
+
+```css
+.ratio-16-9 { aspect-ratio: 16 / 9; }
+.ratio-4-3  { aspect-ratio: 4 / 3; }
+.ratio-1-1  { aspect-ratio: 1 / 1; }
+```
+
+```html
+<row gap="12pt" align="start">
+  <col gap="4pt" p-for="f in frames">
+    <box class="photo {{ f.cls }}" width="{{ FRAME_W }}pt" alt="Sunrise over Earth's limb, photographed from the International Space Station"></box>
+    <p class="code">aspect-ratio: {{ f.ratio }}</p>
+    <p class="note">{{ f.height }} pt tall</p>
+  </col>
+</row>
+```
+
+`FRAME_W` is 150, so the frames are 84, 113 and 150 pt tall. Layout rounds box edges to whole points, so the 16:9 frame is 84 pt rather than 84.375 pt. The row has `align="start"`: an item stretched across a row takes its height from the row and ignores `aspect-ratio`. The globe on slide 4 sets `align-self: center` for the same reason.
+
+### Background images
+
+`background-image` fills a box with a picture. In the `.pptx` the box stays one shape with a picture fill, and `alt` on the box becomes the shape's description:
+
+```css
+.photo {
+  background-image: url("assets/iss-sunrise-limb.jpg");
+  background-size: cover;
+  border-radius: 6pt;
+}
+.photo-contain { background-size: contain; background-color: navy; }
+.photo-stretch { background-size: stretch; }
+```
+
+- `cover` (the default) scales the picture to fill the box and crops what is left over, using the native picture crop.
+- `contain` shows the whole picture. `background-color` fills the space around it.
+- `stretch` fills the box without keeping the picture's proportions.
+
+### Slide-size `@media` rules
+
+`@media` rules test the slide's width, height or orientation, using absolute units. This rule rearranges the grid on slide 8 when the slide is 800 pt wide or narrower:
+
+```css
+.together {
+  display: grid;
+  grid-template-columns: 300pt 1fr;
+  grid-template-rows: max-content 1fr;
+  grid-template-areas:
+    "hero gap"
+    "hero trend";
+  gap: 12pt;
+  flex: 1;
+}
+@media (max-width: 800pt) {
+  .together {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: max-content 1fr;
+    grid-template-areas:
+      "gap  gap"
+      "hero trend";
+  }
+}
+```
+
+The deck is 960 pt wide, so the rule does not match: the photo fills the left column and the two charts share the right one. Change the `<deck>` line to `size="4:3"`, which is 720 pt wide, and the rule matches: the urban and rural chart spans the top of slide 8, and the photo and the trend chart share the row below. At 4:3, `lint --typography` reports nothing on slide 8. The other slides are laid out for 16:9: at 4:3, lint reports boxes that run below their containers or off the slide on slides 1, 3, 4, 5 and 7, and `--typography` reports short text that wraps on slides 1 to 6.
+
+![Slide 5 of the layout deck: three sunrise photos 150 pt wide at 16:9, 4:3 and 1:1, the same photo at 4:3 with cover, contain and stretch, and a panel with two diagrams of slide 8 at 16:9 and 4:3](../images/guide/02-layout-and-styling/sizing-and-media.png)
+*Slide 5: `aspect-ratio`, `background-size`, and what the `@media` rule changes.*
 
 ---
 
@@ -350,43 +508,37 @@ presentlib provides semantic theme tokens that adapt automatically when switchin
 
 ### Built-in theme colour tokens
 
-| Token | `default` / `plex` | `dark` | Description |
-|---|---|---|---|
-| `background` (`bg`) | `#FFFFFF` | `#161616` | Slide canvas background |
-| `surface` | `#F4F4F4` | `#262626` | Card and panel backgrounds |
-| `text` | `#161616` | `#F4F4F4` | Primary body text |
-| `muted` | `#525252` | `#C6C6C6` | Secondary labels and notes |
-| `subtle` | `#8D8D8D` | `#8D8D8D` | Placeholder and tertiary text |
-| `border` | `#E0E0E0` | `#393939` | Dividers and box borders |
-| `primary` | `#0F62FE` | `#4589FF` | Primary accent blue |
-| `primary_light` | `#70A1FF` | `#A6C8FF` | Light tint accent |
-| `purple` | `#A56EFF` | `#A56EFF` | Accent purple |
-| `navy` | `#002D5C` | `#0043CE` | Deep blue |
-| `teal` | `#009D9A` | `#08BDBA` | Teal / cyan |
-| `green` | `#198038` | `#42BE65` | Success green |
-| `red` | `#FA4D56` | `#FA4D56` | Danger / error red |
-| `orange` | `#FF832B` | `#FF832B` | Warning orange |
-| `neutral` | `#DCDCDC` | `#8D8D8D` | Neutral gray |
+The colour tokens are `background` (alias `bg`), `surface`, `text`, `muted`, `subtle`, `border`, `primary`, `primary_light`, `purple`, `navy`, `teal`, `green`, `red`, `orange` and `neutral`. Their values in each theme are listed in [CSS reference: colours and theme tokens](../css-reference.md#colours-and-theme-tokens).
 
 Theme tokens can be written with hyphens or underscores (`primary-light` or `primary_light`).
 
 ### Declaring `:root` custom properties
 
-Define variables within a `:root` block:
+Define deck-wide variables in a `:root` block. The sample deck declares its spacing, its corner radius, two colours and its fonts:
 
 ```css
 :root {
-  --accent: #0F62FE;
-  --accent-purple: #8A3FFC;
-  --accent-teal: #009D9A;
+  --gap: 14pt;
+  --radius: 8pt;
+  --focus: orange;   /* Sub-Saharan Africa, wherever it appears */
+  --others: subtle;  /* every other region */
   --font-heading: "Helvetica Neue";
   --font-body: "Helvetica Neue";
-  --font-mono: "Menlo";
 }
 ```
 
-- **Usage:** Retrieve values using `var(--name)` or with a fallback `var(--name, #000)`. Works in CSS rules, inline `style="..."`, and HTML attributes (`color="var(--accent)"`).
-- **Token generation:** Any custom property with a valid colour value (such as `--accent`) also becomes a usable theme token keyword (`color="accent"`).
+`--focus` and `--others` hold theme tokens, so they become tokens too. Every bar and pin for Sub-Saharan Africa uses `focus`, and every other region uses `others`:
+
+```css
+.focus  { background: focus; }
+.others { background: others; }
+```
+
+Change `--focus` once and the region changes colour on every slide.
+
+- **Usage:** Retrieve values using `var(--name)` or with a fallback `var(--name, #000)`. Works in CSS rules, inline `style="..."`, and HTML attributes (`gap="var(--gap)"` on the deck's grids).
+- **Scope:** A variable declared on another selector, such as `.hero { --radius: 0pt; }`, overrides `var(--radius)` for the matching elements and their descendants. A token made from a `:root` property keeps its `:root` value.
+- **Token generation:** Any `:root` custom property with a valid colour value (such as `--focus`) also becomes a usable theme token keyword (`background: focus`).
 - **Theme typography overrides:** Setting `--font-heading`, `--font-body`, or `--font-mono` overrides the deck's default theme font families.
 
 ---
@@ -395,24 +547,20 @@ Define variables within a `:root` block:
 
 ### Gradients
 
-presentlib supports native linear and radial gradients that compile into vector fills in PowerPoint and `<linearGradient>` / `<radialGradient>` in SVG previews:
+presentlib supports native linear and radial gradients that compile into vector fills in PowerPoint and `<linearGradient>` / `<radialGradient>` in SVG previews. The stops can be theme tokens:
 
 ```css
-/* Linear gradient with angle */
 .hero-linear {
-  background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%);
-  color: white;
+  background: linear-gradient(135deg, navy 0%, primary 100%);
   border-radius: 8pt;
   padding: 16pt;
 }
-
-/* Radial gradient with focal center */
 .hero-radial {
-  background: radial-gradient(circle at 30% 30%, #3b82f6 0%, #0f62fe 60%, #002d9c 100%);
-  color: white;
+  background: radial-gradient(circle at 30% 30%, teal 0%, navy 100%);
   border-radius: 8pt;
   padding: 16pt;
 }
+.hero-linear p, .hero-radial p { color: white; }
 ```
 
 - **Linear gradients:** Accept angles (`135deg`, `45deg`) or directional keywords (`to right`, `to bottom`, `to top`, `to left`).
@@ -421,41 +569,35 @@ presentlib supports native linear and radial gradients that compile into vector 
 ### Borders and corners
 
 ```css
-/* Uniform border */
-.card-bordered {
-  border: 1pt solid border;
-  border-radius: 8pt;
-}
+.card-bordered { border: 1pt solid border; border-radius: 8pt; }
+.card-dashed   { border: 1pt dashed subtle; border-radius: 8pt; }
+.card-corners  { border: 1pt solid border; border-radius: 4pt 16pt 4pt 16pt; }
+```
 
-/* Per-side accent border */
-.card-accent-border {
-  background: surface;
-  border-left: 4pt solid var(--accent);
-  border-radius: 4pt;
-  padding: 12pt 14pt;
-}
+A single side makes a rule between table rows:
+
+```css
+.table-row { border-bottom: 1pt solid border; padding: 3pt 0; gap: 8pt; }
 ```
 
 - `border-style` supports `solid`, `dashed`, and `dotted`.
 - Per-side borders (`border-top`, `border-right`, `border-bottom`, `border-left`) render as crisp edge rules.
-- `border-radius` takes a single length value applied uniformly to all four corners.
+- `border-radius` takes one to four lengths or percentages, so corners can differ (`border-radius: 4pt 12pt 0 20pt`). The per-corner properties, such as `border-top-left-radius`, and the elliptical `/` form also work.
 
 ### Box shadows and 2D transforms
 
 ```css
-/* Drop shadow */
 .card-shadow {
   background: white;
   border: 1pt solid border;
   border-radius: 8pt;
   box-shadow: 2pt 4pt 10pt rgba(0, 0, 0, 0.12);
+  padding: 16pt;
 }
-
-/* 2D Rotation */
 .rotated-tag {
   transform: rotate(-6deg);
-  background: var(--accent-teal);
-  color: white;
+  background: focus;
+  color: text;
   padding: 4pt 10pt;
   border-radius: 4pt;
   font-size: 10pt;
@@ -463,41 +605,72 @@ presentlib supports native linear and radial gradients that compile into vector 
 }
 ```
 
-- `box-shadow` uses the format `x y [blur] [colour]`. The blur defaults to `8pt` and color to `rgba(0,0,0,0.15)` when omitted.
-- `transform: rotate(<n>deg)` rotates shapes and text containers in degrees.
+Rotation applies to leaf objects: text and shapes. The tag is a `<text>` element, and `align-self="start"` keeps it as wide as its words instead of stretching it across the card:
 
-![Visual styling decorations preview](../images/guide/02-layout-and-styling/visual-styling.png)
-*Slide preview rendered by presentlib, demonstrating linear and radial gradients, accent borders, shadows, and 2D rotations.*
+```html
+<text class="rotated-tag" align-self="start">Sub-Saharan Africa</text>
+```
+
+- `box-shadow` uses the format `[inset] x y [blur] [colour]`. The blur defaults to `8pt` and color to `rgba(0,0,0,0.15)` when omitted. A comma-separated list can hold one outer and one `inset` shadow. A spread value must be `0`.
+- `transform: rotate(<n>deg)` rotates shapes and text containers in degrees. `translate()`, `scale()` and flips are also supported; [CSS reference: visual](../css-reference.md#visual) lists which objects each applies to.
+
+![Slide 6 of the layout deck: a navy-to-blue linear gradient card with 657 million people without electricity, a teal-to-navy radial gradient card with 73.6% internet use, a white card with a drop shadow and a rotated orange tag reading Sub-Saharan Africa, and four border samples below](../images/guide/02-layout-and-styling/visual-styling.png)
+*Slide 6: gradients, a shadow, a rotated tag and four border styles. Each one is a native PowerPoint fill, outline or rotation.*
+
+---
+
+## Other supported properties
+
+These are supported but not covered in detail in this chapter:
+
+| Feature | What it does | Reference |
+|---|---|---|
+| `grid-auto-flow` | Fills rows or columns first (`row`, `column`, optionally `dense`). | [Layout](../css-reference.md#layout) |
+| `inset` | Sets `top`, `right`, `bottom` and `left` of a positioned element in one declaration. | [Box model and position](../css-reference.md#box-model-and-position) |
+| `object-fit`, `object-position` | Fits or crops an `<img>` using the native picture crop. | [Visual](../css-reference.md#visual) |
+| `allow-offslide` attribute | Lets an object extend past the slide edge without a bounds warning. | [HTML reference](../html-reference.md#shapes-images-dividers-math) |
 
 ---
 
 ## Before and after: Flow layout vs. fixed coordinates
 
-When building presentation slides, authoring with flow layout is significantly more maintainable than hardcoding fixed coordinates.
+When building presentation slides, authoring with flow layout is significantly more maintainable than hardcoding fixed coordinates. Slide 7 shows the same five findings both ways.
 
 ### Comparison
 
+```css
+.finding { background: white; border: 1pt solid border; border-radius: 6pt; padding: 8pt 10pt; }
+.fixed-wrapper { position: relative; height: 282pt; }
+```
+
 ```html
-<!-- Flow Layout (Recommended) -->
-<col gap="8pt" flex="1">
-  <box class="card"><p>Item 1: Overview and objectives.</p></box>
-  <box class="card"><p>Item 2: Extended detail paragraph that wraps onto multiple lines without requiring manual recalculation of sibling positions.</p></box>
-  <box class="card"><p>Item 3: Next steps and timeline.</p></box>
+<col class="compare" flex="1">
+  <h3>Flow layout</h3>
+  <col gap="8pt">
+    <box class="finding" p-for="f in findings"><p>{{ f }}</p></box>
+  </col>
+  …
 </col>
 
-<!-- Fixed Coordinates (High Maintenance) -->
-<box class="fixed-wrapper">
-  <box class="card" style="position: absolute; left: 0; top: 0; width: 100%; height: 32pt;">
-    <p>Item 1: Overview and objectives.</p>
+<col class="compare" flex="1">
+  <h3>Fixed coordinates</h3>
+  <box class="fixed-wrapper">
+    <box class="finding" style="position: absolute; left: 0; top: 0; width: 100%; height: 50pt;">
+      <p>{{ findings[0] }}</p>
+    </box>
+    <box class="finding" style="position: absolute; left: 0; top: 58pt; width: 100%; height: 50pt;">
+      <p>{{ findings[1] }}</p>
+    </box>
+    <box class="finding" style="position: absolute; left: 0; top: 116pt; width: 100%; height: 50pt;">
+      <p>{{ findings[2] }}</p>
+    </box>
+    …
   </box>
-  <box class="card" style="position: absolute; left: 0; top: 40pt; width: 100%; height: 56pt;">
-    <p>Item 2: Extended detail paragraph that wraps onto multiple lines.</p>
-  </box>
-  <box class="card" style="position: absolute; left: 0; top: 104pt; width: 100%; height: 32pt;">
-    <p>Item 3: Next steps and timeline.</p>
-  </box>
-</box>
+  …
+</col>
 ```
+
+Each fixed card is 50 pt tall, room for two lines. To see the difference, append the sentence `In 2012 the region was home to 55% of the people without electricity.` to the second finding in `access.js` and rebuild with `--png`. On the left, the second card grows to three lines and the cards below it move down. On the right, the third line runs past the bottom of its card. `lint` flags the paragraph that extends below its card, `warning [slide 7 (592:13)]: <p> extends 7.6pt below the <box>`, and exits with `1` under `--strict`. Render the slide to see where it overlaps the next card.
 
 | Task | Flow layout (`<row>`, `<col>`, `<grid>`) | Fixed coordinates (`position: absolute`) |
 |---|---|---|
@@ -505,6 +678,44 @@ When building presentation slides, authoring with flow layout is significantly m
 | **Adding a new item** | Add one `<box>` element; layout container adapts spacing and heights. | Must recalculate offsets for every existing item and verify total bounds. |
 | **Changing card widths** | Adjust `width="200pt"` or `flex="2"`; siblings rebalance space. | Manually recompute `left` and `width` coordinates for every item. |
 | **Template and data reuse** | Works seamlessly with data loops (`p-for`) and dynamic text. | Impractical for dynamic data due to unpredictable content lengths. |
+
+![Slide 7 of the layout deck: five findings about electricity and internet access as flow-layout cards on the left and as fixed-position cards of equal height on the right](../images/guide/02-layout-and-styling/before-and-after.png)
+*Slide 7: the same findings in flow layout and at fixed coordinates.*
+
+---
+
+## Putting it together
+
+Slide 8 combines the chapter: the `.together` grid with named areas and its `@media` rule, a stack with a background photo and a gradient scrim, and two charts drawn with flex rows and absolute positions.
+
+```html
+<box class="together">
+  <stack class="hero">
+    <box class="hero-photo" alt="Sunrise over Earth's limb, photographed from the International Space Station"></box>
+    <box class="hero-scrim"></box>
+    <col class="hero-text">
+      <p class="big">{{ heroFigure }}</p>
+      <p>{{ heroText }}</p>
+      <p class="source" color="white">Photo: NASA/JSC, ISS028-E-007274</p>
+    </col>
+  </stack>
+
+  <box class="panel gap">
+    …
+  </box>
+
+  <box class="panel trend">
+    …
+  </box>
+</box>
+```
+
+- **The hero** stacks three boxes. The photo is a `background-image`, the scrim is a `linear-gradient(to bottom, transparent 25%, navy 85%)` that darkens the lower part so white text stays readable, and `justify-content: end` puts the text at the bottom.
+- **The urban and rural chart** is a dumbbell plot. Each region is a row with a white track; the two dots and the line between them are absolutely positioned at `left` percentages that `access.js` computes, and `margin-left: -5pt` centres each 10 pt dot on its value.
+- **The trend chart** is a row of 25 columns, one per year from 2000 to 2024, each with `flex: 1` and a bar whose `height` is the rural access percentage. The source has no rural estimate for Sub-Saharan Africa in 2002, so that column has no bar (`p-if="c.value !== null"`), and the chart says so. The axis title is a text box rotated with `transform: rotate(-90deg)`.
+
+![Slide 8 of the layout deck: a photo of sunrise over Earth's limb with the figure 579 million, a dumbbell chart of rural and urban access to electricity by region, and orange columns showing rural access in Sub-Saharan Africa rising from 11.7% in 2000 to 35.7% in 2024](../images/guide/02-layout-and-styling/putting-it-together.png)
+*Slide 8: named grid areas, a stack with a scrim, and two charts built from boxes.*
 
 ---
 
@@ -514,25 +725,31 @@ When building presentation slides, authoring with flow layout is significantly m
 
 | Selector | Pattern | Matching rule |
 |---|---|---|
-| Tag | `slide`, `column`, `h1`, `shape` | Matches the internal node name. |
+| Tag | `slide`, `column`, `h1`, `shape` | Matches the node name or a supported alias. |
 | Universal | `*` | Matches any element. |
 | Class | `.card`, `.card.wide` | Matches class attribute tokens. |
 | ID | `#hero` | Matches id attribute. |
-| Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(N)` | `nth-child` takes a 1-based integer index. |
+| Attribute | `[data-kind]`, `[data-kind="callout"]` | Matches attribute presence or value. |
+| Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)` | `nth-child` takes an integer, `An+B`, `odd` or `even`, counting from 1. |
+| Selector functions | `:not(.skip)`, `:is(h1, h2)`, `:where(...)` | `:where()` adds no specificity. |
+| Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)` or `none`. |
 | Descendant | `slide .card p` | Matches any descendant child. |
 | Child | `row > .card` | Matches direct child element. |
+| Sibling | `.label + p`, `.label ~ p` | Matches the next sibling, or any later sibling, in source order. |
 | Selector list | `h1, h2, h3` | Applies rule to multiple selectors. |
 | `:root` | `:root { ... }` | Evaluates custom properties only. Other properties are discarded. |
 
+The [CSS reference](../css-reference.md#selectors) lists the remaining pseudo-classes and attribute operators.
+
 ### Internal element name mapping
 
-CSS tag selectors match against internal element names rather than HTML aliases:
+These tag selectors accept both names:
 
-| HTML markup tag | Internal selector name |
+| HTML markup tag | CSS selectors |
 |---|---|
-| `<col>`, `<column>` | `column` |
-| `<img>`, `<image>` | `image` |
-| `<hr>`, `<divider>` | `divider` |
+| `<col>`, `<column>` | `col`, `column` |
+| `<img>`, `<image>` | `img`, `image` |
+| `<hr>`, `<divider>` | `hr`, `divider` |
 | `<box>`, `<div>`, `<card>`, `<section>`, `<group>` | matched by their respective tag name |
 | `<slide>` | `slide` |
 | `<layout>` (in deck templates) | `layout` |
@@ -553,31 +770,33 @@ Specificity is calculated as a three-part tuple `(IDs, Classes + Pseudo-classes,
 
 ## Ignored CSS properties and rules
 
-presentlib implements a targeted CSS subset designed for presentation slides. Unsupported CSS features are parsed and silently ignored without raising errors:
+presentlib implements a CSS subset designed for presentation slides. Unsupported CSS is skipped, and `lint` and `build` report most of it as an `advisory` line. Advisories do not fail `--strict`, so read them. The [CSS reference](../css-reference.md) lists what is supported, and its [compatibility table](../css-reference.md#compatibility-and-editability) shows how each feature maps to PowerPoint.
 
-| Unsupported feature | Example | Correct approach / Alternative |
+| Unsupported feature | Example | What happens / Alternative |
 |---|---|---|
-| Relative font/viewport units | `1.5rem`, `2em`, `50vw`, `80vh` | Use `pt`, `px`, or `%`. |
-| Math expressions | `calc(100% - 20pt)` | Use flexbox fractions (`flex="1"`), `gap`, or grid tracks (`1fr`). |
-| Media queries & keyframes | `@media (...)`, `@keyframes (...)` | Use a fixed slide size and [PowerPoint animation presets](../animations.md). |
-| Complex combinators | `div + p`, `div ~ p` | Use parent container classes or child selectors (`row > col`). |
-| Attribute selectors | `input[type="text"]`, `[data-role]` | Use class (`.role-name`) or ID selectors. |
-| Pseudo-elements | `::before`, `::after` | Use explicit HTML elements (`<text>`, `<shape>`, `<box>`). |
-| Pseudo-classes | `:hover`, `:focus`, `:not(...)` | Unsupported; ignored by compiler. |
-| Non-root variables | `.card { --card-bg: red; }` | Define all custom properties in `:root`. |
-| Advanced transforms | `scale()`, `translate()`, `matrix()` | Use width/height and layout positioning; only `rotate(<n>deg)` is supported. |
-| Outline | `outline: 2pt solid red` | Use `border` or nested containers. |
-| White-space control | `white-space: nowrap` | Use the HTML `wrap="false"` attribute on text elements. |
+| Skipped at-rules | `@import`, `@layer`, `@supports`, `@container`, `@keyframes` | Advisory. Use `<link rel="stylesheet">` or `--css` instead of `@import`, and [PowerPoint animation presets](../animations.md) instead of `@keyframes`. |
+| Non-slide media queries | `@media print` | Advisory. `@media` on slide width, height or orientation is supported. |
+| Browser states and `:has()` | `:hover`, `:focus`, `p:has(b)` | Advisory; the rule is skipped. |
+| Other pseudo-elements | `::first-line` | Advisory; only `::before` and `::after` are supported. |
+| `calc()` mixing a percentage and a length | `calc(100% - 20pt)` | Advisory; the declaration is skipped. Use `flex="1"`, `gap`, or grid tracks (`1fr`). |
+| Matrix and skew transforms | `matrix()`, `skew()` | Advisory. `translate()`, `rotate()` and `scale()` are supported. |
+| Outline | `outline: 2pt solid red` | Advisory. Use `border` or nested containers. |
+| Shadow spread | `box-shadow: 0 2pt 4pt 3pt #000` | Advisory. Use a spread of `0` or omit it. |
+| Filters, blending, layered backgrounds | `filter: blur(2pt)`, `mix-blend-mode`, `background: url(a.png), linear-gradient(...)` | Advisory. |
+| Browser-only properties | `float`, `overflow`, `transition`, `cursor`, `text-shadow` | Advisory. |
+| Auto-repeated grid tracks | `repeat(auto-fill, 100pt)` | Advisory; the grid falls back to its `columns` attribute or two equal columns. |
 
 ---
 
 ## Edge cases and considerations
 
-1. **HTML attributes vs. CSS properties:** Attributes like `align`, `justify`, `bg`, `radius`, `line`, and `valign` are convenience shortcuts. Advanced styling like `box-shadow`, `min-width`, `display`, and `transform` must be defined in `<style>` blocks or inline `style="..."`.
-2. **Padding and gap restrictions:** `padding`, `margin`, `gap`, `row-gap`, and `column-gap` only accept absolute lengths (`pt`, `px`, `cm`, `in`). Percentages on padding or gaps are not supported.
-3. **Variable scope:** Only custom properties declared in `:root` are evaluated. Variables declared on classes or child tags are not read.
+1. **HTML attributes vs. CSS properties:** Attributes like `align`, `justify`, `bg`, `radius`, `line`, and `valign` are convenience shortcuts. Advanced styling like `box-shadow`, `min-width`, `display`, and `transform` must be defined in `<style>` blocks or inline `style="..."`. As attributes they have no effect. `box-shadow` and `min-width` print `CSS property 'box-shadow' on <box> is ignored as an attribute. Use a stylesheet or style="…".`, and `display` and `transform` are ignored without an advisory. A common misspelling such as `aling` prints `Unrecognized attribute 'aling' on <row>. Did you mean 'align'?`, and `layout="row"` on a `<box>` prints `'layout' on <box> is ignored. Use a container such as <row> or <column>.`
+2. **Percentage padding and gaps:** Percentages on `padding` and `margin` resolve against the containing box's width, even for top and bottom. A percentage `column-gap` resolves against the container's width and a percentage `row-gap` against its height.
+3. **Variable scope:** Custom properties cascade and inherit like other CSS properties, so a variable set on `.card` applies inside every card. Only `:root` variables create theme tokens and override theme fonts.
 4. **Stack overlay sizing:** Elements inside a `<stack>` that are not positioned with `position: absolute` will expand to fill the stack container. Position badges and pins explicitly with `position: absolute; right: ...; top: ...;`.
-5. **Layout inspection:** If a container does not size as expected, run `presentlib build <file> --svg <dir> --show-boxes` to inspect the bounding boxes of every rendered node.
+5. **Stretched items and `aspect-ratio`:** In a row with the default `align="stretch"`, an item's height comes from the row, and `aspect-ratio` has no effect. Set `align="start"` on the row or `align-self` on the item.
+6. **`auto` grid tracks:** `grid-template-rows: auto 1fr` gives two equal rows, because an explicit `auto` track is one fraction. Write `max-content 1fr` for a first row sized to its content.
+7. **Layout inspection:** If a container does not size as expected, run `presentlib build <file> --svg <dir> --show-boxes` to inspect the bounding boxes of every rendered node, or `presentlib inspect <file> --layout` for the computed coordinates.
 
 ---
 

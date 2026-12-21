@@ -1,151 +1,87 @@
 <!doctype html>
-<deck title="Orbital Relay — Five-Tab Accordion" size="16:9" theme="dark">
-  <style>
-    slide { padding: 0; background: #0e0a1a; }
+<!-- Scenario 6: a kiosk-style data explorer. tabs.json lists the tabs; explorer.js computes every
+     figure from the public data in data/. One slide repeats per tab with p-for, Flexbox sizes the tabs
+     and the accordion, and Morph moves the panels, the tab marker and the shared labels between states.
+     Clicks on the stage do not advance the deck: the tabs and the panels are the navigation. -->
+<deck title="Climate indicators explorer" author="presentlib examples" size="16:9" lang="en"
+      advance-on-click="false">
+  <link rel="stylesheet" href="explorer.css" />
+  <script src="explorer.js"></script>
 
-    .accordion { width: 960pt; height: 540pt; gap: 0; }
-
-    /* Cover hero (left 600pt alongside the 5 parked 72pt tabs) */
-    .cover-hero {
-      flex: 1;
-      height: 540pt;
-      padding: 112pt 58pt 64pt 58pt;
-      gap: 22pt;
-      background: radial-gradient(circle at 22% 28%, #251a47 0%, #0e0a1a 74%);
-    }
-    .cover-kicker {
-      font-family: Arial; font-size: 12pt; font-weight: bold;
-      letter-spacing: 2.5pt; color: #c4b5fd;
-    }
-    .cover-title {
-      font-family: Georgia; font-size: 68pt; font-weight: normal;
-      line-height: 1.05; color: #ffffff;
-    }
-    .cover-sub {
-      width: 456pt; font-family: Arial; font-size: 19pt;
-      line-height: 1.48; color: #d6ceea;
-    }
-    .cta-btn {
-      margin-top: 14pt; width: 188pt; height: 46pt;
-      background: #c4b5fd; color: #110c21;
-      font-family: Arial; font-size: 15pt; font-weight: bold;
-      text-align: center; vertical-align: middle;
-    }
-
-    /* Parent panel: collapsed 72pt vertical spine by default */
-    .panel { position: relative; width: 72pt; height: 540pt; }
-    .panel.open { flex: 1; }
-    .panel .bg {
-      position: absolute; inset: 0;
-      box-shadow: -8pt 0 24pt rgba(0, 0, 0, 0.45);
-    }
-
-    /* Child elements inherit position & active state from .panel / .panel.open */
-    .panel .bar { position: absolute; left: 0; top: 34pt; width: 4pt; height: 28pt; opacity: 0.3; }
-    .panel.open .bar { height: 92pt; opacity: 1; }
-
-    .panel .num {
-      position: absolute; left: 0; top: 28pt; width: 72pt; height: 40pt;
-      font-family: Arial; font-size: 19pt; font-weight: bold;
-      text-align: center; vertical-align: middle; color: #d0c7e6;
-    }
-    .panel .vlabel { position: absolute; left: 0; top: 352pt; width: 72pt; height: 160pt; }
-    .panel .hit { position: absolute; left: 0; top: 0; width: 72pt; height: 540pt; background: transparent; }
-
-    /* Editorial content inside the expanded panel */
-    .panel .rings { position: absolute; left: 382pt; top: 14pt; width: 270pt; height: 240pt; }
-    .panel .watermark {
-      position: absolute; left: 368pt; top: 14pt; width: 276pt;
-      font-family: Georgia; font-size: 168pt; font-weight: bold;
-      text-align: right; line-height: 1.0;
-    }
-    .panel .content { position: absolute; left: 86pt; top: 80pt; width: 510pt; gap: 18pt; }
-    .panel .eyebrow { font-family: Arial; font-size: 12pt; font-weight: bold; letter-spacing: 2.5pt; }
-    .panel h1 { font-family: Georgia; font-size: 46pt; font-weight: normal; line-height: 1.08; color: #ffffff; }
-    .panel .summary { width: 484pt; font-family: Arial; font-size: 19pt; line-height: 1.5; color: #ebe6f7; }
-    .panel .kpis {
-      margin-top: 28pt; gap: 36pt;
-    }
-    .panel .kpi { width: 230pt; gap: 10pt; }
-    .panel .kpi-val { font-family: Georgia; font-size: 50pt; font-weight: normal; line-height: 1.0; color: #ffffff; }
-    .panel .kpi-lbl { font-family: Arial; font-size: 11pt; font-weight: bold; letter-spacing: 1.8pt; color: #d4cae8; }
-    .panel .cover-link {
-      position: absolute; left: 86pt; top: 494pt; width: 140pt;
-      font-family: Arial; font-size: 11pt; font-weight: bold;
-      letter-spacing: 1.6pt; color: #b7aad6;
-    }
-  </style>
-
-  <script>
-    export const tabs = loadJSON("tabs.json").map((t) => ({
-      ...t,
-      grad: `linear-gradient(165deg, ${t.bgTop} 0%, ${t.bgBottom} 100%)`,
-    }));
-  </script>
-
-  <!-- Slide 0: Closed-book cover with all 5 vertical tabs parked on the right -->
-  <slide name="cover" transition="none">
-    <row class="accordion">
-      <column class="cover-hero">
-        <p class="cover-kicker">FIVE-PHASE LAUNCH ARCHITECTURE</p>
-        <h1 class="cover-title" morph-id="hero-title">Orbital Relay</h1>
-        <p class="cover-sub">Click any vertical tab to glide directly to a phase—or advance to open the deck.</p>
-        <a href="#{{ tabs[0].slug }}">
-          <shape class="cta-btn" kind="rounded" morph-id="cta-pill">Open Phase 01 →</shape>
-        </a>
+  <slide p-for="(view, active) in VIEWS" name="{{ view.slug }}"
+         transition="morph" transition-option="objects" transition-duration="700ms">
+    <row class="top">
+      <column>
+        <p class="app" morph-id="app">Climate indicators</p>
+        <p class="app-sub" morph-id="app-sub">Public records from NOAA, NASA and NSIDC</p>
       </column>
-      <box p-for="t in tabs" class="panel">
-        <shape class="bg" style="background: {{ t.grad }};" morph-id="panel-{{ t.id }}" />
-        <shape class="bar" fill="{{ t.accent }}" morph-id="bar-{{ t.id }}" />
-        <p class="num" morph-id="num-{{ t.id }}">{{ t.num }}</p>
-        <svg class="vlabel" viewBox="0 0 72 160" morph-id="vlabel-{{ t.id }}" decorative>
-          <text x="41" y="148" fill="#bfb4db" font-family="Arial" font-size="12" font-weight="bold"
-                letter-spacing="2.4" transform="rotate(-90 41 148)">{{ t.shortLabel }}</text>
-        </svg>
-        <a href="#{{ t.slug }}"><shape class="hit" /></a>
-      </box>
+      <row class="tabs">
+        <a p-for="(t, i) in TABS" href="#{{ t.slug }}" title="Open {{ t.tab }}">
+          <column class="{{ i === active ? 'tab on' : 'tab' }}">
+            <p morph-id="tab-{{ t.id }}">{{ t.tab }}</p>
+            <shape p-if="i === active" class="marker" fill="{{ t.color }}" morph-id="marker" decorative />
+          </column>
+        </a>
+      </row>
     </row>
-  </slide>
 
-  <!-- Slides 1..5: Generated Full-Height Morph Accordion -->
-  <slide p-for="(active, activeIdx) in tabs" name="{{ active.slug }}"
-         transition="morph" transition-option="objects" transition-duration="750ms">
+    <h1 morph-id="title">{{ view.title }}</h1>
+    <p class="sub" morph-id="subtitle">{{ view.subtitle }}</p>
+
     <row class="accordion">
-      <box p-for="(t, idx) in tabs" class="{{ idx === activeIdx ? 'panel open' : 'panel' }}">
-        <shape class="bg" style="background: {{ t.grad }};" morph-id="panel-{{ t.id }}" />
-        <shape class="bar" fill="{{ t.accent }}" morph-id="bar-{{ t.id }}" />
-        <p class="num" color="{{ idx === activeIdx ? t.accent : '#d0c7e6' }}" morph-id="num-{{ t.id }}">{{ t.num }}</p>
-        <svg class="vlabel" viewBox="0 0 72 160" morph-id="vlabel-{{ t.id }}" decorative>
-          <text x="41" y="148" fill="{{ idx === activeIdx ? t.accent : '#bfb4db' }}" font-family="Arial"
-                font-size="12" font-weight="bold" letter-spacing="2.4" transform="rotate(-90 41 148)">{{ t.shortLabel }}</text>
-        </svg>
-        <a p-if="idx !== activeIdx" href="#{{ t.slug }}"><shape class="hit" /></a>
+      <column p-for="(p, i) in PANELS"
+              class="{{ active === 0 ? 'panel card' : (i + 1 === active ? 'panel open' : 'panel') }}">
+        <shape class="bg" morph-id="panel-{{ p.id }}" decorative />
+        <p class="name" morph-id="name-{{ p.id }}">{{ p.tab }}</p>
 
-        <svg p-if="idx === activeIdx" class="rings" viewBox="0 0 270 240" decorative>
-          <circle cx="150" cy="112" r="82" fill="none" stroke="{{ t.watermark }}" stroke-width="1.5" />
-          <circle cx="150" cy="112" r="112" fill="none" stroke="{{ t.watermark }}" stroke-width="1" />
-        </svg>
-        <p p-if="idx === activeIdx" class="watermark" color="{{ t.watermark }}" morph-id="watermark">{{ t.num }}</p>
-
-        <column p-if="idx === activeIdx" class="content">
-          <p class="eyebrow" color="{{ t.accent }}">PHASE {{ t.num }} · {{ t.year }}</p>
-          <h1>{{ t.title }}</h1>
-          <p class="summary">{{ t.summary }}</p>
-          <row class="kpis">
-            <column class="kpi">
-              <p class="kpi-val" color="{{ t.accent }}">{{ t.metricValue }}</p>
-              <p class="kpi-lbl">{{ t.metricLabel }}</p>
-            </column>
-            <column class="kpi">
-              <p class="kpi-val">{{ t.secondaryValue }}</p>
-              <p class="kpi-lbl">{{ t.secondaryLabel }}</p>
-            </column>
-          </row>
+        <!-- Overview card or closed panel: the latest value and a sparkline -->
+        <column p-if="i + 1 !== active" flex="1">
+          <p class="value" morph-id="value-{{ p.id }}">{{ p.card.value }}</p>
+          <p class="unit" morph-id="unit-{{ p.id }}">{{ p.card.unit }}</p>
+          <p class="change" morph-id="change-{{ p.id }}">{{ p.card.change }}</p>
+          <p class="unit" morph-id="since-{{ p.id }}">{{ p.card.since }}</p>
+          <chart class="spark" kind="line" categories="{{ p.spark.categories }}" show-legend="false"
+                 morph-id="spark-{{ p.id }}" alt="{{ p.spark.alt }}">
+            <series name="{{ p.name }}" color="{{ p.color }}" values="{{ p.spark.values }}" marker="none" />
+            <axis pos="left" visible="false" gridlines="false" min="{{ p.spark.min }}" max="{{ p.spark.max }}" />
+            <axis pos="bottom" visible="false" />
+          </chart>
+          <p class="finding" morph-id="finding-{{ p.id }}">{{ p.title }}</p>
         </column>
+        <a p-if="i + 1 !== active" href="#{{ p.slug }}" title="Open {{ p.tab }}"><shape class="hit" decorative /></a>
 
-        <a p-if="idx === activeIdx" href="#cover"><p class="cover-link">← COVER</p></a>
-      </box>
+        <!-- Open panel: the full record, three facts and the decades -->
+        <row p-if="i + 1 === active" class="body">
+          <chart class="full" kind="line" categories="{{ p.chart.categories }}" show-legend="false" alt="{{ p.chart.alt }}">
+            <series name="{{ p.name }}" color="{{ p.color }}" values="{{ p.chart.values }}" marker="none"
+                    label-points="{{ p.chart.labelPoint }}" format="{{ p.chart.format }}" />
+            <axis pos="left" min="{{ p.chart.min }}" max="{{ p.chart.max }}" major-interval="{{ p.chart.step }}"
+                  title="{{ p.chart.title }}" />
+            <axis pos="bottom" label-interval="{{ p.chart.every }}" />
+            <data-labels visible="false" position="above" />
+            <ref-line p-if="p.chart.ref" axis="left" value="{{ p.chart.ref.value }}" label="{{ p.chart.ref.label }}" />
+          </chart>
+          <column class="facts">
+            <column p-for="f in p.facts" class="fact">
+              <p class="fact-value">{{ f.value }}</p>
+              <p class="fact-label">{{ f.label }}</p>
+            </column>
+            <p class="decade-title">{{ p.decadeTitle }}</p>
+            <chart class="decades" kind="bar" categories="{{ p.decades.categories }}" show-legend="false"
+                   gap-width="35" alt="{{ p.decades.alt }}">
+              <series name="{{ p.decadeTitle }}" color="{{ p.color }}" values="{{ p.decades.values }}"
+                      show-values format="{{ p.decades.format }}" />
+              <axis pos="bottom" visible="false" gridlines="false" min="{{ p.decades.min }}" max="{{ p.decades.max }}" />
+            </chart>
+          </column>
+        </row>
+      </column>
     </row>
-    <notes><p>{{ active.notes }}</p></notes>
+
+    <column class="foot">
+      <p class="src" morph-id="source">{{ active === 0 ? OVERVIEW_SOURCE : view.source }}</p>
+      <p class="src" morph-id="disclaimer">{{ DISCLAIMER }}</p>
+    </column>
+    <notes><p>{{ view.notes }}</p></notes>
   </slide>
 </deck>

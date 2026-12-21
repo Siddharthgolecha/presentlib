@@ -1,116 +1,157 @@
 <!doctype html>
-<deck title="Nightly tests and the release cutoff" size="16:9">
-  <style>
-    slide { background: #F5F5EF; padding: 42pt 52pt; gap: 15pt; font-family: Arial; color: #172D2A; }
-    h1 { font-size: 37pt; line-height: 1.1; }
-    h2 { font-size: 23pt; line-height: 1.1; }
-    p { font-size: 16pt; line-height: 1.25; }
-    .kicker { font-size: 11pt; font-weight: bold; letter-spacing: 1.4pt; color: #386762; }
-    .source { font-size: 11pt; color: #4B615C; }
-    .metric { font-size: 54pt; font-weight: bold; line-height: 1; color: #056050; }
-    .number { width: 52pt; flex-shrink: 0; font-size: 24pt; font-weight: bold; color: #056050; }
-    .band { border-top: 1pt solid #BBC9C2; padding-top: 17pt; gap: 15pt; align-items: start; }
-    .minutes { font-size: 24pt; font-weight: bold; text-align: right; width: 120pt; flex-shrink: 0; }
-    .muted { color: #4B615C; }
-    .selected { background: #0B473E; padding: 23pt; gap: 13pt; color: #FFFFFF; }
-    .selected h2 { color: #FFFFFF; }
-    .alternate { border: 1pt solid #BBC9C2; padding: 23pt; gap: 13pt; }
-    .cost { font-size: 33pt; font-weight: bold; }
-    .option-label { font-size: 11pt; font-weight: bold; letter-spacing: 1pt; }
-  </style>
-  <script>
-    const D = loadJSON("decision.json");
-    const causes = D.causes.map((cause, index) => ({ ...cause, index: index + 1 }));
-    causes.forEach(c => {
-      if (!c.fix || !c.fit) throw new Error("Missing resolution for cause " + c.index);
-    });
-    if (!D.draft && /\[TBD:[^\]]*\]/.test(JSON.stringify(D))) {
-      throw new Error("Unresolved decision brief");
-    }
-    const latest = D.medianMinutes[D.medianMinutes.length - 1];
-    const total = key => causes.reduce((sum, c) => sum + c[key], D.otherMinutes);
-    if (total("minutes") !== latest) throw new Error("Timing split does not reconcile");
-    const projected = total("proposedMinutes");
-    const cost = D.decision.engineers * D.decision.weeks * D.decision.weeklyCostPerEngineer;
-  </script>
+<!--
+  Decision brief: approve a CI pilot for this repository, from its own GitHub Actions history.
 
+  data/ci-history.json  every CI, Playground and Docs run in the window, with job and step timings,
+                        per-browser test results and the reason each failed CI run stopped
+  decision.json         the ask: owner, deadline, causes with their fixes, and the pass marks
+  brief.js              reconciliation checks, derived figures and the projection (build-time only)
+  styles.css            type scale and colour tokens
+  tools/fetch-ci.py     rebuilds data/ci-history.json with the GitHub CLI (read-only)
+
+  Four beats: the situation and its consequence, two causes, one fix per cause, and the decision
+  between the pilot and keeping the workflows as they are. The numbers come from brief.js; the
+  headlines are claims, so read them again when the data changes.
+-->
+<deck title="Decision brief: a CI pilot for presentlib" author="presentlib example" size="16:9">
+  <link rel="stylesheet" href="styles.css" />
+  <script src="brief.js"></script>
+
+  <!-- 1 · Situation: the wait, what it is made of, and what failed checks add to it -->
   <slide name="Situation">
-    <p class="kicker">RELEASE ENGINEERING · DECISION BRIEF</p>
-    <h1 morph-id="problem">Nightly tests miss the release cutoff</h1>
-    <row flex="1" gap="36pt" align="center">
-      <column flex="3" gap="7pt">
-        <p size="13pt">Median nightly test duration by week (minutes)</p>
-        <chart kind="line" height="238pt" categories="{{ D.weeks.join(', ') }}"
-               alt="The weekly medians were {{ D.medianMinutes.join(', ') }} minutes. The release cutoff is {{ D.cutoffMinutes }} minutes."
-               show-legend="false">
-          <series name="Median run" values="{{ D.medianMinutes.join(', ') }}" color="#056050" marker="circle" />
-          <axis pos="left" min="0" max="240" major-interval="60" />
-          <ref-line axis="left" value="{{ D.cutoffMinutes }}" label="Cutoff" color="#765412" dashed />
+    <h1 morph-id="problem">A change to crates/ now waits {{ m1(NOW) }} minutes for its last check, up from {{ m1(BEFORE) }}</h1>
+    <p class="lede">A push or pull request that touches crates/ starts three workflows: CI runs the Rust checks, Docs builds the site, and Playground builds the compiler for the browser and tests it in three browsers. Playground finished last in {{ TRIO.last === TRIO.n ? "all " + TRIO.n : TRIO.last + " of " + TRIO.n }} commits that started all three.</p>
+    <row flex="1" gap="30pt">
+      <column width="{{ RUNS_CHART.w }}pt" gap="4pt">
+        <p class="cap">Minutes from start to finish, each passing Playground run</p>
+        <chart kind="column" width="{{ RUNS_CHART.w }}pt" flex="1" categories="{{ runsChart.categories }}" gap-width="45"
+               show-legend="false" alt="{{ runsChart.alt }}">
+          <plot-area x="{{ RUNS_CHART.plotX }}" y="0.06" w="{{ RUNS_CHART.plotW }}" h="0.86" />
+          <series name="Playground run" color="primary" values="{{ runsChart.values }}" show-values="true"
+                  label-points="{{ runsChart.label }}" format="0.0" />
+          <axis pos="left" min="0" max="10" major-interval="2" gridline-color="border" />
+        </chart>
+        <row style="padding-left: {{ RUNS_CHART.w * RUNS_CHART.plotX }}pt" width="{{ RUNS_CHART.w * (RUNS_CHART.plotX + RUNS_CHART.plotW) }}pt" gap="0pt">
+          <p p-for="d in runsChart.days" class="day" flex="{{ d.n }}">{{ d.label }}</p>
+        </row>
+        <p class="fine">Times are run starts (UTC). The {{ H.playground.length - GREEN.length }} failed Playground runs are left out: they stopped before the last check.</p>
+      </column>
+      <column flex="1" gap="13pt" justify="center">
+        <column class="fact">
+          <p><span class="fig">{{ TESTS.now }}</span> <span class="fig-unit">browser tests</span></p>
+          <p>Up from {{ TESTS.before }} until {{ day(LAST_DAY) }}: {{ PER_BROWSER }} tests in each of Chromium, Firefox and WebKit, run for the release build and again for the debug build.</p>
+        </column>
+        <column class="fact">
+          <p><span class="fig">{{ m1(RUNNER.playground) }}</span> <span class="fig-unit">runner-minutes a run</span></p>
+          <p>The median Playground run spreads over six jobs, against {{ m1(RUNNER.ci) }} runner-minutes for a passing CI run.</p>
+        </column>
+        <column class="fact">
+          <p><span class="fig">{{ COUNT.passed }} of {{ CI.length }}</span> <span class="fig-unit">CI runs passed</span></p>
+          <p>Each of the other {{ FAILED }} needed a fix, a new push and another full wait. From {{ day(STREAK.first) }}, {{ STREAK.n }} runs failed in a row; the next pass came {{ span(STREAK.first, STREAK.green) }} after the first failure.</p>
+        </column>
+      </column>
+    </row>
+    <p class="source" morph-id="source">{{ SRC }}</p>
+    <notes><p>Open with the wait. The chart shows every passing Playground run; the jump on {{ day(LAST_DAY) }} came with {{ TESTS.now - TESTS.before }} new browser tests. Then the second problem: most CI runs fail, and every failure restarts the wait. So why is this happening?</p></notes>
+  </slide>
+
+  <!-- 2 · Complication: two causes, each with its own proof -->
+  <slide name="Causes" transition="morph" transition-option="objects" transition-duration="600ms">
+    <p class="restate" morph-id="problem">A change to crates/ waits {{ m1(NOW) }} minutes for its last check, and {{ FAILED }} of {{ CI.length }} CI runs failed</p>
+    <h1>Two causes: the browsers run in turn, and format and lint fail only in CI</h1>
+    <row flex="1" gap="28pt">
+      <column flex="3" gap="6pt">
+        <row class="head"><p class="num" morph-id="cause-1">1</p><h2 morph-id="head-1">{{ CAUSES[0].cause }}</h2></row>
+        <p>Each build variant gets one browser job, which runs Chromium, then Firefox, then WebKit on two workers. On the {{ TRACE.length }} pushes to main, the test step took {{ STEP_SHARE.lo }} to {{ STEP_SHARE.hi }} of the run. {{ BROWSER_NAME[SLOWEST] }} alone takes {{ SHARE(SLOWEST) }} of all browser-test time.</p>
+        <p class="cap">Where each push to main spent its minutes</p>
+        <chart kind="stacked_bar" morph-id="trace" flex="1" categories="{{ traceChart.categories }}" gap-width="35" alt="{{ traceChart.alt }}">
+          <plot-area x="0.17" y="0.02" w="0.80" h="0.79" />
+          <series p-for="s in traceChart.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}"
+                  show-values="{{ s.labels ? 'true' : 'false' }}" label-color="text" format="0.0" />
+          <axis pos="bottom" min="0" max="10" major-interval="1" gridline-color="border" />
+          <legend pos="bottom" />
+        </chart>
+        <p class="fine">{{ SETUP_NOTE }}</p>
+      </column>
+      <column flex="2" gap="6pt">
+        <row class="head"><p class="num" morph-id="cause-2">2</p><h2 morph-id="head-2">{{ CAUSES[1].cause }}</h2></row>
+        <p>{{ CAUGHT }} of the {{ FAILED }} failed CI runs stopped at rustfmt or Clippy, the two checks CI runs first and a laptop can run before pushing. All {{ COUNT.clippy }} Clippy failures were one lint, {{ LINTS.join(", ") }}, from the stable toolchain CI installs on every run (Rust {{ RUSTC.join(", ") }}). The {{ FMT.length }} rustfmt failures came within {{ span(FMT[0].created, FMT[FMT.length - 1].created) }}.</p>
+        <p class="cap">Every CI run, {{ WINDOW.from }} to {{ WINDOW.to }}, oldest first</p>
+        <grid columns="12" gap="3pt">
+          <shape p-for="c in CELLS" morph-id="{{ c.morph }}" bg="{{ c.fill }}" height="25pt" decorative />
+        </grid>
+        <grid columns="3" gap="5pt 10pt">
+          <row p-for="o in OUTCOMES" class="key"><shape class="chip" bg="{{ o.key }}" decorative /><p>{{ o.name }} {{ o.n }}</p></row>
+        </grid>
+        <p class="fine" morph-id="strip-note">The longest failing streak ran {{ STREAK.n }} runs from {{ day(STREAK.first) }}, {{ STREAK.caught }} of them at rustfmt or Clippy, and ended {{ span(STREAK.first, STREAK.green) }} after it began.</p>
+      </column>
+    </row>
+    <p class="source" morph-id="source">{{ SRC }} Test-step shares from Playwright's per-test durations.</p>
+    <notes><p>Two separate causes. The trace shows the three browsers queued inside one job, and the setup and build stages around them. The strip shows that most failures are checks a laptop can run before pushing: one Clippy lint that only the newer CI toolchain knows, and a burst of formatting failures on {{ day(FMT[0].created) }}.</p></notes>
+  </slide>
+
+  <!-- 3 · Resolution: one fix per cause, in the same places -->
+  <slide name="Resolution" transition="morph" transition-option="objects" transition-duration="600ms">
+    <p class="restate">The pilot: one change for each cause, and nothing else</p>
+    <h1>Shard by browser and check before pushing: a projected {{ m1(NOW_SHARDED) }}-minute run</h1>
+    <row flex="1" gap="28pt">
+      <column flex="3" gap="6pt">
+        <row class="head"><p class="num" morph-id="cause-1">1</p><h2 morph-id="head-1">{{ CAUSES[0].fix }}</h2></row>
+        <p>{{ CAUSES[0].fit }} On the {{ TRACE.length }} pushes to main the median run falls from {{ m1(TRACE_NOW) }} to {{ m1(TRACE_SHARDED) }} minutes, and the {{ day(LAST_DAY) }} runs from {{ m1(NOW) }} to {{ m1(NOW_SHARDED) }}.</p>
+        <p class="cap">The same pushes with one job per browser (projection)</p>
+        <chart kind="stacked_bar" morph-id="trace" flex="1" categories="{{ shardChart.categories }}" gap-width="35" alt="{{ shardChart.alt }}">
+          <plot-area x="0.17" y="0.02" w="0.80" h="0.79" />
+          <series p-for="s in shardChart.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}"
+                  show-values="{{ s.labels ? 'true' : 'false' }}" label-color="text" format="{{ s.format || '0.0' }}" />
+          <axis pos="bottom" min="0" max="10" major-interval="1" gridline-color="border" />
+          <legend pos="bottom" />
         </chart>
       </column>
-      <column flex="2" gap="12pt">
-        <p class="metric">{{ latest }}&nbsp;min</p>
-        <p>The run now finishes after the {{ D.cutoffMinutes }}-minute approval window. Gated fixes wait for the next business day.</p>
+      <column flex="2" gap="6pt">
+        <row class="head"><p class="num" morph-id="cause-2">2</p><h2 morph-id="head-2">{{ CAUSES[1].fix }}</h2></row>
+        <p>{{ CAUSES[1].fit }} Pinning Rust {{ RUSTC.join(", ") }} gives every laptop the Clippy that failed {{ COUNT.clippy }} runs. The hollow cells are the {{ CAUGHT }} runs that would have stopped before the push.</p>
+        <p class="cap">Every CI run, {{ WINDOW.from }} to {{ WINDOW.to }}, oldest first</p>
+        <grid columns="12" gap="3pt">
+          <shape p-for="c in CELLS" morph-id="{{ c.morph }}" bg="{{ c.after }}" line="{{ c.line }}" height="25pt" decorative />
+        </grid>
+        <grid columns="3" gap="5pt 10pt">
+          <row p-for="o in OUTCOMES" class="key"><shape class="chip" bg="{{ caughtBy(o.key) ? 'background' : o.key }}" line="{{ caughtBy(o.key) ? o.key : 'none' }}" decorative /><p>{{ o.name }} {{ o.n }}</p></row>
+        </grid>
+        <p class="fine" morph-id="strip-note">The {{ FAILED - CAUGHT }} other failures still surface in CI, as they should: a failing test needs the full suite, and the hook only moves the two quickest checks forward.</p>
       </column>
     </row>
-    <p class="source">Illustrative weekly CI medians · March 2027</p>
-    <notes><p>Start with the missed release window. The chart and trace are fictional training data. The cutoff is the time available from the start of the nightly run to release approval.</p></notes>
+    <p class="source" morph-id="source">{{ SRC }} Projection: each of the six shards keeps its variant's observed setup and clean-up and runs one browser's share of the observed test step; the build stages and publishing are unchanged.</p>
+    <notes><p>Each fix arrives where its cause was. Sharding does not change a test: every variant still runs {{ TESTS.now }} tests, split over three jobs, and WebKit becomes the critical path. The toolchain pin and the hook move the two cheapest checks to the laptop. Tests and the rest still fail in CI, as they should. The projection is the method in the footer, not a measurement; the pilot measures it.</p></notes>
   </slide>
 
-  <slide name="Causes" transition="morph" transition-option="objects" transition-duration="450ms">
-    <p class="kicker" morph-id="problem">NIGHTLY TESTS MISS THE RELEASE CUTOFF</p>
-    <h1>Two workloads account for the delay</h1>
-    <column flex="1" justify="center" gap="30pt">
-      <row p-for="c in causes" class="band">
-        <p class="number" morph-id="cause-{{ c.index }}">{{ c.index }}</p>
-        <column flex="1" gap="7pt">
-          <h2>{{ c.cause }}</h2>
-          <p class="muted">{{ c.evidence }}</p>
-        </column>
-        <p class="minutes">{{ c.minutes }}&nbsp;min</p>
-      </row>
-    </column>
-    <p class="source">Illustrative run trace · Remaining checks take {{ D.otherMinutes }} minutes.</p>
-    <notes><p>The two causes are separate. Use the trace to show where time is spent before presenting any proposal.</p></notes>
-  </slide>
-
-  <slide name="Resolution" transition="morph" transition-option="objects" transition-duration="450ms">
-    <p class="kicker">RUNNER AND DATABASE TEST PLAN</p>
-    <h1>Snapshots and sharding target {{ projected }} minutes</h1>
-    <column flex="1" justify="center" gap="30pt">
-      <row p-for="c in causes" class="band">
-        <p class="number" morph-id="cause-{{ c.index }}">{{ c.index }}</p>
-        <column flex="1" gap="7pt">
-          <h2>{{ c.fix }}</h2>
-          <p class="muted">{{ c.fit }}</p>
-        </column>
-        <p class="minutes">{{ c.proposedMinutes }}&nbsp;min</p>
-      </row>
-    </column>
-    <p class="source">Illustrative component replays plus {{ D.otherMinutes }} unchanged minutes. Confirm the estimate over 10 full nightly runs.</p>
-    <notes><p>Restore a known snapshot and balance browser shards by their recent runtimes. Stop the pilot and restore the old job if a result differs from the serial suite. Acceptance requires 10 nightly runs within the cutoff and no dropped tests.</p></notes>
-  </slide>
-
-  <slide name="Decision" transition="fade" transition-duration="280ms">
-    <p class="kicker">{{ D.decision.owner.toUpperCase() }} · DECIDE BY {{ D.decision.by.toUpperCase() }}</p>
-    <h1>Approve the April test pilot</h1>
-    <row flex="1" gap="20pt">
-      <column class="selected" flex="1">
-        <p class="option-label" color="#DEF3E2">OPTION A · RECOMMEND</p>
-        <h2>Fund four weeks of work</h2>
-        <p class="cost">&#36;{{ cost / 1000 }}k</p>
-        <p>{{ D.decision.engineers }} engineers for {{ D.decision.weeks }} weeks. Aim for a {{ projected }}-minute run with the full suite intact.</p>
-        <p>Move one April engineering milestone to reserve capacity.</p>
+  <!-- 4 · Decision: the ask, two real options, and how the pilot is judged -->
+  <slide name="Decision" transition="fade" transition-duration="300ms">
+    <h1>Approve a {{ D.pilotRuns }}-run CI pilot by {{ D.by }}</h1>
+    <p class="lede">{{ D.decision }}</p>
+    <row gap="18pt">
+      <column class="option selected" flex="1">
+        <p class="label" color="on-dark">Option A, recommended</p>
+        <h2>Run the pilot on the next {{ D.pilotRuns }} Playground runs</h2>
+        <p class="cost">+{{ m1(EXTRA) }} runner-minutes a run</p>
+        <p>Outcome: about {{ m1(NOW_SHARDED) }} minutes to the last check instead of {{ m1(NOW) }} (projected), and {{ CAUGHT }} of the {{ FAILED }} failures seen so far stopped before the push.</p>
+        <p>Effort: one pull request with the matrix, rust-toolchain.toml and the hook. At the history's pace, {{ D.pilotRuns }} runs take about {{ PILOT_RUNS_DAYS }} days of active work.</p>
       </column>
-      <column class="alternate" flex="1">
-        <p class="option-label muted">OPTION B</p>
-        <h2>Keep the April roadmap</h2>
-        <p class="cost">$0</p>
-        <p>Keep both engineers on their planned work. Move gated approvals to the next business day.</p>
-        <p>Budget an extra business day for each gated release.</p>
+      <column class="option alternate" flex="1">
+        <p class="label" color="muted">Option B</p>
+        <h2>Keep the current workflows</h2>
+        <p class="cost">No added runner time</p>
+        <p>Keeps two browser jobs, the current {{ m1(RUNNER.playground) }} runner-minutes a run and the floating stable toolchain.</p>
+        <p>Lives with about {{ m1(NOW) }} minutes a change, longer as the suite grows, and with format and lint failures reported by CI. Run cargo fmt and cargo clippy by hand before each push.</p>
       </column>
     </row>
-    <p class="source">Illustrative costs · Option A values internal time at $3,000 per engineer-week.</p>
-    <notes><p>Ask the engineering director to choose by the date shown. If choosing A, name the two engineers and the milestone to move. If choosing B, calendar the morning release handoff.</p></notes>
+    <table class="plan" borders="horizontal" header-fill="surface" col-widths="1.1, 1.9, 2.6">
+      <thead><tr><th>Question</th><th>Measure</th><th>Pass mark</th></tr></thead>
+      <tbody>
+        <tr p-for="m in MEASURES"><td><b>{{ m.question }}</b></td><td>{{ m.measure }}</td><td>{{ m.pass }}</td></tr>
+      </tbody>
+    </table>
+    <p class="owner"><b>Decision owner:</b> {{ D.owner }} · <b>Decide by:</b> {{ D.by }} · <b>Stop rule:</b> revert both changes if a shard drops a test or a pass mark is missed.</p>
+    <p class="source" morph-id="source">{{ SRC }} Standard GitHub-hosted runners are free for public repositories (GitHub Docs, Actions billing).</p>
+    <notes><p>Ask for the decision by the date shown. Option A costs runner time, not money, and one pull request; option B keeps everything as it is and accepts the wait. If A is chosen, open the pull request, count the next {{ D.pilotRuns }} Playground runs, and read the table: keep both changes only if every pass mark holds.</p></notes>
   </slide>
 </deck>

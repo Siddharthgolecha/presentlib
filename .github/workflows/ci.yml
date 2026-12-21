@@ -41,6 +41,36 @@ jobs:
           target/debug/presentlib lint playground/src/examples/corporate/deck.html --strict --accessibility --typography
           target/debug/presentlib build playground/src/examples/corporate/deck.html --strict -o "$RUNNER_TEMP/corporate.pptx"
           target/debug/presentlib verify --native playground/src/examples/corporate/deck.html
+      # Every deck under examples/ must pass strict lint (accessibility and typography included) and
+      # build; the few that demonstrate a failure must fail with their intended message.
+      - name: Build and lint every example deck
+        run: scripts/check-examples.sh
+      # Cookbook recipes with their own CI scripts. The ridership report rebuilds from its committed
+      # data (the fetch from TfL stays manual). The branded deck builds against two brand templates
+      # and checks that both carry the same slides and text.
+      - name: Rebuild the transit ridership report from its committed data
+        run: examples/guide/10-cookbook/transit-ridership/ci.sh
+        env:
+          PRESENTLIB: target/debug/presentlib
+      - name: Build the branded deck against both brand templates
+        run: bash examples/guide/10-cookbook/branded-deck/ci.sh
+        env:
+          PRESENTLIB: target/debug/presentlib
+          SCRIPT_TIMEOUT_MS: '5000'
+      # One deck source and three locale files. build.sh builds the English, French and Arabic
+      # editions, checks each with strict lint, a strict build and verify --native, and checks the
+      # embedded fonts. It never downloads data. The three decks are published as an artifact.
+      - name: Build the multilingual deck in English, French and Arabic
+        run: examples/guide/10-cookbook/multilingual/build.sh
+        env:
+          PRESENTLIB: target/debug/presentlib
+          SCRIPT_TIMEOUT_MS: '5000'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: multilingual-decks
+          path: examples/guide/10-cookbook/multilingual/build/*.pptx
+          if-no-files-found: error
+          retention-days: 14
       # Type-check only (no codegen, no wasm-bindgen CLI): catches wasm-only breakage cheaply.
       # The full WebAssembly build and the browser tests live in playground.yml.
       - run: cargo check --locked -p presentlib-wasm --target wasm32-unknown-unknown

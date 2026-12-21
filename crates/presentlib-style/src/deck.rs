@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use presentlib_ir::{
-    Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NoteBlock, SlideSection,
+    Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NodeKind, NoteBlock, SlideSection,
     TemplatePackage, Theme, Transition,
 };
 use serde::{Deserialize, Serialize};
@@ -186,7 +186,14 @@ fn style_root(
         index: 0,
         siblings: &[],
     };
-    let mut styled = style_node(root, &[], only_child, root_default, cx);
+    let mut deck = Node::new("deck", NodeKind::Spacer);
+    deck.lang.clone_from(&root_default.lang);
+    deck.dir = Some(root_default.dir);
+    let ancestor = crate::selectors::AncestorRef {
+        node: &deck,
+        pos: only_child,
+    };
+    let mut styled = style_node(root, &[ancestor], only_child, root_default, cx);
     styled.style.width = Length::Pt(size.width_pt);
     styled.style.height = Length::Pt(size.height_pt);
     styled
@@ -238,7 +245,14 @@ fn apply_template_placeholders(
             node.style.width = Length::Pt(ph.width_pt);
         }
         if node.style.height == Length::Auto {
-            node.style.height = Length::Pt(ph.height_pt);
+            if matches!(node.node.kind, NodeKind::Table { .. }) {
+                // Size table rows to their content inside the available placeholder height.
+                if node.style.max_height.is_none() {
+                    node.style.max_height = Some(Length::Pt(ph.height_pt));
+                }
+            } else {
+                node.style.height = Length::Pt(ph.height_pt);
+            }
         }
     }
     for child in &mut node.children {

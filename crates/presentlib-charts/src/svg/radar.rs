@@ -54,7 +54,22 @@ impl RadarWeb {
     }
 }
 
-pub(super) fn render_radar(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+pub(super) fn render_radar(
+    spec: &ChartSpec,
+    mut frame: Frame,
+    outer: Frame,
+    theme: &Theme,
+    out: &mut String,
+) {
+    if let Some((x, y, width, height)) = super::common::authored_plot_rect(outer, spec) {
+        frame = Frame {
+            x,
+            y,
+            width,
+            height,
+            ..outer
+        };
+    }
     let web = RadarWeb::new(spec, frame);
     let axis = ValueAxis::resolve(spec, AxisPos::Left);
     if axis.gridlines {
@@ -91,8 +106,9 @@ fn draw_spokes_and_labels(spec: &ChartSpec, web: &RadarWeb, theme: &Theme, out: 
         ));
         if let Some(cat) = spec.categories.get(i) {
             let (lx, ly) = web.point(i, web.radius + 14.0);
+            let size = crate::RADAR_CATEGORY_FONT_SZ as f32 / 100.0;
             out.push_str(&format!(
-                "  <text x=\"{lx:.2}\" y=\"{ly:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+                "  <text x=\"{lx:.2}\" y=\"{ly:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{}</text>\n",
                 xml_escape(&theme.body_font),
                 muted.to_css(),
                 xml_escape(cat)
@@ -112,12 +128,39 @@ fn draw_series(
     for (s_idx, s) in spec.series.iter().enumerate() {
         super::common::open_mark(out, addressable, s_idx, None);
         let clr = series_color(spec, theme, s, s_idx);
-        let pts = web.polygon_points(|i| axis.ratio(value_at(s, i)) * web.radius);
-        out.push_str(&format!(
-            "  <polygon points=\"{pts}\" fill=\"{}\" fill-opacity=\"0.22\" stroke=\"{}\" stroke-width=\"2\"/>\n",
-            clr.to_css(),
-            clr.to_css()
-        ));
+        if let Some(gap) = (0..web.spokes).find(|&i| s.values.get(i).is_none_or(|v| !v.is_finite()))
+        {
+            let mut path = String::new();
+            let mut command = 'M';
+            for i in (gap + 1..=gap + web.spokes).map(|i| i % web.spokes) {
+                if let Some(value) = s.values.get(i).copied().filter(|v| v.is_finite()) {
+                    use std::fmt::Write;
+                    let (x, y) = web.point(i, axis.ratio(value) * web.radius);
+                    let _ = write!(path, "{command}{x:.2},{y:.2} ");
+                    command = 'L';
+                    super::line_area::draw_marker(
+                        s.marker.unwrap_or(presentlib_ir::MarkerStyle::Circle),
+                        super::common::Point::new(x, y),
+                        clr,
+                        3.0,
+                        out,
+                    );
+                } else {
+                    command = 'M';
+                }
+            }
+            out.push_str(&format!(
+                "  <path d=\"{path}\" fill=\"none\" stroke=\"{}\" stroke-width=\"2\"/>\n",
+                clr.to_css()
+            ));
+        } else {
+            let pts = web.polygon_points(|i| axis.ratio(value_at(s, i)) * web.radius);
+            out.push_str(&format!(
+                "  <polygon points=\"{pts}\" fill=\"{}\" fill-opacity=\"0.22\" stroke=\"{}\" stroke-width=\"2\"/>\n",
+                clr.to_css(),
+                clr.to_css()
+            ));
+        }
         super::common::close_mark(out, addressable);
     }
 }

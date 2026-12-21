@@ -14,9 +14,9 @@
             ],
         "stats": [
             {"v": "419.7", "u": "t", "l": "ISS MASS", "at": [2, 900]},
-            {"v": "109", "u": "m", "l": "END TO END", "at": [2, 1500]},
+            {"v": "109", "u": "m", "l": "END TO END", "at": [2, "one hundred and nine meters"]},
             {"v": "94", "u": "m", "l": "TRUSS LENGTH", "at": [2, 2100]},
-            {"v": "388", "u": "m³", "l": "HABITABLE VOLUME", "at": [3, 500]},
+            {"v": "388", "u": "m³", "l": "HABITABLE VOLUME", "at": [3, "three hundred and eighty eight cubic meters"]},
             {"v": "1,005", "u": "m³", "l": "PRESSURISED VOLUME", "at": [3, 1100]},
             {"v": "75–90", "u": "kW", "l": "FROM 8 SOLAR ARRAYS", "at": [3, 1700]}
           ],
@@ -61,60 +61,55 @@
         "stats": [
             {"v": "26", "u": "yrs", "l": "CREWED\nNONSTOP", "at": [2, 1200]},
             {"v": "298", "u": "", "l": "VISITORS,\n26\u00a0NATIONS", "at": [2, 2400]},
-            {"v": "42", "u": "", "l": "ASSEMBLY\nFLIGHTS", "at": [4, 300]},
-            {"v": "37", "u": "", "l": "BY SPACE\nSHUTTLE", "at": [4, 1100]}
+            {"v": "42", "u": "", "l": "ASSEMBLY\nFLIGHTS", "at": [4, "forty two"]},
+            {"v": "37", "u": "", "l": "BY SPACE\nSHUTTLE", "at": [4, "thirty seven"]}
           ],
         "hots": [
             {
               "x": 329.5,
               "y": 374.5,
-              "at": [0, 2600],
+              "at": [0, "zarya"],
               "part": "zarya",
               "from": "bottom",
               "yr": "1998",
               "b": "Zarya",
-              "t": "20 Nov 1998 · Proton · power and propulsion"
-            },
+              "t": "20 Nov 1998 · Proton · power and propulsion", "sfx": "dock-clunk"},
             {
               "x": 329.5,
               "y": 329.5,
-              "at": [1, 600],
+              "at": [1, "unity"],
               "part": "unity",
               "from": "top",
               "yr": "1998",
               "b": "Unity",
-              "t": "4 Dec 1998 · Endeavour, STS-88"
-            },
+              "t": "4 Dec 1998 · Endeavour, STS-88", "sfx": "dock-clunk"},
             {
               "x": 329.5,
               "y": 422,
-              "at": [1, 3000],
+              "at": [1, "zvezda"],
               "part": "zvezda",
               "from": "bottom",
               "yr": "2000",
               "b": "Zvezda",
-              "t": "12 Jul 2000 · Proton · crew quarters"
-            },
+              "t": "12 Jul 2000 · Proton · crew quarters", "sfx": "dock-clunk"},
             {
               "x": 329.5,
               "y": 279.5,
-              "at": [3, 500],
+              "at": [3, "destiny"],
               "part": "destiny",
               "from": "top",
               "yr": "2001",
               "b": "Destiny",
-              "t": "7 Feb 2001 · Atlantis · US laboratory"
-            },
+              "t": "7 Feb 2001 · Atlantis · US laboratory", "sfx": "dock-clunk"},
             {
               "x": 252,
               "y": 294.5,
-              "at": [3, 1700],
+              "at": [3, "truss"],
               "part": "truss",
               "from": "left",
               "yr": "2002",
               "b": "Truss",
-              "t": "2002–2009 · spine, radiators, robot arm"
-            },
+              "t": "2002–2009 · spine, radiators, robot arm", "sfx": "dock-clunk"},
             {
               "x": 304.5,
               "y": 217,
@@ -123,8 +118,7 @@
               "from": "top",
               "yr": "2007",
               "b": "Harmony",
-              "t": "23 Oct 2007 · Discovery · Node 2"
-            },
+              "t": "23 Oct 2007 · Discovery · Node 2", "sfx": "dock-clunk"},
             {
               "x": 364.5,
               "y": 255,
@@ -133,8 +127,7 @@
               "from": "right",
               "yr": "2008",
               "b": "Columbus",
-              "t": "7 Feb 2008 · Atlantis · ESA laboratory"
-            },
+              "t": "7 Feb 2008 · Atlantis · ESA laboratory", "sfx": "dock-clunk"},
             {
               "x": 265.5,
               "y": 227,
@@ -143,18 +136,16 @@
               "from": "left",
               "yr": "2008",
               "b": "Kibo",
-              "t": "2008–2009 · three Shuttle flights · JAXA"
-            },
+              "t": "2008–2009 · three Shuttle flights · JAXA", "sfx": "dock-clunk"},
             {
               "x": 126,
               "y": 197,
-              "at": [3, 5700],
+              "at": [3, "solar wings"],
               "part": "arrays",
               "from": "top",
               "yr": "2009",
               "b": "Solar wings",
-              "t": "2000–2009 · the eighth arrives Mar 2009"
-            },
+              "t": "2000–2009 · the eighth arrives Mar 2009", "sfx": "dock-clunk"},
             {
               "x": 232,
               "y": 329.5,
@@ -163,8 +154,7 @@
               "from": "left",
               "yr": "2010",
               "b": "Tranquility",
-              "t": "8 Feb 2010 · Endeavour · with the Cupola"
-            }
+              "t": "8 Feb 2010 · Endeavour · with the Cupola", "sfx": "dock-clunk"}
           ],
         "sources": ["orb-nasa-iss", "orb-nasa-assembly", "orb-nasa-visitors"]
       },
@@ -180,10 +170,10 @@
               "Nearly every drop of water is reused. The recycling system now recovers 98% of it, including urine."
             ],
         "stats": [
-            {"v": "16", "u": "", "l": "SUNRISES A DAY", "at": [0, 1800]},
-            {"v": "2.5", "u": "h", "l": "EXERCISE", "at": [2, 700]},
+            {"v": "16", "u": "", "l": "SUNRISES A DAY", "at": [0, "sixteen"]},
+            {"v": "2.5", "u": "h", "l": "EXERCISE", "at": [2, "exercise"]},
             {"v": "8.5", "u": "h", "l": "SLEEP", "at": [3, 2600]},
-            {"v": "98%", "u": "", "l": "WATER RECOVERED", "at": [4, 900]}
+            {"v": "98%", "u": "", "l": "WATER RECOVERED", "at": [4, "ninety eight percent"]}
           ],
         "hots": [
             {"from": 6, "hr": 6.75, "b": "06:00 wake", "t": "hygiene and breakfast, on Greenwich time"},
@@ -212,20 +202,20 @@
               "Atlantis landed for the last time on 21 July 2011. The US then flew crews on Russian Soyuz until 2020."
             ],
         "stats": [
-            {"v": "135", "u": "", "l": "MISSIONS", "at": [1, 500]},
-            {"v": "355", "u": "", "l": "PEOPLE", "at": [1, 1300]},
+            {"v": "135", "u": "", "l": "MISSIONS", "at": [1, "one hundred and thirty five"]},
+            {"v": "355", "u": "", "l": "PEOPLE", "at": [1, "three hundred and fifty five"]},
             {"v": "852", "u": "", "l": "SEATS FLOWN", "at": [1, 2100]},
-            {"v": "16", "u": "", "l": "COUNTRIES", "at": [1, 2900]},
+            {"v": "16", "u": "", "l": "COUNTRIES", "at": [1, "sixteen"]},
             {"v": "21,152", "u": "", "l": "ORBITS", "at": [4, 500]},
             {"v": "1,323", "u": "", "l": "DAYS IN SPACE", "at": [4, 1300]}
           ],
         "hots": [
-            {"yr": 1981, "b": "STS-1", "t": "Columbia · Young and Crippen · 54 h"},
+            {"yr": 1981, "b": "STS-1", "t": "Columbia · Young and Crippen · 54 h", "sfx": "launch-far"},
             {"yr": 1983, "b": "STS-7", "t": "Sally Ride, first American woman in space"},
             {"yr": 1986, "b": "Challenger", "t": "lost 73 s after launch · 28 Jan 1986"},
-            {"yr": 1990, "b": "Hubble", "t": "deployed by Discovery on STS-31"},
-            {"yr": 1995, "b": "Mir", "t": "STS-71, the first of nine dockings"},
-            {"yr": 1998, "b": "ISS", "t": "STS-88 joins Unity to Zarya"},
+            {"yr": 1990, "b": "Hubble", "t": "deployed by Discovery on STS-31", "sfx": "shutter"},
+            {"yr": 1995, "b": "Mir", "t": "STS-71, the first of nine dockings", "sfx": "dock-clunk"},
+            {"yr": 1998, "b": "ISS", "t": "STS-88 joins Unity to Zarya", "sfx": "dock-clunk"},
             {"yr": 2003, "b": "Columbia", "t": "lost during re-entry · 1 Feb 2003"},
             {"yr": 2011, "b": "STS-135", "t": "Atlantis, the 135th and final flight"}
           ],
@@ -236,14 +226,14 @@
         "year": "1967 – 2026",
         "lead": 900,
         "captions": [
-              "Every kilogram sent to orbit has a price. On the space shuttle it was about $65,400, in 2021 dollars.",
+              "Every kilogram sent to orbit has a price. On the Space Shuttle, a kilogram cost about $65,400, adjusted for inflation to 2021.",
               "Saturn V cost about $5,400 per kilogram, because each launch lifted around 140 tonnes at once.",
               "Falcon 9, whose first stage lands and flies again, brought it to about $2,600. The first landing came in 2015.",
               "Falcon Heavy is about $1,500. A million dollars now lifts 667 kg; on the shuttle it bought 15.",
               "Cheaper launches changed who goes. Since 2020, NASA has bought crew flights to the ISS as a service."
             ],
         "stats": [
-            {"v": "2015", "u": "", "l": "FIRST BOOSTER LANDING, 21 DEC", "at": [2, 1500]},
+            {"v": "2015", "u": "", "l": "FIRST BOOSTER LANDING, 21 DEC", "at": [2, "twenty fifteen"]},
             {"v": "680+", "u": "", "l": "BOOSTER LANDINGS BY DEC 2026", "at": [2, 2300]}
           ],
         "sources": ["orb-csis", "orb-nasa-jones", "orb-landings"]
@@ -257,7 +247,7 @@
               "years": "1971 · 18.4 t",
               "note": "175 days in orbit",
               "cx": 95,
-              "at": [0, 700]
+              "at": [0, "salyut one"]
             },
             {
               "kind": "skylab",
@@ -265,7 +255,7 @@
               "years": "1973–79 · 77 t",
               "note": "3 crews, 171 days",
               "cx": 205,
-              "at": [1, 300]
+              "at": [1, "skylab"]
             },
             {
               "kind": "mir",
@@ -273,7 +263,7 @@
               "years": "1986–2001 · 130 t",
               "note": "crewed for 12.5 years",
               "cx": 330,
-              "at": [1, 2600]
+              "at": [1, "mir"]
             },
             {
               "kind": "tiangong",
@@ -281,7 +271,7 @@
               "years": "2021– · ≈100 t",
               "note": "crew of 3, 6 at handover",
               "cx": 482,
-              "at": [4, 300]
+              "at": [4, "tiangong"]
             },
             {
               "kind": "iss",
@@ -289,7 +279,7 @@
               "years": "1998–2030 · 420 t",
               "note": "crewed since Nov 2000",
               "cx": 770,
-              "at": [2, 200]
+              "at": [2, "iss"]
             }
           ],
       "orbSchedule": [
@@ -361,10 +351,10 @@
             {"name": "Endeavour", "n": 25, "years": "1992–2011"}
           ],
       "orbCost": [
-          {"name": "Saturn V", "years": "1967–73", "usd": 5400, "at": [1, 300]},
-          {"name": "Space Shuttle", "years": "1981–2011", "usd": 65400, "at": [0, 1600]},
-          {"name": "Falcon 9", "years": "2010–", "usd": 2600, "at": [2, 600]},
-          {"name": "Falcon Heavy", "years": "2018–", "usd": 1500, "at": [3, 300]}
+          {"name": "Saturn V", "years": "1967–73", "usd": 5400, "at": [1, "saturn five"]},
+          {"name": "Space Shuttle", "years": "1981–2011", "usd": 65400, "at": [0, "space shuttle"]},
+          {"name": "Falcon 9", "years": "2010–", "usd": 2600, "at": [2, "falcon nine"]},
+          {"name": "Falcon Heavy", "years": "2018–", "usd": 1500, "at": [3, "falcon heavy"]}
         ]
     },
   "sources": {

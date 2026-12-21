@@ -1,10 +1,10 @@
 use std::f32::consts::PI;
 
-use presentlib_ir::text::xml_escape;
-use presentlib_ir::{ChartKind, ChartSpec, Color, Theme};
+use presentlib_ir::{ChartKind, ChartSpec, Color};
 
-use super::common::Frame;
-use super::common::{fmt_num, label_visible};
+use super::common::{Frame, Point};
+use super::common::{fmt_label, label_format, label_visible};
+use super::text::{ChartText, LabelAnchor};
 use crate::{contrasting_text, resolve_palette};
 
 /// Centre and radii of a pie or doughnut (`inner_r` is zero for a pie).
@@ -17,14 +17,14 @@ struct Pie {
 }
 
 impl Pie {
-    fn of(spec: &ChartSpec, frame: Frame) -> Self {
+    fn of(spec: &ChartSpec, frame: Frame, outer: Frame) -> Self {
         let Frame {
             x,
             y,
             width: pw,
             height: ph,
             ..
-        } = pie_area(spec, frame);
+        } = pie_area(spec, frame, outer);
         let radius_factor = if spec.legend.visible && !spec.categories.is_empty() {
             0.42
         } else {
@@ -77,19 +77,6 @@ impl Pie {
             )
         }
     }
-
-    /// Label of `value` centred in `slice`, contrasting with the slice colour `clr`.
-    fn slice_label(&self, slice: Slice, value: f32, clr: Color, theme: &Theme) -> String {
-        let mid_ang = slice.start + slice.sweep * 0.5;
-        let mid_r = (self.outer_r + self.inner_r) * 0.5;
-        let (lx, ly) = self.point(mid_r, mid_ang);
-        format!(
-            "  <text x=\"{lx:.2}\" y=\"{ly:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.5\" fill=\"{}\">{}</text>\n",
-            xml_escape(&theme.body_font),
-            contrasting_text(clr).to_css(),
-            fmt_num(value)
-        )
-    }
 }
 
 /// Angular extent of one slice, in radians.
@@ -106,39 +93,30 @@ impl Slice {
 }
 
 /// The rectangle the pie is centred in: authored plot area, or the whole `frame`.
-fn pie_area(spec: &ChartSpec, frame: Frame) -> Frame {
-    let Frame {
+fn pie_area(spec: &ChartSpec, frame: Frame, outer: Frame) -> Frame {
+    super::common::authored_plot_rect(outer, spec).map_or(frame, |(x, y, width, height)| Frame {
         x,
         y,
         width,
         height,
-        ..
-    } = frame;
-    if let Some(pa) = spec.plot_area
-        && pa.x.is_finite()
-        && pa.y.is_finite()
-        && pa.w.is_finite()
-        && pa.h.is_finite()
-    {
-        Frame {
-            x: x + width * pa.x.clamp(0.0, 0.9),
-            y: y + height * pa.y.clamp(0.0, 0.9),
-            width: (width * pa.w.clamp(0.05, 1.0)).max(24.0),
-            height: (height * pa.h.clamp(0.05, 1.0)).max(24.0),
-            ..frame
-        }
-    } else {
-        frame
-    }
+        ..outer
+    })
 }
 
-pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+pub(super) fn render_radial(
+    spec: &ChartSpec,
+    frame: Frame,
+    outer: Frame,
+    text: &mut ChartText<'_>,
+    out: &mut String,
+) {
+    let theme = text.theme;
     let s = spec.series.first();
     let values: &[f32] = s.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
     if values.is_empty() {
         return;
     }
-    let pie = Pie::of(spec, frame);
+    let pie = Pie::of(spec, frame, outer);
     let total: f32 = values
         .iter()
         .copied()
@@ -157,8 +135,33 @@ pub(super) fn render_radial(spec: &ChartSpec, frame: Frame, theme: &Theme, out: 
         let clr = resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i);
         super::common::open_mark(out, frame.addressable, 0, Some(i));
         out.push_str(&pie.slice_path(slice, clr));
-        if s.is_some_and(|sr| label_visible(spec, sr, i)) {
-            out.push_str(&pie.slice_label(slice, val, clr, theme));
+        if let Some(series) = s
+            && (label_visible(spec, series, i)
+                || (spec.data_labels.show_percent && series.label_points.is_empty()))
+        {
+            let color = series
+                .label_color
+                .as_deref()
+                .or(spec.data_labels.color.as_deref())
+                .and_then(|value| theme.resolve_color(value))
+                .unwrap_or_else(|| contrasting_text(clr));
+            let mut labels = Vec::new();
+            if label_visible(spec, series, i) {
+                labels.push(fmt_label(val, label_format(spec, series)));
+            }
+            if spec.data_labels.show_percent {
+                labels.push(fmt_label(val / total, Some("0%")));
+            }
+            let mid_angle = slice.start + slice.sweep * 0.5;
+            let (x, y) = pie.point((pie.outer_r + pie.inner_r) * 0.5, mid_angle);
+            text.draw_data_label(
+                &labels.join(", "),
+                Point::new(x, y),
+                LabelAnchor::Middle,
+                frame,
+                color,
+                out,
+            );
         }
         super::common::close_mark(out, frame.addressable);
         angle = slice.end();

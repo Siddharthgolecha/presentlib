@@ -16,14 +16,16 @@ and review it before you share it. See [Browser preview versus PowerPoint](#brow
 
 ## Using it
 
-1. Pick an example from the examples menu, or start from the default deck.
+1. Start from the Welcome deck, or click the project title in the top bar (Ctrl/Cmd+K) to pick an
+   example. Type in the filter to narrow the list by name, topic or category, then press Enter to open
+   the first match.
 2. Edit `deck.html` (and `styles.css` or other text files in the project). The preview recompiles
    shortly after you stop typing.
 3. Read the problems list. Each diagnostic has a severity, a stable code, and a file, line and column
    you can jump to. Compile errors never break the page: the last good preview stays visible and is
    marked as stale.
-4. Export when ready: `.pptx`, the current slide as SVG, all slides as SVG, the source, or a `.zip`
-   of the whole project.
+4. Export when ready from the **Export** menu: `.pptx`, the current slide as SVG, all slides as SVG,
+   the source, or a `.zip` of the whole project.
 
 ## Features
 
@@ -31,7 +33,8 @@ and review it before you share it. See [Browser preview versus PowerPoint](#brow
 - HTML and CSS editor with syntax highlighting, tag and property completion, inline diagnostics and
   search. The completion data is generated from the compiler's own documentation and sources, and CI
   fails if it drifts.
-- Slide preview with thumbnails, zoom, fullscreen and a layout-box overlay.
+- Slide preview with thumbnails, zoom (the label shows the real percentage, also in Fit), a layout-box
+  overlay and fullscreen presenting.
 - Verified examples. Every bundled example compiles in WebAssembly without errors.
 - Problems panel with diagnostics from the compiler: errors, warnings, layout overflow and unsupported
   features.
@@ -42,7 +45,7 @@ and review it before you share it. See [Browser preview versus PowerPoint](#brow
 
 ## Rehearsing effects
 
-Load **Harbor shuttle rehearsal** from Examples and click **Fullscreen** in the preview toolbar. Use the arrow keys to advance or rewind. A forward advance plays the next animation step before moving to the next slide. Click **Rehearse route** on `Extended route` to trigger the shuttle's motion path. Follow the [full rehearsal](guide/06-structure-and-presentation.md#rehearse-animations-and-transitions) to try Morph and timed advance.
+Load **Harbor shuttle rehearsal** from Examples and click **Present** in the preview toolbar. Use the arrow keys to advance or rewind. A forward advance plays the next animation step before moving to the next slide. Click **Rehearse route** on `Extended route` to trigger the shuttle's motion path. Follow the [full rehearsal](guide/06-structure-and-presentation.md#rehearse-animations-and-transitions) to try Morph and timed advance.
 
 ## Which compiler runs
 
@@ -72,7 +75,7 @@ The playground is the WebAssembly build of the compiler, so it supports a subset
 | --- | --- |
 | HTML and CSS | The same parser, cascade and layout as the CLI, including Flexbox, Grid, tables, charts, shapes, equations and diagrams that need no external tool |
 | Scripting | **Not available.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. See [JavaScript and templates](js-templates.md) |
-| Playback | Fullscreen plays [transitions](transitions.md) and [object animations](animations.md). Pass literal JSON to `animate-sequence`. |
+| Playback | Fullscreen plays [transitions](transitions.md) and [object animations](animations.md), including sounds and music from imported project assets. Pass literal JSON to `animate-sequence`. |
 | File system | **None.** There is no base directory. `<include>`, `<slide src>`, `<link href>` and templates cannot read files. Put text files in the project and add images and fonts through the editor |
 | Fonts | Only the **bundled** fonts, plus fonts you add. Operating-system fonts are never used |
 | External diagram engines | Not available. The default diagram provider is used |

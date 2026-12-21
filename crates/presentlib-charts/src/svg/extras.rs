@@ -1,8 +1,7 @@
-use presentlib_ir::text::xml_escape;
-use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, Theme};
+use presentlib_ir::{ChartKind, ChartSpec, Color};
 
-use super::common::{Frame, Point, category_count, plot_rect};
-use crate::axis::{ValueAxis, error_amount};
+use super::common::{Frame, category_count};
+use super::text::ChartText;
 
 /// Height of one data-table row.
 const DATA_TABLE_ROW_H: f32 = 14.0;
@@ -19,14 +18,12 @@ pub(super) fn table_height(spec: &ChartSpec, frame: Frame) -> f32 {
 
 pub(super) fn draw_extras(
     spec: &ChartSpec,
-    chart_frame: Frame,
     table_frame: Frame,
-    theme: &Theme,
+    text: &mut ChartText<'_>,
     out: &mut String,
 ) {
-    draw_error_bars(spec, chart_frame, theme, out);
     if spec.data_table && is_category_chart(spec.kind) {
-        draw_data_table(spec, table_frame, theme, out);
+        draw_data_table(spec, table_frame, text, out);
     }
 }
 
@@ -43,70 +40,6 @@ fn is_category_chart(kind: ChartKind) -> bool {
             | ChartKind::Area
             | ChartKind::StackedArea
     )
-}
-
-/// Half-width of the end caps on two-sided error bars.
-const ERROR_BAR_CAP_HALF_WIDTH: f32 = 3.5;
-
-/// Horizontal centre of the error bar of point `point` of series `series_index`: the category
-/// centre for lines, the centre of the series' bar inside its clustered group for columns.
-fn error_bar_x(
-    spec: &ChartSpec,
-    plot_x: f32,
-    group_w: f32,
-    series_index: usize,
-    point: usize,
-) -> f32 {
-    if spec.kind == ChartKind::Line {
-        plot_x + (point as f32 + 0.5) * group_w
-    } else {
-        let bar_w = group_w * 0.72 / spec.series.len().max(1) as f32;
-        plot_x
-            + point as f32 * group_w
-            + group_w * 0.14
-            + series_index as f32 * bar_w
-            + (bar_w - 2.0).max(2.0) * 0.5
-    }
-}
-
-fn draw_error_bars(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
-    // This renderer matches the native chart geometry for ordinary, non-stacked columns and
-    // lines. Other chart layouts retain native error bars but have no SVG error-bar overlay yet.
-    if !matches!(spec.kind, ChartKind::Column | ChartKind::Line) {
-        return;
-    }
-    let (px, py, pw, ph) = plot_rect(frame, spec, true);
-    let cats = category_count(spec).max(1);
-    let axis = ValueAxis::resolve(spec, AxisPos::Left);
-    let stroke = theme
-        .resolve_color("text")
-        .unwrap_or(Color::DEFAULT_TEXT)
-        .to_css();
-    let group_w = pw / cats as f32;
-    for (s_idx, series) in spec.series.iter().enumerate() {
-        let Some(bars) = &series.error_bars else {
-            continue;
-        };
-        for (i, &v) in series.values.iter().enumerate() {
-            if i >= cats || !v.is_finite() {
-                continue;
-            }
-            let (plus, minus) = error_amount(series, i);
-            let x = error_bar_x(spec, px, group_w, s_idx, i);
-            let y = |value: f32| py + ph - axis.ratio(value) * ph;
-            let top = y(v + plus);
-            let bottom = y(if bars.both_directions { v - minus } else { v });
-            let cap = if bars.both_directions {
-                ERROR_BAR_CAP_HALF_WIDTH
-            } else {
-                0.0
-            };
-            out.push_str(&format!(
-                "  <path class=\"chart-error-bar\" data-series=\"{}\" data-point=\"{i}\" d=\"M{x:.2},{top:.2} V{bottom:.2} M{:.2},{top:.2} H{:.2} M{:.2},{bottom:.2} H{:.2}\" fill=\"none\" stroke=\"{stroke}\" stroke-width=\"1\"/>\n",
-                xml_escape(&series.name), x-cap, x+cap, x-cap, x+cap
-            ));
-        }
-    }
 }
 
 /// Geometry of the data table: a name column followed by one cell column per category.
@@ -178,20 +111,18 @@ fn draw_table_grid(layout: &TableLayout, border: &str, out: &mut String) {
 fn draw_table_header(
     spec: &ChartSpec,
     layout: &TableLayout,
-    text: &str,
-    theme: &Theme,
+    color: Color,
+    text: &mut ChartText<'_>,
     out: &mut String,
 ) {
     for col in 0..layout.cats {
         if let Some(category) = spec.categories.get(col) {
-            table_text(
-                TableCell {
-                    center: Point::new(layout.cell_center_x(col), layout.top + layout.row_h * 0.5),
-                    value: category,
-                    width: layout.cell_w,
-                },
-                text,
-                theme,
+            text.draw(
+                category,
+                (layout.cell_center_x(col), layout.top + layout.row_h * 0.5),
+                layout.cell_w - 4.0,
+                8.0,
+                color,
                 out,
             );
         }
@@ -202,8 +133,8 @@ fn draw_table_header(
 fn draw_table_series_rows(
     spec: &ChartSpec,
     layout: &TableLayout,
-    text: &str,
-    theme: &Theme,
+    color: Color,
+    text: &mut ChartText<'_>,
     out: &mut String,
 ) {
     for (idx, series) in spec.series.iter().enumerate() {
@@ -213,26 +144,22 @@ fn draw_table_series_rows(
         } else {
             series.name.clone()
         };
-        table_text(
-            TableCell {
-                center: Point::new(layout.frame.x + layout.name_w * 0.5, y),
-                value: &label,
-                width: layout.name_w - 4.0,
-            },
-            text,
-            theme,
+        text.draw(
+            &label,
+            (layout.frame.x + layout.name_w * 0.5, y),
+            layout.name_w - 4.0,
+            8.0,
+            color,
             out,
         );
         for col in 0..layout.cats {
             if let Some(value) = series.values.get(col) {
-                table_text(
-                    TableCell {
-                        center: Point::new(layout.cell_center_x(col), y),
-                        value: &value.to_string(),
-                        width: layout.cell_w,
-                    },
-                    text,
-                    theme,
+                text.draw(
+                    &value.to_string(),
+                    (layout.cell_center_x(col), y),
+                    layout.cell_w - 4.0,
+                    8.0,
+                    color,
                     out,
                 );
             }
@@ -240,38 +167,20 @@ fn draw_table_series_rows(
     }
 }
 
-fn draw_data_table(spec: &ChartSpec, frame: Frame, theme: &Theme, out: &mut String) {
+fn draw_data_table(spec: &ChartSpec, frame: Frame, text: &mut ChartText<'_>, out: &mut String) {
     let layout = TableLayout::new(spec, frame);
-    let border = theme
+    let border = text
+        .theme
         .resolve_color("muted")
         .unwrap_or(Color::DEFAULT_MUTED)
         .to_css();
-    let text = theme
+    let color = text
+        .theme
         .resolve_color("text")
-        .unwrap_or(Color::DEFAULT_TEXT)
-        .to_css();
+        .unwrap_or(Color::DEFAULT_TEXT);
     out.push_str("  <g class=\"chart-data-table\" role=\"table\">\n");
     draw_table_grid(&layout, &border, out);
-    draw_table_header(spec, &layout, &text, theme, out);
-    draw_table_series_rows(spec, &layout, &text, theme, out);
+    draw_table_header(spec, &layout, color, text, out);
+    draw_table_series_rows(spec, &layout, color, text, out);
     out.push_str("  </g>\n");
-}
-
-/// Text squeezed into `width`, centred on `center`.
-struct TableCell<'a> {
-    center: Point,
-    value: &'a str,
-    width: f32,
-}
-
-fn table_text(cell: TableCell<'_>, color: &str, theme: &Theme, out: &mut String) {
-    let TableCell {
-        center: Point { x, y },
-        value,
-        width,
-    } = cell;
-    out.push_str(&format!(
-        "    <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"8\" fill=\"{color}\" textLength=\"{:.2}\" lengthAdjust=\"spacingAndGlyphs\">{}</text>\n",
-        xml_escape(&theme.body_font), width.max(1.0), xml_escape(value)
-    ));
 }

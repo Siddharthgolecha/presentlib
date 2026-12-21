@@ -13,8 +13,8 @@
             ],
         "stats": [
             {"v": "12", "u": "years", "l": "SPUTNIK TO THE MOON", "at": [3, 300]},
-            {"v": "4.4%", "u": "", "l": "OF US FEDERAL SPENDING, 1966", "at": [3, 900]},
-            {"v": "≈400,000", "u": "people", "l": "WORKED ON APOLLO", "at": [3, 1500]}
+            {"v": "4.4%", "u": "", "l": "OF US FEDERAL SPENDING, 1966", "at": [3, "four point four percent"]},
+            {"v": "≈400,000", "u": "people", "l": "WORKED ON APOLLO", "at": [3, "four hundred thousand people"]}
           ],
         "sources": ["nasa-firsts", "nasa-budget", "nasa-apollo-people"]
       },
@@ -30,7 +30,7 @@
             ],
         "stats": [
             {"v": "108", "u": "min", "l": "LAUNCH TO LANDING", "at": [0, 1800]},
-            {"v": "169–327", "u": "km", "l": "PERIGEE – APOGEE", "at": [1, 600]},
+            {"v": "169–327", "u": "km", "l": "PERIGEE – APOGEE", "at": [1, "one hundred and sixty nine"]},
             {"v": "4.73", "u": "t", "l": "VOSTOK 1", "at": [1, 1400]},
             {"v": "2.3", "u": "m", "l": "CAPSULE SPHERE", "at": [1, 2200]}
           ],
@@ -48,7 +48,7 @@
             ],
         "hots": [
             {"m": 5, "at": [1, 300], "b": "Escape tower", "t": "pulls the capsule clear if the rocket fails"},
-            {"m": 12, "at": [1, 1000], "b": "Command module", "t": "three crew; the only piece that returns"},
+            {"m": 12, "at": [1, "command module"], "b": "Command module", "t": "three crew; the only piece that returns"},
             {"m": 17, "at": [1, 1700], "b": "Service module", "t": "engine, power and oxygen for the trip"},
             {"m": 25, "at": [1, 2400], "b": "Lunar module", "t": "folded inside the adapter"},
             {
@@ -66,10 +66,10 @@
             }
           ],
         "stats": [
-            {"v": "33.4", "u": "MN", "l": "THRUST AT LIFTOFF", "at": [2, 600]},
-            {"v": "≈2,940", "u": "t", "l": "FUELLED MASS", "at": [3, 300]},
+            {"v": "33.4", "u": "MN", "l": "THRUST AT LIFTOFF", "at": [2, "thirty three point four"]},
+            {"v": "≈2,940", "u": "t", "l": "FUELLED MASS", "at": [3, "two thousand nine hundred and forty"]},
             {"v": "43.5–48.5", "u": "t", "l": "SENT TO THE MOON", "at": [3, 1000]},
-            {"v": "13", "u": "flights", "l": "1967 – 1973", "at": [3, 1700]}
+            {"v": "13", "u": "flights", "l": "1967 – 1973", "at": [3, "thirteen"]}
           ],
         "sources": ["nasa-saturn-v", "nasa-f1", "nps-liberty"]
       },
@@ -80,17 +80,19 @@
         "captions": [
               "Kennedy Space Center, Launch Complex 39A, 16 July 1969.",
               "Ignition at T-8.9 seconds. Hold-down arms keep the rocket pinned until all five engines reach full thrust.",
-              "Liftoff at 13:32 UTC, with Neil Armstrong, Michael Collins and Buzz Aldrin aboard.",
+              "\"T-minus 15 seconds, guidance is internal. 12, 11, 10, 9, ignition sequence start. 6, 5, 4, 3, 2, 1, zero, all engines running.\"",
+              "\"Liftoff! We have a liftoff, 32 minutes past the hour. Liftoff on Apollo 11!\"",
+              "Apollo 11 cleared the tower at 13:32 UTC, with Neil Armstrong, Michael Collins and Buzz Aldrin aboard.",
               "Around a million people watch from the beaches and roads near Cape Canaveral."
             ],
-        "linger": [0, 2600],
-        "sources": ["nasa-a11-flight-journal", "nasa-saturn-v"],
+        "linger": [0, 300, 0, 1200],
+        "sources": ["nasa-a11-flight-journal", "nasa-saturn-v", "nasa-a11-audio"],
         "stats": [
-            {"v": "13:32", "u": "UTC", "l": "LIFTOFF", "at": [2, 500]},
-            {"v": "33.4", "u": "MN", "l": "THRUST", "at": [2, 1200]},
-            {"v": "≈2,940", "u": "t", "l": "LEAVING THE PAD", "at": [2, 1900]},
-            {"v": "3", "u": "crew", "l": "ARMSTRONG · COLLINS · ALDRIN", "at": [2, 2600]},
-            {"v": "≈1", "u": "million", "l": "WATCHING NEARBY", "at": [3, 500]}
+            {"v": "13:32", "u": "UTC", "l": "LIFTOFF", "at": [3, 2600]},
+            {"v": "33.4", "u": "MN", "l": "THRUST", "at": [3, 3300]},
+            {"v": "≈2,940", "u": "t", "l": "LEAVING THE PAD", "at": [3, 4000]},
+            {"v": "3", "u": "crew", "l": "ARMSTRONG · COLLINS · ALDRIN", "at": [4, "neil armstrong"]},
+            {"v": "≈1", "u": "million", "l": "WATCHING NEARBY", "at": [5, "a million people"]}
           ]
       },
       {
@@ -119,8 +121,8 @@
             ],
         "stats": [
             {"v": "384,400", "u": "km", "l": "AVERAGE DISTANCE", "at": [0, 1400]},
-            {"v": "3", "u": "days", "l": "EACH WAY", "at": [1, 1200]},
-            {"v": "8 d 3 h", "u": "18 m", "l": "MISSION", "at": [4, 600]}
+            {"v": "3", "u": "days", "l": "EACH WAY", "at": [1, "three days"]},
+            {"v": "8 d 3 h", "u": "18 m", "l": "MISSION", "at": [4, "eight"]}
           ],
         "sources": ["nasa-a11-flight-journal", "nasa-a11-summary"]
       },
@@ -139,7 +141,7 @@
         "stats": [
             {"v": "12.6", "u": "min", "l": "POWERED DESCENT", "at": [0, 1800]},
             {"v": "5", "u": "alarms", "l": "PROGRAM ALARMS", "at": [1, 1600]},
-            {"v": "≈45", "u": "s", "l": "FUEL LEFT", "at": [3, 1600]}
+            {"v": "≈45", "u": "s", "l": "FUEL LEFT", "at": [3, "forty five"]}
           ],
         "sources": ["nasa-a11-surface-journal", "nasa-a11-summary"]
       },
@@ -158,44 +160,41 @@
             {
               "x": 444,
               "y": 190,
-              "at": [1, 300],
+              "at": [1, "nineteen minutes"],
               "b": "Buzz Aldrin",
               "t": "second out, 19 minutes after Armstrong"
             },
-            {"x": 552, "y": 220, "at": [1, 1600], "b": "TV camera", "t": "sent the live pictures home"},
+            {"x": 552, "y": 220, "at": [1, "live pictures"], "b": "TV camera", "t": "sent the live pictures home"},
             {
               "x": 642,
               "y": 204,
-              "at": [2, 200],
+              "at": [2, "flag"],
               "b": "Flag",
-              "t": "blown over by the ascent engine at liftoff"
-            },
+              "t": "blown over by the ascent engine at liftoff", "sfx": "whoosh-soft"},
             {
               "x": 604,
               "y": 314,
-              "at": [2, 1500],
+              "at": [2, "seismometer"],
               "b": "Seismometer",
-              "t": "the first one set up on another world"
-            },
+              "t": "the first one set up on another world", "sfx": "chirp"},
             {
               "x": 520,
               "y": 274,
-              "at": [2, 2600],
+              "at": [2, "laser reflector"],
               "b": "Laser reflector",
-              "t": "still ranged from Earth today"
-            },
+              "t": "still ranged from Earth today", "sfx": "chirp"},
             {
               "x": 744,
               "y": 138,
-              "at": [4, 300],
+              "at": [4, "eagle"],
               "b": "Eagle",
               "t": "its descent stage stays behind as a launch pad"
             }
           ],
         "stats": [
-            {"v": "2 h 32 m", "u": "", "l": "OUTSIDE", "at": [4, 400]},
-            {"v": "21.5", "u": "kg", "l": "SAMPLES", "at": [2, 400]},
-            {"v": "≈600", "u": "million", "l": "WATCHING", "at": [1, 1200]}
+            {"v": "2 h 32 m", "u": "", "l": "OUTSIDE", "at": [4, "outside"]},
+            {"v": "21.5", "u": "kg", "l": "SAMPLES", "at": [2, "twenty one point five kilograms"]},
+            {"v": "≈600", "u": "million", "l": "WATCHING", "at": [1, "six hundred million"]}
           ],
         "sources": ["nasa-a11-surface-journal", "nasa-llr", "nasa-a11-summary"]
       },
@@ -211,11 +210,11 @@
               "Gene Cernan took the last steps on 14 December 1972. No one has walked on the Moon since."
             ],
         "stats": [
-            {"v": "12", "u": "people", "l": "MOONWALKERS", "at": [0, 2600]},
+            {"v": "12", "u": "people", "l": "MOONWALKERS", "at": [0, "twelve"]},
             {"v": "80.5", "u": "h", "l": "OUTSIDE IN TOTAL", "at": [1, 2400]},
-            {"v": "382", "u": "kg", "l": "ROCK RETURNED", "at": [3, 300]},
-            {"v": "2,196", "u": "", "l": "SAMPLES", "at": [3, 900]},
-            {"v": "14 DEC", "u": "1972", "l": "LAST STEPS", "at": [4, 300]}
+            {"v": "382", "u": "kg", "l": "ROCK RETURNED", "at": [3, "three hundred and eighty two kilograms"]},
+            {"v": "2,196", "u": "", "l": "SAMPLES", "at": [3, "two thousand one hundred and ninety six"]},
+            {"v": "14 DEC", "u": "1972", "l": "LAST STEPS", "at": [4, "last steps"]}
           ],
         "sources": ["nasa-apollo-missions", "nasa-lunar-samples", "nasa-a13"]
       }
@@ -276,7 +275,7 @@
             {"n": 9, "d": "24 JUL · 16:51", "t": "Splashdown, Pacific"}
           ],
       "raceDescent": [
-            {"at": [0, 600], "d": "20:05", "t": "Powered descent begins, 15 km up"},
+            {"at": [0, "fifteen kilometers"], "d": "20:05", "t": "Powered descent begins, 15 km up"},
             {"at": [1, 300], "d": "20:10", "t": "First 1202 program alarm"},
             {"at": [2, 300], "d": "≈150 m", "t": "Armstrong flies it by hand"},
             {"at": [2, 3400], "d": "20:16", "t": "\"60 seconds\" of fuel to the abort call"},
@@ -397,6 +396,7 @@
       "nasa-f1": "NASA Marshall Space Flight Center, F-1 engine fact sheet",
       "nps-liberty": "US National Park Service, Statue of Liberty statistics",
       "nasa-a11-flight-journal": "NASA Apollo Flight Journal, Apollo 11",
+      "nasa-a11-audio": "NASA, Apollo 11 Audio Highlights, Flight Day 1: launch commentary",
       "nasa-sp4029": "NASA SP-4029, Apollo by the Numbers: Apollo 11 ascent",
       "nasa-a11-summary": "NASA, Apollo 11 mission overview",
       "nasa-a11-surface-journal": "NASA Apollo Lunar Surface Journal, Apollo 11",

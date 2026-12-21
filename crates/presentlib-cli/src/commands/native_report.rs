@@ -7,8 +7,11 @@ use serde::Serialize;
 
 use crate::pipeline::CliResult;
 
+mod audio;
+mod charts;
 mod feature;
 mod package;
+mod smartart;
 
 use feature::Feature;
 pub(super) use feature::{authored_features, count_authored};
@@ -25,6 +28,8 @@ pub(super) struct NativeReport {
     pub transitions: Vec<TransitionComparison>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub animations: Vec<AnimationComparison>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    audio: Vec<audio::Comparison>,
     pub lost: Counts,
     pub rebuild_error: Option<String>,
     pub decompile_warnings: Vec<DecompileWarning>,
@@ -126,18 +131,22 @@ pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> 
         Ok(counts) => (counts, None),
         Err(error) => (PackageScan::default(), Some(error.to_string())),
     };
-    let lost = if rebuild_error.is_none() {
-        emitted
-            .combined
-            .iter()
-            .filter_map(|(name, count)| {
-                let missing = count.saturating_sub(*rebuilt.combined.get(name).unwrap_or(&0));
-                (missing > 0).then(|| (name.clone(), missing))
-            })
-            .collect()
-    } else {
-        Counts::new()
-    };
+    let mut lost = Counts::new();
+    if rebuild_error.is_none() {
+        for (slide, original) in &emitted.effective_slides {
+            let rebuilt = rebuilt.effective_slides.get(slide);
+            for (name, count) in original {
+                let retained = rebuilt
+                    .and_then(|counts| counts.get(name))
+                    .copied()
+                    .unwrap_or(0);
+                let missing = count.saturating_sub(retained);
+                if missing > 0 {
+                    *lost.entry(name.clone()).or_default() += missing;
+                }
+            }
+        }
+    }
     let mut features = authored_features(&layout);
     let empty = Counts::new();
     for feature in &mut features {
@@ -149,10 +158,12 @@ pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> 
     }
     let transitions = compare_transitions(&emitted, &rebuilt, rebuild_error.is_none());
     let animations = compare_animations(&emitted, &rebuilt, rebuild_error.is_none());
+    let audio = audio::compare(&emitted.audio, &rebuilt.audio, rebuild_error.is_none());
     Ok(NativeReport {
         features,
         transitions,
         animations,
+        audio,
         emitted: emitted.combined,
         rebuilt: rebuilt.combined,
         lost,
@@ -213,6 +224,9 @@ pub(super) fn print(report: &NativeReport) {
         };
         println!("Slide {} animation timeline {status}", animation.slide);
     }
+    for comparison in &report.audio {
+        comparison.print();
+    }
     println!("Native slide XML features (emitted / rebuilt / lost)");
     for (name, emitted) in &report.emitted {
         println!(
@@ -225,6 +239,13 @@ pub(super) fn print(report: &NativeReport) {
         println!("Rebuild failed: {error}");
     }
     for warning in &report.decompile_warnings {
-        println!("Decompile: {}: {}", warning.ooxml_tag, warning.message);
+        print!("Decompile");
+        if let Some(slide) = warning.slide {
+            print!(" slide {slide}");
+        }
+        if let Some(element) = &warning.element {
+            print!(" [{element}]");
+        }
+        println!(": {}: {}", warning.ooxml_tag, warning.message);
     }
 }

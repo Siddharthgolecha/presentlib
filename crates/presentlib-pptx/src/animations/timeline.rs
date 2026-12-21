@@ -12,24 +12,32 @@ use presentlib_layout::animation::{ChartPart, Effect};
 use presentlib_pptx_core::MediaTiming;
 use presentlib_xml::El;
 
-use super::{IdGen, cond_list, ctn, media_par, navigation_cond, target_part, target_shape};
+use super::audio::MusicTiming;
+use super::{
+    IdGen, cond_list, ctn, entry_conditions, media_nodes, media_plays, navigation_cond,
+    target_part, target_shape,
+};
 
 pub(crate) fn timing(
     slide: &LayoutSlide,
     shapes: &HashMap<u32, u32>,
     companions: &HashMap<u32, Vec<u32>>,
     media: &[MediaTiming],
+    music: Option<MusicTiming>,
+    sounds: &HashMap<&str, Option<String>>,
 ) -> String {
     let mut writer = Writer {
         ids: IdGen(3),
         shapes,
         companions,
+        sounds,
         width: slide.width_pt,
         height: slide.height_pt,
         builds: BuildList::default(),
     };
     let mut clicks = Vec::new();
-    if let Some(entry) = writer.group(&slide.animations.entry, Start::Entry) {
+    let plays = media_plays(media, music, &mut writer.ids);
+    if let Some(entry) = writer.group(&slide.animations.entry, Start::Entry, plays) {
         clicks.push(entry);
     }
     clicks.extend(
@@ -37,50 +45,65 @@ pub(crate) fn timing(
             .animations
             .clicks
             .iter()
-            .filter_map(|effects| writer.group(effects, Start::Click)),
+            .filter_map(|effects| writer.group(effects, Start::Click, Vec::new())),
     );
-    clicks.extend(media_par(media, &mut writer.ids));
-    let mut sequences = vec![
-        El::new("p:seq")
-            .attr("concurrent", 1)
-            .attr("nextAc", "seek")
-            .child(
-                ctn(2)
-                    .attr("dur", "indefinite")
-                    .attr("nodeType", "mainSeq")
-                    .child(El::new("p:childTnLst").children(clicks)),
-            )
-            .child(navigation_cond("p:prevCondLst", "onPrev"))
-            .child(navigation_cond("p:nextCondLst", "onNext")),
-    ];
+    let mut sequences = Vec::new();
+    // PowerPoint omits the main sequence on trigger-only slides. An empty sequence stalls Mac movie export.
+    if !clicks.is_empty() {
+        sequences.push(
+            El::new("p:seq")
+                .attr("concurrent", 1)
+                .attr("nextAc", "seek")
+                .child(
+                    ctn(2)
+                        .attr("dur", "indefinite")
+                        .attr("nodeType", "mainSeq")
+                        .child(El::new("p:childTnLst").children(clicks)),
+                )
+                .child(navigation_cond("p:prevCondLst", "onPrev"))
+                .child(navigation_cond("p:nextCondLst", "onNext")),
+        );
+    }
     for group in &slide.animations.interactive {
         if let Some(&shape) = shapes.get(&group.trigger) {
             let id = writer.ids.next();
-            if let Some(effects) = writer.group(&group.effects, Start::Immediate) {
+            if let Some(effects) = writer.group(&group.effects, Start::Immediate, Vec::new()) {
+                let click_condition = || {
+                    El::new("p:cond")
+                        .attr("evt", "onClick")
+                        .attr("delay", "0")
+                        .child(target_shape(shape, None))
+                };
                 sequences.push(
                     El::new("p:seq")
                         .attr("concurrent", 1)
                         .attr("nextAc", "seek")
                         .child(
                             ctn(id)
-                                .attr("dur", "indefinite")
                                 .attr("restart", "whenNotActive")
+                                .attr("fill", "hold")
+                                .attr("evtFilter", "cancelBubble")
                                 .attr("nodeType", "interactiveSeq")
+                                .child(El::new("p:stCondLst").child(click_condition()))
                                 .child(
-                                    El::new("p:stCondLst").child(
-                                        El::new("p:cond")
-                                            .attr("evt", "onClick")
-                                            .attr("delay", "0")
-                                            .child(target_shape(shape, None)),
-                                    ),
+                                    El::new("p:endSync")
+                                        .attr("evt", "end")
+                                        .attr("delay", "0")
+                                        .child(El::new("p:rtn").attr("val", "all")),
                                 )
                                 .child(El::new("p:childTnLst").child(effects)),
-                        ),
+                        )
+                        .child(El::new("p:nextCondLst").child(click_condition())),
                 );
             }
         }
     }
 
+    sequences.extend(media_nodes(media, &mut writer.ids));
+    sequences.extend(music.map(|track| track.node(&mut writer.ids)));
+    if sequences.is_empty() {
+        return String::new();
+    }
     let root = ctn(1)
         .attr("dur", "indefinite")
         .attr("restart", "never")
@@ -103,21 +126,21 @@ struct Writer<'a> {
     shapes: &'a HashMap<u32, u32>,
     /// Extra shapes that play a target's whole-object effects with it.
     companions: &'a HashMap<u32, Vec<u32>>,
+    sounds: &'a HashMap<&'a str, Option<String>>,
     width: f32,
     height: f32,
     builds: BuildList,
 }
 
 impl Writer<'_> {
-    fn group(&mut self, effects: &[Effect], start: Start) -> Option<El> {
-        if effects.is_empty() {
+    fn group(&mut self, effects: &[Effect], start: Start, mut block: Vec<El>) -> Option<El> {
+        if effects.is_empty() && block.is_empty() {
             return None;
         }
         let outer_id = self.ids.next();
         let mut offsets = 0u32;
         let mut parallel_duration = 0u32;
         let mut blocks = Vec::new();
-        let mut block = Vec::new();
         for (index, effect) in effects.iter().enumerate() {
             let Some(spec) = preset_for(&effect.authored) else {
                 continue;
@@ -148,20 +171,11 @@ impl Writer<'_> {
         if !block.is_empty() {
             blocks.push(self.block(offsets, block));
         }
-        let delay = if matches!(start, Start::Immediate) {
-            "0"
-        } else {
-            "indefinite"
+        let conditions = match start {
+            Start::Entry => entry_conditions(),
+            Start::Click => cond_list("p:stCondLst", "indefinite"),
+            Start::Immediate => cond_list("p:stCondLst", "0"),
         };
-        let mut conditions = cond_list("p:stCondLst", delay);
-        if matches!(start, Start::Entry) {
-            conditions = conditions.child(
-                El::new("p:cond")
-                    .attr("evt", "onBegin")
-                    .attr("delay", "0")
-                    .child(El::new("p:tn").attr("val", 2)),
-            );
-        }
         Some(
             El::new("p:par").child(
                 ctn(outer_id)
@@ -193,7 +207,14 @@ impl Writer<'_> {
             } else {
                 target_shape(shape, effect.paragraph)
             };
-            return vec![self.effect_on(group_id, &effect.authored, target, spec, node_type)];
+            return vec![self.effect_on(
+                group_id,
+                &effect.authored,
+                target,
+                spec,
+                node_type,
+                effect.authored.sound.as_deref(),
+            )];
         }
         // PowerPoint plays a chart build only from one effect per part. The chart background
         // (axes, gridlines and legend) enters with the first part, and each later part starts
@@ -202,8 +223,14 @@ impl Writer<'_> {
         let duration = effect.authored.duration(spec);
         let start = effect.authored.delay_ms.unwrap_or(0);
         let background = chart_target(shape, -3, -3, "gridLegend");
-        let mut nodes =
-            vec![self.effect_on(group_id, &effect.authored, background, spec, node_type)];
+        let mut nodes = vec![self.effect_on(
+            group_id,
+            &effect.authored,
+            background,
+            spec,
+            node_type,
+            effect.authored.sound.as_deref(),
+        )];
         for (index, part) in effect.chart_parts.iter().enumerate() {
             // -4 stands for every series or every category, as PowerPoint writes it.
             let (series, category, step) = match *part {
@@ -222,7 +249,7 @@ impl Writer<'_> {
             let mut authored = effect.authored.clone();
             authored.delay_ms = Some(start.saturating_add(duration.saturating_mul(index as u32)));
             let target = chart_target(shape, series, category, step);
-            nodes.push(self.effect_on(group_id, &authored, target, spec, "withEffect"));
+            nodes.push(self.effect_on(group_id, &authored, target, spec, "withEffect", None));
         }
         nodes
     }
@@ -248,7 +275,7 @@ impl Writer<'_> {
             .map(|shape| {
                 let group_id = self.builds.plain_group(shape);
                 let target = target_shape(shape, None);
-                self.effect_on(group_id, &effect.authored, target, spec, "withEffect")
+                self.effect_on(group_id, &effect.authored, target, spec, "withEffect", None)
             })
             .collect()
     }
@@ -260,6 +287,7 @@ impl Writer<'_> {
         target: El,
         spec: &Preset,
         node_type: &str,
+        sound: Option<&str>,
     ) -> El {
         let id = self.ids.next();
         let mut writer = BehaviorWriter {
@@ -276,7 +304,15 @@ impl Writer<'_> {
         };
         let behaviors = writer.effect_behaviors(spec);
         let timing = effect_timing(id, group_id, node_type, step, spec);
-        El::new("p:par").child(timing.child(El::new("p:childTnLst").children(behaviors)))
+        let cue = sound.and_then(|source| {
+            let rid = self.sounds.get(source)?.as_deref()?;
+            Some(super::audio::effect_sound(id, source, rid))
+        });
+        El::new("p:par").child(
+            timing
+                .child(El::new("p:childTnLst").children(behaviors))
+                .child_opt(cue),
+        )
     }
 }
 

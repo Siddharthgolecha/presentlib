@@ -144,7 +144,10 @@ fn emit_card(em: &mut SlideEmitter<'_>, ln: &LayoutNode, palette: &CodePalette) 
     );
     em.out.push_str(&sp_xml(
         card_id,
-        node_name(ln, "codeblock"),
+        &ln.node.morph_id().map_or_else(
+            || node_name(ln, "codeblock").to_owned(),
+            |id| format!("!!{id}"),
+        ),
         false,
         &card_sp_pr,
         "",
@@ -152,6 +155,13 @@ fn emit_card(em: &mut SlideEmitter<'_>, ln: &LayoutNode, palette: &CodePalette) 
 }
 
 /// Title bar across the top of the card. Returns its height.
+fn code_part_name(ln: &LayoutNode, part: &str) -> String {
+    ln.node.morph_id().or(ln.node.id.as_deref()).map_or_else(
+        || format!("codeblock-{part}"),
+        |id| format!("!!{id}-{part}"),
+    )
+}
+
 fn emit_title_bar(
     em: &mut SlideEmitter<'_>,
     ln: &LayoutNode,
@@ -192,8 +202,13 @@ fn emit_title_bar(
                 )),
         )
         .to_xml();
-    em.out
-        .push_str(&sp_xml(tid, "codeblock-title", true, &t_sp_pr, &t_body));
+    em.out.push_str(&sp_xml(
+        tid,
+        &code_part_name(ln, "title"),
+        true,
+        &t_sp_pr,
+        &t_body,
+    ));
     h
 }
 
@@ -222,8 +237,13 @@ fn emit_highlight_bands(
                 "{xfrm}{RECT_GEOM}{h_fill}<a:ln><a:noFill/></a:ln>",
                 xfrm = rect_xfrm_xml(band_x, band_y, band_w, geom.line_h),
             );
-            em.out
-                .push_str(&sp_xml(hid, "codeblock-highlight", false, &h_sp_pr, ""));
+            em.out.push_str(&sp_xml(
+                hid,
+                &code_part_name(ln, &format!("highlight-{line_no}")),
+                false,
+                &h_sp_pr,
+                "",
+            ));
         }
     }
 }
@@ -269,7 +289,7 @@ fn emit_code_text(
 
     em.out.push_str(&sp_xml(
         text_id,
-        "codeblock-text",
+        &code_part_name(ln, "text"),
         true,
         &text_sp_pr,
         &tx_body.to_xml(),
