@@ -14,6 +14,8 @@ use quick_xml::events::{BytesStart, Event};
 use thiserror::Error;
 use zip::ZipArchive;
 
+use crate::template_style::{self, MasterStyles, RawTextStyle, ThemeRefs, XmlEl};
+
 #[derive(Debug, Error)]
 pub enum TemplateError {
     #[error("failed to read template '{path}': {source}")]
@@ -61,7 +63,16 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
     let (width_pt, height_pt) = slide_size(&entries);
     let master_paths = find_master_paths(&entries);
     let (theme_colors, heading_font, body_font) = extract_theme(&entries);
-    let layouts = parse_layouts(&entries, &master_paths);
+    let theme = LayoutTheme {
+        colors: &theme_colors,
+        major_font: heading_font.as_deref(),
+        minor_font: body_font.as_deref(),
+        defaults: entry_text(&entries, "ppt/presentation.xml")
+            .and_then(template_style::parse_tree)
+            .map(|tree| template_style::presentation_default(&tree))
+            .unwrap_or_default(),
+    };
+    let layouts = parse_layouts(&entries, &master_paths, &theme);
 
     Ok(TemplatePackage {
         theme_colors,
@@ -172,7 +183,11 @@ fn layout_master(entries: &ZipEntries, layout: &str, masters: &[String]) -> Opti
     linked.or_else(|| (masters.len() == 1).then(|| masters[0].clone()))
 }
 
-fn parse_layouts(entries: &ZipEntries, masters: &[String]) -> Vec<TemplateSlideLayout> {
+fn parse_layouts(
+    entries: &ZipEntries,
+    masters: &[String],
+    theme: &LayoutTheme<'_>,
+) -> Vec<TemplateSlideLayout> {
     let mut layout_paths: Vec<String> = entries
         .keys()
         .filter(|k| {
@@ -183,19 +198,19 @@ fn parse_layouts(entries: &ZipEntries, masters: &[String]) -> Vec<TemplateSlideL
     layout_paths.sort_by_key(|p| extract_trailing_num(p).unwrap_or(usize::MAX));
 
     let mut layouts = Vec::new();
-    let mut master_geometry = HashMap::new();
+    let mut master_info = HashMap::new();
     for (idx, lp) in layout_paths.iter().enumerate() {
         let layout_num = extract_trailing_num(lp).unwrap_or(idx + 1);
         let Some(xml) = entry_text(entries, lp) else {
             continue;
         };
         let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
-        let fallback = layout_master(entries, lp, masters).map(|path| {
-            master_geometry
+        let master = layout_master(entries, lp, masters).map(|path| {
+            &*master_info
                 .entry(path)
-                .or_insert_with_key(|path| MasterGeometry::from_xml(entry_text(entries, path)))
+                .or_insert_with_key(|path| MasterInfo::from_xml(entry_text(entries, path)))
         });
-        let placeholders = parse_placeholders(xml, fallback.as_deref());
+        let placeholders = parse_placeholders(xml, master, theme);
         layouts.push(TemplateSlideLayout {
             name,
             zip_path: lp.clone(),
@@ -453,178 +468,162 @@ fn parse_csld_name(xml: &str) -> Option<String> {
     None
 }
 
-/// An `(i64, i64)` attribute pair converted from EMU to points.
-fn emu_pair_pt(e: &BytesStart<'_>, a: &str, b: &str) -> Option<(f32, f32)> {
-    let first = attr_val(e, a).and_then(|v| v.parse::<i64>().ok())?;
-    let second = attr_val(e, b).and_then(|v| v.parse::<i64>().ok())?;
-    Some((first as f32 / EMU_PER_PT, second as f32 / EMU_PER_PT))
-}
-
 type Geometry = (f32, f32, f32, f32);
 
-#[derive(Default)]
-struct MasterGeometry {
-    by_type: HashMap<String, (usize, Geometry)>,
-    by_index: HashMap<String, (usize, Geometry)>,
-}
-
-impl MasterGeometry {
-    fn from_xml(xml: Option<&str>) -> Self {
-        let mut geometry = Self::default();
-        let Some(xml) = xml else { return geometry };
-        for (order, ph) in parse_placeholders(xml, None).into_iter().enumerate() {
-            let rect = (ph.x_pt, ph.y_pt, ph.width_pt, ph.height_pt);
-            if let Some(kind) = ph.ph_type {
-                geometry.by_type.entry(kind).or_insert((order, rect));
-            }
-            if let Some(index) = ph.ph_idx {
-                geometry.by_index.entry(index).or_insert((order, rect));
-            }
-        }
-        geometry
-    }
-
-    fn first_match(&self, kind: Option<&str>, index: Option<&str>) -> Option<Geometry> {
-        let by_type = kind.and_then(|kind| self.by_type.get(kind));
-        let by_index = index.and_then(|index| self.by_index.get(index));
-        by_type
-            .into_iter()
-            .chain(by_index)
-            .min_by_key(|(order, _)| *order)
-            .map(|(_, rect)| *rect)
-    }
-}
-
-/// Streaming state for [`parse_placeholders`]: tracks the current top-level `<p:sp>`.
-struct PlaceholderScanner<'a> {
-    master_fallback: Option<&'a MasterGeometry>,
-    out: Vec<TemplatePlaceholder>,
-    sp_depth: usize,
-    has_ph: bool,
+/// One `<p:sp>` placeholder of a master or layout, before inheritance is applied.
+struct RawPlaceholder {
     ph_type: Option<String>,
     ph_idx: Option<String>,
-    in_sp_pr: bool,
-    xfrm: Option<Geometry>,
-    off: Option<(f32, f32)>,
-    ext: Option<(f32, f32)>,
+    geometry: Option<Geometry>,
+    style: RawTextStyle,
+    text: Option<String>,
 }
 
-impl<'a> PlaceholderScanner<'a> {
-    fn new(master_fallback: Option<&'a MasterGeometry>) -> Self {
+/// Every placeholder shape in a master or layout tree, in document order.
+fn raw_placeholders(root: &XmlEl) -> Vec<RawPlaceholder> {
+    let mut shapes = Vec::new();
+    root.find_all("sp", &mut shapes);
+    shapes
+        .into_iter()
+        .filter_map(|sp| {
+            let mut found = Vec::new();
+            sp.child("nvSpPr")?.find_all("ph", &mut found);
+            let ph = found.first()?;
+            Some(RawPlaceholder {
+                ph_type: ph.attr("type").map(str::to_owned),
+                ph_idx: ph.attr("idx").map(str::to_owned),
+                geometry: shape_geometry(sp),
+                style: RawTextStyle::of_shape(sp),
+                text: template_style::shape_text(sp),
+            })
+        })
+        .collect()
+}
+
+/// `<p:spPr><a:xfrm>` offset and extent in points.
+fn shape_geometry(sp: &XmlEl) -> Option<Geometry> {
+    let xfrm = sp.child("spPr")?.child("xfrm")?;
+    let pair = |name: &str, a: &str, b: &str| {
+        let el = xfrm.child(name)?;
+        let first = el.attr(a)?.parse::<i64>().ok()?;
+        let second = el.attr(b)?.parse::<i64>().ok()?;
+        Some((first as f32 / EMU_PER_PT, second as f32 / EMU_PER_PT))
+    };
+    let (x, y) = pair("off", "x", "y")?;
+    let (w, h) = pair("ext", "cx", "cy")?;
+    Some((x, y, w, h))
+}
+
+/// A slide master's placeholders, colour map and text styles.
+#[derive(Default)]
+struct MasterInfo {
+    placeholders: Vec<RawPlaceholder>,
+    styles: MasterStyles,
+}
+
+impl MasterInfo {
+    fn from_xml(xml: Option<&str>) -> Self {
+        let Some(root) = xml.and_then(template_style::parse_tree) else {
+            return Self::default();
+        };
         Self {
-            master_fallback,
-            out: Vec::new(),
-            sp_depth: 0,
-            has_ph: false,
-            ph_type: None,
-            ph_idx: None,
-            in_sp_pr: false,
-            xfrm: None,
-            off: None,
-            ext: None,
+            placeholders: raw_placeholders(&root),
+            styles: MasterStyles::from_tree(&root),
         }
     }
 
-    fn on_start(&mut self, e: &BytesStart<'_>) {
-        match local_name(e.name().as_ref()).as_str() {
-            "sp" => self.enter_sp(),
-            "spPr" if self.sp_depth == 1 => self.in_sp_pr = true,
-            _ => self.on_leaf(e),
-        }
+    /// Geometry of the first master placeholder with a matching type or idx.
+    fn geometry_for(&self, kind: Option<&str>, index: Option<&str>) -> Option<Geometry> {
+        self.placeholders
+            .iter()
+            .filter(|ph| ph.geometry.is_some())
+            .find(|ph| {
+                kind.is_some_and(|k| ph.ph_type.as_deref() == Some(k))
+                    || index.is_some_and(|i| ph.ph_idx.as_deref() == Some(i))
+            })
+            .and_then(|ph| ph.geometry)
     }
 
-    /// Elements that behave the same whether written `<x ..>` or `<x .. />`.
-    fn on_leaf(&mut self, e: &BytesStart<'_>) {
-        match local_name(e.name().as_ref()).as_str() {
-            "ph" if self.sp_depth == 1 => {
-                self.has_ph = true;
-                self.ph_type = attr_val(e, "type");
-                self.ph_idx = attr_val(e, "idx");
-            }
-            "off" if self.in_sp_pr => {
-                if let Some(pair) = emu_pair_pt(e, "x", "y") {
-                    self.off = Some(pair);
+    /// The master placeholder a layout placeholder inherits text style from: typed placeholders
+    /// match by type, content placeholders by idx, then the master body.
+    fn style_parent(&self, kind: Option<&str>, index: Option<&str>) -> Option<&RawPlaceholder> {
+        let of_type = |k: &str| {
+            self.placeholders
+                .iter()
+                .find(|ph| ph.ph_type.as_deref() == Some(k))
+        };
+        let of_index = || {
+            index.and_then(|i| {
+                self.placeholders
+                    .iter()
+                    .find(|ph| ph.ph_idx.as_deref() == Some(i))
+            })
+        };
+        match kind {
+            None | Some("obj") => of_index().or_else(|| of_type("body")),
+            Some("ctrTitle") => of_type("ctrTitle").or_else(|| of_type("title")),
+            Some("subTitle") => of_type("subTitle").or_else(|| of_type("body")),
+            Some(k) => of_type(k).or_else(of_index),
+        }
+    }
+}
+
+/// Theme values and presentation defaults shared by every layout.
+struct LayoutTheme<'a> {
+    colors: &'a HashMap<String, Color>,
+    major_font: Option<&'a str>,
+    minor_font: Option<&'a str>,
+    defaults: RawTextStyle,
+}
+
+/// The placeholders of one layout, with geometry and text style resolved through `master`.
+fn parse_placeholders(
+    xml: &str,
+    master: Option<&MasterInfo>,
+    theme: &LayoutTheme<'_>,
+) -> Vec<TemplatePlaceholder> {
+    let Some(root) = template_style::parse_tree(xml) else {
+        return Vec::new();
+    };
+    let empty = HashMap::new();
+    let clr_map = template_style::clr_map_override(&root)
+        .unwrap_or_else(|| master.map_or_else(|| empty.clone(), |m| m.styles.clr_map.clone()));
+    let refs = ThemeRefs {
+        colors: theme.colors,
+        clr_map: &clr_map,
+        major_font: theme.major_font,
+        minor_font: theme.minor_font,
+    };
+    raw_placeholders(&root)
+        .into_iter()
+        .filter_map(|ph| {
+            let kind = ph.ph_type.as_deref();
+            let index = ph.ph_idx.as_deref();
+            let (x_pt, y_pt, width_pt, height_pt) =
+                ph.geometry.or_else(|| master?.geometry_for(kind, index))?;
+            let mut style = theme.defaults.clone();
+            if let Some(master) = master {
+                style.merge(master.styles.for_kind(kind));
+                if let Some(parent) = master.style_parent(kind, index) {
+                    style.merge(&parent.style);
                 }
             }
-            "ext" if self.in_sp_pr => {
-                if let Some(pair) = emu_pair_pt(e, "cx", "cy") {
-                    self.ext = Some(pair);
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn on_end(&mut self, name: &str) {
-        match name {
-            "xfrm" if self.in_sp_pr => {
-                if let (Some((x, y)), Some((w, h))) = (self.off, self.ext) {
-                    self.xfrm = Some((x, y, w, h));
-                }
-            }
-            "spPr" if self.sp_depth == 1 => self.in_sp_pr = false,
-            "sp" if self.sp_depth > 0 => self.leave_sp(),
-            _ => {}
-        }
-    }
-
-    fn enter_sp(&mut self) {
-        if self.sp_depth == 0 {
-            self.has_ph = false;
-            self.ph_type = None;
-            self.ph_idx = None;
-            self.in_sp_pr = false;
-            self.xfrm = None;
-            self.off = None;
-            self.ext = None;
-        }
-        self.sp_depth += 1;
-    }
-
-    fn leave_sp(&mut self) {
-        self.sp_depth -= 1;
-        if self.sp_depth != 0 || !self.has_ph {
-            return;
-        }
-        if let Some((x_pt, y_pt, width_pt, height_pt)) = self.resolve_geometry() {
-            self.out.push(TemplatePlaceholder {
-                ph_type: self.ph_type.take(),
-                ph_idx: self.ph_idx.take(),
+            style.merge(&ph.style);
+            let default_text = matches!(kind, Some("ftr" | "hdr" | "dt"))
+                .then_some(ph.text)
+                .flatten();
+            Some(TemplatePlaceholder {
+                ph_type: ph.ph_type,
+                ph_idx: ph.ph_idx,
                 x_pt,
                 y_pt,
                 width_pt,
                 height_pt,
-            });
-        }
-    }
-
-    /// Own geometry, else that of the first master placeholder with a matching type or idx.
-    fn resolve_geometry(&self) -> Option<Geometry> {
-        self.xfrm.or_else(|| {
-            self.master_fallback?
-                .first_match(self.ph_type.as_deref(), self.ph_idx.as_deref())
+                text: style.resolve(&refs),
+                default_text,
+            })
         })
-    }
-}
-
-fn parse_placeholders(
-    xml: &str,
-    master_fallback: Option<&MasterGeometry>,
-) -> Vec<TemplatePlaceholder> {
-    let mut scanner = PlaceholderScanner::new(master_fallback);
-    let mut reader = Reader::from_str(xml);
-    let mut buf = Vec::new();
-    loop {
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => scanner.on_start(&e),
-            Ok(Event::Empty(e)) => scanner.on_leaf(&e),
-            Ok(Event::End(e)) => scanner.on_end(&local_name(e.name().as_ref())),
-            Ok(Event::Eof) | Err(_) => break,
-            _ => {}
-        }
-        buf.clear();
-    }
-    scanner.out
+        .collect()
 }
 
 /// `(key, content_type)` pairs from `[Content_Types].xml`.
@@ -791,7 +790,14 @@ mod tests {
             <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster"
             Target="../slideMasters/slideMaster2.xml"/>
             </Relationships>"#.to_vec());
-        let layouts = parse_layouts(&entries, &[master1, master2]);
+        let colors = HashMap::new();
+        let theme = LayoutTheme {
+            colors: &colors,
+            major_font: None,
+            minor_font: None,
+            defaults: RawTextStyle::default(),
+        };
+        let layouts = parse_layouts(&entries, &[master1, master2], &theme);
         assert_eq!(layouts[0].placeholders[0].x_pt, 20.0);
     }
 }

@@ -152,9 +152,12 @@ A few details decide how bound elements look:
 
 - **Text elements:** Bind body text with a text element such as `<p>` or `<ul>`. A `<box placeholder="body">` binds the box itself, including when it has no fill or border, and its children stay separate shapes.
 - **Tables:** A bound table uses the placeholder's position and width by default. Its rows size to their content within the available height. Set an explicit height to size the table frame.
-- **Footer and slide number:** The text keeps the element's own CSS, including its alignment, so the example sets `text-align: right` on the `.page` slide number.
+- **Text style:** Bound text starts from the layout's text style instead of the HTML defaults of its tag. The layout, the slide master's text styles and the theme decide its size, weight, font, colour, alignment, anchor, line spacing and insets, so `<h1 placeholder="title">` looks like the template's title, not a bold 2em heading. CSS that targets the element still wins: the example's `.page` rule sets `text-align: right` on the slide number. presentlib writes only what differs from the layout into the slide, and leaves out the frame of an element that sits where the layout puts it, so the slide keeps following the template when someone edits the layout in PowerPoint.
+- **Footer and slide number:** `<deck footers="template">` fills every layout footer and slide-number placeholder that a slide leaves empty, with the footer text the layout holds and a live slide number. Bind a placeholder yourself to replace it on one slide, or mark the slide `no-footer` to leave both out.
 
 Elements without a `placeholder` attribute participate in normal Flexbox or Grid layout around the placed elements.
+
+Run `presentlib lint deck.html --template-fidelity --strict` to check that the deck keeps to its template. It warns when a placeholder is moved or resized away from its layout frame, when CSS gives placeholder text another font size than the layout's, and when a slide leaves a footer or slide-number placeholder of its layout empty.
 
 Set `show-master-artwork="false"` on a `<slide>` to hide the slide master's background graphics, such as a logo or a band, on that slide.
 
@@ -167,7 +170,7 @@ presentlib inspect --native deck.html
 presentlib inspect --native deck.html --template corporate-template.potx
 ```
 
-The input is the deck HTML, not the template. The `template_layouts` array in the JSON output has one entry per layout. This is the entry for `Two Content` in the example template, with one placeholder per line:
+The input is the deck HTML, not the template. The `template_layouts` array in the JSON output has one entry per layout. This is the entry for `Two Content` in the example template, with one placeholder per line and each placeholder's `text` object left out:
 
 ```json
 {
@@ -185,6 +188,16 @@ The input is the deck HTML, not the template. The `template_layouts` array in th
 ```
 
 A placeholder with `"ph_type": null` is a content placeholder. Bind it with `body`, `obj` or `idx:N`. The output lists placeholder binding problems under `diagnostics`, which is empty for the example deck.
+
+Each placeholder's `text` object is the text style bound elements start from, resolved through the layout, the master and the theme. For the title above it is:
+
+```json
+{ "align": "left", "anchor": "top", "bold": true, "color": { "a": 1.0, "b": 41, "g": 35, "r": 30 },
+  "font_family": "Arial", "font_size_pt": 24.0, "insets_pt": [0.0, 0.0, 0.0, 0.0], "italic": false,
+  "line_spacing_pct": 100000, "wrap": true }
+```
+
+A footer, header or date placeholder that holds text on the layout, such as a company name, also has a `default_text`.
 
 Use `presentlib inspect` to examine the parsed document intermediate representation:
 

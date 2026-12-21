@@ -195,6 +195,11 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
             deck.size = SlideSize::parse(size);
             deck.size_explicit = true;
         }
+        deck.template_footers = el
+            .attrs
+            .get("footers")
+            .and_then(|v| advisories::parse_template_footers(v))
+            .unwrap_or(false);
         deck.metadata.author = el.attrs.get("author").cloned();
         deck.metadata.subject = el.attrs.get("subject").cloned();
         deck.metadata.company = el.attrs.get("company").cloned();

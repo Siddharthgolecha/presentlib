@@ -26,6 +26,22 @@ pub fn xfrm_xml(ln: &LayoutNode) -> String {
     xfrm_xml_at(ln, ln.rect)
 }
 
+/// `<a:xfrm>` for a shape, or nothing when the shape is a template placeholder laid out in the
+/// frame its layout gives it, so PowerPoint keeps inheriting the layout's position and size.
+pub fn shape_xfrm_xml(ln: &LayoutNode) -> String {
+    let inherits = ln
+        .placeholder_match
+        .as_ref()
+        .is_some_and(|ph| ph.inherits_frame(ln.rect))
+        && ln.style.rotate_deg.abs() <= 0.01
+        && !ln.style.flip_v;
+    if inherits {
+        String::new()
+    } else {
+        xfrm_xml(ln)
+    }
+}
+
 pub fn xfrm_xml_at(ln: &LayoutNode, rect: Rect) -> String {
     let x = pt_to_emu(rect.x);
     let y = pt_to_emu(rect.y);
@@ -472,7 +488,8 @@ pub fn shape_with_properties(
     body: &str,
 ) -> String {
     let mut c_nv_sp_pr = El::new("p:cNvSpPr");
-    if text_box {
+    // PowerPoint writes placeholders without `txBox`: the layout slot says what the shape is.
+    if text_box && placeholder.is_none() {
         c_nv_sp_pr = c_nv_sp_pr.attr("txBox", 1);
     }
     El::new("p:sp")

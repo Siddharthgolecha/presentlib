@@ -9,6 +9,50 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::theme::{Color, Theme};
+use crate::{HAlign, VAlign};
+
+/// The first-level text style a layout placeholder gives its text once the layout, master
+/// placeholder, master `txStyles` and presentation defaults are resolved.
+///
+/// `None` means the template did not say (or the value could not be resolved, such as a colour
+/// with an unknown scheme slot); slides then keep presentlib's own value and write it out.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TemplateTextStyle {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_size_pt: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bold: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub italic: Option<bool>,
+    /// Latin typeface with theme references (`+mj-lt`, `+mn-lt`) resolved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_family: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<Color>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub align: Option<HAlign>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anchor: Option<VAlign>,
+    /// `<a:lnSpc><a:spcPct val>` in 1/100,000ths of single spacing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_spacing_pct: Option<i32>,
+    /// `<a:lnSpc><a:spcPts val>` in points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub line_spacing_pt: Option<f32>,
+    /// `<a:bodyPr>` insets in points: left, top, right, bottom.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub insets_pt: Option<[f32; 4]>,
+    /// `<a:bodyPr wrap>`: `true` for `square`, `false` for `none`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wrap: Option<bool>,
+}
+
+impl TemplateTextStyle {
+    /// Whether no property is known.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TemplatePlaceholder {
@@ -18,9 +62,30 @@ pub struct TemplatePlaceholder {
     pub y_pt: f32,
     pub width_pt: f32,
     pub height_pt: f32,
+    /// Text style slides inherit from this placeholder.
+    #[serde(default, skip_serializing_if = "TemplateTextStyle::is_empty")]
+    pub text: TemplateTextStyle,
+    /// Literal text of a footer, header or date placeholder on the layout, such as a company
+    /// name in the footer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_text: Option<String>,
 }
 
 impl TemplatePlaceholder {
+    /// The `placeholder="..."` value that binds exactly this placeholder on its layout.
+    pub fn binding_spec(&self) -> String {
+        match (&self.ph_idx, self.ph_type.as_deref()) {
+            (Some(idx), _) => format!("idx:{idx}"),
+            (None, Some(kind)) => kind.to_owned(),
+            (None, None) => "idx:0".to_owned(),
+        }
+    }
+
+    /// Whether two placeholders are the same layout slot.
+    pub fn same_slot(&self, other: &Self) -> bool {
+        self.ph_type == other.ph_type && self.ph_idx == other.ph_idx
+    }
+
     /// Whether the emitter can preserve this placeholder on the authored object.
     pub fn accepts(&self, kind: &crate::NodeKind) -> bool {
         use crate::NodeKind;
@@ -41,6 +106,13 @@ pub struct TemplateSlideLayout {
     pub zip_path: String,
     pub layout_num: usize,
     pub placeholders: Vec<TemplatePlaceholder>,
+}
+
+impl TemplateSlideLayout {
+    /// The placeholder a `placeholder="..."` value binds on this layout.
+    pub fn placeholder(&self, spec: &str) -> Result<&TemplatePlaceholder, &'static str> {
+        match_placeholder_in_layout(self, spec)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

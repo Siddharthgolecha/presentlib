@@ -1015,6 +1015,10 @@ pub struct Deck {
     pub template: Option<String>,
     #[serde(skip)]
     pub template_pkg: Option<Arc<TemplatePackage>>,
+    /// `<deck footers="template">`: put each template layout's footer and slide-number
+    /// placeholders on every slide that does not bind them itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub template_footers: bool,
     #[serde(default)]
     pub metadata: DeckMetadata,
     #[serde(default)]
@@ -1043,6 +1047,7 @@ impl PartialEq for Deck {
             && self.size == other.size
             && self.size_explicit == other.size_explicit
             && self.template == other.template
+            && self.template_footers == other.template_footers
             && self.metadata == other.metadata
             && self.sections == other.sections
             && self.stylesheets == other.stylesheets
@@ -1065,6 +1070,7 @@ impl Default for Deck {
             size_explicit: false,
             template: None,
             template_pkg: None,
+            template_footers: false,
             metadata: DeckMetadata::default(),
             sections: Vec::new(),
             stylesheets: Vec::new(),

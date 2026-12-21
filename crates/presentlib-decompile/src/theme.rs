@@ -357,10 +357,21 @@ fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut Lay
             };
             let ph_type = ph.attr("type").unwrap_or("").to_string();
             let ph_idx = ph.attr("idx").unwrap_or("").to_string();
+            // A layout placeholder without its own frame keeps the master's, matched by type
+            // (a layout footer idx="12" inherits the master footer idx="3").
             let rect = sp
                 .child("spPr")
                 .and_then(|p| p.child("xfrm"))
-                .and_then(parse_xfrm_rect);
+                .and_then(parse_xfrm_rect)
+                .or_else(|| {
+                    let inherited =
+                        |(kind, _): &&(String, String)| !kind.is_empty() && *kind == ph_type;
+                    info.placeholders
+                        .iter()
+                        .filter(|(key, entry)| inherited(key) && entry.rect.is_some())
+                        .min_by_key(|(key, _)| key.1.clone())
+                        .and_then(|(_, entry)| entry.rect)
+                });
 
             let entry = info.placeholders.entry((ph_type, ph_idx)).or_default();
             if rect.is_some() {
@@ -509,4 +520,38 @@ fn apply_lum_mod(c: Color, factor: f32) -> Color {
 fn apply_lum_off(c: Color, offset: f32) -> Color {
     let (h, s, l) = rgb_to_hsl(c);
     hsl_to_rgb(h, s, (l + offset).clamp(0.0, 1.0), c.a)
+}
+
+#[cfg(test)]
+mod placeholder_tests {
+    use super::*;
+
+    #[test]
+    fn a_layout_placeholder_without_a_frame_keeps_the_master_frame_of_its_type() {
+        let part = |root: &str, idx: &str, xfrm: &str| {
+            crate::xml_util::parse_xml(&format!(
+                r#"<p:{root} xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp>
+                <p:nvSpPr><p:nvPr><p:ph type="ftr" idx="{idx}"/></p:nvPr></p:nvSpPr>
+                <p:spPr>{xfrm}</p:spPr></p:sp></p:spTree></p:cSld></p:{root}>"#
+            ))
+            .unwrap()
+        };
+        let master = part(
+            "sldMaster",
+            "3",
+            r#"<a:xfrm><a:off x="12700" y="25400"/><a:ext cx="127000" cy="254000"/></a:xfrm>"#,
+        );
+        let layout = part("sldLayout", "12", "");
+        let theme = PptxTheme::default();
+        let mut info = LayoutInheritance::default();
+        extract_bg_and_placeholders(&master, &theme, &mut info);
+        extract_bg_and_placeholders(&layout, &theme, &mut info);
+        let rect = info.placeholders[&("ftr".to_owned(), "12".to_owned())]
+            .rect
+            .unwrap();
+        assert_eq!(
+            (rect.x, rect.y, rect.width, rect.height),
+            (1.0, 2.0, 10.0, 20.0)
+        );
+    }
 }

@@ -34,6 +34,8 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) generated_bytes: &'a Cell<usize>,
     pub(crate) animation_budget: &'a AnimationBudget,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
+    /// The corporate template and slide layout name, while styling a slide of a templated deck.
+    pub(crate) template: Option<(&'a presentlib_ir::TemplatePackage, Option<&'a str>)>,
 }
 
 /// A stylesheet declaration that matched a node, with its cascade ordering keys.
@@ -449,8 +451,12 @@ pub(crate) fn style_node(
 ) -> StyledNode {
     let mut style = ComputedStyle::inherit_from(parent_style);
 
-    // Tag / node-kind defaults come first, then the cascade.
+    // Tag / node-kind defaults come first, then the cascade. Text bound to a template
+    // placeholder starts from the layout's text style instead of the tag's.
     apply_kind_defaults(node, &mut style, cx.theme, cx.typography);
+    if let Some(text) = crate::deck::placeholder_text_style(node, cx.template) {
+        crate::deck::apply_placeholder_text_base(&mut style, text);
+    }
     let site = NodeSite {
         node,
         ancestors,

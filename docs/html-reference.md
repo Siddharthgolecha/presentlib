@@ -92,6 +92,7 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. With `template`, the template's slide size is used unless `size` is set. | `16:9` |
 | `author`, `subject`, `company`, `description`, `keywords` | Document properties written to `docProps/core.xml` and `docProps/app.xml`. | none |
 | `template` | Path to a corporate `.pptx` or `.potx`. Its theme colours and fonts become the deck theme (unless `theme` is set), and its slide masters, layouts and media are copied into the output. See [Templates](#templates). | none |
+| `footers` | `template`: every slide whose template layout has a footer or slide-number placeholder, and that binds neither itself, gets one, with the footer text the layout holds (such as the company name) and a live slide number. A slide marked `no-footer` or `no-master` is left out. `none` adds nothing. | `none` |
 
 ### `<slide>`
 
@@ -155,6 +156,8 @@ JPEG, and WebP previews are supported.
 - `--template FILE` takes precedence over the deck's `template` attribute.
 - `<slide layout="Title Slide">` selects a template layout by name (case-insensitive). When omitted, the deck uses `Title and Content` if available, or the first template layout.
 - `placeholder="title"`, `subTitle`, `body`, `pic`, `tbl`, or `idx:N` on any element places it at that layout placeholder's position and size and marks it as a native PowerPoint placeholder. Other elements lay out normally.
+- Text in a placeholder starts from the layout's text style, not the HTML defaults of its tag: the size, weight, slant, font, colour, alignment, vertical anchor, line spacing and insets the layout, master and theme give it. An `<h1 placeholder="title">` is not bold at 2em; it is whatever the layout's title is. CSS that targets the element still wins. Properties equal to the layout's are left out of the slide XML, and so is the frame when the element sits where the layout puts it, so PowerPoint keeps inheriting from the layout.
+- `<deck footers="template">` adds each layout's footer and slide-number placeholders to the slides that do not bind them. `presentlib lint --template-fidelity` reports placeholders moved, resized or set to another font size than the layout's, and footer or slide-number slots a slide leaves empty.
 
 Templates are read from disk, so they are not available in the WebAssembly build.
 

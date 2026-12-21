@@ -4,13 +4,13 @@ fonts Some("Georgia") Some("Verdana")
 size 720 x 540
 masters ["ppt/slideMasters/slideMaster1.xml"]
 layout Title and Content #1 ppt/slideLayouts/slideLayout1.xml
-  TemplatePlaceholder { ph_type: Some("title"), ph_idx: None, x_pt: 72.0, y_pt: 36.0, width_pt: 576.0, height_pt: 72.0 }
-  TemplatePlaceholder { ph_type: None, ph_idx: Some("1"), x_pt: 72.0, y_pt: 144.0, width_pt: 576.0, height_pt: 288.0 }
+  TemplatePlaceholder { ph_type: Some("title"), ph_idx: None, x_pt: 72.0, y_pt: 36.0, width_pt: 576.0, height_pt: 72.0, text: TemplateTextStyle { font_size_pt: Some(18.0), bold: Some(false), italic: Some(false), font_family: Some("Verdana"), color: Some(Color { r: 0, g: 0, b: 0, a: 1.0 }), align: Some(Left), anchor: Some(Top), line_spacing_pct: Some(100000), line_spacing_pt: None, insets_pt: Some([7.2, 3.6, 7.2, 3.6]), wrap: Some(true) }, default_text: None }
+  TemplatePlaceholder { ph_type: None, ph_idx: Some("1"), x_pt: 72.0, y_pt: 144.0, width_pt: 576.0, height_pt: 288.0, text: TemplateTextStyle { font_size_pt: Some(18.0), bold: Some(false), italic: Some(false), font_family: Some("Verdana"), color: Some(Color { r: 0, g: 0, b: 0, a: 1.0 }), align: Some(Left), anchor: Some(Top), line_spacing_pct: Some(100000), line_spacing_pt: None, insets_pt: Some([7.2, 3.6, 7.2, 3.6]), wrap: Some(true) }, default_text: None }
 layout Title Slide #2 ppt/slideLayouts/slideLayout2.xml
-  TemplatePlaceholder { ph_type: Some("ctrTitle"), ph_idx: None, x_pt: 1.0, y_pt: 2.0, width_pt: 10.0, height_pt: 20.0 }
-  TemplatePlaceholder { ph_type: Some("subTitle"), ph_idx: Some("1"), x_pt: 0.0, y_pt: 0.0, width_pt: 0.5, height_pt: 0.5 }
+  TemplatePlaceholder { ph_type: Some("ctrTitle"), ph_idx: None, x_pt: 1.0, y_pt: 2.0, width_pt: 10.0, height_pt: 20.0, text: TemplateTextStyle { font_size_pt: Some(18.0), bold: Some(false), italic: Some(false), font_family: Some("Verdana"), color: Some(Color { r: 0, g: 0, b: 0, a: 1.0 }), align: Some(Left), anchor: Some(Top), line_spacing_pct: Some(100000), line_spacing_pt: None, insets_pt: Some([7.2, 3.6, 7.2, 3.6]), wrap: Some(true) }, default_text: None }
+  TemplatePlaceholder { ph_type: Some("subTitle"), ph_idx: Some("1"), x_pt: 0.0, y_pt: 0.0, width_pt: 0.5, height_pt: 0.5, text: TemplateTextStyle { font_size_pt: Some(18.0), bold: Some(false), italic: Some(false), font_family: Some("Verdana"), color: Some(Color { r: 0, g: 0, b: 0, a: 1.0 }), align: Some(Left), anchor: Some(Top), line_spacing_pct: Some(100000), line_spacing_pt: None, insets_pt: Some([7.2, 3.6, 7.2, 3.6]), wrap: Some(true) }, default_text: None }
 layout slideLayout10 #10 ppt/slideLayouts/slideLayout10.xml
-  TemplatePlaceholder { ph_type: Some("obj"), ph_idx: None, x_pt: 50.0, y_pt: 50.0, width_pt: 100.0, height_pt: 100.0 }
+  TemplatePlaceholder { ph_type: Some("obj"), ph_idx: None, x_pt: 50.0, y_pt: 50.0, width_pt: 100.0, height_pt: 100.0, text: TemplateTextStyle { font_size_pt: Some(18.0), bold: Some(false), italic: Some(false), font_family: Some("Verdana"), color: Some(Color { r: 0, g: 0, b: 0, a: 1.0 }), align: Some(Left), anchor: Some(Top), line_spacing_pct: Some(100000), line_spacing_pt: None, insets_pt: Some([7.2, 3.6, 7.2, 3.6]), wrap: Some(true) }, default_text: None }
 keep ppt/media/image12.png 5
 keep ppt/media/image3.PNG 4
 keep ppt/slideLayouts/_rels/slideLayout2.xml.rels 236

@@ -19,6 +19,10 @@ Decide this first. It sets the brand, the sources and the wording.
 - **Name the company on the cover.** Without a logo, the title slide must say whose results these are in plain text, such as the legal name under a small "Independent financial review" kicker. A reader should not have to find the name in the disclaimer.
 - **Names and pictograms.** Name the company, its segments and its products exactly as the filing does. Do not redraw logos, icons or product outlines. Draw simple pictograms of your own.
 - **Brand template.** In the company's own deck, select layouts by name and put text in placeholders. Leave theme, font and colour overrides out of the deck, so the template decides them.
+  - A bound element takes the layout's text style, not its tag's: `<h1 placeholder="title">` gets the template's title size, weight and font. Do not restyle placeholder text with classes or `font-size`, and do not give it `x`, `y`, `width` or `height`. Choose the layout whose placeholders fit the content instead (a large-title or small-title variant, two columns, a table layout).
+  - Run `presentlib inspect --native deck.html` to list each layout's placeholders with their frames and text styles before planning slides.
+  - Add `footers="template"` to `<deck>` so every slide carries the layout's footer text and slide number. Mark a cover or divider `no-footer` when the template leaves them off there.
+  - Check with `presentlib lint deck.html --template-fidelity --strict`. It flags moved or resized placeholders, placeholder text at another size than the layout's, and empty footer or slide-number slots.
 
 ## Get the figures from the source that owns them
 

@@ -44,6 +44,8 @@ fn decompile_keeps_native_layout_artwork_and_placeholder_bindings() {
             y_pt: 42.0,
             width_pt: 450.0,
             height_pt: 56.0,
+            text: Default::default(),
+            default_text: None,
         });
     let layout_part = native.zip_path.clone();
     let entry = template

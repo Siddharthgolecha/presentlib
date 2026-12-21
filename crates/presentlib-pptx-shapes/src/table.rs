@@ -228,6 +228,7 @@ impl TableRenderCtx<'_> {
             text_decoration: self.ln.style.text_decoration,
             slide: None,
             slide_targets: Some(self.slide_targets),
+            inherited: None,
         }
     }
 

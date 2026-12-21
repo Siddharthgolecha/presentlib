@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add `<deck footers="template">`, which puts each template layout's footer placeholder (with the text the layout holds, such as the company name) and slide-number placeholder on every slide that does not bind them. Slides marked `no-footer` or `no-master` are left out.
+- Add `presentlib lint --template-fidelity`. With a corporate template it warns when a placeholder is moved or resized away from its layout frame, when CSS gives placeholder text another font size than the layout's, and when a slide leaves a layout footer or slide-number placeholder empty.
+- List each placeholder's resolved text style, and the default text of footer, header and date placeholders, in `presentlib inspect --native`.
+
+### Changed
+
+- Text bound to a template placeholder starts from the layout's text style: its size, weight, slant, font, colour, alignment, anchor, line spacing and insets, resolved through the layout, the master's text styles, the presentation defaults and the theme. HTML tag defaults no longer apply to it, so `<h1 placeholder="title">` is no longer bold at 2em. CSS that targets the element still wins. Layout, overflow checks and previews use the inherited values.
+- Leave inherited properties out of placeholder XML. A placeholder in its layout frame has no `<a:xfrm>`, and its runs, paragraphs and body omit the size, weight, font, colour, alignment, line spacing, insets, anchor and autofit they inherit, along with the default rectangle, fill and outline, so PowerPoint applies the template's own values. Placeholders are no longer marked as text boxes.
+
+### Fixed
+
+- Decompile a layout placeholder without its own frame, such as a footer that takes its position from the master, instead of dropping its binding.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

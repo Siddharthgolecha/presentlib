@@ -26,6 +26,10 @@ pub(crate) struct LintArgs {
     /// Flag short text that wraps in the previews and numbers split from their units.
     #[arg(long)]
     typography: bool,
+    /// With a corporate template: flag placeholders moved, resized or retyped away from their
+    /// layout, and layout footer or slide-number slots a slide leaves empty.
+    #[arg(long)]
+    template_fidelity: bool,
     /// Fail with non-zero exit code if any warning is emitted
     #[arg(long)]
     strict: bool,
@@ -47,6 +51,20 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
         };
         let wraps = text_wraps(&laid, &opts);
         laid.diagnostics.extend(wraps.iter().filter_map(check_wrap));
+    }
+    if args.template_fidelity {
+        if laid.template_pkg.is_none() {
+            laid.diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Advisory,
+                slide: None,
+                node_id: None,
+                span: None,
+                message: "--template-fidelity has nothing to check: the deck has no template"
+                    .into(),
+            });
+        }
+        let fidelity = presentlib_layout::template_fidelity::template_fidelity_diagnostics(&laid);
+        laid.diagnostics.extend(fidelity);
     }
     if let Err(error) = presentlib_pptx::validate_zoom_targets(&laid) {
         laid.diagnostics.push(Diagnostic {

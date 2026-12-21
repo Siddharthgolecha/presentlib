@@ -101,6 +101,7 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--strict` | Exit with a failure if any warning is found |
 | `--accessibility` | Check that supported informative visuals have descriptions |
 | `--typography` | Report short text (six words or fewer) that wraps in the previews, and numbers split from their units |
+| `--template-fidelity` | With a corporate template, warn when a placeholder is moved or resized away from its layout frame, when CSS gives placeholder text another font size than the layout's, and when a slide leaves its layout's footer or slide-number placeholder empty (bind it, use `<deck footers="template">`, or mark the slide `no-footer`) |
 
 Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Errors always fail: parse and script errors, and errors reported on an element, such as a diagram provider that cannot run.
 

@@ -7,8 +7,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use presentlib_ir::{
-    Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NodeKind, NoteBlock, SlideSection,
-    TemplatePackage, Theme, Transition,
+    Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NodeKind, NoteBlock, RichSpan,
+    SlideSection, Spacing, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout,
+    TemplateTextStyle, TextField, Theme, Transition, Weight,
 };
 use serde::{Deserialize, Serialize};
 
@@ -99,6 +100,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         generated_bytes: &generated_bytes,
         animation_budget: &animation_budget,
         source_nodes: &source_nodes,
+        template: None,
     };
 
     let slides = deck
@@ -206,12 +208,25 @@ fn style_slide(
     root_default: &ComputedStyle,
     cx: StyleCtx<'_>,
 ) -> StyledSlide {
-    let mut root = style_root(&s.root, deck.size, root_default, cx);
+    let tpl = deck.template_pkg.as_deref();
+    let chrome = tpl.filter(|_| deck.template_footers).and_then(|tpl| {
+        with_template_chrome(&s.root, tpl.resolve_slide_layout(s.layout.as_deref())?)
+    });
+    let cx = StyleCtx {
+        template: tpl.map(|tpl| (tpl, s.layout.as_deref())),
+        ..cx
+    };
+    let mut root = style_root(
+        chrome.as_ref().unwrap_or(&s.root),
+        deck.size,
+        root_default,
+        cx,
+    );
     // Slide root defaults to theme background unless a corporate template supplies the master chrome.
-    if root.style.background.is_none() && deck.template_pkg.is_none() {
+    if root.style.background.is_none() && tpl.is_none() {
         root.style.background = Some(Background::Solid(theme.background));
     }
-    if let Some(tpl) = &deck.template_pkg {
+    if let Some(tpl) = tpl {
         apply_template_placeholders(&mut root, s.layout.as_deref(), tpl);
     }
     StyledSlide {
@@ -258,6 +273,150 @@ fn apply_template_placeholders(
     for child in &mut node.children {
         apply_template_placeholders(child, layout_name, tpl);
     }
+}
+
+/// Node kinds whose text takes the text style of the placeholder they bind. Containers pass it
+/// on to their children.
+fn takes_placeholder_text(kind: &NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::Text { .. }
+            | NodeKind::Bullets { .. }
+            | NodeKind::Math { .. }
+            | NodeKind::Shape { .. }
+            | NodeKind::Box { .. }
+            | NodeKind::Column { .. }
+            | NodeKind::Row { .. }
+            | NodeKind::Stack { .. }
+    )
+}
+
+/// The layout text style of the template placeholder `node` binds, if it binds one.
+pub(crate) fn placeholder_text_style<'a>(
+    node: &Node,
+    template: Option<(&'a TemplatePackage, Option<&str>)>,
+) -> Option<&'a TemplateTextStyle> {
+    let (tpl, layout) = template?;
+    let ph = tpl.find_placeholder(layout, node.placeholder.as_deref()?)?;
+    (ph.accepts(&node.kind) && takes_placeholder_text(&node.kind)).then_some(&ph.text)
+}
+
+/// Start a placeholder-bound node from the layout's text style, so the HTML defaults of its tag
+/// (bold `h1` at 2em, say) do not override the template. Author CSS applied afterwards wins.
+pub(crate) fn apply_placeholder_text_base(style: &mut ComputedStyle, text: &TemplateTextStyle) {
+    if let Some(size) = text.font_size_pt {
+        style.font_size = size;
+    }
+    if let Some(bold) = text.bold {
+        style.font_weight = if bold { Weight::Bold } else { Weight::Regular };
+    }
+    if let Some(italic) = text.italic {
+        style.italic = italic;
+    }
+    if let Some(family) = &text.font_family {
+        style.font_family.clone_from(family);
+    }
+    if let Some(color) = text.color {
+        style.color = color;
+    }
+    if let Some(align) = text.align {
+        style.text_align = align;
+        style.text_align_start = None;
+    }
+    if let Some(anchor) = text.anchor {
+        style.vertical_align = anchor;
+    }
+    if let Some(points) = text.line_spacing_pt {
+        style.line_height_pt = Some(points);
+    } else if let Some(pct) = text.line_spacing_pct {
+        style.line_height = presentlib_ir::line_spacing::line_height_for_spc_pct(pct as f32);
+        style.line_height_pt = None;
+    }
+    if let Some([left, top, right, bottom]) = text.insets_pt {
+        style.padding = Spacing {
+            top,
+            right,
+            bottom,
+            left,
+        };
+        style.padding_lengths = [None; 4];
+    }
+}
+
+/// A copy of `root` with the layout's footer and slide-number placeholders that it does not
+/// bind itself added; `None` when nothing is missing or the slide opts out with `no-footer` or
+/// `no-master`.
+fn with_template_chrome(root: &Node, layout: &TemplateSlideLayout) -> Option<Node> {
+    if root.attrs.contains_key("no-footer") || root.attrs.contains_key("no-master") {
+        return None;
+    }
+    let bound = bound_placeholders(root, layout);
+    let missing: Vec<Node> = layout
+        .placeholders
+        .iter()
+        .filter(|ph| !bound.iter().any(|b| b.same_slot(ph)))
+        .filter_map(chrome_node)
+        .collect();
+    if missing.is_empty() {
+        return None;
+    }
+    let mut root = root.clone();
+    root.children_mut()?.extend(missing);
+    Some(root)
+}
+
+/// The layout placeholders that nodes in `root` bind.
+fn bound_placeholders<'a>(
+    root: &Node,
+    layout: &'a TemplateSlideLayout,
+) -> Vec<&'a TemplatePlaceholder> {
+    let mut out = Vec::new();
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        if let Some(ph) = node
+            .placeholder
+            .as_deref()
+            .and_then(|spec| layout.placeholder(spec).ok())
+        {
+            out.push(ph);
+        }
+        stack.extend(node.children());
+    }
+    out
+}
+
+/// A text node bound to a footer (with the layout's own footer text) or slide-number
+/// placeholder.
+fn chrome_node(ph: &TemplatePlaceholder) -> Option<Node> {
+    let span = match ph.ph_type.as_deref() {
+        Some("ftr") => RichSpan::plain(ph.default_text.clone()?),
+        Some("sldNum") => RichSpan {
+            field: Some(TextField::SlideNumber),
+            ..RichSpan::plain("00")
+        },
+        _ => return None,
+    };
+    let paragraphs = span
+        .text
+        .split('\n')
+        .map(|line| {
+            vec![RichSpan {
+                text: line.to_owned(),
+                ..span.clone()
+            }]
+        })
+        .collect();
+    let mut node = Node::new(
+        "p",
+        NodeKind::Text {
+            paragraphs,
+            text_style: None,
+            wrap: ph.text.wrap.unwrap_or(true),
+            autofit: false,
+        },
+    );
+    node.placeholder = Some(ph.binding_spec());
+    Some(node)
 }
 
 fn has_generated_rules(stylesheets: &[presentlib_ir::Stylesheet]) -> bool {

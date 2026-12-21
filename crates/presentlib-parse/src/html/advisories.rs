@@ -176,7 +176,23 @@ pub(super) fn check_deck_attributes(el: &RawElement, out: &mut Vec<Diagnostic>) 
         |v| SlideSize::try_parse(v).is_some(),
         &mut report,
     );
+    check_value(
+        first_attribute(el, &["footers"]),
+        "deck",
+        "use footers=\"template\" or footers=\"none\"; no template footers are added",
+        |v| parse_template_footers(v).is_some(),
+        &mut report,
+    );
     check_attributes(el, &mut report);
+}
+
+/// `<deck footers="...">`: `Some(true)` adds template footers, `Some(false)` leaves them out.
+pub(super) fn parse_template_footers(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "template" => Some(true),
+        "none" | "" => Some(false),
+        _ => None,
+    }
 }
 
 // Attributes read by lowering, styling, and native output. Extension elements own their
@@ -190,7 +206,7 @@ border-color border-left-color border-radius border-right-color border-top-color
 bullet-char categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
 crop dashed datetime decorative description dir direction disabled display-eq display-r2 download
-dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size
+dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers
 font-weight for format from from-anchor gap gap-width gridline-color gridline-dash gridline-width
 gridlines group h hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label

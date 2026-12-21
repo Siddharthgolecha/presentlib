@@ -19,6 +19,7 @@ mod pass;
 pub mod slide_links;
 mod table_geometry;
 mod taffy_style;
+pub mod template_fidelity;
 mod text;
 mod transform;
 pub use measure::table_cell_font_size;
@@ -55,10 +56,34 @@ pub struct Rect {
     pub height: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceholderMatch {
     pub ph_type: Option<String>,
     pub ph_idx: Option<String>,
+    /// The frame the layout gives the placeholder. A node laid out in this frame inherits it
+    /// instead of writing its own `<a:xfrm>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_rect: Option<Rect>,
+    /// Text style the placeholder inherits from the layout. Properties equal to it are left
+    /// out of the slide XML so PowerPoint applies the layout's own values.
+    #[serde(
+        default,
+        skip_serializing_if = "presentlib_ir::TemplateTextStyle::is_empty"
+    )]
+    pub text: presentlib_ir::TemplateTextStyle,
+}
+
+impl PlaceholderMatch {
+    /// Whether `rect` is the layout's frame for this placeholder, to within a point.
+    pub fn inherits_frame(&self, rect: Rect) -> bool {
+        const TOLERANCE_PT: f32 = 1.0;
+        self.layout_rect.is_some_and(|frame| {
+            (frame.x - rect.x).abs() <= TOLERANCE_PT
+                && (frame.y - rect.y).abs() <= TOLERANCE_PT
+                && (frame.width - rect.width).abs() <= TOLERANCE_PT
+                && (frame.height - rect.height).abs() <= TOLERANCE_PT
+        })
+    }
 }
 
 #[derive(Debug, Clone)]

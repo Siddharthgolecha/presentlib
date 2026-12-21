@@ -211,6 +211,13 @@ fn match_placeholder(cx: &mut ExtractCtx<'_>, styled: &StyledNode) -> Option<Pla
     Some(PlaceholderMatch {
         ph_type: ph.ph_type.clone(),
         ph_idx: ph.ph_idx.clone(),
+        layout_rect: Some(Rect {
+            x: ph.x_pt,
+            y: ph.y_pt,
+            width: ph.width_pt,
+            height: ph.height_pt,
+        }),
+        text: ph.text.clone(),
     })
 }
 
