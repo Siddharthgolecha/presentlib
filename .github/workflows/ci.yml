@@ -41,6 +41,8 @@ jobs:
           target/debug/presentlib lint playground/src/examples/corporate/deck.html --strict --accessibility --typography
           target/debug/presentlib build playground/src/examples/corporate/deck.html --strict -o "$RUNNER_TEMP/corporate.pptx"
           target/debug/presentlib verify --native playground/src/examples/corporate/deck.html
+      - name: Verify native Zoom round trips
+        run: target/debug/presentlib verify --native --fail-on-loss examples/guide/06-structure-and-presentation/zoom-handoff.html
       # Every deck under examples/ must pass strict lint (accessibility and typography included) and
       # build; the few that demonstrate a failure must fail with their intended message.
       - name: Build and lint every example deck

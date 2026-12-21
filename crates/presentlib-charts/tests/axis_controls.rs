@@ -234,7 +234,7 @@ fn dashed_category_reference_uses_one_segment_and_keeps_authored_gaps() {
     assert!(pkg.chart_xml.contains("<c:dispBlanksAs val=\"span\"/>"));
     assert!(pkg.drawing_xml.is_none());
 
-    spec.series[0].values[2] = f32::NAN;
+    spec.series[0].values[2] = f64::NAN;
     let pkg = build_ooxml_chart(&spec, 1, &theme).unwrap();
     assert!(!pkg.chart_xml.contains("<c:numLit>"));
     assert!(pkg.chart_xml.contains("<c:dispBlanksAs val=\"gap\"/>"));

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support independent horizontal and vertical error bars on scatter series, including plus-only and minus-only directions. Custom magnitudes stay editable in PowerPoint's workbook.
+- Add per-effect animation diagnostics and an opt-in `verify --native --fail-on-loss` check for CI.
+
+### Fixed
+
+- Match corporate template layout names with surrounding whitespace.
+- Honor paragraph alignment for inline equations in PowerPoint.
+- Keep operator limits typeset when previewing long inline equations in SVG and PNG.
+- Preserve native Slide, Section, and Summary Zoom through decompile and rebuild.
+- Preserve the original duration of exit effects that use a trailing visibility action.
+- Preserve embedded pictures on their original items when decompiling and rebuilding native SmartArt picture layouts.
+- Preserve native rounded-rectangle corner radii when decompiling shapes with explicit corner adjustments.
+- Preserve double-precision chart values in previews, native PowerPoint chart data, embedded Excel workbooks, and decompile output. Rust chart series, ChartEx entries, reference lines, and error bars now use `f64` for data values.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added

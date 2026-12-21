@@ -118,10 +118,13 @@ Prints JSON to stdout. Use it to see what the parser and template engine produce
 | Flag | Default | Meaning |
 |---|---|---|
 | `-o`, `--output DIR` | `./verify/<deck-stem>/`, or a temporary directory with `--native` | Output directory |
+| `--native` | off | Check the native package and decompile/rebuild it. |
+| `--json` | off | Print native verification as JSON. |
+| `--fail-on-loss` | off | With `--native`, fail on lost package signatures or changed animation, transition, or audio comparisons. The report is still printed. |
 
 Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. Use `--native` to check the editable package and decompile/rebuild it without LibreOffice. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
 
-For decks with presentation sounds, `verify --native --json` includes an `audio` array with the original and rebuilt cues and music settings for each affected slide. The report compares the embedded sound bytes, effect targets, background track range, looping, and playback options. Asset renames during extraction preserve identity.
+Changed animation timelines include a list of per-effect field differences and target descriptions. For decks with presentation sounds, `verify --native --json` includes an `audio` array with the original and rebuilt cues and music settings for each affected slide. The report compares the embedded sound bytes, effect targets, background track range, looping, and playback options. Asset renames during extraction preserve identity.
 
 ### `decompile <INPUT.pptx>`
 

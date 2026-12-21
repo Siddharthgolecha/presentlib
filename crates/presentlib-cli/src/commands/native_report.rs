@@ -1,17 +1,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use presentlib_decompile::{DecompileOptions, DecompileWarning, decompile_pptx_file};
+use presentlib_decompile::{
+    DecompileOptions, DecompileWarning, decompile_pptx_for_native_verification,
+};
 use presentlib_layout::LayoutDeck;
 use serde::Serialize;
 
 use crate::pipeline::CliResult;
 
+mod animation;
 mod audio;
 mod charts;
 mod feature;
 mod package;
 mod smartart;
+mod zoom;
 
 use feature::Feature;
 pub(super) use feature::{authored_features, count_authored};
@@ -27,7 +31,7 @@ pub(super) struct NativeReport {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<TransitionComparison>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub animations: Vec<AnimationComparison>,
+    animations: Vec<animation::Comparison>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     audio: Vec<audio::Comparison>,
     pub lost: Counts,
@@ -36,44 +40,22 @@ pub(super) struct NativeReport {
     pub authoring_diagnostics: Vec<presentlib_ir::Diagnostic>,
 }
 
-#[derive(Serialize)]
-pub(super) struct AnimationComparison {
-    slide: usize,
-    effect_count: usize,
-    rebuilt_effect_count: Option<usize>,
-    preserved: Option<bool>,
-}
-
-fn compare_animations(
-    emitted: &PackageScan,
-    rebuilt: &PackageScan,
-    can_compare: bool,
-) -> Vec<AnimationComparison> {
-    let slides: BTreeSet<_> = emitted
-        .animations
-        .keys()
-        .chain(rebuilt.animations.keys())
-        .copied()
-        .collect();
-    slides
-        .into_iter()
-        .map(|slide| {
-            let original = emitted
+impl NativeReport {
+    pub(super) fn has_loss(&self) -> bool {
+        !self.lost.is_empty()
+            || self
+                .transitions
+                .iter()
+                .any(|entry| entry.preserved == Some(false))
+            || self
                 .animations
-                .get(&slide)
-                .map_or(&[][..], Vec::as_slice);
-            let rebuilt = rebuilt
-                .animations
-                .get(&slide)
-                .map_or(&[][..], Vec::as_slice);
-            AnimationComparison {
-                slide,
-                effect_count: original.len(),
-                rebuilt_effect_count: can_compare.then_some(rebuilt.len()),
-                preserved: can_compare.then_some(original == rebuilt),
-            }
-        })
-        .collect()
+                .iter()
+                .any(|entry| entry.preserved == Some(false))
+            || self
+                .audio
+                .iter()
+                .any(|entry| entry.preserved == Some(false))
+    }
 }
 
 #[derive(Serialize)]
@@ -119,7 +101,7 @@ fn compare_transitions(
 pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> {
     let emitted = scan_package(pptx)?;
     let dir = tempfile::tempdir()?;
-    let project = decompile_pptx_file(
+    let project = decompile_pptx_for_native_verification(
         pptx,
         dir.path(),
         &DecompileOptions {
@@ -157,7 +139,11 @@ pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> 
         feature.compare(original, rebuilt_slide);
     }
     let transitions = compare_transitions(&emitted, &rebuilt, rebuild_error.is_none());
-    let animations = compare_animations(&emitted, &rebuilt, rebuild_error.is_none());
+    let animations = animation::compare(
+        &emitted.animations,
+        &rebuilt.animations,
+        rebuild_error.is_none(),
+    );
     let audio = audio::compare(&emitted.audio, &rebuilt.audio, rebuild_error.is_none());
     Ok(NativeReport {
         features,
@@ -217,12 +203,7 @@ pub(super) fn print(report: &NativeReport) {
         );
     }
     for animation in &report.animations {
-        let status = match animation.preserved {
-            Some(true) => "preserved",
-            Some(false) => "changed",
-            None => "rebuild unavailable",
-        };
-        println!("Slide {} animation timeline {status}", animation.slide);
+        animation.print();
     }
     for comparison in &report.audio {
         comparison.print();

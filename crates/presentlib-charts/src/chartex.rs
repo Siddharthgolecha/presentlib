@@ -65,11 +65,7 @@ impl ChartExOptions<'_> {
 }
 
 fn entry_value(e: &ChartExEntry) -> f64 {
-    if e.value.is_finite() {
-        f64::from(e.value)
-    } else {
-        0.0
-    }
+    if e.value.is_finite() { e.value } else { 0.0 }
 }
 
 fn running_level(before: f64, e: &ChartExEntry) -> f64 {

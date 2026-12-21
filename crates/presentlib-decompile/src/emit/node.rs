@@ -103,7 +103,7 @@ fn is_container(kind: &InferredKind) -> bool {
 fn container_class_attr(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>) -> String {
     let mut decls = String::new();
     if site.node.is_absolute {
-        append_abs_rect(&mut decls, site.node.rel_rect);
+        append_abs_rect(&mut decls, site.node.rel_rect, fmt_extent);
     }
     let mut classes = Vec::new();
     cx.tag_layout_class(&site.el_cls, &decls, &mut classes);
@@ -173,7 +173,7 @@ fn emit_box(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>, out: &mut String) {
 
     let mut layout = String::new();
     if node.is_absolute {
-        append_abs_rect(&mut layout, node.rel_rect);
+        append_abs_rect(&mut layout, node.rel_rect, fmt_extent);
     } else {
         putln!(layout, "  width: {}pt;", fmt_extent(node.slide_rect.width));
         putln!(

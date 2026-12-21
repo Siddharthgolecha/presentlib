@@ -112,16 +112,16 @@ pub(super) fn render_radial(
 ) {
     let theme = text.theme;
     let s = spec.series.first();
-    let values: &[f32] = s.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
+    let values: &[f64] = s.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
     if values.is_empty() {
         return;
     }
     let pie = Pie::of(spec, frame, outer);
-    let total: f32 = values
+    let total: f64 = values
         .iter()
         .copied()
         .filter(|v| v.is_finite())
-        .sum::<f32>()
+        .sum::<f64>()
         .max(0.0001);
     let mut angle = (spec.first_angle as f32 - 90.0).to_radians();
     for (i, &val) in values.iter().enumerate() {
@@ -130,7 +130,7 @@ pub(super) fn render_radial(
         }
         let slice = Slice {
             start: angle,
-            sweep: (val / total) * 2.0 * PI,
+            sweep: (val / total) as f32 * 2.0 * PI,
         };
         let clr = resolve_palette(theme, spec.colors.get(i).map(|c| c.as_str()), i);
         super::common::open_mark(out, frame.addressable, 0, Some(i));

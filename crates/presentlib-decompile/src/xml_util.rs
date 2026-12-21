@@ -193,7 +193,8 @@ fn element_from_bytes(
         ResolveResult::Bound(uri) if uri.as_ref() == crate::math::OMML_NS.as_bytes() => {
             Some(crate::math::OMML_NS)
         }
-        ResolveResult::Bound(uri) => crate::transitions::known_namespace(uri.as_ref()),
+        ResolveResult::Bound(uri) => crate::slide::zoom::known_namespace(uri.as_ref())
+            .or_else(|| crate::transitions::known_namespace(uri.as_ref())),
         _ => None,
     };
     let mut transition_duration = None;

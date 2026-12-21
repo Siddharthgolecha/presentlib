@@ -1,6 +1,7 @@
 use presentlib_ir::{Animation, Color, ShapeKind};
 use presentlib_layout::Rect;
 
+use super::pic::extract_related_part;
 use super::scope::{ParseContext, SlideScope};
 use super::transform::GroupTransform;
 use super::types::{ElementPayload, ElementStyle, ParsedElement};
@@ -162,13 +163,31 @@ fn parse_smartart_frame(
         return Err(FrameFallback::Placeholder);
     };
     let data_path = resolve_rel_target(scope.slide_path, &rel.target);
+    let mut data_rels = None;
     if let Ok(Some(data_xml)) = ctx.pkg.read_xml(&data_path)
-        && let Some(mut spec) = parse_smartart_data(
+        && let Some((mut spec, missing_pictures)) = parse_smartart_data(
             &data_xml,
             ctx.theme,
             scope.inheritance.clr_map_override.as_ref(),
+            |rid| {
+                let rel = data_rels
+                    .get_or_insert_with(|| ctx.pkg.read_rels_for(&data_path))
+                    .get(rid)?;
+                (rel.rel_type
+                    == "http://schemas.openxmlformats.org/officeDocument/2006/relationships/image")
+                    .then(|| extract_related_part(rel, &data_path, ctx, None))
+                    .flatten()
+            },
         )
     {
+        if missing_pictures > 0 {
+            scope.warn(
+                ctx,
+                name.clone(),
+                "dgm:pt",
+                format!("Could not resolve {missing_pictures} SmartArt picture binding(s) in `{data_path}`; omitted"),
+            );
+        }
         if let Some(rel) = rel_ids
             .attr("r:cs")
             .or_else(|| rel_ids.attr("cs"))

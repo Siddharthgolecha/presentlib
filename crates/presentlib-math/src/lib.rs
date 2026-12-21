@@ -35,8 +35,18 @@ pub fn latex_to_omml_display_aligned(
 
 /// Compile LaTeX to native inline PowerPoint OMML (`<a14:m><m:oMath>...</m:oMath></a14:m>`).
 pub fn latex_to_omml_inline(latex: &str, font_size_pt: f32, color_hex: &str) -> String {
+    latex_to_omml_inline_aligned(latex, font_size_pt, color_hex, presentlib_ir::HAlign::Left)
+}
+
+/// Compile inline LaTeX with the containing PowerPoint paragraph's alignment.
+pub fn latex_to_omml_inline_aligned(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_inline(&ast, font_size_pt, color_hex)
+    omml::to_omml_inline(&ast, font_size_pt, color_hex, align)
 }
 
 /// Parameters for rendering a LaTeX math expression into vector SVG.

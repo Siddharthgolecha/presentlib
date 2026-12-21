@@ -83,7 +83,7 @@ impl TemplatePackage {
         }
         self.layouts
             .iter()
-            .find(|l| l.name.eq_ignore_ascii_case(needle))
+            .find(|l| l.name.trim().eq_ignore_ascii_case(needle))
             .or_else(|| {
                 self.layouts.iter().find(|l| {
                     l.zip_path

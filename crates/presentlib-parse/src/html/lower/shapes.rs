@@ -107,7 +107,7 @@ pub(super) fn lower_diagram(el: &Element) -> Node {
 }
 
 pub(super) fn lower_chart(el: &Element) -> Result<Node, ParseError> {
-    let mut spec = parse_chart_spec(el);
+    let mut spec = parse_chart_spec(el)?;
     parse_callouts(el, &mut spec)?;
     Ok(build_ir_node(el, "chart", NodeKind::Chart(spec)))
 }

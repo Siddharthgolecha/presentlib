@@ -117,6 +117,11 @@ pub enum ElementPayload {
     Table(ParsedTable),
     Chart(ChartSpec),
     SmartArt(SmartArtSpec),
+    Zoom {
+        kind: presentlib_ir::ZoomKind,
+        targets: Vec<String>,
+        return_to_zoom: bool,
+    },
     Group {
         children: Vec<ParsedElement>,
     },

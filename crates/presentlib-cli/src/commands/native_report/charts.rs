@@ -151,6 +151,9 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
                     });
                     out.push(format!("{prefix} smooth={mode}"));
                 }
+                if name == "scatterChart" {
+                    push_scatter_error_bars(s, &prefix, out);
+                }
                 if let Some(labels) = child(s, "dLbls").or(plot_labels) {
                     data_labels(labels, &prefix, out);
                     for point in labels
@@ -159,6 +162,41 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
                     {
                         let index = val(point, "idx").unwrap_or("?");
                         data_labels(point, &format!("{prefix} point {index}"), out);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn push_scatter_error_bars(series: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
+    for bars in series
+        .children()
+        .filter(|node| node.has_tag_name((CHART, "errBars")))
+    {
+        let axis = val(bars, "errDir").unwrap_or("?");
+        let direction = val(bars, "errBarType").unwrap_or("?");
+        let kind = val(bars, "errValType").unwrap_or("?");
+        let name = format!("{prefix} error bars axis={axis} direction={direction} type={kind}");
+        out.push(name.clone());
+        push_number(out, &format!("{name} value"), val(bars, "val"));
+        if kind == "cust" {
+            for side in ["plus", "minus"] {
+                if direction != "both" && direction != side {
+                    continue;
+                }
+                let points = child(bars, side).into_iter().flat_map(|range| {
+                    range
+                        .descendants()
+                        .filter(|node| node.has_tag_name((CHART, "pt")))
+                });
+                for point in points {
+                    if let Some(i) = point.attribute("idx") {
+                        push_number(
+                            out,
+                            &format!("{name} {side}[{i}]"),
+                            child(point, "v").and_then(|v| v.text()),
+                        );
                     }
                 }
             }

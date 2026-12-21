@@ -35,6 +35,7 @@ pub(crate) struct RunStyle<'a> {
     pub letter_spacing_pt: f32,
     pub text_transform: TextTransform,
     pub text_decoration: TextDecoration,
+    pub align: HAlign,
     /// Slide position for `slidenum` / slide-count fields; `None` outside slide shapes (e.g. tables).
     pub slide: Option<SlideCtx>,
     /// Slide anchor lookup (`#slide-N` / `#SlideName`) for internal slide-jump links.
@@ -53,6 +54,7 @@ impl<'a> RunStyle<'a> {
             letter_spacing_pt: ln.style.letter_spacing,
             text_transform: ln.style.text_transform,
             text_decoration: ln.style.text_decoration,
+            align: ln.style.text_align,
             slide,
             slide_targets: None,
         }
@@ -68,7 +70,11 @@ fn text_anchor(node: &LayoutNode) -> &'static str {
 }
 
 pub(crate) fn paragraph_align(node: &LayoutNode) -> &'static str {
-    match node.style.text_align {
+    drawingml_alignment(node.style.text_align)
+}
+
+pub(crate) fn drawingml_alignment(align: HAlign) -> &'static str {
+    match align {
         HAlign::Left => "l",
         HAlign::Center => "ctr",
         HAlign::Right => "r",
@@ -260,10 +266,11 @@ pub(crate) fn build_rich_run_xml(
         .unwrap_or(style.color);
 
     if let Some(latex) = &span.math {
-        return presentlib_math::latex_to_omml_inline(
+        return presentlib_math::latex_to_omml_inline_aligned(
             latex,
             span.font_size.unwrap_or(style.font_size_pt),
             &color.to_ooxml_hex(),
+            style.align,
         );
     }
 
@@ -450,6 +457,7 @@ pub fn build_notes_tx_body(
         letter_spacing_pt: 0.0,
         text_transform: TextTransform::None,
         text_decoration: TextDecoration::None,
+        align: HAlign::Left,
         slide: None,
         slide_targets: None,
     };

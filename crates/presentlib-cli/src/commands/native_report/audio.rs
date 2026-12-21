@@ -63,7 +63,7 @@ pub(super) struct Comparison {
     slide: usize,
     emitted: Vec<AudioEvent>,
     rebuilt: Option<Vec<AudioEvent>>,
-    preserved: Option<bool>,
+    pub(super) preserved: Option<bool>,
 }
 
 impl Comparison {

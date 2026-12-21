@@ -1,4 +1,4 @@
-use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color, MarkerStyle};
+use presentlib_ir::{AxisPos, ChartKind, ChartSeries, ChartSpec, Color, MarkerStyle};
 
 use super::common::{
     Frame, PlotArea, Point, TickSide, draw_axis_titles, draw_value_axis, plot_rect,
@@ -43,9 +43,11 @@ pub(super) fn render_xy(
         .iter()
         .flat_map(|s| s.sizes.iter().copied())
         .filter(|v| v.is_finite() && *v > 0.0)
-        .fold(0.0f32, f32::max)
+        .fold(0.0f64, f64::max)
         .max(1.0);
 
+    let mut horizontal_errors = super::error_bars::ErrorBars::new(theme, frame.addressable, true);
+    let mut vertical_errors = super::error_bars::ErrorBars::new(theme, frame.addressable, false);
     for (s_idx, s) in spec.series.iter().enumerate() {
         let clr = series_color(spec, theme, s, s_idx);
         if spec.kind == ChartKind::Scatter && s.marker == Some(MarkerStyle::None) {
@@ -86,40 +88,24 @@ pub(super) fn render_xy(
                     out,
                 );
             }
+            horizontal_errors.axis_point(
+                (s_idx, &s.name),
+                s.x_error_bars.as_ref(),
+                (i, xv),
+                (cy, xv, 1.0),
+                |v| px + x_axis.ratio(v) * pw,
+            );
+            vertical_errors.point((s_idx, s), i, cx, yv, 1.0, |v| {
+                py + (1.0 - y_axis.ratio(v)) * ph
+            });
             if spec.kind == ChartKind::Scatter && super::common::label_visible(spec, s, i) {
-                let color = s
-                    .label_color
-                    .as_deref()
-                    .or(spec.data_labels.color.as_deref())
-                    .and_then(|value| theme.resolve_color(value))
-                    .unwrap_or(Color::DEFAULT_TEXT);
-                let format = super::common::label_format(spec, s);
-                match spec.line_label_position {
-                    None | Some(presentlib_ir::LineLabelPosition::Above) => {
-                        super::common::value_label(
-                            Point::new(cx, (cy - 7.0).max(py + 4.0)),
-                            yv,
-                            format,
-                            color,
-                            frame,
-                            text,
-                            out,
-                        );
-                    }
-                    position => super::line_area::draw_point_label(
-                        &super::common::fmt_label(yv, format),
-                        Point::new(cx, cy),
-                        position,
-                        frame,
-                        color,
-                        text,
-                        out,
-                    ),
-                }
+                scatter_label(spec, s, (Point::new(cx, cy), yv, py), frame, text, out);
             }
             super::common::close_mark(out, frame.addressable);
         }
     }
+    horizontal_errors.append(out);
+    vertical_errors.append(out);
     super::common::draw_trendlines(
         spec,
         super::common::TrendScale {
@@ -133,6 +119,45 @@ pub(super) fn render_xy(
     );
     if spec.kind == ChartKind::Scatter {
         scatter_references(spec, plot, x_axis, y_axis, outer, text, out);
+    }
+}
+
+fn scatter_label(
+    spec: &ChartSpec,
+    series: &ChartSeries,
+    (point, value, plot_top): (Point, f64, f32),
+    frame: Frame,
+    text: &mut ChartText<'_>,
+    out: &mut String,
+) {
+    let color = series
+        .label_color
+        .as_deref()
+        .or(spec.data_labels.color.as_deref())
+        .and_then(|value| text.theme.resolve_color(value))
+        .unwrap_or(Color::DEFAULT_TEXT);
+    let format = super::common::label_format(spec, series);
+    match spec.line_label_position {
+        None | Some(presentlib_ir::LineLabelPosition::Above) => {
+            super::common::value_label(
+                Point::new(point.x, (point.y - 7.0).max(plot_top + 4.0)),
+                value,
+                format,
+                color,
+                frame,
+                text,
+                out,
+            );
+        }
+        position => super::line_area::draw_point_label(
+            &super::common::fmt_label(value, format),
+            point,
+            position,
+            frame,
+            color,
+            text,
+            out,
+        ),
     }
 }
 

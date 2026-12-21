@@ -71,10 +71,16 @@ fn emit_smartart_item(item: &SmartArtItem, indent: usize, out: &mut String) {
         .map(|c| format!(" bg=\"{}\"", c.to_css()))
         .unwrap_or_default();
 
+    let image_attr = item
+        .image
+        .as_deref()
+        .map(|path| format!(" img=\"{}\"", html_attr_escape(path)))
+        .unwrap_or_default();
+
     if item.body.is_empty() && item.children.is_empty() {
         putln!(
             out,
-            "{pad}<item{role_attr}{bg_attr}>{}</item>",
+            "{pad}<item{role_attr}{bg_attr}{image_attr}>{}</item>",
             format_rich_spans(&item.title)
         );
         return;
@@ -86,7 +92,10 @@ fn emit_smartart_item(item: &SmartArtItem, indent: usize, out: &mut String) {
     } else {
         String::new()
     };
-    putln!(out, "{pad}<item{title_attr}{role_attr}{bg_attr}>");
+    putln!(
+        out,
+        "{pad}<item{title_attr}{role_attr}{bg_attr}{image_attr}>"
+    );
     for p in &item.body {
         putln!(out, "{pad}  <p>{}</p>", format_rich_spans(p));
     }

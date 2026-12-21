@@ -79,7 +79,7 @@ A Summary Zoom is explicit: list the section targets as child `<zoom target="sec
 </zoom>
 ```
 
-The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview shows linked thumbnails. In PowerPoint, the native objects support navigation and Return to Zoom.
+The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview shows linked thumbnails. In PowerPoint, the native objects support navigation and Return to Zoom. Decompile recovers native Zoom targets and return settings. Unresolved targets or mixed return settings inside one Summary Zoom produce a warning and retain the linked thumbnails.
 
 `<deck>` is optional and can sit inside `<html>`/`<body>`. Without it, top-level `<slide>`, `<style>` and `<link>` elements are used directly.
 
@@ -644,9 +644,11 @@ Charts are native OOXML charts. [`examples/charts_gallery.html`](../examples/cha
 Inside a series, add `<error-bars type="fixed" value="2" />`,
 `<error-bars type="percentage" value="10" />`, or
 `<error-bars type="custom" plus="1,2" minus="0.5,1" />`.
-Custom values need one value per series point. Previews draw the error bars on
-column, bar, line, area and combo charts, stacked ones included. Custom amounts
-are stored as workbook columns, so they appear in PowerPoint's Edit Data. Add `<data-table />` to a category bar, column,
+A scatter series can declare one set per axis using `axis="x"` and `axis="y"`. The default uses the value axis. Use `direction="plus|minus|both"` to choose the sides, with `both` as the default.
+Custom ranges have one slot per series point. Leave a slot blank for a missing point. A one-sided declaration can omit the unused range.
+Previews draw error bars on scatter, column, bar, line, area and combo charts, including stacked category charts. Custom amounts are editable workbook columns in PowerPoint's Edit Data.
+
+Add `<data-table />` to a category bar, column,
 line, or area chart to show series values under the plot. A data table requires
 one axis group and no per-series chart kind overrides.
 

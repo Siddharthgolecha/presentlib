@@ -298,6 +298,33 @@ fn template_packages_load_the_same_way() {
 }
 
 #[test]
+fn template_layout_match_trims_the_name_from_the_package() {
+    let mut parts = layout_and_media_parts();
+    let (_, layout) = parts
+        .iter_mut()
+        .find(|(path, _)| *path == "ppt/slideLayouts/slideLayout2.xml")
+        .unwrap();
+    let xml = std::str::from_utf8(layout).unwrap();
+    *layout = xml
+        .replace("Title Slide", "Cover, imagery, half ")
+        .into_bytes();
+    let mut package = core_parts();
+    package.extend(parts);
+    let template = parse_template(&zip(&package)).unwrap();
+    let requested = "Cover, imagery, half";
+    let layout = template.find_layout(requested).unwrap();
+    assert_eq!(layout.name, "Cover, imagery, half ");
+    assert_eq!(layout.layout_num, 2);
+    assert_eq!(
+        template
+            .resolve_slide_layout(Some(requested))
+            .unwrap()
+            .layout_num,
+        2
+    );
+}
+
+#[test]
 fn template_rejects_external_resources_in_preserved_parts() {
     let mut parts = core_parts();
     let (_, relationships) = parts

@@ -51,8 +51,8 @@ crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/theme/t
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/viewProps.xml 133b2aa7a02fa4a1 279
 charts_gallery.html diagnostics 09612b07b5ecb5a5 2
 charts_gallery.html svg 001 1b3d0c42263ae9c5 50310
-charts_gallery.html svg 002 e538c6f405b1d1b8 52067
-charts_gallery.html svg 003 e237cc2f6eee29d1 42091
+charts_gallery.html svg 002 de775f3dc9f912d2 52067
+charts_gallery.html svg 003 bbac64f21a276818 42091
 charts_gallery.html pptx [Content_Types].xml 546bb067cc7b0590 4780
 charts_gallery.html pptx _rels/.rels e0e3d66dddb08c36 593
 charts_gallery.html pptx docProps/app.xml b543c60cd8377cca 219
