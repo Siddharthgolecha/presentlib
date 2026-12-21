@@ -8,16 +8,18 @@ use cap_std::fs::Dir;
 use cap_tempfile::TempFile;
 
 use crate::{
-    DecompileError, DecompileOptions, DecompileReport, decompile_pptx_bytes, verify_roundtrip,
+    DecompileError, DecompileOptions, DecompilePurpose, DecompileReport, decompile_project,
+    verify_roundtrip,
 };
 
 pub(super) fn decompile_file(
     input: &Path,
     output_dir: &Path,
     opts: &DecompileOptions,
+    purpose: DecompilePurpose,
 ) -> Result<DecompileReport, DecompileError> {
     let bytes = presentlib_ir::security::read_input(input)?;
-    let mut project = decompile_pptx_bytes(&bytes, opts)?;
+    let mut project = decompile_project(&bytes, opts, purpose)?;
 
     std::fs::create_dir_all(output_dir)?;
     let output_dir = output_dir.canonicalize()?;

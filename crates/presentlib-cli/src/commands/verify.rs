@@ -23,6 +23,9 @@ pub(crate) struct VerifyArgs {
     /// Check generated package features and compare a decompile/rebuild.
     #[arg(long)]
     native: bool,
+    /// Fail if native signatures, animations, transitions or audio change on rebuild.
+    #[arg(long, requires = "native")]
+    fail_on_loss: bool,
     /// Print the native package report as JSON.
     #[arg(long, requires = "native")]
     json: bool,
@@ -60,11 +63,13 @@ pub(crate) fn run(args: VerifyArgs) -> CliResult<ExitCode> {
         } else {
             super::native_report::print(&report);
         }
-        return Ok(if report.rebuild_error.is_some() {
-            ExitCode::FAILURE
-        } else {
-            ExitCode::SUCCESS
-        });
+        return Ok(
+            if report.rebuild_error.is_some() || (args.fail_on_loss && report.has_loss()) {
+                ExitCode::FAILURE
+            } else {
+                ExitCode::SUCCESS
+            },
+        );
     }
     println!("wrote {}", pptx_path.display());
 

@@ -51,12 +51,8 @@ impl ComboScale {
     }
 
     /// Vertical position of value `v` on the axis that applies to series `s`.
-    fn value_y(&self, v: f32, s: &ChartSeries) -> f32 {
-        self.scaled_y(f64::from(v), s)
-    }
-
     fn scaled_y(&self, v: f64, s: &ChartSeries) -> f32 {
-        self.plot.y + self.plot.h - self.axis_for(s).ratio_f64(v) * self.plot.h
+        self.plot.y + self.plot.h - self.axis_for(s).ratio(v) * self.plot.h
     }
 }
 
@@ -199,7 +195,7 @@ fn draw_line_series(
             super::common::draw_smoothed_line(
                 run.iter()
                     .enumerate()
-                    .map(|(i, &v)| Point::new(scale.category_x(start + i), scale.value_y(v, s))),
+                    .map(|(i, &v)| Point::new(scale.category_x(start + i), scale.scaled_y(v, s))),
                 clr,
                 out,
             );
@@ -210,7 +206,7 @@ fn draw_line_series(
             pts.push_str(&format!(
                 "{:.2},{:.2} ",
                 scale.category_x(start + i),
-                scale.value_y(v, s)
+                scale.scaled_y(v, s)
             ));
         }
         if filled {
@@ -218,8 +214,8 @@ fn draw_line_series(
             let last_x = scale.category_x(start + run.len() - 1);
             out.push_str(&format!(
                 "  <polygon points=\"{first_x:.2},{:.2} {pts}{last_x:.2},{:.2}\" fill=\"{}\"/>\n",
-                scale.value_y(0.0, s),
-                scale.value_y(0.0, s),
+                scale.scaled_y(0.0, s),
+                scale.scaled_y(0.0, s),
                 clr.to_css()
             ));
         } else {
@@ -238,7 +234,7 @@ fn draw_line_series(
         .filter(|(_, value)| value.is_finite())
     {
         super::common::open_mark(out, scale.frame.addressable, s_idx, Some(i));
-        let (cx, cy) = (scale.category_x(i), scale.value_y(v, s));
+        let (cx, cy) = (scale.category_x(i), scale.scaled_y(v, s));
         errors.point((s_idx, s), i, cx, v, 1.0, |v| scale.scaled_y(v, s));
         if !filled {
             super::line_area::draw_marker(
@@ -252,7 +248,7 @@ fn draw_line_series(
         if label_visible(spec, s, i) {
             if filled {
                 value_label(
-                    Point::new(cx, (cy + scale.value_y(0.0, s)) * 0.5),
+                    Point::new(cx, (cy + scale.scaled_y(0.0, s)) * 0.5),
                     v,
                     label_format(spec, s),
                     color,

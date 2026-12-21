@@ -286,7 +286,7 @@ fn draw_row_segments(
             seg_y + seg_h * 0.5,
             end,
             divisor,
-            |value| layout.px + layout.axis.ratio_f64(value) * layout.pw,
+            |value| layout.px + layout.axis.ratio(value) * layout.pw,
         );
         let start = layout.axis.ratio(start);
         let end = layout.axis.ratio(end);
@@ -318,20 +318,9 @@ fn draw_row_segments(
                 // Match PowerPoint clustered horizontal bar data labels (`outEnd`): outside the bar end.
                 let text_clr = label_color
                     .unwrap_or_else(|| theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT));
-                let (plus, minus) = error_amount(s, c_idx);
-                let center = f64::from(v);
-                let label_at = if v >= 0.0 {
-                    center + plus
-                } else if s
-                    .error_bars
-                    .as_ref()
-                    .is_some_and(|bars| bars.both_directions)
-                {
-                    center - minus
-                } else {
-                    center
-                };
-                let edge = layout.px + layout.axis.ratio_f64(label_at) * layout.pw;
+                let (plus, minus) = error_amount(s.error_bars.as_ref(), v, c_idx);
+                let label_at = if v >= 0.0 { v + plus } else { v - minus };
+                let edge = layout.px + layout.axis.ratio(label_at) * layout.pw;
                 let (lx, anchor) = if v < 0.0 {
                     (edge - 4.0, LabelAnchor::Right)
                 } else {

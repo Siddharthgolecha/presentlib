@@ -75,34 +75,46 @@ pub fn to_omml_display(
     color_hex: &str,
     align: presentlib_ir::HAlign,
 ) -> String {
+    let style = RunStyle {
+        font_size_pt,
+        color: color_hex,
+        bold: false,
+        upright: false,
+    };
+    let paragraph = math_paragraph(node, style, align);
+    format!(
+        "<a14:m xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\">{paragraph}</a14:m>"
+    )
+}
+
+fn math_paragraph(node: &MathNode, style: RunStyle<'_>, align: presentlib_ir::HAlign) -> String {
     use presentlib_ir::HAlign;
     let justification = match align {
         HAlign::Center => "center",
         HAlign::Right => "right",
         _ => "left",
     };
-    let style = RunStyle {
-        font_size_pt,
-        color: color_hex,
-        bold: false,
-        upright: false,
-    };
     let inner = emit_node(node, style);
     format!(
-        "<a14:m xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\"><m:oMathPara xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:oMathParaPr><m:jc m:val=\"{justification}\"/></m:oMathParaPr><m:oMath>{inner}</m:oMath></m:oMathPara></a14:m>"
+        "<m:oMathPara xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:oMathParaPr><m:jc m:val=\"{justification}\"/></m:oMathParaPr><m:oMath>{inner}</m:oMath></m:oMathPara>"
     )
 }
 
 /// Emit an inline OMML run wrapped in OOXML `<mc:AlternateContent>` (native `<a14:m><m:oMathPara><m:oMath>`
 /// for PowerPoint, with structured `<a:r>` DrawingML runs in `<mc:Fallback>` supporting sub/superscripts).
-pub fn to_omml_inline(node: &MathNode, font_size_pt: f32, color_hex: &str) -> String {
+pub fn to_omml_inline(
+    node: &MathNode,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+) -> String {
     let style = RunStyle {
         font_size_pt,
         color: color_hex,
         bold: false,
         upright: false,
     };
-    let inner = emit_node(node, style);
+    let paragraph = math_paragraph(node, style, align);
     let mut fallback_runs = String::new();
     let fallback_style = FallbackStyle {
         run: style,
@@ -117,7 +129,7 @@ pub fn to_omml_inline(node: &MathNode, font_size_pt: f32, color_hex: &str) -> St
         );
     }
     format!(
-        "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" Requires=\"a14\"><a14:m><m:oMathPara xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:oMath>{inner}</m:oMath></m:oMathPara></a14:m></mc:Choice><mc:Fallback>{fallback_runs}</mc:Fallback></mc:AlternateContent>"
+        "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:a14=\"http://schemas.microsoft.com/office/drawing/2010/main\" Requires=\"a14\"><a14:m>{paragraph}</a14:m></mc:Choice><mc:Fallback>{fallback_runs}</mc:Fallback></mc:AlternateContent>"
     )
 }
 

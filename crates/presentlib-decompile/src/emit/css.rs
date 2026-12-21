@@ -53,21 +53,22 @@ pub(super) fn gap_attr(gap_pt: f32) -> String {
 }
 
 /// Append `position: absolute` plus the rect's offsets and size.
-pub(super) fn append_abs_rect(out: &mut String, r: Rect) {
+pub(super) fn append_abs_rect(out: &mut String, r: Rect, extent: fn(f32) -> String) {
     putln!(out, "  position: absolute;");
     putln!(out, "  left: {}pt;", fmt_f(r.x));
     putln!(out, "  top: {}pt;", fmt_f(r.y));
-    putln!(out, "  width: {}pt;", fmt_f(r.width.max(MIN_BOX_EXTENT_PT)));
-    putln!(
-        out,
-        "  height: {}pt;",
-        fmt_f(r.height.max(MIN_BOX_EXTENT_PT))
-    );
+    putln!(out, "  width: {}pt;", extent(r.width));
+    putln!(out, "  height: {}pt;", extent(r.height));
 }
 
 /// Width/height as an extent never smaller than [`MIN_BOX_EXTENT_PT`], formatted for CSS.
 pub(super) fn fmt_extent(v: f32) -> String {
     fmt_f(v.max(MIN_BOX_EXTENT_PT))
+}
+
+/// Round-trip point precision for shapes whose preset adjustments scale with their extents.
+pub(super) fn fmt_preset_extent(v: f32) -> String {
+    v.max(MIN_BOX_EXTENT_PT).to_string()
 }
 
 pub(super) fn format_background(bg: &Background) -> String {

@@ -154,7 +154,7 @@ struct CellView<'a> {
     role: CellRole,
     spans: SpanVisibility,
     /// `algn` attribute value of the cell's paragraphs.
-    align: &'static str,
+    align: HAlign,
 }
 
 impl<'a> CellView<'a> {
@@ -166,10 +166,10 @@ impl<'a> CellView<'a> {
             CellRole::Body
         };
         let align = match cell.and_then(|c| c.align) {
-            Some(HAlign::Center) => "ctr",
-            Some(HAlign::Right) => "r",
-            None if rtl => "r",
-            _ => "l",
+            Some(HAlign::Center) => HAlign::Center,
+            Some(HAlign::Right) => HAlign::Right,
+            None if rtl => HAlign::Right,
+            _ => HAlign::Left,
         };
         Self {
             cell,
@@ -211,7 +211,7 @@ impl TableRenderCtx<'_> {
     }
 
     /// Text style of a cell's runs: the table's size (capped), face and colour, bold in headers.
-    fn run_style(&self, cell: Option<&TableCell>, role: CellRole) -> RunStyle<'_> {
+    fn run_style(&self, cell: Option<&TableCell>, role: CellRole, align: HAlign) -> RunStyle<'_> {
         let default_color = cell
             .and_then(|c| c.text_color.as_deref())
             .and_then(|t| self.theme.resolve_color(t))
@@ -226,14 +226,21 @@ impl TableRenderCtx<'_> {
             letter_spacing_pt: self.ln.style.letter_spacing,
             text_transform: self.ln.style.text_transform,
             text_decoration: self.ln.style.text_decoration,
+            align,
             slide: None,
             slide_targets: Some(self.slide_targets),
             inherited: None,
         }
     }
 
-    fn cell_runs(&self, cell: &TableCell, role: CellRole, rels: &mut Vec<SlideRel>) -> String {
-        let run_style = self.run_style(Some(cell), role);
+    fn cell_runs(
+        &self,
+        cell: &TableCell,
+        role: CellRole,
+        align: HAlign,
+        rels: &mut Vec<SlideRel>,
+    ) -> String {
+        let run_style = self.run_style(Some(cell), role, align);
         cell.spans
             .iter()
             .map(|sp| {
@@ -266,7 +273,7 @@ impl TableRenderCtx<'_> {
         // Every paragraph mark gets the cell's text size, so an empty cell (for example one
         // that holds a sparkline) is no taller than a cell with text.
         let end_mark = end_paragraph_properties(
-            &self.run_style(view.cell, view.role),
+            &self.run_style(view.cell, view.role, view.align),
             self.ln.style.lang.as_deref(),
         );
         let rtl = self.ln.style.dir == presentlib_ir::TextDir::Rtl;
@@ -281,6 +288,7 @@ impl TableRenderCtx<'_> {
                             ..c.clone()
                         },
                         view.role,
+                        view.align,
                         rels,
                     ),
                     _ => String::new(),
@@ -288,7 +296,7 @@ impl TableRenderCtx<'_> {
                 El::new("a:p")
                     .child(
                         El::new("a:pPr")
-                            .attr("algn", view.align)
+                            .attr("algn", crate::text_body::drawingml_alignment(view.align))
                             .attr_opt("rtl", rtl.then_some(1)),
                     )
                     .raw(runs)

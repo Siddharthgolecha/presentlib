@@ -493,7 +493,7 @@ fn parse_step(
             }
         }
     }
-    step.duration_ms = effect_duration(behaviors, spec);
+    step.duration_ms = effect_duration(behaviors, spec, class == "exit");
     step.paragraph = shape.find_descendant("pRg").and_then(|range| {
         let index = u32_attr(range, "st")?;
         (u32_attr(range, "end") == Some(index)).then_some(index as usize)
@@ -570,7 +570,12 @@ fn matches_track(node: &XmlNode, track: &Behavior) -> bool {
 fn effect_duration(
     behaviors: &XmlNode,
     spec: Option<&presentlib_ir::animation::Preset>,
+    exit: bool,
 ) -> Option<u32> {
+    let primary = behaviors.children_named("animEffect").find_map(|behavior| {
+        let time = behavior.find_descendant("cTn")?;
+        u32_attr(time, "dur")
+    });
     behaviors
         .children_elements()
         .take(spec.map_or(usize::MAX, |preset| preset.behaviors.len()))
@@ -583,6 +588,20 @@ fn effect_duration(
                 .unwrap_or_default();
             let reverse = u32::from(matches!(time.attr("autoRev"), Some("1" | "true")));
             let duration = u32_attr(time, "dur")?;
+            // Office uses a one-millisecond visibility operation at the end of filter exits.
+            if exit
+                && behavior.local_name == "set"
+                && primary == Some(delay)
+                && duration == 1
+                && reverse == 0
+                && behavior
+                    .child("to")
+                    .and_then(|to| to.child("strVal"))
+                    .and_then(|value| value.attr("val"))
+                    == Some("hidden")
+            {
+                return None;
+            }
             Some(delay.saturating_add(duration.saturating_mul(1 + reverse)))
         })
         .max()

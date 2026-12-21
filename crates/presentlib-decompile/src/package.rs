@@ -19,6 +19,12 @@ pub struct Relationship {
     pub external: bool,
 }
 
+#[derive(Default)]
+pub(crate) struct ZoomTargets {
+    pub slides: HashMap<String, usize>,
+    pub sections: HashMap<String, String>,
+}
+
 pub struct PptxPackage<'a> {
     archive: ZipArchive<Cursor<&'a [u8]>>,
     remaining_bytes: u64,
@@ -203,6 +209,47 @@ impl<'a> PptxPackage<'a> {
             }
         }
         sections
+    }
+
+    pub(crate) fn read_zoom_targets(
+        &mut self,
+        paths: &[String],
+        sections: &[SlideSection],
+    ) -> ZoomTargets {
+        let Ok(Some(pres)) = self.read_xml("ppt/presentation.xml") else {
+            return ZoomTargets::default();
+        };
+        let rels = self.read_rels_for("ppt/presentation.xml");
+        let indices: HashMap<_, _> = paths
+            .iter()
+            .enumerate()
+            .map(|(index, path)| (path.as_str(), index + 1))
+            .collect();
+        let slides = pres
+            .child("sldIdLst")
+            .into_iter()
+            .flat_map(|list| list.children_named("sldId"))
+            .filter_map(|slide| {
+                let rel = rels.get(slide.attr("r:id")?).filter(|rel| !rel.external)?;
+                let path = resolve_rel_target("ppt/presentation.xml", &rel.target);
+                Some((slide.attr("id")?.to_owned(), *indices.get(path.as_str())?))
+            })
+            .collect();
+        let sections = pres
+            .find_descendant("sectionLst")
+            .into_iter()
+            .flat_map(|list| list.children_named("section"))
+            .filter_map(|section| {
+                let name = section.attr("name")?.trim();
+                (sections
+                    .iter()
+                    .filter(|item| item.name.eq_ignore_ascii_case(name))
+                    .count()
+                    == 1)
+                    .then_some((section.attr("id")?.to_ascii_lowercase(), name.to_owned()))
+            })
+            .collect();
+        ZoomTargets { slides, sections }
     }
 
     /// Returns `(slide_width_pt, slide_height_pt, ordered_slide_paths)`.

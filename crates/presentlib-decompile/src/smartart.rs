@@ -18,6 +18,7 @@ struct RawPt {
     body: Vec<Vec<RichSpan>>,
     role: SmartArtRole,
     fill: Option<Color>,
+    image: Option<String>,
 }
 
 /// Parent id -> child ids ordered by `srcOrd`.
@@ -38,7 +39,8 @@ pub fn parse_smartart_data(
     root: &XmlNode,
     theme: &PptxTheme,
     clr_map_ovr: Option<&HashMap<String, String>>,
-) -> Option<SmartArtSpec> {
+    extract_picture: impl FnMut(&str) -> Option<String>,
+) -> Option<(SmartArtSpec, usize)> {
     let pt_lst = root.child("ptLst")?;
     let doc = pt_lst
         .children_named("pt")
@@ -57,7 +59,8 @@ pub fn parse_smartart_data(
         .and_then(|props| props.attr("csTypeId"))
         .and_then(SmartArtColorScheme::from_ooxml_uri)
         .unwrap_or_default();
-    let points = collect_semantic_points(pt_lst, theme, clr_map_ovr);
+    let mut points = collect_semantic_points(pt_lst, theme, clr_map_ovr);
+    let missing_pictures = bind_pictures(root, pt_lst, kind, &mut points, extract_picture);
     let children_map = build_children_map(root, &points);
 
     let mut tree = ItemTree {
@@ -77,7 +80,7 @@ pub fn parse_smartart_data(
         return None;
     }
 
-    Some(SmartArtSpec {
+    let spec = SmartArtSpec {
         kind,
         quick_style,
         color_scheme,
@@ -88,7 +91,8 @@ pub fn parse_smartart_data(
         y_axis_labels: complete_labels(points.y_axis_labels),
         items,
         ..Default::default()
-    })
+    };
+    Some((spec, missing_pictures))
 }
 
 fn complete_labels([first, second]: [Option<String>; 2]) -> Option<[String; 2]> {
@@ -162,11 +166,113 @@ fn collect_semantic_points(
                 body,
                 role,
                 fill,
+                image: None,
             },
         );
         points.order.push(model_id.to_string());
     }
     points
+}
+
+/// In Presentlib picture layouts, the image decoration immediately follows a
+/// presentation part bound to the authored item. Generated points are appended
+/// after all authored items, so their document order alone cannot identify owners.
+fn bind_pictures(
+    root: &XmlNode,
+    pt_lst: &XmlNode,
+    kind: SmartArtKind,
+    points: &mut SemanticPoints,
+    mut extract_picture: impl FnMut(&str) -> Option<String>,
+) -> usize {
+    let pictures: Vec<_> = pt_lst
+        .children_named("pt")
+        .filter(|pt| {
+            pt.child("prSet")
+                .and_then(|props| props.attr("presName"))
+                .and_then(|name| name.strip_prefix(SMARTART_LAYOUT_TEXT_PREFIX))
+                == Some("Picture")
+        })
+        .collect();
+    if pictures.is_empty() {
+        return 0;
+    }
+    if !matches!(
+        kind,
+        SmartArtKind::PictureStrips | SmartArtKind::CaptionedPictures | SmartArtKind::PictureAccent
+    ) {
+        return pictures.len();
+    }
+
+    let mut parts_by_id = HashMap::new();
+    let mut ids_by_part = HashMap::<usize, Vec<&str>>::new();
+    for pt in pt_lst
+        .children_named("pt")
+        .filter(|pt| pt.attr("type") == Some("pres"))
+    {
+        if let Some(id) = pt.attr("modelId")
+            && let Some(part) = pt
+                .child("prSet")
+                .and_then(|props| props.attr("presName"))
+                .and_then(|name| name.strip_prefix("part"))
+                .and_then(|number| number.parse::<usize>().ok())
+        {
+            parts_by_id.insert(id, part);
+            ids_by_part.entry(part).or_default().push(id);
+        }
+    }
+    let mut presentation_targets = HashMap::<&str, Vec<&str>>::new();
+    let mut semantic_sources = HashMap::<&str, Vec<&str>>::new();
+    for cxn in root
+        .child("cxnLst")
+        .into_iter()
+        .flat_map(|list| list.children_named("cxn"))
+    {
+        if cxn.attr("type") == Some("presOf")
+            && let (Some(source), Some(target)) = (cxn.attr("srcId"), cxn.attr("destId"))
+        {
+            presentation_targets.entry(source).or_default().push(target);
+            semantic_sources.entry(target).or_default().push(source);
+        }
+    }
+
+    let owner = |picture: &XmlNode| {
+        let [target] = presentation_targets
+            .get(picture.attr("modelId")?)?
+            .as_slice()
+        else {
+            return None;
+        };
+        let part = *parts_by_id.get(target)?;
+        if ids_by_part.get(&part)?.as_slice() != [*target] {
+            return None;
+        }
+        let [previous] = ids_by_part.get(&part.checked_sub(1)?)?.as_slice() else {
+            return None;
+        };
+        let [source] = semantic_sources.get(previous)?.as_slice() else {
+            return None;
+        };
+        Some(*source)
+    };
+
+    let mut omitted = 0;
+    for picture in pictures {
+        let item = owner(picture).and_then(|id| points.by_id.get_mut(id));
+        let image = picture
+            .child("spPr")
+            .and_then(|shape| shape.child("blipFill"))
+            .and_then(|fill| fill.child("blip"))
+            .and_then(|blip| blip.attr("r:embed").or_else(|| blip.attr("embed")));
+        if let (Some(item), Some(rid)) = (item, image)
+            && item.image.is_none()
+            && let Some(path) = extract_picture(rid)
+        {
+            item.image = Some(path);
+        } else {
+            omitted += 1;
+        }
+    }
+    omitted
 }
 
 /// Build parent -> ordered children adjacency from `<dgm:cxn>` (`type` absent or `"parOf"`).
@@ -230,6 +336,7 @@ impl ItemTree<'_> {
             children,
             role: raw.role,
             fill: raw.fill,
+            image: raw.image.clone(),
             ..Default::default()
         };
         if item.is_empty() { None } else { Some(item) }

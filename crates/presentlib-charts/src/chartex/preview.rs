@@ -152,7 +152,7 @@ impl LevelScale {
                 let label = if !zero && (value.abs() >= 1e6 || value.abs() < 0.001) {
                     format!("{value:.1e}")
                 } else {
-                    fmt_label(value as f32, options.format)
+                    fmt_label(value, options.format)
                 };
                 tick_text(Point::new(x - 3.0, tick_y), "end", &label, theme, out);
             }
@@ -451,10 +451,7 @@ impl super::TreemapNode {
             if child.children.is_empty() {
                 let label = if options.show_values {
                     // Wrap before the separator so it stays with the value.
-                    format!(
-                        "{name} ·\u{a0}{}",
-                        fmt_label(child.value as f32, options.format)
-                    )
+                    format!("{name} ·\u{a0}{}", fmt_label(child.value, options.format))
                 } else {
                     name.to_owned()
                 };

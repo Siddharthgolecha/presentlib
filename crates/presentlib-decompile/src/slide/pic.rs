@@ -6,7 +6,7 @@ use super::style::{detect_shape_kind, parse_shape_style};
 use super::transform::GroupTransform;
 use super::types::{ElementPayload, ElementStyle, ParsedElement};
 use crate::ExtractedAsset;
-use crate::package::resolve_rel_target;
+use crate::package::{Relationship, resolve_rel_target};
 use crate::theme::parse_xfrm_rect;
 use crate::xml_util::XmlNode;
 
@@ -78,7 +78,7 @@ fn extract_asset(
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<String> {
-    extract_part(rid, scope, ctx, None)
+    extract_related_part(scope.rels.get(rid)?, scope.slide_path, ctx, None)
 }
 
 pub(super) fn extract_sound(
@@ -86,20 +86,24 @@ pub(super) fn extract_sound(
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<String> {
-    extract_part(rid, scope, ctx, Some(presentlib_ir::audio::AudioUse::Cue))
+    extract_related_part(
+        scope.rels.get(rid)?,
+        scope.slide_path,
+        ctx,
+        Some(presentlib_ir::audio::AudioUse::Cue),
+    )
 }
 
-fn extract_part(
-    rid: &str,
-    scope: &SlideScope<'_>,
+pub(super) fn extract_related_part(
+    rel: &Relationship,
+    base_part: &str,
     ctx: &mut ParseContext<'_, '_>,
     audio: Option<presentlib_ir::audio::AudioUse>,
 ) -> Option<String> {
-    let rel = scope.rels.get(rid)?;
     if rel.external {
         return None;
     }
-    let media_zip_path = resolve_rel_target(scope.slide_path, &rel.target);
+    let media_zip_path = resolve_rel_target(base_part, &rel.target);
     let ext = safe_media_extension(&media_zip_path)?;
     if let Some(existing) = ctx.asset_map.get(&media_zip_path) {
         if let Some(use_as) = audio {

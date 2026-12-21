@@ -82,7 +82,7 @@ pub(super) fn render_radar(
 fn draw_rings(web: &RadarWeb, axis: ValueAxis, theme: &Theme, out: &mut String) {
     let border = axis_grid_color(theme);
     for value in axis.major_values().skip(1) {
-        let r = web.radius * axis.ratio_f64(value);
+        let r = web.radius * axis.ratio(value);
         let pts = web.polygon_points(|_| r);
         out.push_str(&format!(
             "  <polygon points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",

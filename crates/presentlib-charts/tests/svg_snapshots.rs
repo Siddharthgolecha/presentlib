@@ -31,12 +31,12 @@ const ALL_KINDS: [ChartKind; 15] = [
     ChartKind::Combo,
 ];
 
-fn series(name: &str, color: Option<&str>, values: &[f32]) -> ChartSeries {
+fn series(name: &str, color: Option<&str>, values: &[f64]) -> ChartSeries {
     ChartSeries {
         name: name.into(),
         color: color.map(String::from),
         values: values.to_vec(),
-        x_values: (1..=values.len()).map(|i| i as f32 * 1.5).collect(),
+        x_values: (1..=values.len()).map(|i| i as f64 * 1.5).collect(),
         sizes: values.iter().map(|v| v.abs() / 4.0 + 1.0).collect(),
         ..ChartSeries::default()
     }

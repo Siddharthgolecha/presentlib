@@ -46,7 +46,7 @@ pub(super) fn dlbls_el(
     fmt: Option<&str>,
     label_points: &[usize],
     position: Option<presentlib_ir::LineLabelPosition>,
-    column_values: Option<&[f32]>,
+    column_values: Option<&[f64]>,
 ) -> El {
     let point_position = |index: usize| {
         column_values
@@ -156,7 +156,7 @@ pub(super) fn cat_ref_el(categories: &[String], count: usize) -> El {
     )
 }
 
-pub(super) fn num_ref_el(tag: &'static str, col_idx: usize, values: &[f32]) -> El {
+pub(super) fn num_ref_el(tag: &'static str, col_idx: usize, values: &[f64]) -> El {
     let col = col_letter(col_idx);
     let pts = values
         .iter()
@@ -344,23 +344,19 @@ pub(super) fn build_one_category_series(
         ))
         .child(dlbls)
         .children(trendlines_els(s, color, theme, layouts.get(s_idx)))
-        .child_opt(
-            s.error_bars
-                .as_ref()
-                .map(|bars| error_bars_el(bars, s_idx, spec.series.len(), kind)),
-        )
+        .child_opt(s.error_bars.as_ref().map(|bars| {
+            error_bars_el(
+                bars,
+                (kind != SeriesKind::Column).then_some("y"),
+                custom_error_column(spec.series.len(), s_idx),
+            )
+        }))
         .child(cat_ref_el(&spec.categories, s.values.len()))
         .child(num_ref_el("c:val", col_idx, &s.values))
         .child_opt(is_line.then(|| val_el("c:smooth", u8::from(s.smooth))))
 }
 
-fn error_bars_el(
-    eb: &ErrorBars,
-    series_idx: usize,
-    series_count: usize,
-    series_kind: SeriesKind,
-) -> El {
-    let direction = if eb.both_directions { "both" } else { "plus" };
+pub(super) fn error_bars_el(eb: &ErrorBars, axis: Option<&str>, custom_col: usize) -> El {
     let (kind, value) = match &eb.kind {
         ErrorBarKind::Fixed { value } => ("fixedVal", Some(*value)),
         ErrorBarKind::Percentage { value } => ("percentage", Some(*value)),
@@ -369,15 +365,14 @@ fn error_bars_el(
     // PowerPoint uses the implicit value axis for bars and columns. An explicit "y"
     // draws vertical error bars on horizontal bar charts in the Office editor.
     let mut el = El::new("c:errBars")
-        .child_opt((series_kind != SeriesKind::Column).then(|| val_el("c:errDir", "y")))
-        .child(val_el("c:errBarType", direction))
+        .child_opt(axis.map(|axis| val_el("c:errDir", axis)))
+        .child(val_el("c:errBarType", eb.direction.as_str()))
         .child(val_el("c:errValType", kind))
         .child(val_el("c:noEndCap", 0));
     if let ErrorBarKind::Custom { plus, minus } = &eb.kind {
-        let custom_col = custom_error_column(series_count, series_idx);
         el = el
-            .child(num_ref_el("c:plus", custom_col, plus))
-            .child(num_ref_el("c:minus", custom_col + 1, minus));
+            .child_opt((!plus.is_empty()).then(|| num_ref_el("c:plus", custom_col, plus)))
+            .child_opt((!minus.is_empty()).then(|| num_ref_el("c:minus", custom_col + 1, minus)));
     }
     if let Some(value) = value {
         el = el.child(val_el("c:val", value));

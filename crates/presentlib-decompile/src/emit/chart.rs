@@ -3,11 +3,11 @@
 use std::fmt::Write;
 
 use presentlib_ir::{
-    AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, ErrorBarKind, LegendPos, MarkerStyle,
-    SeriesKind, TrendlineKind, TrendlineSpec,
+    AxisPos, ChartAxis, ChartKind, ChartSeries, ChartSpec, ErrorBarDirection, ErrorBarKind,
+    LegendPos, MarkerStyle, SeriesKind, TrendlineKind, TrendlineSpec,
 };
 
-use super::format::{fmt_f, html_attr_escape, html_text_escape, join_floats};
+use super::format::{html_attr_escape, html_text_escape};
 use super::leaf::LeafParts;
 
 pub(super) fn build_data_js(chart_js_entries: &[String]) -> String {
@@ -202,7 +202,7 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
 
 fn push_series(ser: &ChartSeries, pad: &str, out: &mut String) {
     push_series_open_tag(ser, pad, out);
-    if ser.trendlines.is_empty() && ser.error_bars.is_none() {
+    if ser.trendlines.is_empty() && ser.error_bars.is_none() && ser.x_error_bars.is_none() {
         putln!(out, "></series>");
         return;
     }
@@ -211,7 +211,10 @@ fn push_series(ser: &ChartSeries, pad: &str, out: &mut String) {
         push_trendline(tl, pad, out);
     }
     if let Some(error_bars) = &ser.error_bars {
-        push_error_bars(error_bars, pad, out);
+        push_error_bars(error_bars, false, pad, out);
+    }
+    if let Some(error_bars) = &ser.x_error_bars {
+        push_error_bars(error_bars, true, pad, out);
     }
     putln!(out, "{pad}  </series>");
 }
@@ -331,26 +334,43 @@ fn series_kind_name(kind: SeriesKind) -> &'static str {
     }
 }
 
-fn push_error_bars(bars: &presentlib_ir::ErrorBars, pad: &str, out: &mut String) {
+fn join_chart_values(values: &[f64]) -> String {
+    values
+        .iter()
+        .map(|value| {
+            if value.is_finite() {
+                value.to_string()
+            } else {
+                String::new()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+fn push_error_bars(bars: &presentlib_ir::ErrorBars, x_axis: bool, pad: &str, out: &mut String) {
     put!(out, "{pad}    <error-bars");
+    if x_axis {
+        put!(out, " axis=\"x\"");
+    }
     match &bars.kind {
         ErrorBarKind::Fixed { value } => {
-            put!(out, " type=\"fixed\" value=\"{}\"", fmt_f(*value));
+            put!(out, " type=\"fixed\" value=\"{}\"", value);
         }
         ErrorBarKind::Percentage { value } => {
-            put!(out, " type=\"percentage\" value=\"{}\"", fmt_f(*value));
+            put!(out, " type=\"percentage\" value=\"{}\"", value);
         }
         ErrorBarKind::Custom { plus, minus } => {
             put!(
                 out,
                 " type=\"custom\" plus=\"{}\" minus=\"{}\"",
-                join_floats(plus),
-                join_floats(minus)
+                join_chart_values(plus),
+                join_chart_values(minus)
             );
         }
     }
-    if !bars.both_directions {
-        put!(out, " direction=\"plus\"");
+    if bars.direction != ErrorBarDirection::Both {
+        put!(out, " direction=\"{}\"", bars.direction.as_str());
     }
     putln!(out, " />");
 }

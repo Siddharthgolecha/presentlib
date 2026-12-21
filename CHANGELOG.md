@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `<deck footers="template">`, which puts each template layout's footer placeholder (with the text the layout holds, such as the company name) and slide-number placeholder on every slide that does not bind them. Slides marked `no-footer` or `no-master` are left out.
 - Add `presentlib lint --template-fidelity`. With a corporate template it warns when a placeholder is moved or resized away from its layout frame, when CSS gives placeholder text another font size than the layout's, and when a slide leaves a layout footer or slide-number placeholder empty.
 - List each placeholder's resolved text style, and the default text of footer, header and date placeholders, in `presentlib inspect --native`.
+- Support independent horizontal and vertical error bars on scatter series, including plus-only and minus-only directions. Custom magnitudes stay editable in PowerPoint's workbook.
+- Add per-effect animation diagnostics and an opt-in `verify --native --fail-on-loss` check for CI.
 
 ### Changed
 
@@ -21,6 +23,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Decompile a layout placeholder without its own frame, such as a footer that takes its position from the master, instead of dropping its binding.
+- Match corporate template layout names with surrounding whitespace.
+- Honor paragraph alignment for inline equations in PowerPoint.
+- Keep operator limits typeset when previewing long inline equations in SVG and PNG.
+- Preserve native Slide, Section, and Summary Zoom through decompile and rebuild.
+- Preserve the original duration of exit effects that use a trailing visibility action.
+- Preserve embedded pictures on their original items when decompiling and rebuilding native SmartArt picture layouts.
+- Preserve native rounded-rectangle corner radii when decompiling shapes with explicit corner adjustments.
+- Preserve double-precision chart values in previews, native PowerPoint chart data, embedded Excel workbooks, and decompile output. For example, the ply-9 perft count stays at 2,439,530,234,167. Rust chart series, ChartEx entries, reference lines, and error bars now use `f64` for data values.
 
 ## [0.9.0] - 2026-12-21
 

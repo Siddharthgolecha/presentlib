@@ -1,13 +1,13 @@
 use presentlib_ir::{
     AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind,
-    ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind,
-    ErrorBars, GridlineDash, GridlineStyle, LegendPos, MarkerStyle, PlotArea,
+    ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarDirection,
+    ErrorBarKind, ErrorBars, GridlineDash, GridlineStyle, LegendPos, MarkerStyle, PlotArea,
     RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind, TickMark, TrendlineKind,
     TrendlineSpec,
 };
 
 use super::inline::collect_plain_text;
-use super::util::{parse_f32_list, parse_str_list};
+use super::util::parse_str_list;
 
 const DEFAULT_DOUGHNUT_HOLE_PCT: u32 = 65;
 const DOUGHNUT_HOLE_PCT_RANGE: (u32, u32) = (10, 90);
@@ -31,6 +31,12 @@ fn attr_true(el: &Element, key: &str) -> Option<bool> {
         .map(|v| v.is_empty() || v.eq_ignore_ascii_case("true"))
 }
 
+fn parse_chart_values(raw: &str) -> Vec<f64> {
+    raw.split(',')
+        .filter_map(|value| value.trim().parse().ok())
+        .collect()
+}
+
 fn attr_f32(el: &Element, key: &str) -> Option<f32> {
     el.attrs.get(key).and_then(|v| v.parse::<f32>().ok())
 }
@@ -43,7 +49,7 @@ fn attr_lowercase(el: &Element, key: &str) -> Option<String> {
     el.attrs.get(key).map(|s| s.to_ascii_lowercase())
 }
 
-pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
+pub(super) fn parse_chart_spec(el: &Element) -> Result<ChartSpec, crate::ParseError> {
     let mut spec = parse_chart_attributes(el);
 
     if let Some(kind) = parse_chart_ex_kind(el) {
@@ -69,12 +75,12 @@ pub(super) fn parse_chart_spec(el: &Element) -> ChartSpec {
                 continue;
             }
         }
-        apply_chart_child(&mut spec, entry_el);
+        apply_chart_child(&mut spec, entry_el)?;
     }
 
     apply_values_shorthand(&mut spec, el);
     fill_chart_ex_entries_from_values(&mut spec, el);
-    spec
+    Ok(spec)
 }
 
 fn parse_chart_ex_kind(el: &Element) -> Option<ChartExKind> {
@@ -98,8 +104,8 @@ fn parse_chart_ex_entry(entry_el: &Element) -> ChartExEntry {
     let value = entry_el
         .attrs
         .get("value")
-        .and_then(|v| v.parse::<f32>().ok())
-        .unwrap_or(f32::NAN);
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(f64::NAN);
     let path = entry_el
         .attrs
         .get("path")
@@ -134,7 +140,7 @@ fn fill_chart_ex_entries_from_values(spec: &mut ChartSpec, el: &Element) {
     let values = el
         .attrs
         .get("values")
-        .map(|v| parse_f32_list(v))
+        .map(|v| parse_chart_values(v))
         .unwrap_or_default();
     cx.entries = spec
         .categories
@@ -260,13 +266,13 @@ fn quoted_category(mut rest: &str) -> Option<(String, Option<&str>)> {
     }
 }
 
-fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) {
+fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) -> Result<(), crate::ParseError> {
     match ce.tag.as_str() {
         "categories" => {
             let raw = collect_plain_text(&ce.children);
             spec.categories = parse_categories(&raw);
         }
-        "series" => apply_series(spec, ce),
+        "series" => apply_series(spec, ce)?,
         "axis" => spec.axes.push(parse_axis(ce)),
         "ref-line" | "reference-line" => {
             if let Some(line) = parse_reference_line(ce, spec.kind) {
@@ -281,6 +287,7 @@ fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) {
         }
         _ => {}
     }
+    Ok(())
 }
 
 fn parse_series_kind(ce: &Element) -> Option<SeriesKind> {
@@ -305,35 +312,18 @@ fn is_secondary_axis_series(ce: &Element) -> bool {
 }
 
 /// The trendlines and (last) error-bars child of a `<series>` element.
-fn parse_series_decorations(ce: &Element) -> (Vec<TrendlineSpec>, Option<ErrorBars>) {
-    let mut trendlines = Vec::new();
-    let mut error_bars = None;
-    for child in &ce.children {
-        if let DomNode::Element(tl) = child
-            && tl.tag == "trendline"
-        {
-            trendlines.push(parse_trendline(tl));
-        } else if let DomNode::Element(eb) = child
-            && eb.tag == "error-bars"
-        {
-            error_bars = parse_error_bars(eb);
-        }
-    }
-    (trendlines, error_bars)
-}
-
 /// A series is positional. An empty or invalid field occupies a gap instead of
 /// shifting every point that follows. A wholly empty attribute has no points.
-fn parse_series_points(raw: &str) -> Vec<f32> {
+fn parse_series_points(raw: &str) -> Vec<f64> {
     if raw.trim().is_empty() {
         return Vec::new();
     }
     raw.split(',')
-        .map(|value| value.trim().parse().unwrap_or(f32::NAN))
+        .map(|value| value.trim().parse().unwrap_or(f64::NAN))
         .collect()
 }
 
-fn apply_series(spec: &mut ChartSpec, ce: &Element) {
+fn apply_series(spec: &mut ChartSpec, ce: &Element) -> Result<(), crate::ParseError> {
     let x_values = parse_series_points(
         ce.attrs
             .get("x")
@@ -362,7 +352,34 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         .unwrap_or_default();
     let kind = parse_series_kind(ce);
     let secondary_axis = is_secondary_axis_series(ce);
-    let (trendlines, error_bars) = parse_series_decorations(ce);
+    let mut trendlines = Vec::new();
+    let mut error_bars = None;
+    let mut x_error_bars = None;
+    for child in ce.children.iter().filter_map(|node| match node {
+        DomNode::Element(el) => Some(el),
+        _ => None,
+    }) {
+        match child.tag.as_str() {
+            "trendline" => trendlines.push(parse_trendline(child)),
+            "error-bars" => {
+                let slot = match attr_lowercase(child, "axis").as_deref().unwrap_or("y") {
+                    "x" => &mut x_error_bars,
+                    "y" => &mut error_bars,
+                    _ => return Err(chart_error(child, "error-bars axis must be x or y")),
+                };
+                if slot.is_some() {
+                    return Err(chart_error(
+                        child,
+                        "duplicate error-bars axis on a chart series",
+                    ));
+                }
+                *slot = Some(parse_error_bars(child).ok_or_else(|| {
+                    chart_error(child, "invalid error-bars type, direction or magnitude")
+                })?);
+            }
+            _ => {}
+        }
+    }
     spec.series.push(ChartSeries {
         name: ce.attrs.get("name").cloned().unwrap_or_default(),
         color: ce.attrs.get("color").cloned(),
@@ -377,28 +394,59 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) {
         secondary_axis,
         trendlines,
         error_bars,
+        x_error_bars,
         marker: ce.attrs.get("marker").and_then(|m| MarkerStyle::parse(m)),
         smooth: attr_true(ce, "smooth").unwrap_or(false),
     });
+    Ok(())
+}
+
+fn chart_error(el: &Element, message: &str) -> crate::ParseError {
+    crate::ParseError::Html {
+        line: el.span.line,
+        col: el.span.col,
+        message: message.into(),
+    }
+}
+
+fn parse_error_magnitudes(raw: &str) -> Option<Vec<f64>> {
+    if raw.trim().is_empty() {
+        return Some(Vec::new());
+    }
+    raw.split(',')
+        .map(|token| {
+            let token = token.trim();
+            if token.is_empty() {
+                Some(f64::NAN)
+            } else {
+                token
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|value| value.is_finite() && *value >= 0.0)
+            }
+        })
+        .collect()
 }
 
 fn parse_error_bars(el: &Element) -> Option<ErrorBars> {
     let kind = match attr_lowercase(el, "type").as_deref().unwrap_or("fixed") {
         "fixed" | "fixed-value" => ErrorBarKind::Fixed {
-            value: attr_f32(el, "value")?,
+            value: el.attrs.get("value")?.parse().ok()?,
         },
         "percentage" | "percent" => ErrorBarKind::Percentage {
-            value: attr_f32(el, "value")?,
+            value: el.attrs.get("value")?.parse().ok()?,
         },
         "custom" => ErrorBarKind::Custom {
-            plus: parse_f32_list(attr_str(el, "plus")),
-            minus: parse_f32_list(attr_str(el, "minus")),
+            plus: parse_error_magnitudes(attr_str(el, "plus"))?,
+            minus: parse_error_magnitudes(attr_str(el, "minus"))?,
         },
         _ => return None,
     };
     Some(ErrorBars {
         kind,
-        both_directions: !attr_str(el, "direction").eq_ignore_ascii_case("plus"),
+        direction: ErrorBarDirection::parse(
+            attr_lowercase(el, "direction").as_deref().unwrap_or("both"),
+        )?,
     })
 }
 
@@ -607,7 +655,7 @@ fn parse_reference_line(ce: &Element, kind: ChartKind) -> Option<ReferenceLine> 
         }
         _ => AxisPos::Left,
     };
-    let value = attr_f32(ce, "value")?;
+    let value = ce.attrs.get("value")?.parse().ok()?;
     Some(ReferenceLine {
         axis,
         value,

@@ -29,8 +29,8 @@ pub use table_geometry::{
     table_cell_rectangles_with_heights,
 };
 pub use text::{
-    VisualLineBox, paragraph_line_spacing, rich_span_attrs, shape_with_tracking, shaped_line_box,
-    text_wrap_width, tracked_line_width,
+    VisualLineBox, paragraph_line_spacing, rich_span_attrs, shape_with_atomic_math,
+    shape_with_tracking, shaped_line_box, text_wrap_width, tracked_line_width,
 };
 
 use std::path::Path;

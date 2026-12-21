@@ -32,6 +32,27 @@ pub(crate) struct BulletList<'a> {
 /// A span's byte range within its paragraph's plain text.
 type SpanRange<'a> = (usize, usize, &'a RichSpan);
 
+fn set_line_text(
+    buffer: &mut Buffer,
+    font_system: &mut cosmic_text::FontSystem,
+    plain: &str,
+    ranges: &[SpanRange<'_>],
+    attrs: Attrs<'_>,
+    metrics: Metrics,
+) {
+    if ranges.is_empty() {
+        buffer.set_text(font_system, plain, attrs, Shaping::Advanced);
+    } else {
+        let spans = ranges.iter().map(|(start, end, span)| {
+            (
+                plain.get(*start..*end).unwrap_or_default(),
+                presentlib_layout::rich_span_attrs(span, attrs, metrics),
+            )
+        });
+        buffer.set_rich_text(font_system, spans, attrs, Shaping::Advanced);
+    }
+}
+
 fn resolve_span_text(span: &RichSpan, sctx: SlideCtx, transform: TextTransform) -> String {
     if let Some(latex) = &span.math {
         return presentlib_math::inline_math_for_shaping(latex);
@@ -443,6 +464,7 @@ fn split_positioned_runs(
     ranges: &[SpanRange<'_>],
     plain: &str,
     style: TspanStyle<'_>,
+    math_width_limit: Option<f32>,
 ) -> (Vec<PositionedRun>, Vec<(f32, f32)>) {
     let equations: Vec<_> = ranges
         .iter()
@@ -535,10 +557,13 @@ fn split_positioned_runs(
             if let Some(href) = link {
                 markup.push_str(&format!("<a href=\"{}\">", svg_escape(href)));
             }
+            let shaped_advance = right - left;
+            let available =
+                math_width_limit.map_or(shaped_advance, |width| shaped_advance.min(width));
             let advance = presentlib_math::render_inline_math_svg(
                 latex,
                 (0.0, 0.0),
-                right - left,
+                available,
                 span.font_size.unwrap_or(style.ln.effective_font_size),
                 &color.to_css(),
                 &mut markup,
@@ -873,30 +898,25 @@ impl SvgRenderer<'_> {
             config.width
         };
         buf.set_size(fs, Some(width), None);
-        let mut attrs = Attrs::new()
+        let attrs = Attrs::new()
             .family(Family::Name(&family))
-            .weight(Weight(ln.style.font_weight.native_numeric()));
-        if config.italic {
-            attrs = attrs.style(Style::Italic);
-        } else {
-            attrs = attrs.style(Style::Normal);
-        }
-        if !ranges.is_empty() {
-            let spans = ranges.iter().map(|(start, end, span)| {
-                (
-                    plain.get(*start..*end).unwrap_or_default(),
-                    presentlib_layout::rich_span_attrs(span, attrs, metrics),
-                )
+            .weight(Weight(ln.style.font_weight.native_numeric()))
+            .style(if config.italic {
+                Style::Italic
+            } else {
+                Style::Normal
             });
-            buf.set_rich_text(fs, spans, attrs, Shaping::Advanced);
-        } else {
-            buf.set_text(fs, plain, attrs, Shaping::Advanced);
-        }
-        presentlib_layout::shape_with_tracking(
+        set_line_text(&mut buf, fs, plain, ranges, attrs, metrics);
+        let equations: Vec<_> = ranges
+            .iter()
+            .filter_map(|&(lo, hi, span)| (span.math.is_some() && lo < hi).then_some(lo..hi))
+            .collect();
+        presentlib_layout::shape_with_atomic_math(
             &mut buf,
             fs,
             config.wrap.then_some(width),
             ln.style.letter_spacing,
+            &equations,
         );
         let capture = self.split_text
             || self
@@ -942,7 +962,14 @@ impl SvgRenderer<'_> {
                 let (positioned_runs, unused_advances) = if self.split_text {
                     (Vec::new(), Vec::new())
                 } else {
-                    split_positioned_runs(&run, range, ranges, plain, style)
+                    split_positioned_runs(
+                        &run,
+                        range,
+                        ranges,
+                        plain,
+                        style,
+                        config.wrap.then_some(config.width),
+                    )
                 };
                 let mut highlights = collect_line_highlights(&run, ranges, self.theme);
                 compact_line_geometry(&mut highlights, &mut clusters, &unused_advances);

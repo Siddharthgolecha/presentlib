@@ -363,7 +363,7 @@ pub(super) fn radial_tail(spec: &ChartSpec) -> (&'static str, Vec<El>) {
 
 pub(super) fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     let series = spec.series.first();
-    let values: &[f32] = series.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
+    let values: &[f64] = series.map(|sr| sr.values.as_slice()).unwrap_or(&[]);
     let ser = series_header(0)
         .children(radial_data_points(spec, theme, values.len()))
         .child(radial_data_labels(spec, theme, series))
@@ -378,7 +378,7 @@ pub(super) fn build_radial_plot(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     ]
 }
 
-fn xy_series_x(series: &ChartSeries) -> Vec<f32> {
+fn xy_series_x(series: &ChartSeries) -> Vec<f64> {
     (0..series.values.len())
         .map(|index| xy_point_x(series, index))
         .collect()
@@ -440,6 +440,21 @@ pub(super) fn build_scatter_plot(
                     }),
                 )
                 .children(trendlines_els(s, color, theme, layouts.get(s_idx)))
+                .children(
+                    [(true, "x", &s.x_error_bars), (false, "y", &s.error_bars)]
+                        .into_iter()
+                        .filter_map(|(horizontal, axis, bars)| {
+                            Some(super::series::error_bars_el(
+                                bars.as_ref()?,
+                                Some(axis),
+                                crate::xlsx::scatter_error_column(
+                                    spec.series.len(),
+                                    s_idx,
+                                    horizontal,
+                                ),
+                            ))
+                        }),
+                )
                 .child(num_ref_el("c:xVal", base_col, &xy_series_x(s)))
                 .child(num_ref_el("c:yVal", base_col + 1, &s.values))
                 .child(val_el("c:smooth", u8::from(s.smooth)))
@@ -470,7 +485,7 @@ pub(super) fn build_bubble_plot(
         .enumerate()
         .map(|(s_idx, s)| {
             let color = series_color(spec, theme, s, s_idx);
-            let sizes: Vec<f32> = if !s.sizes.is_empty() {
+            let sizes: Vec<f64> = if !s.sizes.is_empty() {
                 s.sizes.clone()
             } else {
                 vec![DEFAULT_BUBBLE_SIZE; s.values.len()]

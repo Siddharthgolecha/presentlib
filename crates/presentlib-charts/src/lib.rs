@@ -55,7 +55,7 @@ pub struct ChartPackage {
 }
 
 /// Bubble size used when a series defines none for a point.
-pub(crate) const DEFAULT_BUBBLE_SIZE: f32 = 10.0;
+pub(crate) const DEFAULT_BUBBLE_SIZE: f64 = 10.0;
 
 /// Display name of series `idx`, falling back to `Series N`.
 pub(crate) fn series_name(s: &ChartSeries, idx: usize) -> String {
@@ -265,7 +265,7 @@ mod tests {
                         plus: vec![1.0, 2.0],
                         minus: vec![0.5, 1.5],
                     },
-                    both_directions: true,
+                    direction: presentlib_ir::ErrorBarDirection::Both,
                 }),
                 ..Default::default()
             }],
@@ -339,7 +339,7 @@ mod tests {
                         plus: vec![0.5],
                         minus: vec![0.5, 0.5],
                     },
-                    both_directions: true,
+                    direction: presentlib_ir::ErrorBarDirection::Both,
                 }),
                 ..Default::default()
             }],
@@ -367,7 +367,7 @@ mod tests {
                 values: vec![8.0, 12.0],
                 error_bars: Some(ErrorBars {
                     kind: ErrorBarKind::Fixed { value: 2.0 },
-                    both_directions: true,
+                    direction: presentlib_ir::ErrorBarDirection::Both,
                 }),
                 ..Default::default()
             }],
@@ -403,7 +403,7 @@ mod tests {
         ] {
             spec.series[0].error_bars = Some(ErrorBars {
                 kind,
-                both_directions: true,
+                direction: presentlib_ir::ErrorBarDirection::Both,
             });
             let svg = svg_of(&spec);
             assert_eq!(svg.matches("class=\"chart-error-bar\"").count(), 2);
@@ -428,7 +428,7 @@ mod tests {
                     plus: vec![2.0],
                     minus: vec![1.0],
                 },
-                both_directions: true,
+                direction: presentlib_ir::ErrorBarDirection::Both,
             }),
             ..Default::default()
         };
@@ -553,7 +553,7 @@ mod tests {
     }
 
     fn two_series_spec(kind: ChartKind) -> ChartSpec {
-        let series = |name: &str, values: Vec<f32>| ChartSeries {
+        let series = |name: &str, values: Vec<f64>| ChartSeries {
             name: name.into(),
             values,
             ..Default::default()

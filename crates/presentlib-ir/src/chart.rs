@@ -263,7 +263,7 @@ impl Default for ChartAxis {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReferenceLine {
     pub axis: AxisPos,
-    pub value: f32,
+    pub value: f64,
     pub label: Option<String>,
     pub color: Option<String>,
     #[serde(default = "default_true")]
@@ -363,10 +363,10 @@ pub struct ChartCallout {
     pub text: String,
 }
 
-fn deserialize_points<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Vec<f32>, D::Error> {
-    Ok(Vec::<Option<f32>>::deserialize(input)?
+fn deserialize_points<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Vec<f64>, D::Error> {
+    Ok(Vec::<Option<f64>>::deserialize(input)?
         .into_iter()
-        .map(|value| value.unwrap_or(f32::NAN))
+        .map(|value| value.unwrap_or(f64::NAN))
         .collect())
 }
 
@@ -376,13 +376,13 @@ pub struct ChartSeries {
     pub color: Option<String>,
     /// Y values (or slice values for pie/doughnut).
     #[serde(deserialize_with = "deserialize_points")]
-    pub values: Vec<f32>,
+    pub values: Vec<f64>,
     /// Optional X coordinates for scatter/bubble charts.
     #[serde(deserialize_with = "deserialize_points")]
-    pub x_values: Vec<f32>,
+    pub x_values: Vec<f64>,
     /// Optional bubble sizes for bubble charts.
     #[serde(deserialize_with = "deserialize_points")]
-    pub sizes: Vec<f32>,
+    pub sizes: Vec<f64>,
     /// Optional per-series override for data labels.
     pub show_values: Option<bool>,
     pub label_color: Option<String>,
@@ -402,6 +402,9 @@ pub struct ChartSeries {
     /// Optional native error bars (Cartesian charts only).
     #[serde(default)]
     pub error_bars: Option<ErrorBars>,
+    /// Horizontal error bars on scatter charts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_error_bars: Option<ErrorBars>,
     /// Optional marker symbol override for line/scatter/combo series.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marker: Option<MarkerStyle>,
@@ -413,16 +416,82 @@ pub struct ChartSeries {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ErrorBarKind {
-    Fixed { value: f32 },
-    Percentage { value: f32 },
-    Custom { plus: Vec<f32>, minus: Vec<f32> },
+    Fixed {
+        value: f64,
+    },
+    Percentage {
+        value: f64,
+    },
+    Custom {
+        #[serde(deserialize_with = "deserialize_points")]
+        plus: Vec<f64>,
+        #[serde(deserialize_with = "deserialize_points")]
+        minus: Vec<f64>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ErrorBars {
     pub kind: ErrorBarKind,
-    #[serde(default = "default_true")]
-    pub both_directions: bool,
+    #[serde(
+        default,
+        alias = "both_directions",
+        deserialize_with = "deserialize_error_direction"
+    )]
+    pub direction: ErrorBarDirection,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ErrorBarDirection {
+    #[default]
+    Both,
+    Plus,
+    Minus,
+}
+
+impl ErrorBarDirection {
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "both" => Some(Self::Both),
+            "plus" => Some(Self::Plus),
+            "minus" => Some(Self::Minus),
+            _ => None,
+        }
+    }
+
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Both => "both",
+            Self::Plus => "plus",
+            Self::Minus => "minus",
+        }
+    }
+
+    pub fn includes_plus(self) -> bool {
+        self != Self::Minus
+    }
+
+    pub fn includes_minus(self) -> bool {
+        self != Self::Plus
+    }
+}
+
+fn deserialize_error_direction<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<ErrorBarDirection, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Direction {
+        Current(ErrorBarDirection),
+        Legacy(bool),
+    }
+
+    Ok(match Direction::deserialize(input)? {
+        Direction::Current(direction) => direction,
+        Direction::Legacy(true) => ErrorBarDirection::Both,
+        Direction::Legacy(false) => ErrorBarDirection::Plus,
+    })
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -475,7 +544,7 @@ pub enum ChartExKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChartExEntry {
     pub label: String,
-    pub value: f32,
+    pub value: f64,
     /// Waterfall only: mark this row as an explicit cumulative total/subtotal.
     #[serde(default)]
     pub total: bool,
@@ -582,31 +651,58 @@ impl ChartSpec {
             );
         }
         for (series_idx, series) in self.series.iter().enumerate() {
-            let Some(bars) = &series.error_bars else {
-                continue;
-            };
-            if !category_chart && self.kind != ChartKind::Combo {
+            if series.x_error_bars.is_some() && self.kind != ChartKind::Scatter {
+                return Err(format!(
+                    "x-axis error-bars require a scatter chart (series {})",
+                    series_idx + 1
+                ));
+            }
+            if series.error_bars.is_some()
+                && !category_chart
+                && !matches!(self.kind, ChartKind::Combo | ChartKind::Scatter)
+            {
                 return Err(format!(
                     "error-bars are unsupported for {:?} charts (series {})",
                     self.kind,
                     series_idx + 1
                 ));
             }
-            let valid = |v: &f32| v.is_finite() && *v >= 0.0;
-            let values_ok = match &bars.kind {
-                ErrorBarKind::Fixed { value } | ErrorBarKind::Percentage { value } => valid(value),
-                ErrorBarKind::Custom { plus, minus } => {
-                    plus.len() == series.values.len()
-                        && minus.len() == series.values.len()
-                        && plus.iter().all(valid)
-                        && minus.iter().all(valid)
+            for bars in [&series.error_bars, &series.x_error_bars]
+                .into_iter()
+                .flatten()
+            {
+                let magnitude = |v: f64| v.is_finite() && v >= 0.0;
+                let range = |values: &[f64], required: bool| {
+                    (!required && values.is_empty())
+                        || (values.len() == series.values.len()
+                            && values.iter().zip(&series.values).enumerate().all(
+                                |(idx, (&error, &y))| {
+                                    magnitude(error)
+                                        || (error.is_nan()
+                                            && (y.is_nan()
+                                                || (self.kind == ChartKind::Scatter
+                                                    && series
+                                                        .x_values
+                                                        .get(idx)
+                                                        .is_some_and(|x| x.is_nan()))))
+                                },
+                            ))
+                };
+                let values_ok = match &bars.kind {
+                    ErrorBarKind::Fixed { value } | ErrorBarKind::Percentage { value } => {
+                        magnitude(*value)
+                    }
+                    ErrorBarKind::Custom { plus, minus } => {
+                        range(plus, bars.direction.includes_plus())
+                            && range(minus, bars.direction.includes_minus())
+                    }
+                };
+                if !values_ok {
+                    return Err(format!(
+                        "error-bar values for series {} must be finite and nonnegative; custom ranges must match the series value count",
+                        series_idx + 1
+                    ));
                 }
-            };
-            if !values_ok {
-                return Err(format!(
-                    "error-bar values for series {} must be finite and nonnegative; custom plus/minus arrays must match the series value count",
-                    series_idx + 1
-                ));
             }
         }
         Ok(())

@@ -106,11 +106,7 @@ impl ValueAxis {
         }
     }
 
-    pub(crate) fn ratio(self, value: f32) -> f32 {
-        self.ratio_f64(f64::from(value))
-    }
-
-    pub(crate) fn ratio_f64(self, mut value: f64) -> f32 {
+    pub(crate) fn ratio(self, mut value: f64) -> f32 {
         if !value.is_finite() {
             value = self.min;
         }
@@ -390,33 +386,48 @@ pub(crate) fn horizontal_reference_ratio(
     reference: &presentlib_ir::ReferenceLine,
     axis: ValueAxis,
 ) -> Option<f32> {
-    let value = f64::from(reference.value);
+    let value = reference.value;
     (value.is_finite() && (axis.min..=axis.max).contains(&value))
         .then(|| axis.ratio(reference.value))
 }
 
-pub(crate) fn xy_point_x(series: &ChartSeries, index: usize) -> f32 {
+pub(crate) fn xy_point_x(series: &ChartSeries, index: usize) -> f64 {
     series
         .x_values
         .get(index)
         .copied()
-        .unwrap_or((index + 1) as f32)
+        .unwrap_or((index + 1) as f64)
 }
 
-pub(crate) fn error_amount(series: &ChartSeries, index: usize) -> (f64, f64) {
-    match series.error_bars.as_ref().map(|bars| &bars.kind) {
-        Some(ErrorBarKind::Fixed { value }) => (f64::from(*value), f64::from(*value)),
-        Some(ErrorBarKind::Percentage { value }) => {
-            let point = series.values.get(index).copied().unwrap_or_default();
-            let amount = f64::from(point).abs() * f64::from(*value) / 100.0;
+pub(crate) fn error_amount(
+    bars: Option<&presentlib_ir::ErrorBars>,
+    point: f64,
+    index: usize,
+) -> (f64, f64) {
+    let Some(bars) = bars else { return (0.0, 0.0) };
+    let (plus, minus) = match &bars.kind {
+        ErrorBarKind::Fixed { value } => (*value, *value),
+        ErrorBarKind::Percentage { value } => {
+            let amount = point.abs() * *value / 100.0;
             (amount, amount)
         }
-        Some(ErrorBarKind::Custom { plus, minus }) => (
-            f64::from(plus.get(index).copied().unwrap_or_default()),
-            f64::from(minus.get(index).copied().unwrap_or_default()),
+        ErrorBarKind::Custom { plus, minus } => (
+            plus.get(index).copied().unwrap_or_default(),
+            minus.get(index).copied().unwrap_or_default(),
         ),
-        None => (0.0, 0.0),
-    }
+    };
+    (
+        if bars.direction.includes_plus() {
+            plus
+        } else {
+            0.0
+        },
+        if bars.direction.includes_minus() {
+            minus
+        } else {
+            0.0
+        },
+    )
 }
 
 pub(crate) fn axis_grid_color(theme: &Theme) -> Color {
@@ -470,14 +481,29 @@ fn data_extent(spec: &ChartSpec, pos: AxisPos) -> Extent {
         for (index, &value) in series.values.iter().enumerate() {
             if stacked && value.is_finite() {
                 let end = &mut totals[index][usize::from(value >= 0.0)];
-                *end += f64::from(value);
-                extend_error_bounds(&mut extent, series, index, *end);
+                *end += value;
+                extend_error_bounds(
+                    &mut extent,
+                    series.error_bars.as_ref(),
+                    (index, value),
+                    *end,
+                );
             } else if xy && pos == AxisPos::Bottom {
-                extent.include(f64::from(xy_point_x(series, index)));
+                let x = xy_point_x(series, index);
+                extent.include(x);
+                if value.is_finite() {
+                    extend_error_bounds(&mut extent, series.x_error_bars.as_ref(), (index, x), x);
+                }
             } else {
-                let value = f64::from(value);
                 extent.include(value);
-                extend_error_bounds(&mut extent, series, index, value);
+                if !xy || xy_point_x(series, index).is_finite() {
+                    extend_error_bounds(
+                        &mut extent,
+                        series.error_bars.as_ref(),
+                        (index, value),
+                        value,
+                    );
+                }
             }
         }
     }
@@ -488,21 +514,23 @@ fn data_extent(spec: &ChartSpec, pos: AxisPos) -> Extent {
     // A reference line is part of the numeric plot in PowerPoint.
     for line in &spec.ref_lines {
         if line.axis == pos {
-            extent.include(f64::from(line.value));
+            extent.include(line.value);
         }
     }
     extent
 }
 
-fn extend_error_bounds(extent: &mut Extent, series: &ChartSeries, index: usize, center: f64) {
-    if let Some(bars) = &series.error_bars {
-        let (plus, minus) = error_amount(series, index);
-        extent.include(center + plus);
-        if bars.both_directions {
-            extent.include(center - minus);
-        }
-    }
+fn extend_error_bounds(
+    extent: &mut Extent,
+    bars: Option<&presentlib_ir::ErrorBars>,
+    (index, point): (usize, f64),
+    center: f64,
+) {
+    let (plus, minus) = error_amount(bars, point, index);
+    extent.include(center + plus);
+    extent.include(center - minus);
 }
+
 fn linear_bounds(
     extent: Extent,
     min: Option<f64>,

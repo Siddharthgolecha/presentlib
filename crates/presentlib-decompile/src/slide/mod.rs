@@ -12,6 +12,7 @@ mod style;
 mod transform;
 mod tree;
 mod types;
+pub(crate) mod zoom;
 
 pub use scope::ParseContext;
 pub use types::{ElementPayload, ElementStyle, ParsedConnector, ParsedElement, ParsedSlide};

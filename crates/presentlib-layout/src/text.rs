@@ -217,6 +217,109 @@ pub fn shape_with_tracking(
     result
 }
 
+/// Keep inline equations whole if the glyph fallback splits the shaping proxy.
+pub fn shape_with_atomic_math(
+    buffer: &mut Buffer,
+    fonts: &mut FontSystem,
+    wrap_width: Option<f32>,
+    spacing: f32,
+    equations: &[std::ops::Range<usize>],
+) -> (f32, usize) {
+    let result = shape_with_tracking(buffer, fonts, wrap_width, spacing);
+    let Some(width) = wrap_width.filter(|_| !equations.is_empty()) else {
+        return result;
+    };
+    let mut offset = 0;
+    let line_offsets: Vec<_> = buffer
+        .lines
+        .iter()
+        .map(|line| {
+            let start = offset;
+            offset += line.text().len() + line.ending().as_str().len();
+            start
+        })
+        .collect();
+    let cuts_equation = |boundary| {
+        let index = equations.partition_point(|range| range.end <= boundary);
+        equations
+            .get(index)
+            .is_some_and(|range| range.start < boundary)
+    };
+    let split_math = buffer.layout_runs().any(|run| {
+        let Some(start) = run.glyphs.iter().map(|glyph| glyph.start).min() else {
+            return false;
+        };
+        let end = run
+            .glyphs
+            .iter()
+            .map(|glyph| glyph.end)
+            .max()
+            .unwrap_or(start);
+        let offset = line_offsets[run.line_i];
+        cuts_equation(offset + start) || cuts_equation(offset + end)
+    });
+    if !split_math {
+        return result;
+    }
+
+    buffer.set_wrap(fonts, Wrap::Word);
+    buffer.set_size(fonts, Some(width), None);
+    buffer.shape_until_scroll(fonts, false);
+    let mut widest = 0.0f32;
+    let mut lines = 0;
+    for run in buffer.layout_runs() {
+        let measured = tracked_line_width(&run, spacing);
+        let excess = if measured > width {
+            oversized_math_advance(&run, line_offsets[run.line_i], spacing, width, equations)
+        } else {
+            0.0
+        };
+        widest = widest.max(measured - excess);
+        lines += 1;
+    }
+    (widest, lines.max(1))
+}
+
+/// The preview scales a wider-than-line equation to the available width. Its
+/// shaping proxy should not by itself make the measured line overflow.
+fn oversized_math_advance(
+    run: &cosmic_text::LayoutRun<'_>,
+    offset: usize,
+    tracking: f32,
+    width: f32,
+    equations: &[std::ops::Range<usize>],
+) -> f32 {
+    let Some(first) = run.glyphs.iter().map(|glyph| offset + glyph.start).min() else {
+        return 0.0;
+    };
+    let last = run
+        .glyphs
+        .iter()
+        .map(|glyph| offset + glyph.end)
+        .max()
+        .unwrap_or(first);
+    let start = equations.partition_point(|range| range.start < first);
+    equations[start..]
+        .iter()
+        .take_while(|range| range.end <= last)
+        .map(|range| {
+            let (left, right) = run
+                .glyphs
+                .iter()
+                .enumerate()
+                .filter(|(_, glyph)| range.contains(&(offset + glyph.start)))
+                .fold(
+                    (f32::INFINITY, f32::NEG_INFINITY),
+                    |(left, right), (idx, glyph)| {
+                        let x = glyph.x + idx as f32 * tracking;
+                        (left.min(x), right.max(x + glyph.w))
+                    },
+                );
+            (right - left - width).max(0.0)
+        })
+        .sum()
+}
+
 fn tracked_extents(buffer: &Buffer, spacing: f32) -> (f32, usize) {
     let mut widest = 0.0f32;
     let mut line_count = 0usize;
@@ -309,11 +412,22 @@ impl TextMeasurer<'_> {
             .map(|(span, txt)| (txt.as_str(), rich_span_attrs(span, base, metrics)))
             .collect();
         buffer.set_rich_text(font_system, rich, base, Shaping::Advanced);
-        let (width, count) = shape_with_tracking(
+        let mut offset = 0;
+        let equations: Vec<_> = para
+            .iter()
+            .zip(&transformed)
+            .filter_map(|(span, text)| {
+                let start = offset;
+                offset += text.len();
+                (span.math.is_some() && start < offset).then_some(start..offset)
+            })
+            .collect();
+        let (width, count) = shape_with_atomic_math(
             &mut buffer,
             font_system,
             wrap_width.filter(|_| constraints.wrap),
             style.letter_spacing,
+            &equations,
         );
         let height = if para
             .iter()
