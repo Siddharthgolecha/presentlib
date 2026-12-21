@@ -67,7 +67,13 @@ A minimal deck:
 
 Author → Preview → Validate → Compile → Present → Iterate
 
-See the [API reference](docs/api-reference.md) for installation details and command options.
+Install the CLI on macOS (Apple Silicon or Intel) with Homebrew.
+
+```bash
+brew install siddharthgolecha/presentlib/presentlib
+```
+
+See the [API reference](docs/api-reference.md#command-line) for source builds and command options.
 
 | Command | Purpose |
 | --- | --- |

@@ -20,7 +20,13 @@ flowchart LR
 
 ## Command line
 
-The Rust binary is named `presentlib`. Build it with `cargo build --release -p presentlib-cli`. The binary is `target/release/presentlib`.
+Install the CLI on macOS (Apple Silicon or Intel) with Homebrew.
+
+```bash
+brew install siddharthgolecha/presentlib/presentlib
+```
+
+To build from source, run `cargo build --release -p presentlib-cli` from the repository root. The binary is `target/release/presentlib`.
 
 ```bash
 presentlib init my-deck                      # scaffold deck.html + theme.css
