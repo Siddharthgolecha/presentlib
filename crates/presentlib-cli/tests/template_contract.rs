@@ -1,0 +1,216 @@
+//! The template inheritance contract, measured on the two-master fixture in
+//! `test-support/templates/` (see CONTRACT.md there). Each test is one cell of the matrix that
+//! can run without PowerPoint. Cells that today's compiler gets wrong are `#[ignore]`d with the
+//! plan step that fixes them, so `cargo test -- --ignored` lists what is still open.
+
+use std::collections::HashSet;
+use std::io::{Cursor, Read};
+use std::path::{Path, PathBuf};
+
+use presentlib_layout::layout_deck;
+use presentlib_parse::parse_deck_file_with_template;
+use presentlib_pptx::render_pptx_bytes;
+use presentlib_style::style_deck;
+use zip::ZipArchive;
+
+fn fixture_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-support/templates")
+}
+
+/// The probe deck built against `fixture-rev{rev}.potx`.
+fn build_probe(rev: u8) -> Vec<u8> {
+    let dir = fixture_dir();
+    let template = dir.join(format!("fixture-rev{rev}.potx"));
+    let deck = parse_deck_file_with_template(&dir.join("probe.html"), Some(&template))
+        .expect("probe deck parses");
+    render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).expect("probe deck renders")
+}
+
+fn part(pptx: &[u8], name: &str) -> String {
+    let mut zip = ZipArchive::new(Cursor::new(pptx)).expect("valid pptx zip");
+    let mut file = zip.by_name(name).expect("part exists");
+    let mut xml = String::new();
+    file.read_to_string(&mut xml).expect("utf-8 xml");
+    xml
+}
+
+/// Every `id="…"` of the given element name in `xml`.
+fn ids_of(xml: &str, element: &str) -> Vec<u64> {
+    xml.split(&format!("<{element} "))
+        .skip(1)
+        .filter_map(|rest| {
+            let tag = rest.split('>').next()?;
+            let value = tag
+                .split(" id=\"")
+                .nth(1)
+                .or_else(|| tag.strip_prefix("id=\""))?;
+            value.split('"').next()?.parse().ok()
+        })
+        .collect()
+}
+
+/// The `<p:sp>` holding `text` on slide `n`.
+fn shape_with_text(pptx: &[u8], n: usize, text: &str) -> String {
+    let xml = part(pptx, &format!("ppt/slides/slide{n}.xml"));
+    xml.split("<p:sp>")
+        .find(|shape| shape.contains(text))
+        .unwrap_or_else(|| panic!("slide {n} has a shape with {text:?}"))
+        .to_string()
+}
+
+#[test]
+fn master_ids_avoid_the_template_layout_ids() {
+    // Before the fix, the second master took id 2^31 + 1, the id of the first master's first
+    // layout, and PowerPoint repaired the file on open.
+    let pptx = build_probe(1);
+    let masters = ids_of(&part(&pptx, "ppt/presentation.xml"), "p:sldMasterId");
+    assert_eq!(masters.len(), 2);
+    let mut seen = HashSet::new();
+    for master in 1..=2 {
+        let xml = part(&pptx, &format!("ppt/slideMasters/slideMaster{master}.xml"));
+        for id in ids_of(&xml, "p:sldLayoutId") {
+            assert!(seen.insert(id), "layout id {id} repeats");
+        }
+    }
+    for id in masters {
+        assert!(id >= 2_147_483_648);
+        assert!(
+            seen.insert(id),
+            "master id {id} collides with a layout or master id"
+        );
+    }
+}
+
+#[test]
+fn inherited_title_writes_no_size_and_follows_the_template() {
+    // Class A: rebuilt on rev 2 (32 pt) and in PowerPoint after a master edit, the title follows.
+    for rev in [1, 2] {
+        let title = shape_with_text(&build_probe(rev), 1, "Inherited title");
+        assert!(title.contains(r#"<p:ph type="title"/>"#));
+        assert!(
+            !title.contains(" sz=\""),
+            "rev {rev}: inherited title writes a size"
+        );
+        assert!(
+            !title.contains("<a:xfrm"),
+            "rev {rev}: inherited title writes a frame"
+        );
+    }
+}
+
+#[test]
+#[ignore = "plan step 2: write authored values even when they equal the inherited value"]
+fn explicit_title_size_equal_to_the_layout_is_kept() {
+    // Class B: `font-size: 28pt` on the 28 pt layout must be written, so that a master edit to
+    // 32 pt in PowerPoint leaves it at 28 pt. Today it is dropped on rev 1.
+    let title = shape_with_text(&build_probe(1), 2, "Explicit 28 pt title");
+    assert!(
+        title.contains(r#"sz="2800""#),
+        "explicit 28 pt was not written"
+    );
+}
+
+#[test]
+#[ignore = "plan step 2: keep a literal face that equals the theme font"]
+fn literal_font_equal_to_the_theme_font_is_kept() {
+    let title = shape_with_text(&build_probe(1), 4, "Literal Arial title");
+    assert!(
+        title.contains(r#"typeface="Arial""#),
+        "literal Arial was not written"
+    );
+}
+
+#[test]
+fn title_override_is_written() {
+    let title = shape_with_text(&build_probe(1), 3, "Overridden 36 pt title");
+    assert!(title.contains(r#"sz="3600""#));
+}
+
+#[test]
+#[ignore = "plan step 2: write theme tokens as scheme colours"]
+fn token_colours_are_theme_references() {
+    // accent3 and dk2 are the same colour in rev 1; only a scheme reference keeps them apart
+    // when the theme changes.
+    let pptx = build_probe(1);
+    for (text, slot) in [
+        ("accent1 token", "accent1"),
+        ("accent3 token", "accent3"),
+        ("dk2 token", "tx2"),
+    ] {
+        let xml = part(&pptx, "ppt/slides/slide5.xml");
+        let before = xml.split(text).next().unwrap();
+        let fill = before.rsplit("<p:sp>").next().unwrap();
+        assert!(
+            fill.contains(&format!(r#"<a:schemeClr val="{slot}""#)),
+            "{text}: not written as schemeClr {slot}"
+        );
+    }
+}
+
+#[test]
+fn hex_colour_stays_literal() {
+    let xml = part(&build_probe(1), "ppt/slides/slide5.xml");
+    assert!(xml.contains(r#"<a:srgbClr val="C0392B""#));
+}
+
+#[test]
+#[ignore = "plan step 2: carry p:defaultTextStyle from the template"]
+fn presentation_keeps_the_template_default_text_style() {
+    // Footer text takes its 11 pt only from defaultTextStyle; without it PowerPoint uses 18 pt.
+    let xml = part(&build_probe(1), "ppt/presentation.xml");
+    assert!(xml.contains("<p:defaultTextStyle>"));
+    assert!(xml.contains(r#"sz="1100""#));
+}
+
+#[test]
+fn dark_layout_named_by_zip_path_links_the_dark_master() {
+    let pptx = build_probe(1);
+    let rels = part(&pptx, "ppt/slides/_rels/slide8.xml.rels");
+    assert!(rels.contains("slideLayout8.xml"));
+    let layout_rels = part(&pptx, "ppt/slideLayouts/_rels/slideLayout8.xml.rels");
+    assert!(layout_rels.contains("slideMaster2.xml"));
+}
+
+#[test]
+#[ignore = "plan step 9: decompile a content placeholder whose frame comes from the master"]
+fn decompile_keeps_body_text_in_a_master_framed_content_placeholder() {
+    // `Title and Content` has an untyped `idx="1"` slot with no frame of its own; the frame comes
+    // from the master's body placeholder. Today decompile drops the bound list ("placeholder
+    // binding omitted (idx:1): shape could not be recovered") and its text with it, while the
+    // round-trip report still says 100% text retention.
+    let project = presentlib_decompile::decompile_pptx_bytes(
+        &build_probe(1),
+        &presentlib_decompile::DecompileOptions::default(),
+    )
+    .expect("probe decompiles");
+    let html = &project.files.deck_html;
+    assert!(
+        html.contains("Body text inherits the layout's body style"),
+        "body text was dropped"
+    );
+    assert!(
+        project.report.warnings.is_empty(),
+        "{:?}",
+        project.report.warnings
+    );
+}
+
+#[test]
+#[ignore = "plan step 3: unbound flow content lays out in the free content region"]
+fn unbound_flow_content_clears_the_title() {
+    // Today the box lands at (0, 0) across the full width, over the title band and the logo.
+    let xml = part(&build_probe(1), "ppt/slides/slide7.xml");
+    let box_shape = xml
+        .split("<p:sp>")
+        .find(|shape| shape.contains(r#"name="box""#))
+        .expect("slide 7 has the flow box");
+    let y: i64 = box_shape
+        .split("<a:off ")
+        .nth(1)
+        .and_then(|rest| rest.split("y=\"").nth(1))
+        .and_then(|rest| rest.split('"').next())
+        .and_then(|value| value.parse().ok())
+        .expect("box has an offset");
+    // The title band ends at 92 pt (28 + 64) in rev 1.
+    assert!(y >= 92 * 12_700, "flow box starts at y = {} pt", y / 12_700);
+}

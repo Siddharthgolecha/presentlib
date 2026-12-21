@@ -1,0 +1,102 @@
+<!doctype html>
+<!-- Probe deck for the template inheritance contract (test-support/templates/CONTRACT.md).
+     Each slide isolates one case. Build it against fixture-rev1.potx, then against
+     fixture-rev2.potx, and compare what follows the template and what stays fixed. -->
+<deck title="Template contract probe" template="fixture-rev1.potx" footers="template" lang="en-GB">
+  <style>
+    .free { position: absolute; width: 180pt; height: 90pt; padding: 10pt; }
+    .free p { font-size: 14pt; color: background; }
+    .token-accent1 { left: 48pt; top: 140pt; background: accent1; }
+    .token-accent3 { left: 252pt; top: 140pt; background: accent3; }
+    .token-dk2 { left: 456pt; top: 140pt; background: dk2; }
+    .hex { left: 660pt; top: 140pt; background: #C0392B; }
+    .literal-arial { font-family: Arial; }
+    .flow-note { background: surface; padding: 12pt; }
+  </style>
+
+  <!-- 1. Class A: an inherited title. Rev 2 raises the title size to 32 pt. -->
+  <slide name="A inherited title" layout="Title and Content">
+    <h1 placeholder="title">Inherited title</h1>
+    <ul placeholder="body"><li>Body text inherits the layout's body style</li></ul>
+  </slide>
+
+  <!-- 2. Class B, equal value: an explicit 28 pt on the 28 pt layout. Must stay 28 pt in rev 2. -->
+  <slide name="B explicit 28pt" layout="Title and Content">
+    <h1 placeholder="title" style="font-size: 28pt">Explicit 28 pt title</h1>
+    <ul placeholder="body"><li>The title sets the size the layout already has</li></ul>
+  </slide>
+
+  <!-- 3. Class B: a 36 pt override. -->
+  <slide name="B override 36pt" layout="Title and Content">
+    <h1 placeholder="title" style="font-size: 36pt">Overridden 36 pt title</h1>
+    <ul placeholder="body"><li>The title overrides the layout's size</li></ul>
+  </slide>
+
+  <!-- 4. Class B, equal value: a literal Arial, the same face as the rev 1 major font.
+       Rev 2 changes the major font to Trebuchet MS; this title must stay Arial. -->
+  <slide name="B literal Arial" layout="Title and Content">
+    <h1 placeholder="title" class="literal-arial">Literal Arial title</h1>
+    <ul placeholder="body"><li>The title names the theme's current heading face</li></ul>
+  </slide>
+
+  <!-- 5. Classes C and D: free shapes. accent3 and dk2 are the same colour in rev 1;
+       rev 2 changes accent1 and accent3 but not dk2. -->
+  <slide name="C and D free shapes" layout="Title Only">
+    <h1 placeholder="title">Free shapes: tokens and a hex colour</h1>
+    <box class="free token-accent1"><p>accent1 token</p></box>
+    <box class="free token-accent3"><p>accent3 token</p></box>
+    <box class="free token-dk2"><p>dk2 token</p></box>
+    <box class="free hex"><p>hex C0392B</p></box>
+  </slide>
+
+  <!-- 6. Class C: a native table and chart with theme colours. -->
+  <slide name="C table and chart" layout="Title Only">
+    <h1 placeholder="title">Table and chart sub-parts</h1>
+    <row x="48pt" y="110pt" width="864pt" height="360pt" gap="24pt">
+      <table borders="all" header-fill="accent1" flex="1">
+        <thead><tr><th>Item</th><th align="right">Value</th></tr></thead>
+        <tbody>
+          <tr><td>North</td><td align="right">12</td></tr>
+          <tr><td>South</td><td align="right">9</td></tr>
+        </tbody>
+      </table>
+      <chart kind="column" title="Values by region" categories="North, South, East" show-values flex="1"
+             alt="Column chart of three regional values">
+        <series name="This year" color="accent1" values="12, 9, 14" />
+        <axis pos="left" title="Units" min="0" max="16" major-interval="4" major-gridlines />
+        <legend pos="top" />
+      </chart>
+    </row>
+  </slide>
+
+  <!-- 7. One slot occupied, one left for flow content, on the two-slot layout. -->
+  <slide name="Occupied slot" layout="Two Content">
+    <h1 placeholder="title">One slot bound, the other left to flow</h1>
+    <ul placeholder="idx:1"><li>Bound to the left content slot</li></ul>
+    <box class="flow-note"><p>Unbound flow content</p></box>
+  </slide>
+
+  <!-- 8. The Dark master's "Title and Content", named by zip path because the name is ambiguous.
+       A token shape should take the Dark theme's accent1. -->
+  <slide name="Dark duplicate name" layout="ppt/slideLayouts/slideLayout8.xml">
+    <h1 placeholder="title">Dark master layout</h1>
+    <ul placeholder="body"><li>Text should be light on the dark background</li></ul>
+  </slide>
+
+  <!-- 9. A Dark layout whose clrMapOvr restores the light mapping. -->
+  <slide name="Dark clrMapOvr" layout="ppt/slideLayouts/slideLayout9.xml">
+    <h1 placeholder="title">Section header with a colour-map override</h1>
+    <p placeholder="body">Text should be dark on a light background</p>
+  </slide>
+
+  <!-- 10. A layout with its own background and a layout-level title colour. -->
+  <slide name="Accent band" layout="Accent Band">
+    <h1 placeholder="title">Title colour comes from the layout</h1>
+    <ul placeholder="body"><li>Body text on the accent background</li></ul>
+  </slide>
+
+  <!-- 11. The bare name resolves to the first match today (Light). Records the ambiguity. -->
+  <slide name="Ambiguous name" layout="Title and Content">
+    <h1 placeholder="title">Bare layout name used by two masters</h1>
+  </slide>
+</deck>

@@ -146,8 +146,17 @@ fn master_relationships(
             .collect(),
         _ => vec!["slideMasters/slideMaster1.xml".to_string()],
     };
+    // Master and layout ids share one id space. A template's masters keep their own
+    // `<p:sldLayoutId>` values, so a master id must avoid all of them: a second master
+    // numbered 2^31 + 1 would collide with the first master's first layout, and PowerPoint
+    // would repair the file.
+    let taken = template.map(template_layout_ids).unwrap_or_default();
+    let mut next_id = FIRST_LAYOUT_ID;
     let mut master_ids = Vec::new();
-    for (idx, target) in master_targets.into_iter().enumerate() {
+    for target in master_targets {
+        while taken.contains(&next_id) {
+            next_id += 1;
+        }
         let rid = rids.alloc();
         rels.push(relationship(
             &rid,
@@ -156,11 +165,39 @@ fn master_relationships(
         ));
         master_ids.push(
             El::new("p:sldMasterId")
-                .attr("id", FIRST_LAYOUT_ID + idx as u64)
+                .attr("id", next_id)
                 .attr("r:id", rid),
         );
+        next_id += 1;
     }
     master_ids
+}
+
+/// Every `<p:sldLayoutId id="…">` value in the template's slide masters.
+fn template_layout_ids(template: &TemplatePackage) -> std::collections::HashSet<u64> {
+    let mut ids = std::collections::HashSet::new();
+    for entry in &template.preserved_entries {
+        if !template.master_paths.contains(&entry.zip_path) {
+            continue;
+        }
+        let Ok(xml) = std::str::from_utf8(&entry.bytes) else {
+            continue;
+        };
+        for element in xml.split("<p:sldLayoutId ").skip(1) {
+            let element = element.split('>').next().unwrap_or_default();
+            // ` id="` (with the space) skips the `r:id="` attribute.
+            if let Some(value) = element
+                .split(" id=\"")
+                .nth(1)
+                .or_else(|| element.strip_prefix("id=\""))
+                .and_then(|rest| rest.split('"').next())
+                && let Ok(id) = value.parse()
+            {
+                ids.insert(id);
+            }
+        }
+    }
+    ids
 }
 
 /// Relationships to the fixed presentation property parts.

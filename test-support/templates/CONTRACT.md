@@ -1,0 +1,150 @@
+# Template inheritance contract: measured baseline
+
+This file records what a deck built on a corporate template keeps following, and what stays fixed,
+when someone edits it in PowerPoint or adopts the next version of the template. The matrix was
+measured on 2026-12-22 at `release/v0.10.0` (ec9a9e09), with the master-id fix below, in
+PowerPoint for Mac.
+
+## Files
+
+| File | What it is |
+|---|---|
+| [`make_fixture.py`](make_fixture.py) | Generates `fixture-rev1.potx` and `fixture-rev2.potx` (standard library, deterministic) |
+| `fixture-rev1.potx` | Two masters. **Light** uses Arial / Arial and palette A, with a normal colour map, a full-bleed background panel and a small logo. **Dark** uses Georgia / Verdana and palette B, with an inverted colour map. Nine layouts, including `Title and Content` in both masters, `Two Content` (two separated slots), `Two Pictures` (two slots of one type), `Title Only`, `Blank`, `Accent Band` (its own background and title colour) and a Dark `Section Header` with `clrMapOvr`. The footer size (11 pt) comes only from `p:defaultTextStyle`. accent3 = dk2 in palette A. Three sample slides |
+| `fixture-rev2.potx` | Rev 1 with: the Light title frame moved (y 28 → 40 pt, height 64 → 72 pt), the title size 28 → 32 pt, `Two Content` renamed `Two Columns`, new accent1 and accent3, and the major font changed to Trebuchet MS |
+| [`probe.html`](probe.html) | Eleven slides, one case each (the slide numbers below) |
+| [`measure.py`](measure.py) | Reports, for each shape of a `.pptx`, its binding and frame, and whether each colour and font is a theme reference or a literal |
+| [`powerpoint_probe.sh`](powerpoint_probe.sh) | Runs the PowerPoint operations on copies inside PowerPoint's container and measures and renders each result |
+| [`../../crates/presentlib-cli/tests/template_contract.rs`](../../crates/presentlib-cli/tests/template_contract.rs) | The cells that run without PowerPoint, as tests. Cells that fail today are `#[ignore]`d with the plan step that fixes them |
+
+To reproduce:
+
+```sh
+python3 -I test-support/templates/make_fixture.py
+cd test-support/templates
+../../target/debug/presentlib build probe.html -o probe-rev1.pptx
+../../target/debug/presentlib build probe.html --template fixture-rev2.potx -o probe-rev2.pptx
+python3 -I measure.py probe-rev1.pptx
+./powerpoint_probe.sh probe-rev1.pptx fixture-rev1.potx fixture-rev2.potx pp-ops   # needs PowerPoint
+cargo test -p presentlib-cli --test template_contract -- --include-ignored
+```
+
+## Operations (columns)
+
+1. **Build**: what presentlib writes, its own preview, and PowerPoint's rendering of the file as written.
+2. **Master edit**: the master's title size raised to 32 pt, accent1 and accent3 changed, and the major
+   font set to Trebuchet MS in the built file's XML, then rendered by PowerPoint. This is what a user's
+   master edit leaves in the file.
+3. **Change Layout** in PowerPoint (AppleScript `set custom layout`), then saved:
+   - slide 1 → Dark `Title and Content`;
+   - slide 2 → `Title Only` (no content slot);
+   - slide 3 → `Two Pictures` (two picture slots);
+   - slide 4 → `Accent Band`;
+   - slides 7 and 10 → `Title and Content`.
+4. **Reset Slide** in PowerPoint, on every slide, done by hand (PowerPoint's AppleScript has no Reset
+   Slide), then saved. Results are under "Reset Slide" below.
+5. **Browse for Themes** with rev 2 (AppleScript `apply template`), then saved.
+6. **Rebuild** with `--template fixture-rev2.potx`. It stands in for `template migrate` + rebuild
+   until step 8 exists.
+7. **Decompile** the build, rebuild it, and verify the round trip.
+
+## Measured matrix
+
+✔ matches the contract · ✘ breaks it · — not applicable
+
+| Object (probe slide) | 1 Build | 2 Master edit | 3 Change Layout | 5 Browse for Themes | 6 Rebuild rev 2 | 7 Decompile |
+|---|---|---|---|---|---|---|
+| **A** Inherited title (1) | ✔ No size, frame or font written | ✔ 32 pt, Trebuchet | ✔ Takes the Dark layout's font, colour and background | ✔ New frame, 32 pt, Trebuchet | ✔ | ✔ Binding kept · ✘ `<h1>` comes back as `<p>` |
+| **B** Explicit 28 pt on the 28 pt layout (2) | ✘ **Size dropped** (equal to the inherited value) | ✘ Becomes 32 pt | ✔ Title kept; the body has no slot and becomes an orphan placeholder (`idx=4294967295`, own frame), text kept | ✘ Becomes 32 pt | ✔ `sz="2800"` written, but only because 28 ≠ 32 now | ✘ Body dropped (see below) |
+| **B** 36 pt override (3) | ✔ `sz="3600"` | ✔ Stays 36 pt; the font follows | ✔ 36 pt kept. On `Two Pictures` the body becomes an orphan and both picture slots stay empty | ✔ 36 pt kept | ✔ | ✘ Body dropped |
+| **B** Literal Arial, equal to the major font (4) | ✘ **Face dropped** | ✘ Becomes Trebuchet | ✔ On `Accent Band` it takes the layout's white title colour | ✘ Becomes Trebuchet | ✔ Arial written, but only because it now differs | ✘ Body dropped |
+| **C** accent1, accent3 and dk2 token shapes (5) | ✘ All `srgbClr`. accent3 and dk2 are both `1F3A5F`, so the slot is lost | ✘ Shapes keep their old colours. Master artwork (the logo) follows ✔ | — | ✘ Shapes keep their old colours | ✔ The rebuild re-resolves the tokens | ✔ |
+| **C** Free text with no font (5, 7) | ✘ Written as literal Arial, so free content is class D by default | ✘ | — | ✘ | ✔ | ✔ |
+| **C** Table and chart (6) | ✘ Table: 32 literal colours, no `tableStyleId`, literal Arial. Chart: 7 literal colours, literal Arial. Title, gridlines and labels are present | ✘ | — | ✘ | ✔ | ✔ |
+| **D** Hex shape (5) | ✔ `srgbClr C0392B` | ✔ Stays | — | ✔ Stays | ✔ Stays | ✔ |
+| Unbound flow content (7) | ✘ **Placed at (0, 0) across the full width**, over the title band and the logo. Lint is silent, even with `--template-fidelity` | — | — | — | — | ✔ |
+| Dark layout named by zip path (8) | ✔ Links the Dark master. PowerPoint draws Georgia and Verdana on dark ✔. ✘ presentlib's preview draws Arial (it uses one theme) | ✔ Unaffected | — | ✘ **Moves to the Light master** (PowerPoint applies rev 2's first master to every slide and matches layouts by name) | ✔ | ✔ |
+| Dark `clrMapOvr` layout (9) | ✔ PowerPoint draws dark text on light. ✘ **presentlib's preview is blank**: its background ignores the override while its text follows it, so the text is dark on dark | ✔ | — | ✘ Moves to the Light master | ✔ | ✔ |
+| Layout's own background and title colour (10) | ✔ PowerPoint and the preview agree | ✔ The background follows accent1 | ✔ Moved to `Title and Content`, light | ✔ | ✔ | ✔ |
+| **E** Footer and slide number (all) | ✔ Bound. ✘ **PowerPoint draws them at 18 pt, not 11 pt**: the output has no `p:defaultTextStyle`, so PowerPoint writes its own 18 pt default. The preview shows 11 pt | ✔ | ✔ Re-placed on the new layout | ✔ 11 pt (the template brings its `defaultTextStyle`) | ✔ | ✔ |
+| Bare layout name in both masters (11) | ✘ Silently resolves to the first match (Light), with no warning | — | — | — | — | — |
+| Renamed layout (7, rev 2) | — | — | — | ✔ PowerPoint maps it to `Two Columns` (same type and position) | ✘ Warning, then a silent fallback to `Title and Content`. ✔ `--strict` fails | — |
+| Package with two masters | ✘ **PowerPoint repaired the file**: master ids collided with layout ids. **Fixed in this change** ✔ | — | — | — | — | — |
+| Decompiled content placeholder framed by the master (1–4) | — | — | — | — | — | ✘ **Bound list and its text dropped** ("placeholder binding omitted (idx:1)"), while the round-trip report says 100% text retention |
+
+## What PowerPoint does (now measured)
+
+- **Change Layout** remaps placeholders by type and index. Content without a matching slot is kept as an
+  orphan placeholder (`idx="4294967295"`) with its own frame, still editable. Text never moves into a
+  picture slot. Explicit sizes survive. The new layout's colour and background apply.
+- **Master edits** reach everything that inherits: titles, master artwork and layout backgrounds. They
+  don't reach literal values. Today that includes every free shape, table and chart, and every explicit
+  value equal to the inherited one, because presentlib dropped it.
+- **Browse for Themes** with a multi-master template is *not* a migration. Every slide moves to the new
+  template's **first** master. Layouts are matched by name, or by type and position for a renamed one, and
+  layouts the first master lacks are copied into it. The Dark slides come out Light. Explicit values
+  survive. The template's `defaultTextStyle` replaces PowerPoint's 18 pt default.
+- **Opening a file without `p:defaultTextStyle`**: PowerPoint inserts its own default (18 pt). Any template
+  size that lives only there is lost.
+- **Reset Slide** (measured by hand on every slide):
+  - It clears authored text formatting: the 36 pt title went back to the layout's size. Class B doesn't
+    survive a reset, by design.
+  - It writes each placeholder's frame **explicitly**, as the layout's frame at that moment (the title
+    became `48, 28, 800 × 64 pt`; before, it had no frame).
+  - Those copies don't stop the slide following the next template. Browse for Themes with rev 2 on the
+    reset deck put every title back to an inherited frame at rev 2's new position, the same result as on a
+    fresh deck. PowerPoint drops a frame equal to the layout when it reapplies the template. *Not
+    measured*: editing the master's title frame in Slide Master view after a reset. An XML-level edit can't
+    show whether PowerPoint's own editor moves these copies.
+  - It adds empty placeholders for the layout's unfilled slots (slide 7's right slot, slide 11's body).
+    They show as prompts in edit view only.
+  - It leaves free shapes, tables and charts unchanged.
+
+## The contract, revised from these measurements
+
+| Class | presentlib writes | Master or theme edit | Change Layout | Browse for Themes | `migrate` + rebuild |
+|---|---|---|---|---|---|
+| **A** Bound, inheriting | No frame and no inherited properties | Follows | Remaps by type, then index; takes the new style | Follows within the first master. **A slide on another master moves to the first** | Follows; the master is kept |
+| **B** Bound, explicit | Every authored property, **including values equal to the inherited value** | Authored properties stay; the rest follows | Authored properties stay; content with no slot becomes an orphan with its own frame | Authored properties stay | Kept, and listed in the report |
+| **C** Free, theme-linked | `schemeClr` (through the colour map); theme font references | Colours and fonts follow; geometry stays | Stays in place | Colours and fonts follow | Colours follow; geometry re-checked |
+| **D** Free, literal | `srgbClr`, literal face | Stays | Stays | Stays | Stays; geometry re-checked |
+| **E** Template-supplied | Placeholders, plus the template's `p:defaultTextStyle` | Follows | Re-placed | Follows | Follows |
+| **F** Reused verbatim | Source parts | Follows only with a shared master | — | As for A | Re-imported only if approved |
+
+What changes in the plan because of these measurements:
+- **Template updates:** the guide must say that Browse for Themes doesn't keep master assignments on
+  multi-master templates. The supported upgrade path is `template migrate` + rebuild (step 8).
+- **Step 2** gains `p:defaultTextStyle` (measured: 18 pt footers in PowerPoint) and explicit equal values
+  (measured: lost on a master edit and on Browse for Themes).
+- **Step 1:** presentlib's preview must use the effective theme and colour map of each layout (measured:
+  slide 8 drawn in the wrong fonts, slide 9 blank). Theme tokens must resolve through the colour map. On
+  your IBM Quantum template, `text` is written as `FFFFFF`: its theme stores dk1 as white and its master
+  maps `tx1` to lt1, black, so placeholder text is black but free text in `text` is invisible.
+- **Step 3:** flow content (measured at (0, 0)), and a lint finding for it.
+- **Step 9:** decompile of a master-framed content placeholder (measured: data loss reported as 100%
+  retention). The round-trip check must count shapes from the source package, not from its own parse.
+- **Steps 2 and 8, frames versus text properties:** PowerPoint writes fixed frame copies on Reset Slide,
+  and treats them as inherited again when it reapplies a template (measured). So when decompile or
+  `migrate` finds a placeholder frame **equal** to its layout's frame, it does the same: it treats the
+  frame as inherited and drops it. Text properties keep the provenance rule: a size, colour or font present in the
+  XML is authored, even when it equals the inherited value. presentlib itself never writes a frame for an
+  inheriting placeholder.
+
+## Local test case: IBM Quantum template (not committed)
+
+These facts come from `IBM-Quantum_Presentation-Template_Plex-Embed.potx`, read only. Its content is
+never copied here.
+- One master; 1920 × 1080 pt (2×); 90 layouts, 44 of them with their own background (all `bg1`, white
+  through the colour map); `defaultTextStyle` 36 pt.
+- The theme stores dk1 as `FFFFFF` and lt1 as `000000`. The master's colour map is inverted to match
+  (`bg1=dk1`, `tx1=lt1`), so effective text is black on white. presentlib writes the `text` token as
+  `FFFFFF`.
+- The major font is IBM Plex Sans Light.
+
+## Still to measure
+
+- **Reset Slide, then a master frame edit in Slide Master view:** needs PowerPoint's user interface, by
+  hand.
+- **Save and reopen in PowerPoint, then decompile:** `pp-ops/render.pptx` decompiles with the same
+  dropped body as presentlib's own file.
+- **Probe on the IBM template, through PowerPoint:** the same operations, once step 1 lands.
