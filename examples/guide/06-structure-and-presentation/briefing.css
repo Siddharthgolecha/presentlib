@@ -15,7 +15,8 @@ p, li { font-size: 13pt; line-height: 1.3; }
 .card { flex: 1; background: surface; border-radius: 6pt; padding: 12pt 14pt; gap: 4pt; }
 .crew { gap: 12pt; }
 .facts { gap: 12pt; }
-.rocket-facts { flex-shrink: 0; }
+/* Leave room for fact labels to wrap with wider fonts. */
+.rocket-facts { flex-shrink: 0; min-height: 220pt; }
 .stat { font-size: 28pt; font-weight: bold; line-height: 1.05; color: navy; }
 .role { font-size: 12pt; font-weight: bold; color: primary; }
 .small { font-size: 12pt; color: muted; }
