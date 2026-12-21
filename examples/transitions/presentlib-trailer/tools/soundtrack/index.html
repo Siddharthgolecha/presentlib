@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>presentlib launch film: soundtrack stand-in</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/om.js"></script>
+<style>html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; } #film { position: relative; width: 100%; height: 100%; background: #172D38; }</style>
+</head>
+<body>
+<!-- No picture: the film is PowerPoint's movie export of deck.html. This page gives `om sound` (huashu-motion)
+     the film's length, one scene label per slide at the time its change starts in PowerPoint's export
+     (measured on the export; each lands within 16 ms of its beat), the music and the effects. See README.md. -->
+<div id="film" data-composition-id="film" data-width="1920" data-height="1080"></div>
+<script>
+  // The track runs at 130 BPM from 0.482 s: beat n starts at 0.482 + n × 0.4615 s, and bar k at beat 4k.
+  // deck.html's advance-after values put each slide change on the beat noted here.
+  const SCENES = [
+    ["mark", 0.033],
+    ["hook", 2.343],  // beat 4
+    ["snap", 6.006],  // beat 12
+    ["html", 8.778],  // beat 18
+    ["pptx", 12.012],  // beat 25
+    ["tag", 15.246],  // beat 32
+    ["meet", 17.094],  // beat 36
+    ["editor", 19.866],  // beat 42
+    ["output", 24.024],  // beat 51
+    ["explain", 26.796],  // beat 57
+    ["visualize", 30.030],  // beat 64
+    ["animate", 32.340],  // beat 69
+    ["reveal", 35.112],  // beat 75
+    ["objects", 37.851],  // beat 81
+    ["real-chart", 40.161],  // beat 86
+    ["real-table", 41.547],  // beat 89
+    ["real-math", 42.933],  // beat 92
+    ["real-diagram", 44.319],  // beat 95
+    ["motion", 45.705],  // beat 98
+    ["data", 48.477],  // beat 104
+    ["data-gen", 51.249],  // beat 110
+    ["data-new", 53.097],  // beat 114
+    ["brand-a", 55.407],  // beat 119
+    ["brand-b", 57.255],  // beat 123
+    ["ai", 59.565],  // beat 128
+    ["build-on", 63.261],  // beat 136
+    ["cli", 66.957],  // beat 144
+    ["everywhere", 70.620],  // beat 152
+    ["beat-1", 73.392],  // beat 158
+    ["beat-2", 76.164],  // beat 164
+    ["beat-3", 76.626],  // beat 165
+    ["beat-4", 77.088],  // beat 166
+    ["beat-5", 77.550],  // beat 167
+    ["beat-6", 78.012],  // beat 168
+    ["beat-7", 78.474],  // beat 169
+    ["beat-8", 78.936],  // beat 170
+    ["beat-9", 79.398],  // beat 171
+    ["beat-10", 79.860],  // beat 172
+    ["meta", 81.708],  // beat 176
+    ["verbs", 85.404],  // beat 184
+    ["end", 88.176],  // beat 190
+  ];
+  const LENGTH = 94.7;  // where the track's last chord dies away; om loops a track shorter than the film
+  const tl = gsap.timeline({ paused: true });
+  SCENES.forEach(([name, at], i) => tl.addLabel('scene:' + name, i === 0 ? 0 : at));
+  tl.to({}, { duration: LENGTH }, 0);
+
+  // The film is timed to the original 130 BPM C-minor score (`../../audio/soundtrack.mp3`), played straight from 0 s.
+  OM.music({ src: '../../audio/soundtrack.mp3', arrange: 'off', fade: 0.1, key: 60, scale: 'minor', kit: 'clean' });
+
+  // Effects are guests over a track: interface sounds sit about 10 dB under the music, accents nearer it,
+  // so gains differ with the music under each one. Each effect sits on a moment measured in the export,
+  // in seconds after its scene's change starts, so the effects follow the slides if SCENES is regenerated.
+  // In-slide moments are the transition plus the animation's delay, each rounded up to 33 ms frames.
+  const at = (name, dt = 0) => SCENES.find(([n]) => n === name)[1] + dt;
+  const run = (name, offsets, notes, gain) =>  // a pitched pop per element, rising through the key
+    offsets.forEach((dt, i) => OM.sfx('pop', at(name, dt), { note: notes[i], gain }));
+
+  OM.sfx('whoosh', at('hook', 0.099), { dur: 0.7 });        // the zoom through the mark is fastest here
+  OM.sfx('click', at('snap'), { gain: 3 });                  // the tiles snap into a row (beat 12)
+  run('snap', [1.386, 1.517, 1.651, 1.749, 1.881], [1, 3, 5, 7, 8], 0.2);  // the row pulses left to right
+  OM.sfx('subdrop', at('tag'), { dur: 1.2 });                // the stage flips to ink on the track's first lift (bar 8)
+  OM.sfx('chime', at('meet', 0.858), { gain: 0.75 });        // the wordmark appears between the brackets
+  [0.924, 1.386, 1.848, 2.211, 2.673, 3.135].forEach((dt) => OM.sfx('type', at('editor', dt), { dur: 0.3, gain: 2.4 }));  // six lines of code
+  OM.sfx('click', at('editor', 3.597), { gain: 1.9 });       // Build pulses
+  OM.sfx('ding', at('output', 0.824));                       // the code lands as a native chart
+  OM.sfx('subdrop', at('explain', 1.089), { dur: 1.4, gain: 0.55 });  // the rocket lifts off and its first stage falls away
+  OM.sfx('riser', at('visualize'), { dur: at('visualize') - at('explain', 1.089) });  // it climbs through the track's quiet bar 15
+  OM.sfx('whoosh', at('reveal', 0.165), { dur: 0.6 });       // the film shrinks back into a slide
+  OM.sfx('impact', at('reveal', 1.781), { gain: 0.55 });     // "It's PowerPoint." lands
+  OM.sfx('click', at('objects', 0.627), { gain: 2 });        // the earth is selected, handles and all
+  ['real-chart', 'real-table', 'real-math', 'real-diagram'].forEach((name) => OM.sfx('tick', at(name, 0.52), { gain: 1.7 }));  // each match cut lands on its beat
+  OM.sfx('count', at('data-gen'), { dur: 0.69, gain: 0.8 }); // one template becomes a row per region
+  [0.99, 1.551, 2.112, 2.706].forEach((dt) => OM.sfx('type', at('cli', dt), { dur: 0.4, gain: 3 }));  // four commands typed
+  run('everywhere', [1.089, 1.188, 1.32, 1.419, 1.551], [1, 3, 5, 7, 8], 0.25);  // the five targets pop in, in the breakdown
+  OM.sfx('reverse', at('beat-1', 0.936), { dur: 0.936 });   // the vortex swells into the bar-40 lift (74.33 s)
+  OM.sfx('thud', at('beat-10'));                             // "Built in Rust." closes the montage (beat 172)
+  run('verbs', [0.858, 1.188, 1.551], [1, 3, 5], 0.4);       // Create. Compose. Compile.
+  // No end chime: the end card settles at 89.100 s, on the track's final E minor chord (bar 48, 89.097 s).
+
+  window.__timelines['film'] = tl;
+</script>
+</body>
+</html>
