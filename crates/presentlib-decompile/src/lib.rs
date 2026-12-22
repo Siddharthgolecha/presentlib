@@ -158,6 +158,8 @@ fn decompile_project(
     let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
     let zoom_targets = pkg.read_zoom_targets(&slide_paths, &sections);
     let theme = PptxTheme::load_from_package(&mut pkg);
+    // Each slide resolves colours and fonts through its own master's theme.
+    let mut master_themes: HashMap<String, PptxTheme> = HashMap::new();
 
     let mut assets = Vec::new();
     let mut asset_map = HashMap::new();
@@ -166,9 +168,20 @@ fn decompile_project(
     let mut parsed_slides = Vec::with_capacity(slide_paths.len());
 
     for (idx, spath) in slide_paths.iter().enumerate() {
+        let master = theme::slide_master_path(&mut pkg, spath);
+        if let Some(master) = &master
+            && !master_themes.contains_key(master)
+        {
+            let loaded = PptxTheme::load_for_master(&mut pkg, master);
+            master_themes.insert(master.clone(), loaded);
+        }
+        let slide_theme = master
+            .as_ref()
+            .and_then(|m| master_themes.get(m))
+            .unwrap_or(&theme);
         let mut ctx = ParseContext {
             pkg: &mut pkg,
-            theme: &theme,
+            theme: slide_theme,
             assets: &mut assets,
             asset_map: &mut asset_map,
             stats: &mut stats,

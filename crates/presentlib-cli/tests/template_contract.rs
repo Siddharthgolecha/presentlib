@@ -216,3 +216,97 @@ fn unbound_flow_content_clears_the_title() {
     // The title band ends at 92 pt (28 + 64) in rev 1.
     assert!(y >= 92 * 12_700, "flow box starts at y = {} pt", y / 12_700);
 }
+
+/// The probe deck laid out against `fixture-rev{rev}.potx`, before it is written.
+fn layout_probe(rev: u8) -> presentlib_layout::LayoutDeck {
+    let dir = fixture_dir();
+    let template = dir.join(format!("fixture-rev{rev}.potx"));
+    let deck = parse_deck_file_with_template(&dir.join("probe.html"), Some(&template))
+        .expect("probe deck parses");
+    layout_deck(&style_deck(&deck))
+}
+
+#[test]
+fn a_layout_named_with_its_master_links_that_master() {
+    // Slides 1-4 name `Light/Title and Content`; `Title and Content` exists in both masters.
+    let rels = part(&build_probe(1), "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("slideLayout2.xml"), "{rels}");
+}
+
+#[test]
+fn an_ambiguous_layout_name_warns_with_the_candidates() {
+    let laid = layout_probe(1);
+    let ambiguous: Vec<_> = laid
+        .diagnostics
+        .iter()
+        .filter(|d| d.message.contains("is ambiguous"))
+        .collect();
+    assert_eq!(ambiguous.len(), 1, "only slide 11 names the bare duplicate");
+    assert_eq!(ambiguous[0].slide, Some(11));
+    assert!(ambiguous[0].message.contains("'Dark/Title and Content'"));
+}
+
+#[test]
+fn a_slide_on_the_dark_master_uses_the_dark_theme() {
+    let laid = layout_probe(1);
+    let light = &laid.slides[0];
+    let dark = &laid.slides[7];
+    assert!(
+        light.theme.is_none(),
+        "the Light master's theme is the deck theme"
+    );
+    let theme = dark.theme.as_ref().expect("slide 8 has its own theme");
+    assert_eq!(theme.heading_font, "Georgia");
+    assert_eq!(theme.body_font, "Verdana");
+    // The Dark master's colour map is inverted: text is the light colour.
+    assert_eq!(
+        theme.colors["text"].theme,
+        Some(presentlib_ir::ThemeSlot::Tx1)
+    );
+    assert_ne!(theme.colors["text"], laid.theme.colors["text"]);
+}
+
+#[test]
+fn an_inherited_background_follows_the_layout_colour_map_in_the_preview() {
+    // Slide 9's layout maps bg1 back to the light colour; the Dark master's background is bg1.
+    let project = presentlib_decompile::decompile_template_artwork(&build_probe(1))
+        .expect("artwork decompiles");
+    let css = project.files.styles_css.to_ascii_lowercase();
+    let rule = css
+        .split(".slide-9")
+        .nth(1)
+        .and_then(|rest| rest.split('}').next())
+        .expect("a rule for slide 9");
+    assert!(
+        rule.contains("#f4f1ea"),
+        "slide 9 background is not the light colour: {rule}"
+    );
+}
+
+#[test]
+fn each_layout_knows_its_master_and_effective_background() {
+    let dir = fixture_dir();
+    let tpl = presentlib_parse::load_template(&dir.join("fixture-rev1.potx")).expect("loads");
+    let layout = |path: &str| {
+        tpl.layouts
+            .iter()
+            .find(|l| l.zip_path == path)
+            .expect("layout exists")
+    };
+    let hex = |l: &presentlib_ir::TemplateSlideLayout| l.background.map(|c| c.to_ooxml_hex());
+    let content = layout("ppt/slideLayouts/slideLayout2.xml");
+    assert_eq!(content.master_name.as_deref(), Some("Light"));
+    let dark = layout("ppt/slideLayouts/slideLayout8.xml");
+    assert_eq!(dark.master_name.as_deref(), Some("Dark"));
+    assert_eq!(dark.heading_font.as_deref(), Some("Georgia"));
+    assert_eq!(hex(dark).as_deref(), Some("101820"));
+    // The Section Header maps bg1 back to the light colour, so the master's bg1 background
+    // is light there.
+    assert_eq!(
+        hex(layout("ppt/slideLayouts/slideLayout9.xml")).as_deref(),
+        Some("F4F1EA")
+    );
+    // The Accent Band sets its own accent1 background.
+    let band = layout("ppt/slideLayouts/slideLayout7.xml");
+    assert_eq!(band.background, tpl.theme_colors.get("accent1").copied());
+}

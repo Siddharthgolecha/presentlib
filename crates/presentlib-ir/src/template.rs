@@ -106,6 +106,25 @@ pub struct TemplateSlideLayout {
     pub zip_path: String,
     pub layout_num: usize,
     pub placeholders: Vec<TemplatePlaceholder>,
+    /// The slide master the layout belongs to, and that master's name.
+    #[serde(default)]
+    pub master_path: Option<String>,
+    #[serde(default)]
+    pub master_name: Option<String>,
+    /// The layout's effective theme colours: its master's theme, with presentlib's tokens
+    /// resolved through the layout's colour map (its own override, else the master's).
+    /// Empty when the layout's master could not be read; the package-level colours apply.
+    #[serde(default)]
+    pub theme_colors: HashMap<String, Color>,
+    /// Its master's theme fonts.
+    #[serde(default)]
+    pub heading_font: Option<String>,
+    #[serde(default)]
+    pub body_font: Option<String>,
+    /// The layout's effective solid background (its own, else its master's), through its
+    /// colour map. `None` for picture or gradient backgrounds.
+    #[serde(default)]
+    pub background: Option<Color>,
 }
 
 impl TemplateSlideLayout {
@@ -149,12 +168,84 @@ impl TemplatePackage {
         );
     }
 
+    /// How much larger the template's canvas is than the 960 pt width presentlib's default
+    /// sizes are designed for (2.0 for a 1920 pt template).
+    pub fn scale(&self) -> f32 {
+        if self.width_pt > 0.0 {
+            self.width_pt / 960.0
+        } else {
+            1.0
+        }
+    }
+
+    /// Apply the effective theme of the layout a slide uses: its master's colours (through the
+    /// layout's colour map) and fonts. Falls back to the package theme.
+    pub fn apply_layout_theme(&self, layout: Option<&str>, theme: &mut Theme) {
+        match self.resolve_slide_layout(layout) {
+            Some(layout) if !layout.theme_colors.is_empty() => theme.apply_template_theme(
+                &layout.theme_colors,
+                layout
+                    .heading_font
+                    .as_deref()
+                    .or(self.heading_font.as_deref()),
+                layout.body_font.as_deref().or(self.body_font.as_deref()),
+            ),
+            _ => self.apply_to_theme(theme),
+        }
+    }
+
+    /// Every layout a name could mean: a zip path, `Master/Layout`, a layout name (in any
+    /// master) or a file stem. More than one means the name is ambiguous.
+    pub fn layout_candidates(&self, name: &str) -> Vec<&TemplateSlideLayout> {
+        let needle = name.trim();
+        if needle.is_empty() {
+            return Vec::new();
+        }
+        if let Some(layout) = self.layouts.iter().find(|layout| layout.zip_path == needle) {
+            return vec![layout];
+        }
+        if let Some((master, layout_name)) = needle.split_once('/') {
+            let qualified: Vec<_> = self
+                .layouts
+                .iter()
+                .filter(|l| {
+                    l.master_name
+                        .as_deref()
+                        .is_some_and(|m| m.trim().eq_ignore_ascii_case(master.trim()))
+                        && l.name.trim().eq_ignore_ascii_case(layout_name.trim())
+                })
+                .collect();
+            if !qualified.is_empty() {
+                return qualified;
+            }
+        }
+        let named: Vec<_> = self
+            .layouts
+            .iter()
+            .filter(|l| l.name.trim().eq_ignore_ascii_case(needle))
+            .collect();
+        if !named.is_empty() {
+            return named;
+        }
+        self.find_layout(needle).into_iter().collect()
+    }
+
     pub fn find_layout(&self, name: &str) -> Option<&TemplateSlideLayout> {
         let needle = name.trim();
         if needle.is_empty() {
             return None;
         }
         if let Some(layout) = self.layouts.iter().find(|layout| layout.zip_path == needle) {
+            return Some(layout);
+        }
+        if let Some((master, layout_name)) = needle.split_once('/')
+            && let Some(layout) = self.layouts.iter().find(|l| {
+                l.master_name
+                    .as_deref()
+                    .is_some_and(|m| m.trim().eq_ignore_ascii_case(master.trim()))
+                    && l.name.trim().eq_ignore_ascii_case(layout_name.trim())
+            })
+        {
             return Some(layout);
         }
         self.layouts

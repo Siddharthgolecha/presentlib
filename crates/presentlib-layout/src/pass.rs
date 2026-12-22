@@ -98,6 +98,22 @@ fn layout_reference_message(
         ))
     } else if !matches_html_layout && !matches_tpl_layout {
         Some(format!("<slide> references unknown layout '{layout_name}'"))
+    } else if let Some(tpl) = template
+        && let candidates = tpl.layout_candidates(layout_name)
+        && candidates.len() > 1
+    {
+        let names: Vec<String> = candidates
+            .iter()
+            .map(|l| match &l.master_name {
+                Some(master) => format!("'{master}/{}'", l.name),
+                None => format!("'{}'", l.zip_path),
+            })
+            .collect();
+        Some(format!(
+            "layout '{layout_name}' is ambiguous: it names a layout in more than one master; \
+             use one of {}",
+            names.join(", ")
+        ))
     } else {
         None
     }
@@ -220,6 +236,7 @@ impl LayoutPass<'_> {
             advance: s.advance,
             animations,
             layout: s.layout.clone(),
+            theme: s.theme.clone(),
             width_pt: styled.width_pt,
             height_pt: styled.height_pt,
             root,

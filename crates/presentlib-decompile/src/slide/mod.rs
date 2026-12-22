@@ -37,7 +37,7 @@ pub fn parse_slide(
     let slide_xml = ctx.pkg.read_xml(slide_path).ok()??;
     let rels = ctx.pkg.read_rels_for(slide_path);
     let show_master_artwork = !matches!(slide_xml.attr("showMasterSp"), Some("0" | "false"));
-    let inheritance =
+    let mut inheritance =
         load_slide_inheritance(ctx.pkg, slide_path, &rels, ctx.theme, show_master_artwork);
     let has_inherited_artwork = !inheritance.artwork.is_empty();
     let inherited_elements = parse_inherited_artwork(slide_index, &inheritance, ctx);
@@ -66,6 +66,18 @@ pub fn parse_slide(
         .filter(|s| !s.is_empty())
         .map(String::from);
 
+    // The slide's own colour map, when it replaces its layout's, applies to its shapes.
+    if let Some(mapping) = crate::theme::clr_map_override_of(&slide_xml) {
+        inheritance.clr_map_override = Some(mapping);
+        if let Some(bg) = &inheritance.background_xml {
+            inheritance.background = crate::theme::resolve_background(
+                bg,
+                ctx.theme,
+                inheritance.clr_map_override.as_ref(),
+            )
+            .or(inheritance.background.take());
+        }
+    }
     // Slide background: explicit slide bg -> layout/master inherited bg
     let mut background = inheritance.background.clone();
     if let Some(bg) = csld.child("bg") {

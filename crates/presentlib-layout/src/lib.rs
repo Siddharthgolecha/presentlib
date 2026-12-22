@@ -168,9 +168,19 @@ pub struct LayoutSlide {
     pub animations: animation::Timeline,
     #[serde(default)]
     pub layout: Option<String>,
+    /// The slide's own theme when its template layout's master differs from the deck's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
     pub width_pt: f32,
     pub height_pt: f32,
     pub root: LayoutNode,
+}
+
+impl LayoutSlide {
+    /// The theme the slide resolves colours and fonts with.
+    pub fn theme_or<'a>(&'a self, deck_theme: &'a Theme) -> &'a Theme {
+        self.theme.as_ref().unwrap_or(deck_theme)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

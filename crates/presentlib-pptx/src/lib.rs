@@ -255,7 +255,7 @@ fn render_slides(
                     slide,
                     slide_count: deck.slides.len(),
                     layout_rel_target: &layout_target,
-                    theme: &deck.theme,
+                    theme: slide.theme_or(&deck.theme),
                     assets,
                     slide_targets,
                 },

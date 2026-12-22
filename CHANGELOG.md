@@ -21,11 +21,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Leave inherited properties out of placeholder XML. A placeholder in its layout frame has no `<a:xfrm>`, and its runs, paragraphs and body omit the size, weight, font, colour, alignment, line spacing, insets, anchor and autofit they inherit, along with the default rectangle, fill and outline, so PowerPoint applies the template's own values. Placeholders are no longer marked as text boxes.
 - Keep a text property you set on placeholder text even when it equals the layout's value. An explicit `font-size: 28pt` on a 28 pt layout, or `font-family: Arial` when the theme font is Arial, is now written, so it stays put when the template's master changes. Only properties the element (or a span) declares count; values it inherits stay out of the XML.
 - With a corporate template, write theme colours and fonts as references to the template's theme, so free shapes, text, tables and charts follow it when someone edits the theme in PowerPoint or applies a new version. The accent tokens are written as `accent1`–`accent6`. `text`, `background`, `muted` and `surface` are written as `tx1`, `bg1`, `tx2` and `bg2`, and their values now go through the master's colour map. Text in the heading or body font uses `+mj-*` / `+mn-*`. Hex colours, derived colours and named faces stay literal. Decks without a template are unchanged.
+- With a template of more than one master, style each slide with its layout's master theme: its colours, through the layout's colour map, and its fonts, in layout, previews and the PowerPoint file. Name a layout `Master/Layout` (for example `Dark/Title and Content`). A bare name that more than one master uses now warns with the candidates, so `--strict` fails.
+- Scale default text sizes with a template's canvas. On a 1920 pt wide template, text without a size starts at twice the size it has on a 960 pt slide.
 
 ### Fixed
 
 - Give slide masters ids that no template layout uses. With a template of two or more masters, the second master took the id of the first master's first layout, and PowerPoint repaired the file on open.
 - Carry the template's `p:defaultTextStyle` into the output. Without it PowerPoint used its own 18 pt default, so text styled only by the template's defaults, such as footers, came out larger than the template's.
+- Preview an inherited slide background through the layout's colour map, so a dark master's layout that maps the background back to light no longer previews dark text on dark. Decompile reads each slide through its own master's theme and colour map.
 - Decompile a layout placeholder without its own frame, such as a footer that takes its position from the master, instead of dropping its binding.
 - Match corporate template layout names with surrounding whitespace.
 - Honor paragraph alignment for inline equations in PowerPoint.

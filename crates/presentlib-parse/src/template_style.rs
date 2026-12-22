@@ -24,7 +24,7 @@ const DEFAULT_INSETS_PT: [f32; 4] = [7.2, 3.6, 7.2, 3.6];
 const SINGLE_SPACING_PCT: i32 = 100_000;
 
 /// A small element tree for the template parts that are read structurally.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub(crate) struct XmlEl {
     /// Local name, without namespace prefix.
     pub(crate) name: String,
@@ -56,7 +56,7 @@ impl XmlEl {
         }
     }
 
-    fn path(&self, names: &[&str]) -> Option<&XmlEl> {
+    pub(crate) fn path(&self, names: &[&str]) -> Option<&XmlEl> {
         names.iter().try_fold(self, |el, name| el.child(name))
     }
 }
@@ -155,6 +155,15 @@ pub(crate) fn parse_tree(xml: &str) -> Option<XmlEl> {
 enum RawColor {
     Rgb(Color, Vec<(String, f32)>),
     Scheme(String, Vec<(String, f32)>),
+}
+
+/// The solid colour of a master's or layout's `<p:bg>`, resolved through `theme`'s colour map.
+/// `None` for gradient and picture backgrounds, and when the part sets none.
+pub(crate) fn background_color(bg: &XmlEl, theme: &ThemeRefs<'_>) -> Option<Color> {
+    let fill = bg
+        .path(&["bgPr", "solidFill"])
+        .or_else(|| bg.child("bgRef"))?;
+    RawColor::from_fill(fill)?.resolve(theme)
 }
 
 impl RawColor {

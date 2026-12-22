@@ -42,6 +42,10 @@ pub struct StyledSlide {
     pub advance: SlideAdvance,
     #[serde(default)]
     pub layout: Option<String>,
+    /// The slide's theme when its template layout's master has another theme or colour map
+    /// than the deck's; `None` when the deck theme applies.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
     pub root: StyledNode,
 }
 
@@ -79,7 +83,13 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let root_scope = resolve_custom_properties(&empty_vars, vars);
     let root_vars = root_scope.into_present_map();
     theme.apply_css_vars(&root_vars);
-    let root_scope = resolve_custom_properties(&empty_vars, root_vars);
+    // Default text sizes are designed for a 960 pt canvas; a larger template canvas scales them.
+    let scale = deck
+        .template_pkg
+        .as_ref()
+        .map_or(1.0, |_| deck.size.width_pt / 960.0);
+    theme.scale_text_styles(scale);
+    let root_scope = resolve_custom_properties(&empty_vars, root_vars.clone());
     let diagnostics = RefCell::new(diagnostics);
     let generated_bytes = Cell::new(0usize);
     let animation_budget = crate::animation::AnimationBudget::new();
@@ -103,10 +113,56 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         template: None,
     };
 
+    // A slide on another master (or a layout with its own colour map) gets that layout's
+    // theme; one theme per layout, built the same way as the deck's.
+    let mut layout_themes: HashMap<String, Option<(Theme, ComputedStyle)>> = HashMap::new();
+    if let Some(tpl) = deck
+        .template_pkg
+        .as_deref()
+        .filter(|_| !deck.theme_explicit)
+    {
+        for s in &deck.slides {
+            let Some(layout) = tpl.resolve_slide_layout(s.layout.as_deref()) else {
+                continue;
+            };
+            layout_themes
+                .entry(layout.zip_path.clone())
+                .or_insert_with(|| {
+                    let mut own = Theme::by_name(&deck.theme);
+                    tpl.apply_layout_theme(Some(&layout.zip_path), &mut own);
+                    own.apply_css_vars(&root_vars);
+                    own.scale_text_styles(scale);
+                    (own != theme).then(|| {
+                        let default = root_default_for_deck(deck, &own);
+                        (own, default)
+                    })
+                });
+        }
+    }
     let slides = deck
         .slides
         .iter()
-        .map(|s| style_slide(s, deck, &theme, &root_default, cx))
+        .map(|s| {
+            let own = deck
+                .template_pkg
+                .as_deref()
+                .and_then(|tpl| tpl.resolve_slide_layout(s.layout.as_deref()))
+                .and_then(|layout| layout_themes.get(&layout.zip_path))
+                .and_then(Option::as_ref);
+            match own {
+                Some((own_theme, own_default)) => {
+                    let cx = StyleCtx {
+                        theme: own_theme,
+                        root_font: own_default.font_size,
+                        ..cx
+                    };
+                    let mut slide = style_slide(s, deck, own_theme, own_default, cx);
+                    slide.theme = Some(own_theme.clone());
+                    slide
+                }
+                None => style_slide(s, deck, &theme, &root_default, cx),
+            }
+        })
         .collect();
 
     let layouts = deck
@@ -236,6 +292,7 @@ fn style_slide(
         transition: s.transition,
         advance: s.advance,
         layout: s.layout.clone(),
+        theme: None,
         root,
     }
 }

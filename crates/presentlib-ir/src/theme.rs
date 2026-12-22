@@ -434,6 +434,17 @@ impl Theme {
         (face.0 == face.1 && face.0 == family).then_some(role)
     }
 
+    /// Scale every text style's size, for a canvas `factor` times the 960 pt width the sizes
+    /// are designed for.
+    pub fn scale_text_styles(&mut self, factor: f32) {
+        if (factor - 1.0).abs() < 0.01 || !factor.is_finite() || factor <= 0.0 {
+            return;
+        }
+        for style in self.text_styles.values_mut() {
+            style.font_size *= factor;
+        }
+    }
+
     /// The theme font a `font-family` token names: `heading` or `body`.
     pub fn font_token_role(token: &str) -> Option<ThemeFont> {
         match token.trim().to_ascii_lowercase().as_str() {

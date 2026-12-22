@@ -255,17 +255,55 @@ fn parse_layouts(
             continue;
         };
         let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
-        let master = layout_master(entries, lp, masters).map(|path| {
+        let master_path = layout_master(entries, lp, masters);
+        let master = master_path.clone().map(|path| {
             &*master_info
                 .entry(path)
-                .or_insert_with_key(|path| MasterInfo::from_xml(entry_text(entries, path)))
+                .or_insert_with_key(|path| MasterInfo::from_part(entries, path))
         });
-        let placeholders = parse_placeholders(xml, master, theme);
+        // Placeholder text resolves through the layout's own master theme.
+        let master_theme = master.and_then(|m| m.theme.as_ref());
+        let layout_theme = match master_theme {
+            Some((colors, major, minor)) => LayoutTheme {
+                colors,
+                major_font: major.as_deref().or(theme.major_font),
+                minor_font: minor.as_deref().or(theme.minor_font),
+                defaults: theme.defaults.clone(),
+            },
+            None => theme.clone(),
+        };
+        let placeholders = parse_placeholders(xml, master, &layout_theme);
+        let root = template_style::parse_tree(xml);
+        let clr_map = root
+            .as_ref()
+            .and_then(template_style::clr_map_override)
+            .or_else(|| master.map(|m| m.styles.clr_map.clone()))
+            .unwrap_or_default();
+        let mut theme_colors = layout_theme.colors.clone();
+        link_theme_tokens(&mut theme_colors, &clr_map);
+        // The layout's own background, else the master's, through the layout's colour map.
+        let refs = ThemeRefs {
+            colors: layout_theme.colors,
+            clr_map: &clr_map,
+            major_font: layout_theme.major_font,
+            minor_font: layout_theme.minor_font,
+        };
+        let background = root
+            .as_ref()
+            .and_then(|root| root.path(&["cSld", "bg"]))
+            .or_else(|| master.and_then(|m| m.background.as_ref()))
+            .and_then(|bg| template_style::background_color(bg, &refs));
         layouts.push(TemplateSlideLayout {
             name,
             zip_path: lp.clone(),
             layout_num,
             placeholders,
+            master_name: master.and_then(|m| m.name.clone()),
+            master_path,
+            theme_colors,
+            heading_font: layout_theme.major_font.map(str::to_owned),
+            body_font: layout_theme.minor_font.map(str::to_owned),
+            background,
         });
     }
     layouts
@@ -450,7 +488,7 @@ impl ThemeXmlState {
     }
 }
 
-fn parse_theme_xml(xml: &str) -> (HashMap<String, Color>, Option<String>, Option<String>) {
+fn parse_theme_xml(xml: &str) -> ParsedTheme {
     let mut state = ThemeXmlState::default();
     let mut reader = Reader::from_str(xml);
     let mut buf = Vec::new();
@@ -600,21 +638,46 @@ fn shape_geometry(sp: &XmlEl) -> Option<Geometry> {
     Some((x, y, w, h))
 }
 
-/// A slide master's placeholders, colour map and text styles.
+/// A theme part's slot colours (with the standard-map tokens) and its major and minor fonts.
+type ParsedTheme = (HashMap<String, Color>, Option<String>, Option<String>);
+
+/// A slide master's placeholders, colour map, text styles, name and theme.
 #[derive(Default)]
 struct MasterInfo {
     placeholders: Vec<RawPlaceholder>,
     styles: MasterStyles,
+    name: Option<String>,
+    /// The master's `<p:cSld><p:bg>`, as written.
+    background: Option<XmlEl>,
+    /// The master's own theme: slot colours (and standard-map tokens) and the major and minor
+    /// fonts. `None` when the master has no readable theme.
+    theme: Option<ParsedTheme>,
 }
 
 impl MasterInfo {
-    fn from_xml(xml: Option<&str>) -> Self {
-        let Some(root) = xml.and_then(template_style::parse_tree) else {
+    fn from_part(entries: &ZipEntries, path: &str) -> Self {
+        let Some(xml) = entry_text(entries, path) else {
             return Self::default();
         };
+        let Some(root) = template_style::parse_tree(xml) else {
+            return Self::default();
+        };
+        let theme = rels_path_for(path)
+            .and_then(|rels| entry_text(entries, &rels))
+            .and_then(|rels| {
+                parse_rels(rels)
+                    .into_iter()
+                    .find(|rel| !rel.external && rel.rel_type.ends_with("/theme"))
+            })
+            .and_then(|rel| resolve_rel_target(path, &rel.target))
+            .and_then(|theme_path| entry_text(entries, &theme_path))
+            .map(parse_theme_xml);
         Self {
             placeholders: raw_placeholders(&root),
             styles: MasterStyles::from_tree(&root),
+            name: parse_csld_name(xml),
+            background: root.path(&["cSld", "bg"]).cloned(),
+            theme,
         }
     }
 
@@ -655,6 +718,7 @@ impl MasterInfo {
 }
 
 /// Theme values and presentation defaults shared by every layout.
+#[derive(Clone)]
 struct LayoutTheme<'a> {
     colors: &'a HashMap<String, Color>,
     major_font: Option<&'a str>,
