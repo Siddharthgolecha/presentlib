@@ -293,6 +293,18 @@ fn parse_layouts(
             .and_then(|root| root.path(&["cSld", "bg"]))
             .or_else(|| master.and_then(|m| m.background.as_ref()))
             .and_then(|bg| template_style::background_color(bg, &refs));
+        // The master's artwork shows unless the layout hides it with showMasterSp="0".
+        let shows_master = root
+            .as_ref()
+            .and_then(|root| root.attr("showMasterSp"))
+            .is_none_or(|v| !matches!(v, "0" | "false"));
+        let mut artwork = Vec::new();
+        if shows_master && let Some(master) = master {
+            artwork.extend_from_slice(&master.artwork);
+        }
+        if let Some(root) = &root {
+            artwork.extend(artwork_frames(root));
+        }
         layouts.push(TemplateSlideLayout {
             name,
             zip_path: lp.clone(),
@@ -304,6 +316,7 @@ fn parse_layouts(
             heading_font: layout_theme.major_font.map(str::to_owned),
             body_font: layout_theme.minor_font.map(str::to_owned),
             background,
+            artwork,
         });
     }
     layouts
@@ -638,6 +651,45 @@ fn shape_geometry(sp: &XmlEl) -> Option<Geometry> {
     Some((x, y, w, h))
 }
 
+/// Frames `[x, y, width, height]` in points of a master's or layout's shapes that are not
+/// placeholders.
+fn artwork_frames(part: &XmlEl) -> Vec<[f32; 4]> {
+    let Some(tree) = part.path(&["cSld", "spTree"]) else {
+        return Vec::new();
+    };
+    tree.children
+        .iter()
+        .filter(|shape| {
+            matches!(
+                shape.name.as_str(),
+                "sp" | "pic" | "grpSp" | "cxnSp" | "graphicFrame"
+            )
+        })
+        .filter(|shape| {
+            !shape
+                .children
+                .iter()
+                .any(|nv| nv.path(&["nvPr", "ph"]).is_some())
+        })
+        .filter_map(|shape| {
+            let xfrm = shape
+                .path(&["spPr", "xfrm"])
+                .or_else(|| shape.path(&["grpSpPr", "xfrm"]))
+                .or_else(|| shape.child("xfrm"))?;
+            let emu = |el: &str, key: &str| -> Option<f32> {
+                let value: f64 = xfrm.child(el)?.attr(key)?.parse().ok()?;
+                Some((value / EMU_PER_PT as f64) as f32)
+            };
+            Some([
+                emu("off", "x")?,
+                emu("off", "y")?,
+                emu("ext", "cx")?,
+                emu("ext", "cy")?,
+            ])
+        })
+        .collect()
+}
+
 /// A theme part's slot colours (with the standard-map tokens) and its major and minor fonts.
 type ParsedTheme = (HashMap<String, Color>, Option<String>, Option<String>);
 
@@ -649,6 +701,8 @@ struct MasterInfo {
     name: Option<String>,
     /// The master's `<p:cSld><p:bg>`, as written.
     background: Option<XmlEl>,
+    /// Frames of the master's shapes that are not placeholders.
+    artwork: Vec<[f32; 4]>,
     /// The master's own theme: slot colours (and standard-map tokens) and the major and minor
     /// fonts. `None` when the master has no readable theme.
     theme: Option<ParsedTheme>,
@@ -677,6 +731,7 @@ impl MasterInfo {
             styles: MasterStyles::from_tree(&root),
             name: parse_csld_name(xml),
             background: root.path(&["cSld", "bg"]).cloned(),
+            artwork: artwork_frames(&root),
             theme,
         }
     }

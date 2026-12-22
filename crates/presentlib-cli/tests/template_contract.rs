@@ -406,3 +406,81 @@ fn each_layout_knows_its_master_and_effective_background() {
     let band = layout("ppt/slideLayouts/slideLayout7.xml");
     assert_eq!(band.background, tpl.theme_colors.get("accent1").copied());
 }
+
+/// Rule ids of the conformance findings on each slide of `conformance/deck.html`, checked
+/// against rev 1 with the folder's `template-policy.json`.
+fn conformance_findings() -> (
+    std::collections::BTreeMap<usize, Vec<String>>,
+    presentlib_layout::template_fidelity::ConformanceSummary,
+) {
+    let dir = fixture_dir().join("conformance");
+    let deck = parse_deck_file_with_template(
+        &dir.join("deck.html"),
+        Some(&fixture_dir().join("fixture-rev1.potx")),
+    )
+    .expect("parses");
+    let laid = layout_deck(&style_deck(&deck));
+    let policy: presentlib_ir::TemplatePolicy =
+        serde_json::from_slice(&std::fs::read(dir.join("template-policy.json")).expect("policy"))
+            .expect("valid policy");
+    let result = presentlib_layout::template_fidelity::template_conformance(&laid, Some(&policy));
+    let mut by_slide = std::collections::BTreeMap::<usize, Vec<String>>::new();
+    for d in result.diagnostics {
+        let rule = d
+            .message
+            .strip_prefix('[')
+            .and_then(|rest| rest.split(']').next())
+            .map_or_else(|| d.message.clone(), str::to_owned);
+        by_slide.entry(d.slide.unwrap_or(0)).or_default().push(rule);
+    }
+    (by_slide, result.summary)
+}
+
+#[test]
+fn conformance_reports_each_rule_with_its_id() {
+    let (by_slide, _) = conformance_findings();
+    let rules = |n: usize| by_slide.get(&n).cloned().unwrap_or_default();
+    assert_eq!(rules(1), ["color", "font"]);
+    assert_eq!(rules(3), ["safe-area", "safe-area", "artwork"]);
+    assert_eq!(rules(5), ["title"]);
+    assert!(rules(6).contains(&"blank".to_owned()), "{:?}", rules(6));
+    assert_eq!(rules(9), ["master-artwork"]);
+}
+
+#[test]
+fn conformance_accepts_declared_exceptions_and_reports_unused_ones() {
+    let (by_slide, summary) = conformance_findings();
+    assert!(
+        !by_slide.contains_key(&2),
+        "the declared colour is accepted"
+    );
+    assert_eq!(summary.exceptions.get("color"), Some(&1));
+    let slide4 = by_slide.get(&4).cloned().unwrap_or_default();
+    assert_eq!(slide4.len(), 2, "{slide4:?}");
+    assert!(
+        slide4
+            .iter()
+            .any(|m| m.contains("'size'") && m.contains("accepts nothing"))
+    );
+    assert!(
+        slide4
+            .iter()
+            .any(|m| m.contains("'color'") && m.contains("gives no reason"))
+    );
+}
+
+#[test]
+fn conformance_applies_the_policy_approved_sizes() {
+    let (by_slide, _) = conformance_findings();
+    assert!(!by_slide.contains_key(&7), "36 pt is approved for titles");
+    assert_eq!(by_slide.get(&8).cloned().unwrap_or_default(), ["size"]);
+}
+
+#[test]
+fn conformance_summary_counts_slides_and_classes() {
+    let (_, summary) = conformance_findings();
+    assert_eq!(summary.slides, 9);
+    assert_eq!(summary.conforming_slides, 3);
+    let [a, b, _, d, e, f] = summary.classes;
+    assert!(a > 0 && b == 2 && d > 0 && e > 0 && f == 0, "{summary}");
+}

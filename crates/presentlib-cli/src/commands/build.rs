@@ -47,9 +47,13 @@ pub(crate) struct BuildArgs {
     /// Hide entrance-animated objects in SVG, PNG and PDF previews.
     #[arg(long)]
     initial_preview: bool,
-    /// Fail with non-zero exit code if any layout overflow or bounds warning is emitted
+    /// Fail with non-zero exit code if any layout overflow or bounds warning is emitted. With a
+    /// corporate template, also run the template checks of `lint --template-fidelity`.
     #[arg(long)]
     strict: bool,
+    /// Skip the template checks that `--strict` runs on a templated deck.
+    #[arg(long)]
+    no_template_fidelity: bool,
     /// Local configuration for optional draw.io, Mermaid and custom diagram providers
     #[arg(long)]
     diagram_config: Option<PathBuf>,
@@ -73,7 +77,15 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     )?;
 
     super::lint::check_slide_links(&mut laid);
+    let summary = if args.strict && !args.no_template_fidelity {
+        crate::pipeline::run_template_conformance(&mut laid, &args.input)?
+    } else {
+        None
+    };
     print_diagnostics(&laid.diagnostics);
+    if let Some(summary) = &summary {
+        println!("{summary}");
+    }
     if has_errors(&laid.diagnostics) || (args.strict && has_strict_diagnostics(&laid.diagnostics)) {
         return Ok(ExitCode::FAILURE);
     }

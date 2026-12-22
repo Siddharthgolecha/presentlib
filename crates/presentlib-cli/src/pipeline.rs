@@ -67,6 +67,39 @@ pub(crate) fn compile_layout_with(
     ))
 }
 
+/// The project's `template-policy.json`, next to the deck, when there is one.
+pub(crate) fn load_template_policy(
+    input: &Path,
+) -> CliResult<Option<presentlib_ir::TemplatePolicy>> {
+    let path = input
+        .parent()
+        .unwrap_or_else(|| Path::new("."))
+        .join("template-policy.json");
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let bytes = presentlib_ir::security::read_input(&path)?;
+    serde_json::from_slice(&bytes)
+        .map(Some)
+        .map_err(|error| format!("{}: {error}", path.display()).into())
+}
+
+/// Run the template conformance checks on `laid`, add their findings, and return the summary
+/// line. `None` without a template.
+pub(crate) fn run_template_conformance(
+    laid: &mut LayoutDeck,
+    input: &Path,
+) -> CliResult<Option<String>> {
+    if laid.template_pkg.is_none() {
+        return Ok(None);
+    }
+    let policy = load_template_policy(input)?;
+    let conformance =
+        presentlib_layout::template_fidelity::template_conformance(laid, policy.as_ref());
+    laid.diagnostics.extend(conformance.diagnostics);
+    Ok(Some(conformance.summary.to_string()))
+}
+
 pub(crate) fn print_diagnostics(diags: &[Diagnostic]) {
     for d in diags {
         let loc = match (d.slide, d.span) {

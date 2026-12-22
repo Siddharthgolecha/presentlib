@@ -19,8 +19,6 @@ pub(crate) struct AutoBinding {
 /// Attribute set on a node bound automatically, so `inspect --layout` can tell the two apart.
 pub(crate) const AUTO_BOUND_ATTR: &str = "data-presentlib-bind";
 
-const FOOTER_TYPES: [&str; 4] = ["ftr", "sldNum", "dt", "hdr"];
-
 pub(crate) fn auto_bind(root: &Node, layout: &TemplateSlideLayout) -> AutoBinding {
     let mut root = root.clone();
     let mut notes = Vec::new();
@@ -28,7 +26,7 @@ pub(crate) fn auto_bind(root: &Node, layout: &TemplateSlideLayout) -> AutoBindin
     let mut free: Vec<&TemplatePlaceholder> = layout
         .placeholders
         .iter()
-        .filter(|ph| !FOOTER_TYPES.contains(&ph.ph_type.as_deref().unwrap_or("")))
+        .filter(|ph| !ph.is_footer_slot())
         .filter(|ph| !reserved.iter().any(|r| r.same_slot(ph)))
         .collect();
     free.sort_by_key(|ph| slot_order(ph));
@@ -136,7 +134,7 @@ pub(crate) fn flow_region(
     let mut open: Vec<&TemplatePlaceholder> = layout
         .placeholders
         .iter()
-        .filter(|ph| is_content_slot(ph) && !bound.iter().any(|b| b.same_slot(ph)))
+        .filter(|ph| ph.is_content_slot() && !bound.iter().any(|b| b.same_slot(ph)))
         .collect();
     open.sort_by(|a, b| a.y_pt.total_cmp(&b.y_pt).then(a.x_pt.total_cmp(&b.x_pt)));
     if let Some(first) = open.first() {
@@ -144,32 +142,12 @@ pub(crate) fn flow_region(
             .iter()
             .fold(rect(first), |acc, ph| union_of(acc, rect(ph)));
         let area: f32 = open.iter().map(|ph| ph.width_pt * ph.height_pt).sum();
-        // Touching slots cover most of their union; separated ones leave a gutter or a gap.
+        // Touching slots cover their union; separated ones leave a gutter or a gap.
         let covered = area / (union[2] * union[3]).max(1.0);
-        return Some(if covered >= 0.9 { union } else { rect(first) });
+        return Some(if covered >= 0.98 { union } else { rect(first) });
     }
-    let (width, height) = slide;
-    let margin_x = width * 0.05;
-    let top = layout
-        .placeholders
-        .iter()
-        .filter(|ph| {
-            matches!(
-                ph.ph_type.as_deref(),
-                Some("title" | "ctrTitle" | "subTitle")
-            )
-        })
-        .map(|ph| ph.y_pt + ph.height_pt)
-        .fold(height * 0.05, f32::max)
-        + height * 0.02;
-    let bottom = layout
-        .placeholders
-        .iter()
-        .filter(|ph| FOOTER_TYPES.contains(&ph.ph_type.as_deref().unwrap_or("")))
-        .map(|ph| ph.y_pt)
-        .fold(height * 0.95, f32::min)
-        - height * 0.02;
-    (bottom > top).then_some([margin_x, top, width - 2.0 * margin_x, bottom - top])
+    // No content slot: the area between the title band and the footers.
+    layout.content_regions(slide.0, slide.1).first().copied()
 }
 
 fn rect(ph: &TemplatePlaceholder) -> [f32; 4] {
@@ -188,14 +166,6 @@ fn has_flow_content(root: &Node) -> bool {
     root.children()
         .iter()
         .any(|n| n.placeholder.is_none() && !is_positioned(n) && !n.hidden)
-}
-
-/// A slot content flows into: not a title, subtitle or footer.
-fn is_content_slot(ph: &TemplatePlaceholder) -> bool {
-    !matches!(
-        ph.ph_type.as_deref(),
-        Some("title" | "ctrTitle" | "subTitle")
-    ) && !FOOTER_TYPES.contains(&ph.ph_type.as_deref().unwrap_or(""))
 }
 
 /// A slot that takes any content: untyped (an `idx` content slot), `body` or `obj`.

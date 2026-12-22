@@ -194,6 +194,9 @@ pub struct LayoutDeck {
     pub loaded_fonts: Vec<LoadedFont>,
     #[serde(skip)]
     pub template_pkg: Option<Arc<TemplatePackage>>,
+    /// `<deck theme="...">` replaced the template's theme.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub theme_overrides_template: bool,
     pub theme: Theme,
     pub width_pt: f32,
     pub height_pt: f32,

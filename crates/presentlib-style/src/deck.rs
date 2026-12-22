@@ -60,6 +60,9 @@ pub struct StyledDeck {
     pub font_faces: Vec<FontFaceRule>,
     #[serde(skip)]
     pub template_pkg: Option<Arc<TemplatePackage>>,
+    /// `<deck theme="...">` replaced the template's theme.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub theme_overrides_template: bool,
     pub theme: Theme,
     pub width_pt: f32,
     pub height_pt: f32,
@@ -192,6 +195,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         sections: deck.sections.clone(),
         font_faces,
         template_pkg: deck.template_pkg.clone(),
+        theme_overrides_template: deck.theme_explicit && deck.template_pkg.is_some(),
         theme,
         width_pt: deck.size.width_pt,
         height_pt: deck.size.height_pt,

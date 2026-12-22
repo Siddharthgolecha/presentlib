@@ -51,7 +51,7 @@
     <row p-for="bar in [['Share of projects', MIX.projects], ['Share of published cost', MIX.cost]]" class="mix">
       <p class="mix-caption">{{ bar[0] }}</p>
       <column flex="1" gap="3pt">
-        <row class="mix-bar">
+        <row class="mix-bar" template-exception="color: the delivery ratings' red, amber and green have no slot in the brand palette">
           <box p-for="m in bar[1]" flex="{{ m.weight }}" bg="{{ m.color }}" border-radius="2pt" decorative />
         </row>
         <row gap="2pt">
@@ -187,7 +187,7 @@
       <column>
         <h2>Ratings</h2>
         <p>The delivery confidence assessment rates how likely a project is to meet its aims on time and on budget.</p>
-        <row p-for="d in RATING_NOTES" class="rating">
+        <row p-for="d in RATING_NOTES" class="rating" template-exception="color: the delivery ratings' red, amber and green have no slot in the brand palette">
           <box class="swatch" bg="{{ RATING_COLOR[d[0]] }}" decorative />
           <p><b>{{ d[0] }}:</b> {{ d[1] }}</p>
         </row>

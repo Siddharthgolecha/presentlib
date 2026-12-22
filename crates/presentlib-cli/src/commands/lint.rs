@@ -26,10 +26,14 @@ pub(crate) struct LintArgs {
     /// Flag short text that wraps in the previews and numbers split from their units.
     #[arg(long)]
     typography: bool,
-    /// With a corporate template: flag placeholders moved, resized or retyped away from their
-    /// layout, and layout footer or slide-number slots a slide leaves empty.
+    /// With a corporate template: check that the deck keeps to it (placeholder frames and
+    /// sizes, empty footer and title slots, off-theme fonts and colours, content outside the
+    /// layout's region or over its artwork). `--strict` runs these checks too.
     #[arg(long)]
     template_fidelity: bool,
+    /// Skip the template checks that `--strict` runs on a templated deck.
+    #[arg(long, conflicts_with = "template_fidelity")]
+    no_template_fidelity: bool,
     /// Fail with non-zero exit code if any warning is emitted
     #[arg(long)]
     strict: bool,
@@ -52,8 +56,9 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
         let wraps = text_wraps(&laid, &opts);
         laid.diagnostics.extend(wraps.iter().filter_map(check_wrap));
     }
-    if args.template_fidelity {
-        if laid.template_pkg.is_none() {
+    let mut summary = None;
+    if args.template_fidelity || (args.strict && !args.no_template_fidelity) {
+        if laid.template_pkg.is_none() && args.template_fidelity {
             laid.diagnostics.push(Diagnostic {
                 level: DiagnosticLevel::Advisory,
                 slide: None,
@@ -63,8 +68,7 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
                     .into(),
             });
         }
-        let fidelity = presentlib_layout::template_fidelity::template_fidelity_diagnostics(&laid);
-        laid.diagnostics.extend(fidelity);
+        summary = crate::pipeline::run_template_conformance(&mut laid, &args.input)?;
     }
     if let Err(error) = presentlib_pptx::validate_zoom_targets(&laid) {
         laid.diagnostics.push(Diagnostic {
@@ -76,6 +80,9 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
         });
     }
     print_diagnostics(&laid.diagnostics);
+    if let Some(summary) = &summary {
+        println!("{summary}");
+    }
     if has_errors(&laid.diagnostics) {
         return Ok(ExitCode::FAILURE);
     }

@@ -82,6 +82,33 @@ impl TemplatePlaceholder {
     }
 
     /// Whether two placeholders are the same layout slot.
+    /// The frame `[x, y, width, height]` in points.
+    pub fn frame(&self) -> [f32; 4] {
+        [self.x_pt, self.y_pt, self.width_pt, self.height_pt]
+    }
+
+    /// A slide title (`title` or `ctrTitle`).
+    pub fn is_title(&self) -> bool {
+        matches!(self.ph_type.as_deref(), Some("title" | "ctrTitle"))
+    }
+
+    /// A title or subtitle.
+    pub fn is_title_slot(&self) -> bool {
+        self.is_title() || self.ph_type.as_deref() == Some("subTitle")
+    }
+
+    /// A footer, slide-number, date or header placeholder.
+    pub fn is_footer_slot(&self) -> bool {
+        self.ph_type
+            .as_deref()
+            .is_some_and(|t| FOOTER_PLACEHOLDER_TYPES.contains(&t))
+    }
+
+    /// A slot for slide content: neither a title, subtitle nor footer.
+    pub fn is_content_slot(&self) -> bool {
+        !self.is_title_slot() && !self.is_footer_slot()
+    }
+
     pub fn same_slot(&self, other: &Self) -> bool {
         self.ph_type == other.ph_type && self.ph_idx == other.ph_idx
     }
@@ -125,12 +152,109 @@ pub struct TemplateSlideLayout {
     /// colour map. `None` for picture or gradient backgrounds.
     #[serde(default)]
     pub background: Option<Color>,
+    /// Frames `[x, y, width, height]` in points of the master and layout shapes that are not
+    /// placeholders (logos, rules, panels) and that slides on this layout show.
+    #[serde(default)]
+    pub artwork: Vec<[f32; 4]>,
 }
 
+/// Placeholder types that carry footer chrome rather than slide content.
+pub const FOOTER_PLACEHOLDER_TYPES: [&str; 4] = ["ftr", "sldNum", "dt", "hdr"];
+
 impl TemplateSlideLayout {
+    /// The rectangles content may occupy on this layout, in points: each content slot (not a
+    /// title, subtitle or footer), or, on a layout without one, the area between the title band
+    /// and the footers inside 5% side margins.
+    pub fn content_regions(&self, slide_width: f32, slide_height: f32) -> Vec<[f32; 4]> {
+        let slots: Vec<[f32; 4]> = self
+            .placeholders
+            .iter()
+            .filter(|ph| ph.is_content_slot())
+            .map(TemplatePlaceholder::frame)
+            .collect();
+        if !slots.is_empty() {
+            return slots;
+        }
+        let margin_x = slide_width * 0.05;
+        let top = self
+            .placeholders
+            .iter()
+            .filter(|ph| ph.is_title_slot())
+            .map(|ph| ph.y_pt + ph.height_pt)
+            .fold(slide_height * 0.05, f32::max)
+            + slide_height * 0.02;
+        let bottom = self
+            .placeholders
+            .iter()
+            .filter(|ph| ph.is_footer_slot())
+            .map(|ph| ph.y_pt)
+            .fold(slide_height * 0.95, f32::min)
+            - slide_height * 0.02;
+        if bottom > top {
+            vec![[margin_x, top, slide_width - 2.0 * margin_x, bottom - top]]
+        } else {
+            Vec::new()
+        }
+    }
+
+    /// Artwork a slide must not cover: every [`Self::artwork`] frame smaller than 90% of the
+    /// slide. Larger shapes are background.
+    pub fn protected_artwork(&self, slide_width: f32, slide_height: f32) -> Vec<[f32; 4]> {
+        let slide_area = (slide_width * slide_height).max(1.0);
+        self.artwork
+            .iter()
+            .copied()
+            .filter(|[_, _, w, h]| w * h < 0.9 * slide_area)
+            .collect()
+    }
+
+    /// Whether the layout has a title slot.
+    pub fn has_title(&self) -> bool {
+        self.placeholders.iter().any(TemplatePlaceholder::is_title)
+    }
     /// The placeholder a `placeholder="..."` value binds on this layout.
     pub fn placeholder(&self, spec: &str) -> Result<&TemplatePlaceholder, &'static str> {
         match_placeholder_in_layout(self, spec)
+    }
+}
+
+/// `template-policy.json`: what a project accepts from its template, kept with the deck.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct TemplatePolicy {
+    /// sha256 of every template revision the deck is accepted against.
+    pub accepted_revisions: Vec<String>,
+    /// Font sizes in points approved for a placeholder type (`title`, `body`, ...) or `*`
+    /// for any, in addition to the size the layout gives it.
+    pub approved_sizes: HashMap<String, Vec<f32>>,
+    /// Sample slides approved for verbatim reuse.
+    pub approved_slides: Vec<ApprovedSlide>,
+}
+
+/// A template sample slide approved for verbatim reuse, tied to the template revision and to
+/// the slide's content, so a changed template or slide needs a new approval.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ApprovedSlide {
+    /// sha256 of the template file.
+    pub template_sha256: String,
+    /// The slide's part, `ppt/slides/slideN.xml`.
+    pub slide: String,
+    /// sha256 of the slide part's XML.
+    pub content_sha256: String,
+    /// What the slide is for, as the approver described it.
+    pub purpose: String,
+}
+
+impl TemplatePolicy {
+    /// Whether `size_pt` is approved for a placeholder of `ph_type`.
+    pub fn approves_size(&self, ph_type: Option<&str>, size_pt: f32) -> bool {
+        let kind = ph_type.unwrap_or("body");
+        [kind, "*"].iter().any(|key| {
+            self.approved_sizes
+                .get(*key)
+                .is_some_and(|sizes| sizes.iter().any(|s| (s - size_pt).abs() < 0.05))
+        })
     }
 }
 

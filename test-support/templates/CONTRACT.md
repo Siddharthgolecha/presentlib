@@ -91,6 +91,36 @@ the case needs one. Its cells are tests in `template_contract.rs`.
 
 Without `bind="auto"` nothing changes: `probe.html` slide 7 still lays its free box out from (0, 0).
 
+## Conformance (plan step 4)
+
+`lint --strict` and `build --strict` run the same checks. `--no-template-fidelity` turns them off, and
+`lint --template-fidelity` runs them without `--strict`. Each finding starts with its rule id, and
+`template-exception="rule: reason"` on the element, a container or the slide accepts that rule there.
+An exception that accepts nothing, or gives no reason, is a warning. `template-policy.json` next to the
+deck approves sizes per placeholder type (`"approved_sizes": {"title": [36]}`, `*` for any type).
+
+[`conformance/deck.html`](conformance/deck.html) builds with `--template ../fixture-rev1.potx`. Its
+cells are tests in `template_contract.rs`.
+
+| Case (conformance slide) | Rule |
+|---|---|
+| A fill and a face outside the theme (1) | `color`, `font` |
+| The same fill with an exception (2) | Accepted, counted in the summary |
+| A box across both content slots, and one over the logo (3) | `safe-area`, `artwork` |
+| An exception with no use, and one with no reason (4) | Warnings |
+| The layout's title left empty (5) | `title` |
+| A heading on `Blank` (6) | `blank`, naming `Title Only` |
+| A 36 pt title (approved), then a 40 pt one (7, 8) | `size` on slide 8 only |
+| `show-master-artwork="false"` (9) | `master-artwork` |
+
+Other rules: `frame` (a bound placeholder moved or resized), `footer` (an empty template footer) and
+`theme` (`theme=` on a templated deck). A colour counts as on-palette only when it is linked to one of
+the template's theme slots, so presentlib's built-in colours don't pass by accident.
+
+The summary line counts slides that conform, exceptions by rule, and objects per class: A and B for
+bound placeholders (B when the element authors a text property), C and D for free objects (D when it
+has a literal fill, text colour or font), E for template footers and F for reused slides.
+
 ## What PowerPoint does (now measured)
 
 - **Change Layout** remaps placeholders by type and index. Content without a matching slot is kept as an
