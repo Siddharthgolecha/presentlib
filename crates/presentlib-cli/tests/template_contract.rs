@@ -1281,3 +1281,267 @@ fn template_build_without_a_base_writes_the_source_deck_as_the_template() {
     ));
     assert!(part(&ext, "[Content_Types].xml").contains("presentationml.template.main+xml"));
 }
+
+// Plan step 8: diff and migration.
+
+/// `fixture-rev2.potx` with `edits` (part name, from, to) applied, written to `dir/name`.
+fn rev2_variant(dir: &Path, name: &str, edits: &[(&str, &str, &str)]) -> PathBuf {
+    use std::io::Write as _;
+    let bytes = std::fs::read(rev(2)).unwrap();
+    let mut source = ZipArchive::new(Cursor::new(bytes)).expect("zip");
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options = zip::write::SimpleFileOptions::default();
+    for i in 0..source.len() {
+        let mut file = source.by_index(i).unwrap();
+        let entry = file.name().expect("name").into_owned();
+        let mut text = Vec::new();
+        file.read_to_end(&mut text).unwrap();
+        for (part, from, to) in edits {
+            if *part == entry {
+                let xml = String::from_utf8(text).unwrap();
+                assert!(xml.contains(from), "{entry} has no {from}");
+                text = xml.replace(from, to).into_bytes();
+            }
+        }
+        zip.start_file(entry, options).unwrap();
+        zip.write_all(&text).unwrap();
+    }
+    let path = dir.join(name);
+    std::fs::write(&path, zip.finish().unwrap().into_inner()).unwrap();
+    path
+}
+
+const MIGRATE_DECK: &str = r#"<!-- kept as written -->
+<deck title="Migrate"   template="fixture-rev1.potx" footers="template">
+  <slide layout="Title Only">
+    <h1 placeholder="title">Inherited</h1>
+  </slide>
+  <slide layout="Title Only">
+    <h1 placeholder="title" style="font-size: 28pt">Explicit</h1>
+  </slide>
+  <slide layout='Two Content'>
+    <h1 placeholder="title">Two</h1>
+    <p placeholder="idx:2">Right</p>
+  </slide>
+  <include src="part.html"/>
+</deck>
+"#;
+
+const MIGRATE_PART: &str = r#"<slide layout="Two Content">
+  <h1 placeholder="title">Included</h1>
+  <p placeholder="idx:1">Left</p>
+</slide>
+"#;
+
+/// A project with `deck` on rev 1, `part.html`, rev 1 and 2 and a policy accepting rev 1.
+fn migrate_project(deck: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().expect("tempdir");
+    std::fs::write(dir.path().join("deck.html"), deck).unwrap();
+    std::fs::write(dir.path().join("part.html"), MIGRATE_PART).unwrap();
+    for n in [1, 2] {
+        std::fs::copy(rev(n), dir.path().join(format!("fixture-rev{n}.potx"))).unwrap();
+    }
+    let sha = presentlib_parse::load_template(&rev(1)).unwrap().sha256;
+    std::fs::write(
+        dir.path().join("template-policy.json"),
+        format!("{{\"accepted_revisions\":[\"{sha}\"]}}\n"),
+    )
+    .unwrap();
+    dir
+}
+
+fn migrate(dir: &Path, to: &Path, extra: &[&str]) -> (bool, String, String) {
+    let deck = dir.join("deck.html");
+    let mut all: Vec<&std::ffi::OsStr> = vec![
+        "template".as_ref(),
+        "migrate".as_ref(),
+        deck.as_os_str(),
+        "--to".as_ref(),
+        to.as_os_str(),
+    ];
+    all.extend(extra.iter().map(|a| std::ffi::OsStr::new(*a)));
+    let out = presentlib(&all);
+    (
+        out.status.success(),
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn template_diff_labels_each_match_and_lists_the_changes() {
+    let out = presentlib(&[
+        "template".as_ref(),
+        "diff".as_ref(),
+        rev(1).as_os_str(),
+        rev(2).as_os_str(),
+    ]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(out.status.success(), "{text}");
+    assert!(
+        text.contains("Light/Two Content -> Light/Two Columns (signature)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("Light/Title Only -> Light/Title Only (name)"),
+        "{text}"
+    );
+    assert!(text.contains("title: 28 -> 32 pt"), "{text}");
+    assert!(text.contains("Light: accent1 #0B6E99 -> #7A3E9D"), "{text}");
+    assert!(
+        text.contains("Light: heading font Arial -> Trebuchet MS"),
+        "{text}"
+    );
+}
+
+#[test]
+fn migrate_dry_run_reports_and_writes_nothing() {
+    let dir = migrate_project(MIGRATE_DECK);
+    let to = dir.path().join("fixture-rev2.potx");
+    let (ok, out, err) = migrate(dir.path(), &to, &[]);
+    assert!(ok, "{out}{err}");
+    assert!(
+        out.contains("slide 3: Two Content -> Two Columns (signature)"),
+        "{out}"
+    );
+    assert!(
+        out.contains("edit part.html: slide 4 layout=\"Two Content\" -> \"Two Columns\""),
+        "{out}"
+    );
+    assert!(
+        out.contains("keeps its own value (class B): slide 2 <h1>: size"),
+        "{out}"
+    );
+    assert!(
+        !out.contains("[drift]"),
+        "the check runs on the advanced policy: {out}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("deck.html")).unwrap(),
+        MIGRATE_DECK
+    );
+    let sheet = std::fs::read_to_string(dir.path().join("build/migrate/index.html")).unwrap();
+    assert!(
+        sheet.contains("after-03.svg") && dir.path().join("build/migrate/before-04.svg").exists()
+    );
+}
+
+#[test]
+fn migrate_write_edits_spans_and_keeps_the_intent_of_each_title() {
+    let dir = migrate_project(MIGRATE_DECK);
+    let to = dir.path().join("fixture-rev2.potx");
+    let (ok, out, err) = migrate(dir.path(), &to, &["--write", "--no-sheet"]);
+    assert!(ok, "{out}{err}");
+    let deck = std::fs::read_to_string(dir.path().join("deck.html")).unwrap();
+    let expected = MIGRATE_DECK
+        .replace("fixture-rev1.potx", "fixture-rev2.potx")
+        .replace("layout='Two Content'", "layout='Two Columns'");
+    assert_eq!(deck, expected, "only the values change");
+    let included = std::fs::read_to_string(dir.path().join("part.html")).unwrap();
+    assert_eq!(included, MIGRATE_PART.replace("Two Content", "Two Columns"));
+    let policy = std::fs::read_to_string(dir.path().join("template-policy.json")).unwrap();
+    let rev2_sha = presentlib_parse::load_template(&rev(2)).unwrap().sha256;
+    assert!(
+        policy.contains(&rev2_sha)
+            && !policy.contains(&presentlib_parse::load_template(&rev(1)).unwrap().sha256)
+    );
+
+    // The intent regression: after the rebuild the inherited title follows rev 2's 32 pt, and
+    // the explicit 28 pt stays.
+    let deck = parse_deck_file_with_template(&dir.path().join("deck.html"), None).unwrap();
+    let laid = layout_deck(&style_deck(&deck));
+    let pptx = render_pptx_bytes(&laid, Some(dir.path())).unwrap();
+    let inherited = shape_with_text(&pptx, 1, "Inherited");
+    assert!(!inherited.contains("sz=\""), "{inherited}");
+    assert!(shape_with_text(&pptx, 2, "Explicit").contains("sz=\"2800\""));
+    assert!(part(&pptx, "ppt/slideMasters/slideMaster1.xml").contains("sz=\"3200\""));
+    let again = migrate(dir.path(), &to, &[]);
+    assert!(
+        again.0 && again.1.contains("already built on this revision"),
+        "{}",
+        again.1
+    );
+}
+
+#[test]
+fn migrate_needs_accept_for_a_match_by_position_only() {
+    let dir = migrate_project(
+        r#"<deck template="fixture-rev1.potx" footers="template">
+  <slide layout="Two Pictures"><h1 placeholder="title">Pictures</h1></slide>
+</deck>
+"#,
+    );
+    let layout = "ppt/slideLayouts/slideLayout4.xml";
+    let to = rev2_variant(
+        dir.path(),
+        "reordered.potx",
+        &[
+            (layout, "name=\"Two Pictures\"", "name=\"Gallery\""),
+            (layout, "idx=\"13\"", "idx=\"15\""),
+            (layout, "idx=\"14\"", "idx=\"16\""),
+        ],
+    );
+    let (ok, out, err) = migrate(dir.path(), &to, &["--write", "--no-sheet"]);
+    assert!(!ok, "{out}");
+    assert!(out.contains("Two Pictures -> Gallery (position)"), "{out}");
+    assert!(
+        err.contains("only by its position; confirm with --accept \"Two Pictures=Gallery\""),
+        "{err}"
+    );
+    assert!(
+        std::fs::read_to_string(dir.path().join("deck.html"))
+            .unwrap()
+            .contains("Two Pictures")
+    );
+
+    let (ok, out, err) = migrate(
+        dir.path(),
+        &to,
+        &["--write", "--no-sheet", "--accept", "Two Pictures=Gallery"],
+    );
+    assert!(ok, "{out}{err}");
+    assert!(out.contains("(accepted)"), "{out}");
+    assert!(
+        std::fs::read_to_string(dir.path().join("deck.html"))
+            .unwrap()
+            .contains("layout=\"Gallery\"")
+    );
+}
+
+#[test]
+fn migrate_stops_on_an_ambiguous_match_and_lists_computed_values() {
+    let dir = migrate_project(
+        r#"<deck template="fixture-rev1.potx" footers="template">
+  <script>const L = "Two Content";</script>
+  <slide layout="Title and Content"><h1 placeholder="title">Content</h1></slide>
+  <slide layout="{{ L }}"><h1 placeholder="title">Computed</h1></slide>
+</deck>
+"#,
+    );
+    let to = rev2_variant(
+        dir.path(),
+        "renamed.potx",
+        &[
+            (
+                "ppt/slideLayouts/slideLayout2.xml",
+                "name=\"Title and Content\"",
+                "name=\"Content\"",
+            ),
+            (
+                "ppt/slideLayouts/slideLayout7.xml",
+                "name=\"Accent Band\"",
+                "name=\"Band\"",
+            ),
+        ],
+    );
+    let (ok, out, err) = migrate(dir.path(), &to, &["--no-sheet"]);
+    assert!(!ok, "{out}");
+    assert!(
+        err.contains("layout 'Title and Content' matches Content, Band"),
+        "{err}"
+    );
+    assert!(
+        out.contains("layout=\"{{ L }}\" is computed by the deck; change it to give"),
+        "{out}"
+    );
+}

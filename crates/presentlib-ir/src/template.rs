@@ -449,6 +449,14 @@ impl TemplatePackage {
     }
 }
 
+/// The placeholder a `placeholder=` spec selects on `layout`, if it selects exactly one.
+pub fn match_spec<'a>(
+    layout: &'a TemplateSlideLayout,
+    spec: &str,
+) -> Option<&'a TemplatePlaceholder> {
+    match_placeholder_in_layout(layout, spec).ok()
+}
+
 fn match_placeholder_in_layout<'a>(
     layout: &'a TemplateSlideLayout,
     spec: &str,

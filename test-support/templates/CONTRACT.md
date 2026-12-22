@@ -45,8 +45,8 @@ cargo test -p presentlib-cli --test template_contract -- --include-ignored
 4. **Reset Slide** in PowerPoint, on every slide, done by hand (PowerPoint's AppleScript has no Reset
    Slide), then saved. Results are under "Reset Slide" below.
 5. **Browse for Themes** with rev 2 (AppleScript `apply template`), then saved.
-6. **Rebuild** with `--template fixture-rev2.potx`. It stands in for `template migrate` + rebuild
-   until step 8 exists.
+6. **Rebuild** with `--template fixture-rev2.potx`, measured before step 8 existed. `template
+   migrate` + rebuild now covers this column: see "Diff and migration" below.
 7. **Decompile** the build, rebuild it, and verify the round trip.
 
 ## Measured matrix
@@ -201,6 +201,43 @@ On the fixture, a Quote layout on the Dark master and a Big Number layout on Lig
 in PowerPoint without a repair prompt. A deck on the extended template binds the Quote layout
 with no properties of its own (class A), in the Dark theme. These cells are tests in
 `template_contract.rs`.
+
+## Diff and migration (plan step 8)
+
+`presentlib template diff fixture-rev1.potx fixture-rev2.potx` maps each layout of the old revision
+onto the new one and says how it found the match:
+
+1. `accepted`: given with `--accept OLD=NEW`.
+2. `name`: the same name on the paired master. Masters pair by name, then by order.
+3. `signature`: the same content placeholders by type and idx, footers left out. More than one
+   candidate is ambiguous.
+4. `position`: the same place among the master's layouts.
+
+It then lists what changed for each placeholder (removed, new idx, frame, size, font, added) and
+in each master's theme (accent and dark/light colours, heading and body fonts). On the fixture,
+`Two Content` becomes `Two Columns` by signature, the Light title frame moves and grows from 28 to
+32 pt, accent1 and accent3 change, and the heading font becomes Trebuchet MS.
+
+`presentlib template migrate deck.html --to fixture-rev2.potx` uses the same map:
+
+- **Dry run by default.** It prints the map for each slide and the edits it would make, and writes
+  a before/after contact sheet to `build/migrate/index.html`. It also lists the bound text that
+  keeps its own values (class B) and runs conformance on the new revision, as the policy will
+  stand after the migration, which re-checks the geometry of free content (classes C and D).
+- **What stops the run:** a match by position only, which needs `--accept`; an ambiguous match;
+  a layout with no match; and a bound placeholder with no counterpart on the new layout. Each
+  message gives the `--accept` to write.
+- **`--write`** edits only the attribute values that change, `layout=`, `placeholder=` and the
+  deck's `template=`, in whichever file holds them, including `<include>`d files. Formatting,
+  quotes and comments stay as written. It then moves the accepted revision in
+  `template-policy.json` from the old sha256 to the new one.
+- **Computed values** (`{{ }}`, `p-for`, data files) are listed as manual changes, never
+  rewritten.
+
+The intent regression passes through `migrate` + rebuild: the inherited title writes no size and
+takes rev 2's 32 pt from the master, and the explicit 28 pt is written as `sz="2800"`. These cells
+are tests in `template_contract.rs`. The position-only and ambiguous cases use rev 2 with layouts
+renamed in the test.
 
 ## What PowerPoint does (now measured)
 
