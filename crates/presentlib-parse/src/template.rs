@@ -86,7 +86,53 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
         extra_default_types,
         extra_override_types,
         max_media_index,
+        default_text_style: entry_text(&entries, "ppt/presentation.xml")
+            .and_then(default_text_style_element),
     })
+}
+
+/// The `<p:defaultTextStyle>…</p:defaultTextStyle>` element of `presentation.xml`, verbatim.
+/// Only taken when it uses the `p:` and `a:` prefixes the output declares and declares no
+/// namespaces of its own, so it can be copied into presentlib's `presentation.xml` as is.
+fn default_text_style_element(presentation_xml: &str) -> Option<String> {
+    const OPEN: &str = "<p:defaultTextStyle>";
+    const CLOSE: &str = "</p:defaultTextStyle>";
+    const MAX_BYTES: usize = 64 * 1024;
+    let start = presentation_xml.find(OPEN)?;
+    let end = start + presentation_xml[start..].find(CLOSE)? + CLOSE.len();
+    let element = &presentation_xml[start..end];
+    if element.len() > MAX_BYTES || element.contains("xmlns") {
+        return None;
+    }
+    // The element is copied verbatim into the output, so it must be well formed on its own,
+    // with only `p:` / `a:` elements and no comments, processing instructions or DTD.
+    let mut reader = Reader::from_str(element);
+    let mut depth = 0usize;
+    loop {
+        match reader.read_event() {
+            Ok(Event::Start(e)) => {
+                copyable_element(&e)?;
+                depth += 1;
+            }
+            Ok(Event::Empty(e)) => copyable_element(&e)?,
+            Ok(Event::End(_)) => depth = depth.checked_sub(1)?,
+            Ok(Event::Text(_) | Event::GeneralRef(_)) => {}
+            Ok(Event::Eof) => break,
+            _ => return None,
+        }
+    }
+    (depth == 0).then(|| element.to_owned())
+}
+
+/// A `p:` or `a:` element whose attributes are all unprefixed, so none (such as `r:id`) can
+/// point at a package part the output does not have.
+fn copyable_element(e: &BytesStart<'_>) -> Option<()> {
+    let name = e.name();
+    let own = name.as_ref().starts_with(b"p:") || name.as_ref().starts_with(b"a:");
+    let plain_attributes = e
+        .attributes()
+        .all(|attr| attr.is_ok_and(|attr| !attr.key.as_ref().contains(&b':')));
+    (own && plain_attributes).then_some(())
 }
 
 /// Every non-directory ZIP entry, keyed by its normalised path.
@@ -799,5 +845,32 @@ mod tests {
         };
         let layouts = parse_layouts(&entries, &[master1, master2], &theme);
         assert_eq!(layouts[0].placeholders[0].x_pt, 20.0);
+    }
+
+    #[test]
+    fn default_text_style_is_kept_only_when_it_can_be_copied_verbatim() {
+        let wrap = |style: &str| {
+            format!("<p:presentation><p:sldSz cx=\"1\" cy=\"1\"/>{style}</p:presentation>")
+        };
+        let plain = r#"<p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1100"><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle>"#;
+        assert_eq!(
+            default_text_style_element(&wrap(plain)).as_deref(),
+            Some(plain)
+        );
+        for rejected in [
+            // A relationship id would point at a part the output does not have.
+            r#"<p:defaultTextStyle><a:lvl1pPr><a:defRPr><a:hlinkClick r:id="rId9"/></a:defRPr></a:lvl1pPr></p:defaultTextStyle>"#,
+            r#"<p:defaultTextStyle><!-- note --><a:lvl1pPr/></p:defaultTextStyle>"#,
+            r#"<p:defaultTextStyle xmlns:x="urn:x"><a:lvl1pPr/></p:defaultTextStyle>"#,
+            r#"<p:defaultTextStyle><x:other/></p:defaultTextStyle>"#,
+            r#"<p:defaultTextStyle><a:lvl1pPr></p:defaultTextStyle>"#,
+        ] {
+            assert_eq!(
+                default_text_style_element(&wrap(rejected)),
+                None,
+                "{rejected}"
+            );
+        }
+        assert_eq!(default_text_style_element(&wrap("")), None);
     }
 }

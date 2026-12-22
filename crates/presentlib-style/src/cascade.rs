@@ -464,10 +464,13 @@ pub(crate) fn style_node(
     };
     let mut typography = cx.typography;
     let mut flex_size_authored = false;
+    let mut authored_text = crate::AuthoredText::default();
     let scoped = cx.cascade(site, &mut style, parent_style.font_size, |name| {
         typography.record(name);
+        authored_text.record(name);
         flex_size_authored |= matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
     });
+    style.authored_text = authored_text;
     if style.dir != parent_style.dir
         && !typography.contains("text-align")
         && matches!(

@@ -20,6 +20,49 @@ pub struct AudioSources {
     pub animation: Option<AudioSource>,
 }
 
+/// Text properties declared on a node itself (by CSS, an inline style or an attribute),
+/// as opposed to inherited or defaulted. Not inherited by children.
+///
+/// The writer uses this to keep an authored value that happens to equal the template's
+/// inherited one, so the value stays put when the template changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthoredText(u16);
+
+impl AuthoredText {
+    pub const FAMILY: u16 = 1;
+    pub const SIZE: u16 = 1 << 1;
+    pub const WEIGHT: u16 = 1 << 2;
+    pub const ITALIC: u16 = 1 << 3;
+    pub const COLOR: u16 = 1 << 4;
+    pub const LINE_HEIGHT: u16 = 1 << 5;
+    pub const ALIGN: u16 = 1 << 6;
+    pub const LETTER_SPACING: u16 = 1 << 7;
+
+    fn bit(name: &str) -> u16 {
+        match name {
+            "font" | "font-family" => Self::FAMILY,
+            "size" | "font-size" => Self::SIZE,
+            "weight" | "font-weight" => Self::WEIGHT,
+            "font-style" | "italic" => Self::ITALIC,
+            "color" => Self::COLOR,
+            "line-height" => Self::LINE_HEIGHT,
+            "text-align" | "align" => Self::ALIGN,
+            "letter-spacing" => Self::LETTER_SPACING,
+            _ => 0,
+        }
+    }
+
+    /// Note a declared property name.
+    pub fn record(&mut self, name: &str) {
+        self.0 |= Self::bit(name);
+    }
+
+    /// Whether any of the given property bits was declared.
+    pub fn has(self, bits: u16) -> bool {
+        self.0 & bits != 0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BackgroundImage {
     pub src: String,
@@ -399,6 +442,10 @@ pub struct ComputedStyle {
     /// Optional CSS SmartArt ColorScheme (e.g. `smartart-colors: monochrome;`).
     pub smartart_colors: Option<String>,
 
+    /// Text properties declared on this node itself. Not inherited.
+    #[serde(default)]
+    pub authored_text: AuthoredText,
+
     // Typography (inherited)
     pub color: Color,
     pub font_family: String,
@@ -555,6 +602,7 @@ impl ComputedStyle {
         traits: InheritedTraits,
     ) -> Self {
         Self {
+            authored_text: AuthoredText::default(),
             display,
             explicit_block: false,
             flex_direction: FlexDirection::Column,

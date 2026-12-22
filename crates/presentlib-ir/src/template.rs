@@ -134,6 +134,10 @@ pub struct TemplatePackage {
     pub extra_default_types: Vec<(String, String)>,
     pub extra_override_types: Vec<(String, String)>,
     pub max_media_index: usize,
+    /// The template's `<p:defaultTextStyle>` element, verbatim, for the output's
+    /// `presentation.xml`. Text styles that only this element sets (often the footer size)
+    /// would otherwise fall back to PowerPoint's 18 pt default.
+    pub default_text_style: Option<String>,
 }
 
 impl TemplatePackage {

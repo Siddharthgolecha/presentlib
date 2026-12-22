@@ -19,10 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Text bound to a template placeholder starts from the layout's text style: its size, weight, slant, font, colour, alignment, anchor, line spacing and insets, resolved through the layout, the master's text styles, the presentation defaults and the theme. HTML tag defaults no longer apply to it, so `<h1 placeholder="title">` is no longer bold at 2em. CSS that targets the element still wins. Layout, overflow checks and previews use the inherited values.
 - Leave inherited properties out of placeholder XML. A placeholder in its layout frame has no `<a:xfrm>`, and its runs, paragraphs and body omit the size, weight, font, colour, alignment, line spacing, insets, anchor and autofit they inherit, along with the default rectangle, fill and outline, so PowerPoint applies the template's own values. Placeholders are no longer marked as text boxes.
+- Keep a text property you set on placeholder text even when it equals the layout's value. An explicit `font-size: 28pt` on a 28 pt layout, or `font-family: Arial` when the theme font is Arial, is now written, so it stays put when the template's master changes. Only properties the element (or a span) declares count; values it inherits stay out of the XML.
 
 ### Fixed
 
 - Give slide masters ids that no template layout uses. With a template of two or more masters, the second master took the id of the first master's first layout, and PowerPoint repaired the file on open.
+- Carry the template's `p:defaultTextStyle` into the output. Without it PowerPoint used its own 18 pt default, so text styled only by the template's defaults, such as footers, came out larger than the template's.
 - Decompile a layout placeholder without its own frame, such as a footer that takes its position from the master, instead of dropping its binding.
 - Match corporate template layout names with surrounding whitespace.
 - Honor paragraph alignment for inline equations in PowerPoint.

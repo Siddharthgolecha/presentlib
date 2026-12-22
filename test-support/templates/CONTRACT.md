@@ -55,9 +55,9 @@ cargo test -p presentlib-cli --test template_contract -- --include-ignored
 | Object (probe slide) | 1 Build | 2 Master edit | 3 Change Layout | 5 Browse for Themes | 6 Rebuild rev 2 | 7 Decompile |
 |---|---|---|---|---|---|---|
 | **A** Inherited title (1) | ✔ No size, frame or font written | ✔ 32 pt, Trebuchet | ✔ Takes the Dark layout's font, colour and background | ✔ New frame, 32 pt, Trebuchet | ✔ | ✔ Binding kept · ✘ `<h1>` comes back as `<p>` |
-| **B** Explicit 28 pt on the 28 pt layout (2) | ✘ **Size dropped** (equal to the inherited value) | ✘ Becomes 32 pt | ✔ Title kept; the body has no slot and becomes an orphan placeholder (`idx=4294967295`, own frame), text kept | ✘ Becomes 32 pt | ✔ `sz="2800"` written, but only because 28 ≠ 32 now | ✘ Body dropped (see below) |
+| **B** Explicit 28 pt on the 28 pt layout (2) | ✔ `sz="2800"` written (authored), *fixed in M1 step 2; it was dropped as equal to the inherited value* | ✔ Stays 28 pt while the inherited title moves to 32 pt (*re-measured*) | ✔ Title kept; the body has no slot and becomes an orphan placeholder (`idx=4294967295`, own frame), text kept | ✔ Stays 28 pt (*re-measured*) | ✔ Written as authored | ✘ Body dropped (see below) |
 | **B** 36 pt override (3) | ✔ `sz="3600"` | ✔ Stays 36 pt; the font follows | ✔ 36 pt kept. On `Two Pictures` the body becomes an orphan and both picture slots stay empty | ✔ 36 pt kept | ✔ | ✘ Body dropped |
-| **B** Literal Arial, equal to the major font (4) | ✘ **Face dropped** | ✘ Becomes Trebuchet | ✔ On `Accent Band` it takes the layout's white title colour | ✘ Becomes Trebuchet | ✔ Arial written, but only because it now differs | ✘ Body dropped |
+| **B** Literal Arial, equal to the major font (4) | ✔ Arial written (authored), *fixed in M1 step 2* | ✔ Stays Arial (*re-measured*) | ✔ On `Accent Band` it takes the layout's white title colour | ✔ Stays Arial (*re-measured*) | ✔ Written as authored | ✘ Body dropped |
 | **C** accent1, accent3 and dk2 token shapes (5) | ✘ All `srgbClr`. accent3 and dk2 are both `1F3A5F`, so the slot is lost | ✘ Shapes keep their old colours. Master artwork (the logo) follows ✔ | — | ✘ Shapes keep their old colours | ✔ The rebuild re-resolves the tokens | ✔ |
 | **C** Free text with no font (5, 7) | ✘ Written as literal Arial, so free content is class D by default | ✘ | — | ✘ | ✔ | ✔ |
 | **C** Table and chart (6) | ✘ Table: 32 literal colours, no `tableStyleId`, literal Arial. Chart: 7 literal colours, literal Arial. Title, gridlines and labels are present | ✘ | — | ✘ | ✔ | ✔ |
@@ -66,7 +66,7 @@ cargo test -p presentlib-cli --test template_contract -- --include-ignored
 | Dark layout named by zip path (8) | ✔ Links the Dark master. PowerPoint draws Georgia and Verdana on dark ✔. ✘ presentlib's preview draws Arial (it uses one theme) | ✔ Unaffected | — | ✘ **Moves to the Light master** (PowerPoint applies rev 2's first master to every slide and matches layouts by name) | ✔ | ✔ |
 | Dark `clrMapOvr` layout (9) | ✔ PowerPoint draws dark text on light. ✘ **presentlib's preview is blank**: its background ignores the override while its text follows it, so the text is dark on dark | ✔ | — | ✘ Moves to the Light master | ✔ | ✔ |
 | Layout's own background and title colour (10) | ✔ PowerPoint and the preview agree | ✔ The background follows accent1 | ✔ Moved to `Title and Content`, light | ✔ | ✔ | ✔ |
-| **E** Footer and slide number (all) | ✔ Bound. ✘ **PowerPoint draws them at 18 pt, not 11 pt**: the output has no `p:defaultTextStyle`, so PowerPoint writes its own 18 pt default. The preview shows 11 pt | ✔ | ✔ Re-placed on the new layout | ✔ 11 pt (the template brings its `defaultTextStyle`) | ✔ | ✔ |
+| **E** Footer and slide number (all) | ✔ Bound, and PowerPoint draws them at 11 pt: the output carries the template's `p:defaultTextStyle` (*fixed in M1 step 2; before, PowerPoint wrote its own 18 pt default*) | ✔ | ✔ Re-placed on the new layout | ✔ 11 pt (the template brings its `defaultTextStyle`) | ✔ | ✔ |
 | Bare layout name in both masters (11) | ✘ Silently resolves to the first match (Light), with no warning | — | — | — | — | — |
 | Renamed layout (7, rev 2) | — | — | — | ✔ PowerPoint maps it to `Two Columns` (same type and position) | ✘ Warning, then a silent fallback to `Title and Content`. ✔ `--strict` fails | — |
 | Package with two masters | ✘ **PowerPoint repaired the file**: master ids collided with layout ids. **Fixed in this change** ✔ | — | — | — | — | — |
@@ -115,7 +115,10 @@ What changes in the plan because of these measurements:
 - **Template updates:** the guide must say that Browse for Themes doesn't keep master assignments on
   multi-master templates. The supported upgrade path is `template migrate` + rebuild (step 8).
 - **Step 2** gains `p:defaultTextStyle` (measured: 18 pt footers in PowerPoint) and explicit equal values
-  (measured: lost on a master edit and on Browse for Themes).
+  (measured: lost on a master edit and on Browse for Themes). Both are done and re-measured in PowerPoint
+  (2026-12-22): footers at 11 pt; the explicit 28 pt title and the literal Arial title survive the master
+  edit and Browse for Themes. A text property counts as authored when the element itself declares it (CSS,
+  inline style or attribute) or a span sets it; an inherited ancestor rule doesn't count.
 - **Step 1:** presentlib's preview must use the effective theme and colour map of each layout (measured:
   slide 8 drawn in the wrong fonts, slide 9 blank). Theme tokens must resolve through the colour map. On
   your IBM Quantum template, `text` is written as `FFFFFF`: its theme stores dk1 as white and its master

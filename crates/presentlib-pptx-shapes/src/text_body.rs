@@ -18,7 +18,7 @@ use presentlib_pptx_core::drawingml::{Insets, color_xml};
 use presentlib_pptx_core::parts::{
     SlideCtx, SlideRel, add_rel, office_rel_type, resolve_slide_target,
 };
-use presentlib_style::{TextDecoration, TextTransform};
+use presentlib_style::{AuthoredText, TextDecoration, TextTransform};
 
 /// Fixed id PowerPoint uses for slide-number fields.
 const SLIDE_NUMBER_FIELD_ID: &str = "{B6F15528-F159-4107-2D40-2645B0B1B221}";
@@ -45,6 +45,9 @@ pub(crate) struct RunStyle<'a> {
     /// Text style inherited from a template placeholder; run properties equal to it are left
     /// out so PowerPoint applies the layout's values.
     pub inherited: Option<&'a TemplateTextStyle>,
+    /// Properties the author declared on the node. They are written even when they equal the
+    /// inherited value, so they stay put when the template changes.
+    pub authored: AuthoredText,
 }
 
 impl<'a> RunStyle<'a> {
@@ -63,27 +66,39 @@ impl<'a> RunStyle<'a> {
             slide,
             slide_targets: None,
             inherited: None,
+            authored: ln.style.authored_text,
         }
     }
 
-    fn inherits_size(&self, size_pt: f32) -> bool {
-        self.inherited
-            .and_then(|t| t.font_size_pt)
-            .is_some_and(|inherited| pt_to_hundredths(inherited) == pt_to_hundredths(size_pt))
+    fn inherits_size(&self, size_pt: f32, authored: AuthoredText) -> bool {
+        !authored.has(AuthoredText::SIZE)
+            && self
+                .inherited
+                .and_then(|t| t.font_size_pt)
+                .is_some_and(|inherited| pt_to_hundredths(inherited) == pt_to_hundredths(size_pt))
     }
 
-    fn inherits_flag(&self, value: bool, pick: fn(&TemplateTextStyle) -> Option<bool>) -> bool {
-        self.inherited.and_then(pick) == Some(value)
+    fn inherits_flag(
+        &self,
+        value: bool,
+        authored: bool,
+        pick: fn(&TemplateTextStyle) -> Option<bool>,
+    ) -> bool {
+        !authored && self.inherited.and_then(pick) == Some(value)
     }
 
-    fn inherits_color(&self, color: Color) -> bool {
-        (self.opacity - 1.0).abs() < 0.001 && self.inherited.and_then(|t| t.color) == Some(color)
+    fn inherits_color(&self, color: Color, authored: AuthoredText) -> bool {
+        !authored.has(AuthoredText::COLOR)
+            && (self.opacity - 1.0).abs() < 0.001
+            && self.inherited.and_then(|t| t.color) == Some(color)
     }
 
-    fn inherits_family(&self, family: &str) -> bool {
-        self.inherited
-            .and_then(|t| t.font_family.as_deref())
-            .is_some_and(|inherited| inherited == family)
+    fn inherits_family(&self, family: &str, authored: AuthoredText) -> bool {
+        !authored.has(AuthoredText::FAMILY)
+            && self
+                .inherited
+                .and_then(|t| t.font_family.as_deref())
+                .is_some_and(|inherited| inherited == family)
     }
 }
 
@@ -142,6 +157,9 @@ fn inherits_line_spacing(ln: &LayoutNode, para: &[RichSpan]) -> bool {
     let Some(text) = inherited_text(ln) else {
         return false;
     };
+    if ln.style.authored_text.has(AuthoredText::LINE_HEIGHT) {
+        return false;
+    }
     if presentlib_layout::paragraph_line_spacing(para, &ln.style, ln.effective_font_size).is_some()
     {
         return false;
@@ -169,6 +187,9 @@ pub(crate) fn paragraph_align(node: &LayoutNode) -> &'static str {
 /// `algn` for a paragraph, or `None` when a template placeholder inherits the same alignment.
 fn paragraph_align_attr(node: &LayoutNode) -> Option<&'static str> {
     let algn = paragraph_align(node);
+    if node.style.authored_text.has(AuthoredText::ALIGN) {
+        return Some(algn);
+    }
     let inherited = inherited_text(node)
         .and_then(|t| t.align)
         .map(drawingml_alignment);
@@ -181,12 +202,21 @@ struct RunFace {
     color: Color,
     bold: bool,
     italic: bool,
+    /// The shape's authored properties plus those the span sets itself.
+    authored: AuthoredText,
 }
 
 /// `<a:rPr>` for a run, with the shared color/font children and optional hyperlink.
 fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>) -> El {
     let font_size_pt = extra.font_size_override.unwrap_or(style.font_size_pt);
     let font_family = extra.font_family_override.unwrap_or(style.font_family);
+    let mut authored = face.authored;
+    if extra.font_size_override.is_some() {
+        authored.record("font-size");
+    }
+    if extra.font_family_override.is_some() {
+        authored.record("font-family");
+    }
     let spc = (style.letter_spacing_pt.abs() > 0.01)
         .then(|| (style.letter_spacing_pt * 100.0).round() as i32);
     let lang = extra.lang.unwrap_or("en-US");
@@ -194,15 +224,19 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
         .attr("lang", lang)
         .attr_opt(
             "sz",
-            (!style.inherits_size(font_size_pt)).then(|| pt_to_hundredths(font_size_pt)),
+            (!style.inherits_size(font_size_pt, authored)).then(|| pt_to_hundredths(font_size_pt)),
         )
         .attr_opt(
             "b",
-            (!style.inherits_flag(face.bold, |t| t.bold)).then_some(u8::from(face.bold)),
+            (!style.inherits_flag(face.bold, authored.has(AuthoredText::WEIGHT), |t| t.bold))
+                .then_some(u8::from(face.bold)),
         )
         .attr_opt(
             "i",
-            (!style.inherits_flag(face.italic, |t| t.italic)).then_some(u8::from(face.italic)),
+            (!style.inherits_flag(face.italic, authored.has(AuthoredText::ITALIC), |t| {
+                t.italic
+            }))
+            .then_some(u8::from(face.italic)),
         )
         .attr_opt("u", extra.underline.then_some("sng"))
         .attr_opt("strike", extra.strikethrough.then_some("sngStrike"))
@@ -210,7 +244,7 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
         .attr_opt("spc", spc)
         .attr("dirty", 0)
         .child_opt(
-            (!style.inherits_color(face.color))
+            (!style.inherits_color(face.color, authored))
                 .then(|| El::new("a:solidFill").raw(color_xml(face.color, style.opacity))),
         );
     if let Some(hl) = extra.highlight {
@@ -219,7 +253,7 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
     // DrawingML selects a font by script. Carry the requested family for
     // East Asian and complex-script runs as well as Latin; applications can
     // still substitute a font if that family lacks the required glyphs.
-    if !style.inherits_family(font_family) {
+    if !style.inherits_family(font_family, authored) {
         rpr = rpr
             .child(El::new("a:latin").attr("typeface", font_family))
             .child(El::new("a:ea").attr("typeface", font_family))
@@ -249,19 +283,27 @@ pub(crate) fn end_paragraph_properties(style: &RunStyle<'_>, lang: Option<&str>)
         .attr("lang", lang.unwrap_or("en-US"))
         .attr_opt(
             "sz",
-            (!style.inherits_size(style.font_size_pt))
+            (!style.inherits_size(style.font_size_pt, style.authored))
                 .then(|| pt_to_hundredths(style.font_size_pt)),
         )
         .attr_opt(
             "b",
-            (!style.inherits_flag(style.bold, |t| t.bold)).then_some(u8::from(style.bold)),
+            (!style.inherits_flag(style.bold, style.authored.has(AuthoredText::WEIGHT), |t| {
+                t.bold
+            }))
+            .then_some(u8::from(style.bold)),
         )
         .attr_opt(
             "i",
-            (!style.inherits_flag(style.italic, |t| t.italic)).then_some(u8::from(style.italic)),
+            (!style.inherits_flag(
+                style.italic,
+                style.authored.has(AuthoredText::ITALIC),
+                |t| t.italic,
+            ))
+            .then_some(u8::from(style.italic)),
         )
         .attr("dirty", 0);
-    if style.inherits_family(style.font_family) {
+    if style.inherits_family(style.font_family, style.authored) {
         return el;
     }
     el.child(El::new("a:latin").attr("typeface", style.font_family))
@@ -394,10 +436,23 @@ pub(crate) fn build_rich_run_xml(
         );
     }
 
+    let mut authored = style.authored;
+    for (set, name) in [
+        (span.color.is_some(), "color"),
+        (span.bold.is_some(), "font-weight"),
+        (span.italic.is_some(), "font-style"),
+        (span.font_size.is_some(), "font-size"),
+        (span.font_family.is_some(), "font-family"),
+    ] {
+        if set {
+            authored.record(name);
+        }
+    }
     let face = RunFace {
         color,
         bold: span.bold.unwrap_or(style.bold),
         italic: span.italic.unwrap_or(style.italic),
+        authored,
     };
 
     if let (Some(field), Some(slide)) = (span.field, style.slide) {
@@ -581,6 +636,7 @@ pub fn build_notes_tx_body(
         slide: None,
         slide_targets: None,
         inherited: None,
+        authored: AuthoredText::default(),
     };
     let mut tx_body = El::new("p:txBody")
         .child(El::new("a:bodyPr"))

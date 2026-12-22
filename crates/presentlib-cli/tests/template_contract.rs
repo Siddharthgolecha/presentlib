@@ -99,7 +99,6 @@ fn inherited_title_writes_no_size_and_follows_the_template() {
 }
 
 #[test]
-#[ignore = "plan step 2: write authored values even when they equal the inherited value"]
 fn explicit_title_size_equal_to_the_layout_is_kept() {
     // Class B: `font-size: 28pt` on the 28 pt layout must be written, so that a master edit to
     // 32 pt in PowerPoint leaves it at 28 pt. Today it is dropped on rev 1.
@@ -111,7 +110,6 @@ fn explicit_title_size_equal_to_the_layout_is_kept() {
 }
 
 #[test]
-#[ignore = "plan step 2: keep a literal face that equals the theme font"]
 fn literal_font_equal_to_the_theme_font_is_kept() {
     let title = shape_with_text(&build_probe(1), 4, "Literal Arial title");
     assert!(
@@ -154,7 +152,6 @@ fn hex_colour_stays_literal() {
 }
 
 #[test]
-#[ignore = "plan step 2: carry p:defaultTextStyle from the template"]
 fn presentation_keeps_the_template_default_text_style() {
     // Footer text takes its 11 pt only from defaultTextStyle; without it PowerPoint uses 18 pt.
     let xml = part(&build_probe(1), "ppt/presentation.xml");

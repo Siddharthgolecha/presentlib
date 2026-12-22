@@ -126,6 +126,10 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     if !font_families.is_empty() {
         pres = pres.child(embedded_font_list(font_families));
     }
+    // Schema order: after `p:embeddedFontLst`, before `p:extLst` (the sections).
+    if let Some(style) = template.and_then(|tpl| tpl.default_text_style.as_deref()) {
+        pres = pres.raw(style);
+    }
     if !sections.is_empty() {
         pres = pres.child(section_extension(sections, slide_count));
     }

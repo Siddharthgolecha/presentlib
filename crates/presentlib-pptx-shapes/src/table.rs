@@ -230,6 +230,7 @@ impl TableRenderCtx<'_> {
             slide: None,
             slide_targets: Some(self.slide_targets),
             inherited: None,
+            authored: presentlib_style::AuthoredText::default(),
         }
     }
 
