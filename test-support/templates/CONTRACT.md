@@ -121,6 +121,28 @@ The summary line counts slides that conform, exceptions by rule, and objects per
 bound placeholders (B when the element authors a text property), C and D for free objects (D when it
 has a literal fill, text colour or font), E for template footers and F for reused slides.
 
+## Template brief and `init --template` (plan step 5)
+
+`presentlib template inspect fixture-rev1.potx` groups the 9 layouts into 8 families by master
+and placeholder signature (Light's Title and Content and Accent Band share one), names each
+layout with the shortest unambiguous value (`Light/Title and Content`, `Two Content`), and lists
+each layout's placeholders, regions, protected artwork and effective background. It indexes the
+3 sample slides by layout, title, contents, font sizes and content sha256. `-o DIR` writes
+`TEMPLATE.md`, `template.json` and `previews/`: a preview per layout with each slot labelled by
+the value that binds it, a preview per sample slide, and `index.html`, the contact sheet.
+
+`presentlib init DIR --template fixture-rev1.potx` copies the template into `DIR/template/`
+(ignored by its own `.gitignore` unless `--commit-template`), writes the brief there, accepts the
+template's sha256 in `template-policy.json`, and writes a `bind="auto"` deck with one slide per
+family that has a title. That deck conforms on rev 1 (7/7, no class B objects).
+`init DIR --refresh fixture-rev2.potx` puts rev 2 in `template/rev-<sha>/` and leaves rev 1
+current. Building on rev 2 then reports `[drift]`, and the slide on the renamed Two Content
+layout no longer counts as conforming. These cells are tests in `template_contract.rs`.
+
+On the IBM Quantum template the brief finds 45 layouts in 21 families and 97 sample slides,
+reports the 2× canvas (margins at least 64 pt, body 28–36 pt) and the inverted dk1/lt1 theme,
+and lists the 6 layouts with content slots but no title.
+
 ## What PowerPoint does (now measured)
 
 - **Change Layout** remaps placeholders by type and index. Content without a matching slot is kept as an
@@ -188,7 +210,7 @@ What changes in the plan because of these measurements:
 
 These facts come from `IBM-Quantum_Presentation-Template_Plex-Embed.potx`, read only. Its content is
 never copied here.
-- One master; 1920 × 1080 pt (2×); 90 layouts, 44 of them with their own background (all `bg1`, white
+- One master; 1920 × 1080 pt (2×); 45 layouts, 44 of them with their own background (all `bg1`, white
   through the colour map); `defaultTextStyle` 36 pt.
 - The theme stores dk1 as `FFFFFF` and lt1 as `000000`. The master's colour map is inverted to match
   (`bg1=dk1`, `tx1=lt1`), so effective text is black on white. presentlib wrote the `text` token as

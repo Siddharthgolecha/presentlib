@@ -101,6 +101,26 @@ pub fn template_conformance(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) 
                 .into(),
         });
     }
+    if let Some(policy) = policy
+        && !policy.accepted_revisions.is_empty()
+        && !policy
+            .accepted_revisions
+            .iter()
+            .any(|rev| rev.eq_ignore_ascii_case(&tpl.sha256))
+    {
+        out.diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Warning,
+            slide: None,
+            node_id: None,
+            span: None,
+            message: format!(
+                "[drift] the template (sha256 {}) is not a revision template-policy.json \
+                 accepts; compare it with `presentlib template diff <accepted> <new>`, then \
+                 migrate the deck, or add its sha256 to accepted_revisions",
+                &tpl.sha256[..tpl.sha256.len().min(12)]
+            ),
+        });
+    }
     for slide in &deck.slides {
         out.summary.slides += 1;
         if slide.root.node.attrs.contains_key("pptx") {
@@ -133,7 +153,13 @@ pub fn template_conformance(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) 
         for (sum, n) in out.summary.classes.iter_mut().zip(classes) {
             *sum += n;
         }
-        if findings.is_empty() {
+        // A slide naming a layout the template does not have was laid out on a fallback; the
+        // layout pass already warns about the name.
+        let unknown_layout = slide
+            .layout
+            .as_deref()
+            .is_some_and(|name| tpl.layout_candidates(name).is_empty());
+        if findings.is_empty() && !unknown_layout {
             out.summary.conforming_slides += 1;
         }
         out.diagnostics.extend(findings);

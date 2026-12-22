@@ -1,4 +1,4 @@
-mod template_preview;
+pub(crate) mod template_preview;
 
 use std::path::PathBuf;
 use std::process::ExitCode;

@@ -36,3 +36,4 @@ pdf-writer = "0.12"
 tempfile = "3"
 
 zip.workspace = true
+sha2.workspace = true

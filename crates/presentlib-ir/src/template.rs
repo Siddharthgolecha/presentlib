@@ -4,7 +4,7 @@
 //! Loading a template from a file lives in `presentlib-parse`; this module only holds the data
 //! and the lookups over it.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -258,6 +258,26 @@ impl TemplatePolicy {
     }
 }
 
+/// A slide inside the template package: an example of how the brand uses a layout.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TemplateSample {
+    /// 1-based position in the template's slide order.
+    pub number: usize,
+    /// The slide part, `ppt/slides/slideN.xml`.
+    pub part: String,
+    /// The layout part the slide uses.
+    pub layout_path: Option<String>,
+    /// sha256 of the slide part's XML, which an approval for verbatim reuse is tied to.
+    pub content_sha256: String,
+    /// The text of its title placeholder.
+    pub title: Option<String>,
+    /// How many objects of each kind it holds: `title`, `text`, `table`, `chart`, `picture`,
+    /// `diagram`, `group`, `shape`, `connector`.
+    pub contents: BTreeMap<String, usize>,
+    /// The distinct font sizes its text sets, in points, smallest first.
+    pub font_sizes_pt: Vec<f32>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TemplateZipEntry {
     pub zip_path: String,
@@ -281,6 +301,11 @@ pub struct TemplatePackage {
     /// `presentation.xml`. Text styles that only this element sets (often the footer size)
     /// would otherwise fall back to PowerPoint's 18 pt default.
     pub default_text_style: Option<String>,
+    /// sha256 of the template file, as hex. A project's `template-policy.json` accepts
+    /// revisions by this hash.
+    pub sha256: String,
+    /// The slides the template ships with, in its slide order.
+    pub samples: Vec<TemplateSample>,
 }
 
 impl TemplatePackage {

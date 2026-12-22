@@ -8,7 +8,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use presentlib_ir::security::{CompileOptions, ResourceLimits, SecurityPolicy};
 use std::path::PathBuf;
 
-use commands::{build, decompile, dev, init, inspect, lint, verify};
+use commands::{build, decompile, dev, init, inspect, lint, template, verify};
 use pipeline::CliResult;
 
 #[derive(Parser)]
@@ -60,6 +60,8 @@ enum Commands {
     Verify(verify::VerifyArgs),
     /// Decompile a .pptx file into editable presentlib HTML + CSS + JS source
     Decompile(decompile::DecompileArgs),
+    /// Describe a corporate template for the decks written on it
+    Template(template::TemplateArgs),
 }
 
 fn main() -> ExitCode {
@@ -104,5 +106,6 @@ fn run(cli: Cli) -> CliResult<ExitCode> {
         Commands::Init(args) => init::run(args),
         Commands::Verify(args) => verify::run(args),
         Commands::Decompile(args) => decompile::run(args),
+        Commands::Template(args) => template::run(args),
     })
 }

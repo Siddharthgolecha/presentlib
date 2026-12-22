@@ -7,7 +7,7 @@ use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions};
 
 use crate::pipeline::CliResult;
 
-pub(super) fn add_artwork(laid: &mut LayoutDeck, pptx: &Path) -> CliResult<()> {
+pub(crate) fn add_artwork(laid: &mut LayoutDeck, pptx: &Path) -> CliResult<()> {
     let project = presentlib_decompile::decompile_template_artwork(
         &presentlib_ir::security::read_input(pptx)?,
     )?;

@@ -484,3 +484,244 @@ fn conformance_summary_counts_slides_and_classes() {
     let [a, b, _, d, e, f] = summary.classes;
     assert!(a > 0 && b == 2 && d > 0 && e > 0 && f == 0, "{summary}");
 }
+
+// Plan step 5: the template brief, `init --template` and revisions.
+
+fn presentlib(args: &[&std::ffi::OsStr]) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(args)
+        .output()
+        .expect("runs presentlib")
+}
+
+fn rev(n: u8) -> PathBuf {
+    fixture_dir().join(format!("fixture-rev{n}.potx"))
+}
+
+#[test]
+fn template_inspect_groups_layouts_into_families_and_indexes_the_samples() {
+    let out = presentlib(&[
+        "template".as_ref(),
+        "inspect".as_ref(),
+        rev(1).as_os_str(),
+        "--json".as_ref(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let brief: serde_json::Value = serde_json::from_slice(&out.stdout).expect("json");
+    let layouts = brief["layouts"].as_array().expect("layouts");
+    assert_eq!(layouts.len(), 9);
+    let reference = |name: &str| {
+        layouts
+            .iter()
+            .filter(|l| l["name"] == name)
+            .map(|l| l["reference"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    // A name two masters share is qualified; a unique one is not.
+    assert_eq!(
+        reference("Title and Content"),
+        ["Light/Title and Content", "Dark/Title and Content"]
+    );
+    assert_eq!(reference("Two Content"), ["Two Content"]);
+    // Title and Content and Accent Band share a signature in the Light master; the Dark
+    // master's Title and Content is its own family.
+    let families = brief["families"].as_array().expect("families");
+    let light = families
+        .iter()
+        .find(|f| f["master"] == "Light" && f["signature"] == "title + content")
+        .expect("Light title + content family");
+    assert_eq!(
+        light["layouts"],
+        serde_json::json!(["Light/Title and Content", "Accent Band"])
+    );
+    assert!(
+        families
+            .iter()
+            .any(|f| f["master"] == "Dark" && f["signature"] == "title + content")
+    );
+    // The logo is protected artwork; the dark layouts are flagged.
+    let two = layouts.iter().find(|l| l["name"] == "Two Content").unwrap();
+    assert_eq!(
+        two["protected_artwork"],
+        serde_json::json!([[872.0, 28.0, 40.0, 40.0]])
+    );
+    assert_eq!(two["content_regions"].as_array().unwrap().len(), 2);
+    assert!(
+        layouts
+            .iter()
+            .any(|l| l["name"] == "Accent Band" && l["dark"] == true)
+    );
+    // The three sample slides, with their layouts, titles and sizes.
+    let samples = brief["samples"].as_array().expect("samples");
+    assert_eq!(samples.len(), 3);
+    assert_eq!(samples[1]["layout"], "Light/Title and Content");
+    assert_eq!(
+        samples[1]["title"],
+        "Sample content slide with a 36 pt title"
+    );
+    assert_eq!(samples[1]["font_sizes_pt"], serde_json::json!([36.0]));
+    assert_eq!(samples[1]["content_sha256"].as_str().unwrap().len(), 64);
+    assert!(brief["quirks"].as_array().unwrap().iter().any(|q| {
+        q.as_str()
+            .unwrap()
+            .contains("'Title and Content' is a layout in Light, Dark")
+    }));
+}
+
+#[test]
+fn template_inspect_writes_the_brief_and_a_contact_sheet() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = presentlib(&[
+        "template".as_ref(),
+        "inspect".as_ref(),
+        rev(1).as_os_str(),
+        "-o".as_ref(),
+        dir.path().as_os_str(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let md = std::fs::read_to_string(dir.path().join("TEMPLATE.md")).expect("TEMPLATE.md");
+    assert!(md.contains("### Dark · title + content"), "{md}");
+    assert!(
+        md.contains("`placeholder=\"idx:2\"` obj [512, 108, 400, 360], 18 pt, Arial"),
+        "{md}"
+    );
+    let previews = dir.path().join("previews");
+    for n in 1..=9 {
+        assert!(
+            previews.join(format!("layout-{n:02}.svg")).is_file(),
+            "layout {n}"
+        );
+    }
+    for n in 1..=3 {
+        assert!(
+            previews.join(format!("sample-{n:02}.svg")).is_file(),
+            "sample {n}"
+        );
+    }
+    let index = std::fs::read_to_string(previews.join("index.html")).expect("index.html");
+    assert!(index.contains("layout=\"Dark/Title and Content\""));
+}
+
+#[test]
+fn init_template_seeds_a_project_that_conforms() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let project = dir.path().join("talk");
+    let out = presentlib(&[
+        "init".as_ref(),
+        project.as_os_str(),
+        "--template".as_ref(),
+        rev(1).as_os_str(),
+        "--no-previews".as_ref(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for file in [
+        "deck.html",
+        "theme.css",
+        "template-policy.json",
+        "template/fixture-rev1.potx",
+        "template/TEMPLATE.md",
+        "template/template.json",
+        "template/.gitignore",
+    ] {
+        assert!(project.join(file).is_file(), "{file}");
+    }
+    let deck = std::fs::read_to_string(project.join("deck.html")).unwrap();
+    assert!(
+        deck.contains("template=\"template/fixture-rev1.potx\" bind=\"auto\" footers=\"template\"")
+    );
+    assert!(deck.contains("<slide layout=\"Dark/Title and Content\">"));
+    let policy: presentlib_ir::TemplatePolicy =
+        serde_json::from_slice(&std::fs::read(project.join("template-policy.json")).unwrap())
+            .expect("policy");
+    let sha = presentlib_parse::sha256_hex(&std::fs::read(rev(1)).unwrap());
+    assert_eq!(policy.accepted_revisions, [sha]);
+
+    let deck_path = project.join("deck.html");
+    let lint = presentlib(&["lint".as_ref(), deck_path.as_os_str(), "--strict".as_ref()]);
+    let stdout = String::from_utf8_lossy(&lint.stdout);
+    assert!(
+        lint.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&lint.stderr)
+    );
+    assert!(
+        stdout.contains("template conformance: 7/7 slides conform"),
+        "{stdout}"
+    );
+    assert!(stdout.contains("B 0 with own values"), "{stdout}");
+}
+
+#[test]
+fn init_refresh_keeps_the_accepted_revision_and_drift_is_reported() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let project = dir.path();
+    let init = presentlib(&[
+        "init".as_ref(),
+        project.as_os_str(),
+        "--template".as_ref(),
+        rev(1).as_os_str(),
+        "--no-previews".as_ref(),
+    ]);
+    assert!(init.status.success());
+    let refresh = presentlib(&[
+        "init".as_ref(),
+        project.as_os_str(),
+        "--refresh".as_ref(),
+        rev(2).as_os_str(),
+        "--no-previews".as_ref(),
+    ]);
+    assert!(
+        refresh.status.success(),
+        "{}",
+        String::from_utf8_lossy(&refresh.stderr)
+    );
+    let sha2 = presentlib_parse::sha256_hex(&std::fs::read(rev(2)).unwrap());
+    let rev_copy = project
+        .join("template")
+        .join(format!("rev-{}", &sha2[..12]))
+        .join("fixture-rev2.potx");
+    assert!(rev_copy.is_file());
+    assert!(project.join("template/fixture-rev1.potx").is_file());
+    // A second template can't be added with --template.
+    let again = presentlib(&[
+        "init".as_ref(),
+        project.as_os_str(),
+        "--template".as_ref(),
+        rev(2).as_os_str(),
+        "--no-previews".as_ref(),
+    ]);
+    assert!(!again.status.success());
+    assert!(String::from_utf8_lossy(&again.stderr).contains("--refresh"));
+
+    let deck = project.join("deck.html");
+    let accepted = presentlib(&["lint".as_ref(), deck.as_os_str(), "--strict".as_ref()]);
+    assert!(accepted.status.success());
+    let drifted = presentlib(&[
+        "lint".as_ref(),
+        deck.as_os_str(),
+        "--strict".as_ref(),
+        "--template".as_ref(),
+        rev_copy.as_os_str(),
+    ]);
+    let output = String::from_utf8_lossy(&drifted.stdout).into_owned()
+        + &String::from_utf8_lossy(&drifted.stderr);
+    assert!(!drifted.status.success());
+    assert!(
+        output.contains("[drift]") && output.contains("template diff"),
+        "{output}"
+    );
+    // Rev 2 renames Two Content, so that slide no longer conforms.
+    assert!(output.contains("6/7 slides conform"), "{output}");
+}

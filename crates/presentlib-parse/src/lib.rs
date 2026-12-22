@@ -13,7 +13,7 @@ use presentlib_ir::{AssetProvider, Deck};
 use thiserror::Error;
 
 pub use html::{MAX_ELEMENT_DEPTH, MarkupScan, ScannedElement, ScannedText, scan_markup};
-pub use template::{TemplateError, load_template, parse_template};
+pub use template::{TemplateError, load_template, parse_template, sha256_hex};
 
 #[cfg(feature = "script")]
 pub use presentlib_script::{ExtensionContext, ExtensionRegistry, register_review_extensions};
