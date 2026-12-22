@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-22
+
 ### Added
 
 - Add `<deck footers="template">`, which puts each template layout's footer placeholder (with the text the layout holds, such as the company name) and slide-number placeholder on every slide that does not bind them. Slides marked `no-footer` or `no-master` are left out.
@@ -20,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document working on a corporate template: chapter 7 of the guide gains "Starting from a template", "What follows the template", "Automatic binding", "Conformance" and "Updating a template", and the API and HTML references list the `template` commands, `init --template`, `bind`, `template-fidelity` and `template-exception`. The API reference says which template checks the Python bindings leave to the CLI.
 - Check template conformance in `lint --strict` and `build --strict` (`--no-template-fidelity`, or `<deck template-fidelity="off">`, turns it off; decompile writes the attribute, because a decompiled deck's template is the file it came from). Beyond frames, sizes and footers, it reports fonts and colours outside the template's theme, content outside the layout's content slots or over the master's artwork, hidden master artwork, a missing slide title, a heading on `Blank` where a title layout fits, and `theme=` on a templated deck. Each finding names its rule, and `template-exception="rule: reason"` accepts it on an element, a container or a slide; an exception that accepts nothing warns. `template-policy.json` next to the deck approves font sizes per placeholder type. A summary counts conforming slides, exceptions by rule, and objects by how they follow the template.
 - List each placeholder's resolved text style, and the default text of footer, header and date placeholders, in `presentlib inspect --native`.
+- Document installing the CLI on macOS (Apple Silicon or Intel) with Homebrew: `brew install siddharthgolecha/presentlib/presentlib`. Source builds stay in the API reference.
+- Add `improve.md` to the presentlib-deck skill, for improving a draft that already exists, including a `.pptx`: decompile it with a round-trip report, audit it against the skill's standard, and rebuild it without overwriting the original.
 - Support independent horizontal and vertical error bars on scatter series, including plus-only and minus-only directions. Custom magnitudes stay editable in PowerPoint's workbook.
 - Add per-effect animation diagnostics and an opt-in `verify --native --fail-on-loss` check for CI.
 
@@ -33,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With a template of more than one master, style each slide with its layout's master theme: its colours, through the layout's colour map, and its fonts, in layout, previews and the PowerPoint file. Name a layout `Master/Layout` (for example `Dark/Title and Content`). A bare name that more than one master uses now warns with the candidates, so `--strict` fails.
 - Scale default text sizes with a template's canvas. On a 1920 pt wide template, text without a size starts at twice the size it has on a 960 pt slide.
 - The presentlib-deck skill works inside a corporate template: a new `references/templates.md` gives the inheritance contract, `init --template` and the brief, the order to work in (template layout, sample slide, extended template, declared exception), sample-slide extraction and approval, migration, and the conformance summary at hand-over. Its sizes are given for a 960 pt wide slide and scale with the canvas, and on a template its colours are theme tokens.
+- The presentlib-deck skill plans each slide before any markup: its claim, form, data and source, and density. The plan is checked against one standard (story, facts, density, charts, look, text, accessibility, no interaction), and the hand-over checklist asks for it. The skill bans a short coloured bar above a headline or label, and asks for visual density, such as proportional bars, pictograms and maps, in decks that are read alone. The plugin version is now 0.10.0, so installed copies update.
 
 ### Fixed
 
@@ -44,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Carry the template's `p:defaultTextStyle` into the output. Without it PowerPoint used its own 18 pt default, so text styled only by the template's defaults, such as footers, came out larger than the template's.
 - Preview an inherited slide background through the layout's colour map, so a dark master's layout that maps the background back to light no longer previews dark text on dark. Decompile reads each slide through its own master's theme and colour map.
 - Decompile a layout placeholder without its own frame, such as a footer that takes its position from the master, instead of dropping its binding.
+- Pass the Homebrew formula's version test, which compared the CLI's output with a version object instead of its string.
+- Re-export the launch trailer movie from the committed `deck.pptx`. The published picture came from an older build that collapsed leading spaces in the code cards, so nested lines sat flush with their parent. The trailer folder also keeps the soundtrack's cue reference.
+- Fit the Artemis briefing and the TfL ridership guide examples with Linux font metrics, laying out the rocket facts in two flexible rows with room for wrapped labels.
 - Match corporate template layout names with surrounding whitespace.
 - Honor paragraph alignment for inline equations in PowerPoint.
 - Keep operator limits typeset when previewing long inline equations in SVG and PNG.
@@ -435,7 +443,8 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.6.0...v0.7.0
