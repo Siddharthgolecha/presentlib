@@ -43,6 +43,7 @@ presentlib build my-deck/deck.html --strict  # write my-deck/deck.pptx
 | `inspect` | Dump the parsed or laid-out deck as JSON |
 | `verify` | Build, then render a PDF with LibreOffice |
 | `decompile` | Convert a `.pptx` back into HTML, CSS and JS |
+| `template` | Inspect, extend, compare and migrate corporate templates |
 
 All commands take their input as the first argument. `--help` on any command prints its flags.
 
@@ -52,7 +53,14 @@ All commands take their input as the first argument. `--help` on any command pri
 |---|---|
 | `DIR` | `.` (current directory) |
 
-Creates `theme.css` and `deck.html` in `DIR`. Existing files are not overwritten.
+| Flag | Meaning |
+|---|---|
+| `--template FILE` | Start from a corporate `.pptx`/`.potx`. Copies it into `template/` with its brief (`TEMPLATE.md`, `template.json`) and previews, accepts it in `template-policy.json`, and writes a deck with one slide per layout family. |
+| `--commit-template` | With `--template`, track `template/` in git. By default it is ignored, since it is derived from the template. |
+| `--refresh FILE` | Add a new revision of the project's template under `template/rev-<sha>/`. The accepted revision stays current until the deck is migrated. |
+| `--no-previews` | Skip the template previews |
+
+Creates `theme.css` and `deck.html` in `DIR`. Existing files are not overwritten. See [Starting from a template](guide/07-templates-and-reuse.md#starting-from-a-template).
 
 ### `dev <INPUT>`
 
@@ -79,7 +87,8 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--pdf FILE` | none | Also write a multi-page PDF |
 | `--diagram-config FILE` | none | Configure local diagram providers |
 | `--show-boxes` | off | Draw dashed layout boxes in the SVG files |
-| `--strict` | off | Exit with a failure and write nothing if there are any warnings |
+| `--strict` | off | Exit with a failure and write nothing if there are any warnings. With a corporate template, also run the template conformance checks. |
+| `--no-template-fidelity` | off | Skip the conformance checks that `--strict` runs, as `<deck template-fidelity="off">` does for one deck |
 
 ```mermaid
 flowchart LR
@@ -101,7 +110,8 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--strict` | Exit with a failure if any warning is found |
 | `--accessibility` | Check that supported informative visuals have descriptions |
 | `--typography` | Report short text (six words or fewer) that wraps in the previews, and numbers split from their units |
-| `--template-fidelity` | With a corporate template, warn when a placeholder is moved or resized away from its layout frame, when CSS gives placeholder text another font size than the layout's, and when a slide leaves its layout's footer or slide-number placeholder empty (bind it, use `<deck footers="template">`, or mark the slide `no-footer`) |
+| `--template-fidelity` | With a corporate template, run the [conformance checks](guide/07-templates-and-reuse.md#conformance) without `--strict`: placeholder frames and sizes, empty footer and title slots, off-theme fonts and colours, content outside the layout's region or over its artwork. `--strict` runs them too. |
+| `--no-template-fidelity` | Skip the conformance checks that `--strict` runs |
 
 Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Errors always fail: parse and script errors, and errors reported on an element, such as a diagram provider that cannot run.
 
@@ -143,6 +153,19 @@ The default mode is a hybrid that infers rows, columns, grids and boxes and keep
 
 Output: `deck.html`, `styles.css`, `assets/`, and, depending on the flags, `exact-overrides.css`, `data.js` and `slides/`. The command prints the element counts and any warnings. It also prints next-step commands for `dev` and `build`.
 
+### `template <COMMAND>`
+
+| Command | Purpose |
+|---|---|
+| `template inspect TEMPLATE [-o DIR] [--json]` | Print the brief: masters, layout families with their placeholders, sizes and regions, sample slides and quirks. `-o` writes `TEMPLATE.md`, `template.json` and a contact sheet. |
+| `template extract-slide TEMPLATE N [-o DIR]` | Turn sample slide `N` into starter HTML and CSS, normalized against its layout (default `template/samples`) |
+| `template approve-slide TEMPLATE N --purpose TEXT` | Approve sample slide `N` for verbatim reuse in `template-policy.json`, tied to the template's sha256 and the slide's content |
+| `template build SOURCE [--base BASE] -o OUT [--css FILE]` | Write the `<layout>` elements of `SOURCE` as layouts into a copy of `BASE`, which is never written. Without `--base`, the source deck is the whole template. |
+| `template diff OLD NEW [--accept OLD=NEW] [--json]` | Map each layout of `OLD` onto `NEW` (by name, placeholder signature or position) and list the placeholder and theme changes |
+| `template migrate DECK --to NEW [--write] [--accept OLD=NEW]` | Move a deck to a new revision. A dry run by default, with a before/after contact sheet (`--sheet DIR`, `--no-sheet`). `--write` edits the deck's `layout=`, `placeholder=` and `template=` values and the policy. |
+
+See [Templates and reuse](guide/07-templates-and-reuse.md).
+
 ### Exit codes
 
 `0` on success. `1` on any error, or when `--strict` finds warnings. Errors print as `error: <message>`.
@@ -180,6 +203,7 @@ problems = presentlib_rs.lint_file("deck.html")              # list[str]
 - With `strict=True`, any warning raises `ValueError("strict layout check failed:\n...")` and no output is produced.
 - Warnings are strings like `[slide 2] <p> text overflows box vertically (needs 40.0pt, has 28.0pt)`.
 - The CLI `--css` option has no Python equivalent. Put the CSS in the deck with `<style>` or `<link>`.
+- A deck on a corporate template compiles as it does with the CLI: theme references for theme tokens, inherited placeholder properties left to the layout, `bind="auto"` and `footers="template"`. The template conformance checks, the approval of reused template slides and the `template` commands are CLI-only, so `strict=True` checks layout warnings only. Run `presentlib lint deck.html --strict` for conformance.
 
 ## WebAssembly
 

@@ -27,7 +27,12 @@ Full references (read when this sheet is not enough):
 ```
 size and theme go on <deck>, not <slide>. <style>/<script> go at deck level, not inside <slide>.
 Sections: `<section name="Part 1"><slide>...</slide></section>` directly inside <deck> makes native PowerPoint sections (does not affect layout).
-Templates: with a template, `<slide layout="Title Slide">` picks a template layout by name and placeholder="title|subTitle|body|pic|tbl|idx:N" on an element binds it to that placeholder. Not available in WASM.
+Templates: with a template, `<slide layout="Title Slide">` picks a template layout by name (`Master/Layout` when masters share a name) and placeholder="title|subTitle|body|pic|tbl|idx:N|none" on an element binds it to that placeholder. Not available in WASM.
+- Start with `presentlib init --template brand.potx dir` and read dir/template/TEMPLATE.md (layout families, placeholders, sizes, regions, sample slides). The deck gets `bind="auto"` (headings, charts, tables and text fill the layout's placeholders) and `footers="template"`.
+- Leave size, font, colour and position off bound text; the layout supplies them. Every property you set is written, even when equal to today's value, so an unset value follows the template and a set one does not.
+- Colours: bare theme tokens (`accent1`-`accent6`, `text`, `background`, `muted`, `surface`) become theme references; hex stays literal. Fonts: no `font-family`, or `heading`/`body`, become theme fonts.
+- `lint --strict` and `build --strict` check conformance (rules frame size footer title font color safe-area artwork master-artwork blank theme drift reuse). Declare a departure: `template-exception="size: reason; color: reason"` on an element, container or slide. `template-policy.json` approves sizes and reused slides. `<deck template-fidelity="off">` or `--no-template-fidelity` skips it.
+- `presentlib template inspect|extract-slide|approve-slide|build|diff|migrate`: brief; sample slide as starter HTML; approve a sample for `<slide pptx=...>` reuse; add `<layout name type master>` declarations (elements with placeholder= inside become placeholders) to a copy of the template (`--base`); compare revisions; move a deck to a new revision (dry run, `--write`, `--accept Old=New` for position-only matches).
 Rich notes: `<notes>` inside a slide accepts p, ul/ol/li and b i u s code mark a.
 Multi-file: `<include src="x.html" />`, `<slide src="slides/02.html" name="X" />`, `<link rel="component" href="c.html" />`.
 

@@ -1523,6 +1523,7 @@ dependencies = [
  "presentlib-style",
  "presentlib-svg",
  "pyo3",
+ "zip",
 ]
 
 [[package]]

@@ -31,7 +31,8 @@ pub(crate) struct LintArgs {
     /// layout's region or over its artwork). `--strict` runs these checks too.
     #[arg(long)]
     template_fidelity: bool,
-    /// Skip the template checks that `--strict` runs on a templated deck.
+    /// Skip the template checks that `--strict` runs on a templated deck, as
+    /// `<deck template-fidelity="off">` does for one deck.
     #[arg(long, conflicts_with = "template_fidelity")]
     no_template_fidelity: bool,
     /// Fail with non-zero exit code if any warning is emitted

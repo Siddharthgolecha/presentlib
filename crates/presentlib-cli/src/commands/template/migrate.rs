@@ -124,8 +124,9 @@ pub(crate) fn run(args: MigrateArgs) -> CliResult<ExitCode> {
         .filter(|d| d.level != presentlib_ir::DiagnosticLevel::Advisory)
         .count();
     println!(
-        "on the new revision: {} ({findings} findings)",
-        conformance.summary
+        "on the new revision: {} ({findings} finding{})",
+        conformance.summary,
+        if findings == 1 { "" } else { "s" }
     );
     for d in conformance.diagnostics.iter().take(20) {
         println!("  {}", d.message);

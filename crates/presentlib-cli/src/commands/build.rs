@@ -51,7 +51,8 @@ pub(crate) struct BuildArgs {
     /// corporate template, also run the template checks of `lint --template-fidelity`.
     #[arg(long)]
     strict: bool,
-    /// Skip the template checks that `--strict` runs on a templated deck.
+    /// Skip the template checks that `--strict` runs on a templated deck, as
+    /// `<deck template-fidelity="off">` does for one deck.
     #[arg(long)]
     no_template_fidelity: bool,
     /// Local configuration for optional draw.io, Mermaid and custom diagram providers
