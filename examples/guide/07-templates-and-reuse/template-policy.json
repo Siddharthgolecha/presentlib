@@ -1,5 +1,12 @@
 {
   "accepted_revisions": [],
   "approved_sizes": { "ctrTitle": [36], "title": [36] },
-  "approved_slides": []
+  "approved_slides": [
+    {
+      "template_sha256": "d33b19eb43c00078ec41ac7225be985ffd582b9c9eddbf8322a02e8b6a91d096",
+      "slide": "ppt/slides/slide1.xml",
+      "content_sha256": "b25eb541e2dd67cdb0f0a7b78b38f775a942ce1b5f25c92252e3c4cbe7e31e26",
+      "purpose": "The delivery confidence rating definitions, in the approved wording"
+    }
+  ]
 }

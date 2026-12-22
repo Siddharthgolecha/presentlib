@@ -317,7 +317,11 @@ fn render_layers(
     }
     let background_end = r.out.len();
     if let Some(tpl) = inputs.layout_tpl {
-        r.emit_children(&tpl.root.children);
+        // A slide shows its layout's artwork, not the prompts of the layout's placeholders.
+        match without_placeholders(&tpl.root.children) {
+            Some(artwork) => r.emit_children(&artwork),
+            None => r.emit_children(&tpl.root.children),
+        }
     }
     r.emit_children(&slide.root.children);
 
@@ -330,6 +334,27 @@ fn render_layers(
         body: r.out,
         capture,
     }
+}
+
+/// `nodes` without the placeholders an HTML `<layout>` declares, or `None` when it declares none.
+fn without_placeholders(nodes: &[LayoutNode]) -> Option<Vec<LayoutNode>> {
+    fn has_placeholder(nodes: &[LayoutNode]) -> bool {
+        nodes
+            .iter()
+            .any(|n| n.placeholder_match.is_some() || has_placeholder(&n.children))
+    }
+    fn strip(nodes: &[LayoutNode]) -> Vec<LayoutNode> {
+        nodes
+            .iter()
+            .filter(|n| n.placeholder_match.is_none())
+            .map(|n| {
+                let mut copy = n.clone();
+                copy.children = strip(&n.children);
+                copy
+            })
+            .collect()
+    }
+    has_placeholder(nodes).then(|| strip(nodes))
 }
 
 fn render_reused_slide(slide: &LayoutSlide, assets: AssetSource<'_>) -> String {

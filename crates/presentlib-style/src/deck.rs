@@ -28,6 +28,12 @@ pub struct StyledNode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StyledLayout {
     pub name: String,
+    /// `<layout type="...">`, the PowerPoint layout type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_type: Option<String>,
+    /// `<layout master="...">`, the base master for `presentlib template build`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master: Option<String>,
     pub root: StyledNode,
 }
 
@@ -173,10 +179,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let layouts = deck
         .layouts
         .iter()
-        .map(|lo| StyledLayout {
-            name: lo.name.clone(),
-            root: style_root(&lo.root, deck.size, &root_default, cx),
-        })
+        .map(|lo| style_layout(lo, deck.size, &root_default, cx))
         .collect();
 
     if animation_budget.exhausted() {
@@ -386,6 +389,20 @@ fn takes_placeholder_text(kind: &NodeKind) -> bool {
             | NodeKind::Row { .. }
             | NodeKind::Stack { .. }
     )
+}
+
+fn style_layout(
+    lo: &presentlib_ir::SlideLayoutDef,
+    size: presentlib_ir::SlideSize,
+    root_default: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) -> StyledLayout {
+    StyledLayout {
+        name: lo.name.clone(),
+        layout_type: lo.layout_type.clone(),
+        master: lo.master.clone(),
+        root: style_root(&lo.root, size, root_default, cx),
+    }
 }
 
 /// The layout text style of the template placeholder `node` binds, if it binds one.

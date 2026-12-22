@@ -576,6 +576,19 @@ pub(crate) fn build_tx_body(
 
     let rtl = ln.style.dir == presentlib_ir::TextDir::Rtl;
     let default_lang = ln.style.lang.as_deref().unwrap_or("en-US");
+    // An empty placeholder declared on a layout still has a text style: write it on an empty
+    // run, which the layout writer moves into the placeholder's list style.
+    let declared_empty = [vec![RichSpan::plain("")]];
+    let paragraphs = if paragraphs.iter().all(Vec::is_empty)
+        && ln
+            .placeholder_match
+            .as_ref()
+            .is_some_and(presentlib_layout::PlaceholderMatch::is_declared)
+    {
+        &declared_empty[..]
+    } else {
+        paragraphs
+    };
     if paragraphs.is_empty() {
         tx_body = tx_body.child(
             El::new("a:p")
@@ -600,7 +613,11 @@ pub(crate) fn build_tx_body(
                     .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size)),
             )
             .child_opt(crate::native_text::paragraph_bullet_font(ln))
-            .child_opt(crate::native_text::bullet(ln, None, index == 0))
+            .child_opt(crate::native_text::bullet(
+                ln,
+                paragraph_bullet_default(ln),
+                index == 0,
+            ))
             .child_opt(crate::native_text::tabs(ln));
             let runs: String = para
                 .iter()
@@ -618,6 +635,17 @@ pub(crate) fn build_tx_body(
         }
     }
     tx_body.to_xml()
+}
+
+/// `<a:buNone/>` for a paragraph (not a list item) in a content placeholder: the template's body
+/// style usually has bullets, and a paragraph has none.
+fn paragraph_bullet_default(ln: &LayoutNode) -> Option<El> {
+    let ph = ln.placeholder_match.as_ref()?;
+    let bulleted = match ph.ph_type.as_deref() {
+        None => true,
+        Some(kind) => !matches!(kind, "title" | "ctrTitle" | "ftr" | "sldNum" | "dt" | "hdr"),
+    };
+    bulleted.then(|| El::new("a:buNone"))
 }
 
 pub(crate) fn mixed_line_spacing(

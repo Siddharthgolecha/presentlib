@@ -298,10 +298,79 @@ fn lower_layout_def(el: &Element) -> Result<Option<SlideLayoutDef>, ParseError> 
             children.push(node);
         }
     }
+    let layout_type = match el.attrs.get("type").map(|value| value.trim()) {
+        None | Some("") => None,
+        Some(value) => match SLIDE_LAYOUT_TYPES
+            .iter()
+            .find(|t| t.eq_ignore_ascii_case(value))
+        {
+            Some(known) => Some((*known).to_string()),
+            None => {
+                return Err(ParseError::Html {
+                    line: el.span.line,
+                    col: el.span.col,
+                    message: format!(
+                        "<layout name=\"{name}\"> has an unknown type \"{value}\"; use a PowerPoint \
+                         layout type such as title, obj, twoObj, titleOnly, secHead, blank or cust"
+                    ),
+                });
+            }
+        },
+    };
+    let master = el
+        .attrs
+        .get("master")
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty());
     let mut root = build_ir_node(el, "layout", NodeKind::Column { children });
     root.id = None;
-    Ok(Some(SlideLayoutDef { name, root }))
+    Ok(Some(SlideLayoutDef {
+        name,
+        layout_type,
+        master,
+        root,
+    }))
 }
+
+/// The values of `ST_SlideLayoutType` (ECMA-376 part 1, 19.7.15).
+const SLIDE_LAYOUT_TYPES: [&str; 36] = [
+    "title",
+    "tx",
+    "twoColTx",
+    "tbl",
+    "txAndChart",
+    "chartAndTx",
+    "dgm",
+    "chart",
+    "txAndClipArt",
+    "clipArtAndTx",
+    "titleOnly",
+    "blank",
+    "txAndObj",
+    "objAndTx",
+    "objOnly",
+    "obj",
+    "txAndMedia",
+    "mediaAndTx",
+    "objOverTx",
+    "txOverObj",
+    "txAndTwoObj",
+    "twoObjAndTx",
+    "twoObjOverTx",
+    "fourObj",
+    "vertTx",
+    "clipArtAndVertTx",
+    "vertTitleAndTx",
+    "vertTitleAndTxOverChart",
+    "twoObj",
+    "objAndTwoObj",
+    "twoObjAndObj",
+    "cust",
+    "secHead",
+    "twoTxTwoObj",
+    "objTx",
+    "picTx",
+];
 
 /// Give every `<slot>` under `node` (including `node`) `flex="1"` unless the author set a flex,
 /// width, or height (attribute or inline style).

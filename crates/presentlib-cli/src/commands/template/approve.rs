@@ -43,16 +43,20 @@ pub(crate) fn run(args: ApproveArgs) -> CliResult<ExitCode> {
     } else {
         TemplatePolicy::default()
     };
-    policy
-        .approved_slides
-        .retain(|a| !(a.template_sha256 == tpl.sha256 && a.slide == sample.part));
-    policy.approved_slides.push(ApprovedSlide {
+    let approval = ApprovedSlide {
         template_sha256: tpl.sha256.clone(),
         slide: sample.part.clone(),
         content_sha256: sample.content_sha256.clone(),
         purpose: args.purpose.trim().to_owned(),
-    });
-    std::fs::write(&args.policy, serde_json::to_string_pretty(&policy)? + "\n")?;
+    };
+    // Approving what is already approved leaves the file as it is.
+    if !policy.approved_slides.contains(&approval) {
+        policy
+            .approved_slides
+            .retain(|a| !(a.template_sha256 == tpl.sha256 && a.slide == sample.part));
+        policy.approved_slides.push(approval);
+        std::fs::write(&args.policy, serde_json::to_string_pretty(&policy)? + "\n")?;
+    }
     println!(
         "approved slide {} ({}) of {} in {}\nreuse it with: <slide pptx=\"{}\" slide-number=\"{}\" />",
         args.slide,

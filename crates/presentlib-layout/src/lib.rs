@@ -78,6 +78,12 @@ pub struct PlaceholderMatch {
 }
 
 impl PlaceholderMatch {
+    /// Whether this placeholder is declared on an HTML `<layout>` (`placeholder=` there), not
+    /// bound to one of a template's layouts. A declared placeholder has no layout frame to inherit.
+    pub fn is_declared(&self) -> bool {
+        self.layout_rect.is_none()
+    }
+
     /// Whether `rect` is the layout's frame for this placeholder, to within a point.
     pub fn inherits_frame(&self, rect: Rect) -> bool {
         const TOLERANCE_PT: f32 = 1.0;
@@ -152,6 +158,12 @@ impl LayoutNode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutTemplate {
     pub name: String,
+    /// `<layout type="...">`, the PowerPoint layout type; `None` writes `cust`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_type: Option<String>,
+    /// `<layout master="...">`, the base master for `presentlib template build`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master: Option<String>,
     pub root: LayoutNode,
     /// Rectangle of the layout's first `<slot />`, where slide content is laid out.
     #[serde(default)]

@@ -27,8 +27,7 @@ These six files are byte-for-byte copies of chapter 7's. A deck can only read fi
 | [`data/gmpp-2026.csv`](data/gmpp-2026.csv) | One row per project, written by `tools/derive-gmpp.py` from the published CSV |
 | [`data/report-2026.json`](data/report-2026.json) | The report's headline figures and department names, transcribed by hand |
 | [`tools/derive-gmpp.py`](tools/derive-gmpp.py) | Rebuilds `data/gmpp-2026.csv`: `python3 -I tools/derive-gmpp.py SOURCE.csv data/gmpp-2026.csv` from this folder |
-| [`template-source.html`](template-source.html), [`portfolio.css`](portfolio.css) | The template's theme, layouts and approved slide, and the rating and hairline colours |
-| [`make-template.py`](make-template.py) | Adds the placeholders and writes the `.pptx` and `.potx` templates |
+| [`template-source.html`](template-source.html), [`portfolio.css`](portfolio.css) | The template's theme, layouts with their placeholders, and approved slide, and the rating and hairline colours. `make-template.sh` writes them as `.pptx` and `.potx` templates with `presentlib template build` |
 
 Chapter 7's `SOURCES.md` describes how `tools/derive-gmpp.py` reads the published file: which rating it keeps, how it treats exempt projects, costs and date ranges.
 

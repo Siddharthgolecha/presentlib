@@ -1435,7 +1435,7 @@ In [`branded-deck/`](../../examples/guide/10-cookbook/branded-deck/deck.html):
 | [`brands/heritage.css`](../../examples/guide/10-cookbook/branded-deck/brands/heritage.css) | The second brand: a theme palette and two typefaces, applied to the template source with `--css`. |
 | [`make-template.sh`](../../examples/guide/10-cookbook/branded-deck/make-template.sh) | Generates `corporate-template.pptx` and `.potx`, and `heritage-template.pptx` and `.potx`, next to the deck. Git ignores them. |
 | [`ci.sh`](../../examples/guide/10-cookbook/branded-deck/ci.sh) | Builds and checks the deck against both templates. |
-| [`template-source.html`](../../examples/guide/10-cookbook/branded-deck/template-source.html), [`make-template.py`](../../examples/guide/10-cookbook/branded-deck/make-template.py), [`portfolio.css`](../../examples/guide/10-cookbook/branded-deck/portfolio.css) | Chapter 7's template source, placeholder script and rating colours, copied byte for byte. |
+| [`template-source.html`](../../examples/guide/10-cookbook/branded-deck/template-source.html), [`portfolio.css`](../../examples/guide/10-cookbook/branded-deck/portfolio.css) | Chapter 7's template source, with its layouts and placeholders, and rating colours, copied byte for byte. |
 | [`data/gmpp-2026.csv`](../../examples/guide/10-cookbook/branded-deck/data/gmpp-2026.csv), [`data/report-2026.json`](../../examples/guide/10-cookbook/branded-deck/data/report-2026.json), [`tools/derive-gmpp.py`](../../examples/guide/10-cookbook/branded-deck/tools/derive-gmpp.py) | Chapter 7's data and the script that derives it, copied byte for byte. |
 | [`SOURCES.md`](../../examples/guide/10-cookbook/branded-deck/SOURCES.md) | Sources, licence, the shared files and what each figure means. |
 
@@ -1444,14 +1444,14 @@ The data is the UK Government Major Projects Portfolio at 31 March 2026: one row
 **Why copies.** A deck reads files only inside its own folder; a path with `..` is refused. So `deck.html` cannot point at chapter 7's template source or data. The recipe could generate its templates from chapter 7's folder, but then it would stop building when copied out of the repository. It keeps identical copies instead, and `ci.sh` stops when one of them differs from chapter 7's:
 
 ```sh
-  for f in template-source.html make-template.py portfolio.css data/gmpp-2026.csv data/report-2026.json tools/derive-gmpp.py; do
+  for f in template-source.html portfolio.css data/gmpp-2026.csv data/report-2026.json tools/derive-gmpp.py; do
     cmp -s "$dir/$f" "$ch7/$f" || { echo "$f differs from chapter 7's $f: copy it again" >&2; exit 1; }
   done
 ```
 
 ### Build it
 
-Run the whole check from the repository root. It uses `$PRESENTLIB`, else `target/debug/presentlib`, else `presentlib` on PATH, and needs `python3`:
+Run the whole check from the repository root. It uses `$PRESENTLIB`, else `target/debug/presentlib`, else `presentlib` on PATH:
 
 ```sh
 bash examples/guide/10-cookbook/branded-deck/ci.sh
@@ -1480,15 +1480,18 @@ presentlib verify --native "$dir/deck.html" --template "$dir/heritage-template.p
 
 ### The core
 
-**A second brand is a stylesheet.** Both templates come from the same `template-source.html`, so their layouts, placeholder names and positions are identical. The heritage brand adds `--css brands/heritage.css` to the build. An extra stylesheet overrides the source's `:root`, and the `:root` tokens become the template's theme colours and fonts:
+**A second brand is a stylesheet.** Both templates come from the same `template-source.html`, so their layouts, placeholder names and positions are identical. The heritage brand adds `--css brands/heritage.css` to `presentlib template build`. An extra stylesheet overrides the source's `:root`, and the `:root` tokens become the template's theme colours and fonts:
 
 ```sh
 for brand in corporate heritage; do
   css=()
   if [[ $brand != corporate ]]; then css=(--css "$dir/brands/$brand.css"); fi
   "$presentlib" build "$dir/template-source.html" --strict ${css[@]+"${css[@]}"} \
-    -o "$out/$brand-base.pptx" --svg "$out/$brand-template"
-  python3 "$dir/make-template.py" "$out/$brand-base.pptx" "$dir/$brand-template.pptx" "$dir/$brand-template.potx"
+    -o "$out/$brand-source.pptx" --svg "$out/$brand-template"
+  for ext in pptx potx; do
+    "$presentlib" template build "$dir/template-source.html" ${css[@]+"${css[@]}"} \
+      -o "$dir/$brand-template.$ext" >/dev/null
+  done
 done
 ```
 
@@ -1553,10 +1556,8 @@ It also checks the claims the headlines make, such as "nearly three times as lon
 
 ```mermaid
 flowchart LR
-  Src[template-source.html] -->|presentlib build| Base1[corporate base]
-  Src -->|presentlib build --css brands/heritage.css| Base2[heritage base]
-  Base1 -->|make-template.py| T1[corporate-template.potx]
-  Base2 -->|make-template.py| T2[heritage-template.potx]
+  Src[template-source.html] -->|template build| T1[corporate-template.potx]
+  Src -->|template build --css brands/heritage.css| T2[heritage-template.potx]
   Deck[deck.html and pack.js] -->|build --template| Out1[Corporate deck]
   Deck -->|build --template| Out2[Heritage deck]
   T1 --> Out1
@@ -1609,7 +1610,7 @@ The pack has six slides:
 
 ### Adaptation checklist
 
-1. Start from your own template, or edit `template-source.html` and `make-template.py` for your layouts and placeholder positions.
+1. Start from your own template, or edit the layouts and placeholders in `template-source.html`.
 2. For each further brand, write a stylesheet with its `:root` theme tokens and add it to the loop in `make-template.sh`.
 3. In the content deck, select layouts by name, bind titles, charts, tables and lists with `placeholder=`, and use theme tokens only.
 4. Put colours that must not change between brands, such as status colours, in a shared stylesheet, and show each next to its label.

@@ -160,6 +160,48 @@ records the slide's part and content sha256. The approval holds for that content
 revision (rev 2's slide 2 is unchanged and keeps it); a slide whose content no longer matches is
 refused and named. These cells are tests in `template_contract.rs`.
 
+## Extended templates (plan step 7)
+
+`presentlib template build template-source.html --base fixture-rev1.potx -o extended.potx` copies
+the base and adds each `<layout>` of the source deck as a slide layout. The base file is never
+written, and `-o` naming it is refused.
+
+- **What a layout declares:**
+  - `type="obj"` and the other PowerPoint layout types;
+  - `master="Dark"`, by the master's name, its part name or its number (the first master when it's
+    left out);
+  - its artwork;
+  - its placeholders. Each placeholder is an element with `placeholder="title"`, `"body"`,
+    `"ftr:11"` or `"idx:3"`. Its box is the frame and its text is the prompt (a `<slide-number />`
+    in it becomes the field).
+- **Text styles:** what the element's CSS sets becomes that level's style in the placeholder's
+  `lstStyle`, with nested list items giving levels 2 to 9. With a base, everything the author left
+  unset is left to the base's master. A `<p>` writes `buNone`, so a paragraph placeholder doesn't
+  pick up the master's body bullets. Theme tokens become `schemeClr`, and `heading`/`body` become
+  `+mj-lt`/`+mn-lt`, so the new layouts follow the base's theme.
+- **Package:**
+  - the layouts come after the base's own (`slideLayout10`, `11`, …);
+  - their ids are above every master and layout id;
+  - they are added to the master's relationships and `sldLayoutIdLst`, and to `[Content_Types].xml`;
+  - their media are added to the package;
+  - the main part's content type follows the output's extension.
+  - The file must read back, every internal relationship must resolve, and the base's sample slides
+    stay in it.
+- **Placeholder idx:** a placeholder without an idx takes the idx the master's own layouts use for
+  that type, so Change Layout carries content between base and extended layouts. Otherwise it takes
+  PowerPoint's numbering: 10, 11 and 12 for date, footer and slide number, and 1, 2, … for content.
+- **Collisions:** a layout name the master already has is an error that names the master.
+
+Without `--base`, the source deck is the whole template: its theme, its layouts and its slides as
+samples. A `<layout name="Blank">` replaces the built-in blank layout. This replaces chapter 7's and
+the cookbook's `make-template.py`, and gives the same layouts, frames and sizes, now as theme
+references.
+
+On the fixture, a Quote layout on the Dark master and a Big Number layout on Light open and render
+in PowerPoint without a repair prompt. A deck on the extended template binds the Quote layout
+with no properties of its own (class A), in the Dark theme. These cells are tests in
+`template_contract.rs`.
+
 ## What PowerPoint does (now measured)
 
 - **Change Layout** remaps placeholders by type and index. Content without a matching slot is kept as an

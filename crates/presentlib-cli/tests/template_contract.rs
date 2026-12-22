@@ -977,3 +977,307 @@ fn verbatim_reuse_needs_an_approval_tied_to_the_slide_content() {
     let (ok, output) = lint(&[]);
     assert!(ok, "{output}");
 }
+
+// Plan step 7: extended templates.
+
+/// Two layouts for rev 1: one on the Dark master with footer fields, one on the first master.
+const EXTENSION: &str = r#"<!doctype html>
+<deck title="Fixture extension">
+  <style>
+    .ph { position: absolute; }
+    .t { left: 48pt; top: 32pt; width: 864pt; height: 60pt; }
+    .q { left: 96pt; top: 140pt; width: 768pt; height: 220pt; font-size: 32pt; color: accent1; font-family: heading; }
+    .f { left: 48pt; top: 500pt; width: 600pt; height: 24pt; }
+    .n { left: 792pt; top: 500pt; width: 120pt; height: 24pt; text-align: right; }
+    .mark { position: absolute; left: 48pt; top: 132pt; width: 6pt; height: 236pt; background: accent2; }
+  </style>
+  <layout name="Quote" type="obj" master="Dark">
+    <box class="mark" />
+    <h1 class="ph t" placeholder="title">Click to edit title</h1>
+    <p class="ph q" placeholder="body">Click to add the quotation</p>
+    <p class="ph f" placeholder="ftr">Fixture Co. internal</p>
+    <p class="ph n" placeholder="sldNum"><slide-number /></p>
+  </layout>
+  <layout name="Big Number" type="cust">
+    <h1 class="ph t" placeholder="title">Click to edit title</h1>
+    <p class="ph q" placeholder="idx:3">0</p>
+  </layout>
+</deck>
+"#;
+
+/// Run `template build` on `source` (written to a temp dir) with `args`; returns the dir, the
+/// output path and the command's output.
+fn template_build(
+    source: &str,
+    args: &[&str],
+) -> (tempfile::TempDir, PathBuf, std::process::Output) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let src = dir.path().join("template-source.html");
+    std::fs::write(&src, source).unwrap();
+    let out = dir.path().join("extended.potx");
+    let mut all: Vec<&std::ffi::OsStr> =
+        vec!["template".as_ref(), "build".as_ref(), src.as_os_str()];
+    all.extend(args.iter().map(|a| std::ffi::OsStr::new(*a)));
+    all.extend(["-o".as_ref(), out.as_os_str()]);
+    let output = presentlib(&all);
+    (dir, out, output)
+}
+
+fn zip_names(pptx: &[u8]) -> Vec<String> {
+    let zip = ZipArchive::new(Cursor::new(pptx)).expect("zip");
+    zip.file_names()
+        .map(|n| n.expect("name").into_owned())
+        .collect()
+}
+
+#[test]
+fn template_build_adds_layouts_to_a_copy_of_the_base() {
+    let base = rev(1);
+    let base_bytes = std::fs::read(&base).unwrap();
+    let (_dir, out, output) = template_build(EXTENSION, &["--base", base.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert_eq!(
+        std::fs::read(&base).unwrap(),
+        base_bytes,
+        "the base is never written"
+    );
+    let ext = std::fs::read(&out).unwrap();
+
+    // Everything in the base is still there, and the two layouts come after its own.
+    let names = zip_names(&ext);
+    for name in zip_names(&base_bytes) {
+        assert!(names.contains(&name), "{name} was dropped");
+    }
+    let quote = part(&ext, "ppt/slideLayouts/slideLayout10.xml");
+    let big = part(&ext, "ppt/slideLayouts/slideLayout11.xml");
+    assert!(quote.contains(r#"type="obj""#) && quote.contains(r#"<p:cSld name="Quote">"#));
+    assert!(big.contains(r#"type="cust""#) && big.contains(r#"<p:cSld name="Big Number">"#));
+
+    // Quote is on the Dark master, Big Number on the first; their ids are new and unique.
+    let quote_rels = part(&ext, "ppt/slideLayouts/_rels/slideLayout10.xml.rels");
+    assert!(
+        quote_rels.contains(r#"Target="../slideMasters/slideMaster2.xml""#),
+        "{quote_rels}"
+    );
+    let big_rels = part(&ext, "ppt/slideLayouts/_rels/slideLayout11.xml.rels");
+    assert!(
+        big_rels.contains(r#"Target="../slideMasters/slideMaster1.xml""#),
+        "{big_rels}"
+    );
+    assert!(
+        part(&ext, "ppt/slideMasters/_rels/slideMaster2.xml.rels")
+            .contains(r#"Target="../slideLayouts/slideLayout10.xml""#)
+    );
+    let mut seen = HashSet::new();
+    for id in ids_of(&part(&ext, "ppt/presentation.xml"), "p:sldMasterId")
+        .into_iter()
+        .chain(ids_of(
+            &part(&ext, "ppt/slideMasters/slideMaster1.xml"),
+            "p:sldLayoutId",
+        ))
+        .chain(ids_of(
+            &part(&ext, "ppt/slideMasters/slideMaster2.xml"),
+            "p:sldLayoutId",
+        ))
+    {
+        assert!(id >= 2_147_483_648, "id {id}");
+        assert!(seen.insert(id), "id {id} repeats");
+    }
+    assert_eq!(seen.len(), 2 + 9 + 2);
+
+    // The content types list the new parts, and the package is a template.
+    let types = part(&ext, "[Content_Types].xml");
+    assert!(types.contains(r#"PartName="/ppt/slideLayouts/slideLayout11.xml""#));
+    assert!(types.contains("presentationml.template.main+xml"));
+
+    check_extended_placeholders(&quote, &big);
+
+    // The extended template reads back, with the base's sample slides.
+    let tpl = presentlib_parse::load_template(&out).expect("reads back");
+    assert_eq!(tpl.layouts.len(), 11);
+    assert_eq!(tpl.samples.len(), 3);
+    let quote = tpl.layouts.iter().find(|l| l.name == "Quote").unwrap();
+    assert_eq!(quote.master_name.as_deref(), Some("Dark"));
+}
+
+fn check_extended_placeholders(quote: &str, big: &str) {
+    // Placeholders without an idx take the master's (footer 11, slide number 12, content 1);
+    // an explicit idx is kept.
+    for ph in [
+        r#"<p:ph idx="1" type="body"/>"#,
+        r#"<p:ph idx="11" type="ftr"/>"#,
+        r#"<p:ph idx="12" type="sldNum"/>"#,
+    ] {
+        assert!(quote.contains(ph), "{ph} in {quote}");
+    }
+    assert!(big.contains(r#"<p:ph idx="3"/>"#), "{big}");
+
+    // What the author wrote is the layout's list style; the rest is the master's. The title
+    // has no size, face or colour of its own, the quotation its 32 pt, accent1 and heading font.
+    let title = quote
+        .split("<p:sp>")
+        .find(|s| s.contains(r#"type="title""#))
+        .unwrap();
+    assert!(
+        !title.contains(" sz=") && !title.contains("solidFill") && !title.contains("typeface"),
+        "{title}"
+    );
+    let body = quote
+        .split("<p:sp>")
+        .find(|s| s.contains(r#"type="body""#))
+        .unwrap();
+    assert!(
+        body.contains(
+            r#"<a:lvl1pPr><a:buNone/><a:defRPr sz="3200"><a:solidFill><a:schemeClr val="accent1"/>"#
+        ),
+        "{body}"
+    );
+    assert!(body.contains(r#"<a:latin typeface="+mj-lt"/>"#));
+    assert!(
+        body.contains(r#"<a:rPr lang="en-US" dirty="0"/><a:t>Click to add the quotation</a:t>"#)
+    );
+    // The artwork is theme-linked too.
+    assert!(quote.contains(r#"<a:schemeClr val="accent2"/>"#));
+}
+
+#[test]
+fn a_deck_on_the_extended_template_inherits_the_new_layout() {
+    let base = rev(1);
+    let (dir, out, output) = template_build(EXTENSION, &["--base", base.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let deck = dir.path().join("deck.html");
+    std::fs::write(
+        &deck,
+        r#"<deck template="extended.potx" footers="template">
+  <slide layout="Quote"><h1 placeholder="title">The quote layout</h1><p placeholder="body">Design is how it works.</p></slide>
+</deck>"#,
+    )
+    .unwrap();
+    let pptx = dir.path().join("deck.pptx");
+    let build = presentlib(&[
+        "build".as_ref(),
+        deck.as_os_str(),
+        "--strict".as_ref(),
+        "-o".as_ref(),
+        pptx.as_os_str(),
+    ]);
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let pptx = std::fs::read(&pptx).unwrap();
+    let rels = part(&pptx, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("slideLayout10.xml"), "{rels}");
+    // Class A: the slide's text takes everything from the layout.
+    let quote = shape_with_text(&pptx, 1, "Design is how it works.");
+    assert!(
+        !quote.contains(" sz=") && !quote.contains("solidFill"),
+        "{quote}"
+    );
+    assert!(shape_with_text(&pptx, 1, "Fixture Co. internal").contains(r#"type="ftr""#));
+    let _ = out;
+}
+
+#[test]
+fn template_build_refuses_to_overwrite_the_base_or_repeat_a_layout_name() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let base = dir.path().join("brand.potx");
+    std::fs::copy(rev(1), &base).unwrap();
+    let src = dir.path().join("template-source.html");
+    std::fs::write(&src, EXTENSION).unwrap();
+    let run = |out: &Path, source: &Path| {
+        presentlib(&[
+            "template".as_ref(),
+            "build".as_ref(),
+            source.as_os_str(),
+            "--base".as_ref(),
+            base.as_os_str(),
+            "-o".as_ref(),
+            out.as_os_str(),
+        ])
+    };
+    let refused = run(&base, &src);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("is the base template"));
+    assert_eq!(
+        std::fs::read(&base).unwrap(),
+        std::fs::read(rev(1)).unwrap()
+    );
+
+    let clash = dir.path().join("clash.html");
+    std::fs::write(
+        &clash,
+        EXTENSION.replace(r#"name="Quote""#, r#"name="Title and Content""#),
+    )
+    .unwrap();
+    let refused = run(&dir.path().join("out.potx"), &clash);
+    assert!(!refused.status.success());
+    assert!(
+        String::from_utf8_lossy(&refused.stderr)
+            .contains("master 'Dark' already has a layout named 'Title and Content'"),
+        "{}",
+        String::from_utf8_lossy(&refused.stderr)
+    );
+}
+
+#[test]
+fn template_build_without_a_base_writes_the_source_deck_as_the_template() {
+    let source = r#"<!doctype html>
+<deck title="Own template" size="16:9">
+  <style>
+    :root { --primary: #00739C; --text: #1E2329; --muted: #5A6470; }
+    .ph { position: absolute; }
+    .t { left: 48pt; top: 24pt; width: 864pt; height: 64pt; font-size: 24pt; font-weight: bold; color: text; }
+    .b { left: 48pt; top: 100pt; width: 864pt; height: 380pt; font-size: 16pt; color: text; }
+    .f { left: 48pt; top: 498pt; width: 720pt; height: 28pt; font-size: 9pt; color: muted; }
+  </style>
+  <layout name="Blank" type="blank"><p class="ph f" placeholder="ftr:11"></p><slot /></layout>
+  <layout name="Title and Content" type="obj">
+    <h1 class="ph t" placeholder="title">Click to edit title</h1>
+    <ul class="ph b" placeholder="idx:1"><li>Click to edit text<ul><li>Second level</li></ul></li></ul>
+    <p class="ph f" placeholder="ftr:11"></p>
+    <slot />
+  </layout>
+  <slide layout="Title and Content"><h1>A sample slide</h1></slide>
+</deck>
+"#;
+    let (_dir, out, output) = template_build(source, &[]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let ext = std::fs::read(&out).unwrap();
+    // A declared Blank takes the built-in blank layout's place; no layout name repeats.
+    let tpl = presentlib_parse::parse_template(&ext).expect("reads back");
+    let names: Vec<&str> = tpl.layouts.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!(names, ["Blank", "Title and Content"]);
+    assert_eq!(tpl.samples.len(), 1);
+    let blank = part(&ext, "ppt/slideLayouts/slideLayout1.xml");
+    assert!(
+        blank.contains(r#"type="blank""#) && blank.contains(r#"<p:ph type="ftr" idx="11"/>"#),
+        "{blank}"
+    );
+    // An empty footer still carries its text style.
+    assert!(
+        blank.contains(r#"<a:defRPr sz="900" b="0" i="0"><a:solidFill><a:schemeClr val="tx2"/>"#),
+        "{blank}"
+    );
+    // With no base master to inherit from, every property is written, as theme references.
+    let layout = part(&ext, "ppt/slideLayouts/slideLayout2.xml");
+    assert!(layout.contains(r#"<a:defRPr sz="2400" b="1" i="0"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/>"#), "{layout}");
+    assert!(layout.contains(r#"<a:lvl2pPr marL="406400""#), "{layout}");
+    assert!(layout.contains(
+        r#"<a:pPr lvl="1"/><a:r><a:rPr lang="en-US" dirty="0"/><a:t>Second level</a:t>"#
+    ));
+    assert!(part(&ext, "[Content_Types].xml").contains("presentationml.template.main+xml"));
+}

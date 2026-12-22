@@ -497,7 +497,14 @@ impl Theme {
             };
             let lower = raw_name.to_ascii_lowercase();
             let token = lower.strip_prefix("color-").unwrap_or(&lower);
-            if let Some(color) = self.resolve_color(val) {
+            if let Some(mut color) = self.resolve_color(val) {
+                // Restating a template theme colour keeps it a theme reference.
+                if let Some(linked) = self.colors.get(token).filter(|c| c.theme.is_some())
+                    && *linked == color
+                    && color.theme.is_none()
+                {
+                    color = *linked;
+                }
                 self.colors.insert(token.to_string(), color);
                 self.colors.insert(token.replace('-', "_"), color);
                 if token == "bg" || token == "background" {

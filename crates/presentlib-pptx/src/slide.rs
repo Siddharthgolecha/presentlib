@@ -89,6 +89,7 @@ fn first_rel(rel_name: &str, target: String) -> SlideRel {
 /// Everything needed to render one custom slide layout, except the shared package parts.
 pub(crate) struct LayoutRenderInputs<'a> {
     pub name: &'a str,
+    pub layout_type: Option<&'a str>,
     pub root: &'a LayoutNode,
     pub slide_count: usize,
     pub theme: &'a Theme,
@@ -126,7 +127,12 @@ pub(crate) fn render_layout(
     let bg_xml = render_background(inputs.root, inputs.assets, parts, &mut tree.rels);
 
     RenderedPart {
-        xml: ooxml::custom_slide_layout_xml(inputs.name, &bg_xml, &tree.sp_tree),
+        xml: crate::layout_placeholders::hoist(&ooxml::custom_slide_layout_xml(
+            inputs.name,
+            inputs.layout_type.unwrap_or("cust"),
+            &bg_xml,
+            &tree.sp_tree,
+        )),
         rels_xml: relationships_xml(&tree.rels),
     }
 }

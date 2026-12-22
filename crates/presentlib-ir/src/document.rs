@@ -985,6 +985,14 @@ pub enum NoteBlock {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SlideLayoutDef {
     pub name: String,
+    /// `<layout type="...">`: the PowerPoint layout type (`obj`, `twoObj`, `secHead`, ...).
+    /// `None` writes `cust`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_type: Option<String>,
+    /// `<layout master="...">`: the master of the base template that `presentlib template build`
+    /// adds the layout to. `None` uses the base's first master.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master: Option<String>,
     pub root: Node,
 }
 

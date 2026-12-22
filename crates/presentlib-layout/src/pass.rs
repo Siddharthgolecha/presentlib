@@ -135,6 +135,8 @@ fn collect_slot_rects(node: &LayoutNode, out: &mut Vec<(Rect, Option<String>)>) 
 struct SlideKey<'a> {
     index: usize,
     layout: Option<&'a str>,
+    /// Laying out an HTML `<layout>` itself, where `placeholder=` declares a placeholder.
+    declares_layout: bool,
 }
 
 /// Shared state for laying out every slide and template of one deck.
@@ -155,6 +157,7 @@ impl LayoutPass<'_> {
         let key = SlideKey {
             index: 0,
             layout: None,
+            declares_layout: true,
         };
         let root = self.layout_tree(&lo.root, key, None);
         let mut slots = Vec::new();
@@ -178,6 +181,8 @@ impl LayoutPass<'_> {
             .filter(|r| r.width > 0.0 && r.height > 0.0);
         LayoutTemplate {
             name: lo.name.clone(),
+            layout_type: lo.layout_type.clone(),
+            master: lo.master.clone(),
             root,
             slot,
         }
@@ -213,6 +218,7 @@ impl LayoutPass<'_> {
         let key = SlideKey {
             index: slide_idx,
             layout: s.layout.as_deref(),
+            declares_layout: false,
         };
         let mut root = self.layout_tree(&s.root, key, slot);
         self.audio.slide(
@@ -334,6 +340,7 @@ impl LayoutPass<'_> {
             theme: &self.styled.theme,
             template_pkg: self.styled.template_pkg.as_deref(),
             slide_layout: slide.layout,
+            declares_layout: slide.declares_layout,
             env: self.env,
             diagram_provider: self.diagram_provider,
             img_cache: &mut *self.img_cache,

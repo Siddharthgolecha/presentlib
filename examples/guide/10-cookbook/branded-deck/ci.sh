@@ -28,10 +28,10 @@ mkdir -p "$out"
 echo "==> 1. The template files are chapter 7's, copied so that this folder builds on its own"
 ch7="$dir/../../07-templates-and-reuse"
 if [[ -d "$ch7" ]]; then
-  for f in template-source.html make-template.py portfolio.css data/gmpp-2026.csv data/report-2026.json tools/derive-gmpp.py; do
+  for f in template-source.html portfolio.css data/gmpp-2026.csv data/report-2026.json tools/derive-gmpp.py; do
     cmp -s "$dir/$f" "$ch7/$f" || { echo "$f differs from chapter 7's $f: copy it again" >&2; exit 1; }
   done
-  echo "the six shared files match chapter 7"
+  echo "the five shared files match chapter 7"
 else
   echo "chapter 7 is not next to this folder; skipping the copy check"
 fi

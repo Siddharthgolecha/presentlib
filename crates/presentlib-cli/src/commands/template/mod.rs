@@ -3,6 +3,7 @@
 
 mod approve;
 mod brief;
+mod build;
 mod extract;
 mod inspect;
 mod previews;
@@ -30,6 +31,8 @@ enum TemplateCommand {
     ExtractSlide(extract::ExtractArgs),
     /// Approve a sample slide for verbatim reuse in template-policy.json
     ApproveSlide(approve::ApproveArgs),
+    /// Write a deck's <layout> elements as real layouts into a copy of a template
+    Build(build::BuildArgs),
 }
 
 pub(crate) fn run(args: TemplateArgs) -> CliResult<ExitCode> {
@@ -37,5 +40,6 @@ pub(crate) fn run(args: TemplateArgs) -> CliResult<ExitCode> {
         TemplateCommand::Inspect(args) => inspect::run(args),
         TemplateCommand::ExtractSlide(args) => extract::run(args),
         TemplateCommand::ApproveSlide(args) => approve::run(args),
+        TemplateCommand::Build(args) => build::run(args),
     }
 }

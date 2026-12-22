@@ -354,7 +354,38 @@ error: HTML layout 'portfolio-page' cannot be used with a corporate template
 
 `lint` reports the same message as a warning, so `lint --strict` fails too. The example's `build.sh` checks that the deck fails with this message and not for another reason. With a corporate template, use the template's own layouts, such as `layout="Title and Content"`, rather than HTML `<layout>` elements.
 
-The rule applies to a deck that uses a template, not to the deck that makes one. When a deck with `<layout>` elements is built to `.pptx`, each layout becomes a real PowerPoint slide layout with the same name and with the layout's chrome as layout shapes, next to a generated `Blank` layout. A deck that uses the built file as its template selects one with `layout="..."`. These layouts have no placeholders, so `inspect --native` lists them with an empty `placeholders` array. The [complete example](#complete-example-template-generation-consumption-and-reuse) adds placeholders with a short script.
+The rule applies to a deck that uses a template, not to the deck that makes one. When a deck with `<layout>` elements is built to `.pptx`, each layout becomes a real PowerPoint slide layout with the same name and with the layout's chrome as layout shapes, next to a generated `Blank` layout. A deck that uses the built file as its template selects one with `layout="..."`. Elements with `placeholder=` inside a `<layout>` become the layout's placeholders, and `presentlib template build` writes such a deck as a template; the [complete example](#complete-example-template-generation-consumption-and-reuse) does this.
+
+### Extending a template
+
+When no layout of a corporate template fits, add one to an extended copy of the template rather than leaving it. Declare the layouts in a source deck and build them onto the template:
+
+```html
+<deck title="Brand extension">
+  <style>
+    .ph { position: absolute; }
+    .t { left: 48pt; top: 32pt; width: 864pt; height: 60pt; }
+    .q { left: 96pt; top: 140pt; width: 768pt; height: 220pt; font-size: 32pt; color: accent1; font-family: heading; }
+  </style>
+  <layout name="Quote" type="obj" master="Dark">
+    <h1 class="ph t" placeholder="title">Click to edit title</h1>
+    <p class="ph q" placeholder="body">Click to add the quotation</p>
+  </layout>
+</deck>
+```
+
+```text
+$ presentlib template build template-source.html --base brand.potx -o template/brand-extended.potx
+added layout 'Quote' (ppt/slideLayouts/slideLayout10.xml) under Dark
+wrote template/brand-extended.potx (11 layouts, 3 sample slides, sha256 60b2292bc4b5)
+```
+
+- **The base is never written.** Everything in it (masters, theme, layouts, sample slides) is copied, and `-o` naming the base is refused.
+- **`master="..."`** names the master by its name, as `template inspect` lists it, or by its number. Without it, the layout goes under the first master. A name the master already has is an error.
+- **Only what you set is the layout's own.** The quotation's 32 pt, `accent1` and heading font become its text style. The title sets nothing, so it takes the master's title style, and both follow the base's theme.
+- **Indexes follow the master.** A placeholder without an index takes the one the master's own layouts use for its type, so PowerPoint's Change Layout carries content between base and extended layouts.
+
+Build decks on the extended copy with `template="template/brand-extended.potx"`. When the base changes, rebuild the extended copy from the new base first.
 
 ## Slide reuse
 
@@ -380,6 +411,7 @@ The reused slide keeps its source formatting. When the source uses the same temp
 2. **Positive slide index:** The `slide-number` attribute is 1-based and must be a positive integer matching a slide in the source deck.
 3. **Empty element:** A reused `<slide>` must be empty (self-closing or containing only whitespace). Placing HTML child nodes inside a reused slide produces a parse error: `error: HTML parse error at <line>:<col>: a reused slide must be empty`.
 4. **Preview asset:** For `--svg`, `--png`, `--pdf` and Studio, the `preview` attribute must point to a readable SVG, PNG, JPEG or WebP image of the slide. The example uses the SVG written when the template source is built.
+5. **Approval, in a project with a policy:** when `template-policy.json` sits next to the deck, reusing one of the template's own slides needs that slide's approval. `presentlib template approve-slide corporate-template.pptx 1 --purpose "..."` records the slide and a hash of its content. A slide whose content has changed since then is refused until it is approved again. The example's policy approves the definitions slide.
 
 ## Decompiling PowerPoint presentations
 
@@ -542,8 +574,8 @@ The companion directory [`07-templates-and-reuse/`](../../examples/guide/07-temp
 
 | File | Role |
 |---|---|
-| [`template-source.html`](../../examples/guide/07-templates-and-reuse/template-source.html) | The template's theme, layouts and approved slide |
-| [`make-template.py`](../../examples/guide/07-templates-and-reuse/make-template.py) | Adds placeholders to the built layouts and writes `corporate-template.pptx` and `corporate-template.potx` |
+| [`template-source.html`](../../examples/guide/07-templates-and-reuse/template-source.html) | The template's theme, layouts with their placeholders, and approved slide |
+| [`template-policy.json`](../../examples/guide/07-templates-and-reuse/template-policy.json) | The approved font sizes, and the approval for reusing the definitions slide |
 | [`deck.html`](../../examples/guide/07-templates-and-reuse/deck.html) | Deck on the template that binds title, text, chart and table placeholders and reuses the approved slide |
 | [`layouts.html`](../../examples/guide/07-templates-and-reuse/layouts.html) | Deck with an HTML `<layout>` and no template |
 | [`conflict-demo.html`](../../examples/guide/07-templates-and-reuse/conflict-demo.html) | Deck that combines a `<layout>` and a template, and fails on purpose |
@@ -557,7 +589,7 @@ Generated files are not stored in the repository. `build.sh` writes the two temp
 
 ### 1. Template source deck
 
-[`template-source.html`](../../examples/guide/07-templates-and-reuse/template-source.html) is an ordinary deck. Its `:root` variables become the template's theme colors and fonts, and each `<layout>` becomes a slide layout (excerpt):
+[`template-source.html`](../../examples/guide/07-templates-and-reuse/template-source.html) is an ordinary deck. Its `:root` variables become the template's theme colors and fonts, and each `<layout>` becomes a slide layout. Inside a layout, an element with `placeholder=` declares one of the layout's placeholders (excerpt):
 
 ```html
 <style>
@@ -578,20 +610,35 @@ Generated files are not stored in the repository. `build.sh` writes the two temp
   }
   /* Layout chrome: a hairline above the footer on every slide that uses the layout. */
   .footer-rule { position: absolute; left: 48pt; top: 492pt; width: 864pt; height: 0.75pt; background: border; }
+
+  /* Placeholders: the box is the frame, the font, size and colour are the text style slides
+     inherit, and the text is the prompt PowerPoint shows in an empty placeholder. */
+  .ph { position: absolute; font-family: body; font-size: 16pt; color: text; }
+  h1.ph { font-family: heading; font-size: 24pt; font-weight: bold; color: text; }
+  .ph-title { left: 48pt; top: 24pt; width: 864pt; height: 64pt; }
+  .ph-chart { left: 48pt; top: 100pt; width: 408pt; height: 380pt; font-size: 14pt; color: muted; }
+  .ph-table { left: 480pt; top: 100pt; width: 432pt; height: 380pt; font-size: 14pt; color: muted; }
+  .ph-footer { left: 48pt; top: 498pt; width: 720pt; height: 28pt; font-size: 9pt; color: muted; }
+  .ph-number { left: 792pt; top: 498pt; width: 120pt; height: 28pt; font-size: 9pt; color: muted; text-align: right; }
 </style>
 
-<layout name="Title Slide"><box class="footer-rule" /><slot /></layout>
-<layout name="Title and Content"><box class="footer-rule" /><slot /></layout>
-<layout name="Two Content"><box class="footer-rule" /><slot /></layout>
-<layout name="Chart and Table"><box class="footer-rule" /><slot /></layout>
-<layout name="Section Header"><slot /></layout>
+<layout name="Chart and Table" type="cust">
+  <box class="footer-rule" />
+  <h1 class="ph ph-title" placeholder="title">Click to edit title</h1>
+  <p class="ph ph-chart" placeholder="chart:1">Click the icon to add a chart</p>
+  <p class="ph ph-table" placeholder="tbl:2">Click the icon to add a table</p>
+  <p class="ph ph-footer" placeholder="ftr:11"></p>
+  <p class="ph ph-number" placeholder="sldNum:12"><slide-number /></p>
+  <slot />
+</layout>
+<!-- Blank, Title Slide, Title and Content, Two Content and Section Header follow the same pattern. -->
 ```
 
-Every layout except `Section Header` draws a hairline above the footer. The deck's one slide holds the approved rating definitions. It uses the `Title and Content` layout and places its title, content and footer where that layout's placeholders will be.
+Every layout except `Blank` and `Section Header` draws a hairline above the footer. The deck's one slide holds the approved rating definitions. It uses the `Title and Content` layout and places its title, content and footer where that layout's placeholders are. A slide shows its layout's artwork, never the placeholders' prompts.
 
 ```text
-$ presentlib build template-source.html --strict -o build/template-base.pptx --svg build/template
-wrote build/template-base.pptx (1 slides in 445.3ms)
+$ presentlib build template-source.html --strict -o build/template-source.pptx --svg build/template
+wrote build/template-source.pptx (1 slides in 445.3ms)
 wrote build/template/slide-1.svg
 ```
 
@@ -599,39 +646,20 @@ wrote build/template/slide-1.svg
 
 *The approved slide of `template-source.html`, which `deck.html` reuses. Each rating color appears beside the rating's name. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
-### 2. Adding placeholders
+### 2. Writing the template
 
-A layout that presentlib writes has shapes but no placeholders. [`make-template.py`](../../examples/guide/07-templates-and-reuse/make-template.py) uses only the Python standard library. It opens the built package with `zipfile`, adds placeholders to each layout by name, sets each layout's PowerPoint layout type, and writes the result twice, as `.pptx` and as `.potx`. The two files differ only in the content type of `ppt/presentation.xml`. The placeholders are listed in points (abridged):
-
-```python
-TITLE = ("Title", "title", None, 48, 24, 864, 64)
-FOOTER = ("Footer", "ftr", 11, 48, 498, 720, 28)
-NUMBER = ("Slide number", "sldNum", 12, 792, 498, 120, 28)
-LAYOUTS = {
-    "Blank": ("blank", [FOOTER, NUMBER]),
-    # Title Slide, Title and Content and Section Header follow the same pattern.
-    "Two Content": ("twoObj", [
-        TITLE,
-        ("Left content", None, 1, 48, 100, 420, 380),
-        ("Right content", None, 2, 492, 100, 420, 380),
-        FOOTER,
-        NUMBER,
-    ]),
-    "Chart and Table": ("cust", [
-        TITLE,
-        ("Chart", "chart", 1, 48, 100, 408, 380),
-        ("Table", "tbl", 2, 480, 100, 432, 380),
-        FOOTER,
-        NUMBER,
-    ]),
-}
-```
+`presentlib template build` writes the source deck as a template: its theme, each `<layout>` as a slide layout with its placeholders, and its slide as the template's sample slide. The output's extension picks the file type; the `.pptx` and the `.potx` differ only in the content type of `ppt/presentation.xml`:
 
 ```text
-$ python3 make-template.py build/template-base.pptx corporate-template.pptx corporate-template.potx
-wrote corporate-template.pptx
-wrote corporate-template.potx
+$ presentlib template build template-source.html -o corporate-template.pptx
+wrote layout 'Blank' (ppt/slideLayouts/slideLayout1.xml) under ppt/slideMasters/slideMaster1.xml
+wrote layout 'Title Slide' (ppt/slideLayouts/slideLayout2.xml) under ppt/slideMasters/slideMaster1.xml
+...
+wrote corporate-template.pptx (6 layouts, 1 sample slides, sha256 d33b19eb43c0)
+$ presentlib template build template-source.html -o corporate-template.potx
 ```
+
+`type="..."` on a `<layout>` sets its PowerPoint layout type. `placeholder=` takes a type (`title`, `ctrTitle`, `subTitle`, `body`, `chart`, `tbl`, `pic`, `ftr`, `sldNum`, `dt`), a type and an index (`ftr:11`), or `idx:N` for a content placeholder. What the element's CSS sets becomes the placeholder's text style, with nested list items giving the deeper levels. Theme tokens are written as references to the template's theme. A `<layout name="Blank">` replaces presentlib's built-in blank layout.
 
 The template's six layouts:
 
@@ -644,7 +672,9 @@ The template's six layouts:
 | `Chart and Table` | `cust` | title, chart (idx 1), table (idx 2), footer, slide number |
 | `Section Header` | `secHead` | title, body text (idx 1), full-height picture on the right (idx 2) |
 
-The placeholders also carry text styles and prompts, such as `Click to edit title`, for slides added in PowerPoint. presentlib writes its own formatting on the elements it binds.
+The placeholders also carry their text styles and prompts, such as `Click to edit title`, so a slide added in PowerPoint looks like one presentlib builds. An element that binds a placeholder inherits its style and writes only what its own CSS sets.
+
+To add layouts to a template someone else owns, give `template build` the template as `--base`. The base is copied, never changed, and `<layout master="...">` picks the master each layout goes under. See [Extending a template](#extending-a-template).
 
 ### 3. Consuming deck with slide reuse
 
@@ -698,7 +728,7 @@ bash examples/guide/07-templates-and-reuse/build.sh
 
 It uses `$PRESENTLIB`, else the repository's `target/debug/presentlib`, else `presentlib` on `PATH`, and checks every deck with `lint --strict --accessibility --typography` before building it. In order, it:
 
-1. Builds `template-source.html` and runs `make-template.py`.
+1. Builds `template-source.html` for its preview, and writes `corporate-template.pptx` and `corporate-template.potx` with `presentlib template build`.
 2. Builds `deck.html` with its `template` attribute, then again with `--template corporate-template.potx`.
 3. Builds `layouts.html`.
 4. Checks that `conflict-demo.html` fails, and fails with the layout and template message.

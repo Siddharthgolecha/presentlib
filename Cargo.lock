@@ -1479,6 +1479,7 @@ dependencies = [
  "presentlib-svg",
  "presentlib-xml",
  "quick-xml",
+ "roxmltree 0.21.2",
  "tempfile",
  "thiserror",
  "zip",
