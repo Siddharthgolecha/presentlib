@@ -13,6 +13,7 @@ PowerPoint for Mac.
 | `fixture-rev1.potx` | Two masters. **Light** uses Arial / Arial and palette A, with a normal colour map, a full-bleed background panel and a small logo. **Dark** uses Georgia / Verdana and palette B, with an inverted colour map. Nine layouts, including `Title and Content` in both masters, `Two Content` (two separated slots), `Two Pictures` (two slots of one type), `Title Only`, `Blank`, `Accent Band` (its own background and title colour) and a Dark `Section Header` with `clrMapOvr`. The footer size (11 pt) comes only from `p:defaultTextStyle`. accent3 = dk2 in palette A. Three sample slides |
 | `fixture-rev2.potx` | Rev 1 with: the Light title frame moved (y 28 → 40 pt, height 64 → 72 pt), the title size 28 → 32 pt, `Two Content` renamed `Two Columns`, new accent1 and accent3, and the major font changed to Trebuchet MS |
 | [`probe.html`](probe.html) | Eleven slides, one case each (the slide numbers below) |
+| [`probe-auto.html`](probe-auto.html) | Eight slides for automatic binding (below) |
 | [`measure.py`](measure.py) | Reports, for each shape of a `.pptx`, its binding and frame, and whether each colour and font is a theme reference or a literal |
 | [`powerpoint_probe.sh`](powerpoint_probe.sh) | Runs the PowerPoint operations on copies inside PowerPoint's container and measures and renders each result |
 | [`../../crates/presentlib-cli/tests/template_contract.rs`](../../crates/presentlib-cli/tests/template_contract.rs) | The cells that run without PowerPoint, as tests. Cells that fail today are `#[ignore]`d with the plan step that fixes them |
@@ -71,6 +72,24 @@ cargo test -p presentlib-cli --test template_contract -- --include-ignored
 | Renamed layout (7, rev 2) | — | — | — | ✔ PowerPoint maps it to `Two Columns` (same type and position) | ✘ Warning, then a silent fallback to `Title and Content`. ✔ `--strict` fails | — |
 | Package with two masters | ✘ **PowerPoint repaired the file**: master ids collided with layout ids. **Fixed in this change** ✔ | — | — | — | — | — |
 | Decompiled content placeholder framed by the master (1–4) | — | — | — | — | — | ✘ **Bound list and its text dropped** ("placeholder binding omitted (idx:1)"), while the round-trip report says 100% text retention |
+
+## Automatic binding (plan step 3)
+
+[`probe-auto.html`](probe-auto.html) builds with `<deck bind="auto">` and names no placeholder unless
+the case needs one. Its cells are tests in `template_contract.rs`.
+
+| Case (probe-auto slide) | Result |
+|---|---|
+| Heading and paragraph on `Title Slide` (1) | `ctrTitle` and `subTitle` |
+| Heading and list on `Title and Content` (2) | `title` and `idx=1` |
+| Two paragraphs on `Two Content` (3) | `idx=1`, then `idx=2` |
+| One list on `Two Content` (4) | Unbound, with a note: one element for two slots is ambiguous. It flows into the first free slot |
+| Unstyled `<div>` of two paragraphs (5) | One text body with two paragraphs, in `idx=1` |
+| Styled box beside an explicitly bound slot (6) | Stays a free shape and flows into the free right slot, clear of the title |
+| `placeholder="none"` paragraph and a list (7) | The paragraph stays free; the list takes `idx=1` |
+| Paragraph on `Title Only` (8) | Free, below the title band, inside 5% margins |
+
+Without `bind="auto"` nothing changes: `probe.html` slide 7 still lays its free box out from (0, 0).
 
 ## What PowerPoint does (now measured)
 

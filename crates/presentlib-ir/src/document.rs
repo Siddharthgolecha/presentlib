@@ -1019,6 +1019,10 @@ pub struct Deck {
     /// placeholders on every slide that does not bind them itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub template_footers: bool,
+    /// `<deck bind="auto">`: bind each slide's title, subtitle and content to the template
+    /// layout's placeholders when the slide does not bind them itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bind_auto: bool,
     #[serde(default)]
     pub metadata: DeckMetadata,
     #[serde(default)]
@@ -1048,6 +1052,7 @@ impl PartialEq for Deck {
             && self.size_explicit == other.size_explicit
             && self.template == other.template
             && self.template_footers == other.template_footers
+            && self.bind_auto == other.bind_auto
             && self.metadata == other.metadata
             && self.sections == other.sections
             && self.stylesheets == other.stylesheets
@@ -1071,6 +1076,7 @@ impl Default for Deck {
             template: None,
             template_pkg: None,
             template_footers: false,
+            bind_auto: false,
             metadata: DeckMetadata::default(),
             sections: Vec::new(),
             stylesheets: Vec::new(),

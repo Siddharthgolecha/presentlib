@@ -142,7 +142,9 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let slides = deck
         .slides
         .iter()
-        .map(|s| {
+        .enumerate()
+        .map(|(i, s)| {
+            let number = i + 1;
             let own = deck
                 .template_pkg
                 .as_deref()
@@ -156,11 +158,11 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
                         root_font: own_default.font_size,
                         ..cx
                     };
-                    let mut slide = style_slide(s, deck, own_theme, own_default, cx);
+                    let mut slide = style_slide(s, number, deck, own_theme, own_default, cx);
                     slide.theme = Some(own_theme.clone());
                     slide
                 }
-                None => style_slide(s, deck, &theme, &root_default, cx),
+                None => style_slide(s, number, deck, &theme, &root_default, cx),
             }
         })
         .collect();
@@ -259,25 +261,59 @@ fn style_root(
 
 fn style_slide(
     s: &presentlib_ir::Slide,
+    number: usize,
     deck: &Deck,
     theme: &Theme,
     root_default: &ComputedStyle,
     cx: StyleCtx<'_>,
 ) -> StyledSlide {
     let tpl = deck.template_pkg.as_deref();
-    let chrome = tpl.filter(|_| deck.template_footers).and_then(|tpl| {
-        with_template_chrome(&s.root, tpl.resolve_slide_layout(s.layout.as_deref())?)
+    let layout = tpl.and_then(|tpl| tpl.resolve_slide_layout(s.layout.as_deref()));
+    // Automatic binding first, so footer fill and placeholder text styles see its result.
+    let auto = layout.filter(|_| deck.bind_auto).map(|layout| {
+        let bound = crate::binding::auto_bind(&s.root, layout);
+        for note in bound.notes {
+            cx.diagnostics.borrow_mut().push(Diagnostic {
+                level: presentlib_ir::DiagnosticLevel::Advisory,
+                slide: Some(number),
+                node_id: None,
+                span: s.root.span,
+                message: note,
+            });
+        }
+        bound.root
     });
+    let bound_root = auto.as_ref().and_then(Option::as_ref).unwrap_or(&s.root);
+    let chrome = layout
+        .filter(|_| deck.template_footers)
+        .and_then(|layout| with_template_chrome(bound_root, layout));
     let cx = StyleCtx {
         template: tpl.map(|tpl| (tpl, s.layout.as_deref())),
         ..cx
     };
     let mut root = style_root(
-        chrome.as_ref().unwrap_or(&s.root),
+        chrome.as_ref().unwrap_or(bound_root),
         deck.size,
         root_default,
         cx,
     );
+    // Content that binds no placeholder flows in the layout's free content region, not from
+    // the slide's corner, unless the slide sets its own padding.
+    if let Some(layout) = layout.filter(|_| deck.bind_auto)
+        && root.style.padding == Spacing::ZERO
+        && let Some([x, y, w, h]) = crate::binding::flow_region(
+            bound_root,
+            layout,
+            (deck.size.width_pt, deck.size.height_pt),
+        )
+    {
+        root.style.padding = Spacing {
+            top: y,
+            right: (deck.size.width_pt - x - w).max(0.0),
+            bottom: (deck.size.height_pt - y - h).max(0.0),
+            left: x,
+        };
+    }
     // Slide root defaults to theme background unless a corporate template supplies the master chrome.
     if root.style.background.is_none() && tpl.is_none() {
         root.style.background = Some(Background::Solid(theme.background));
@@ -425,7 +461,7 @@ fn with_template_chrome(root: &Node, layout: &TemplateSlideLayout) -> Option<Nod
 }
 
 /// The layout placeholders that nodes in `root` bind.
-fn bound_placeholders<'a>(
+pub(crate) fn bound_placeholders<'a>(
     root: &Node,
     layout: &'a TemplateSlideLayout,
 ) -> Vec<&'a TemplatePlaceholder> {

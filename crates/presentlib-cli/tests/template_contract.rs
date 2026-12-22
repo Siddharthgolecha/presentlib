@@ -197,24 +197,120 @@ fn decompile_keeps_body_text_in_a_master_framed_content_placeholder() {
     );
 }
 
-#[test]
-#[ignore = "plan step 3: unbound flow content lays out in the free content region"]
-fn unbound_flow_content_clears_the_title() {
-    // Today the box lands at (0, 0) across the full width, over the title band and the logo.
-    let xml = part(&build_probe(1), "ppt/slides/slide7.xml");
-    let box_shape = xml
+/// The automatic-binding probe (`probe-auto.html`) built against rev 1.
+fn build_auto_probe() -> Vec<u8> {
+    let dir = fixture_dir();
+    let template = dir.join("fixture-rev1.potx");
+    let deck = parse_deck_file_with_template(&dir.join("probe-auto.html"), Some(&template))
+        .expect("probe deck parses");
+    render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).expect("probe deck renders")
+}
+
+/// The `y` offset, in points, of the first `<p:sp>` on `slide` whose XML contains `marker`.
+fn shape_y_pt(pptx: &[u8], slide: usize, marker: &str) -> i64 {
+    let xml = part(pptx, &format!("ppt/slides/slide{slide}.xml"));
+    let shape = xml
         .split("<p:sp>")
-        .find(|shape| shape.contains(r#"name="box""#))
-        .expect("slide 7 has the flow box");
-    let y: i64 = box_shape
+        .find(|shape| shape.contains(marker))
+        .unwrap_or_else(|| panic!("slide {slide} has a shape with {marker:?}"));
+    let y: i64 = shape
         .split("<a:off ")
         .nth(1)
         .and_then(|rest| rest.split("y=\"").nth(1))
         .and_then(|rest| rest.split('"').next())
         .and_then(|value| value.parse().ok())
-        .expect("box has an offset");
-    // The title band ends at 92 pt (28 + 64) in rev 1.
-    assert!(y >= 92 * 12_700, "flow box starts at y = {} pt", y / 12_700);
+        .expect("shape has an offset");
+    y / 12_700
+}
+
+fn placeholder_of(pptx: &[u8], slide: usize, text: &str) -> Option<String> {
+    let shape = shape_with_text(pptx, slide, text);
+    let ph = shape.split("<p:ph").nth(1)?;
+    Some(ph.split("/>").next()?.trim().to_owned())
+}
+
+#[test]
+fn auto_binding_fills_title_subtitle_and_content_slots() {
+    let pptx = build_auto_probe();
+    assert_eq!(
+        placeholder_of(&pptx, 1, "Automatic cover title").as_deref(),
+        Some(r#"type="ctrTitle""#)
+    );
+    assert_eq!(
+        placeholder_of(&pptx, 1, "Automatic subtitle").as_deref(),
+        Some(r#"type="subTitle" idx="1""#)
+    );
+    assert_eq!(
+        placeholder_of(&pptx, 2, "Automatic slide title").as_deref(),
+        Some(r#"type="title""#)
+    );
+    assert_eq!(
+        placeholder_of(&pptx, 2, "Automatic body point").as_deref(),
+        Some(r#"idx="1""#)
+    );
+    // Two paragraphs for two slots go in idx order.
+    assert_eq!(
+        placeholder_of(&pptx, 3, "Left column text").as_deref(),
+        Some(r#"idx="1""#)
+    );
+    assert_eq!(
+        placeholder_of(&pptx, 3, "Right column text").as_deref(),
+        Some(r#"idx="2""#)
+    );
+}
+
+#[test]
+fn auto_binding_leaves_ambiguous_content_unbound_with_a_note() {
+    let pptx = build_auto_probe();
+    assert_eq!(placeholder_of(&pptx, 4, "Unbound list point"), None);
+    let dir = fixture_dir();
+    let deck = parse_deck_file_with_template(
+        &dir.join("probe-auto.html"),
+        Some(&dir.join("fixture-rev1.potx")),
+    )
+    .expect("parses");
+    let laid = layout_deck(&style_deck(&deck));
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|d| d.slide == Some(4) && d.message.contains("2 free content slots")),
+        "no note for slide 4"
+    );
+}
+
+#[test]
+fn auto_binding_flattens_an_unstyled_container_into_one_text_body() {
+    let shape = shape_with_text(&build_auto_probe(), 5, "First flattened paragraph");
+    assert!(shape.contains(r#"<p:ph idx="1"/>"#), "{shape}");
+    assert!(shape.contains("Second flattened paragraph"));
+    assert_eq!(
+        shape.matches("<a:p>").count(),
+        2,
+        "two paragraphs in one body"
+    );
+}
+
+#[test]
+fn placeholder_none_opts_out_of_auto_binding() {
+    let pptx = build_auto_probe();
+    assert_eq!(placeholder_of(&pptx, 7, "Opted-out note"), None);
+    assert_eq!(
+        placeholder_of(&pptx, 7, "Bound list point").as_deref(),
+        Some(r#"idx="1""#)
+    );
+}
+
+#[test]
+fn unbound_flow_content_clears_the_title() {
+    // Without bind="auto" (probe.html slide 7) the box lands at (0, 0) across the full width.
+    // With it, the box flows into the free right slot (x 512, y 108 in rev 1).
+    let pptx = build_auto_probe();
+    assert!(
+        shape_y_pt(&pptx, 6, r#"name="box""#) >= 92,
+        "flow box overlaps the title band"
+    );
+    // With no content slot, flow content starts below the title band (28 + 64 pt).
+    assert!(shape_y_pt(&pptx, 8, "Free text below the title") >= 92);
 }
 
 /// The probe deck laid out against `fixture-rev{rev}.potx`, before it is written.

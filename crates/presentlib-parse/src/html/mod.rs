@@ -200,6 +200,11 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
             .get("footers")
             .and_then(|v| advisories::parse_template_footers(v))
             .unwrap_or(false);
+        deck.bind_auto = el
+            .attrs
+            .get("bind")
+            .and_then(|v| advisories::parse_bind(v))
+            .unwrap_or(false);
         deck.metadata.author = el.attrs.get("author").cloned();
         deck.metadata.subject = el.attrs.get("subject").cloned();
         deck.metadata.company = el.attrs.get("company").cloned();
