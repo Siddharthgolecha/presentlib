@@ -205,6 +205,11 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
             .get("bind")
             .and_then(|v| advisories::parse_bind(v))
             .unwrap_or(false);
+        deck.no_template_fidelity = el
+            .attrs
+            .get("template-fidelity")
+            .and_then(|v| advisories::parse_switch(v))
+            .is_some_and(|on| !on);
         deck.metadata.author = el.attrs.get("author").cloned();
         deck.metadata.subject = el.attrs.get("subject").cloned();
         deck.metadata.company = el.attrs.get("company").cloned();

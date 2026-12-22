@@ -1545,3 +1545,38 @@ fn migrate_stops_on_an_ambiguous_match_and_lists_computed_values() {
         "{out}"
     );
 }
+
+#[test]
+fn a_decompiled_deck_is_not_checked_against_its_own_source() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let built = dir.path().join("probe.pptx");
+    std::fs::write(&built, build_probe(1)).unwrap();
+    let out = dir.path().join("decompiled");
+    let decompiled = presentlib(&[
+        "decompile".as_ref(),
+        built.as_os_str(),
+        "-o".as_ref(),
+        out.as_os_str(),
+    ]);
+    assert!(
+        decompiled.status.success(),
+        "{}",
+        String::from_utf8_lossy(&decompiled.stderr)
+    );
+    let deck = out.join("deck.html");
+    assert!(
+        std::fs::read_to_string(&deck)
+            .unwrap()
+            .contains(r#"template-fidelity="off""#)
+    );
+    let lint = |extra: &[&str]| {
+        let mut all: Vec<&std::ffi::OsStr> = vec!["lint".as_ref(), deck.as_os_str()];
+        all.extend(extra.iter().map(|a| std::ffi::OsStr::new(*a)));
+        String::from_utf8_lossy(&presentlib(&all).stdout).into_owned()
+    };
+    assert!(!lint(&["--strict"]).contains("template conformance:"));
+    assert!(
+        lint(&["--template-fidelity"]).contains("template conformance:"),
+        "an explicit request still runs"
+    );
+}

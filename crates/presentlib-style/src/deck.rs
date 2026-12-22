@@ -69,6 +69,9 @@ pub struct StyledDeck {
     /// `<deck theme="...">` replaced the template's theme.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub theme_overrides_template: bool,
+    /// `<deck template-fidelity="off">`: the strict template conformance checks are skipped.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_template_fidelity: bool,
     pub theme: Theme,
     pub width_pt: f32,
     pub height_pt: f32,
@@ -199,6 +202,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         font_faces,
         template_pkg: deck.template_pkg.clone(),
         theme_overrides_template: deck.theme_explicit && deck.template_pkg.is_some(),
+        no_template_fidelity: deck.no_template_fidelity,
         theme,
         width_pt: deck.size.width_pt,
         height_pt: deck.size.height_pt,

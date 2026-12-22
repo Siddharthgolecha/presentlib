@@ -75,6 +75,7 @@ pub(crate) fn layout_with_fonts(
         loaded_fonts,
         template_pkg: styled.template_pkg.clone(),
         theme_overrides_template: styled.theme_overrides_template,
+        no_template_fidelity: styled.no_template_fidelity,
         theme: styled.theme.clone(),
         width_pt: styled.width_pt,
         height_pt: styled.height_pt,

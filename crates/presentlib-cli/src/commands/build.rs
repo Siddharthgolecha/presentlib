@@ -79,7 +79,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     super::lint::check_slide_links(&mut laid);
     crate::pipeline::check_template_reuse(&mut laid, &args.input)?;
     let summary = if args.strict && !args.no_template_fidelity {
-        crate::pipeline::run_template_conformance(&mut laid, &args.input)?
+        crate::pipeline::run_template_conformance(&mut laid, &args.input, false)?
     } else {
         None
     };

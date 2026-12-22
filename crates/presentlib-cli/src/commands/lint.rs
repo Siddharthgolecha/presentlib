@@ -69,7 +69,11 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
                     .into(),
             });
         }
-        summary = crate::pipeline::run_template_conformance(&mut laid, &args.input)?;
+        summary = crate::pipeline::run_template_conformance(
+            &mut laid,
+            &args.input,
+            args.template_fidelity,
+        )?;
     }
     if let Err(error) = presentlib_pptx::validate_zoom_targets(&laid) {
         laid.diagnostics.push(Diagnostic {

@@ -55,8 +55,7 @@ echo "conflict-demo.html fails as intended: HTML layout 'portfolio-page' cannot 
 echo "==> 5. Round trip: decompile a built deck, rebuild it and compare the native features"
 "$presentlib" decompile "$out/layouts.pptx" -o "$out/decompiled" --verify-roundtrip \
   --report "$out/decompile-report.json"
-# The decompiled deck copies layouts.pptx as it is, so it is not checked against its own layouts.
-"$presentlib" build "$out/decompiled/deck.html" --strict --no-template-fidelity -o "$out/rebuilt.pptx"
+"$presentlib" build "$out/decompiled/deck.html" --strict -o "$out/rebuilt.pptx"
 "$presentlib" verify --native "$out/decompiled/deck.html" -o "$out/verify"
 
 echo "==> Done. Outputs are in $out"

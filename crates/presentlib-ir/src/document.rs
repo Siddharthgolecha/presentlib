@@ -1031,6 +1031,11 @@ pub struct Deck {
     /// layout's placeholders when the slide does not bind them itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub bind_auto: bool,
+    /// `<deck template-fidelity="off">`: skip the template conformance checks of `lint --strict`
+    /// and `build --strict`. Decompile writes it, because a decompiled deck's template is the
+    /// source file itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_template_fidelity: bool,
     #[serde(default)]
     pub metadata: DeckMetadata,
     #[serde(default)]
@@ -1061,6 +1066,7 @@ impl PartialEq for Deck {
             && self.template == other.template
             && self.template_footers == other.template_footers
             && self.bind_auto == other.bind_auto
+            && self.no_template_fidelity == other.no_template_fidelity
             && self.metadata == other.metadata
             && self.sections == other.sections
             && self.stylesheets == other.stylesheets
@@ -1085,6 +1091,7 @@ impl Default for Deck {
             template_pkg: None,
             template_footers: false,
             bind_auto: false,
+            no_template_fidelity: false,
             metadata: DeckMetadata::default(),
             sections: Vec::new(),
             stylesheets: Vec::new(),

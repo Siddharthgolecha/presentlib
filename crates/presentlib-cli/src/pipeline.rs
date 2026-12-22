@@ -85,12 +85,14 @@ pub(crate) fn load_template_policy(
 }
 
 /// Run the template conformance checks on `laid`, add their findings, and return the summary
-/// line. `None` without a template.
+/// line. `None` without a template, or when the deck turns the checks off with
+/// `template-fidelity="off"` and `explicit` (`lint --template-fidelity`) does not ask for them.
 pub(crate) fn run_template_conformance(
     laid: &mut LayoutDeck,
     input: &Path,
+    explicit: bool,
 ) -> CliResult<Option<String>> {
-    if laid.template_pkg.is_none() {
+    if laid.template_pkg.is_none() || (laid.no_template_fidelity && !explicit) {
         return Ok(None);
     }
     let policy = load_template_policy(input)?;

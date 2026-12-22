@@ -190,7 +190,23 @@ pub(super) fn check_deck_attributes(el: &RawElement, out: &mut Vec<Diagnostic>) 
         |v| parse_bind(v).is_some(),
         &mut report,
     );
+    check_value(
+        first_attribute(el, &["template-fidelity"]),
+        "deck",
+        "use template-fidelity=\"on\" or template-fidelity=\"off\"; the template conformance checks stay on",
+        |v| parse_switch(v).is_some(),
+        &mut report,
+    );
     check_attributes(el, &mut report);
+}
+
+/// An on/off attribute value: `Some(true)` for on, `Some(false)` for off.
+pub(super) fn parse_switch(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "on" | "true" | "yes" => Some(true),
+        "off" | "false" | "no" => Some(false),
+        _ => None,
+    }
 }
 
 /// `<deck bind="...">`: `Some(true)` binds slides to template placeholders automatically.
@@ -236,7 +252,7 @@ placeholder plus point points pos position poster pptx preset preview private qu
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 show-percent show-values size sizes slide slide-number slot smartart smooth span src srcset start
-stroke-width stroke_width style subject tab-stops tabindex target template template-exception text text-align
+stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
 text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
 title to to-anchor top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values

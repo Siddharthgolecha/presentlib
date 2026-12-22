@@ -213,6 +213,9 @@ pub struct LayoutDeck {
     /// `<deck theme="...">` replaced the template's theme.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub theme_overrides_template: bool,
+    /// `<deck template-fidelity="off">`: the strict template conformance checks are skipped.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_template_fidelity: bool,
     pub theme: Theme,
     pub width_pt: f32,
     pub height_pt: f32,
