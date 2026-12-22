@@ -143,6 +143,23 @@ On the IBM Quantum template the brief finds 45 layouts in 21 families and 97 sam
 reports the 2× canvas (margins at least 64 pt, body 28–36 pt) and the inverted dk1/lt1 theme,
 and lists the 6 layouts with content slots but no title.
 
+## Sample slides (plan step 6)
+
+`presentlib template extract-slide fixture-rev1.potx 2` writes `template/samples/slide-02.html`,
+`slide-02.css` and a preview. The slide is decompiled and normalized against its layout: it is
+named `Light/Title and Content`, the title and list stay bound with no frames of their own, and
+the one property the sample authors (its 36 pt title) is kept and listed in the comment at the
+top. Everything else the layout supplies is dropped, theme colours become bare tokens (`accent1`,
+`text`) and theme faces `heading` and `body`, and a free text box on an unused placeholder frame
+is bound to it. On the IBM Quantum template, connectors drawn in `#000000` become `text`, and a
+colour two roles share (`text` and `muted`) is noted.
+
+`<slide pptx="template/fixture-rev1.potx" slide-number="2" />` in a project with a policy is an
+error until `presentlib template approve-slide template/fixture-rev1.potx 2 --purpose "..."`
+records the slide's part and content sha256. The approval holds for that content in any accepted
+revision (rev 2's slide 2 is unchanged and keeps it); a slide whose content no longer matches is
+refused and named. These cells are tests in `template_contract.rs`.
+
 ## What PowerPoint does (now measured)
 
 - **Change Layout** remaps placeholders by type and index. Content without a matching slot is kept as an

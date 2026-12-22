@@ -100,6 +100,89 @@ pub(crate) fn run_template_conformance(
     Ok(Some(conformance.summary.to_string()))
 }
 
+/// Refuse verbatim reuse (`<slide pptx=...>`) of a template's own slide unless
+/// `template-policy.json` approves that slide's content for that template revision. Runs only
+/// for a templated deck with a policy; other reused presentations are not checked here.
+pub(crate) fn check_template_reuse(laid: &mut LayoutDeck, input: &Path) -> CliResult<()> {
+    let Some(tpl) = laid.template_pkg.clone() else {
+        return Ok(());
+    };
+    let Some(policy) = load_template_policy(input)? else {
+        return Ok(());
+    };
+    let base = parent_or_cwd(input);
+    let mut found = Vec::new();
+    for slide in &laid.slides {
+        let attrs = &slide.root.node.attrs;
+        let (Some(src), Some(number)) = (
+            attrs.get("pptx"),
+            attrs
+                .get("slide-number")
+                .and_then(|n| n.trim().parse::<usize>().ok()),
+        ) else {
+            continue;
+        };
+        // A missing or unreadable source is reported by the writer.
+        let Ok(bytes) = presentlib_ir::security::read_input(&base.join(src)) else {
+            continue;
+        };
+        let sha = presentlib_parse::sha256_hex(&bytes);
+        let is_template = sha == tpl.sha256
+            || policy
+                .accepted_revisions
+                .iter()
+                .any(|rev| rev.eq_ignore_ascii_case(&sha));
+        if !is_template {
+            continue;
+        }
+        let source = presentlib_parse::parse_template(&bytes)?;
+        let Some(sample) = source.samples.iter().find(|s| s.number == number) else {
+            continue;
+        };
+        // An approval holds for the slide's content, whichever accepted revision carries it.
+        let for_part: Vec<&presentlib_ir::ApprovedSlide> = policy
+            .approved_slides
+            .iter()
+            .filter(|a| a.slide == sample.part)
+            .collect();
+        let message = if for_part.is_empty() {
+            format!(
+                "[reuse] slide {number} of {src} is not approved for verbatim reuse in \
+                 template-policy.json. Ask the template's owner, then run `presentlib template \
+                 approve-slide {src} {number} --purpose \"...\"`, or start from it with \
+                 `presentlib template extract-slide {src} {number}`"
+            )
+        } else if for_part.iter().any(|a| {
+            a.content_sha256
+                .eq_ignore_ascii_case(&sample.content_sha256)
+        }) {
+            continue;
+        } else {
+            let last = for_part[for_part.len() - 1];
+            format!(
+                "[reuse] slide {number} of {src} changed since it was approved for \"{}\" \
+                 (content sha256 {} then, {} now); review it and approve it again",
+                last.purpose,
+                short(&last.content_sha256),
+                short(&sample.content_sha256)
+            )
+        };
+        found.push(Diagnostic {
+            level: DiagnosticLevel::Error,
+            slide: Some(slide.index + 1),
+            node_id: slide.root.node.id.clone(),
+            span: slide.root.node.span,
+            message,
+        });
+    }
+    laid.diagnostics.extend(found);
+    Ok(())
+}
+
+fn short(sha: &str) -> &str {
+    &sha[..sha.len().min(12)]
+}
+
 pub(crate) fn print_diagnostics(diags: &[Diagnostic]) {
     for d in diags {
         let loc = match (d.slide, d.span) {

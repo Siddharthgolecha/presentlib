@@ -42,6 +42,7 @@ pub(crate) struct LintArgs {
 pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
     let mut laid = compile_layout(&args.input, &args.css, args.template.as_deref())?;
     check_slide_links(&mut laid);
+    crate::pipeline::check_template_reuse(&mut laid, &args.input)?;
     for slide in &laid.slides {
         for node in &slide.root.children {
             check_accessibility(node, slide.index, args.accessibility, &mut laid.diagnostics);

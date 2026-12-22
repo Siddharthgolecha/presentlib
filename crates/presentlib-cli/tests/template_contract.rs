@@ -836,3 +836,144 @@ fn template_sample_slides_decompile_with_their_titles_and_inherited_bullets() {
         project.report.warnings
     );
 }
+
+// Plan step 6: sample slides.
+
+#[test]
+fn extract_slide_normalizes_a_sample_against_its_layout() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = dir.path().join("samples");
+    for n in ["1", "2"] {
+        let run = presentlib(&[
+            "template".as_ref(),
+            "extract-slide".as_ref(),
+            rev(1).as_os_str(),
+            n.as_ref(),
+            "-o".as_ref(),
+            out.as_os_str(),
+        ]);
+        assert!(
+            run.status.success(),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+    }
+    let cover = std::fs::read_to_string(out.join("slide-01.html")).unwrap();
+    // The cover inherits everything; its only note is that it shows no footer.
+    assert_eq!(cover.matches("\n     - ").count(), 1, "{cover}");
+    assert!(cover.contains("add no-footer to the slide"), "{cover}");
+    assert!(cover.contains("<slide layout=\"Title Slide\">"), "{cover}");
+    assert!(
+        cover.contains("<h1 lang=\"en-GB\" placeholder=\"ctrTitle\">Sample cover headline</h1>"),
+        "{cover}"
+    );
+
+    let content = std::fs::read_to_string(out.join("slide-02.html")).unwrap();
+    // Named by its unambiguous layout name, bound, and inheriting the frames.
+    assert!(
+        content.contains("<slide layout=\"Light/Title and Content\">"),
+        "{content}"
+    );
+    assert!(
+        content.contains("<ul lang=\"en-GB\" placeholder=\"idx:1\">"),
+        "{content}"
+    );
+    // The one property the sample authors is kept and noted.
+    assert!(
+        content.contains("sets 36 pt where the layout gives 28 pt"),
+        "{content}"
+    );
+    let css = std::fs::read_to_string(out.join("slide-02.css")).unwrap();
+    assert_eq!(css.trim(), ".sample2-1 {\n  font-size: 36pt;\n}");
+    assert!(out.join("slide-02.svg").is_file());
+}
+
+#[test]
+fn verbatim_reuse_needs_an_approval_tied_to_the_slide_content() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let project = dir.path();
+    let init = presentlib(&[
+        "init".as_ref(),
+        project.as_os_str(),
+        "--template".as_ref(),
+        rev(1).as_os_str(),
+        "--no-previews".as_ref(),
+    ]);
+    assert!(init.status.success());
+    let deck = project.join("deck.html");
+    let html = std::fs::read_to_string(&deck).unwrap().replace(
+        "</deck>",
+        "  <slide pptx=\"template/fixture-rev1.potx\" slide-number=\"2\" />\n</deck>",
+    );
+    std::fs::write(&deck, html).unwrap();
+    let lint = |extra: &[&std::ffi::OsStr]| {
+        let mut args: Vec<&std::ffi::OsStr> = vec!["lint".as_ref(), deck.as_os_str()];
+        args.extend_from_slice(extra);
+        let out = presentlib(&args);
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).into_owned()
+                + &String::from_utf8_lossy(&out.stderr),
+        )
+    };
+
+    // Unapproved: refused, even without --strict.
+    let (ok, output) = lint(&[]);
+    assert!(!ok);
+    assert!(
+        output.contains("[reuse] slide 2 of template/fixture-rev1.potx is not approved"),
+        "{output}"
+    );
+
+    let policy = project.join("template-policy.json");
+    let approve = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .current_dir(project)
+        .args([
+            "template",
+            "approve-slide",
+            "template/fixture-rev1.potx",
+            "2",
+        ])
+        .args(["--purpose", "the approved content slide"])
+        .output()
+        .unwrap();
+    assert!(
+        approve.status.success(),
+        "{}",
+        String::from_utf8_lossy(&approve.stderr)
+    );
+    let (ok, output) = lint(&["--strict".as_ref()]);
+    assert!(ok, "{output}");
+
+    // The approval is for the slide's content: a stale hash is refused, naming the slide.
+    let mut stale: presentlib_ir::TemplatePolicy =
+        serde_json::from_slice(&std::fs::read(&policy).unwrap()).unwrap();
+    let approved = stale.approved_slides[0].clone();
+    assert_eq!(approved.slide, "ppt/slides/slide2.xml");
+    stale.approved_slides[0].content_sha256 = "0".repeat(64);
+    std::fs::write(&policy, serde_json::to_string(&stale).unwrap()).unwrap();
+    let (ok, output) = lint(&[]);
+    assert!(!ok);
+    assert!(
+        output.contains("changed since it was approved for \"the approved content slide\""),
+        "{output}"
+    );
+
+    // A new accepted revision whose slide is unchanged keeps the approval.
+    let mut accepted = stale;
+    accepted.approved_slides[0] = approved;
+    accepted
+        .accepted_revisions
+        .push(presentlib_parse::sha256_hex(
+            &std::fs::read(rev(2)).unwrap(),
+        ));
+    std::fs::write(&policy, serde_json::to_string(&accepted).unwrap()).unwrap();
+    std::fs::copy(rev(2), project.join("template/fixture-rev2.potx")).unwrap();
+    let html = std::fs::read_to_string(&deck).unwrap().replace(
+        "pptx=\"template/fixture-rev1.potx\"",
+        "pptx=\"template/fixture-rev2.potx\"",
+    );
+    std::fs::write(&deck, html).unwrap();
+    let (ok, output) = lint(&[]);
+    assert!(ok, "{output}");
+}

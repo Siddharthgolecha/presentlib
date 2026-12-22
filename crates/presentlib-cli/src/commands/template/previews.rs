@@ -117,7 +117,7 @@ fn label(layout: &LayoutBrief, binding: &str, kind: &str) -> String {
 }
 
 /// SVG previews of a deck, with the template's master and layout artwork drawn under it.
-fn render(deck: &Path, template: Option<&Path>) -> CliResult<Vec<String>> {
+pub(super) fn render(deck: &Path, template: Option<&Path>) -> CliResult<Vec<String>> {
     let mut laid = compile_layout_with(
         DeckSource {
             input: deck,

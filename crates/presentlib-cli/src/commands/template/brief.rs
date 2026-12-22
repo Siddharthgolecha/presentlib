@@ -237,10 +237,11 @@ impl Brief {
         );
         let _ = writeln!(
             md,
-            "Colours: use the theme tokens (`var(--accent1)` to `var(--accent6)`, `var(--text)`, \
-             `var(--background)`, `var(--muted)`, `var(--surface)`); they follow theme edits. A hex \
-             colour stays fixed. Fonts: leave `font-family` unset, or use `var(--font-heading)` and \
-             `var(--font-body)`.\n"
+            "Colours: write the theme tokens bare, such as `color: accent1` (`accent1` to \
+             `accent6`, `text`, `background`, `muted`, `surface`); they are written as theme \
+             references and follow theme edits. A hex colour stays fixed, and `var(--accent1)` \
+             resolves only if the deck declares it. Fonts: leave `font-family` unset, or write \
+             `heading` or `body`.\n"
         );
         let s = &self.sizes;
         if (self.scale - 1.0).abs() > 0.01 {
@@ -532,7 +533,7 @@ fn quirks(tpl: &TemplatePackage, masters: &[MasterBrief], layouts: &[LayoutBrief
         {
             out.push(format!(
                 "{}'s theme stores dk1 as the light colour and lt1 as the dark one, and its colour \
-                 map swaps them back. Use `var(--text)` and `var(--background)`, which follow the \
+                 map swaps them back. Use the `text` and `background` tokens, which follow the \
                  map, never dk1 or lt1.",
                 m.name
             ));
@@ -545,7 +546,7 @@ fn quirks(tpl: &TemplatePackage, masters: &[MasterBrief], layouts: &[LayoutBrief
         .collect();
     if !dark.is_empty() {
         out.push(format!(
-            "{} layout{} have a dark background: {}. Text in `var(--text)` follows each layout's \
+            "{} layout{} have a dark background: {}. Text in the `text` token follows each layout's \
              colour map; check the contrast of any colour you write.",
             dark.len(),
             plural(dark.len()),

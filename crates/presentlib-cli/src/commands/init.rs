@@ -61,10 +61,11 @@ fn write_if_missing(path: &Path, contents: &str) -> CliResult<()> {
 }
 
 const TEMPLATE_THEME_CSS: &str =
-    "/* The template supplies colours and fonts. Use var(--accent1) to var(--accent6), var(--text),
-   var(--background), var(--muted) and var(--surface), and leave font-family unset, so slides follow
-   the template when its theme changes. Add a colour here only when the theme has no slot for it,
-   and declare it where you use it: template-exception=\"color: reason\". */
+    "/* The template supplies colours and fonts. Write its theme tokens bare (color: accent1;
+   accent1 to accent6, text, background, muted, surface) and leave font-family unset, or write
+   heading or body, so slides follow the template when its theme changes. Add a colour here only
+   when the theme has no slot for it, and declare it where you use it:
+   template-exception=\"color: reason\". */
 :root {
 }
 ";

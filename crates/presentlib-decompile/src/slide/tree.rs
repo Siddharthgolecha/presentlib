@@ -58,6 +58,13 @@ pub(super) fn parse_sp_tree_children(
                 }
             });
         if let Some(mut element) = parsed {
+            // A one-shape group comes back as its shape, which keeps its own properties.
+            if child.local_name == "grpSp"
+                && !matches!(element.payload, super::types::ElementPayload::Group { .. })
+            {
+                out.push(element);
+                continue;
+            }
             if let Some(props) = child.children_elements().find_map(|nv| nv.child("cNvPr")) {
                 apply_non_visual_props(&mut element, props, scope);
             }

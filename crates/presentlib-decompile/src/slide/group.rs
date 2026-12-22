@@ -23,6 +23,15 @@ pub(super) fn parse_grp_sp(
     }
 
     let animate = scope.animation_for(spid, ctx);
+    // A group of one shape (left over after its other members were deleted) adds nothing:
+    // keep the shape, which already has its frame in slide coordinates.
+    if children.len() == 1 && (animate.is_none() || children[0].animate.is_none()) {
+        let mut only = children.remove(0);
+        if only.animate.is_none() {
+            only.animate = animate;
+        }
+        return Some(only);
+    }
     ctx.stats.groups += 1;
 
     Some(ParsedElement {
