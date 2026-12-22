@@ -58,9 +58,9 @@ cargo test -p presentlib-cli --test template_contract -- --include-ignored
 | **B** Explicit 28 pt on the 28 pt layout (2) | ✔ `sz="2800"` written (authored), *fixed in M1 step 2; it was dropped as equal to the inherited value* | ✔ Stays 28 pt while the inherited title moves to 32 pt (*re-measured*) | ✔ Title kept; the body has no slot and becomes an orphan placeholder (`idx=4294967295`, own frame), text kept | ✔ Stays 28 pt (*re-measured*) | ✔ Written as authored | ✘ Body dropped (see below) |
 | **B** 36 pt override (3) | ✔ `sz="3600"` | ✔ Stays 36 pt; the font follows | ✔ 36 pt kept. On `Two Pictures` the body becomes an orphan and both picture slots stay empty | ✔ 36 pt kept | ✔ | ✘ Body dropped |
 | **B** Literal Arial, equal to the major font (4) | ✔ Arial written (authored), *fixed in M1 step 2* | ✔ Stays Arial (*re-measured*) | ✔ On `Accent Band` it takes the layout's white title colour | ✔ Stays Arial (*re-measured*) | ✔ Written as authored | ✘ Body dropped |
-| **C** accent1, accent3 and dk2 token shapes (5) | ✘ All `srgbClr`. accent3 and dk2 are both `1F3A5F`, so the slot is lost | ✘ Shapes keep their old colours. Master artwork (the logo) follows ✔ | — | ✘ Shapes keep their old colours | ✔ The rebuild re-resolves the tokens | ✔ |
-| **C** Free text with no font (5, 7) | ✘ Written as literal Arial, so free content is class D by default | ✘ | — | ✘ | ✔ | ✔ |
-| **C** Table and chart (6) | ✘ Table: 32 literal colours, no `tableStyleId`, literal Arial. Chart: 7 literal colours, literal Arial. Title, gridlines and labels are present | ✘ | — | ✘ | ✔ | ✔ |
+| **C** accent1, accent3 and dk2 token shapes (5) | ✔ `schemeClr accent1`, `accent3`, `dk2`; text in `background` is `bg1` (*fixed in M1 step 2; before, all `srgbClr`, and accent3 and dk2, both `1F3A5F`, lost their slots*) | ✔ accent1 and accent3 follow the new theme, dk2 stays, like the logo (*re-measured*) | — | ✔ Follow rev 2's colours (*re-measured*) | ✔ The rebuild re-resolves the tokens | ✔ |
+| **C** Free text with no font (5, 7) | ✔ `+mn-lt` / `+mn-ea` / `+mn-cs` (*fixed in M1 step 2; before, literal Arial*). Headings default to `+mj-*`; `font-family: heading` or `body` links too; a named face stays literal | ✔ Follows the theme's fonts | — | ✔ | ✔ | ✔ |
+| **C** Table and chart (6) | ✔ Table: header fill `accent1`, cell text `tx1` and `+mn-lt`; the 24 border lines stay literal. Chart: series, axis and label colours are theme references, text `+mn-lt` (*fixed in M1 step 2*). Still literal: presentlib's own `border` token (`E0E0E0`), which has no theme slot; no `tableStyleId` | ✔ Header fill and bars follow accent1 (*re-measured*) | — | ✔ | ✔ | ✔ |
 | **D** Hex shape (5) | ✔ `srgbClr C0392B` | ✔ Stays | — | ✔ Stays | ✔ Stays | ✔ |
 | Unbound flow content (7) | ✘ **Placed at (0, 0) across the full width**, over the title band and the logo. Lint is silent, even with `--template-fidelity` | — | — | — | — | ✔ |
 | Dark layout named by zip path (8) | ✔ Links the Dark master. PowerPoint draws Georgia and Verdana on dark ✔. ✘ presentlib's preview draws Arial (it uses one theme) | ✔ Unaffected | — | ✘ **Moves to the Light master** (PowerPoint applies rev 2's first master to every slide and matches layouts by name) | ✔ | ✔ |
@@ -121,8 +121,10 @@ What changes in the plan because of these measurements:
   inline style or attribute) or a span sets it; an inherited ancestor rule doesn't count.
 - **Step 1:** presentlib's preview must use the effective theme and colour map of each layout (measured:
   slide 8 drawn in the wrong fonts, slide 9 blank). Theme tokens must resolve through the colour map. On
-  your IBM Quantum template, `text` is written as `FFFFFF`: its theme stores dk1 as white and its master
-  maps `tx1` to lt1, black, so placeholder text is black but free text in `text` is invisible.
+  your IBM Quantum template, `text` was written as `FFFFFF`: its theme stores dk1 as white and its master
+  maps `tx1` to lt1, black, so placeholder text was black but free text in `text` was invisible. *Fixed
+  for the first master in M1 step 2:* tokens resolve through the first master's colour map and are written
+  as `tx1` / `bg1` / `tx2` / `bg2`. Per-layout maps and themes are still step 1.
 - **Step 3:** flow content (measured at (0, 0)), and a lint finding for it.
 - **Step 9:** decompile of a master-framed content placeholder (measured: data loss reported as 100%
   retention). The round-trip check must count shapes from the source package, not from its own parse.
@@ -140,8 +142,8 @@ never copied here.
 - One master; 1920 × 1080 pt (2×); 90 layouts, 44 of them with their own background (all `bg1`, white
   through the colour map); `defaultTextStyle` 36 pt.
 - The theme stores dk1 as `FFFFFF` and lt1 as `000000`. The master's colour map is inverted to match
-  (`bg1=dk1`, `tx1=lt1`), so effective text is black on white. presentlib writes the `text` token as
-  `FFFFFF`.
+  (`bg1=dk1`, `tx1=lt1`), so effective text is black on white. presentlib wrote the `text` token as
+  `FFFFFF`; since M1 step 2 it writes `schemeClr tx1`, and the preview draws it black.
 - The major font is IBM Plex Sans Light.
 
 ## Still to measure

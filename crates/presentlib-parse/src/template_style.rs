@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 
 use presentlib_ir::units::EMU_PER_PT;
-use presentlib_ir::{Color, HAlign, TemplateTextStyle, VAlign};
+use presentlib_ir::{Color, HAlign, TemplateTextStyle, ThemeSlot, VAlign};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
@@ -195,10 +195,18 @@ impl RawColor {
                     other => other,
                 };
                 let mapped = theme.clr_map.get(slot).map_or(standard, String::as_str);
-                (*theme.colors.get(&mapped.to_ascii_lowercase())?, mods)
+                let value = *theme.colors.get(&mapped.to_ascii_lowercase())?;
+                // Unmodified, the colour stays linked to the slot the part names.
+                if mods.is_empty() {
+                    return Some(match ThemeSlot::from_scheme_val(slot) {
+                        Some(linked) => value.with_theme(linked),
+                        None => value.literal(),
+                    });
+                }
+                (value, mods)
             }
         };
-        Some(apply_color_mods(base, mods))
+        Some(apply_color_mods(base, mods).literal())
     }
 }
 
@@ -487,7 +495,7 @@ impl MasterStyles {
     }
 }
 
-fn clr_map_of(el: &XmlEl) -> HashMap<String, String> {
+pub(crate) fn clr_map_of(el: &XmlEl) -> HashMap<String, String> {
     el.attrs.iter().cloned().collect()
 }
 

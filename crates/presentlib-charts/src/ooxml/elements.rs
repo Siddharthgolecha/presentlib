@@ -1,6 +1,6 @@
 //! Small `El` constructors and axis ids shared by every chart XML builder.
 
-use presentlib_ir::{Color, Theme};
+use presentlib_ir::{Color, Theme, ThemeFont};
 use presentlib_xml::El;
 
 /// Axis ids shared by every plot and the axes that reference them.
@@ -14,27 +14,39 @@ pub(super) fn val_el(tag: &'static str, val: impl std::fmt::Display) -> El {
     El::new(tag).attr("val", val)
 }
 
+/// `a:schemeClr` for a theme-linked colour, `a:srgbClr` otherwise.
 pub(super) fn srgb(color: Color) -> El {
-    El::new("a:srgbClr").attr("val", color.to_ooxml_hex())
+    let (tag, val) = color.ooxml_element();
+    El::new(tag).attr("val", val)
 }
 
 pub(super) fn solid_fill(color: Color) -> El {
     El::new("a:solidFill").child(srgb(color))
 }
 
-pub(super) fn label_run(tag: &'static str, size: u32, color: Color, theme: &Theme) -> El {
+/// The Latin, East Asian and complex-script typefaces of chart text: the deck's body font, or
+/// `+mn-lt` / `+mn-ea` / `+mn-cs` while that is still the template theme's body font, so the
+/// chart follows the theme.
+pub(crate) fn body_typefaces(theme: &Theme) -> [&str; 3] {
+    if let Some(font) = theme.font_link(ThemeFont::Minor, &theme.body_font) {
+        return font.typefaces();
+    }
     let family = theme
         .body_font
         .split(',')
         .next()
         .unwrap_or(&theme.body_font);
-    let family = family.trim().trim_matches(['\'', '"']);
+    [family.trim().trim_matches(['\'', '"']); 3]
+}
+
+pub(super) fn label_run(tag: &'static str, size: u32, color: Color, theme: &Theme) -> El {
+    let [latin, ea, cs] = body_typefaces(theme);
     El::new(tag)
         .attr("sz", size)
         .child(solid_fill(color))
-        .child(El::new("a:latin").attr("typeface", family))
-        .child(El::new("a:ea").attr("typeface", family))
-        .child(El::new("a:cs").attr("typeface", family))
+        .child(El::new("a:latin").attr("typeface", latin))
+        .child(El::new("a:ea").attr("typeface", ea))
+        .child(El::new("a:cs").attr("typeface", cs))
 }
 
 pub(crate) fn chart_text_properties(

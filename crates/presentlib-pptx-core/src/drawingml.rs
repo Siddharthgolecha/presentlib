@@ -57,13 +57,17 @@ pub fn xfrm_xml_at(ln: &LayoutNode, rect: Rect) -> String {
         .to_xml()
 }
 
-fn color_el(c: Color, extra_opacity: f32) -> El {
+/// `<a:schemeClr>` for a colour linked to a theme slot, `<a:srgbClr>` otherwise, with its alpha.
+pub fn color_el(c: Color, extra_opacity: f32) -> El {
     let alpha = (c.a * extra_opacity).clamp(0.0, 1.0);
-    let srgb = El::new("a:srgbClr").attr("val", c.to_ooxml_hex());
+    let el = match c.theme {
+        Some(slot) => El::new("a:schemeClr").attr("val", slot.scheme_val()),
+        None => El::new("a:srgbClr").attr("val", c.to_ooxml_hex()),
+    };
     if (alpha - 1.0).abs() < OPAQUE_EPSILON {
-        srgb
+        el
     } else {
-        srgb.child(El::new("a:alpha").attr("val", (alpha * PCT_UNITS).round() as i32))
+        el.child(El::new("a:alpha").attr("val", (alpha * PCT_UNITS).round() as i32))
     }
 }
 

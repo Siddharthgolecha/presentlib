@@ -65,7 +65,8 @@ impl TablePalette {
 }
 
 fn solid_fill(color: Color) -> El {
-    El::new("a:solidFill").child(El::new("a:srgbClr").attr("val", color.to_ooxml_hex()))
+    let (tag, val) = color.ooxml_element();
+    El::new("a:solidFill").child(El::new(tag).attr("val", val))
 }
 
 /// Column widths in EMU, proportional to `weights` (equal when the count does not match).
@@ -223,6 +224,7 @@ impl TableRenderCtx<'_> {
             color: default_color,
             opacity: self.ln.style.opacity,
             font_family: &self.ln.style.font_family,
+            font_theme: self.ln.style.font_theme,
             letter_spacing_pt: self.ln.style.letter_spacing,
             text_transform: self.ln.style.text_transform,
             text_decoration: self.ln.style.text_decoration,

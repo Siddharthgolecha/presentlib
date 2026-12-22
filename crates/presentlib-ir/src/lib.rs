@@ -71,7 +71,7 @@ pub use smartart::{
 pub use template::{
     TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateTextStyle, TemplateZipEntry,
 };
-pub use theme::{Color, TextStyle, Theme, Weight};
+pub use theme::{Color, TemplateFonts, TextStyle, Theme, ThemeFont, ThemeSlot, Weight};
 pub use units::{Length, Spacing};
 
 pub mod native_feature;

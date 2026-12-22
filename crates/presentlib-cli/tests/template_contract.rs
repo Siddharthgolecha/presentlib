@@ -125,22 +125,27 @@ fn title_override_is_written() {
 }
 
 #[test]
-#[ignore = "plan step 2: write theme tokens as scheme colours"]
 fn token_colours_are_theme_references() {
     // accent3 and dk2 are the same colour in rev 1; only a scheme reference keeps them apart
-    // when the theme changes.
-    let pptx = build_probe(1);
+    // when the theme changes. `dk2` names the theme slot itself, so it stays `dk2`; the
+    // `background` token is `bg1`, which goes through the master's colour map.
+    let xml = part(&build_probe(1), "ppt/slides/slide5.xml");
     for (text, slot) in [
         ("accent1 token", "accent1"),
         ("accent3 token", "accent3"),
-        ("dk2 token", "tx2"),
+        ("dk2 token", "dk2"),
     ] {
-        let xml = part(&pptx, "ppt/slides/slide5.xml");
-        let before = xml.split(text).next().unwrap();
-        let fill = before.rsplit("<p:sp>").next().unwrap();
+        // The box is drawn as its own shape, just before the shape that holds its text.
+        let mut shapes = xml.split(text).next().unwrap().rsplit("<p:sp>");
+        let (label, fill) = (shapes.next().unwrap(), shapes.next().unwrap());
         assert!(
             fill.contains(&format!(r#"<a:schemeClr val="{slot}""#)),
             "{text}: not written as schemeClr {slot}"
+        );
+        let run = label.rsplit("<a:r>").next().unwrap();
+        assert!(
+            run.contains(r#"<a:schemeClr val="bg1""#),
+            "{text}: text in the `background` token is not written as schemeClr bg1"
         );
     }
 }

@@ -449,6 +449,10 @@ pub struct ComputedStyle {
     // Typography (inherited)
     pub color: Color,
     pub font_family: String,
+    /// The theme font `font_family` refers to, when it came from the template's heading or
+    /// body font; written as `+mj-*` / `+mn-*` so it follows the theme.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_theme: Option<presentlib_ir::ThemeFont>,
     pub font_size: f32,
     pub font_weight: Weight,
     pub italic: bool,
@@ -532,6 +536,7 @@ impl ComputedStyle {
                 font_family: body
                     .map(|b| b.font_family.clone())
                     .unwrap_or_else(|| theme.body_font.clone()),
+                font_theme: body.and_then(|b| theme.font_link(b.font_role?, &b.font_family)),
                 font_size: body.map(|b| b.font_size).unwrap_or(14.0),
                 font_weight: body.map(|b| b.weight).unwrap_or(Weight::Regular),
                 italic: false,
@@ -560,6 +565,7 @@ impl ComputedStyle {
             Typography {
                 color: parent.color,
                 font_family: parent.font_family.clone(),
+                font_theme: parent.font_theme,
                 font_size: parent.font_size,
                 font_weight: parent.font_weight,
                 italic: parent.italic,
@@ -674,6 +680,7 @@ impl ComputedStyle {
             smartart_colors: None,
             color: typography.color,
             font_family: typography.font_family,
+            font_theme: typography.font_theme,
             font_size: typography.font_size,
             font_weight: typography.font_weight,
             italic: typography.italic,
@@ -710,6 +717,7 @@ struct InheritedTraits {
 struct Typography {
     color: Color,
     font_family: String,
+    font_theme: Option<presentlib_ir::ThemeFont>,
     font_size: f32,
     font_weight: Weight,
     italic: bool,

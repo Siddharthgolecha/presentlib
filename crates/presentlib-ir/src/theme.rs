@@ -15,22 +15,150 @@ pub const DRAWINGML_THEME_TOKENS: [(&str, &str); 10] = [
     ("accent6", "orange"),
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+/// A colour slot of a DrawingML theme, as written in `<a:schemeClr val="…">`.
+///
+/// `Tx1`, `Bg1`, `Tx2` and `Bg2` go through the master's colour map; `Dk1`, `Lt1`, `Dk2` and
+/// `Lt2` name the theme's colours directly.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ThemeSlot {
+    Tx1,
+    Bg1,
+    Tx2,
+    Bg2,
+    Dk1,
+    Lt1,
+    Dk2,
+    Lt2,
+    Accent1,
+    Accent2,
+    Accent3,
+    Accent4,
+    Accent5,
+    Accent6,
+    Hlink,
+    FolHlink,
+}
+
+impl ThemeSlot {
+    /// The `val` of `<a:schemeClr>`.
+    pub const fn scheme_val(self) -> &'static str {
+        match self {
+            Self::Tx1 => "tx1",
+            Self::Bg1 => "bg1",
+            Self::Tx2 => "tx2",
+            Self::Bg2 => "bg2",
+            Self::Dk1 => "dk1",
+            Self::Lt1 => "lt1",
+            Self::Dk2 => "dk2",
+            Self::Lt2 => "lt2",
+            Self::Accent1 => "accent1",
+            Self::Accent2 => "accent2",
+            Self::Accent3 => "accent3",
+            Self::Accent4 => "accent4",
+            Self::Accent5 => "accent5",
+            Self::Accent6 => "accent6",
+            Self::Hlink => "hlink",
+            Self::FolHlink => "folHlink",
+        }
+    }
+
+    /// The slot a `<a:schemeClr val="…">` or `<a:clrScheme>` child names.
+    pub fn from_scheme_val(val: &str) -> Option<Self> {
+        Some(match val {
+            "tx1" => Self::Tx1,
+            "bg1" => Self::Bg1,
+            "tx2" => Self::Tx2,
+            "bg2" => Self::Bg2,
+            "dk1" => Self::Dk1,
+            "lt1" => Self::Lt1,
+            "dk2" => Self::Dk2,
+            "lt2" => Self::Lt2,
+            "accent1" => Self::Accent1,
+            "accent2" => Self::Accent2,
+            "accent3" => Self::Accent3,
+            "accent4" => Self::Accent4,
+            "accent5" => Self::Accent5,
+            "accent6" => Self::Accent6,
+            "hlink" => Self::Hlink,
+            "folHlink" => Self::FolHlink,
+            _ => return None,
+        })
+    }
+
+    /// The colour-mapped slot a presentlib token stands for: `text` is `tx1`, `background` is
+    /// `bg1`, `muted` is `tx2` and `surface` is `bg2`, so they follow the master's colour map.
+    pub fn mapped(self) -> Self {
+        match self {
+            Self::Dk1 => Self::Tx1,
+            Self::Lt1 => Self::Bg1,
+            Self::Dk2 => Self::Tx2,
+            Self::Lt2 => Self::Bg2,
+            other => other,
+        }
+    }
+}
+
+/// An RGBA colour, optionally linked to a theme slot.
+///
+/// A linked colour is written as `<a:schemeClr>`, so it follows the template's theme when the
+/// theme changes; `r`, `g` and `b` hold today's value for layout and previews. Equality
+/// compares the RGBA value only.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct Color {
     pub r: u8,
     pub g: u8,
     pub b: u8,
     /// 0.0 (transparent) to 1.0 (opaque)
     pub a: f32,
+    /// The theme slot this colour comes from, when it is a template theme colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<ThemeSlot>,
+}
+
+impl PartialEq for Color {
+    fn eq(&self, other: &Self) -> bool {
+        self.r == other.r && self.g == other.g && self.b == other.b && self.a == other.a
+    }
 }
 
 impl Color {
     pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
-        Self { r, g, b, a: 1.0 }
+        Self {
+            r,
+            g,
+            b,
+            a: 1.0,
+            theme: None,
+        }
     }
 
     pub const fn rgba(r: u8, g: u8, b: u8, a: f32) -> Self {
-        Self { r, g, b, a }
+        Self {
+            r,
+            g,
+            b,
+            a,
+            theme: None,
+        }
+    }
+
+    /// This colour linked to a theme slot.
+    #[must_use]
+    pub const fn with_theme(self, slot: ThemeSlot) -> Self {
+        Self {
+            theme: Some(slot),
+            ..self
+        }
+    }
+
+    /// This colour's value with no theme link.
+    #[must_use]
+    pub const fn literal(self) -> Self {
+        Self {
+            theme: None,
+            ..self
+        }
     }
 
     pub const WHITE: Self = Self::rgb(255, 255, 255);
@@ -77,6 +205,15 @@ impl Color {
                 Some(Self::rgba(r, g, b, a))
             }
             _ => None,
+        }
+    }
+
+    /// The DrawingML colour element for this colour, without alpha: `a:schemeClr` and the slot
+    /// when it is linked to a theme slot, `a:srgbClr` and its hex value otherwise.
+    pub fn ooxml_element(&self) -> (&'static str, String) {
+        match self.theme {
+            Some(slot) => ("a:schemeClr", slot.scheme_val().to_owned()),
+            None => ("a:srgbClr", self.to_ooxml_hex()),
         }
     }
 
@@ -137,6 +274,32 @@ impl Weight {
     }
 }
 
+/// A theme font: the heading (major) or body (minor) face of a DrawingML theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemeFont {
+    Major,
+    Minor,
+}
+
+impl ThemeFont {
+    /// The `typeface` that refers to this theme font for Latin, East Asian and complex-script
+    /// text: `+mj-lt`, `+mj-ea`, `+mj-cs` or the `+mn-` forms.
+    pub const fn typefaces(self) -> [&'static str; 3] {
+        match self {
+            Self::Major => ["+mj-lt", "+mj-ea", "+mj-cs"],
+            Self::Minor => ["+mn-lt", "+mn-ea", "+mn-cs"],
+        }
+    }
+}
+
+/// The major and minor Latin faces of a template's theme.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TemplateFonts {
+    pub major: String,
+    pub minor: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct TextStyle {
     pub font_family: String,
@@ -144,6 +307,9 @@ pub struct TextStyle {
     pub weight: Weight,
     pub color: Color,
     pub line_height: f32,
+    /// Whether `font_family` is the theme's heading or body font.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_role: Option<ThemeFont>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -155,6 +321,10 @@ pub struct Theme {
     pub background: Color,
     pub colors: HashMap<String, Color>,
     pub text_styles: HashMap<String, TextStyle>,
+    /// The template theme's own fonts, when the deck uses a template. Text in these faces, by
+    /// way of the heading or body font, refers to the theme font instead of naming the face.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template_fonts: Option<TemplateFonts>,
 }
 
 /// The named colours of a built-in theme.
@@ -253,6 +423,26 @@ impl Theme {
         }
     }
 
+    /// `role` when `family` is still the template theme's face for it, so text in it can refer
+    /// to the theme font. `None` without a template, or once CSS replaced the face.
+    pub fn font_link(&self, role: ThemeFont, family: &str) -> Option<ThemeFont> {
+        let fonts = self.template_fonts.as_ref()?;
+        let face = match role {
+            ThemeFont::Major => (&fonts.major, &self.heading_font),
+            ThemeFont::Minor => (&fonts.minor, &self.body_font),
+        };
+        (face.0 == face.1 && face.0 == family).then_some(role)
+    }
+
+    /// The theme font a `font-family` token names: `heading` or `body`.
+    pub fn font_token_role(token: &str) -> Option<ThemeFont> {
+        match token.trim().to_ascii_lowercase().as_str() {
+            "heading" => Some(ThemeFont::Major),
+            "body" => Some(ThemeFont::Minor),
+            _ => None,
+        }
+    }
+
     pub fn resolve_font(&self, token: &str) -> String {
         match token.trim().to_ascii_lowercase().as_str() {
             "heading" => self.heading_font.clone(),
@@ -322,6 +512,15 @@ impl Theme {
         }
         if let Some(b) = body_font.filter(|s| !s.is_empty()) {
             self.body_font = b.to_string();
+        }
+        if let (Some(major), Some(minor)) = (
+            heading_font.filter(|s| !s.is_empty()),
+            body_font.filter(|s| !s.is_empty()),
+        ) {
+            self.template_fonts = Some(TemplateFonts {
+                major: major.to_owned(),
+                minor: minor.to_owned(),
+            });
         }
         for (k, &v) in colors {
             self.colors.insert(k.clone(), v);
@@ -432,6 +631,7 @@ impl Theme {
             background: palette.background,
             colors,
             text_styles: Self::standard_text_styles(heading, body, palette.text, palette.muted),
+            template_fonts: None,
         }
     }
 
@@ -442,39 +642,94 @@ impl Theme {
         muted: Color,
     ) -> HashMap<String, TextStyle> {
         let mut m = HashMap::new();
-        let mut add = |k: &str, font: &str, size: f32, weight: Weight, color: Color, lh: f32| {
-            m.insert(
-                k.to_string(),
-                TextStyle {
-                    font_family: font.to_string(),
-                    font_size: size,
-                    weight,
-                    color,
-                    line_height: lh,
-                },
-            );
-        };
-        add("display", heading, 44.0, Weight::Bold, text, 1.1);
-        add("title", heading, 34.0, Weight::Bold, text, 1.15);
-        add("h1", heading, 28.0, Weight::Bold, text, 1.2);
-        add("h2", heading, 20.0, Weight::SemiBold, text, 1.25);
-        add("h3", heading, 16.0, Weight::SemiBold, text, 1.25);
-        add("h4", heading, 14.5, Weight::SemiBold, text, 1.3);
-        add("h5", heading, 13.0, Weight::SemiBold, muted, 1.3);
-        add("h6", heading, 11.5, Weight::SemiBold, muted, 1.3);
-        add("subtitle", body, 18.0, Weight::Regular, muted, 1.3);
-        add("lead", body, 16.0, Weight::Regular, text, 1.35);
-        add("body", body, 14.0, Weight::Regular, text, 1.35);
-        add("blockquote", body, 14.0, Weight::Regular, muted, 1.4);
-        add("figcaption", body, 11.0, Weight::Regular, muted, 1.25);
-        add("dt", heading, 14.0, Weight::SemiBold, text, 1.3);
-        add("dd", body, 13.5, Weight::Regular, muted, 1.35);
-        add("legend", heading, 12.0, Weight::SemiBold, text, 1.2);
-        add("small", body, 12.0, Weight::Regular, muted, 1.3);
-        add("caption", body, 10.5, Weight::Regular, muted, 1.25);
-        add("label", body, 11.0, Weight::SemiBold, muted, 1.2);
-        add("stat", heading, 40.0, Weight::Bold, text, 1.05);
-        add("stat_label", body, 13.0, Weight::Regular, muted, 1.25);
+        let mut add =
+            |k: &str, role: ThemeFont, size: f32, weight: Weight, color: Color, lh: f32| {
+                let font = match role {
+                    ThemeFont::Major => heading,
+                    ThemeFont::Minor => body,
+                };
+                m.insert(
+                    k.to_string(),
+                    TextStyle {
+                        font_family: font.to_string(),
+                        font_size: size,
+                        weight,
+                        color,
+                        line_height: lh,
+                        font_role: Some(role),
+                    },
+                );
+            };
+        add("display", ThemeFont::Major, 44.0, Weight::Bold, text, 1.1);
+        add("title", ThemeFont::Major, 34.0, Weight::Bold, text, 1.15);
+        add("h1", ThemeFont::Major, 28.0, Weight::Bold, text, 1.2);
+        add("h2", ThemeFont::Major, 20.0, Weight::SemiBold, text, 1.25);
+        add("h3", ThemeFont::Major, 16.0, Weight::SemiBold, text, 1.25);
+        add("h4", ThemeFont::Major, 14.5, Weight::SemiBold, text, 1.3);
+        add("h5", ThemeFont::Major, 13.0, Weight::SemiBold, muted, 1.3);
+        add("h6", ThemeFont::Major, 11.5, Weight::SemiBold, muted, 1.3);
+        add(
+            "subtitle",
+            ThemeFont::Minor,
+            18.0,
+            Weight::Regular,
+            muted,
+            1.3,
+        );
+        add("lead", ThemeFont::Minor, 16.0, Weight::Regular, text, 1.35);
+        add("body", ThemeFont::Minor, 14.0, Weight::Regular, text, 1.35);
+        add(
+            "blockquote",
+            ThemeFont::Minor,
+            14.0,
+            Weight::Regular,
+            muted,
+            1.4,
+        );
+        add(
+            "figcaption",
+            ThemeFont::Minor,
+            11.0,
+            Weight::Regular,
+            muted,
+            1.25,
+        );
+        add("dt", ThemeFont::Major, 14.0, Weight::SemiBold, text, 1.3);
+        add("dd", ThemeFont::Minor, 13.5, Weight::Regular, muted, 1.35);
+        add(
+            "legend",
+            ThemeFont::Major,
+            12.0,
+            Weight::SemiBold,
+            text,
+            1.2,
+        );
+        add("small", ThemeFont::Minor, 12.0, Weight::Regular, muted, 1.3);
+        add(
+            "caption",
+            ThemeFont::Minor,
+            10.5,
+            Weight::Regular,
+            muted,
+            1.25,
+        );
+        add(
+            "label",
+            ThemeFont::Minor,
+            11.0,
+            Weight::SemiBold,
+            muted,
+            1.2,
+        );
+        add("stat", ThemeFont::Major, 40.0, Weight::Bold, text, 1.05);
+        add(
+            "stat_label",
+            ThemeFont::Minor,
+            13.0,
+            Weight::Regular,
+            muted,
+            1.25,
+        );
         m
     }
 }

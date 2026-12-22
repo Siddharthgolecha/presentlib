@@ -7,7 +7,7 @@ use std::path::Path;
 
 use presentlib_ir::units::EMU_PER_PT;
 use presentlib_ir::{
-    Color, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry,
+    Color, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry, ThemeSlot,
 };
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
@@ -62,7 +62,11 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
     }
     let (width_pt, height_pt) = slide_size(&entries);
     let master_paths = find_master_paths(&entries);
-    let (theme_colors, heading_font, body_font) = extract_theme(&entries);
+    let (mut theme_colors, heading_font, body_font) = extract_theme(&entries);
+    link_theme_tokens(
+        &mut theme_colors,
+        &first_master_clr_map(&entries, &master_paths),
+    );
     let theme = LayoutTheme {
         colors: &theme_colors,
         major_font: heading_font.as_deref(),
@@ -471,7 +475,47 @@ fn parse_theme_xml(xml: &str) -> (HashMap<String, Color>, Option<String>, Option
         buf.clear();
     }
 
-    (state.colors, state.heading_font, state.body_font)
+    let mut colors = state.colors;
+    link_theme_tokens(&mut colors, &HashMap::new());
+    (colors, state.heading_font, state.body_font)
+}
+
+/// The first master's `<p:clrMap>`, which maps `tx1`, `bg1`, `tx2` and `bg2` to theme colours.
+fn first_master_clr_map(entries: &ZipEntries, masters: &[String]) -> HashMap<String, String> {
+    masters
+        .first()
+        .and_then(|path| entry_text(entries, path))
+        .and_then(template_style::parse_tree)
+        .and_then(|root| root.child("clrMap").map(template_style::clr_map_of))
+        .unwrap_or_default()
+}
+
+/// Add presentlib's colour tokens for the theme's slots, each linked to its slot.
+///
+/// `text`, `background`, `muted` and `surface` stand for `tx1`, `bg1`, `tx2` and `bg2`: their
+/// values go through the colour map (standard when `clr_map` is empty), and they are written as
+/// those slots, so they follow the master's map in PowerPoint. The accents keep their own slots.
+fn link_theme_tokens(colors: &mut HashMap<String, Color>, clr_map: &HashMap<String, String>) {
+    for (key, token) in presentlib_ir::theme::DRAWINGML_THEME_TOKENS {
+        let Some(slot) = ThemeSlot::from_scheme_val(key).map(ThemeSlot::mapped) else {
+            continue;
+        };
+        let source = clr_map
+            .get(slot.scheme_val())
+            .map_or(key, String::as_str)
+            .to_ascii_lowercase();
+        let Some(color) = colors.get(&source).copied() else {
+            continue;
+        };
+        let linked = color.with_theme(slot);
+        colors.insert(token.to_owned(), linked);
+        if slot.scheme_val() != key {
+            colors.insert(slot.scheme_val().to_owned(), linked);
+        }
+        if token == "background" {
+            colors.insert("bg".to_owned(), linked);
+        }
+    }
 }
 
 fn parse_clr_attr(e: &BytesStart<'_>, tag: &str) -> Option<Color> {
@@ -483,16 +527,12 @@ fn parse_clr_attr(e: &BytesStart<'_>, tag: &str) -> Option<Color> {
     Color::from_hex(&format!("#{}", raw.trim_start_matches('#')))
 }
 
+/// Record a theme slot's colour under its slot name, linked to the slot.
 fn insert_theme_color(colors: &mut HashMap<String, Color>, slot: &str, color: Color) {
-    if let Some((_, t)) = presentlib_ir::theme::DRAWINGML_THEME_TOKENS
-        .into_iter()
-        .find(|(key, _)| *key == slot)
-    {
-        colors.insert(t.to_string(), color);
-        if t == "background" {
-            colors.insert("bg".to_string(), color);
-        }
-    }
+    let color = match ThemeSlot::from_scheme_val(slot) {
+        Some(theme_slot) => color.with_theme(theme_slot),
+        None => color,
+    };
     colors.insert(slot.to_ascii_lowercase(), color);
 }
 
@@ -845,6 +885,36 @@ mod tests {
         };
         let layouts = parse_layouts(&entries, &[master1, master2], &theme);
         assert_eq!(layouts[0].placeholders[0].x_pt, 20.0);
+    }
+
+    #[test]
+    fn theme_tokens_follow_the_colour_map_and_link_their_slot() {
+        // An inverted map, as in some corporate templates: the theme stores dk1 as white and the
+        // master maps tx1 to lt1, so text is black.
+        let white = Color::rgb(255, 255, 255);
+        let black = Color::rgb(0, 0, 0);
+        let accent = Color::rgb(10, 20, 30);
+        let mut colors = HashMap::new();
+        insert_theme_color(&mut colors, "dk1", white);
+        insert_theme_color(&mut colors, "lt1", black);
+        insert_theme_color(&mut colors, "accent1", accent);
+        let map = HashMap::from([
+            ("tx1".to_owned(), "lt1".to_owned()),
+            ("bg1".to_owned(), "dk1".to_owned()),
+        ]);
+        link_theme_tokens(&mut colors, &map);
+
+        let text = colors["text"];
+        assert_eq!(text, black);
+        assert_eq!(text.theme, Some(ThemeSlot::Tx1));
+        assert_eq!(colors["tx1"].theme, Some(ThemeSlot::Tx1));
+        assert_eq!(colors["background"], white);
+        assert_eq!(colors["bg"].theme, Some(ThemeSlot::Bg1));
+        // A slot named directly is not mapped.
+        assert_eq!(colors["dk1"], white);
+        assert_eq!(colors["dk1"].theme, Some(ThemeSlot::Dk1));
+        assert_eq!(colors["primary"].theme, Some(ThemeSlot::Accent1));
+        assert_eq!(colors["accent1"].theme, Some(ThemeSlot::Accent1));
     }
 
     #[test]

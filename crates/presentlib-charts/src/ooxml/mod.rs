@@ -204,10 +204,7 @@ fn title_el(spec: &ChartSpec, theme: &Theme) -> El {
                         .attr("sz", TITLE_FONT_SZ)
                         .attr("b", 1)
                         .child_opt(spec.rtl.then(|| {
-                            El::new("a:cs").attr(
-                                "typeface",
-                                spec.font_family.as_deref().unwrap_or(&theme.body_font),
-                            )
+                            El::new("a:cs").attr("typeface", elements::body_typefaces(theme)[2])
                         })),
                 )
                 .child(El::new("a:t").text(t.as_str()));
@@ -346,8 +343,7 @@ fn chart_reference_drawing(
             .as_deref()
             .and_then(|c| theme.resolve_color(c))
             .unwrap_or(Color::DEFAULT_MUTED);
-        let fill =
-            || El::new("a:solidFill").child(El::new("a:srgbClr").attr("val", color.to_ooxml_hex()));
+        let fill = || El::new("a:solidFill").child(elements::srgb(color));
         let line = El::new("a:ln")
             .attr("w", 15240)
             .child(fill())
@@ -449,7 +445,8 @@ fn reference_label_shape(
                             El::new("a:r")
                                 .child(
                                     El::new("a:rPr").attr("sz", 850).child(fill()).child(
-                                        El::new("a:latin").attr("typeface", &theme.body_font),
+                                        El::new("a:latin")
+                                            .attr("typeface", elements::body_typefaces(theme)[0]),
                                     ),
                                 )
                                 .child(El::new("a:t").text(label)),
@@ -472,12 +469,14 @@ fn text_defaults(spec: &ChartSpec, theme: &Theme) -> El {
                         .child(
                             El::new("a:defRPr")
                                 .attr_opt("lang", spec.lang.as_deref())
-                                .child(El::new("a:latin").attr("typeface", &theme.body_font))
-                                .child_opt(
-                                    spec.rtl.then(|| {
-                                        El::new("a:cs").attr("typeface", &theme.body_font)
-                                    }),
-                                ),
+                                .child(
+                                    El::new("a:latin")
+                                        .attr("typeface", elements::body_typefaces(theme)[0]),
+                                )
+                                .child_opt(spec.rtl.then(|| {
+                                    El::new("a:cs")
+                                        .attr("typeface", elements::body_typefaces(theme)[2])
+                                })),
                         ),
                 )
                 .child(

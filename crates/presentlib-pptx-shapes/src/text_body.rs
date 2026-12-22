@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
 use presentlib_ir::{
-    Color, HAlign, NoteBlock, RichSpan, TemplateTextStyle, TextField, Theme, VAlign,
+    Color, HAlign, NoteBlock, RichSpan, TemplateTextStyle, TextField, Theme, ThemeFont, VAlign,
 };
 use presentlib_layout::LayoutNode;
 
@@ -34,6 +34,8 @@ pub(crate) struct RunStyle<'a> {
     pub color: Color,
     pub opacity: f32,
     pub font_family: &'a str,
+    /// The theme font `font_family` refers to; written as `+mj-*` / `+mn-*` when set.
+    pub font_theme: Option<ThemeFont>,
     pub letter_spacing_pt: f32,
     pub text_transform: TextTransform,
     pub text_decoration: TextDecoration,
@@ -59,6 +61,7 @@ impl<'a> RunStyle<'a> {
             color: ln.style.color,
             opacity: ln.style.opacity,
             font_family: &ln.style.font_family,
+            font_theme: ln.style.font_theme,
             letter_spacing_pt: ln.style.letter_spacing,
             text_transform: ln.style.text_transform,
             text_decoration: ln.style.text_decoration,
@@ -250,14 +253,11 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
     if let Some(hl) = extra.highlight {
         rpr = rpr.child(El::new("a:highlight").raw(color_xml(hl, 1.0)));
     }
-    // DrawingML selects a font by script. Carry the requested family for
-    // East Asian and complex-script runs as well as Latin; applications can
-    // still substitute a font if that family lacks the required glyphs.
     if !style.inherits_family(font_family, authored) {
-        rpr = rpr
-            .child(El::new("a:latin").attr("typeface", font_family))
-            .child(El::new("a:ea").attr("typeface", font_family))
-            .child(El::new("a:cs").attr("typeface", font_family));
+        let theme_font = style
+            .font_theme
+            .filter(|_| extra.font_family_override.is_none());
+        rpr = rpr.children(typeface_children(font_family, theme_font));
     }
     if let Some(rid) = extra.hyperlink_rid {
         rpr = rpr.child(
@@ -306,9 +306,25 @@ pub(crate) fn end_paragraph_properties(style: &RunStyle<'_>, lang: Option<&str>)
     if style.inherits_family(style.font_family, style.authored) {
         return el;
     }
-    el.child(El::new("a:latin").attr("typeface", style.font_family))
-        .child(El::new("a:ea").attr("typeface", style.font_family))
-        .child(El::new("a:cs").attr("typeface", style.font_family))
+    el.children(typeface_children(style.font_family, style.font_theme))
+}
+
+/// `<a:latin>`, `<a:ea>` and `<a:cs>` for a run's face.
+///
+/// DrawingML selects a font by script. Carry the requested family for East Asian and
+/// complex-script runs as well as Latin; applications can still substitute a font if that
+/// family lacks the required glyphs. A theme font is written as its `+mj-*` / `+mn-*`
+/// reference, so the text follows the theme when its fonts change.
+fn typeface_children(family: &str, theme_font: Option<ThemeFont>) -> [El; 3] {
+    let [latin, ea, cs] = match theme_font {
+        Some(font) => font.typefaces(),
+        None => [family; 3],
+    };
+    [
+        El::new("a:latin").attr("typeface", latin),
+        El::new("a:ea").attr("typeface", ea),
+        El::new("a:cs").attr("typeface", cs),
+    ]
 }
 
 /// Optional `<a:rPr>` attributes and children that only some runs carry.
@@ -629,6 +645,7 @@ pub fn build_notes_tx_body(
         color: Color::BLACK,
         opacity: 1.0,
         font_family: &theme.body_font,
+        font_theme: None,
         letter_spacing_pt: 0.0,
         text_transform: TextTransform::None,
         text_decoration: TextDecoration::None,

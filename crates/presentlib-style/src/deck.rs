@@ -315,6 +315,8 @@ pub(crate) fn apply_placeholder_text_base(style: &mut ComputedStyle, text: &Temp
     }
     if let Some(family) = &text.font_family {
         style.font_family.clone_from(family);
+        // The placeholder inherits its face; the writer leaves it out.
+        style.font_theme = None;
     }
     if let Some(color) = text.color {
         style.color = color;
