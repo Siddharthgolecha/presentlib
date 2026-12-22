@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Give slide masters ids that no template layout uses. With a template of two or more masters, the second master took the id of the first master's first layout, and PowerPoint repaired the file on open.
+- Nested list items in a list bound to a template placeholder take the layout's own paragraph levels, such as a smaller second level, in the preview and in PowerPoint. A list that sets its own size keeps it at every level.
+- Decompile a template content placeholder whose frame comes from the slide master instead of dropping it and its text, and count text the decompiler could not read as lost in the round-trip report. Title placeholders decompile as `<h1>`, and paragraphs whose bullets come from the master or layout come back as lists.
 - Carry the template's `p:defaultTextStyle` into the output. Without it PowerPoint used its own 18 pt default, so text styled only by the template's defaults, such as footers, came out larger than the template's.
 - Preview an inherited slide background through the layout's colour map, so a dark master's layout that maps the background back to light no longer previews dark text on dark. Decompile reads each slide through its own master's theme and colour map.
 - Decompile a layout placeholder without its own frame, such as a footer that takes its position from the master, instead of dropping its binding.

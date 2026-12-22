@@ -65,6 +65,9 @@ pub struct TemplatePlaceholder {
     /// Text style slides inherit from this placeholder.
     #[serde(default, skip_serializing_if = "TemplateTextStyle::is_empty")]
     pub text: TemplateTextStyle,
+    /// Text style of paragraph levels 2–9 (nested list items), in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<TemplateTextStyle>,
     /// Literal text of a footer, header or date placeholder on the layout, such as a company
     /// name in the footer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -81,7 +84,14 @@ impl TemplatePlaceholder {
         }
     }
 
-    /// Whether two placeholders are the same layout slot.
+    /// The text style of paragraph `depth` (0 for the first level).
+    pub fn level_text(&self, depth: usize) -> Option<&TemplateTextStyle> {
+        match depth {
+            0 => Some(&self.text),
+            n => self.levels.get(n - 1),
+        }
+    }
+
     /// The frame `[x, y, width, height]` in points.
     pub fn frame(&self) -> [f32; 4] {
         [self.x_pt, self.y_pt, self.width_pt, self.height_pt]
@@ -109,6 +119,7 @@ impl TemplatePlaceholder {
         !self.is_title_slot() && !self.is_footer_slot()
     }
 
+    /// Whether two placeholders are the same layout slot.
     pub fn same_slot(&self, other: &Self) -> bool {
         self.ph_type == other.ph_type && self.ph_idx == other.ph_idx
     }

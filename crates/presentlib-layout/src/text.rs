@@ -600,7 +600,12 @@ impl TextMeasurer<'_> {
             let spans = &row.item.spans;
             let avail = max_width_pt.map(|w| (w - left_indent).max(MIN_BULLET_TEXT_WIDTH_PT));
             let constraints = TextConstraints::wrapping(avail);
-            let (w, h) = self.measure_paragraphs(&[spans.to_vec()], style, constraints);
+            let nested = nested_list_font_size(style, row.depth).map(|size| ComputedStyle {
+                font_size: size,
+                ..style.clone()
+            });
+            let row_style = nested.as_ref().unwrap_or(style);
+            let (w, h) = self.measure_paragraphs(&[spans.to_vec()], row_style, constraints);
             total_w = total_w.max(w + left_indent);
             total_h += h;
             if idx + 1 < flat.len() {
@@ -651,6 +656,14 @@ impl TextMeasurer<'_> {
         }
         lo
     }
+}
+
+/// The font size of a nested list row at `depth` (0 for the first level) when it differs from
+/// the list's own: the template's size for that paragraph level, for a list bound to a
+/// placeholder that does not set its own size.
+pub fn nested_list_font_size(style: &ComputedStyle, depth: usize) -> Option<f32> {
+    let size = *style.list_level_font_sizes.get(depth.checked_sub(1)?)?;
+    ((size - style.font_size).abs() > 0.01 && size > 0.0).then_some(size)
 }
 
 #[cfg(test)]

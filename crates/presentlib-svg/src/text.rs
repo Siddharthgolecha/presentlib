@@ -1248,9 +1248,7 @@ impl SvgRenderer<'_> {
             list.start
         };
 
-        let font_size = ln.effective_font_size;
-        let line_h = line_height(ln);
-        let base = presentlib_layout::VisualLineBox::new(font_size, line_h);
+        let list_ln = ln;
         let mut cur_y = ln.rect.y + ln.style.padding.top;
         let base_x = ln.rect.x + ln.style.padding.left;
         let inner_w = (ln.rect.width - ln.style.padding.horizontal()).max(MIN_BULLET_WIDTH_PT);
@@ -1264,6 +1262,18 @@ impl SvgRenderer<'_> {
                 indent,
                 gap,
             } = row;
+            // A nested level of a placeholder list takes the template's size for that level.
+            let nested =
+                presentlib_layout::nested_list_font_size(&list_ln.style, depth).map(|size| {
+                    let mut row_ln = list_ln.clone();
+                    row_ln.effective_font_size *= size / list_ln.style.font_size.max(0.01);
+                    row_ln.style.font_size = size;
+                    row_ln
+                });
+            let ln = nested.as_ref().unwrap_or(list_ln);
+            let font_size = ln.effective_font_size;
+            let line_h = line_height(ln);
+            let base = presentlib_layout::VisualLineBox::new(font_size, line_h);
             if self.active_animation {
                 self.out
                     .push_str(&format!("<g data-pl-paragraph=\"{idx}\">"));

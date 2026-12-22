@@ -471,6 +471,17 @@ pub(crate) fn style_node(
         flex_size_authored |= matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
     });
     style.authored_text = authored_text;
+    // Nested items of a list bound to a placeholder take the layout's deeper paragraph levels,
+    // unless the list sets its own size.
+    if matches!(node.kind, NodeKind::Bullets { .. })
+        && !authored_text.has(crate::AuthoredText::SIZE)
+        && let Some(levels) = crate::deck::placeholder_levels(node, cx.template)
+    {
+        style.list_level_font_sizes = levels
+            .iter()
+            .map(|level| level.font_size_pt.unwrap_or(style.font_size))
+            .collect();
+    }
     if style.dir != parent_style.dir
         && !typography.contains("text-align")
         && matches!(

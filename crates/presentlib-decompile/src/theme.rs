@@ -72,6 +72,9 @@ pub(crate) struct ColorScope<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct PlaceholderInfo {
     pub rect: Option<Rect>,
+    /// The bullet of each paragraph level, from the master's text styles and the master and
+    /// layout placeholders' list styles.
+    pub bullets: crate::text::ListBullets,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -411,6 +414,7 @@ fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut Lay
         }
     }
 
+    let tx_styles = root.child("txStyles");
     if let Some(sp_tree) = csld.child("spTree") {
         for sp in sp_tree.children_named("sp") {
             let Some(ph) = sp
@@ -423,14 +427,18 @@ fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut Lay
             let ph_type = ph.attr("type").unwrap_or("").to_string();
             let ph_idx = ph.attr("idx").unwrap_or("").to_string();
             // A layout placeholder without its own frame keeps the master's, matched by type
-            // (a layout footer idx="12" inherits the master footer idx="3").
+            // (a layout footer idx="12" inherits the master footer idx="3"). A master has only
+            // title, body and footer placeholders: a cover title inherits the title, and a
+            // subtitle or content slot of any type (an untyped `obj` too) inherits the body.
+            let master_kind = master_placeholder_type(&ph_type);
             let rect = sp
                 .child("spPr")
                 .and_then(|p| p.child("xfrm"))
                 .and_then(parse_xfrm_rect)
                 .or_else(|| {
-                    let inherited =
-                        |(kind, _): &&(String, String)| !kind.is_empty() && *kind == ph_type;
+                    let inherited = |(kind, _): &&(String, String)| {
+                        !kind.is_empty() && (*kind == ph_type || kind == master_kind)
+                    };
                     info.placeholders
                         .iter()
                         .filter(|(key, entry)| inherited(key) && entry.rect.is_some())
@@ -438,11 +446,54 @@ fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut Lay
                         .and_then(|(_, entry)| entry.rect)
                 });
 
+            // Bullets: the shape's own list style, over the master placeholder it inherits from
+            // (on a layout) or the master's text style for its kind (on the master).
+            let base = match tx_styles {
+                Some(styles) => crate::text::list_bullets(styles.child(match master_kind {
+                    "title" => "titleStyle",
+                    "body" => "bodyStyle",
+                    _ => "otherStyle",
+                })),
+                None => info
+                    .placeholders
+                    .get(&(ph_type.clone(), ph_idx.clone()))
+                    .or_else(|| {
+                        info.placeholders
+                            .iter()
+                            .filter(|((kind, _), _)| {
+                                !kind.is_empty() && (*kind == ph_type || kind == master_kind)
+                            })
+                            .min_by_key(|((_, idx), _)| idx.clone())
+                            .map(|(_, entry)| entry)
+                    })
+                    .map(|entry| entry.bullets)
+                    .unwrap_or_default(),
+            };
+            let own = crate::text::list_bullets(
+                sp.child("txBody").and_then(|body| body.child("lstStyle")),
+            );
+            let mut bullets = base;
+            for (slot, value) in bullets.iter_mut().zip(own) {
+                if value.is_some() {
+                    *slot = value;
+                }
+            }
+
             let entry = info.placeholders.entry((ph_type, ph_idx)).or_default();
             if rect.is_some() {
                 entry.rect = rect;
             }
+            entry.bullets = bullets;
         }
+    }
+}
+
+/// The slide master placeholder type a layout placeholder of `ph_type` inherits from.
+fn master_placeholder_type(ph_type: &str) -> &str {
+    match ph_type {
+        "title" | "ctrTitle" => "title",
+        "dt" | "ftr" | "sldNum" | "hdr" => ph_type,
+        _ => "body",
     }
 }
 

@@ -174,12 +174,10 @@ fn dark_layout_named_by_zip_path_links_the_dark_master() {
 }
 
 #[test]
-#[ignore = "plan step 9: decompile a content placeholder whose frame comes from the master"]
 fn decompile_keeps_body_text_in_a_master_framed_content_placeholder() {
     // `Title and Content` has an untyped `idx="1"` slot with no frame of its own; the frame comes
-    // from the master's body placeholder. Today decompile drops the bound list ("placeholder
-    // binding omitted (idx:1): shape could not be recovered") and its text with it, while the
-    // round-trip report still says 100% text retention.
+    // from the master's body placeholder, as in PowerPoint. Decompile used to drop the bound list
+    // ("placeholder binding omitted (idx:1): shape could not be recovered") and its text.
     let project = presentlib_decompile::decompile_pptx_bytes(
         &build_probe(1),
         &presentlib_decompile::DecompileOptions::default(),
@@ -724,4 +722,117 @@ fn init_refresh_keeps_the_accepted_revision_and_drift_is_reported() {
     );
     // Rev 2 renames Two Content, so that slide no longer conforms.
     assert!(output.contains("6/7 slides conform"), "{output}");
+}
+
+// Plan step 9: deeper list levels and decompile of template placeholders.
+
+/// Build `html` (one deck) against rev 1 and return the pptx and the laid-out deck.
+fn build_on_rev1(html: &str) -> (Vec<u8>, presentlib_layout::LayoutDeck) {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("deck.html");
+    std::fs::write(&path, html).unwrap();
+    let deck = parse_deck_file_with_template(&path, Some(&rev(1))).expect("parses");
+    let laid = layout_deck(&style_deck(&deck));
+    let pptx = render_pptx_bytes(&laid, Some(dir.path())).expect("renders");
+    (pptx, laid)
+}
+
+/// `(text, lvl, sz)` of each paragraph on slide `n`.
+fn paragraphs(pptx: &[u8], n: usize) -> Vec<(String, Option<String>, Option<String>)> {
+    let xml = part(pptx, &format!("ppt/slides/slide{n}.xml"));
+    let doc = roxmltree::Document::parse(&xml).expect("slide xml");
+    doc.descendants()
+        .filter(|n| n.has_tag_name((A_NS, "p")))
+        .map(|p| {
+            let text: String = p
+                .descendants()
+                .filter(|n| n.has_tag_name((A_NS, "t")))
+                .filter_map(|t| t.text())
+                .collect();
+            let lvl = p
+                .children()
+                .find(|c| c.has_tag_name((A_NS, "pPr")))
+                .and_then(|ppr| ppr.attribute("lvl"))
+                .map(str::to_owned);
+            let sz = p
+                .descendants()
+                .find(|n| n.has_tag_name((A_NS, "rPr")))
+                .and_then(|rpr| rpr.attribute("sz"))
+                .map(str::to_owned);
+            (text, lvl, sz)
+        })
+        .filter(|(text, ..)| !text.is_empty())
+        .collect()
+}
+
+const A_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
+#[test]
+fn nested_list_levels_inherit_the_layout_levels() {
+    let (pptx, laid) = build_on_rev1(
+        r#"<deck>
+  <slide layout="Light/Title and Content">
+    <h1 placeholder="title">Levels</h1>
+    <ul placeholder="idx:1"><li>One<ul><li>Two<ul><li>Three</li></ul></li></ul></li></ul>
+  </slide>
+  <slide layout="Light/Title and Content">
+    <h1 placeholder="title">Own size</h1>
+    <ul placeholder="idx:1" style="font-size: 20pt"><li>One<ul><li>Two</li></ul></li></ul>
+  </slide>
+</deck>"#,
+    );
+    // The fixture's body style is 18, 16 and 14 pt at levels 1 to 3. Every level inherits.
+    let p = paragraphs(&pptx, 1);
+    for (text, lvl) in [("One", "0"), ("Two", "1"), ("Three", "2")] {
+        let row = p.iter().find(|(t, ..)| t == text).expect(text);
+        assert_eq!(row.1.as_deref(), Some(lvl), "{text}");
+        assert_eq!(row.2, None, "{text} writes no size");
+    }
+    // The preview and layout use the same sizes.
+    let list = laid.slides[0]
+        .root
+        .children
+        .iter()
+        .find(|n| matches!(n.node.kind, presentlib_ir::NodeKind::Bullets { .. }))
+        .expect("list");
+    assert_eq!(&list.style.list_level_font_sizes[..2], &[16.0, 14.0]);
+    // A list that sets its own size keeps it at every level.
+    let own = paragraphs(&pptx, 2);
+    assert!(
+        own.iter()
+            .filter(|(t, ..)| t == "One" || t == "Two")
+            .all(|(_, _, sz)| sz.as_deref() == Some("2000")),
+        "{own:?}"
+    );
+}
+
+#[test]
+fn template_sample_slides_decompile_with_their_titles_and_inherited_bullets() {
+    let project = presentlib_decompile::decompile_pptx_bytes(
+        &std::fs::read(rev(1)).unwrap(),
+        &presentlib_decompile::DecompileOptions::default(),
+    )
+    .expect("the fixture decompiles");
+    let html = &project.files.deck_html;
+    // Title placeholders are headings, whatever their size.
+    assert!(
+        html.contains("placeholder=\"ctrTitle\">Sample cover headline</h1>"),
+        "{html}"
+    );
+    assert!(
+        html.contains("placeholder=\"title\">Sample content slide"),
+        "{html}"
+    );
+    // The body paragraphs take their bullets from the master's body style.
+    let list = html
+        .split("<ul")
+        .nth(1)
+        .expect("a list on the content sample");
+    assert!(list.contains("placeholder=\"idx:1\""), "{list}");
+    assert!(list.contains("<li>First sample point</li>"), "{list}");
+    assert!(
+        project.report.warnings.is_empty(),
+        "{:?}",
+        project.report.warnings
+    );
 }

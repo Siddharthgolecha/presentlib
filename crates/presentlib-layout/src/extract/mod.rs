@@ -218,6 +218,7 @@ fn match_placeholder(cx: &mut ExtractCtx<'_>, styled: &StyledNode) -> Option<Pla
             height: ph.height_pt,
         }),
         text: ph.text.clone(),
+        levels: ph.levels.clone(),
     })
 }
 

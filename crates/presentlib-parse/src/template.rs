@@ -833,6 +833,8 @@ struct RawPlaceholder {
     ph_idx: Option<String>,
     geometry: Option<Geometry>,
     style: RawTextStyle,
+    /// The `lstStyle` levels 2–9 the shape sets itself.
+    levels: Vec<RawTextStyle>,
     text: Option<String>,
 }
 
@@ -851,6 +853,7 @@ fn raw_placeholders(root: &XmlEl) -> Vec<RawPlaceholder> {
                 ph_idx: ph.attr("idx").map(str::to_owned),
                 geometry: shape_geometry(sp),
                 style: RawTextStyle::of_shape(sp),
+                levels: RawTextStyle::deeper_levels_of_shape(sp),
                 text: template_style::shape_text(sp),
             })
         })
@@ -998,7 +1001,8 @@ struct LayoutTheme<'a> {
     colors: &'a HashMap<String, Color>,
     major_font: Option<&'a str>,
     minor_font: Option<&'a str>,
-    defaults: RawTextStyle,
+    /// `defaultTextStyle` levels 1–9.
+    defaults: Vec<RawTextStyle>,
 }
 
 /// The placeholders of one layout, with geometry and text style resolved through `master`.
@@ -1026,14 +1030,40 @@ fn parse_placeholders(
             let index = ph.ph_idx.as_deref();
             let (x_pt, y_pt, width_pt, height_pt) =
                 ph.geometry.or_else(|| master?.geometry_for(kind, index))?;
-            let mut style = theme.defaults.clone();
-            if let Some(master) = master {
-                style.merge(master.styles.for_kind(kind));
-                if let Some(parent) = master.style_parent(kind, index) {
-                    style.merge(&parent.style);
+            // Each paragraph level resolves through the same chain: presentation defaults, the
+            // master's text styles, the master placeholder, then the layout placeholder.
+            let parent = master.and_then(|m| m.style_parent(kind, index));
+            let level_style = |level: usize| {
+                let mut style = theme.defaults.get(level - 1).cloned().unwrap_or_default();
+                if let Some(master) = master {
+                    if let Some(raw) = master.styles.for_kind_level(kind, level) {
+                        style.merge(raw);
+                    }
+                    let own = |p: &RawPlaceholder| {
+                        if level == 1 {
+                            Some(p.style.clone())
+                        } else {
+                            p.levels.get(level - 2).cloned()
+                        }
+                    };
+                    if let Some(raw) = parent.and_then(own) {
+                        style.merge(&raw);
+                    }
                 }
-            }
-            style.merge(&ph.style);
+                let own = if level == 1 {
+                    Some(ph.style.clone())
+                } else {
+                    ph.levels.get(level - 2).cloned()
+                };
+                if let Some(raw) = own {
+                    style.merge(&raw);
+                }
+                style
+            };
+            let style = level_style(1);
+            let levels = (2..=template_style::LIST_LEVELS)
+                .map(|level| level_style(level).resolve(&refs))
+                .collect();
             let default_text = matches!(kind, Some("ftr" | "hdr" | "dt"))
                 .then_some(ph.text)
                 .flatten();
@@ -1045,6 +1075,7 @@ fn parse_placeholders(
                 width_pt,
                 height_pt,
                 text: style.resolve(&refs),
+                levels,
                 default_text,
             })
         })
@@ -1220,7 +1251,7 @@ mod tests {
             colors: &colors,
             major_font: None,
             minor_font: None,
-            defaults: RawTextStyle::default(),
+            defaults: Vec::new(),
         };
         let layouts = parse_layouts(&entries, &[master1, master2], &theme);
         assert_eq!(layouts[0].placeholders[0].x_pt, 20.0);

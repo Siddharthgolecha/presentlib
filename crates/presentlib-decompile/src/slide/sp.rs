@@ -8,7 +8,7 @@ use super::scope::{ParseContext, SlideScope};
 use super::style::{detect_shape_kind, parse_shape_style};
 use super::transform::GroupTransform;
 use super::types::{ElementPayload, ElementStyle, ParsedElement};
-use crate::text::parse_text_body;
+use crate::text::{ListBullets, parse_text_body_inheriting};
 use crate::theme::{LayoutInheritance, PptxTheme, parse_xfrm_rect};
 use crate::xml_util::XmlNode;
 
@@ -34,6 +34,26 @@ pub(super) fn resolve_sp_rect(
                 .or_else(|| inheritance.placeholders.get(&(ph_type, String::new())))
                 .and_then(|info| info.rect)
         })
+}
+
+/// The bullets a placeholder shape inherits from its layout and master placeholder; none for
+/// other shapes.
+fn inherited_bullets(sp: &XmlNode, inheritance: &LayoutInheritance) -> ListBullets {
+    let Some(ph) = sp
+        .child("nvSpPr")
+        .and_then(|n| n.child("nvPr"))
+        .and_then(|n| n.child("ph"))
+    else {
+        return ListBullets::default();
+    };
+    let ph_type = ph.attr("type").unwrap_or("").to_string();
+    let ph_idx = ph.attr("idx").unwrap_or("").to_string();
+    inheritance
+        .placeholders
+        .get(&(ph_type.clone(), ph_idx))
+        .or_else(|| inheritance.placeholders.get(&(ph_type, String::new())))
+        .map(|info| info.bullets)
+        .unwrap_or_default()
 }
 
 /// Use the theme fill referenced by `p:style/a:fillRef` when `spPr` has no explicit fill.
@@ -169,7 +189,10 @@ pub(super) fn parse_sp(
 
     let parsed_tx = sp
         .child("txBody")
-        .map(|tb| parse_text_body(tb, ctx.theme, clr_ovr, rels))
+        .map(|tb| {
+            let bullets = inherited_bullets(sp, inheritance);
+            parse_text_body_inheriting(tb, ctx.theme, clr_ovr, rels, &bullets)
+        })
         .filter(|tb| !tb.is_empty());
     if parsed_tx.as_ref().is_some_and(|tx| tx.unsupported_math) {
         scope.warn(

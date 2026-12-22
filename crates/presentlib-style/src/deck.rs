@@ -398,6 +398,18 @@ pub(crate) fn placeholder_text_style<'a>(
     (ph.accepts(&node.kind) && takes_placeholder_text(&node.kind)).then_some(&ph.text)
 }
 
+/// Text styles of paragraph levels 2–9 of the placeholder `node` binds, when it takes
+/// placeholder text.
+pub(crate) fn placeholder_levels<'a>(
+    node: &Node,
+    template: Option<(&'a TemplatePackage, Option<&str>)>,
+) -> Option<&'a [TemplateTextStyle]> {
+    let (tpl, layout) = template?;
+    let ph = tpl.find_placeholder(layout, node.placeholder.as_deref()?)?;
+    (ph.accepts(&node.kind) && takes_placeholder_text(&node.kind) && !ph.levels.is_empty())
+        .then_some(ph.levels.as_slice())
+}
+
 /// Start a placeholder-bound node from the layout's text style, so the HTML defaults of its tag
 /// (bold `h1` at 2em, say) do not override the template. Author CSS applied afterwards wins.
 pub(crate) fn apply_placeholder_text_base(style: &mut ComputedStyle, text: &TemplateTextStyle) {

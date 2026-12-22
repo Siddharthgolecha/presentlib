@@ -199,6 +199,12 @@ What changes in the plan because of these measurements:
 - **Step 3:** flow content (measured at (0, 0)), and a lint finding for it.
 - **Step 9:** decompile of a master-framed content placeholder (measured: data loss reported as 100%
   retention). The round-trip check must count shapes from the source package, not from its own parse.
+  *Done:* a layout slot without a frame takes the master's (an untyped content slot or a subtitle
+  from the body, a cover title from the title, as PowerPoint does), and the round-trip check adds
+  the words of the source slide's own text runs that the parse missed. Title placeholders decompile
+  as `<h1>`, and paragraphs that take their bullets from the master's or layout's list style come
+  back as lists. Nested list items in a bound placeholder take the layout's levels 2–9 (the
+  fixture's 16 and 14 pt): the preview draws them at those sizes and the writer leaves them out.
 - **Steps 2 and 8, frames versus text properties:** PowerPoint writes fixed frame copies on Reset Slide,
   and treats them as inherited again when it reapplies a template (measured). So when decompile or
   `migrate` finds a placeholder frame **equal** to its layout's frame, it does the same: it treats the

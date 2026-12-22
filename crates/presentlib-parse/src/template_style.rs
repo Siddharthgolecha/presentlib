@@ -414,6 +414,18 @@ impl RawTextStyle {
         }
     }
 
+    /// The `lstStyle` levels 2–9 a placeholder shape sets itself, in order.
+    pub(crate) fn deeper_levels_of_shape(sp: &XmlEl) -> Vec<Self> {
+        let list = sp.child("txBody").and_then(|body| body.child("lstStyle"));
+        (2..=LIST_LEVELS)
+            .map(|n| {
+                list.and_then(|l| l.child(&format!("lvl{n}pPr")))
+                    .map(Self::from_level)
+                    .unwrap_or_default()
+            })
+            .collect()
+    }
+
     /// The style a placeholder shape sets itself: its `<a:bodyPr>` and first `lstStyle` level.
     pub(crate) fn of_shape(sp: &XmlEl) -> Self {
         let Some(body) = sp.child("txBody") else {
@@ -469,38 +481,47 @@ impl RawTextStyle {
     }
 }
 
+/// The paragraph levels a text style defines, `lvl1pPr` to `lvl9pPr`.
+pub(crate) const LIST_LEVELS: usize = 9;
+
 /// The master's colour map and `txStyles` levels.
 #[derive(Debug, Default)]
 pub(crate) struct MasterStyles {
     pub(crate) clr_map: HashMap<String, String>,
-    title: RawTextStyle,
-    body: RawTextStyle,
-    other: RawTextStyle,
+    /// Levels 1–9 of each style, in order.
+    title: Vec<RawTextStyle>,
+    body: Vec<RawTextStyle>,
+    other: Vec<RawTextStyle>,
 }
 
 impl MasterStyles {
     pub(crate) fn from_tree(master: &XmlEl) -> Self {
-        let level = |name| {
-            master
-                .path(&["txStyles", name, "lvl1pPr"])
-                .map(RawTextStyle::from_level)
-                .unwrap_or_default()
+        let levels = |name| {
+            (1..=LIST_LEVELS)
+                .map(|n| {
+                    master
+                        .path(&["txStyles", name, &format!("lvl{n}pPr")])
+                        .map(RawTextStyle::from_level)
+                        .unwrap_or_default()
+                })
+                .collect()
         };
         Self {
             clr_map: master.child("clrMap").map(clr_map_of).unwrap_or_default(),
-            title: level("titleStyle"),
-            body: level("bodyStyle"),
-            other: level("otherStyle"),
+            title: levels("titleStyle"),
+            body: levels("bodyStyle"),
+            other: levels("otherStyle"),
         }
     }
 
-    /// The `txStyles` entry PowerPoint uses for a placeholder of `kind`.
-    pub(crate) fn for_kind(&self, kind: Option<&str>) -> &RawTextStyle {
-        match kind {
+    /// The `txStyles` entry for a placeholder of `kind` at paragraph `level` (1–9).
+    pub(crate) fn for_kind_level(&self, kind: Option<&str>, level: usize) -> Option<&RawTextStyle> {
+        let levels = match kind {
             Some("title" | "ctrTitle") => &self.title,
             Some("dt" | "ftr" | "hdr" | "sldNum") => &self.other,
             _ => &self.body,
-        }
+        };
+        levels.get(level.checked_sub(1)?)
     }
 }
 
@@ -515,12 +536,16 @@ pub(crate) fn clr_map_override(layout: &XmlEl) -> Option<HashMap<String, String>
         .map(clr_map_of)
 }
 
-/// The presentation's `defaultTextStyle` first level.
-pub(crate) fn presentation_default(presentation: &XmlEl) -> RawTextStyle {
-    presentation
-        .path(&["defaultTextStyle", "lvl1pPr"])
-        .map(RawTextStyle::from_level)
-        .unwrap_or_default()
+/// The presentation's `defaultTextStyle` levels 1–9, in order.
+pub(crate) fn presentation_default(presentation: &XmlEl) -> Vec<RawTextStyle> {
+    (1..=LIST_LEVELS)
+        .map(|n| {
+            presentation
+                .path(&["defaultTextStyle", &format!("lvl{n}pPr")])
+                .map(RawTextStyle::from_level)
+                .unwrap_or_default()
+        })
+        .collect()
 }
 
 /// The literal text of a placeholder shape, paragraphs separated by line breaks.

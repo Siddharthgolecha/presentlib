@@ -531,9 +531,31 @@ pub(crate) fn body_pr(wrap: &str, insets: Insets, anchor: &str) -> El {
 
 /// A run styled by the shape that contains it.
 pub(crate) fn build_run_xml(em: &mut SlideEmitter<'_>, span: &RichSpan, ln: &LayoutNode) -> String {
+    build_run_xml_at_level(em, span, ln, 0)
+}
+
+/// A run of a list paragraph at `depth`. A nested level of a list bound to a placeholder is
+/// compared with the layout's style for that level, so the sizes it inherits are left out.
+pub(crate) fn build_run_xml_at_level(
+    em: &mut SlideEmitter<'_>,
+    span: &RichSpan,
+    ln: &LayoutNode,
+    depth: usize,
+) -> String {
     let mut style = RunStyle::for_node(ln, Some(em.sctx));
     style.slide_targets = Some(em.slide_targets);
     style.inherited = inherited_text(ln);
+    if depth > 0
+        && let Some(level) = ln
+            .placeholder_match
+            .as_ref()
+            .and_then(|ph| ph.levels.get(depth - 1))
+    {
+        style.inherited = Some(level);
+        if let Some(size) = presentlib_layout::nested_list_font_size(&ln.style, depth) {
+            style.font_size_pt = ln.effective_font_size * size / ln.style.font_size.max(0.01);
+        }
+    }
     build_rich_run_xml(span, &style, em.theme, &mut em.rels)
 }
 

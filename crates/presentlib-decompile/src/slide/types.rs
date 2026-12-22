@@ -152,4 +152,7 @@ pub struct ParsedSlide {
     pub audio: presentlib_ir::audio::SlideAudio,
     pub inherited_elements: Vec<ParsedElement>,
     pub elements: Vec<ParsedElement>,
+    /// Every word of the slide's own text runs, read from the source XML rather than from
+    /// the parsed elements, so the round-trip check sees text the parse dropped.
+    pub(crate) source_words: Vec<String>,
 }

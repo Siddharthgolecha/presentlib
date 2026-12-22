@@ -29,8 +29,9 @@ pub use table_geometry::{
     table_cell_rectangles_with_heights,
 };
 pub use text::{
-    VisualLineBox, paragraph_line_spacing, rich_span_attrs, shape_with_atomic_math,
-    shape_with_tracking, shaped_line_box, text_wrap_width, tracked_line_width,
+    VisualLineBox, nested_list_font_size, paragraph_line_spacing, rich_span_attrs,
+    shape_with_atomic_math, shape_with_tracking, shaped_line_box, text_wrap_width,
+    tracked_line_width,
 };
 
 use std::path::Path;
@@ -71,6 +72,9 @@ pub struct PlaceholderMatch {
         skip_serializing_if = "presentlib_ir::TemplateTextStyle::is_empty"
     )]
     pub text: presentlib_ir::TemplateTextStyle,
+    /// Text styles of paragraph levels 2–9, for nested list items.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<presentlib_ir::TemplateTextStyle>,
 }
 
 impl PlaceholderMatch {

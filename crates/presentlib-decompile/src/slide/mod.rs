@@ -56,6 +56,7 @@ pub fn parse_slide(
             audio: Default::default(),
             inherited_elements,
             elements: Vec::new(),
+            source_words: Vec::new(),
         });
     }
 
@@ -156,6 +157,11 @@ pub fn parse_slide(
         audio,
         inherited_elements,
         elements,
+        source_words: slide_xml
+            .child("cSld")
+            .and_then(|c| c.child("spTree"))
+            .map(crate::verify::source_words)
+            .unwrap_or_default(),
     })
 }
 

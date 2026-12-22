@@ -446,6 +446,11 @@ pub struct ComputedStyle {
     #[serde(default)]
     pub authored_text: AuthoredText,
 
+    /// Font sizes of nested list levels 2–9, from the template placeholder a list is bound to.
+    /// Empty when the list has none or sets its own size. Not inherited.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub list_level_font_sizes: Vec<f32>,
+
     // Typography (inherited)
     pub color: Color,
     pub font_family: String,
@@ -609,6 +614,7 @@ impl ComputedStyle {
     ) -> Self {
         Self {
             authored_text: AuthoredText::default(),
+            list_level_font_sizes: Vec::new(),
             display,
             explicit_block: false,
             flex_direction: FlexDirection::Column,

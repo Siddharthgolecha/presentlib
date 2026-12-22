@@ -225,7 +225,9 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
             ));
         }
         for span in &item.spans {
-            runs.push_str(&build_run_xml(em, span, ln));
+            runs.push_str(&crate::text_body::build_run_xml_at_level(
+                em, span, ln, depth,
+            ));
         }
         tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs));
     }

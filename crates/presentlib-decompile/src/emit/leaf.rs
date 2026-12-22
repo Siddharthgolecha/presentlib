@@ -334,7 +334,16 @@ impl LeafEmitter<'_, '_> {
             return;
         }
         let lang_dir = lang_dir_attrs(tx);
-        let tag = infer_heading_tag(tx);
+        // A title placeholder is the slide's heading, whatever its size or weight.
+        let is_title = matches!(
+            self.el.style.placeholder.as_deref(),
+            Some("title" | "ctrTitle")
+        );
+        let tag = if is_title {
+            "h1"
+        } else {
+            infer_heading_tag(tx)
+        };
         let wrap_attr = if !tx.wrap { " wrap=\"false\"" } else { "" };
         let autofit_attr = if tx.autofit { " autofit=\"true\"" } else { "" };
         let native = native_text_attrs(tx);
