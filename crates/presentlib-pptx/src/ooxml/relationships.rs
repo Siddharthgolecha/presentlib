@@ -1,7 +1,7 @@
 //! Relationship parts and the presentation part they describe: root `.rels`, `presentation.xml`
 //! and its `.rels` (masters, property parts, embedded fonts, slides, sections).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use presentlib_ir::units::pt_to_emu;
@@ -132,6 +132,37 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     (pres.to_document(), relationships_document(rels))
 }
 
+/// PowerPoint rejects a master ID that also identifies a layout in any master.
+/// The template's master parts are preserved, so allocate around their IDs.
+fn template_layout_ids(template: &TemplatePackage) -> HashSet<u64> {
+    use quick_xml::events::Event;
+
+    let mut ids = HashSet::new();
+    for entry in &template.preserved_entries {
+        if !template.master_paths.contains(&entry.zip_path) {
+            continue;
+        }
+        let mut reader = quick_xml::Reader::from_reader(entry.bytes.as_slice());
+        while let Ok(event) = reader.read_event() {
+            let element = match event {
+                Event::Start(e) | Event::Empty(e) => e,
+                Event::Eof => break,
+                _ => continue,
+            };
+            if element.local_name().as_ref() != b"sldLayoutId" {
+                continue;
+            }
+            if let Ok(Some(attr)) = element.try_get_attribute("id")
+                && let Ok(value) = std::str::from_utf8(&attr.value)
+                && let Ok(id) = value.parse::<u64>()
+            {
+                ids.insert(id);
+            }
+        }
+    }
+    ids
+}
+
 /// Slide-master relationships; returns the matching `<p:sldMasterId>` entries.
 fn master_relationships(
     template: Option<&TemplatePackage>,
@@ -147,18 +178,16 @@ fn master_relationships(
         _ => vec!["slideMasters/slideMaster1.xml".to_string()],
     };
     let mut master_ids = Vec::new();
-    for (idx, target) in master_targets.into_iter().enumerate() {
+    let reserved = template.map(template_layout_ids).unwrap_or_default();
+    let available = (FIRST_LAYOUT_ID..).filter(|id| !reserved.contains(id));
+    for (target, id) in master_targets.into_iter().zip(available) {
         let rid = rids.alloc();
         rels.push(relationship(
             &rid,
             format!("{REL_BASE}/slideMaster"),
             target,
         ));
-        master_ids.push(
-            El::new("p:sldMasterId")
-                .attr("id", FIRST_LAYOUT_ID + idx as u64)
-                .attr("r:id", rid),
-        );
+        master_ids.push(El::new("p:sldMasterId").attr("id", id).attr("r:id", rid));
     }
     master_ids
 }
