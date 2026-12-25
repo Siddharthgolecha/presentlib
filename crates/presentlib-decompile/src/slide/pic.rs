@@ -54,7 +54,15 @@ pub(super) fn parse_pic(
         return None;
     };
 
-    let style = parse_image_style(sp_pr, rect, clr_ovr, ctx);
+    let (style, is_custom_geom) = parse_image_style(sp_pr, rect, clr_ovr, ctx);
+    if is_custom_geom {
+        scope.warn(
+            ctx,
+            name.clone(),
+            "a:custGeom",
+            "Custom picture mask (<a:custGeom>) approximated as bounding rectangle".into(),
+        );
+    }
     let animate = scope.animation_for(spid, ctx);
     ctx.stats.images += 1;
 
@@ -224,13 +232,13 @@ fn parse_image_style(
     rect: Rect,
     clr_ovr: Option<&std::collections::HashMap<String, String>>,
     ctx: &ParseContext<'_, '_>,
-) -> ElementStyle {
+) -> (ElementStyle, bool) {
     let mut style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
-    let (pic_shape, _) = detect_shape_kind(Some(sp_pr), &mut style, rect);
+    let (pic_shape, is_custom_geom) = detect_shape_kind(Some(sp_pr), &mut style, rect);
     if matches!(pic_shape, ShapeKind::Circle | ShapeKind::Ellipse) {
         style.border_radius_pt = rect.width.min(rect.height) * 0.5;
     }
-    style
+    (style, is_custom_geom)
 }
 
 fn safe_media_extension(path: &str) -> Option<String> {
