@@ -79,7 +79,7 @@ A Summary Zoom is explicit: list the section targets as child `<zoom target="sec
 </zoom>
 ```
 
-The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview shows linked thumbnails. In PowerPoint, the native objects support navigation and Return to Zoom.
+The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom extensions and a linked picture fallback. The SVG preview shows linked thumbnails. In PowerPoint, the native objects support navigation and Return to Zoom. Decompile recovers native Zoom targets and return settings. Unresolved targets or mixed return settings inside one Summary Zoom produce a warning and retain the linked thumbnails.
 
 `<deck>` is optional and can sit inside `<html>`/`<body>`. Without it, top-level `<slide>`, `<style>` and `<link>` elements are used directly.
 
@@ -92,6 +92,9 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. With `template`, the template's slide size is used unless `size` is set. | `16:9` |
 | `author`, `subject`, `company`, `description`, `keywords` | Document properties written to `docProps/core.xml` and `docProps/app.xml`. | none |
 | `template` | Path to a corporate `.pptx` or `.potx`. Its theme colours and fonts become the deck theme (unless `theme` is set), and its slide masters, layouts and media are copied into the output. See [Templates](#templates). | none |
+| `footers` | `template`: every slide whose template layout has a footer or slide-number placeholder, and that binds neither itself, gets one, with the footer text the layout holds (such as the company name) and a live slide number. A slide marked `no-footer` or `no-master` is left out. `none` adds nothing. | `none` |
+| `bind` | `auto`: bind each slide's first heading, subtitle, charts, tables, pictures and text to its template layout's placeholders, when the slide doesn't bind them itself. `explicit`: only `placeholder=` binds. | `explicit` |
+| `template-fidelity` | `off` skips the template conformance checks of `lint --strict` and `build --strict` for this deck. Decompile writes it, because a decompiled deck's template is the file it came from. | `on` |
 
 ### `<slide>`
 
@@ -153,8 +156,13 @@ JPEG, and WebP previews are supported.
 - Theme colours (`dk1`, `lt1`, `accent1..6`) and heading/body fonts become the presentlib theme.
 - The template's masters, layouts, theme and media are copied unchanged into the output.
 - `--template FILE` takes precedence over the deck's `template` attribute.
-- `<slide layout="Title Slide">` selects a template layout by name (case-insensitive). When omitted, the deck uses `Title and Content` if available, or the first template layout.
-- `placeholder="title"`, `subTitle`, `body`, `pic`, `tbl`, or `idx:N` on any element places it at that layout placeholder's position and size and marks it as a native PowerPoint placeholder. Other elements lay out normally.
+- `<slide layout="Title Slide">` selects a template layout by name (case-insensitive), or `Master/Layout` when more than one master has the name. When omitted, the deck uses `Title and Content` if available, or the first template layout.
+- `placeholder="title"`, `subTitle`, `body`, `pic`, `tbl`, or `idx:N` on any element places it at that layout placeholder's position and size and marks it as a native PowerPoint placeholder. `placeholder="none"` keeps an element out of `bind="auto"`. Other elements lay out normally.
+- Theme tokens (`accent1` to `accent6`, `text`, `background`, `muted`, `surface`) are written as references to the template's theme, and text with no `font-family`, or `heading`/`body`, as its theme fonts. Hex colours and named faces stay literal.
+- Text in a placeholder starts from the layout's text style, not the HTML defaults of its tag: the size, weight, slant, font, colour, alignment, vertical anchor, line spacing and insets the layout, master and theme give it. An `<h1 placeholder="title">` is not bold at 2em; it is whatever the layout's title is. CSS that targets the element still wins. Only the properties the CSS sets are written to the slide XML, even when they equal the layout's, and the frame is left out when the element sits where the layout puts it, so PowerPoint keeps inheriting the rest from the layout.
+- `<deck footers="template">` adds each layout's footer and slide-number placeholders to the slides that do not bind them.
+- `lint --strict` and `build --strict` check the deck against its template. `template-exception="rule: reason"` on an element, a container or a slide accepts a finding of that rule there. Separate several with `;`. See [Conformance](guide/07-templates-and-reuse.md#conformance).
+- Inside a `<layout name="..." type="obj" master="Dark">`, an element with `placeholder=` declares a placeholder. `presentlib template build` writes such layouts into a copy of a template. See [Extending a template](guide/07-templates-and-reuse.md#extending-a-template).
 
 Templates are read from disk, so they are not available in the WebAssembly build.
 
@@ -644,9 +652,11 @@ Charts are native OOXML charts. [`examples/charts_gallery.html`](../examples/cha
 Inside a series, add `<error-bars type="fixed" value="2" />`,
 `<error-bars type="percentage" value="10" />`, or
 `<error-bars type="custom" plus="1,2" minus="0.5,1" />`.
-Custom values need one value per series point. Previews draw the error bars on
-column, bar, line, area and combo charts, stacked ones included. Custom amounts
-are stored as workbook columns, so they appear in PowerPoint's Edit Data. Add `<data-table />` to a category bar, column,
+A scatter series can declare one set per axis using `axis="x"` and `axis="y"`. The default uses the value axis. Use `direction="plus|minus|both"` to choose the sides, with `both` as the default.
+Custom ranges have one slot per series point. Leave a slot blank for a missing point. A one-sided declaration can omit the unused range.
+Previews draw error bars on scatter, column, bar, line, area and combo charts, including stacked category charts. Custom amounts are editable workbook columns in PowerPoint's Edit Data.
+
+Add `<data-table />` to a category bar, column,
 line, or area chart to show series values under the plot. A data table requires
 one axis group and no per-series chart kind overrides.
 

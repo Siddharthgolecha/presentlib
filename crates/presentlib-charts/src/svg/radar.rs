@@ -82,7 +82,7 @@ pub(super) fn render_radar(
 fn draw_rings(web: &RadarWeb, axis: ValueAxis, theme: &Theme, out: &mut String) {
     let border = axis_grid_color(theme);
     for value in axis.major_values().skip(1) {
-        let r = web.radius * axis.ratio_f64(value);
+        let r = web.radius * axis.ratio(value);
         let pts = web.polygon_points(|_| r);
         out.push_str(&format!(
             "  <polygon points=\"{pts}\" fill=\"none\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
@@ -106,7 +106,7 @@ fn draw_spokes_and_labels(spec: &ChartSpec, web: &RadarWeb, theme: &Theme, out: 
         ));
         if let Some(cat) = spec.categories.get(i) {
             let (lx, ly) = web.point(i, web.radius + 14.0);
-            let size = crate::RADAR_CATEGORY_FONT_SZ as f32 / 100.0;
+            let size = spec.category_font_size();
             out.push_str(&format!(
                 "  <text x=\"{lx:.2}\" y=\"{ly:.2}\" text-anchor=\"middle\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{}</text>\n",
                 xml_escape(&theme.body_font),

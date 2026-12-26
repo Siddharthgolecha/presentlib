@@ -18,7 +18,12 @@ Decide this first. It sets the brand, the sources and the wording.
   - Leave out the company's typeface, even when its licence allows embedding (for example IBM Plex, which the `plex` theme uses, on a deck about IBM). A brand face makes a deck look official. Use a neutral open face such as Inter, Source Sans 3 or Noto Sans.
 - **Name the company on the cover.** Without a logo, the title slide must say whose results these are in plain text, such as the legal name under a small "Independent financial review" kicker. A reader should not have to find the name in the disclaimer.
 - **Names and pictograms.** Name the company, its segments and its products exactly as the filing does. Do not redraw logos, icons or product outlines. Draw simple pictograms of your own.
-- **Brand template.** In the company's own deck, select layouts by name and put text in placeholders. Leave theme, font and colour overrides out of the deck, so the template decides them.
+- **Brand template.** In the company's own deck, work inside its template and follow [templates.md](templates.md). In short:
+  - Start with `presentlib init --template brand.potx`, and plan each slide onto a layout family or a sample slide from `template/TEMPLATE.md`.
+  - Put text in placeholders, and leave its size, font, colour and position unset, so the template decides them. Choose the layout whose placeholders fit the content (a large-title or small-title variant, two columns, a table layout) instead of restyling a placeholder.
+  - Colour free content with theme tokens, not hex, and leave `font-family` unset, so it follows the brand's theme.
+  - Add `footers="template"` to `<deck>`. Mark a cover or divider `no-footer` when the template leaves them off there.
+  - `lint --strict` and `build --strict` check conformance to the template. Declare a deliberate departure with `template-exception="rule: reason"`, and give the user the summary at hand-over.
 
 ## Get the figures from the source that owns them
 

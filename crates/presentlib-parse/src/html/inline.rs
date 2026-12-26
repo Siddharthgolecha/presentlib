@@ -45,6 +45,15 @@ fn extract_paragraphs(nodes: &[DomNode], retain_source: bool) -> Vec<Vec<RichSpa
         ..Default::default()
     };
     collect_inline_siblings(nodes, &ctx, &mut paragraphs, false);
+    if paragraphs.iter().flatten().any(|span| span.display_math) {
+        // Indentation between blocks is not an authored blank line.
+        paragraphs.retain(|row| {
+            row.is_empty()
+                || row.iter().any(|span| {
+                    span.text == "\n" || !span.text.trim_matches(is_html_whitespace).is_empty()
+                })
+        });
+    }
     for p in &mut paragraphs {
         if retain_source {
             trim_source_spans(p);
@@ -58,7 +67,41 @@ fn extract_paragraphs(nodes: &[DomNode], retain_source: bool) -> Vec<Vec<RichSpa
     while paragraphs.len() > 1 && paragraphs.last().is_some_and(Vec::is_empty) {
         paragraphs.pop();
     }
+    // Keep explicit breaks until after removing the empty boundary paragraphs created by <p>.
     paragraphs
+        .into_iter()
+        .flat_map(|paragraph| {
+            if !paragraph.iter().any(|span| span.text == "\n") {
+                return vec![paragraph];
+            }
+            let mut lines = vec![Vec::new()];
+            for span in paragraph {
+                if span.text == "\n" {
+                    if current_paragraph(&mut lines)
+                        .iter()
+                        .all(|span| span.text.trim().is_empty())
+                        && !span.source_path.is_empty()
+                    {
+                        current_paragraph(&mut lines).push(RichSpan {
+                            text: String::new(),
+                            ..span
+                        });
+                    }
+                    lines.push(Vec::new());
+                } else {
+                    current_paragraph(&mut lines).push(span);
+                }
+            }
+            for line in &mut lines {
+                if retain_source {
+                    trim_source_spans(line);
+                } else {
+                    trim_spans(line);
+                }
+            }
+            lines
+        })
+        .collect()
 }
 
 pub(super) fn source_siblings(nodes: &[DomNode]) -> Arc<[SourceElement]> {
@@ -253,7 +296,7 @@ fn collect_inline_span(
 ) {
     match node {
         DomNode::Text(raw) => {
-            let collapsed = collapse_whitespace(raw);
+            let collapsed = collapse_inline_whitespace(raw);
             if !collapsed.is_empty() {
                 let mut span = ctx.span(collapsed);
                 if ctx.retain_source {
@@ -265,15 +308,14 @@ fn collect_inline_span(
         DomNode::Element(el) => {
             let next = ctx.entering(el, source);
             match el.tag.as_str() {
-                "br" | "p" => {
+                "br" => current_paragraph(paragraphs).push(next.span("\n".to_owned())),
+                "p" => {
                     if !current_paragraph(paragraphs).is_empty() {
                         paragraphs.push(Vec::new());
                     }
-                    if el.tag == "p" {
-                        collect_inline_siblings(&el.children, &next, paragraphs, false);
-                        if !current_paragraph(paragraphs).is_empty() {
-                            paragraphs.push(Vec::new());
-                        }
+                    collect_inline_siblings(&el.children, &next, paragraphs, false);
+                    if !current_paragraph(paragraphs).is_empty() {
+                        paragraphs.push(Vec::new());
                     }
                 }
                 "wbr" => {
@@ -283,6 +325,15 @@ fn collect_inline_span(
                     current_paragraph(paragraphs).push(next.span("\u{201C}".to_string()));
                     collect_inline_siblings(&el.children, &next, paragraphs, false);
                     current_paragraph(paragraphs).push(next.span("\u{201D}".to_string()));
+                }
+                "math" => {
+                    if !current_paragraph(paragraphs).is_empty() {
+                        paragraphs.push(Vec::new());
+                    }
+                    push_math_span(el, &next, paragraphs);
+                    if !current_paragraph(paragraphs).is_empty() {
+                        paragraphs.push(Vec::new());
+                    }
                 }
                 "m" => push_math_span(el, &next, paragraphs),
                 "slide-number" => push_field_span(TextField::SlideNumber, &next, paragraphs),
@@ -309,6 +360,12 @@ fn push_math_span(el: &RawElement, ctx: &InlineCtx, paragraphs: &mut Vec<Vec<Ric
         color: ctx.color.clone(),
         href: ctx.href.clone(),
         math: Some(latex),
+        display_math: el.tag == "math",
+        font_size: el
+            .attrs
+            .get("size")
+            .and_then(|size| size.trim_end_matches("pt").parse::<f32>().ok())
+            .filter(|size| size.is_finite() && *size > 0.0),
         source_path: ctx.source_path.clone(),
         ..Default::default()
     });
@@ -345,15 +402,47 @@ pub(super) fn collapse_whitespace(raw: &str) -> String {
     out
 }
 
+/// Tabs on the same source line are content. Tabs in source indentation are whitespace.
+fn collapse_inline_whitespace(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut whitespace = String::new();
+    let flush = |out: &mut String, whitespace: &mut String| {
+        if whitespace.contains(['\n', '\r']) {
+            out.push(' ');
+        } else if whitespace.contains('\t') {
+            out.extend(whitespace.chars().filter(|&ch| ch == '\t'));
+        } else if !whitespace.is_empty() {
+            out.push(' ');
+        }
+        whitespace.clear();
+    };
+    for ch in raw.chars() {
+        if is_html_whitespace(ch) {
+            whitespace.push(ch);
+        } else {
+            flush(&mut out, &mut whitespace);
+            out.push(ch);
+        }
+    }
+    flush(&mut out, &mut whitespace);
+    out
+}
+
 pub(super) fn trim_source_spans(spans: &mut [RichSpan]) {
     for span in spans.iter_mut() {
-        span.text = span.text.trim_start_matches(is_html_whitespace).to_string();
+        span.text = span
+            .text
+            .trim_start_matches(|ch| is_html_whitespace(ch) && !matches!(ch, '\t' | '\n'))
+            .to_string();
         if !span.text.is_empty() {
             break;
         }
     }
     for span in spans.iter_mut().rev() {
-        span.text = span.text.trim_end_matches(is_html_whitespace).to_string();
+        span.text = span
+            .text
+            .trim_end_matches(|ch| is_html_whitespace(ch) && !matches!(ch, '\t' | '\n'))
+            .to_string();
         if !span.text.is_empty() {
             break;
         }
@@ -364,11 +453,14 @@ pub(super) fn trim_spans(spans: &mut Vec<RichSpan>) {
     if let Some(first) = spans.first_mut() {
         first.text = first
             .text
-            .trim_start_matches(is_html_whitespace)
+            .trim_start_matches(|ch| is_html_whitespace(ch) && !matches!(ch, '\t' | '\n'))
             .to_string();
     }
     if let Some(last) = spans.last_mut() {
-        last.text = last.text.trim_end_matches(is_html_whitespace).to_string();
+        last.text = last
+            .text
+            .trim_end_matches(|ch| is_html_whitespace(ch) && !matches!(ch, '\t' | '\n'))
+            .to_string();
     }
     spans.retain(|s| !s.text.is_empty());
 }

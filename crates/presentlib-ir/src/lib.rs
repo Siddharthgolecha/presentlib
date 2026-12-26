@@ -43,9 +43,10 @@ pub use assets::{
 };
 pub use chart::{
     AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind,
-    ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarKind,
-    ErrorBars, GridlineDash, GridlineStyle, LegendPos, LineLabelPosition, MAX_TREEMAP_DEPTH,
-    MarkerStyle, PlotArea, ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
+    ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarDirection,
+    ErrorBarKind, ErrorBars, GridlineDash, GridlineStyle, LegendPos, LineLabelPosition,
+    MAX_TREEMAP_DEPTH, MarkerStyle, PlotArea, ReferenceLine, SeriesKind, TickMark, TrendlineKind,
+    TrendlineSpec,
 };
 
 pub use css::{
@@ -67,8 +68,11 @@ pub use smartart::{
     SmartArtColorScheme, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle,
     SmartArtRole, SmartArtSpec,
 };
-pub use template::{TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry};
-pub use theme::{Color, TextStyle, Theme, Weight};
+pub use template::{
+    ApprovedSlide, TemplatePackage, TemplatePlaceholder, TemplatePolicy, TemplateSample,
+    TemplateSlideLayout, TemplateTextStyle, TemplateZipEntry,
+};
+pub use theme::{Color, TemplateFonts, TextStyle, Theme, ThemeFont, ThemeSlot, Weight};
 pub use units::{Length, Spacing};
 
 pub mod native_feature;

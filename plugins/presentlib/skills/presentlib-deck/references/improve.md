@@ -21,9 +21,11 @@ Render every slide (`presentlib build work/deck.html -o work/deck.pptx --png wor
 
 Write a short audit and show it to the user. For each slide give:
 
-- its one point, in a sentence, or "unclear" if the slide has none;
+- its one point, in a sentence, or "unclear" if the slide has none, and its beat in the story;
 - what falls short of the standard below;
 - the fix you propose, and which facts it needs.
+
+Before the per-slide list, audit the story. Read the draft's titles alone, in order, and name the template they follow ([story.md](story.md)): usually a hero's journey for research, a decision arc for a proposal. List its beats and mark where each slide falls. Report any beat that is missing, any setback that was cut, and any question title the slide does not answer. Keep the user's order and title voice. A reordering is a proposal for the user, not a fix to make quietly.
 
 Wait for the user's go-ahead unless they asked you to proceed. A list of numbers the draft states but cannot source is a finding, not something to fill in.
 

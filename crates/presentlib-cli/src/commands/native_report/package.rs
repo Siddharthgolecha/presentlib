@@ -16,7 +16,7 @@ pub(super) struct PackageScan {
     pub(super) slides: BTreeMap<usize, Counts>,
     pub(super) effective_slides: BTreeMap<usize, Counts>,
     pub(super) playback: BTreeMap<usize, (Option<Transition>, SlideAdvance)>,
-    pub(super) animations: BTreeMap<usize, Vec<String>>,
+    pub(super) animations: BTreeMap<usize, super::animation::SlideAnimations>,
     pub(super) audio: BTreeMap<usize, Vec<AudioEvent>>,
 }
 
@@ -58,6 +58,7 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
     let mut remaining = limits.zip_total_bytes;
     let mut scan = PackageScan::default();
     let mut media = audio::MediaCache::default();
+    let zoom = super::zoom::PresentationTargets::read(&mut archive, &mut remaining)?;
     for index in 0..archive.len() {
         let part = archive.by_index(index)?;
         let name = part.name()?.into_owned();
@@ -90,12 +91,12 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
             &mut remaining,
         )?);
         signatures.extend(doc.descendants().filter_map(video_timing_signature));
+        signatures.extend(zoom.signatures(&doc));
         for key in signatures {
             *counts.entry(key.clone()).or_default() += 1;
             *effective_counts.entry(key).or_default() += 1;
         }
-        let animations = animation_signatures(&doc);
-        if !animations.is_empty() {
+        if let Some(animations) = super::animation::scan(&doc) {
             scan.animations.insert(slide, animations);
         }
         let (effect, advance, sound) =
@@ -223,82 +224,6 @@ pub(super) fn animation_targets<'a>(
             (id, target)
         })
         .collect()
-}
-
-fn animation_signatures(doc: &roxmltree::Document<'_>) -> Vec<String> {
-    use std::fmt::Write;
-    let shapes = animation_targets(doc);
-    let builds: BTreeMap<_, _> = doc
-        .descendants()
-        .find(|node| node.has_tag_name("bldLst"))
-        .into_iter()
-        .flat_map(|builds| builds.children())
-        .filter_map(|build| Some(((build.attribute("spid")?, build.attribute("grpId")?), build)))
-        .collect();
-    animation_nodes(doc)
-        .map(|effect| {
-            let mut out = String::new();
-            if let Some(sequence) = effect
-                .ancestors()
-                .find(|node| node.attribute("nodeType") == Some("interactiveSeq"))
-            {
-                let trigger = sequence
-                    .children()
-                    .find(|node| node.has_tag_name("stCondLst"))
-                    .and_then(|conditions| {
-                        conditions
-                            .descendants()
-                            .find(|node| node.has_tag_name("spTgt"))
-                    })
-                    .and_then(|target| target.attribute("spid"))
-                    .and_then(|id| shapes.get(id));
-                let _ = write!(out, "trigger={trigger:?} ");
-            }
-            write_animation_node(&mut out, effect, &shapes);
-            if let Some(shape) = effect.descendants().find_map(|node| node.attribute("spid"))
-                && let Some(group) = effect.attribute("grpId")
-                && let Some(&build) = builds.get(&(shape, group))
-            {
-                write_animation_node(&mut out, build, &shapes);
-            }
-            out
-        })
-        .collect()
-}
-
-fn write_animation_node(
-    out: &mut String,
-    node: roxmltree::Node<'_, '_>,
-    shapes: &BTreeMap<&str, (String, usize)>,
-) {
-    use std::fmt::Write;
-
-    let tag = node.tag_name().name();
-    let _ = write!(out, "<{tag}");
-    let mut attrs: Vec<_> = node.attributes().collect();
-    attrs.sort_by_key(roxmltree::Attribute::name);
-    for attr in attrs {
-        let value = attr.value();
-        match attr.name() {
-            // Sound asset identity is compared separately using resolved media bytes.
-            "embed" | "name" if tag == "sndTgt" => {}
-            "id" | "grpId" => {}
-            "spid" => {
-                let _ = write!(out, " target={:?}", shapes.get(value));
-            }
-            name => {
-                let _ = write!(out, " {name}={value:?}");
-            }
-        }
-    }
-    out.push('>');
-    if let Some(text) = node.text().filter(|text| !text.trim().is_empty()) {
-        out.push_str(text);
-    }
-    for child in node.children().filter(roxmltree::Node::is_element) {
-        write_animation_node(out, child, shapes);
-    }
-    let _ = write!(out, "</{tag}>");
 }
 
 fn count_slide_signatures(

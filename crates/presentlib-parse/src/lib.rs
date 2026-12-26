@@ -5,6 +5,8 @@
 pub mod css;
 mod html;
 pub mod template;
+mod template_guidance;
+mod template_style;
 
 use std::path::Path;
 
@@ -12,7 +14,7 @@ use presentlib_ir::{AssetProvider, Deck};
 use thiserror::Error;
 
 pub use html::{MAX_ELEMENT_DEPTH, MarkupScan, ScannedElement, ScannedText, scan_markup};
-pub use template::{TemplateError, load_template, parse_template};
+pub use template::{TemplateError, load_template, parse_template, sha256_hex};
 
 #[cfg(feature = "script")]
 pub use presentlib_script::{ExtensionContext, ExtensionRegistry, register_review_extensions};

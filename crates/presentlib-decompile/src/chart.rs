@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use presentlib_ir::{
     AxisPos, AxisScale, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartKind, ChartLegend,
-    ChartSeries, ChartSpec, DataLabels, ErrorBarKind, ErrorBars, LegendPos, MarkerStyle,
-    ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
+    ChartSeries, ChartSpec, DataLabels, ErrorBarDirection, ErrorBarKind, ErrorBars, LegendPos,
+    MarkerStyle, ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
 };
 
 use crate::theme::{ColorScope, PptxTheme};
@@ -176,7 +176,7 @@ fn decode_reference_series(series: &XmlNode, scope: ColorScope<'_>) -> Option<Re
     if !is_reference_series(series) {
         return None;
     }
-    let value: f32 = series
+    let value: f64 = series
         .child("val")?
         .child("numLit")?
         .child("pt")?
@@ -238,7 +238,7 @@ pub(super) fn reference_lines(drawing: &XmlNode, scope: ColorScope<'_>) -> Vec<R
             if props.attr("name") != Some("Reference line") {
                 return None;
             }
-            let value: f32 = props
+            let value: f64 = props
                 .attr("descr")?
                 .strip_prefix("Reference value: ")?
                 .parse()
@@ -344,24 +344,20 @@ fn collect_ordered_series(
     ordered_series.into_iter().map(|(_, s)| s).collect()
 }
 
-fn parse_error_bars(ser: &XmlNode, implicit_direction: bool) -> Option<ErrorBars> {
-    let bars = ser.child("errBars")?;
-    match bars.child("errDir") {
-        Some(direction) if direction.attr("val") == Some("y") => {}
-        None if implicit_direction => {}
-        _ => return None,
-    }
-    let both_directions = match bars.child("errBarType").and_then(|n| n.attr("val")) {
-        Some("both") => true,
-        Some("plus") => false,
-        _ => return None,
-    };
+fn parse_error_bars(ser: &XmlNode, axis: &str, implicit_direction: bool) -> Option<ErrorBars> {
+    let bars = ser
+        .children_named("errBars")
+        .find(|bars| match bars.child("errDir") {
+            Some(direction) => direction.attr("val") == Some(axis),
+            None => implicit_direction && axis == "y",
+        })?;
+    let direction = ErrorBarDirection::parse(bars.child("errBarType")?.attr("val")?)?;
     let kind = match bars.child("errValType").and_then(|n| n.attr("val"))? {
         "fixedVal" => ErrorBarKind::Fixed {
-            value: bars.child("val")?.attr_f32("val")?,
+            value: bars.child("val")?.attr("val")?.parse().ok()?,
         },
         "percentage" => ErrorBarKind::Percentage {
-            value: bars.child("val")?.attr_f32("val")?,
+            value: bars.child("val")?.attr("val")?.parse().ok()?,
         },
         "cust" => ErrorBarKind::Custom {
             plus: bars
@@ -375,10 +371,7 @@ fn parse_error_bars(ser: &XmlNode, implicit_direction: bool) -> Option<ErrorBars
         },
         _ => return None,
     };
-    Some(ErrorBars {
-        kind,
-        both_directions,
-    })
+    Some(ErrorBars { kind, direction })
 }
 
 /// Parse native MS-ODRAWXML ChartEx cached dimensions and waterfall subtotal indices.
@@ -463,7 +456,7 @@ fn chartex_label_levels(string_dim: &XmlNode) -> Option<Vec<Vec<String>>> {
     Some(labels)
 }
 
-fn chartex_values(numeric: &XmlNode) -> Option<Vec<f32>> {
+fn chartex_values(numeric: &XmlNode) -> Option<Vec<f64>> {
     let pt_count =
         (numeric.attr_i64("ptCount").unwrap_or(0).max(0) as usize).min(MAX_CHARTEX_POINTS);
     let mut values = vec![0.0; pt_count];
@@ -504,7 +497,7 @@ fn chartex_subtotal_indices(layout: &XmlNode) -> Vec<usize> {
         .collect()
 }
 
-fn chartex_entry(index: usize, value: f32, columns: &ChartExColumns<'_>) -> ChartExEntry {
+fn chartex_entry(index: usize, value: f64, columns: &ChartExColumns<'_>) -> ChartExEntry {
     let path = columns
         .labels
         .iter()
@@ -662,7 +655,8 @@ fn build_series(
         kind: placement.kind,
         secondary_axis: placement.secondary_axis,
         trendlines: parse_trendlines(ser, scope),
-        error_bars: parse_error_bars(ser, placement.implicit_error_direction),
+        error_bars: parse_error_bars(ser, "y", placement.implicit_error_direction),
+        x_error_bars: parse_error_bars(ser, "x", false),
         smooth: ser.child("smooth").map_or(placement.smooth, |value| {
             value.attr("val").is_none_or(is_truthy)
         }),
@@ -852,7 +846,7 @@ fn extract_str_cache(container: &XmlNode) -> Vec<String> {
     pts.into_iter().map(|(_, v)| v).collect()
 }
 
-fn extract_num_cache(container: &XmlNode) -> Vec<f32> {
+fn extract_num_cache(container: &XmlNode) -> Vec<f64> {
     let cache = container
         .find_descendant("numCache")
         .or_else(|| container.find_descendant("numLit"));
@@ -863,7 +857,7 @@ fn extract_num_cache(container: &XmlNode) -> Vec<f32> {
         .limits
         .template_nodes;
     let mut values = vec![
-        f32::NAN;
+        f64::NAN;
         cache
             .child("ptCount")
             .and_then(|count| count.attr_i64("val"))
@@ -880,7 +874,7 @@ fn extract_num_cache(container: &XmlNode) -> Vec<f32> {
             continue;
         };
         if index >= values.len() {
-            values.resize(index + 1, f32::NAN);
+            values.resize(index + 1, f64::NAN);
         }
         if let Some(value) = pt
             .child("v")
@@ -926,7 +920,7 @@ mod tests {
                 <errValType val="fixedVal"/><val val="2"/></errBars></ser>"#
             );
             let series = crate::xml_util::parse_xml(&xml).unwrap();
-            parse_error_bars(&series, implicit_direction)
+            parse_error_bars(&series, "y", implicit_direction)
         };
         assert!(parse("", true).is_some());
         assert!(parse("", false).is_none());

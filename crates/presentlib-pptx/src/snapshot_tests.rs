@@ -242,7 +242,7 @@ fn static_parts_are_stable() {
     writeln!(
         log,
         "custom layout\n{}",
-        ooxml::custom_slide_layout_xml("Title & Body", "<bg/>", "<shapes/>")
+        ooxml::custom_slide_layout_xml("Title & Body", "cust", "<bg/>", "<shapes/>")
     )
     .unwrap();
     writeln!(log, "notes\n{}", ooxml::notes_slide_xml("<tx/>")).unwrap();

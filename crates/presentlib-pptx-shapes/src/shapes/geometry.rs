@@ -12,7 +12,7 @@ use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     GROUP_CLOSE_XML, RECT_GEOM, color_xml, effect_xml, embed_background_fill, fill_or_none,
     group_open_for_rect, line_xml, no_fill_xml, node_name, prst_geom_xml, rounded_custom_geom,
-    shape_with_properties, solid_line_xml, sp_xml, styled_line_xml, xfrm_xml, xfrm_xml_at,
+    shape_with_properties, shape_xfrm_xml, solid_line_xml, sp_xml, styled_line_xml, xfrm_xml_at,
 };
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
@@ -21,6 +21,42 @@ const BRACE_UP_ROT: i32 = 16_200_000;
 const BRACE_DOWN_ROT: i32 = 5_400_000;
 /// Stroke width (pt) for braces that define no border of their own.
 const BRACE_DEFAULT_STROKE_PT: f32 = 1.5;
+
+/// `<p:spPr>` children of a rectangular shape: frame, `geom`, fill (`fill`, else the style's),
+/// outline and, with `effects`, shadows. A shape bound to a template placeholder leaves out what
+/// it inherits from its layout: the frame it is laid out in, a plain rectangle, and the fill and
+/// outline when the author set neither.
+pub(super) fn rect_sp_pr(
+    ln: &LayoutNode,
+    geom: &str,
+    fill: Option<String>,
+    effects: bool,
+) -> String {
+    let inherits = ln.placeholder_match.is_some();
+    let geom = if inherits && geom == RECT_GEOM {
+        ""
+    } else {
+        geom
+    };
+    let fill = fill.unwrap_or_else(|| {
+        if inherits && ln.style.background.is_none() {
+            String::new()
+        } else {
+            fill_or_none(&ln.style)
+        }
+    });
+    let line = if inherits && !ln.style.resolved_borders().has_any() {
+        String::new()
+    } else {
+        line_xml(&ln.style)
+    };
+    let effects = if effects {
+        effect_xml(&ln.style)
+    } else {
+        String::new()
+    };
+    format!("{}{geom}{fill}{line}{effects}", shape_xfrm_xml(ln))
+}
 
 pub(super) fn box_geometry(ln: &LayoutNode) -> String {
     rounded_custom_geom(&ln.style, ln.rect).unwrap_or_else(|| {
@@ -100,7 +136,7 @@ fn rotated_brace_xfrm(ln: &LayoutNode, kind: ShapeKind) -> String {
 fn geom_xfrm(ln: &LayoutNode, kind: ShapeKind) -> String {
     match kind {
         ShapeKind::BraceUp | ShapeKind::BraceDown => rotated_brace_xfrm(ln, kind),
-        _ => xfrm_xml(ln),
+        _ => shape_xfrm_xml(ln),
     }
 }
 
@@ -162,14 +198,7 @@ pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
     emit_with_side_borders(em, id, ln, &ln.node.tag, |em, sid| {
         let bg_img_fill =
             embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels);
-        let sp_pr = format!(
-            "{xfrm}{geom}{fill}{line}{eff}",
-            xfrm = xfrm_xml(ln),
-            geom = box_geometry(ln),
-            fill = bg_img_fill.unwrap_or_else(|| fill_or_none(&ln.style)),
-            line = line_xml(&ln.style),
-            eff = effect_xml(&ln.style),
-        );
+        let sp_pr = rect_sp_pr(ln, &box_geometry(ln), bg_img_fill, true);
         let name = node_name(ln, &ln.node.tag);
         let props = if ln.node.grouped {
             El::new("p:cNvPr").attr("id", sid).attr("name", name)

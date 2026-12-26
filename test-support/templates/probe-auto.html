@@ -1,0 +1,62 @@
+<!doctype html>
+<!-- Probe deck for automatic binding (plan step 3; test-support/templates/CONTRACT.md).
+     No element names a placeholder unless the case needs it; <deck bind="auto"> binds the
+     rest. -->
+<deck title="Automatic binding probe" template="fixture-rev1.potx" bind="auto" footers="template" lang="en-GB">
+  <style>
+    .flow-note { background: surface; padding: 12pt; }
+  </style>
+
+  <!-- 1. A heading and a paragraph on a title layout: the title and the subtitle. -->
+  <slide layout="Title Slide">
+    <h1>Automatic cover title</h1>
+    <p>Automatic subtitle</p>
+  </slide>
+
+  <!-- 2. A heading and a list: the title and the content slot. -->
+  <slide layout="Light/Title and Content">
+    <h2>Automatic slide title</h2>
+    <ul><li>Automatic body point</li></ul>
+  </slide>
+
+  <!-- 3. Two paragraphs for two content slots, in idx order. -->
+  <slide layout="Two Content">
+    <h1>Two slots, two paragraphs</h1>
+    <p>Left column text</p>
+    <p>Right column text</p>
+  </slide>
+
+  <!-- 4. One list for two content slots: ambiguous, so it stays unbound with a note and flows
+       into the first free slot. -->
+  <slide layout="Two Content">
+    <h1>One list, two slots</h1>
+    <ul><li>Unbound list point</li></ul>
+  </slide>
+
+  <!-- 5. An unstyled container of paragraphs fills one slot as one text body. -->
+  <slide layout="Light/Title and Content">
+    <h1>Flattened container</h1>
+    <div><p>First flattened paragraph</p><p>Second flattened paragraph</p></div>
+  </slide>
+
+  <!-- 6. The occupied-slot case of probe.html slide 7: the styled box flows into the free
+       right slot, clear of the title. -->
+  <slide layout="Two Content">
+    <h1>One slot bound, the other left to flow</h1>
+    <ul placeholder="idx:1"><li>Bound to the left content slot</li></ul>
+    <box class="flow-note"><p>Unbound flow content</p></box>
+  </slide>
+
+  <!-- 7. placeholder="none" keeps a paragraph out of the slot; the list takes it. -->
+  <slide layout="Light/Title and Content">
+    <h1>Opted out</h1>
+    <p placeholder="none">Opted-out note</p>
+    <ul><li>Bound list point</li></ul>
+  </slide>
+
+  <!-- 8. No content slot: flow content sits below the title band, inside the margins. -->
+  <slide layout="Title Only">
+    <h1>Title only</h1>
+    <p>Free text below the title</p>
+  </slide>
+</deck>

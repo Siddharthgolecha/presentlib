@@ -20,6 +20,51 @@ pub struct AudioSources {
     pub animation: Option<AudioSource>,
 }
 
+/// Text properties declared on a node itself (by CSS, an inline style or an attribute),
+/// as opposed to inherited or defaulted. Not inherited by children.
+///
+/// The writer uses this to keep an authored value that happens to equal the template's
+/// inherited one, so the value stays put when the template changes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthoredText(u16);
+
+impl AuthoredText {
+    pub const FAMILY: u16 = 1;
+    pub const SIZE: u16 = 1 << 1;
+    pub const WEIGHT: u16 = 1 << 2;
+    pub const ITALIC: u16 = 1 << 3;
+    pub const COLOR: u16 = 1 << 4;
+    pub const LINE_HEIGHT: u16 = 1 << 5;
+    pub const ALIGN: u16 = 1 << 6;
+    pub const LETTER_SPACING: u16 = 1 << 7;
+    pub const VERTICAL_ALIGN: u16 = 1 << 8;
+
+    fn bit(name: &str) -> u16 {
+        match name {
+            "font" | "font-family" => Self::FAMILY,
+            "size" | "font-size" => Self::SIZE,
+            "weight" | "font-weight" => Self::WEIGHT,
+            "font-style" | "italic" => Self::ITALIC,
+            "color" => Self::COLOR,
+            "line-height" => Self::LINE_HEIGHT,
+            "text-align" | "align" => Self::ALIGN,
+            "letter-spacing" => Self::LETTER_SPACING,
+            "vertical-align" | "valign" => Self::VERTICAL_ALIGN,
+            _ => 0,
+        }
+    }
+
+    /// Note a declared property name.
+    pub fn record(&mut self, name: &str) {
+        self.0 |= Self::bit(name);
+    }
+
+    /// Whether any of the given property bits was declared.
+    pub fn has(self, bits: u16) -> bool {
+        self.0 & bits != 0
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BackgroundImage {
     pub src: String,
@@ -399,9 +444,22 @@ pub struct ComputedStyle {
     /// Optional CSS SmartArt ColorScheme (e.g. `smartart-colors: monochrome;`).
     pub smartart_colors: Option<String>,
 
+    /// Text properties declared on this node itself. Not inherited.
+    #[serde(default)]
+    pub authored_text: AuthoredText,
+
+    /// Font sizes of nested list levels 2–9, from the template placeholder a list is bound to.
+    /// Empty when the list has none or sets its own size. Not inherited.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub list_level_font_sizes: Vec<f32>,
+
     // Typography (inherited)
     pub color: Color,
     pub font_family: String,
+    /// The theme font `font_family` refers to, when it came from the template's heading or
+    /// body font; written as `+mj-*` / `+mn-*` so it follows the theme.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_theme: Option<presentlib_ir::ThemeFont>,
     pub font_size: f32,
     pub font_weight: Weight,
     pub italic: bool,
@@ -485,6 +543,7 @@ impl ComputedStyle {
                 font_family: body
                     .map(|b| b.font_family.clone())
                     .unwrap_or_else(|| theme.body_font.clone()),
+                font_theme: body.and_then(|b| theme.font_link(b.font_role?, &b.font_family)),
                 font_size: body.map(|b| b.font_size).unwrap_or(14.0),
                 font_weight: body.map(|b| b.weight).unwrap_or(Weight::Regular),
                 italic: false,
@@ -513,6 +572,7 @@ impl ComputedStyle {
             Typography {
                 color: parent.color,
                 font_family: parent.font_family.clone(),
+                font_theme: parent.font_theme,
                 font_size: parent.font_size,
                 font_weight: parent.font_weight,
                 italic: parent.italic,
@@ -555,6 +615,8 @@ impl ComputedStyle {
         traits: InheritedTraits,
     ) -> Self {
         Self {
+            authored_text: AuthoredText::default(),
+            list_level_font_sizes: Vec::new(),
             display,
             explicit_block: false,
             flex_direction: FlexDirection::Column,
@@ -626,6 +688,7 @@ impl ComputedStyle {
             smartart_colors: None,
             color: typography.color,
             font_family: typography.font_family,
+            font_theme: typography.font_theme,
             font_size: typography.font_size,
             font_weight: typography.font_weight,
             italic: typography.italic,
@@ -662,6 +725,7 @@ struct InheritedTraits {
 struct Typography {
     color: Color,
     font_family: String,
+    font_theme: Option<presentlib_ir::ThemeFont>,
     font_size: f32,
     font_weight: Weight,
     italic: bool,

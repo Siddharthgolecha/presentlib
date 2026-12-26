@@ -1,4 +1,5 @@
 mod template_fixture;
+mod template_placeholders;
 
 use super::*;
 use presentlib_layout::layout_deck;
@@ -918,8 +919,17 @@ fn inherits_corporate_template_theme_layouts_and_placeholders() {
     let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
     let s1 = read_entry(&mut archive, "ppt/slides/slide1.xml");
     assert!(s1.contains("<p:ph type=\"title\"/>"));
-    assert!(s1.contains("x=\"914400\" y=\"457200\""));
-    assert!(s1.contains("cx=\"7315200\" cy=\"914400\""));
+    // The title sits in the layout's frame, so the slide inherits it instead of repeating it.
+    let title = laid.slides[0].root.children[0].rect;
+    assert_eq!(
+        (title.x, title.y, title.width, title.height),
+        (72.0, 36.0, 576.0, 72.0)
+    );
+    let title_xml = s1
+        .split("<p:sp>")
+        .find(|sp| sp.contains("Q4 Results"))
+        .unwrap();
+    assert!(title_xml.contains("<p:spPr/>"), "{title_xml}");
 
     let theme_xml = read_entry(&mut archive, "ppt/theme/theme1.xml");
     assert!(theme_xml.contains("123456"));

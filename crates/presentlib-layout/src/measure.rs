@@ -23,7 +23,6 @@ const SMARTART_DEFAULT_WIDTH_PT: f32 = 560.0;
 const TABLE_DEFAULT_WIDTH_PT: f32 = 480.0;
 const TABLE_ROW_LINE_HEIGHT_RATIO: f32 = 1.45;
 const TABLE_ROW_PADDING_PT: f32 = 10.0;
-pub const MAX_TABLE_FONT_PT: f32 = 13.0;
 pub const DEFAULT_TABLE_CELL_PADDING: [f32; 4] = [3.0, 6.0, 3.0, 6.0];
 const CODEBLOCK_TITLE_HEIGHT_PT: f32 = 24.0;
 const CODEBLOCK_LINE_NUM_GUTTER_PT: f32 = 28.0;
@@ -160,7 +159,11 @@ impl LeafMeasurer<'_> {
             }
             NodeKind::Media { kind, .. } => measure_media(&inputs, *kind),
             NodeKind::Math { latex } => {
-                inputs.content_size(presentlib_math::measure_math(latex, style.font_size))
+                inputs.content_size(presentlib_math::measure_math_with_text_font(
+                    latex,
+                    style.font_size,
+                    &style.font_family,
+                ))
             }
             NodeKind::CodeBlock {
                 code,
@@ -400,12 +403,12 @@ pub(crate) fn required_table_row_heights(
 
 /// Resolve the line-size basis from the styled runs in a table cell.
 pub fn table_cell_font_size(paragraphs: &[Vec<RichSpan>], default: f32) -> f32 {
-    let default = default.min(MAX_TABLE_FONT_PT);
-    paragraphs
-        .iter()
-        .flatten()
-        .map(|span| span.font_size.unwrap_or(default))
-        .reduce(f32::max)
+    let mut sizes = paragraphs.iter().flatten().map(|span| span.font_size);
+    // An unstyled run uses the table size. Cells with only explicit runs can use
+    // their smallest size as the base; larger runs contribute their own line metrics.
+    sizes
+        .try_fold(f32::INFINITY, |min, size| size.map(|size| min.min(size)))
+        .filter(|size| size.is_finite())
         .unwrap_or(default)
 }
 

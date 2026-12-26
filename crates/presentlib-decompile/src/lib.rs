@@ -27,7 +27,7 @@ use thiserror::Error;
 use crate::emit::{EmittedFiles, emit_project};
 use crate::layout_infer::reconstruct_slide;
 use crate::package::PptxPackage;
-use crate::slide::{ParseContext, ParsedSlide, parse_slide};
+use crate::slide::{ElementPayload, ParseContext, ParsedElement, ParsedSlide, parse_slide};
 use crate::theme::PptxTheme;
 pub use crate::verify::{RoundTripReport, SlideRoundTripMetrics, verify_roundtrip};
 
@@ -122,7 +122,7 @@ pub fn decompile_pptx_bytes(
     bytes: &[u8],
     opts: &DecompileOptions,
 ) -> Result<DecompiledProject, DecompileError> {
-    decompile_project(bytes, opts, false)
+    decompile_project(bytes, opts, DecompilePurpose::Editable)
 }
 
 /// Extract layout and master artwork as exact-positioned slide content for native previews.
@@ -134,21 +134,32 @@ pub fn decompile_template_artwork(bytes: &[u8]) -> Result<DecompiledProject, Dec
             extract_data_js: false,
             ..Default::default()
         },
-        true,
+        DecompilePurpose::InheritedArtwork,
     )
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum DecompilePurpose {
+    Editable,
+    InheritedArtwork,
+    NativeVerification,
 }
 
 fn decompile_project(
     bytes: &[u8],
     opts: &DecompileOptions,
-    inherited_only: bool,
+    purpose: DecompilePurpose,
 ) -> Result<DecompiledProject, DecompileError> {
+    let inherited_only = purpose == DecompilePurpose::InheritedArtwork;
     let mut pkg = PptxPackage::open(bytes)?;
     let title = pkg.read_title();
     let metadata = pkg.read_metadata();
     let sections = pkg.read_sections();
     let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
+    let zoom_targets = pkg.read_zoom_targets(&slide_paths, &sections);
     let theme = PptxTheme::load_from_package(&mut pkg);
+    // Each slide resolves colours and fonts through its own master's theme.
+    let mut master_themes: HashMap<String, PptxTheme> = HashMap::new();
 
     let mut assets = Vec::new();
     let mut asset_map = HashMap::new();
@@ -157,15 +168,32 @@ fn decompile_project(
     let mut parsed_slides = Vec::with_capacity(slide_paths.len());
 
     for (idx, spath) in slide_paths.iter().enumerate() {
+        let master = theme::slide_master_path(&mut pkg, spath);
+        if let Some(master) = &master
+            && !master_themes.contains_key(master)
+        {
+            let loaded = PptxTheme::load_for_master(&mut pkg, master);
+            master_themes.insert(master.clone(), loaded);
+        }
+        let slide_theme = master
+            .as_ref()
+            .and_then(|m| master_themes.get(m))
+            .unwrap_or(&theme);
         let mut ctx = ParseContext {
             pkg: &mut pkg,
-            theme: &theme,
+            theme: slide_theme,
             assets: &mut assets,
             asset_map: &mut asset_map,
             stats: &mut stats,
             warnings: &mut warnings,
+            zoom_targets: &zoom_targets,
         };
-        if let Some(slide) = parse_slide(idx, spath, (slide_w, slide_h), inherited_only, &mut ctx) {
+        if let Some(mut slide) =
+            parse_slide(idx, spath, (slide_w, slide_h), inherited_only, &mut ctx)
+        {
+            if purpose == DecompilePurpose::NativeVerification {
+                mark_native_animation_targets(&mut slide.elements);
+            }
             parsed_slides.push(slide);
         }
     }
@@ -214,6 +242,33 @@ fn decompile_project(
     })
 }
 
+fn mark_native_animation_targets(elements: &mut [ParsedElement]) {
+    for element in elements {
+        if !element.style.animation_sequence.is_empty() {
+            element.style.animation_target = element.spid;
+        }
+        if let ElementPayload::Group { children } = &mut element.payload {
+            mark_native_animation_targets(children);
+        }
+    }
+}
+
+/// Write a temporary project carrying animation target IDs for package verification.
+#[doc(hidden)]
+#[cfg(not(target_arch = "wasm32"))]
+pub fn decompile_pptx_for_native_verification(
+    input: &Path,
+    output_dir: &Path,
+    opts: &DecompileOptions,
+) -> Result<DecompileReport, DecompileError> {
+    output::decompile_file(
+        input,
+        output_dir,
+        opts,
+        DecompilePurpose::NativeVerification,
+    )
+}
+
 /// Decompile a `.pptx` file on disk into an output project directory (`deck.html`, `styles.css`,
 /// `assets/`, optional `exact-overrides.css`, optional `data.js`, optional `slides/slide-NN.html`).
 pub fn decompile_pptx_file(
@@ -231,7 +286,7 @@ pub fn decompile_pptx_file(
         .into())
     }
     #[cfg(not(target_arch = "wasm32"))]
-    output::decompile_file(input, output_dir, opts)
+    output::decompile_file(input, output_dir, opts, DecompilePurpose::Editable)
 }
 
 #[cfg(not(target_arch = "wasm32"))]

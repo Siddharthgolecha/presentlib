@@ -24,6 +24,8 @@ pub(crate) struct ExtractCtx<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) template_pkg: Option<&'a TemplatePackage>,
     pub(crate) slide_layout: Option<&'a str>,
+    /// Extracting an HTML `<layout>`: `placeholder=` declares one of its placeholders.
+    pub(crate) declares_layout: bool,
     pub(crate) env: LayoutEnv<'a>,
     pub(crate) diagram_provider: Option<&'a dyn DiagramProvider>,
     pub(crate) img_cache: &'a mut ImageDimsCache,
@@ -62,6 +64,7 @@ pub(crate) fn extract_layout_node(
             style: styled.style.clone(),
             effective_font_size: styled.style.font_size,
             text_content_width: None,
+            text_usage: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,
@@ -98,7 +101,7 @@ pub(crate) fn extract_layout_node(
         NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }
     )
     .then(|| text_layout.size.width - text_layout.padding.left - text_layout.padding.right);
-    let effective_font_size = checks::check_text_fit(cx, styled, text_layout);
+    let (effective_font_size, text_usage) = checks::check_text_fit(cx, styled, text_layout);
     checks::check_smartart(cx, styled, rect);
     checks::check_line_categories(cx, styled, rect);
     media::warn_missing_assets(cx, styled);
@@ -140,6 +143,7 @@ pub(crate) fn extract_layout_node(
         style,
         effective_font_size,
         text_content_width,
+        text_usage,
         table_row_heights_pt,
         image_src_rect,
         image_content_rect,
@@ -184,6 +188,9 @@ fn match_placeholder(cx: &mut ExtractCtx<'_>, styled: &StyledNode) -> Option<Pla
         cx.warn(styled, format!("cannot bind placeholder '{spec}' to a grid. Bind an editable element inside the grid"));
         return None;
     }
+    if cx.declares_layout {
+        return declared_placeholder(cx, styled, spec);
+    }
     let result = cx
         .template_pkg
         .ok_or("no corporate template was supplied")
@@ -211,7 +218,90 @@ fn match_placeholder(cx: &mut ExtractCtx<'_>, styled: &StyledNode) -> Option<Pla
     Some(PlaceholderMatch {
         ph_type: ph.ph_type.clone(),
         ph_idx: ph.ph_idx.clone(),
+        layout_rect: Some(Rect {
+            x: ph.x_pt,
+            y: ph.y_pt,
+            width: ph.width_pt,
+            height: ph.height_pt,
+        }),
+        text: ph.text.clone(),
+        levels: ph.levels.clone(),
     })
+}
+
+/// A placeholder declared on an HTML `<layout>`: `type`, `type:idx` or `idx:N` (a content
+/// placeholder). The node's own frame and text style become the layout's.
+fn declared_placeholder(
+    cx: &mut ExtractCtx<'_>,
+    styled: &StyledNode,
+    spec: &str,
+) -> Option<PlaceholderMatch> {
+    match parse_declared_placeholder(spec) {
+        Ok((ph_type, ph_idx)) => Some(PlaceholderMatch {
+            ph_type,
+            ph_idx,
+            layout_rect: None,
+            text: presentlib_ir::TemplateTextStyle::default(),
+            levels: Vec::new(),
+        }),
+        Err(reason) => {
+            cx.warn(
+                styled,
+                format!("cannot declare placeholder '{spec}': {reason}"),
+            );
+            None
+        }
+    }
+}
+
+/// Declared placeholder types, by the names `placeholder=` accepts.
+const DECLARED_TYPES: [(&str, &str); 17] = [
+    ("title", "title"),
+    ("ctrtitle", "ctrTitle"),
+    ("subtitle", "subTitle"),
+    ("body", "body"),
+    ("chart", "chart"),
+    ("tbl", "tbl"),
+    ("table", "tbl"),
+    ("pic", "pic"),
+    ("picture", "pic"),
+    ("media", "media"),
+    ("dgm", "dgm"),
+    ("clipart", "clipArt"),
+    ("ftr", "ftr"),
+    ("footer", "ftr"),
+    ("sldnum", "sldNum"),
+    ("slide-number", "sldNum"),
+    ("dt", "dt"),
+];
+
+/// `(type, idx)` of a declared placeholder; a content placeholder has no type.
+fn parse_declared_placeholder(spec: &str) -> Result<(Option<String>, Option<String>), String> {
+    let spec = spec.trim();
+    let (kind, idx) = match spec.split_once(':') {
+        Some((kind, idx)) => (kind.trim(), Some(idx.trim())),
+        None if spec.chars().all(|c| c.is_ascii_digit()) && !spec.is_empty() => ("idx", Some(spec)),
+        None => (spec, None),
+    };
+    if let Some(idx) = idx
+        && (idx.is_empty() || !idx.chars().all(|c| c.is_ascii_digit()))
+    {
+        return Err(format!("'{idx}' is not a placeholder index"));
+    }
+    let lower = kind.to_ascii_lowercase();
+    let ph_type = match lower.as_str() {
+        "idx" | "obj" | "object" | "content" => None,
+        "date" => Some("dt".to_string()),
+        "hdr" | "header" => Some("hdr".to_string()),
+        other => match DECLARED_TYPES.iter().find(|(name, _)| *name == other) {
+            Some((_, value)) => Some((*value).to_string()),
+            None => return Err(format!("'{kind}' is not a placeholder type")),
+        },
+    };
+    if lower == "idx" && idx.is_none() {
+        return Err("idx needs a number, as in idx:1".into());
+    }
+    Ok((ph_type, idx.map(str::to_string)))
 }
 
 /// Children come from compiling a `<diagram>`, or from the Taffy tree for every other node.

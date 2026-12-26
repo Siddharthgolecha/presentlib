@@ -26,7 +26,7 @@
 
   <slide name="Cover" layout="Title Slide" padding="0 48pt 56pt" justify="end" gap="14pt">
     <h1 placeholder="title" class="cover-title">Three in four major projects are rated amber or red</h1>
-    <p placeholder="subTitle" class="cover-subtitle">The Government Major Projects Portfolio at
+    <p placeholder="subTitle" class="cover-subtitle" template-exception="size: a smaller subtitle keeps the long title on two lines">The Government Major Projects Portfolio at
       {{ REPORT.snapshot }}: delivery confidence, cost and schedule by department</p>
     <grid columns="4" gap="12pt">
       <column p-for="s in SUMMARY" class="kpi">
@@ -36,7 +36,7 @@
     </grid>
     <column gap="6pt">
       <p class="mix-caption">Delivery confidence of all {{ REPORT.projects }} projects</p>
-      <row class="mix-bar">
+      <row class="mix-bar" template-exception="color: the government's red, amber and green delivery ratings have no slot in the brand palette">
         <box p-for="m in MIX" flex="{{ m.count }}" bg="{{ m.color }}" border-radius="2pt" decorative />
       </row>
       <row class="mix-labels">
@@ -82,7 +82,7 @@
 
   <slide name="Who rates" layout="Two Content">
     <h1 placeholder="title">Independent reviews rate projects red almost three times as often as owners do</h1>
-    <ul placeholder="body" class="findings" item-gap="20pt">
+    <ul placeholder="body" class="findings" item-gap="20pt" template-exception="size: one point larger so the two findings fill the column">
       <li>NISTA rated the {{ NISTA.projects }} projects it supported or reviewed in the six months to March 2026.
         Senior responsible owners rated the other {{ SRO.projects }}.</li>
       <li>Both put almost two thirds of their projects at amber: {{ NISTA.pct[1] }}% and {{ SRO.pct[1] }}%.</li>

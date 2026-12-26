@@ -5,7 +5,7 @@ Lint checks geometry, timing and text wrapping. It cannot judge a slide. After e
 ## Each slide
 
 - **Focal point.** Within a second, can you say what the slide is about? If two things compete, make one smaller, quieter or later.
-- **Headline.** Is it a claim or a specific label, not a topic word? Does it fit on one line, or break where you chose?
+- **Headline.** Is it a claim with its number, or a question the slide visibly answers, and not a topic word? Does it fit on one line, or break where you chose?
 - **Alignment.** Do left edges, baselines and column gutters line up with the other slides? Objects placed with `x`/`y` drift easily. Compare neighbouring slides side by side.
 - **Margins.** Is nothing closer than the deck margin to the slide edge, unless it bleeds on purpose?
 - **Overlap.** Do any objects collide, a label sit on a line, or text cross a busy part of a photo? Lint does not check overlap between positioned objects.
@@ -27,7 +27,12 @@ Lint checks geometry, timing and text wrapping. It cannot judge a slide. After e
 ## The whole deck
 
 - **Rhythm.** Do the layouts vary with the content (number, chart, photo, diagram, timeline) while the grid, palette and type scale stay the same?
-- **Story.** Read only the headlines in order. Do they tell the story on their own?
+- **Story.** Read only the titles, in order, with nothing else on screen:
+  - Name the story template ([story.md](story.md)) and mark which beat each title is. A beat with no slide, usually the turn or the setback, is a gap.
+  - Is each question title answered on its own slide, in a takeaway line?
+  - Does each section divider name the act's question?
+  - Do the notes join slides with "but" and "therefore", not "and then"?
+  - Does the close call back to the opening question or image?
 - **Decision decks.** Do the headlines go from the problem and its consequence, to its causes, to one fix per cause, to the decision? Does each fix sit where its cause was? Is the alternative to the recommendation a choice someone could sensibly make, and is the decision slide the last one before the appendix?
 - **Consistency.** Do the same things look the same everywhere: chapter labels, sources, captions, legends?
 - **Ending.** Does the deck close on its point or its decision? For a review or film, check that any sign-off adds a takeaway, source credit or a visual callback that completes the story.

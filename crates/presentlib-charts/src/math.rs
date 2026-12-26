@@ -70,31 +70,31 @@ fn fit_ln_y(xs: &[f64], ys: &[f64], x_transform: impl Fn(f64) -> f64) -> (f64, f
     ols_line(&px, &py)
 }
 
-fn regression_data(values: &[f32], x: Option<&[f32]>, kind: TrendlineKind) -> (Vec<f64>, Vec<f64>) {
+fn regression_data(values: &[f64], x: Option<&[f64]>, kind: TrendlineKind) -> (Vec<f64>, Vec<f64>) {
     values
         .iter()
         .enumerate()
         .filter_map(|(index, &y)| {
-            let x = x.map_or((index + 1) as f64, |values| f64::from(values[index]));
+            let x = x.map_or((index + 1) as f64, |values| values[index]);
             let valid_x = x.is_finite()
                 && (!matches!(kind, TrendlineKind::Logarithmic | TrendlineKind::Power) || x > 0.0);
             let valid_y = y.is_finite()
                 && (!matches!(kind, TrendlineKind::Exponential | TrendlineKind::Power) || y > 0.0);
-            (valid_x && valid_y).then_some((x, f64::from(y)))
+            (valid_x && valid_y).then_some((x, y))
         })
         .unzip()
 }
 
 /// Trendline coordinates, using zero-based category positions when numeric X is absent.
-pub(crate) fn trendline_points(values: &[f32], kind: TrendlineKind) -> Vec<(f32, f32)> {
+pub(crate) fn trendline_points(values: &[f64], kind: TrendlineKind) -> Vec<(f64, f64)> {
     fitted_points(values, None, kind)
 }
 
 pub(crate) fn fitted_points(
-    values: &[f32],
-    x: Option<&[f32]>,
+    values: &[f64],
+    x: Option<&[f64]>,
     kind: TrendlineKind,
-) -> Vec<(f32, f32)> {
+) -> Vec<(f64, f64)> {
     if let TrendlineKind::MovingAverage(period) = kind
         && x.is_none()
     {
@@ -102,12 +102,8 @@ pub(crate) fn fitted_points(
             return Vec::new();
         }
         let period = (period as usize).max(2);
-        let finite_or_zero = |value: f32| {
-            if value.is_finite() {
-                f64::from(value)
-            } else {
-                0.0
-            }
+        let finite_or_zero = |value: f64| {
+            if value.is_finite() { value } else { 0.0 }
         };
         let mut sum = 0.0;
         return values
@@ -118,7 +114,7 @@ pub(crate) fn fitted_points(
                 if index >= period {
                     sum -= finite_or_zero(values[index - period]);
                 }
-                (index as f32, (sum / (index + 1).min(period) as f64) as f32)
+                (index as f64, sum / (index + 1).min(period) as f64)
             })
             .collect();
     }
@@ -126,7 +122,7 @@ pub(crate) fn fitted_points(
     if xs.len() < 2 {
         return Vec::new();
     }
-    let position = |value: f64| (value - if x.is_none() { 1.0 } else { 0.0 }) as f32;
+    let position = |value: f64| value - if x.is_none() { 1.0 } else { 0.0 };
     if let TrendlineKind::MovingAverage(period) = kind {
         let period = (period as usize).max(2);
         let mut sum = 0.0;
@@ -140,7 +136,7 @@ pub(crate) fn fitted_points(
                     sum -= ys[index - period];
                 }
                 let count = (index + 1).min(period);
-                (position(x), (sum / count as f64) as f32)
+                (position(x), sum / count as f64)
             })
             .collect();
     }
@@ -157,7 +153,7 @@ pub(crate) fn fitted_points(
     (0..steps)
         .filter_map(|step| {
             let x = min + step as f64 * (max - min) / (steps - 1) as f64;
-            let y = curve(x) as f32;
+            let y = curve(x);
             y.is_finite().then_some((position(x), y))
         })
         .collect()
@@ -199,7 +195,7 @@ fn regression_curve(
     })
 }
 
-pub(crate) fn trendline_r2(values: &[f32], x: Option<&[f32]>, kind: TrendlineKind) -> Option<f64> {
+pub(crate) fn trendline_r2(values: &[f64], x: Option<&[f64]>, kind: TrendlineKind) -> Option<f64> {
     let logarithmic_y = matches!(kind, TrendlineKind::Exponential | TrendlineKind::Power);
     let (xs, ys) = regression_data(values, x, kind);
     if xs.len() < 2 {
@@ -269,8 +265,8 @@ mod tests {
 
     #[test]
     fn large_moving_average_is_linear_and_ignores_non_finite() {
-        let mut vals = vec![4.0_f32; 20_000];
-        vals[10] = f32::NAN;
+        let mut vals = vec![4.0_f64; 20_000];
+        vals[10] = f64::NAN;
         let pts = trendline_points(&vals, TrendlineKind::MovingAverage(10_000));
         assert_eq!(pts.len(), 20_000);
         assert!(pts.iter().all(|(_, y)| y.is_finite()));

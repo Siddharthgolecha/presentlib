@@ -7,6 +7,89 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Use `<math>` between prose paragraphs in a template text slot. `lint --typography` flags inline equations taller than their line.
+
+- Extract authoring rules from template sample slides. The template brief and JSON report include slot sizes, line limits, case, prose and citation conventions with sample numbers. `template inspect` and `init --template` announce the guidance.
+- Check sample guidance during strict lint and build. The summary counts the findings and exceptions by rule.
+- Copy sample rules to an extended layout with `guidance-from` and adjust sample-to-layout mappings in `template-policy.json`.
+- Report large unused bands in template content slots through `lint --typography`.
+
+### Changed
+
+- The presentlib-deck skill plans the story before the slides. A new `references/story.md` gives five story templates: a hero's journey for research and technical talks, a question chain for tutorials, a decision arc for proposals, before and after for launches, and a results chronicle for reviews. Choose the template first. A slide's title is now a beat in it: a claim with its number, or a question the slide answers with a takeaway line. Section dividers name their act's question, setbacks stay in, and the close calls back to the opening. The visual review and the audit of an existing draft read the titles against the template's beats.
+
+### Fixed
+
+- Prevent PowerPoint from rejecting decks when a generated slide master ID collides with a layout ID inherited from a template. Thanks to [@kelvinalfaro](https://github.com/kelvinalfaro) for [#11](https://github.com/Siddharthgolecha/presentlib/pull/11).
+- Keep thin Sankey ribbons connected to their nodes in PowerPoint and its PNG fallback.
+- Let PowerPoint size native equation scripts and limits once, preserve grouped digits such as `4,096`, and identify the specific formula in inline-math wrap advisories using its intrinsic width.
+- Typeset native equations with math operator and punctuation spacing, honour explicit TeX math spaces, and use the surrounding typeface for equation prose in PowerPoint and SVG. Typography lint reports inline formulas that wrap.
+- Deduplicate template rules per layout while retaining sample provenance, omit footnote digits from guidance quotes, and count primary title lines against sample line limits.
+- Measure lines with smaller runs at their actual size in mixed-size placeholders and match the preview's line spacing.
+- Scale default chart typography with the canvas and support CSS font sizes on charts, axes, legends and data labels. Typography lint flags undersized chart text.
+- Honor table font sizes from the table, cells and inline text in PowerPoint and previews.
+- Keep empty paragraphs from consecutive `<br />` tags and preserve tabs in extracted sample text without requiring explicit stops.
+- Apply authored vertical alignment to layout placeholders and accept the master names printed by `template inspect`.
+- Use layout footer and slide-number font sizes for overflow checks, previews and PowerPoint output.
+- Replace the generic claim titles in the template starter deck with takeaway prompts.
+- Flag small table text relative to the canvas and titles that wrap at a hyphen in `lint --typography`.
+
+## [0.10.0] - 2026-12-22
+
+### Added
+
+- Add `<deck footers="template">`, which puts each template layout's footer placeholder (with the text the layout holds, such as the company name) and slide-number placeholder on every slide that does not bind them. Slides marked `no-footer` or `no-master` are left out.
+- Add `<deck bind="auto">`, which binds a slide's content to its template layout's placeholders when the slide does not bind them itself. The first heading takes the title, and on a title layout the next paragraph takes the subtitle. Charts, tables and pictures take slots of their type. Text takes the free content slots in order when there is exactly one slot for each element; an unstyled container of paragraphs fills one slot as one text body. Ambiguous content stays unbound with a note, and `placeholder="none"` keeps an element out. Content that binds no placeholder flows in the layout's free content slot, or below the title band, instead of from the slide's corner.
+- Add `presentlib lint --template-fidelity`. With a corporate template it warns when a placeholder is moved or resized away from its layout frame, when CSS gives placeholder text another font size than the layout's, and when a slide leaves a layout footer or slide-number placeholder empty.
+- Add `presentlib template inspect`, a brief of a corporate template for whoever writes on it: its layouts grouped into families by master and placeholders, the `layout="..."` value that names each one, each layout's placeholders, content regions, protected artwork and background, the template's sample slides, sizes scaled to its canvas, and quirks such as an inverted colour map. `-o DIR` writes it as `TEMPLATE.md` and `template.json` with a contact sheet of previews.
+- Add `presentlib init --template brand.potx`, which starts a project from a corporate template: the template and its brief in `template/` (ignored by git unless `--commit-template`), a `template-policy.json` that accepts the template's revision, and a `bind="auto"` deck with one slide per layout family. `init --refresh new.potx` adds a new revision beside the accepted one, and `lint --strict` and `build --strict` report `[drift]` when a deck is built on a revision the policy does not accept.
+- Add `presentlib template extract-slide`, which turns one of a template's sample slides into starter HTML and CSS bound to its layout: frames, sizes, faces and colours the layout supplies are left to it, theme colours and fonts become tokens, and whatever the writer still needs to resolve is listed in a comment. Add `presentlib template approve-slide`, which approves a sample slide for verbatim reuse in `template-policy.json`. In a project with a policy, `<slide pptx=...>` reuse of the template's own slides is refused unless the slide's current content is approved.
+- Add `presentlib template build`, which writes a deck's `<layout>` elements as real slide layouts into a copy of a template (`--base brand.potx`, which is never written), or, without a base, writes the deck itself as the template. Inside a `<layout>`, an element with `placeholder=` (`title`, `body`, `ftr:11`, `idx:3`) declares a placeholder: its box is the frame, its CSS the text style of each level, its text the prompt, and a `<slide-number />` the field. `<layout type="obj" master="Dark">` sets the PowerPoint layout type and the base's master. Added layouts get new ids, the placeholder indexes the master's own layouts use, theme references for token colours and fonts, and leave the text properties they do not set to the master. A layout name the master already has is an error. Chapter 7 and the cookbook's branded deck build their templates with it, in place of `make-template.py`.
+- Add `presentlib template diff OLD NEW`, which maps each layout of one template revision onto the next (by name, then placeholder signature, then position, each labelled) and lists the placeholder and theme changes, and `presentlib template migrate deck.html --to NEW`, which moves a deck to the new revision. The dry run prints the map, a before/after contact sheet and conformance on the new revision. `--write` edits only the `layout=`, `placeholder=` and `template=` values that change, including in `<include>`d files, and moves the accepted revision forward in `template-policy.json`. A match found only by position needs `--accept OLD=NEW`, an ambiguous match stops the run, and values the deck computes are listed for a manual change.
+- Document working on a corporate template: chapter 7 of the guide gains "Starting from a template", "What follows the template", "Automatic binding", "Conformance" and "Updating a template", and the API and HTML references list the `template` commands, `init --template`, `bind`, `template-fidelity` and `template-exception`. The API reference says which template checks the Python bindings leave to the CLI.
+- Check template conformance in `lint --strict` and `build --strict` (`--no-template-fidelity`, or `<deck template-fidelity="off">`, turns it off; decompile writes the attribute, because a decompiled deck's template is the file it came from). Beyond frames, sizes and footers, it reports fonts and colours outside the template's theme, content outside the layout's content slots or over the master's artwork, hidden master artwork, a missing slide title, a heading on `Blank` where a title layout fits, and `theme=` on a templated deck. Each finding names its rule, and `template-exception="rule: reason"` accepts it on an element, a container or a slide; an exception that accepts nothing warns. `template-policy.json` next to the deck approves font sizes per placeholder type. A summary counts conforming slides, exceptions by rule, and objects by how they follow the template.
+- List each placeholder's resolved text style, and the default text of footer, header and date placeholders, in `presentlib inspect --native`.
+- Document installing the CLI on macOS (Apple Silicon or Intel) with Homebrew: `brew install siddharthgolecha/presentlib/presentlib`. Source builds stay in the API reference.
+- Add `improve.md` to the presentlib-deck skill, for improving a draft that already exists, including a `.pptx`: decompile it with a round-trip report, audit it against the skill's standard, and rebuild it without overwriting the original.
+- Support independent horizontal and vertical error bars on scatter series, including plus-only and minus-only directions. Custom magnitudes stay editable in PowerPoint's workbook.
+- Add per-effect animation diagnostics and an opt-in `verify --native --fail-on-loss` check for CI.
+
+### Changed
+
+- Text bound to a template placeholder starts from the layout's text style: its size, weight, slant, font, colour, alignment, anchor, line spacing and insets, resolved through the layout, the master's text styles, the presentation defaults and the theme. HTML tag defaults no longer apply to it, so `<h1 placeholder="title">` is no longer bold at 2em. CSS that targets the element still wins. Layout, overflow checks and previews use the inherited values.
+- Leave inherited properties out of placeholder XML. A placeholder in its layout frame has no `<a:xfrm>`, and its runs, paragraphs and body omit the size, weight, font, colour, alignment, line spacing, insets, anchor and autofit they inherit, along with the default rectangle, fill and outline, so PowerPoint applies the template's own values. Placeholders are no longer marked as text boxes.
+- Keep a text property you set on placeholder text even when it equals the layout's value. An explicit `font-size: 28pt` on a 28 pt layout, or `font-family: Arial` when the theme font is Arial, is now written, so it stays put when the template's master changes. Only properties the element (or a span) declares count; values it inherits stay out of the XML.
+- With a corporate template, write theme colours and fonts as references to the template's theme, so free shapes, text, tables and charts follow it when someone edits the theme in PowerPoint or applies a new version. The accent tokens are written as `accent1`–`accent6`. `text`, `background`, `muted` and `surface` are written as `tx1`, `bg1`, `tx2` and `bg2`, and their values now go through the master's colour map. Text in the heading or body font uses `+mj-*` / `+mn-*`. Hex colours, derived colours and named faces stay literal. Decks without a template are unchanged.
+- A theme colour that `:root` restates with the template's own value, such as `--text: #1E2329` on a template whose text colour is `#1E2329`, stays a reference to the template's theme.
+- With a template of more than one master, style each slide with its layout's master theme: its colours, through the layout's colour map, and its fonts, in layout, previews and the PowerPoint file. Name a layout `Master/Layout` (for example `Dark/Title and Content`). A bare name that more than one master uses now warns with the candidates, so `--strict` fails.
+- Scale default text sizes with a template's canvas. On a 1920 pt wide template, text without a size starts at twice the size it has on a 960 pt slide.
+- The presentlib-deck skill works inside a corporate template: a new `references/templates.md` gives the inheritance contract, `init --template` and the brief, the order to work in (template layout, sample slide, extended template, declared exception), sample-slide extraction and approval, migration, and the conformance summary at hand-over. Its sizes are given for a 960 pt wide slide and scale with the canvas, and on a template its colours are theme tokens.
+- The presentlib-deck skill plans each slide before any markup: its claim, form, data and source, and density. The plan is checked against one standard (story, facts, density, charts, look, text, accessibility, no interaction), and the hand-over checklist asks for it. The skill bans a short coloured bar above a headline or label, and asks for visual density, such as proportional bars, pictograms and maps, in decks that are read alone. The plugin version is now 0.10.0, so installed copies update.
+
+### Fixed
+
+- Give slide masters ids that no template layout uses. With a template of two or more masters, the second master took the id of the first master's first layout, and PowerPoint repaired the file on open.
+- Nested list items in a list bound to a template placeholder take the layout's own paragraph levels, such as a smaller second level, in the preview and in PowerPoint. A list that sets its own size keeps it at every level.
+- A paragraph bound to a template content placeholder writes `buNone`. PowerPoint drew the master's body bullet in front of it, which the preview did not show.
+- Decompile a group of one shape as that shape.
+- Decompile a template content placeholder whose frame comes from the slide master instead of dropping it and its text, and count text the decompiler could not read as lost in the round-trip report. Title placeholders decompile as `<h1>`, and paragraphs whose bullets come from the master or layout come back as lists.
+- Carry the template's `p:defaultTextStyle` into the output. Without it PowerPoint used its own 18 pt default, so text styled only by the template's defaults, such as footers, came out larger than the template's.
+- Preview an inherited slide background through the layout's colour map, so a dark master's layout that maps the background back to light no longer previews dark text on dark. Decompile reads each slide through its own master's theme and colour map.
+- Decompile a layout placeholder without its own frame, such as a footer that takes its position from the master, instead of dropping its binding.
+- Pass the Homebrew formula's version test, which compared the CLI's output with a version object instead of its string.
+- Re-export the launch trailer movie from the committed `deck.pptx`. The published picture came from an older build that collapsed leading spaces in the code cards, so nested lines sat flush with their parent. The trailer folder also keeps the soundtrack's cue reference.
+- Fit the Artemis briefing and the TfL ridership guide examples with Linux font metrics, laying out the rocket facts in two flexible rows with room for wrapped labels.
+- Match corporate template layout names with surrounding whitespace.
+- Honor paragraph alignment for inline equations in PowerPoint.
+- Keep operator limits typeset when previewing long inline equations in SVG and PNG.
+- Preserve native Slide, Section, and Summary Zoom through decompile and rebuild.
+- Preserve the original duration of exit effects that use a trailing visibility action.
+- Preserve embedded pictures on their original items when decompiling and rebuilding native SmartArt picture layouts.
+- Preserve native rounded-rectangle corner radii when decompiling shapes with explicit corner adjustments.
+- Preserve double-precision chart values in previews, native PowerPoint chart data, embedded Excel workbooks, and decompile output. For example, the ply-9 perft count stays at 2,439,530,234,167. Rust chart series, ChartEx entries, reference lines, and error bars now use `f64` for data values.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added
@@ -389,7 +472,8 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.6.0...v0.7.0

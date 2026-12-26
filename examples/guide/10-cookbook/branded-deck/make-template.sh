@@ -6,9 +6,8 @@
 #
 #   bash examples/guide/10-cookbook/branded-deck/make-template.sh
 #
-# template-source.html, portfolio.css and make-template.py are copies of chapter 7's files; ci.sh checks
-# that they stay identical. Uses $PRESENTLIB, else the repository's target/debug/presentlib, else
-# presentlib on PATH. Needs python3.
+# template-source.html and portfolio.css are copies of chapter 7's files; ci.sh checks that they stay
+# identical. Uses $PRESENTLIB, else the repository's target/debug/presentlib, else presentlib on PATH.
 set -euo pipefail
 
 dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -26,6 +25,9 @@ for brand in corporate heritage; do
   css=()
   if [[ $brand != corporate ]]; then css=(--css "$dir/brands/$brand.css"); fi
   "$presentlib" build "$dir/template-source.html" --strict ${css[@]+"${css[@]}"} \
-    -o "$out/$brand-base.pptx" --svg "$out/$brand-template"
-  python3 "$dir/make-template.py" "$out/$brand-base.pptx" "$dir/$brand-template.pptx" "$dir/$brand-template.potx"
+    -o "$out/$brand-source.pptx" --svg "$out/$brand-template"
+  for ext in pptx potx; do
+    "$presentlib" template build "$dir/template-source.html" ${css[@]+"${css[@]}"} \
+      -o "$dir/$brand-template.$ext" >/dev/null
+  done
 done

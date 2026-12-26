@@ -31,12 +31,8 @@ impl LineScale {
     }
 
     /// Vertical position of value `v`.
-    fn y(&self, v: f32) -> f32 {
-        self.value_y(f64::from(v))
-    }
-
     fn value_y(&self, v: f64) -> f32 {
-        self.plot.y + self.plot.h - self.axis.ratio_f64(v) * self.plot.h
+        self.plot.y + self.plot.h - self.axis.ratio(v) * self.plot.h
     }
 }
 
@@ -103,7 +99,7 @@ fn draw_stacked_areas(
 ) {
     use std::fmt::Write;
 
-    let mut totals = vec![[0.0f32; 2]; scale.cats];
+    let mut totals = vec![[0.0f64; 2]; scale.cats];
     for (s_idx, series) in spec.series.iter().enumerate() {
         let mut band = Vec::with_capacity(scale.cats);
         for (i, totals) in totals.iter_mut().enumerate() {
@@ -117,12 +113,12 @@ fn draw_stacked_areas(
                 continue;
             };
             let total = &mut totals[usize::from(value >= 0.0)];
-            let base = scale.y(*total);
+            let base = scale.value_y(*total);
             *total += value;
             errors.point((s_idx, series), i, scale.x(i), *total, 1.0, |v| {
                 scale.value_y(v)
             });
-            band.push(Some((scale.x(i), base, scale.y(*total))));
+            band.push(Some((scale.x(i), base, scale.value_y(*total))));
         }
         let color = series_color(spec, text.theme, series, s_idx);
         super::common::open_mark(out, scale.frame.addressable, s_idx, None);
@@ -175,7 +171,7 @@ fn draw_series(
             super::common::draw_smoothed_line(
                 run.iter()
                     .enumerate()
-                    .map(|(i, &v)| Point::new(scale.x(start + i), scale.y(v))),
+                    .map(|(i, &v)| Point::new(scale.x(start + i), scale.value_y(v))),
                 clr,
                 out,
             );
@@ -183,7 +179,11 @@ fn draw_series(
         }
         let mut pts = String::new();
         for (i, &v) in run.iter().enumerate() {
-            pts.push_str(&format!("{:.2},{:.2} ", scale.x(start + i), scale.y(v)));
+            pts.push_str(&format!(
+                "{:.2},{:.2} ",
+                scale.x(start + i),
+                scale.value_y(v)
+            ));
         }
         if scale.area {
             draw_area_fill(scale, start, run.len(), &pts, clr, out);
@@ -202,7 +202,7 @@ fn draw_series(
     let marker = s.marker.unwrap_or(MarkerStyle::Circle);
     for (i, &v) in s.values.iter().enumerate().filter(|(_, v)| v.is_finite()) {
         super::common::open_mark(out, scale.frame.addressable, s_idx, Some(i));
-        let at = Point::new(scale.x(i), scale.y(v));
+        let at = Point::new(scale.x(i), scale.value_y(v));
         errors.point((s_idx, s), i, at.x, v, 1.0, |v| scale.value_y(v));
         if !scale.area {
             draw_marker(marker, at, clr, 3.0, out);
@@ -210,7 +210,7 @@ fn draw_series(
         if label_visible(spec, s, i) {
             if scale.area {
                 value_label(
-                    Point::new(at.x, (at.y + scale.y(0.0)) * 0.5),
+                    Point::new(at.x, (at.y + scale.value_y(0.0)) * 0.5),
                     v,
                     label_format(spec, s),
                     text_clr,
@@ -273,8 +273,8 @@ fn draw_area_fill(
     let last_x = scale.x(start + count - 1);
     out.push_str(&format!(
         "  <polygon points=\"{first_x:.2},{:.2} {pts}{last_x:.2},{:.2}\" fill=\"{}\"/>\n",
-        scale.y(0.0),
-        scale.y(0.0),
+        scale.value_y(0.0),
+        scale.value_y(0.0),
         clr.to_css()
     ));
 }

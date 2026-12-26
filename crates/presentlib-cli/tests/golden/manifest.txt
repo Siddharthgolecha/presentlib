@@ -14,7 +14,7 @@ hello.html pptx ppt/slideMasters/_rels/slideMaster1.xml.rels 91cab8220ba698e8 44
 hello.html pptx ppt/slideMasters/slideMaster1.xml a15f5f9dc098651b 811
 hello.html pptx ppt/slides/_rels/slide1.xml.rels c595a928e40cea6b 311
 hello.html pptx ppt/slides/_rels/slide2.xml.rels c595a928e40cea6b 311
-hello.html pptx ppt/slides/slide1.xml 1cc07c8a5718e8ae 22512
+hello.html pptx ppt/slides/slide1.xml 8152ab40334d5ab3 22512
 hello.html pptx ppt/slides/slide2.xml e434698f133d4d41 24924
 hello.html pptx ppt/tableStyles.xml a3efa58def5f5dc2 182
 hello.html pptx ppt/theme/theme1.xml a615df3faceccb01 1918
@@ -51,8 +51,8 @@ crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/theme/t
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/viewProps.xml 133b2aa7a02fa4a1 279
 charts_gallery.html diagnostics 09612b07b5ecb5a5 2
 charts_gallery.html svg 001 1b3d0c42263ae9c5 50310
-charts_gallery.html svg 002 e538c6f405b1d1b8 52067
-charts_gallery.html svg 003 e237cc2f6eee29d1 42091
+charts_gallery.html svg 002 de775f3dc9f912d2 52067
+charts_gallery.html svg 003 bbac64f21a276818 42091
 charts_gallery.html pptx [Content_Types].xml 546bb067cc7b0590 4780
 charts_gallery.html pptx _rels/.rels e0e3d66dddb08c36 593
 charts_gallery.html pptx docProps/app.xml b543c60cd8377cca 219

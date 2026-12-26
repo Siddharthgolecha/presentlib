@@ -184,3 +184,45 @@ fn presentlib_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(lint_file, m)?)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Cursor, Read};
+
+    use super::build_str_inner;
+
+    fn part(pptx: &[u8], name: &str) -> String {
+        let mut zip = zip::ZipArchive::new(Cursor::new(pptx)).expect("zip");
+        let mut xml = String::new();
+        zip.by_name(name)
+            .expect("part")
+            .read_to_string(&mut xml)
+            .expect("utf-8");
+        xml
+    }
+
+    /// The Python bindings share the compiler, so a deck on a template comes out as it does
+    /// from the CLI: inherited text writes no size, an explicit size is kept even when it
+    /// equals the layout's, and theme tokens are theme references.
+    #[test]
+    fn a_templated_deck_follows_the_template_contract() {
+        let fixtures = concat!(env!("CARGO_MANIFEST_DIR"), "/../../test-support/templates");
+        let html = r#"<deck template="fixture-rev1.potx" footers="template">
+  <slide layout="Title Only"><h1 placeholder="title">Inherited</h1></slide>
+  <slide layout="Title Only">
+    <h1 placeholder="title" style="font-size: 28pt">Explicit</h1>
+    <box x="48pt" y="120pt" width="200pt" height="60pt" style="background: accent1"></box>
+  </slide>
+</deck>"#;
+        let pptx = build_str_inner(html, Some(fixtures), false).expect("builds");
+        let inherited = part(&pptx, "ppt/slides/slide1.xml");
+        assert!(inherited.contains("Inherited") && !inherited.contains("sz=\""));
+        let explicit = part(&pptx, "ppt/slides/slide2.xml");
+        assert!(explicit.contains("sz=\"2800\""), "{explicit}");
+        assert!(
+            explicit.contains("<a:schemeClr val=\"accent1\""),
+            "{explicit}"
+        );
+        assert!(part(&pptx, "ppt/presentation.xml").contains("<p:defaultTextStyle>"));
+    }
+}

@@ -9,11 +9,10 @@ use presentlib_xml::El;
 use crate::text_body::{body_pr, build_run_xml, build_tx_body, mixed_line_spacing};
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    Insets, RECT_GEOM, effect_xml, fill_or_none, line_xml, node_name, shape_with_properties,
-    xfrm_xml,
+    Insets, RECT_GEOM, fill_or_none, line_xml, node_name, shape_with_properties, shape_xfrm_xml,
 };
 
-use super::geometry::{box_geometry, emit_with_side_borders};
+use super::geometry::{box_geometry, emit_with_side_borders, rect_sp_pr};
 
 /// A bullet list node's content and presentation.
 pub struct BulletList<'a> {
@@ -55,14 +54,7 @@ pub fn emit_text_shape(
         && !(ln.style.position == presentlib_style::Position::Absolute
             && matches!(ln.style.width, Length::Auto));
     let body = build_tx_body(em, ln, paragraphs, wrap);
-    let sp_pr = format!(
-        "{xfrm}{geom}{fill}{line}{eff}",
-        xfrm = xfrm_xml(ln),
-        geom = box_geometry(ln),
-        fill = fill_or_none(&ln.style),
-        line = line_xml(&ln.style),
-        eff = effect_xml(&ln.style),
-    );
+    let sp_pr = rect_sp_pr(ln, &box_geometry(ln), None, true);
     emit_with_side_borders(em, id, ln, &ln.node.tag, |em, sid| {
         let props = em.shape_props(sid, node_name(ln, &ln.node.tag), ln);
         em.out.push_str(&shape_with_properties(
@@ -76,15 +68,17 @@ pub fn emit_text_shape(
 }
 
 pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, latex: &str) {
-    let omml = presentlib_math::latex_to_omml_display_aligned(
+    let style = crate::text_body::RunStyle::for_node(ln, None);
+    let omml = presentlib_math::latex_to_omml_display_with_text_font(
         latex,
         ln.effective_font_size,
         &ln.style.color.to_ooxml_hex(),
         ln.style.text_align,
+        crate::text_body::math_text_typeface(&style, em.theme, None),
     );
     let sp_pr = format!(
         "{xfrm}{RECT_GEOM}{fill}{line}",
-        xfrm = xfrm_xml(ln),
+        xfrm = shape_xfrm_xml(ln),
         fill = fill_or_none(&ln.style),
         line = line_xml(&ln.style),
     );
@@ -116,12 +110,7 @@ pub fn emit_bullets_shape(
     list: &BulletList<'_>,
 ) {
     let body = bullets_tx_body(em, ln, list);
-    let sp_pr = format!(
-        "{xfrm}{RECT_GEOM}{fill}{line}",
-        xfrm = xfrm_xml(ln),
-        fill = fill_or_none(&ln.style),
-        line = line_xml(&ln.style),
-    );
+    let sp_pr = rect_sp_pr(ln, RECT_GEOM, None, false);
     emit_with_side_borders(em, id, ln, "bullets", |em, sid| {
         let props = em.shape_props(sid, node_name(ln, "bullets"), ln);
         em.out.push_str(&shape_with_properties(
@@ -142,7 +131,7 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
 
     let mut tx_body = El::new("p:txBody")
         .child(crate::native_text::apply_body(
-            body_pr("square", Insets::of(&ln.style), "t"),
+            crate::text_body::shape_body_pr(ln, "square", crate::text_body::text_anchor(ln)),
             ln,
         ))
         .child(El::new("a:lstStyle"));
@@ -238,7 +227,9 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
             ));
         }
         for span in &item.spans {
-            runs.push_str(&build_run_xml(em, span, ln));
+            runs.push_str(&crate::text_body::build_run_xml_at_level(
+                em, span, ln, depth,
+            ));
         }
         tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs));
     }

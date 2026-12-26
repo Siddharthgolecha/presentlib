@@ -50,10 +50,14 @@ trap 'rm -rf "$work"' EXIT
 
 echo "==> Generating the corporate templates"
 "$bin" build examples/guide/07-templates-and-reuse/template-source.html --strict \
-  -o "$work/corporate-base.pptx" --svg examples/guide/07-templates-and-reuse/build/template >/dev/null
-python3 examples/guide/07-templates-and-reuse/make-template.py "$work/corporate-base.pptx" \
-  examples/guide/07-templates-and-reuse/corporate-template.pptx \
-  examples/guide/07-templates-and-reuse/corporate-template.potx >/dev/null
+  -o "$work/corporate-source.pptx" --svg examples/guide/07-templates-and-reuse/build/template >/dev/null
+for ext in pptx potx; do
+  "$bin" template build examples/guide/07-templates-and-reuse/template-source.html \
+    -o "examples/guide/07-templates-and-reuse/corporate-template.$ext" >/dev/null
+done
+# As in the chapter's build.sh, the generated definitions slide is approved for reuse.
+(cd examples/guide/07-templates-and-reuse && "$bin" template approve-slide corporate-template.pptx 1 \
+  --purpose "The delivery confidence rating definitions, in the approved wording" >/dev/null)
 PRESENTLIB="$bin" bash examples/guide/10-cookbook/branded-deck/make-template.sh >/dev/null
 
 # Deck scripts may not load files through '..', so each quantum talk keeps its own copy of the

@@ -424,6 +424,9 @@ pub struct RichSpan {
     pub subscript: bool,
     /// Inline LaTeX math expression (emitted as native OMML `<m:oMath>` in PPTX).
     pub math: Option<String>,
+    /// A block equation occupying its own text paragraph.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub display_math: bool,
     /// Dynamic slide field (`<slide-number />` or `<slide-count />`).
     pub field: Option<TextField>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -985,6 +988,14 @@ pub enum NoteBlock {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SlideLayoutDef {
     pub name: String,
+    /// `<layout type="...">`: the PowerPoint layout type (`obj`, `twoObj`, `secHead`, ...).
+    /// `None` writes `cust`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_type: Option<String>,
+    /// `<layout master="...">`: the master of the base template that `presentlib template build`
+    /// adds the layout to. `None` uses the base's first master.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master: Option<String>,
     pub root: Node,
 }
 
@@ -1015,6 +1026,19 @@ pub struct Deck {
     pub template: Option<String>,
     #[serde(skip)]
     pub template_pkg: Option<Arc<TemplatePackage>>,
+    /// `<deck footers="template">`: put each template layout's footer and slide-number
+    /// placeholders on every slide that does not bind them itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub template_footers: bool,
+    /// `<deck bind="auto">`: bind each slide's title, subtitle and content to the template
+    /// layout's placeholders when the slide does not bind them itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub bind_auto: bool,
+    /// `<deck template-fidelity="off">`: skip the template conformance checks of `lint --strict`
+    /// and `build --strict`. Decompile writes it, because a decompiled deck's template is the
+    /// source file itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_template_fidelity: bool,
     #[serde(default)]
     pub metadata: DeckMetadata,
     #[serde(default)]
@@ -1043,6 +1067,9 @@ impl PartialEq for Deck {
             && self.size == other.size
             && self.size_explicit == other.size_explicit
             && self.template == other.template
+            && self.template_footers == other.template_footers
+            && self.bind_auto == other.bind_auto
+            && self.no_template_fidelity == other.no_template_fidelity
             && self.metadata == other.metadata
             && self.sections == other.sections
             && self.stylesheets == other.stylesheets
@@ -1065,6 +1092,9 @@ impl Default for Deck {
             size_explicit: false,
             template: None,
             template_pkg: None,
+            template_footers: false,
+            bind_auto: false,
+            no_template_fidelity: false,
             metadata: DeckMetadata::default(),
             sections: Vec::new(),
             stylesheets: Vec::new(),

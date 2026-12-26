@@ -476,8 +476,42 @@ Mathematical formulas need to render crisply at any presentation scale with stan
 - **Raw text parsing:** Mathematical content is parsed as raw text, so backslashes (such as `\frac` or `\sqrt`) do not require double escaping.
 - **Upright text:** `\mathrm{...}` sets its contents upright, for labels such as `esc` and `sp` and for units, as in `11.19\,\mathrm{km/s}`, where `\,` is a thin space. Scripts and spacing work inside it, so `\mathrm{km\,s^{-1}}` gives km s⁻¹.
 
+Use `\text{...}` for prose inside an equation. It follows the surrounding typeface, while PowerPoint uses Cambria Math for the mathematical symbols. Operators and commas have automatic spacing. A comma immediately followed by a three-digit group joins the number, so `f(1,000)` has one argument. For two arguments, write `f(1, 000)`. Use `\,`, `\:` (or `\>`), `\;` and `\quad` to add thin, medium, thick and em spaces. Negative space (`\!`) is ignored. `lint --typography` reports inline formulas that would split across lines.
+
 ![Slide 5 of the content deck: a Python file that computes escape and orbital speeds beside the escape-speed formula and the rocket equation](../images/guide/03-content/code-and-math.png)
 *Slide preview rendered by presentlib. A 22-line Python file with lines 9 to 11 highlighted prints the escape and orbital speeds of Earth and the Moon. The card beside it derives the escape-speed formula, works the Earth case and gives the rocket equation.*
+
+### Display equations in a template text slot
+
+Use one outer paragraph to bind the slot. Inside it, alternate prose with `<math>`.
+Each equation occupies a separate PowerPoint paragraph and inherits the slot’s
+font size. Set `size="18"` on an equation to override it. Keep all rows of a
+derivation in one `aligned` block. Write alignment tabs as `&amp;` in HTML.
+
+```html
+<p placeholder="idx:1">
+  <p>Sum the first n terms.</p>
+  <math>\sum_{i=1}^n i</math>
+  <p>Write the first three totals.</p>
+  <math>\begin{aligned}S_1 &amp;= 1 \\ S_2 &amp;= 3 \\ S_3 &amp;= 6\end{aligned}</math>
+  <p>Choose the sign.</p>
+  <math>f(x)=\begin{cases}1 &amp; x&gt;0 \\ 0 &amp; x\le 0\end{cases}</math>
+  <p>Check the result.</p>
+</p>
+```
+
+Use `<m>` for a short expression such as `x^2` in a sentence. PowerPoint
+can draw a formula alone between line breaks at display height while keeping
+the prose line spacing. Run `presentlib lint deck.html --typography` to find
+fractions, stacked limits and multi-row expressions that may touch the line above.
+
+These PowerPoint for Mac exports use the same 20 pt text slot with single line height.
+In the first slide, the upper limit touches “Sum”. In the second, each equation
+has its own paragraph with 100% spacing.
+
+![Inline equations between breaks in PowerPoint](images/slot-inline.png)
+
+![Display equations in separate paragraphs in PowerPoint](images/slot-display.png)
 
 ## Images, fitting modes, and cropping
 

@@ -9,7 +9,9 @@ use presentlib_ir::{
 
 use super::EmitCtx;
 use super::chart::{emit_chart, format_chart_data_js};
-use super::css::{append_abs_rect, fmt_extent, format_element_style_css, format_text_style_css};
+use super::css::{
+    append_abs_rect, fmt_extent, fmt_preset_extent, format_element_style_css, format_text_style_css,
+};
 use super::format::{
     fmt_f, format_animation_attrs, format_class_attr, html_attr_escape, html_text_escape,
     indent_pad,
@@ -155,6 +157,40 @@ pub(super) fn emit_leaf(
         }
         ElementPayload::Chart(spec) => leaf.chart(spec),
         ElementPayload::SmartArt(spec) => emit_smartart(spec, &leaf.parts, leaf.out),
+        ElementPayload::Zoom {
+            kind,
+            targets,
+            return_to_zoom,
+        } => {
+            let pad = leaf.parts.pad();
+            let class = leaf.parts.class_attr();
+            let object = &leaf.parts.object_attrs;
+            let returns = if *return_to_zoom {
+                ""
+            } else {
+                " no-return-to-zoom"
+            };
+            match kind {
+                presentlib_ir::ZoomKind::Slide | presentlib_ir::ZoomKind::Section => {
+                    let target = html_attr_escape(&targets[0]);
+                    putln!(
+                        leaf.out,
+                        "{pad}<zoom target=\"{target}\"{returns}{class}{object} />"
+                    );
+                }
+                presentlib_ir::ZoomKind::Summary => {
+                    putln!(
+                        leaf.out,
+                        "{pad}<zoom type=\"summary\"{returns}{class}{object}>"
+                    );
+                    for target in targets {
+                        let target = html_attr_escape(target);
+                        putln!(leaf.out, "{pad}  <zoom target=\"{target}\" />");
+                    }
+                    putln!(leaf.out, "{pad}</zoom>");
+                }
+            }
+        }
         ElementPayload::Group { .. } => {}
     }
 }
@@ -219,10 +255,22 @@ fn emit_connector(
 /// Layout declarations (absolute rect, or intrinsic width/height) for a leaf element.
 fn leaf_layout_decls(el: &ParsedElement, site: &NodeSite<'_>) -> String {
     let mut decls = String::new();
-    if site.node.is_absolute {
-        append_abs_rect(&mut decls, site.node.rel_rect);
+    let extent = if matches!(
+        el.payload,
+        ElementPayload::Shape {
+            kind: ShapeKind::Rounded,
+            ..
+        }
+    ) && el.style.preset_adjustments[0].is_some()
+    {
+        fmt_preset_extent
     } else {
-        putln!(decls, "  width: {}pt;", fmt_extent(el.rect.width));
+        fmt_extent
+    };
+    if site.node.is_absolute {
+        append_abs_rect(&mut decls, site.node.rel_rect, extent);
+    } else {
+        putln!(decls, "  width: {}pt;", extent(el.rect.width));
         let plain_text = matches!(&el.payload, ElementPayload::Text(tx) if !tx.display_math)
             && el.style.background.is_none()
             && el.style.background_image.is_none()
@@ -230,7 +278,7 @@ fn leaf_layout_decls(el: &ParsedElement, site: &NodeSite<'_>) -> String {
             && el.style.border_radius_pt == 0.0
             && el.style.corner_radii_pt.is_none();
         if !plain_text {
-            putln!(decls, "  height: {}pt;", fmt_extent(el.rect.height));
+            putln!(decls, "  height: {}pt;", extent(el.rect.height));
         }
     }
     decls
@@ -286,7 +334,16 @@ impl LeafEmitter<'_, '_> {
             return;
         }
         let lang_dir = lang_dir_attrs(tx);
-        let tag = infer_heading_tag(tx);
+        // A title placeholder is the slide's heading, whatever its size or weight.
+        let is_title = matches!(
+            self.el.style.placeholder.as_deref(),
+            Some("title" | "ctrTitle")
+        );
+        let tag = if is_title {
+            "h1"
+        } else {
+            infer_heading_tag(tx)
+        };
         let wrap_attr = if !tx.wrap { " wrap=\"false\"" } else { "" };
         let autofit_attr = if tx.autofit { " autofit=\"true\"" } else { "" };
         let native = native_text_attrs(tx);

@@ -180,7 +180,7 @@ fn render_slides(
                     slide,
                     slide_count: total,
                     layout_tpl: tpl,
-                    theme: &deck.theme,
+                    theme: slide.theme_or(&deck.theme),
                     loaded_fonts: &deck.loaded_fonts,
                     opts,
                     zoom,
@@ -202,8 +202,17 @@ pub struct TextWrap {
     pub node_id: Option<String>,
     pub span: Option<presentlib_ir::SourceSpan>,
     pub tag: String,
-    /// The visual lines, trimmed, in order. Always two or more.
+    pub is_title: bool,
+    /// The inline equation and the text before its estimated break.
+    pub inline_math: Option<InlineMathWrap>,
+    /// The visual lines, trimmed, in order. Empty for an inline math report.
     pub lines: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct InlineMathWrap {
+    pub latex: String,
+    pub before_break: String,
 }
 
 /// Find the text that wraps in the SVG previews, using the same shaping and fonts as
@@ -219,7 +228,7 @@ pub fn text_wraps(deck: &LayoutDeck, opts: &SvgOptions) -> Vec<TextWrap> {
                     slide,
                     slide_count: total,
                     layout_tpl: None,
-                    theme: &deck.theme,
+                    theme: slide.theme_or(&deck.theme),
                     loaded_fonts: &deck.loaded_fonts,
                     opts,
                     zoom: None,

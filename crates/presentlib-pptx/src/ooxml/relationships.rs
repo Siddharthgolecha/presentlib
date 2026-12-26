@@ -126,6 +126,10 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     if !font_families.is_empty() {
         pres = pres.child(embedded_font_list(font_families));
     }
+    // Schema order: after `p:embeddedFontLst`, before `p:extLst` (the sections).
+    if let Some(style) = template.and_then(|tpl| tpl.default_text_style.as_deref()) {
+        pres = pres.raw(style);
+    }
     if !sections.is_empty() {
         pres = pres.child(section_extension(sections, slide_count));
     }
@@ -177,6 +181,10 @@ fn master_relationships(
             .collect(),
         _ => vec!["slideMasters/slideMaster1.xml".to_string()],
     };
+    // Master and layout ids share one id space. A template's masters keep their own
+    // `<p:sldLayoutId>` values, so a master id must avoid all of them: a second master
+    // numbered 2^31 + 1 would collide with the first master's first layout, and PowerPoint
+    // would repair the file.
     let mut master_ids = Vec::new();
     let reserved = template.map(template_layout_ids).unwrap_or_default();
     let available = (FIRST_LAYOUT_ID..).filter(|id| !reserved.contains(id));
@@ -191,6 +199,8 @@ fn master_relationships(
     }
     master_ids
 }
+
+/// Every `<p:sldLayoutId id="…">` value in the template's slide masters.
 
 /// Relationships to the fixed presentation property parts.
 fn property_relationships(rids: &mut RidAllocator, rels: &mut Vec<El>) {

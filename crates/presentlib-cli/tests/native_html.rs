@@ -44,6 +44,9 @@ fn decompile_keeps_native_layout_artwork_and_placeholder_bindings() {
             y_pt: 42.0,
             width_pt: 450.0,
             height_pt: 56.0,
+            text: Default::default(),
+            levels: Vec::new(),
+            default_text: None,
         });
     let layout_part = native.zip_path.clone();
     let entry = template
@@ -1246,6 +1249,54 @@ fn math_alignment_and_group_connector_offsets_match_in_preview_and_pptx() {
 }
 
 #[test]
+fn equation_prose_inherits_the_face_and_native_spaces_round_trip() {
+    let source = r#"<deck><slide>
+      <h1>Growth <m>\text{time}</m></h1>
+      <p>Complexity <m>O(\sqrt{N})\ \text{time}</m></p>
+      <math style="font-family:Arial">a\times b\quad \text{steps}\,f(s,a,b)\;\log n</math>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let slide = read_zip_entry(&bytes, "ppt/slides/slide1.xml");
+    let xml = roxmltree::Document::parse(&slide).unwrap();
+    let prose_fonts: Vec<_> = xml
+        .descendants()
+        .filter(|node| {
+            node.has_tag_name((
+                "http://schemas.openxmlformats.org/officeDocument/2006/math",
+                "r",
+            ))
+        })
+        .filter(|run| run.descendants().any(|child| child.has_tag_name("nor")))
+        .filter_map(|run| {
+            run.descendants()
+                .find(|child| child.has_tag_name("latin"))?
+                .attribute("typeface")
+        })
+        .collect();
+    assert_eq!(prose_fonts, ["+mj-lt", "+mn-lt", "Arial"]);
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(
+        svg.lines()
+            .any(|line| line.contains("font-family=\"Arial\"") && line.contains(">steps</text>"))
+    );
+    let decompiled = decompile_pptx_bytes(&bytes, &DecompileOptions::default()).unwrap();
+    let html = &decompiled.files.deck_html;
+    for token in [
+        r"\text{time}",
+        r"\text{steps}",
+        r"\quad",
+        r"\,",
+        r"\;",
+        r"\operatorname{log}",
+        "×",
+    ] {
+        assert!(html.contains(token), "{token} missing from {html}");
+    }
+}
+
+#[test]
 fn chart_categories_and_label_controls_survive_native_export() {
     let source = r#"<deck><slide><chart kind="line" categories="Jan,,Mar,Apr" show-values="true">
        <series values="1,2,3,4"/>
@@ -1362,4 +1413,89 @@ fn native_chart_report_tracks_labels_gap_and_exact_axis_units() {
             "{setting}: {text}"
         );
     }
+}
+
+#[test]
+fn table_fonts_and_empty_paragraphs_agree_in_powerpoint_and_previews() {
+    let source = r#"<deck size="1920x1080"><slide>
+        <p x="40pt" y="40pt" width="500pt" style="font-size: 28pt; line-height: 40pt">
+          Before<br /><br />After
+        </p>
+        <table x="40pt" y="200pt" width="600pt" style="font-size: 32pt">
+          <tr><th>Heading</th><td>Inherited <span style="font-size: 42pt">Larger</span></td></tr>
+          <tr><td style="font-size: 24pt">Override</td><td>Alpha<br /><br />Omega</td></tr>
+        </table>
+    </slide></deck>"#;
+    let deck = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let pptx = render_pptx_bytes(&deck, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    for (label, size) in [
+        ("Heading", "3200"),
+        ("Inherited ", "3200"),
+        ("Larger", "4200"),
+        ("Override", "2400"),
+    ] {
+        let text = doc
+            .descendants()
+            .find(|node| node.has_tag_name("t") && node.text() == Some(label))
+            .unwrap();
+        assert_eq!(
+            text.parent()
+                .unwrap()
+                .first_element_child()
+                .unwrap()
+                .attribute("sz"),
+            Some(size),
+            "{xml}"
+        );
+    }
+    let first = doc
+        .descendants()
+        .find(|node| node.has_tag_name("txBody"))
+        .unwrap();
+    let paragraphs: Vec<_> = first
+        .children()
+        .filter(|node| node.has_tag_name("p"))
+        .collect();
+    assert_eq!(paragraphs.len(), 3, "{xml}");
+    assert!(paragraphs[1].children().all(|node| !node.has_tag_name("r")));
+    let mark = paragraphs[1]
+        .children()
+        .find(|node| node.has_tag_name("endParaRPr"))
+        .unwrap();
+    assert_eq!(mark.attribute("sz"), Some("2800"));
+
+    let svg = &render_deck_svgs(&deck, SvgOptions::default())[0];
+    let svg = roxmltree::Document::parse(svg).unwrap();
+    let text = |label| {
+        svg.descendants()
+            .find(|node| node.is_text() && node.text() == Some(label))
+            .unwrap()
+    };
+    for (label, size) in [
+        ("Heading", "32"),
+        ("Inherited ", "32"),
+        ("Larger", "42"),
+        ("Override", "24"),
+    ] {
+        let actual = text(label)
+            .ancestors()
+            .find_map(|node| node.attribute("font-size"))
+            .unwrap();
+        assert_eq!(
+            actual.parse::<f32>().unwrap(),
+            size.parse::<f32>().unwrap(),
+            "{label}"
+        );
+    }
+    let y = |label| {
+        text(label)
+            .ancestors()
+            .find_map(|node| node.attribute("y"))
+            .unwrap()
+            .parse::<f32>()
+            .unwrap()
+    };
+    assert!((y("After") - y("Before") - 80.0).abs() < 0.01);
 }

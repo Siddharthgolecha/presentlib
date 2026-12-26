@@ -10,7 +10,6 @@ use super::common::{Frame, Point};
 pub(crate) const SMALL_FONT: f32 = 8.5;
 const DATA_LABEL_SIZE: f32 = crate::DATA_LABEL_FONT_PT as f32;
 const DATA_LABEL_LINE_HEIGHT: f32 = 12.0;
-pub(super) const TICK_SIZE: f32 = crate::CATEGORY_AXIS_FONT_SZ as f32 / 100.0;
 const MIN_TICK_SIZE: f32 = 8.0;
 const TICK_GAP: f32 = 2.0;
 
@@ -22,6 +21,9 @@ thread_local! {
 pub(crate) struct ChartText<'a> {
     pub(crate) theme: &'a Theme,
     pub(crate) fonts: Option<&'a mut FontSystem>,
+    pub(crate) data_label_size: f32,
+    pub(crate) category_size: f32,
+    pub(crate) min_tick_size: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -32,7 +34,31 @@ pub(super) enum LabelAnchor {
     Above,
 }
 
-impl ChartText<'_> {
+impl<'fonts> ChartText<'fonts> {
+    pub(crate) fn new(
+        theme: &'fonts Theme,
+        fonts: Option<&'fonts mut FontSystem>,
+        spec: Option<&presentlib_ir::ChartSpec>,
+    ) -> Self {
+        let category_size = spec.map_or(10.0, presentlib_ir::ChartSpec::category_font_size);
+        let min_tick_size = spec.map_or(MIN_TICK_SIZE, |spec| {
+            if spec.typography.chart_pt.is_some()
+                || spec.typography.axes_pt.iter().any(Option::is_some)
+            {
+                category_size
+            } else {
+                MIN_TICK_SIZE * spec.typography.scale
+            }
+        });
+        Self {
+            theme,
+            fonts,
+            data_label_size: spec.map_or(DATA_LABEL_SIZE, |spec| spec.typography.label_size()),
+            category_size,
+            min_tick_size,
+        }
+    }
+
     pub(super) fn draw_data_label(
         &mut self,
         value: &str,
@@ -42,7 +68,7 @@ impl ChartText<'_> {
         color: Color,
         out: &mut String,
     ) {
-        self.draw_chart_label(value, at, anchor, frame, (color, DATA_LABEL_SIZE), out);
+        self.draw_chart_label(value, at, anchor, frame, (color, self.data_label_size), out);
     }
 
     pub(super) fn draw_chart_label(
@@ -232,7 +258,7 @@ impl ChartText<'_> {
         let font_size = if uniform {
             self.uniform_tick_size(&ticks)
         } else {
-            TICK_SIZE
+            self.category_size
         };
         let widths = self.horizontal_tick_widths(&ticks, edges, font_size);
         let muted = self
@@ -261,18 +287,17 @@ impl ChartText<'_> {
     fn uniform_tick_size(&mut self, ticks: &[(f32, &str)]) -> f32 {
         let widths: Vec<f32> = ticks
             .iter()
-            .map(|(_, label)| self.natural_width(label, TICK_SIZE))
+            .map(|(_, label)| self.natural_width(label, self.category_size))
             .collect();
-        let size =
-            ticks
-                .windows(2)
-                .zip(widths.windows(2))
-                .fold(TICK_SIZE, |size, (pair, widths)| {
-                    let space = ((pair[1].0 - pair[0].0).abs() - TICK_GAP).max(0.5);
-                    size.min(TICK_SIZE * 2.0 * space / (widths[0] + widths[1]))
-                });
+        let size = ticks.windows(2).zip(widths.windows(2)).fold(
+            self.category_size,
+            |size, (pair, widths)| {
+                let space = ((pair[1].0 - pair[0].0).abs() - TICK_GAP).max(0.5);
+                size.min(self.category_size * 2.0 * space / (widths[0] + widths[1]))
+            },
+        );
         // Round down so fitting does not shave an extra fraction off a single label.
-        ((size * 100.0).floor() / 100.0).max(MIN_TICK_SIZE)
+        ((size * 100.0).floor() / 100.0).max(self.min_tick_size)
     }
 
     fn automatic_tick_interval(&mut self, ticks: &[(f32, &str)], edges: (f32, f32)) -> usize {
@@ -280,7 +305,8 @@ impl ChartText<'_> {
             .iter()
             .map(|&(x, label)| {
                 (!label.is_empty()).then(|| {
-                    let width = self.natural_width(label, TICK_SIZE) * MIN_TICK_SIZE / TICK_SIZE;
+                    let width = self.natural_width(label, self.category_size) * self.min_tick_size
+                        / self.category_size;
                     (x, width.min(edge_width(x, edges)) / 2.0)
                 })
             })
@@ -338,7 +364,7 @@ impl ChartText<'_> {
             return (Cow::Borrowed(value), size.to_string());
         }
         let fitted = size * width / natural;
-        let readable = size.min(MIN_TICK_SIZE);
+        let readable = size.min(self.min_tick_size);
         if fitted >= readable {
             return (Cow::Borrowed(value), format!("{fitted:.2}"));
         }

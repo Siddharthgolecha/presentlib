@@ -16,6 +16,7 @@ presentlib-ir.workspace = true
 presentlib-parse.workspace = true
 presentlib-style.workspace = true
 presentlib-layout.workspace = true
+presentlib-math.workspace = true
 presentlib-pptx.workspace = true
 presentlib-decompile.workspace = true
 presentlib-svg.workspace = true
@@ -36,3 +37,4 @@ pdf-writer = "0.12"
 tempfile = "3"
 
 zip.workspace = true
+sha2.workspace = true

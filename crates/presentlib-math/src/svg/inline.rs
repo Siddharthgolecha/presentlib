@@ -1,6 +1,7 @@
 //! Inline (single-line) renderings of `MathNode`: plain Unicode and SVG `<tspan>` markup.
 
-use crate::parser::{MathNode, is_spaced_operator};
+use super::render::FONT_FAMILY;
+use crate::{parser::MathNode, spacing};
 use presentlib_ir::text::xml_escape;
 
 /// Font-size ratio applied to sub/superscript `<tspan>`s.
@@ -9,15 +10,22 @@ const SCRIPT_TSPAN_SCALE: f32 = 0.72;
 /// Convert a `MathNode` into a readable Unicode inline string (for measurement / plain text).
 pub fn to_unicode_inline(node: &MathNode) -> String {
     match node {
-        MathNode::Row(items) => items.iter().map(to_unicode_inline).collect(),
-        MathNode::Ident(s) | MathNode::Number(s) | MathNode::Text(s) => s.clone(),
-        MathNode::Operator(s) => {
-            if is_spaced_operator(s) {
-                format!(" {s} ")
-            } else {
-                s.clone()
+        MathNode::Row(items) => {
+            let mut text = String::new();
+            for (item, gap, _) in spacing::row(items) {
+                if let Some(gap) = gap {
+                    text.push_str(gap.text());
+                }
+                text.push_str(&to_unicode_inline(item));
             }
+            text
         }
+        MathNode::Ident(s)
+        | MathNode::Number(s)
+        | MathNode::Text(s)
+        | MathNode::Operator(s)
+        | MathNode::OperatorName(s)
+        | MathNode::Space(s) => s.clone(),
         MathNode::Bold(inner) | MathNode::Upright(inner) => to_unicode_inline(inner),
         MathNode::Phantom(inner) => "\u{2007}".repeat(to_unicode_inline(inner).chars().count()),
         MathNode::Frac(n, d) => format!("({})/({})", to_unicode_inline(n), to_unicode_inline(d)),
@@ -102,17 +110,19 @@ fn matrix_to_unicode(left: &str, right: &str, rows: &[Vec<MathNode>]) -> String 
 }
 
 /// Convert a `MathNode` into SVG `<tspan>` markup with real superscript/subscript shifts.
-pub fn to_inline_svg_tspans(node: &MathNode, fs: f32) -> String {
-    let mut out = String::new();
+pub fn to_inline_svg_tspans(node: &MathNode, fs: f32, text_font: &str) -> String {
+    let mut out = format!("<tspan font-family=\"{FONT_FAMILY}\">");
     emit_inline_tspans(
         node,
         InlineSpanContext {
             fs,
             shift: 0,
             upright: false,
+            text_font,
         },
         &mut out,
     );
+    out.push_str("</tspan>");
     out
 }
 
@@ -145,13 +155,16 @@ fn push_shifted_text(out: &mut String, text: &str, style: ShiftedTextStyle) {
     }
 }
 
-fn emit_inline_tspans(node: &MathNode, ctx: InlineSpanContext, out: &mut String) {
+fn emit_inline_tspans(node: &MathNode, ctx: InlineSpanContext<'_>, out: &mut String) {
     if emit_inline_atoms(node, ctx, out) {
         return;
     }
     match node {
         MathNode::Row(items) => {
-            for item in items {
+            for (item, gap, _) in spacing::row(items) {
+                if let Some(gap) = gap.filter(|_| ctx.shift == 0) {
+                    out.push_str(gap.text());
+                }
                 emit_inline_tspans(item, ctx, out);
             }
         }
@@ -204,8 +217,10 @@ fn emit_inline_tspans(node: &MathNode, ctx: InlineSpanContext, out: &mut String)
     }
 }
 
-fn emit_inline_atoms(node: &MathNode, ctx: InlineSpanContext, out: &mut String) -> bool {
-    let InlineSpanContext { fs, shift, upright } = ctx;
+fn emit_inline_atoms(node: &MathNode, ctx: InlineSpanContext<'_>, out: &mut String) -> bool {
+    let InlineSpanContext {
+        fs, shift, upright, ..
+    } = ctx;
     match node {
         MathNode::Ident(s) => {
             push_shifted_text(
@@ -219,7 +234,10 @@ fn emit_inline_atoms(node: &MathNode, ctx: InlineSpanContext, out: &mut String) 
             );
             true
         }
-        MathNode::Number(s) | MathNode::Text(s) => {
+        MathNode::Number(s)
+        | MathNode::Operator(s)
+        | MathNode::OperatorName(s)
+        | MathNode::Space(s) => {
             push_shifted_text(
                 out,
                 s,
@@ -231,21 +249,21 @@ fn emit_inline_atoms(node: &MathNode, ctx: InlineSpanContext, out: &mut String) 
             );
             true
         }
-        MathNode::Operator(s) => {
-            let text = if is_spaced_operator(s) && shift == 0 {
-                format!(" {s} ")
-            } else {
-                s.clone()
-            };
+        MathNode::Text(s) => {
+            out.push_str(&format!(
+                "<tspan font-family=\"{}\" font-style=\"normal\">",
+                xml_escape(ctx.text_font)
+            ));
             push_shifted_text(
                 out,
-                &text,
+                s,
                 ShiftedTextStyle {
                     fs,
                     shift,
                     italic: false,
                 },
             );
+            out.push_str("</tspan>");
             true
         }
         _ => false,
@@ -253,10 +271,11 @@ fn emit_inline_atoms(node: &MathNode, ctx: InlineSpanContext, out: &mut String) 
 }
 
 #[derive(Clone, Copy)]
-struct InlineSpanContext {
+struct InlineSpanContext<'a> {
     fs: f32,
     shift: i8,
     upright: bool,
+    text_font: &'a str,
 }
 
 struct NaryLimits<'a> {
@@ -266,7 +285,7 @@ struct NaryLimits<'a> {
     body: &'a Option<Box<MathNode>>,
 }
 
-fn emit_inline_scripts(node: &MathNode, ctx: InlineSpanContext, out: &mut String) {
+fn emit_inline_scripts(node: &MathNode, ctx: InlineSpanContext<'_>, out: &mut String) {
     match node {
         MathNode::Sup(b, s) => {
             emit_inline_tspans(b, ctx, out);
@@ -285,7 +304,7 @@ fn emit_inline_scripts(node: &MathNode, ctx: InlineSpanContext, out: &mut String
     }
 }
 
-fn emit_inline_nary(limits: NaryLimits<'_>, ctx: InlineSpanContext, out: &mut String) {
+fn emit_inline_nary(limits: NaryLimits<'_>, ctx: InlineSpanContext<'_>, out: &mut String) {
     out.push_str(&xml_escape(limits.op));
     if let Some(sb) = limits.sub {
         emit_inline_tspans(sb, InlineSpanContext { shift: -1, ..ctx }, out);
@@ -302,7 +321,7 @@ fn emit_inline_nary(limits: NaryLimits<'_>, ctx: InlineSpanContext, out: &mut St
 fn emit_inline_delim(
     (left, right): (&str, &str),
     inner: &MathNode,
-    ctx: InlineSpanContext,
+    ctx: InlineSpanContext<'_>,
     out: &mut String,
 ) {
     out.push_str(&xml_escape(left));

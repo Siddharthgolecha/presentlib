@@ -26,6 +26,10 @@ fn apply_font_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme:
         "font-family" | "font" => {
             let primary = v.split(',').next().unwrap_or(v);
             style.font_family = theme.resolve_font(primary);
+            // `heading` and `body` refer to the theme fonts; a named face stays literal, even
+            // when it is the theme's face today.
+            style.font_theme = Theme::font_token_role(primary)
+                .and_then(|role| theme.font_link(role, &style.font_family));
         }
         "font-size" => return apply_font_size(v, style),
         "font-weight" => {

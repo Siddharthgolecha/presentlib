@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Probe deck for template conformance (plan step 4; ../CONTRACT.md). Build it with --template ../fixture-rev1.potx. Its own folder holds the
+     template-policy.json it is checked against. -->
+<deck title="Conformance probe" footers="template" lang="en-GB">
+  <style>
+    .off-palette { position: absolute; left: 48pt; top: 120pt; width: 200pt; height: 80pt; background: #123456; }
+    .wide { position: absolute; left: 48pt; top: 120pt; width: 864pt; height: 80pt; background: accent1; }
+    .over-logo { position: absolute; left: 860pt; top: 20pt; width: 60pt; height: 60pt; background: accent2; }
+  </style>
+
+  <!-- 1. Off-palette fill and an off-theme face, both undeclared. -->
+  <slide layout="Title Only">
+    <h1 placeholder="title">Off-theme paint</h1>
+    <box class="off-palette"><p style="font-family: 'Comic Sans MS'">Off-theme face</p></box>
+  </slide>
+
+  <!-- 2. The same fill, declared. -->
+  <slide layout="Title Only">
+    <h1 placeholder="title">Declared exception</h1>
+    <box class="off-palette" template-exception="color: brand partner's colour"><p>Partner</p></box>
+  </slide>
+
+  <!-- 3. A box across both content slots, and one over the logo. -->
+  <slide layout="Two Content">
+    <h1 placeholder="title">Region and artwork</h1>
+    <box class="wide"><p>Across both columns</p></box>
+    <box class="over-logo"></box>
+  </slide>
+
+  <!-- 4. An unused exception, and one without a reason. -->
+  <slide layout="Title Only" template-exception="size: never needed; color">
+    <h1 placeholder="title">Unused and unexplained exceptions</h1>
+  </slide>
+
+  <!-- 5. The layout's title left empty. -->
+  <slide layout="Light/Title and Content">
+    <ul placeholder="idx:1"><li>No title on this slide</li></ul>
+  </slide>
+
+  <!-- 6. A heading on Blank, where Title Only fits. -->
+  <slide layout="Blank">
+    <h1>Heading on a blank layout</h1>
+  </slide>
+
+  <!-- 7. 36 pt is approved for titles in template-policy.json; 40 pt is not. -->
+  <slide layout="Light/Title and Content">
+    <h1 placeholder="title" style="font-size: 36pt">Approved size</h1>
+    <ul placeholder="idx:1"><li>Body</li></ul>
+  </slide>
+  <slide layout="Light/Title and Content">
+    <h1 placeholder="title" style="font-size: 40pt">Unapproved size</h1>
+    <ul placeholder="idx:1"><li>Body</li></ul>
+  </slide>
+
+  <!-- 9. The master's artwork hidden. -->
+  <slide layout="Title Only" show-master-artwork="false">
+    <h1 placeholder="title">No master artwork</h1>
+  </slide>
+</deck>

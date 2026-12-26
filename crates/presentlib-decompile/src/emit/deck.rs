@@ -53,6 +53,8 @@ fn push_deck_head(deck_html: &mut String, inputs: &DeckHtmlInputs<'_>) {
     }
     if let Some(template) = inputs.template {
         put!(deck_html, r#" template="{}""#, html_attr_escape(template));
+        // The template is the decompiled file itself, so its own values are not overrides.
+        put!(deck_html, r#" template-fidelity="off""#);
     }
     let metadata = inputs.metadata;
     let attrs = [

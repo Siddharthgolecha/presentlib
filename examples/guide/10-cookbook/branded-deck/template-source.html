@@ -1,7 +1,7 @@
 <!doctype html>
-<!-- Source of the corporate template. presentlib writes the theme below and each <layout> as a
-     real slide layout; make-template.py then adds the placeholders and writes
-     corporate-template.pptx and corporate-template.potx. build.sh runs both steps. -->
+<!-- Source of the corporate template. `presentlib template build` writes the theme below, each
+     <layout> as a real slide layout with its placeholders, and the slide as a sample slide, into
+     corporate-template.pptx and corporate-template.potx. build.sh runs it. -->
 <deck title="Corporate template" author="Portfolio office" size="16:9" lang="en-GB">
   <link rel="stylesheet" href="portfolio.css" />
   <style>
@@ -23,6 +23,25 @@
     /* Layout chrome: a hairline above the footer on every slide that uses the layout. */
     .footer-rule { position: absolute; left: 48pt; top: 492pt; width: 864pt; height: 0.75pt; background: border; }
 
+    /* Placeholders. Each element with placeholder= becomes a placeholder of its layout: its box is
+       the placeholder's frame, its font, size and colour are the text style slides inherit, and
+       its text is the prompt PowerPoint shows in an empty placeholder. */
+    .ph { position: absolute; font-family: body; font-size: 16pt; color: text; }
+    h1.ph { font-family: heading; font-size: 24pt; font-weight: bold; color: text; }
+    .ph-title { left: 48pt; top: 24pt; width: 864pt; height: 64pt; }
+    .ph-content { left: 48pt; top: 100pt; width: 864pt; height: 380pt; }
+    .ph-left { left: 48pt; top: 100pt; width: 420pt; height: 380pt; }
+    .ph-right { left: 492pt; top: 100pt; width: 420pt; height: 380pt; }
+    .ph-chart { left: 48pt; top: 100pt; width: 408pt; height: 380pt; font-size: 14pt; color: muted; }
+    .ph-table { left: 480pt; top: 100pt; width: 432pt; height: 380pt; font-size: 14pt; color: muted; }
+    .ph-footer { left: 48pt; top: 498pt; width: 720pt; height: 28pt; font-size: 9pt; color: muted; }
+    .ph-number { left: 792pt; top: 498pt; width: 120pt; height: 28pt; font-size: 9pt; color: muted; text-align: right; }
+    h1.ph-cover-title { left: 48pt; top: 96pt; width: 760pt; height: 112pt; font-size: 40pt; color: primary; }
+    .ph-subtitle { left: 48pt; top: 216pt; width: 760pt; height: 56pt; font-size: 18pt; color: muted; }
+    .ph-section-title { left: 48pt; top: 176pt; width: 492pt; height: 112pt; }
+    .ph-section-text { left: 48pt; top: 296pt; width: 492pt; height: 88pt; color: muted; }
+    .ph-picture { left: 588pt; top: 0; width: 372pt; height: 540pt; font-size: 14pt; color: muted; }
+
     /* The approved slide. Its title, content and footer sit where the layout's placeholders are. */
     slide { padding: 24pt 48pt 60pt; gap: 12pt; }
     h1 { font-size: 24pt; font-weight: bold; color: text; height: 64pt; }
@@ -38,11 +57,50 @@
     .footer p { font-size: 9pt; color: muted; }
   </style>
 
-  <layout name="Title Slide"><box class="footer-rule" /><slot /></layout>
-  <layout name="Title and Content"><box class="footer-rule" /><slot /></layout>
-  <layout name="Two Content"><box class="footer-rule" /><slot /></layout>
-  <layout name="Chart and Table"><box class="footer-rule" /><slot /></layout>
-  <layout name="Section Header"><slot /></layout>
+  <layout name="Blank" type="blank">
+    <p class="ph ph-footer" placeholder="ftr:11"></p>
+    <p class="ph ph-number" placeholder="sldNum:12"><slide-number /></p>
+    <slot />
+  </layout>
+  <layout name="Title Slide" type="title">
+    <box class="footer-rule" />
+    <h1 class="ph ph-cover-title" placeholder="ctrTitle">Click to edit title</h1>
+    <p class="ph ph-subtitle" placeholder="subTitle:1">Click to edit subtitle</p>
+    <p class="ph ph-footer" placeholder="ftr:11"></p>
+    <slot />
+  </layout>
+  <layout name="Title and Content" type="obj">
+    <box class="footer-rule" />
+    <h1 class="ph ph-title" placeholder="title">Click to edit title</h1>
+    <p class="ph ph-content" placeholder="idx:1">Click to edit text</p>
+    <p class="ph ph-footer" placeholder="ftr:11"></p>
+    <p class="ph ph-number" placeholder="sldNum:12"><slide-number /></p>
+    <slot />
+  </layout>
+  <layout name="Two Content" type="twoObj">
+    <box class="footer-rule" />
+    <h1 class="ph ph-title" placeholder="title">Click to edit title</h1>
+    <p class="ph ph-left" placeholder="idx:1">Click to edit text</p>
+    <p class="ph ph-right" placeholder="idx:2">Click to edit text</p>
+    <p class="ph ph-footer" placeholder="ftr:11"></p>
+    <p class="ph ph-number" placeholder="sldNum:12"><slide-number /></p>
+    <slot />
+  </layout>
+  <layout name="Chart and Table" type="cust">
+    <box class="footer-rule" />
+    <h1 class="ph ph-title" placeholder="title">Click to edit title</h1>
+    <p class="ph ph-chart" placeholder="chart:1">Click the icon to add a chart</p>
+    <p class="ph ph-table" placeholder="tbl:2">Click the icon to add a table</p>
+    <p class="ph ph-footer" placeholder="ftr:11"></p>
+    <p class="ph ph-number" placeholder="sldNum:12"><slide-number /></p>
+    <slot />
+  </layout>
+  <layout name="Section Header" type="secHead">
+    <h1 class="ph ph-section-title" placeholder="title">Click to edit title</h1>
+    <p class="ph ph-section-text" placeholder="body:1">Click to edit text</p>
+    <p class="ph ph-picture" placeholder="pic:2">Click the icon to add a picture</p>
+    <slot />
+  </layout>
 
   <!-- Slide 1: approved wording, reused verbatim by decks with pptx= and slide-number="1". -->
   <slide name="Delivery confidence ratings" layout="Title and Content">

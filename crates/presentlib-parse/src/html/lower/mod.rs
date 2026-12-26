@@ -149,6 +149,11 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         .get("placeholder")
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
+    // `placeholder="none"` binds nothing; it keeps `<deck bind="auto">` from binding the element.
+    let opt_out = placeholder
+        .as_deref()
+        .is_some_and(|s| s.eq_ignore_ascii_case("none"));
+    let placeholder = placeholder.filter(|_| !opt_out);
 
     let animate = parse_animation(el);
     let mut attrs = el.attrs.clone();
@@ -157,6 +162,9 @@ pub(super) fn build_ir_node(el: &Element, tag: &str, kind: NodeKind) -> Node {
         if name != "animate" || animate.is_some() {
             attrs.remove(name);
         }
+    }
+    if opt_out {
+        attrs.insert("placeholder".to_owned(), "none".to_owned());
     }
 
     let mut node = Node {

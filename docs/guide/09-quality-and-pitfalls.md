@@ -37,7 +37,7 @@ Run the commands from the repository root.
 |---|---|---|
 | `presentlib lint` | Does text overflow, does anything fall off the slide, and does `advance-after` cut off an effect? | Nothing |
 | `presentlib lint --accessibility` | Do informative visuals have a description? | Nothing |
-| `presentlib lint --typography` | Does short text wrap, or a number land on a different line from its unit? | Nothing |
+| `presentlib lint --typography` | Does short text wrap, does a title break at a hyphen, are numbers separated from their units, or is table text too small for the canvas? | Nothing |
 | `presentlib dev` | What does it look like while I edit? | A browser |
 | `presentlib build --svg DIR` (and `--png`, `--pdf`) | What does it look like? | Nothing |
 | `--initial-preview` | What does the slide show before its entrance animations play? | Nothing |

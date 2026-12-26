@@ -34,10 +34,11 @@
   <!-- The data template, shown again once it has been typed -->
   <template id="tpl">
     <column class="dcode">
-      <p class="ln sm"><span class="g">&lt;slide</span> <span class="a">p-</span><span class="a">for</span>="r in regions"<span class="g">&gt;</span></p>
-      <p class="ln sm">  <span class="g">&lt;h2&gt;</span>{<span>{</span> r.name }}<span class="g">&lt;/h2&gt;</span></p>
-      <p class="ln sm">  <span class="g">&lt;chart</span> <span class="a">kind</span>="bar"</p>
-      <p class="ln sm">    <span class="a">values</span>="{<span>{</span> r.sales }}" <span class="g">/&gt;</span></p>
+      <p class="ln sm"><span class="g">&lt;slide</span> <span class="a">p-</span><span class="a">for</span>="r in
+        regions"<span class="g">&gt;</span></p>
+      <p class="ln sm"> <span class="g">&lt;h2&gt;</span>{<span>{</span> r.name }}<span class="g">&lt;/h2&gt;</span></p>
+      <p class="ln sm"> <span class="g">&lt;chart</span> <span class="a">kind</span>="bar"</p>
+      <p class="ln sm"> <span class="a">values</span>="{<span>{</span> r.sales }}" <span class="g">/&gt;</span></p>
       <p class="ln sm"><span class="g">&lt;/slide&gt;</span></p>
     </column>
   </template>
@@ -142,11 +143,12 @@
     <p class="mono fade s1" x="66pt" y="80pt" width="100pt">deck.html</p>
     <p class="btn fade s1" x="472pt" y="71pt" width="96pt" height="26pt">Build</p>
     <column class="code">
-      <p class="ln type s2"><span class="g">&lt;slide</span> <span class="a">transition</span>="morph"<span class="g">&gt;</span></p>
-      <p class="ln type s6">  <span class="g">&lt;h1&gt;</span>Q3 at a glance<span class="g">&lt;/h1&gt;</span></p>
-      <p class="ln type s10">  <span class="g">&lt;chart</span> <span class="a">kind</span>="column"</p>
-      <p class="ln type s13">    <span class="a">categories</span>="Jul, Aug, Sep"</p>
-      <p class="ln type s17">    <span class="a">values</span>="12, 18, 27" <span class="g">/&gt;</span></p>
+      <p class="ln type s2"><span class="g">&lt;slide</span> <span class="a">transition</span>="morph"<span
+          class="g">&gt;</span></p>
+      <p class="ln type s6"> <span class="g">&lt;h1&gt;</span>Q3 at a glance<span class="g">&lt;/h1&gt;</span></p>
+      <p class="ln type s10"> <span class="g">&lt;chart</span> <span class="a">kind</span>="column"</p>
+      <p class="ln type s13"> <span class="a">categories</span>="Jul, Aug, Sep"</p>
+      <p class="ln type s17"> <span class="a">values</span>="12, 18, 27" <span class="g">/&gt;</span></p>
       <p class="ln type s21"><span class="g">&lt;/slide&gt;</span></p>
     </column>
     <p class="mono fade s2" x="612pt" y="120pt" width="308pt">presentlib dev · live preview</p>
@@ -424,10 +426,13 @@
     <tiles />
     <p class="hd pop s1" x="48pt" y="40pt" width="864pt">One template.</p>
     <column class="dcode">
-      <p class="ln sm type fast s2"><span class="g">&lt;slide</span> <span class="a">p-</span><span class="a">for</span>="r in regions"<span class="g">&gt;</span></p>
-      <p class="ln sm type fast s5">  <span class="g">&lt;h2&gt;</span>{<span>{</span> r.name }}<span class="g">&lt;/h2&gt;</span></p>
-      <p class="ln sm type fast s8">  <span class="g">&lt;chart</span> <span class="a">kind</span>="bar"</p>
-      <p class="ln sm type fast s11">    <span class="a">values</span>="{<span>{</span> r.sales }}" <span class="g">/&gt;</span></p>
+      <p class="ln sm type fast s2"><span class="g">&lt;slide</span> <span class="a">p-</span><span
+          class="a">for</span>="r in regions"<span class="g">&gt;</span></p>
+      <p class="ln sm type fast s5"> <span class="g">&lt;h2&gt;</span>{<span>{</span> r.name }}<span
+          class="g">&lt;/h2&gt;</span></p>
+      <p class="ln sm type fast s8"> <span class="g">&lt;chart</span> <span class="a">kind</span>="bar"</p>
+      <p class="ln sm type fast s11"> <span class="a">values</span>="{<span>{</span> r.sales }}" <span
+          class="g">/&gt;</span></p>
       <p class="ln sm type fast s15"><span class="g">&lt;/slide&gt;</span></p>
     </column>
     <p class="mono" x="66pt" y="326pt" width="300pt">regions.json</p>
@@ -462,9 +467,12 @@
     <p class="hd pop s1" x="48pt" y="40pt" width="864pt">New data? Rebuild.</p>
     <tpl />
     <p class="mono" x="66pt" y="326pt" width="300pt">regions.json</p>
-    <p class="ln sm" morph-id="j1" x="66pt" y="350pt" width="370pt">{ "name": "EMEA", "sales": <span class="g">24</span> },</p>
-    <p class="ln sm" morph-id="j2" x="66pt" y="378pt" width="370pt">{ "name": "APAC", "sales": <span class="g">21</span> },</p>
-    <p class="ln sm" morph-id="j3" x="66pt" y="406pt" width="370pt">{ "name": "AMER", "sales": <span class="g">31</span> }</p>
+    <p class="ln sm" morph-id="j1" x="66pt" y="350pt" width="370pt">{ "name": "EMEA", "sales": <span class="g">24</span>
+      },</p>
+    <p class="ln sm" morph-id="j2" x="66pt" y="378pt" width="370pt">{ "name": "APAC", "sales": <span class="g">21</span>
+      },</p>
+    <p class="ln sm" morph-id="j3" x="66pt" y="406pt" width="370pt">{ "name": "AMER", "sales": <span class="g">31</span>
+      }</p>
     <p class="rn" morph-id="rn1" x="520pt" y="118pt" width="200pt">EMEA</p>
     <p class="rn" morph-id="rn2" x="520pt" y="238pt" width="200pt">APAC</p>
     <p class="rn" morph-id="rn3" x="520pt" y="358pt" width="200pt">AMER</p>
@@ -497,7 +505,8 @@
     advance-after="2962ms">
     <tiles />
     <p class="btn fade s1" x="712pt" y="74pt" width="116pt" height="36pt" style="font-size: 13pt;">Agent skill</p>
-    <p class="ln type s2" x="148pt" y="82pt" width="556pt" style="font-size: 16pt;">› Turn sales.csv into a Q3 review deck</p>
+    <p class="ln type s2" x="148pt" y="82pt" width="556pt" style="font-size: 16pt;">› Turn sales.csv into a Q3 review
+      deck</p>
     <shape kind="rounded" class="step pop s8" x="120pt" y="140pt" width="168pt" height="34pt">1 Prompt</shape>
     <shape kind="rounded" class="step pop s9" x="304pt" y="140pt" width="168pt" height="34pt">2 Generate</shape>
     <shape kind="rounded" class="step pop s10" x="488pt" y="140pt" width="168pt" height="34pt">3 Validate</shape>
@@ -531,11 +540,13 @@
     <tiles />
     <p class="mono fade s1" x="72pt" y="135pt" width="140pt">slides.html</p>
     <column class="kcode">
-      <p class="ln kl type fast s2"><span class="g">&lt;script</span> <span class="a">src</span>="brand-kit.js"<span class="g">&gt;&lt;/script&gt;</span></p>
+      <p class="ln kl type fast s2"><span class="g">&lt;script</span> <span class="a">src</span>="brand-kit.js"<span
+          class="g">&gt;&lt;/script&gt;</span></p>
       <p class="ln kl type fast s5">const flow = presentlib.sankey(spec)</p>
       <p class="ln kl type fast s8">const { along } = presentlib.motion</p>
       <p class="ln kl type fast s11">const kpis = brandKit.kpiRow(stats)</p>
-      <p class="ln kl type fast s14"><span class="g">&lt;component</span> <span class="a">name</span>="kpi-card"<span class="g">&gt;</span></p>
+      <p class="ln kl type fast s14"><span class="g">&lt;component</span> <span class="a">name</span>="kpi-card"<span
+          class="g">&gt;</span></p>
     </column>
     <column class="kwho">
       <p class="fade s4">yours</p>

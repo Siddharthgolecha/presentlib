@@ -85,6 +85,8 @@ fn extract(
         sections: Vec::new(),
         loaded_fonts: Vec::new(),
         template_pkg: Some(Arc::clone(&template)),
+        theme_overrides_template: false,
+        no_template_fidelity: false,
         theme,
         width_pt: template.width_pt,
         height_pt: template.height_pt,

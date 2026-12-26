@@ -19,16 +19,18 @@ mod pass;
 pub mod slide_links;
 mod table_geometry;
 mod taffy_style;
+pub mod template_fidelity;
 mod text;
 mod transform;
+pub use measure::DEFAULT_TABLE_CELL_PADDING;
 pub use measure::table_cell_font_size;
-pub use measure::{DEFAULT_TABLE_CELL_PADDING, MAX_TABLE_FONT_PT};
 pub use table_geometry::{
     fit_table_row_heights, mirror_table_cells, table_cell_rectangles,
     table_cell_rectangles_with_heights,
 };
 pub use text::{
-    VisualLineBox, paragraph_line_spacing, rich_span_attrs, shape_with_tracking, shaped_line_box,
+    VisualLineBox, empty_line_box, nested_list_font_size, paragraph_line_spacing, rich_span_attrs,
+    shape_with_atomic_math, shape_with_tracking, shaped_line_box,
     text_wrap_width, tracked_line_width,
 };
 
@@ -55,10 +57,43 @@ pub struct Rect {
     pub height: f32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PlaceholderMatch {
     pub ph_type: Option<String>,
     pub ph_idx: Option<String>,
+    /// The frame the layout gives the placeholder. A node laid out in this frame inherits it
+    /// instead of writing its own `<a:xfrm>`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_rect: Option<Rect>,
+    /// Text style the placeholder inherits from the layout. Properties equal to it are left
+    /// out of the slide XML so PowerPoint applies the layout's own values.
+    #[serde(
+        default,
+        skip_serializing_if = "presentlib_ir::TemplateTextStyle::is_empty"
+    )]
+    pub text: presentlib_ir::TemplateTextStyle,
+    /// Text styles of paragraph levels 2–9, for nested list items.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub levels: Vec<presentlib_ir::TemplateTextStyle>,
+}
+
+impl PlaceholderMatch {
+    /// Whether this placeholder is declared on an HTML `<layout>` (`placeholder=` there), not
+    /// bound to one of a template's layouts. A declared placeholder has no layout frame to inherit.
+    pub fn is_declared(&self) -> bool {
+        self.layout_rect.is_none()
+    }
+
+    /// Whether `rect` is the layout's frame for this placeholder, to within a point.
+    pub fn inherits_frame(&self, rect: Rect) -> bool {
+        const TOLERANCE_PT: f32 = 1.0;
+        self.layout_rect.is_some_and(|frame| {
+            (frame.x - rect.x).abs() <= TOLERANCE_PT
+                && (frame.y - rect.y).abs() <= TOLERANCE_PT
+                && (frame.width - rect.width).abs() <= TOLERANCE_PT
+                && (frame.height - rect.height).abs() <= TOLERANCE_PT
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -71,6 +106,15 @@ pub struct LoadedFont {
     pub bytes: Vec<u8>,
 }
 
+#[derive(Debug, Clone)]
+pub struct TextUsage {
+    pub width: f32,
+    pub height: f32,
+    pub lines: usize,
+    /// Largest visible font size on each title line.
+    pub line_sizes: Vec<f32>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutNode {
     pub rect: Rect,
@@ -80,6 +124,9 @@ pub struct LayoutNode {
     /// Fractional content width used when shaping text before pixel rounding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_content_width: Option<f32>,
+    /// Shaped text dimensions and line count, used by template diagnostics.
+    #[serde(skip)]
+    pub text_usage: Option<TextUsage>,
     /// Intrinsic native-table row heights in points, before fitting the table frame.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_row_heights_pt: Vec<f32>,
@@ -109,6 +156,7 @@ impl LayoutNode {
             style,
             effective_font_size,
             text_content_width: None,
+            text_usage: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,
@@ -123,6 +171,12 @@ impl LayoutNode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutTemplate {
     pub name: String,
+    /// `<layout type="...">`, the PowerPoint layout type; `None` writes `cust`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_type: Option<String>,
+    /// `<layout master="...">`, the base master for `presentlib template build`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub master: Option<String>,
     pub root: LayoutNode,
     /// Rectangle of the layout's first `<slot />`, where slide content is laid out.
     #[serde(default)]
@@ -143,9 +197,19 @@ pub struct LayoutSlide {
     pub animations: animation::Timeline,
     #[serde(default)]
     pub layout: Option<String>,
+    /// The slide's own theme when its template layout's master differs from the deck's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
     pub width_pt: f32,
     pub height_pt: f32,
     pub root: LayoutNode,
+}
+
+impl LayoutSlide {
+    /// The theme the slide resolves colours and fonts with.
+    pub fn theme_or<'a>(&'a self, deck_theme: &'a Theme) -> &'a Theme {
+        self.theme.as_ref().unwrap_or(deck_theme)
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -159,6 +223,12 @@ pub struct LayoutDeck {
     pub loaded_fonts: Vec<LoadedFont>,
     #[serde(skip)]
     pub template_pkg: Option<Arc<TemplatePackage>>,
+    /// `<deck theme="...">` replaced the template's theme.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub theme_overrides_template: bool,
+    /// `<deck template-fidelity="off">`: the strict template conformance checks are skipped.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub no_template_fidelity: bool,
     pub theme: Theme,
     pub width_pt: f32,
     pub height_pt: f32,

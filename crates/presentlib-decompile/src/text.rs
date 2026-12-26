@@ -183,6 +183,31 @@ fn parse_alignment(algn: &str) -> Option<HAlign> {
     }
 }
 
+/// The bullet each paragraph level 1–9 of a text style gives: `Some(None)` for `buNone`, `None`
+/// when the level does not say.
+pub type ListBullets = [Option<Option<BulletMarker>>; 9];
+
+/// The bullets of an `<a:lstStyle>` (or a master `txStyles` style), level by level.
+pub fn list_bullets(style: Option<&XmlNode>) -> ListBullets {
+    let mut out = ListBullets::default();
+    if let Some(style) = style {
+        for (i, slot) in out.iter_mut().enumerate() {
+            *slot = style
+                .child(&format!("lvl{}pPr", i + 1))
+                .and_then(bullet_spec);
+        }
+    }
+    out
+}
+
+/// What a paragraph's properties say about its bullet, if anything.
+fn bullet_spec(ppr: &XmlNode) -> Option<Option<BulletMarker>> {
+    let says = ["buNone", "buChar", "buAutoNum", "buBlip"]
+        .iter()
+        .any(|name| ppr.child(name).is_some());
+    says.then(|| parse_bullet_marker(ppr))
+}
+
 fn parse_bullet_marker(ppr: &XmlNode) -> Option<BulletMarker> {
     if ppr.child("buNone").is_some() {
         return None;
@@ -286,6 +311,13 @@ fn apply_line_decorations(span: &mut RichSpan, rpr: &XmlNode) {
 
 /// Record body typography defaults, preserving differences on individual runs.
 fn apply_run_typography(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut DominantStyle) {
+    apply_run_metrics(span, rpr, dominant);
+    if let Some(family) = explicit_typeface(rpr) {
+        apply_run_family(span, family, dominant);
+    }
+}
+
+fn apply_run_metrics(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut DominantStyle) {
     if dominant.letter_spacing_pt.is_none()
         && let Some(spc) = rpr.attr_f32("spc")
         && spc.abs() > 0.5
@@ -297,12 +329,13 @@ fn apply_run_typography(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut Domin
     {
         span.font_size = Some(size);
     }
-    if let Some(family) = explicit_typeface(rpr) {
-        if dominant.font_family.is_none() {
-            dominant.font_family = Some(family);
-        } else if dominant.font_family.as_deref() != Some(&family) {
-            span.font_family = Some(family);
-        }
+}
+
+fn apply_run_family(span: &mut RichSpan, family: String, dominant: &mut DominantStyle) {
+    if dominant.font_family.is_none() {
+        dominant.font_family = Some(family);
+    } else if dominant.font_family.as_deref() != Some(&family) {
+        span.font_family = Some(family);
     }
 }
 
@@ -467,16 +500,30 @@ fn parse_paragraph_spans(
                 span.math = Some(span.text.clone());
                 let mut runs = Vec::new();
                 equation.find_all_descendants("r", &mut runs);
+                fn drawing_props(run: &XmlNode) -> Option<&XmlNode> {
+                    run.children_named("rPr")
+                        .find(|props| !crate::math::is_omml(props))
+                }
                 if let Some(props) = runs
-                    .into_iter()
-                    .filter_map(|run| {
-                        run.children_named("rPr")
-                            .find(|props| !crate::math::is_omml(props))
-                    })
+                    .iter()
+                    .copied()
+                    .filter_map(drawing_props)
                     .max_by_key(|props| props.attr_i64("sz"))
                 {
-                    apply_run_typography(&mut span, props, dominant);
+                    apply_run_metrics(&mut span, props, dominant);
                     apply_color(&mut span, props, dominant, cx);
+                }
+                // The Cambria Math runs do not specify the paragraph's prose typeface.
+                if let Some(family) = runs
+                    .into_iter()
+                    .filter(|run| {
+                        run.children_named("rPr")
+                            .any(|pr| pr.child("nor").is_some())
+                    })
+                    .filter_map(drawing_props)
+                    .find_map(explicit_typeface)
+                {
+                    apply_run_family(&mut span, family, dominant);
                 }
                 spans.push(span);
             } else {
@@ -578,7 +625,20 @@ pub fn parse_text_body(
     clr_map_ovr: Option<&HashMap<String, String>>,
     rels: &HashMap<String, Relationship>,
 ) -> ParsedTextBody {
+    parse_text_body_inheriting(tx_body, theme, clr_map_ovr, rels, &ListBullets::default())
+}
+
+/// Parse a text body whose paragraphs inherit `inherited` bullets (from the layout and master
+/// placeholder) where neither they nor the body's own list style set one.
+pub fn parse_text_body_inheriting(
+    tx_body: &XmlNode,
+    theme: &PptxTheme,
+    clr_map_ovr: Option<&HashMap<String, String>>,
+    rels: &HashMap<String, Relationship>,
+    inherited: &ListBullets,
+) -> ParsedTextBody {
     let body = BodyProps::parse(tx_body);
+    let own_bullets = list_bullets(tx_body.child("lstStyle"));
     let cx = RunContext {
         theme,
         clr_map_ovr,
@@ -590,7 +650,11 @@ pub fn parse_text_body(
     let mut unsupported_math = false;
 
     for p in tx_body.children_named("p") {
-        let props = ParagraphProps::parse(p.child("pPr"), &mut dominant);
+        let mut props = ParagraphProps::parse(p.child("pPr"), &mut dominant);
+        if p.child("pPr").and_then(bullet_spec).is_none() {
+            let level = props.level.min(8);
+            props.bullet = own_bullets[level].or(inherited[level]).flatten();
+        }
         let (spans, lost_math) =
             parse_paragraph_spans(p, paragraphs.is_empty(), &mut dominant, &cx);
         unsupported_math |= lost_math;

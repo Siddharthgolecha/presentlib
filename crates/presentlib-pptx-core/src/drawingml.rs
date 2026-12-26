@@ -26,6 +26,22 @@ pub fn xfrm_xml(ln: &LayoutNode) -> String {
     xfrm_xml_at(ln, ln.rect)
 }
 
+/// `<a:xfrm>` for a shape, or nothing when the shape is a template placeholder laid out in the
+/// frame its layout gives it, so PowerPoint keeps inheriting the layout's position and size.
+pub fn shape_xfrm_xml(ln: &LayoutNode) -> String {
+    let inherits = ln
+        .placeholder_match
+        .as_ref()
+        .is_some_and(|ph| ph.inherits_frame(ln.rect))
+        && ln.style.rotate_deg.abs() <= 0.01
+        && !ln.style.flip_v;
+    if inherits {
+        String::new()
+    } else {
+        xfrm_xml(ln)
+    }
+}
+
 pub fn xfrm_xml_at(ln: &LayoutNode, rect: Rect) -> String {
     let x = pt_to_emu(rect.x);
     let y = pt_to_emu(rect.y);
@@ -41,13 +57,17 @@ pub fn xfrm_xml_at(ln: &LayoutNode, rect: Rect) -> String {
         .to_xml()
 }
 
-fn color_el(c: Color, extra_opacity: f32) -> El {
+/// `<a:schemeClr>` for a colour linked to a theme slot, `<a:srgbClr>` otherwise, with its alpha.
+pub fn color_el(c: Color, extra_opacity: f32) -> El {
     let alpha = (c.a * extra_opacity).clamp(0.0, 1.0);
-    let srgb = El::new("a:srgbClr").attr("val", c.to_ooxml_hex());
+    let el = match c.theme {
+        Some(slot) => El::new("a:schemeClr").attr("val", slot.scheme_val()),
+        None => El::new("a:srgbClr").attr("val", c.to_ooxml_hex()),
+    };
     if (alpha - 1.0).abs() < OPAQUE_EPSILON {
-        srgb
+        el
     } else {
-        srgb.child(El::new("a:alpha").attr("val", (alpha * PCT_UNITS).round() as i32))
+        el.child(El::new("a:alpha").attr("val", (alpha * PCT_UNITS).round() as i32))
     }
 }
 
@@ -473,7 +493,8 @@ pub fn shape_with_properties(
     body: &str,
 ) -> String {
     let mut c_nv_sp_pr = El::new("p:cNvSpPr");
-    if text_box {
+    // PowerPoint writes placeholders without `txBox`: the layout slot says what the shape is.
+    if text_box && placeholder.is_none() {
         c_nv_sp_pr = c_nv_sp_pr.attr("txBox", 1);
     }
     El::new("p:sp")

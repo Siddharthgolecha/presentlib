@@ -10,3 +10,5 @@ workspace = true
 [dependencies]
 presentlib-ir.workspace = true
 
+presentlib-fonts.workspace = true
+cosmic-text.workspace = true

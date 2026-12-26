@@ -112,7 +112,7 @@ fn draw_stacked_group(
             1.0
         };
         errors.point((s_idx, s), c_idx, bx + bw * 0.5, end, divisor, |value| {
-            py + (1.0 - layout.axis.ratio_f64(value)) * ph
+            py + (1.0 - layout.axis.ratio(value)) * ph
         });
         let start = layout.axis.ratio(start);
         let end = layout.axis.ratio(end);
@@ -174,7 +174,7 @@ fn draw_clustered_group(
             .unwrap_or_else(|| series_color(spec, theme, s, s_idx));
         let rect_x = gx + s_idx as f32 * bw;
         errors.point((s_idx, s), c_idx, rect_x + bw * 0.5, v, 1.0, |value| {
-            py + (1.0 - layout.axis.ratio_f64(value)) * ph
+            py + (1.0 - layout.axis.ratio(value)) * ph
         });
         out.push_str(&format!(
             "  <rect x=\"{rect_x:.2}\" y=\"{top:.2}\" width=\"{bw:.2}\" height=\"{bh:.2}\" fill=\"{}\"/>\n",

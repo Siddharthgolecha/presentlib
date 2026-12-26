@@ -1,6 +1,7 @@
 //! CSS cascade, selector matching, `:root` variable expansion, and computed style resolution.
 
 mod animation;
+mod binding;
 mod cascade;
 mod computed;
 mod css_math;

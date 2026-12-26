@@ -194,7 +194,14 @@ fn layout_and_media_parts() -> Vec<(&'static str, Vec<u8>)> {
             "ppt/tableStyles.xml",
             text(format!("<a:tblStyleLst {NS}/>")),
         ),
-        ("ppt/slides/slide1.xml", text("<p:sld/>")),
+        (
+            "ppt/slides/slide1.xml",
+            text(slide_part(
+                "sld",
+                None,
+                "<p:sp><p:nvSpPr><p:cNvPr id=\"1\" name=\"Title\"/><p:nvPr><p:ph type=\"title\"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>30/42pt headline, 2 lines maximum, sentence case</a:t></a:r></a:p></p:txBody></p:sp>",
+            )),
+        ),
     ]
 }
 
@@ -264,6 +271,17 @@ fn dump(label: &str, bytes: &[u8], log: &mut String) {
                     writeln!(log, "  {ph:?}").unwrap();
                 }
             }
+            for sample in &p.samples {
+                writeln!(
+                    log,
+                    "sample {} {:?} shapes={} guidance={:?}",
+                    sample.number,
+                    sample.title,
+                    sample.text.len(),
+                    sample.guidance
+                )
+                .unwrap();
+            }
             for e in &p.preserved_entries {
                 writeln!(log, "keep {} {:?}", e.zip_path, e.bytes.len()).unwrap();
             }
@@ -294,6 +312,33 @@ fn template_packages_load_the_same_way() {
         found
             .find_placeholder(Some("Title Slide"), "title")
             .is_some()
+    );
+}
+
+#[test]
+fn template_layout_match_trims_the_name_from_the_package() {
+    let mut parts = layout_and_media_parts();
+    let (_, layout) = parts
+        .iter_mut()
+        .find(|(path, _)| *path == "ppt/slideLayouts/slideLayout2.xml")
+        .unwrap();
+    let xml = std::str::from_utf8(layout).unwrap();
+    *layout = xml
+        .replace("Title Slide", "Cover, imagery, half ")
+        .into_bytes();
+    let mut package = core_parts();
+    package.extend(parts);
+    let template = parse_template(&zip(&package)).unwrap();
+    let requested = "Cover, imagery, half";
+    let layout = template.find_layout(requested).unwrap();
+    assert_eq!(layout.name, "Cover, imagery, half ");
+    assert_eq!(layout.layout_num, 2);
+    assert_eq!(
+        template
+            .resolve_slide_layout(Some(requested))
+            .unwrap()
+            .layout_num,
+        2
     );
 }
 

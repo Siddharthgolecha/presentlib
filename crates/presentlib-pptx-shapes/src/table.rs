@@ -7,7 +7,8 @@ use presentlib_ir::{
     Color, HAlign, Node, NodeKind, ShapeKind, TableBorder, TableCell, TableCellOverlay, Theme,
 };
 use presentlib_layout::{
-    LayoutNode, Rect, fit_table_row_heights, table_cell_rectangles_with_heights,
+    LayoutNode, Rect, fit_table_row_heights, table_cell_font_size,
+    table_cell_rectangles_with_heights,
 };
 use presentlib_style::Background;
 use presentlib_xml::El;
@@ -21,8 +22,6 @@ const TABLE_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006/table"
 /// Smallest table frame size (pt).
 const MIN_TABLE_WIDTH_PT: f32 = 40.0;
 const MIN_TABLE_HEIGHT_PT: f32 = 20.0;
-/// Largest cell font size (pt).
-const MAX_CELL_FONT_PT: f32 = 13.0;
 /// Cell border width in EMU (0.5pt).
 const CELL_BORDER_EMU: i64 = 6350;
 /// Cell margins in EMU.
@@ -65,7 +64,8 @@ impl TablePalette {
 }
 
 fn solid_fill(color: Color) -> El {
-    El::new("a:solidFill").child(El::new("a:srgbClr").attr("val", color.to_ooxml_hex()))
+    let (tag, val) = color.ooxml_element();
+    El::new("a:solidFill").child(El::new(tag).attr("val", val))
 }
 
 /// Column widths in EMU, proportional to `weights` (equal when the count does not match).
@@ -154,7 +154,7 @@ struct CellView<'a> {
     role: CellRole,
     spans: SpanVisibility,
     /// `algn` attribute value of the cell's paragraphs.
-    align: &'static str,
+    align: HAlign,
 }
 
 impl<'a> CellView<'a> {
@@ -166,10 +166,10 @@ impl<'a> CellView<'a> {
             CellRole::Body
         };
         let align = match cell.and_then(|c| c.align) {
-            Some(HAlign::Center) => "ctr",
-            Some(HAlign::Right) => "r",
-            None if rtl => "r",
-            _ => "l",
+            Some(HAlign::Center) => HAlign::Center,
+            Some(HAlign::Right) => HAlign::Right,
+            None if rtl => HAlign::Right,
+            _ => HAlign::Left,
         };
         Self {
             cell,
@@ -210,29 +210,40 @@ impl TableRenderCtx<'_> {
         }
     }
 
-    /// Text style of a cell's runs: the table's size (capped), face and colour, bold in headers.
-    fn run_style(&self, cell: Option<&TableCell>, role: CellRole) -> RunStyle<'_> {
+    /// Text style of a cell's runs: the table's size, face and colour, bold in headers.
+    fn run_style(&self, cell: Option<&TableCell>, role: CellRole, align: HAlign) -> RunStyle<'_> {
         let default_color = cell
             .and_then(|c| c.text_color.as_deref())
             .and_then(|t| self.theme.resolve_color(t))
             .unwrap_or(self.ln.style.color);
         RunStyle {
-            font_size_pt: self.ln.style.font_size.min(MAX_CELL_FONT_PT),
+            font_size_pt: self.ln.style.font_size,
             bold: role == CellRole::Header,
             italic: self.ln.style.italic,
             color: default_color,
             opacity: self.ln.style.opacity,
             font_family: &self.ln.style.font_family,
+            font_theme: self.ln.style.font_theme,
+            math_in_title: false,
             letter_spacing_pt: self.ln.style.letter_spacing,
             text_transform: self.ln.style.text_transform,
             text_decoration: self.ln.style.text_decoration,
+            align,
             slide: None,
             slide_targets: Some(self.slide_targets),
+            inherited: None,
+            authored: presentlib_style::AuthoredText::default(),
         }
     }
 
-    fn cell_runs(&self, cell: &TableCell, role: CellRole, rels: &mut Vec<SlideRel>) -> String {
-        let run_style = self.run_style(Some(cell), role);
+    fn cell_runs(
+        &self,
+        cell: &TableCell,
+        role: CellRole,
+        align: HAlign,
+        rels: &mut Vec<SlideRel>,
+    ) -> String {
+        let run_style = self.run_style(Some(cell), role, align);
         cell.spans
             .iter()
             .map(|sp| {
@@ -264,15 +275,20 @@ impl TableRenderCtx<'_> {
         let paras = Self::cell_paragraphs(view.cell);
         // Every paragraph mark gets the cell's text size, so an empty cell (for example one
         // that holds a sparkline) is no taller than a cell with text.
-        let end_mark = end_paragraph_properties(
-            &self.run_style(view.cell, view.role),
-            self.ln.style.lang.as_deref(),
-        );
+        let run_style = self.run_style(view.cell, view.role, view.align);
         let rtl = self.ln.style.dir == presentlib_ir::TextDir::Rtl;
         El::new("a:txBody")
             .child(El::new("a:bodyPr"))
             .child(El::new("a:lstStyle"))
             .children(paras.iter().map(|para| {
+                let end_style = RunStyle {
+                    font_size_pt: table_cell_font_size(
+                        std::slice::from_ref(para),
+                        run_style.font_size_pt,
+                    ),
+                    ..run_style
+                };
+                let end_mark = end_paragraph_properties(&end_style, self.ln.style.lang.as_deref());
                 let runs = match view.cell {
                     Some(c) if view.spans == SpanVisibility::Visible => self.cell_runs(
                         &TableCell {
@@ -280,6 +296,7 @@ impl TableRenderCtx<'_> {
                             ..c.clone()
                         },
                         view.role,
+                        view.align,
                         rels,
                     ),
                     _ => String::new(),
@@ -287,11 +304,11 @@ impl TableRenderCtx<'_> {
                 El::new("a:p")
                     .child(
                         El::new("a:pPr")
-                            .attr("algn", view.align)
+                            .attr("algn", crate::text_body::drawingml_alignment(view.align))
                             .attr_opt("rtl", rtl.then_some(1)),
                     )
                     .raw(runs)
-                    .child(end_mark.clone())
+                    .child(end_mark)
             }))
     }
 

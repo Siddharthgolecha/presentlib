@@ -176,7 +176,55 @@ pub(super) fn check_deck_attributes(el: &RawElement, out: &mut Vec<Diagnostic>) 
         |v| SlideSize::try_parse(v).is_some(),
         &mut report,
     );
+    check_value(
+        first_attribute(el, &["footers"]),
+        "deck",
+        "use footers=\"template\" or footers=\"none\"; no template footers are added",
+        |v| parse_template_footers(v).is_some(),
+        &mut report,
+    );
+    check_value(
+        first_attribute(el, &["bind"]),
+        "deck",
+        "use bind=\"auto\" or bind=\"explicit\"; only explicit placeholder bindings apply",
+        |v| parse_bind(v).is_some(),
+        &mut report,
+    );
+    check_value(
+        first_attribute(el, &["template-fidelity"]),
+        "deck",
+        "use template-fidelity=\"on\" or template-fidelity=\"off\"; the template conformance checks stay on",
+        |v| parse_switch(v).is_some(),
+        &mut report,
+    );
     check_attributes(el, &mut report);
+}
+
+/// An on/off attribute value: `Some(true)` for on, `Some(false)` for off.
+pub(super) fn parse_switch(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "on" | "true" | "yes" => Some(true),
+        "off" | "false" | "no" => Some(false),
+        _ => None,
+    }
+}
+
+/// `<deck bind="...">`: `Some(true)` binds slides to template placeholders automatically.
+pub(super) fn parse_bind(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "auto" => Some(true),
+        "explicit" | "none" | "" => Some(false),
+        _ => None,
+    }
+}
+
+/// `<deck footers="...">`: `Some(true)` adds template footers, `Some(false)` leaves them out.
+pub(super) fn parse_template_footers(value: &str) -> Option<bool> {
+    match value.trim().to_ascii_lowercase().as_str() {
+        "template" => Some(true),
+        "none" | "" => Some(false),
+        _ => None,
+    }
 }
 
 // Attributes read by lowering, styling, and native output. Extension elements own their
@@ -185,18 +233,18 @@ const KNOWN_ATTRIBUTES: &str = "
 advance-after advance-on-click align align-items align-self allow-offslide alt animate
 animate-group aria-hidden aria-label arrow arrow-end arrow-end-length arrow-end-width arrow-start
 arrow-start-length arrow-start-width assistant author autofit autoplay autoscale axis background
-background-audio background-audio-loop background-audio-slides bg border border-bottom-color
+background-audio background-audio-loop background-audio-slides bg bind border border-bottom-color
 border-color border-left-color border-radius border-right-color border-top-color border-width borders
 bullet-char categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
 crop dashed datetime decorative description dir direction disabled display-eq display-r2 download
-dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size
+dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers
 font-weight for format from from-anchor gap gap-width gridline-color gridline-dash gridline-width
-gridlines group h hanging-indent header-fill header_fill headers height hidden high highlight
+gridlines group h guidance-from hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
 label-color label-interval label-points labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
-major-gridlines major-interval major-tick major-tick-mark major-unit margin marker max media min
+major-gridlines major-interval major-tick major-tick-mark major-unit margin marker master max media min
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
 numbering-start opacity open optimum order orientation output padding paragraph-margin path period
@@ -204,7 +252,7 @@ placeholder plus point points pos position poster pptx preset preview private qu
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 show-percent show-values size sizes slide slide-number slot smartart smooth span src srcset start
-stroke-width stroke_width style subject tab-stops tabindex target template text text-align
+stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
 text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
 title to to-anchor top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values

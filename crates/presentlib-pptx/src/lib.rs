@@ -2,6 +2,7 @@
 
 mod animations;
 mod eot;
+mod layout_placeholders;
 mod ooxml;
 mod package;
 mod reuse;
@@ -48,6 +49,93 @@ pub enum PptxError {
     SlideImport(String),
     #[error("invalid Zoom markup: {0}")]
     InvalidZoom(String),
+    #[error("layout '{0}' cannot be added to a template: {1}")]
+    UnsupportedLayout(String, &'static str),
+}
+
+/// One HTML `<layout>` rendered as a slide layout part, for `presentlib template build`.
+pub struct DeclaredLayout {
+    pub name: String,
+    /// `<layout master="...">`.
+    pub master: Option<String>,
+    /// The `slideLayout` part. Its master relationship points at `slideMaster1.xml`.
+    pub xml: String,
+    pub rels_xml: String,
+}
+
+/// The deck's HTML layouts as slide layout parts, with the media they use.
+pub struct DeclaredLayouts {
+    pub layouts: Vec<DeclaredLayout>,
+    /// `(zip path, bytes)` of each image or media file, numbered after the template's own.
+    pub media: Vec<(String, Vec<u8>)>,
+}
+
+/// Render every HTML `<layout>` of `deck` as a slide layout part, whether or not the deck has a
+/// template: `presentlib template build` adds them to a copy of the template. Layout artwork
+/// may use images and shapes; charts, diagrams and Zoom objects are refused.
+pub fn render_declared_layouts(
+    deck: &LayoutDeck,
+    base_dir: Option<&Path>,
+) -> Result<DeclaredLayouts, PptxError> {
+    let source = AssetSource::new(base_dir, None);
+    let media_offset = deck
+        .template_pkg
+        .as_deref()
+        .map_or(0, |t| t.max_media_index);
+    let slide_targets = HashMap::new();
+    let mut layouts = Vec::with_capacity(deck.layouts.len());
+    for layout in &deck.layouts {
+        if presentlib_layout::contains_zoom(&layout.root) {
+            return Err(PptxError::UnsupportedLayout(
+                layout.name.clone(),
+                "it holds a Zoom object",
+            ));
+        }
+        let mut parts = PackageParts::with_media_offset(media_offset);
+        let part = render_layout(
+            LayoutRenderInputs {
+                name: &layout.name,
+                layout_type: layout.layout_type.as_deref(),
+                root: &layout.root,
+                slide_count: 1,
+                theme: &deck.theme,
+                assets: source,
+                slide_targets: &slide_targets,
+            },
+            &mut parts,
+        );
+        if !parts.charts.is_empty() || !parts.diagrams.is_empty() {
+            return Err(PptxError::UnsupportedLayout(
+                layout.name.clone(),
+                "it holds a chart or a diagram",
+            ));
+        }
+        layouts.push((layout, part, parts));
+    }
+    // Media are numbered per layout above; renumber them so the layouts share one sequence.
+    let mut media = Vec::new();
+    let mut out = Vec::with_capacity(layouts.len());
+    for (layout, part, parts) in layouts {
+        let mut rels_xml = part.rels_xml;
+        for item in parts.media() {
+            let number = media_offset + media.len() + 1;
+            let renamed = format!("ppt/media/declared{number}.{}", item.ext);
+            let old_target = format!("../{}", item.zip_path.trim_start_matches("ppt/"));
+            let new_target = format!("../{}", renamed.trim_start_matches("ppt/"));
+            rels_xml = rels_xml.replace(&format!("\"{old_target}\""), &format!("\"{new_target}\""));
+            media.push((renamed, item.bytes.clone()));
+        }
+        out.push(DeclaredLayout {
+            name: layout.name.clone(),
+            master: layout.master.clone(),
+            xml: part.xml,
+            rels_xml,
+        });
+    }
+    Ok(DeclaredLayouts {
+        layouts: out,
+        media,
+    })
 }
 
 /// Write a `LayoutDeck` to a `.pptx` file on disk.
@@ -226,6 +314,7 @@ fn render_custom_layouts<'a>(
             layouts.push(render_layout(
                 LayoutRenderInputs {
                     name: &template.name,
+                    layout_type: template.layout_type.as_deref(),
                     root: &template.root,
                     slide_count: deck.slides.len(),
                     theme: &deck.theme,
@@ -255,7 +344,7 @@ fn render_slides(
                     slide,
                     slide_count: deck.slides.len(),
                     layout_rel_target: &layout_target,
-                    theme: &deck.theme,
+                    theme: slide.theme_or(&deck.theme),
                     assets,
                     slide_targets,
                 },

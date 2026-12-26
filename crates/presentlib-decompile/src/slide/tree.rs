@@ -23,6 +23,15 @@ pub(super) fn parse_sp_tree_children(
             "cxnSp" => parse_cxn_sp(child, scope, xform, ctx),
             "graphicFrame" => parse_graphic_frame(child, scope, xform, ctx),
             "AlternateContent" => {
+                if let Some(zoom) = child.children_named("Choice").find_map(|branch| {
+                    branch
+                        .child("graphicFrame")
+                        .filter(|frame| super::zoom::is_zoom(frame))
+                }) && let Some(parsed) = super::zoom::parse_zoom(zoom, scope, xform, ctx)
+                {
+                    out.push(parsed);
+                    continue;
+                }
                 let choice = child.child("Choice");
                 let chart_choice = choice.filter(|branch| {
                     branch
@@ -49,6 +58,13 @@ pub(super) fn parse_sp_tree_children(
                 }
             });
         if let Some(mut element) = parsed {
+            // A one-shape group comes back as its shape, which keeps its own properties.
+            if child.local_name == "grpSp"
+                && !matches!(element.payload, super::types::ElementPayload::Group { .. })
+            {
+                out.push(element);
+                continue;
+            }
             if let Some(props) = child.children_elements().find_map(|nv| nv.child("cNvPr")) {
                 apply_non_visual_props(&mut element, props, scope);
             }

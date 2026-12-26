@@ -3,6 +3,7 @@ use crate::axis::{axis_line_color, nice_unit};
 use crate::ooxml::chart_text_properties;
 use crate::xlsx::{col_letter, num_cell};
 use crate::{ChartError, ChartPackage};
+use presentlib_ir::chart::ChartTypography;
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{
     AxisPos, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartSpec, Color, Theme,
@@ -24,6 +25,7 @@ const PKG_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationsh
 
 #[derive(Clone, Copy, Default)]
 struct ChartExOptions<'a> {
+    typography: Option<&'a ChartTypography>,
     axis: Option<&'a ChartAxis>,
     name: Option<&'a str>,
     format: Option<&'a str>,
@@ -34,6 +36,7 @@ impl<'a> From<&'a ChartSpec> for ChartExOptions<'a> {
     fn from(spec: &'a ChartSpec) -> Self {
         let series = spec.series.first();
         Self {
+            typography: Some(&spec.typography),
             axis: spec
                 .axes
                 .iter()
@@ -51,6 +54,20 @@ impl<'a> From<&'a ChartSpec> for ChartExOptions<'a> {
 }
 
 impl ChartExOptions<'_> {
+    fn axis_size(self, pos: AxisPos) -> f32 {
+        self.typography
+            .map_or(8.5, |style| style.axis_size(pos, 8.5))
+    }
+
+    fn label_size(self, default: f32) -> f32 {
+        self.typography.map_or(default, |style| {
+            style
+                .labels_pt
+                .or(style.chart_pt)
+                .unwrap_or(default * style.scale)
+        })
+    }
+
     fn bounds(self) -> (Option<f64>, Option<f64>) {
         let Some(axis) = self.axis else {
             return (None, None);
@@ -65,11 +82,7 @@ impl ChartExOptions<'_> {
 }
 
 fn entry_value(e: &ChartExEntry) -> f64 {
-    if e.value.is_finite() {
-        f64::from(e.value)
-    } else {
-        0.0
-    }
+    if e.value.is_finite() { e.value } else { 0.0 }
 }
 
 fn running_level(before: f64, e: &ChartExEntry) -> f64 {
@@ -214,7 +227,7 @@ fn chartex_chart_xml(
     let string_dims = category_levels_xml(spec, depth);
     let values = value_points_xml(spec);
     let subtotals = subtotal_indices_xml(spec);
-    let title_xml = chart_title_xml(title);
+    let title_xml = chart_title_xml(title, options, theme);
     let series = chart_series_xml(spec, layout, &value_col, idx, &subtotals, options, theme);
     let axes = chart_axes_xml(spec, options, theme);
     let format = xml_escape(options.format.unwrap_or("General"));
@@ -261,11 +274,22 @@ fn subtotal_indices_xml(spec: &ChartExSpec) -> String {
         .collect()
 }
 
-fn chart_title_xml(title: Option<&str>) -> String {
-    title
-        .filter(|value| !value.trim().is_empty())
-        .map(|value| format!("<cx:title pos=\"t\" align=\"ctr\" overlay=\"0\"><cx:tx><cx:txData><cx:v>{}</cx:v></cx:txData></cx:tx></cx:title>", xml_escape(value)))
-        .unwrap_or_default()
+fn chart_title_xml(title: Option<&str>, options: ChartExOptions<'_>, theme: &Theme) -> String {
+    let Some(title) = title.filter(|value| !value.trim().is_empty()) else {
+        return String::new();
+    };
+    let size = options
+        .typography
+        .map_or(18.0, |style| style.title_size(18.0));
+    let tx_pr = if size == 18.0 {
+        String::new()
+    } else {
+        chart_text_properties("cx:txPr", crate::font_sz(size), Color::DEFAULT_TEXT, theme).to_xml()
+    };
+    format!(
+        r#"<cx:title pos="t" align="ctr" overlay="0"><cx:tx><cx:txData><cx:v>{}</cx:v></cx:txData></cx:tx>{tx_pr}</cx:title>"#,
+        xml_escape(title)
+    )
 }
 
 /// Relationships from the chart part to its workbook, style and colour parts.
@@ -332,6 +356,8 @@ fn chart_series_xml(
                 .to_xml()
         })
         .collect::<String>();
+    let label_size = options.label_size(8.5);
+    let tile_size = crate::font_sz(options.label_size(TREEMAP_LABEL_FONT_SZ as f32 / 100.0));
     let labels = if options.show_values {
         El::new("cx:dataLabels")
             .child_opt(options.format.map(|format| {
@@ -340,10 +366,10 @@ fn chart_series_xml(
                     .attr("sourceLinked", 0)
             }))
             .child_opt(match kind {
-                ChartExKind::Waterfall => Some(waterfall_text_properties(theme, false)),
+                ChartExKind::Waterfall => Some(waterfall_text_properties(theme, false, label_size)),
                 ChartExKind::Funnel => Some(chart_text_properties(
                     "cx:txPr",
-                    crate::VALUE_AXIS_FONT_SZ,
+                    crate::font_sz(label_size),
                     preview::label_on_fill(accents(theme)[0]),
                     theme,
                 )),
@@ -365,7 +391,7 @@ fn chart_series_xml(
                             .attr("idx", index)
                             .child(chart_text_properties(
                                 "cx:txPr",
-                                TREEMAP_LABEL_FONT_SZ,
+                                tile_size,
                                 preview::label_on_fill(*color),
                                 theme,
                             ))
@@ -385,17 +411,22 @@ fn chart_series_xml(
     )
 }
 
-fn waterfall_text_properties(theme: &Theme, muted: bool) -> El {
+fn waterfall_text_properties(theme: &Theme, muted: bool, size: f32) -> El {
     let color = if muted {
         axis_line_color(theme)
     } else {
         theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT)
     };
-    chart_text_properties("cx:txPr", crate::VALUE_AXIS_FONT_SZ, color, theme)
+    chart_text_properties("cx:txPr", crate::font_sz(size), color, theme)
 }
 
 fn chart_axes_xml(spec: &ChartExSpec, options: ChartExOptions<'_>, theme: &Theme) -> String {
     let category = |id, gap| {
+        let pos = if spec.kind == ChartExKind::Funnel {
+            AxisPos::Left
+        } else {
+            AxisPos::Bottom
+        };
         El::new("cx:axis")
             .attr("id", id)
             .child(El::new("cx:catScaling").attr("gapWidth", gap))
@@ -404,11 +435,16 @@ fn chart_axes_xml(spec: &ChartExSpec, options: ChartExOptions<'_>, theme: &Theme
                 (spec.kind == ChartExKind::Funnel)
                     .then(|| El::new("cx:spPr").child(El::new("a:ln").child(El::new("a:noFill")))),
             )
-            .child(waterfall_text_properties(theme, false))
+            .child(waterfall_text_properties(
+                theme,
+                false,
+                options.axis_size(pos),
+            ))
             .to_xml()
     };
     match spec.kind {
         ChartExKind::Waterfall => {
+            let pos = options.axis.map_or(AxisPos::Left, |axis| axis.pos);
             let scale = LevelScale::new(spec, options);
             let scaling = El::new("cx:valScaling")
                 .attr("min", scale.min)
@@ -433,7 +469,11 @@ fn chart_axes_xml(spec: &ChartExSpec, options: ChartExOptions<'_>, theme: &Theme
                         .is_none_or(|axis| axis.visible)
                         .then(|| El::new("cx:tickLabels")),
                 )
-                .child(waterfall_text_properties(theme, true));
+                .child(waterfall_text_properties(
+                    theme,
+                    true,
+                    options.axis_size(pos),
+                ));
             category(0, "0.5") + &value_axis.to_xml()
         }
         ChartExKind::Funnel => category(1, "0.06"),
@@ -620,7 +660,7 @@ fn inline_cell(col: usize, row: usize, value: &str) -> String {
 
 /// Build the chart and palette parts desktop PowerPoint expects beside a ChartEx part.
 pub fn build_chartex_styles() -> (String, String) {
-    chartex_styles(None)
+    chartex_styles(None, None)
 }
 
 pub fn build_themed_chartex_styles(spec: &ChartSpec, theme: &Theme) -> (String, String) {
@@ -629,10 +669,13 @@ pub fn build_themed_chartex_styles(spec: &ChartSpec, theme: &Theme) -> (String, 
         .as_ref()
         .filter(|chart| chart.kind == ChartExKind::Waterfall)
         .map(|_| theme);
-    chartex_styles(waterfall_theme)
+    chartex_styles(waterfall_theme, Some(&spec.typography))
 }
 
-fn chartex_styles(waterfall_theme: Option<&Theme>) -> (String, String) {
+fn chartex_styles(
+    waterfall_theme: Option<&Theme>,
+    typography: Option<&ChartTypography>,
+) -> (String, String) {
     const CS: &str = "http://schemas.microsoft.com/office/drawing/2012/chartStyle";
     const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
     let entries = [
@@ -675,7 +718,7 @@ fn chartex_styles(waterfall_theme: Option<&Theme>) -> (String, String) {
         .children(
             entries
                 .into_iter()
-                .map(|name| chartex_style_entry(name, waterfall_theme)),
+                .map(|name| chartex_style_entry(name, waterfall_theme, typography)),
         );
     let colors = El::new("cs:colorStyle")
         .attr("xmlns:cs", CS)
@@ -687,7 +730,11 @@ fn chartex_styles(waterfall_theme: Option<&Theme>) -> (String, String) {
     (style.to_document(), colors.to_document())
 }
 
-fn chartex_style_entry(name: &str, waterfall_theme: Option<&Theme>) -> El {
+fn chartex_style_entry(
+    name: &str,
+    waterfall_theme: Option<&Theme>,
+    typography: Option<&ChartTypography>,
+) -> El {
     let element = El::new(format!("cs:{name}"));
     if name == "dataPointMarkerLayout" {
         return element.attr("symbol", "circle").attr("size", "5");
@@ -734,6 +781,25 @@ fn chartex_style_entry(name: &str, waterfall_theme: Option<&Theme>) -> El {
         "axisTitle" | "categoryAxis" | "valueAxis" | "legend" | "dataLabel" => Some(1100),
         _ => None,
     };
+    let font_size = font_size.map(|size| {
+        typography.map_or(size, |style| {
+            let size_pt = size as f32 / 100.0;
+            let pt = match name {
+                "valueAxis" | "axisTitle" => style.axis_size(AxisPos::Left, size_pt),
+                "categoryAxis" => style.axis_size(AxisPos::Bottom, size_pt),
+                "dataLabel" => style
+                    .labels_pt
+                    .or(style.chart_pt)
+                    .unwrap_or(size_pt * style.scale),
+                "legend" => style
+                    .legend_pt
+                    .or(style.chart_pt)
+                    .unwrap_or(size_pt * style.scale),
+                _ => style.title_size(size_pt),
+            };
+            crate::font_sz(pt)
+        })
+    });
     element
         .child(line)
         .child(fill)

@@ -79,7 +79,7 @@ crates/presentlib-cli/tests/fixtures/features/v02_features.html
 crates/presentlib-cli/tests/fixtures/features/v021_features.html
  hybrid split=false
   deck.html: len=8282 hash=1fbdd1f22b7c4ba2
-  styles.css: len=8839 hash=3f1123874907ea8d
+  styles.css: len=8841 hash=ccb2a6902cddaa18
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
   asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
@@ -87,7 +87,7 @@ crates/presentlib-cli/tests/fixtures/features/v021_features.html
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid split=true
   deck.html: len=504 hash=87b09fc7c8f90b8a
-  styles.css: len=8839 hash=3f1123874907ea8d
+  styles.css: len=8841 hash=ccb2a6902cddaa18
   slides/slide-01.html: len=3004 hash=fd1a14448afc4e57
   slides/slide-02.html: len=2308 hash=34ed7dc42d90aaa3
   slides/slide-03.html: len=2232 hash=3326fed98d7707e1
@@ -98,7 +98,7 @@ crates/presentlib-cli/tests/fixtures/features/v021_features.html
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
   deck.html: len=8488 hash=77bdfa95605e6468
-  styles.css: len=8839 hash=3f1123874907ea8d
+  styles.css: len=8841 hash=ccb2a6902cddaa18
   exact-overrides.css: len=6639 hash=1c5d7313fde62ea8
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
@@ -107,7 +107,7 @@ crates/presentlib-cli/tests/fixtures/features/v021_features.html
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=true
   deck.html: len=559 hash=a98dafe5da58f9fb
-  styles.css: len=8839 hash=3f1123874907ea8d
+  styles.css: len=8841 hash=ccb2a6902cddaa18
   exact-overrides.css: len=6639 hash=1c5d7313fde62ea8
   slides/slide-01.html: len=3121 hash=9d91f2f88e1efea1
   slides/slide-02.html: len=2325 hash=87f233fb5b75f4f7
@@ -119,7 +119,7 @@ crates/presentlib-cli/tests/fixtures/features/v021_features.html
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
   deck.html: len=7898 hash=d827d5320a7c5eaa
-  styles.css: len=10178 hash=35f94ce09a546eb7
+  styles.css: len=10180 hash=f8aa19ab59bcbd76
   asset assets/image-01.svg: len=500 hash=719f4d1a4153f875
   asset assets/image-02.svg: len=278 hash=3acfcc2e86afebb2
   asset assets/image-03.svg: len=265 hash=fe4b4e20ec1dde74
@@ -127,7 +127,7 @@ crates/presentlib-cli/tests/fixtures/features/v021_features.html
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=true
   deck.html: len=504 hash=87b09fc7c8f90b8a
-  styles.css: len=10178 hash=35f94ce09a546eb7
+  styles.css: len=10180 hash=f8aa19ab59bcbd76
   slides/slide-01.html: len=2766 hash=3595857aed4782eb
   slides/slide-02.html: len=2275 hash=c4d89bcbdebfea3b
   slides/slide-03.html: len=2199 hash=dae452c400d06309
@@ -138,45 +138,45 @@ crates/presentlib-cli/tests/fixtures/features/v021_features.html
   warnings: len=2 hash=09612b07b5ecb5a5
 crates/presentlib-cli/tests/fixtures/features/v060_features.html
  hybrid split=false
-  deck.html: len=6715 hash=ae1ef78686ccc32e
-  styles.css: len=7080 hash=55f176a80c246cf0
+  deck.html: len=6669 hash=e6b975f751023dad
+  styles.css: len=6986 hash=0b9621b9fc284ea4
   data.js: len=381 hash=c135f9bb760507bc
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid split=true
   deck.html: len=304 hash=53b46238cda54601
-  styles.css: len=7080 hash=55f176a80c246cf0
+  styles.css: len=6986 hash=0b9621b9fc284ea4
   data.js: len=381 hash=c135f9bb760507bc
-  slides/slide-01.html: len=2648 hash=15b0ecd444491010
-  slides/slide-02.html: len=1583 hash=2148d5c572addb6b
-  slides/slide-03.html: len=2100 hash=d715aa024b8a0f95
+  slides/slide-01.html: len=2606 hash=3c3c87f1b06c9675
+  slides/slide-02.html: len=1583 hash=41efd6185ee8c4b8
+  slides/slide-03.html: len=2100 hash=1e057840f410b60a
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=7352 hash=b328fc40b772064f
-  styles.css: len=5629 hash=bab79e4c864209ef
-  exact-overrides.css: len=5424 hash=5ce678091d867e1f
+  deck.html: len=7308 hash=732c8639bfc1a8e0
+  styles.css: len=5485 hash=f0822019b46ac66e
+  exact-overrides.css: len=5299 hash=1976c3987e3d0908
   data.js: len=381 hash=c135f9bb760507bc
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=true
   deck.html: len=359 hash=1eab20773e27995c
-  styles.css: len=5629 hash=bab79e4c864209ef
-  exact-overrides.css: len=5424 hash=5ce678091d867e1f
+  styles.css: len=5485 hash=f0822019b46ac66e
+  exact-overrides.css: len=5299 hash=1976c3987e3d0908
   data.js: len=381 hash=c135f9bb760507bc
-  slides/slide-01.html: len=3013 hash=c9e97a353f65f508
-  slides/slide-02.html: len=1745 hash=4dc7e8248edeca45
-  slides/slide-03.html: len=2119 hash=1118db4a66d22dab
+  slides/slide-01.html: len=2973 hash=d3274d5e08606432
+  slides/slide-02.html: len=1745 hash=5b29d2dc203e21f0
+  slides/slide-03.html: len=2119 hash=3727635dfa0665d1
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=6677 hash=a453f6d8100ff704
-  styles.css: len=7404 hash=fdfabc9056d6417d
+  deck.html: len=6631 hash=e7ea3a93a677c141
+  styles.css: len=7310 hash=a607a167f3a088cd
   data.js: len=381 hash=c135f9bb760507bc
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=true
   deck.html: len=304 hash=53b46238cda54601
-  styles.css: len=7404 hash=fdfabc9056d6417d
+  styles.css: len=7310 hash=a607a167f3a088cd
   data.js: len=381 hash=c135f9bb760507bc
-  slides/slide-01.html: len=2648 hash=15b0ecd444491010
-  slides/slide-02.html: len=1583 hash=2148d5c572addb6b
-  slides/slide-03.html: len=2070 hash=2ee6c80db251caab
+  slides/slide-01.html: len=2606 hash=3c3c87f1b06c9675
+  slides/slide-02.html: len=1583 hash=41efd6185ee8c4b8
+  slides/slide-03.html: len=2070 hash=ada4bb8ded1ea452
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/charts_gallery.html
  hybrid split=false
@@ -222,8 +222,15 @@ examples/charts_gallery.html
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/smartart_gallery.html
  hybrid split=false
-  deck.html: len=33559 hash=40266b98ea827ea4
+  deck.html: len=33741 hash=dbea75cf262fbb05
   styles.css: len=5297 hash=238e16f5fcc72f39
+  asset assets/image-01.jpg: len=72024 hash=9133c50059713c66
+  asset assets/image-02.jpg: len=82410 hash=f77b7d81de423c57
+  asset assets/image-03.jpg: len=146113 hash=17fb5bf8924897f2
+  asset assets/image-04.jpg: len=20013 hash=697ff0c9fb345497
+  asset assets/image-05.jpg: len=14944 hash=635ac4fa4f29a9c3
+  asset assets/image-06.jpg: len=37960 hash=0d0f6f5c9dc50125
+  asset assets/image-07.jpg: len=198998 hash=2ca4ab7cca7c0fa6
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid split=true
   deck.html: len=525 hash=fc9b49b2d55b7373
@@ -237,12 +244,26 @@ examples/smartart_gallery.html
   slides/slide-07.html: len=3195 hash=6ae30e80b1e85f5f
   slides/slide-08.html: len=3457 hash=74b30e06446bde0c
   slides/slide-09.html: len=3824 hash=360b609cf56e4787
-  slides/slide-10.html: len=3112 hash=48ffd9498a155423
+  slides/slide-10.html: len=3294 hash=810c865de301e028
+  asset assets/image-01.jpg: len=72024 hash=9133c50059713c66
+  asset assets/image-02.jpg: len=82410 hash=f77b7d81de423c57
+  asset assets/image-03.jpg: len=146113 hash=17fb5bf8924897f2
+  asset assets/image-04.jpg: len=20013 hash=697ff0c9fb345497
+  asset assets/image-05.jpg: len=14944 hash=635ac4fa4f29a9c3
+  asset assets/image-06.jpg: len=37960 hash=0d0f6f5c9dc50125
+  asset assets/image-07.jpg: len=198998 hash=2ca4ab7cca7c0fa6
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=34075 hash=9645ba694dad0d8c
+  deck.html: len=34257 hash=9af2ac474fdd23b7
   styles.css: len=5297 hash=238e16f5fcc72f39
   exact-overrides.css: len=12347 hash=60aa830a394c4fb0
+  asset assets/image-01.jpg: len=72024 hash=9133c50059713c66
+  asset assets/image-02.jpg: len=82410 hash=f77b7d81de423c57
+  asset assets/image-03.jpg: len=146113 hash=17fb5bf8924897f2
+  asset assets/image-04.jpg: len=20013 hash=697ff0c9fb345497
+  asset assets/image-05.jpg: len=14944 hash=635ac4fa4f29a9c3
+  asset assets/image-06.jpg: len=37960 hash=0d0f6f5c9dc50125
+  asset assets/image-07.jpg: len=198998 hash=2ca4ab7cca7c0fa6
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=true
   deck.html: len=580 hash=6f769ffb752e1f32
@@ -257,11 +278,25 @@ examples/smartart_gallery.html
   slides/slide-07.html: len=3263 hash=06e8997eedd7c9d3
   slides/slide-08.html: len=3542 hash=8b090a654db79118
   slides/slide-09.html: len=3875 hash=82586710a6f49020
-  slides/slide-10.html: len=3169 hash=f735c568d6920efe
+  slides/slide-10.html: len=3351 hash=63523effabdf456b
+  asset assets/image-01.jpg: len=72024 hash=9133c50059713c66
+  asset assets/image-02.jpg: len=82410 hash=f77b7d81de423c57
+  asset assets/image-03.jpg: len=146113 hash=17fb5bf8924897f2
+  asset assets/image-04.jpg: len=20013 hash=697ff0c9fb345497
+  asset assets/image-05.jpg: len=14944 hash=635ac4fa4f29a9c3
+  asset assets/image-06.jpg: len=37960 hash=0d0f6f5c9dc50125
+  asset assets/image-07.jpg: len=198998 hash=2ca4ab7cca7c0fa6
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=32082 hash=18dc7a47f182ad43
+  deck.html: len=32264 hash=0935e25fc0b90e96
   styles.css: len=10484 hash=7cd2627d61773f18
+  asset assets/image-01.jpg: len=72024 hash=9133c50059713c66
+  asset assets/image-02.jpg: len=82410 hash=f77b7d81de423c57
+  asset assets/image-03.jpg: len=146113 hash=17fb5bf8924897f2
+  asset assets/image-04.jpg: len=20013 hash=697ff0c9fb345497
+  asset assets/image-05.jpg: len=14944 hash=635ac4fa4f29a9c3
+  asset assets/image-06.jpg: len=37960 hash=0d0f6f5c9dc50125
+  asset assets/image-07.jpg: len=198998 hash=2ca4ab7cca7c0fa6
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=true
   deck.html: len=525 hash=fc9b49b2d55b7373
@@ -275,7 +310,14 @@ examples/smartart_gallery.html
   slides/slide-07.html: len=2953 hash=8eed8f8c25af9557
   slides/slide-08.html: len=3182 hash=e4f7508cd4ef4ada
   slides/slide-09.html: len=3688 hash=c807bb4be6d16f78
-  slides/slide-10.html: len=2977 hash=32a858e82814c183
+  slides/slide-10.html: len=3159 hash=73bd92066c244e28
+  asset assets/image-01.jpg: len=72024 hash=9133c50059713c66
+  asset assets/image-02.jpg: len=82410 hash=f77b7d81de423c57
+  asset assets/image-03.jpg: len=146113 hash=17fb5bf8924897f2
+  asset assets/image-04.jpg: len=20013 hash=697ff0c9fb345497
+  asset assets/image-05.jpg: len=14944 hash=635ac4fa4f29a9c3
+  asset assets/image-06.jpg: len=37960 hash=0d0f6f5c9dc50125
+  asset assets/image-07.jpg: len=198998 hash=2ca4ab7cca7c0fa6
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/data_driven.html
  hybrid split=false
@@ -360,8 +402,8 @@ examples/guide/08-integration/multifile/deck.html
   warnings: len=2 hash=09612b07b5ecb5a5
 crates/presentlib-cli/tests/fixtures/coverage/deck.html
  hybrid split=false
-  deck.html: len=20783 hash=895aef0fc44d32b5
-  styles.css: len=12590 hash=faf8846b47d0536e
+  deck.html: len=20776 hash=422b225412eea7f4
+  styles.css: len=12559 hash=39bbba1eed30a87c
   data.js: len=150 hash=848a9e2a3c1f7654
   asset assets/image-01.svg: len=496 hash=82efd83fbd01d78f
   asset assets/image-02.svg: len=141 hash=3bf982e83a766896
@@ -378,10 +420,10 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid split=true
   deck.html: len=386 hash=76449813c2e1fda8
-  styles.css: len=12590 hash=faf8846b47d0536e
+  styles.css: len=12559 hash=39bbba1eed30a87c
   data.js: len=150 hash=848a9e2a3c1f7654
   slides/slide-01.html: len=1287 hash=2bd2130d88a4f5f1
-  slides/slide-02.html: len=893 hash=26e52b78c957fcad
+  slides/slide-02.html: len=886 hash=6f9401d17fc48cd0
   slides/slide-03.html: len=3051 hash=71403343d60d6ac0
   slides/slide-04.html: len=8627 hash=83cf70c3c2a66a18
   slides/slide-05.html: len=1164 hash=b0b611ab74a704b0
@@ -400,9 +442,9 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   asset assets/image-12.png: len=1231 hash=2c357f0f631b8912
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=21166 hash=47b1b1f3399757b9
-  styles.css: len=11851 hash=fcd9ed38867f81d3
-  exact-overrides.css: len=11068 hash=ec56e5760210362c
+  deck.html: len=21159 hash=9470589be6142858
+  styles.css: len=11820 hash=7650558eb58cca15
+  exact-overrides.css: len=11068 hash=4ad1d4bd79ffc89f
   data.js: len=150 hash=848a9e2a3c1f7654
   asset assets/image-01.svg: len=496 hash=82efd83fbd01d78f
   asset assets/image-02.svg: len=141 hash=3bf982e83a766896
@@ -419,11 +461,11 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=true
   deck.html: len=441 hash=cd9e5f131a8a8ad7
-  styles.css: len=11851 hash=fcd9ed38867f81d3
-  exact-overrides.css: len=11068 hash=ec56e5760210362c
+  styles.css: len=11820 hash=7650558eb58cca15
+  exact-overrides.css: len=11068 hash=4ad1d4bd79ffc89f
   data.js: len=150 hash=848a9e2a3c1f7654
   slides/slide-01.html: len=1320 hash=bc02817928b5da16
-  slides/slide-02.html: len=999 hash=4ab83e4c0582d280
+  slides/slide-02.html: len=992 hash=0f2378b35c82482b
   slides/slide-03.html: len=3102 hash=c3253589f15d46e5
   slides/slide-04.html: len=8661 hash=951e4d2adf61ea9d
   slides/slide-05.html: len=1248 hash=b011b1d2148d3367
@@ -442,8 +484,8 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   asset assets/image-12.png: len=1231 hash=2c357f0f631b8912
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=20792 hash=8c8c4f8785bf8b3c
-  styles.css: len=15531 hash=a4a00af4817c2517
+  deck.html: len=20785 hash=fdb1b2675ea2baef
+  styles.css: len=15500 hash=48680507858a6947
   data.js: len=150 hash=848a9e2a3c1f7654
   asset assets/image-01.svg: len=496 hash=82efd83fbd01d78f
   asset assets/image-02.svg: len=141 hash=3bf982e83a766896
@@ -460,10 +502,10 @@ crates/presentlib-cli/tests/fixtures/coverage/deck.html
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=true
   deck.html: len=386 hash=76449813c2e1fda8
-  styles.css: len=15531 hash=a4a00af4817c2517
+  styles.css: len=15500 hash=48680507858a6947
   data.js: len=150 hash=848a9e2a3c1f7654
   slides/slide-01.html: len=1213 hash=42006cc9108c7921
-  slides/slide-02.html: len=893 hash=ac8ad078b2e40931
+  slides/slide-02.html: len=886 hash=e988e491b806b554
   slides/slide-03.html: len=2976 hash=da5bd11f7a9b6c43
   slides/slide-04.html: len=8695 hash=a99de7815fac13a2
   slides/slide-05.html: len=1164 hash=a24125b31f42dcd9

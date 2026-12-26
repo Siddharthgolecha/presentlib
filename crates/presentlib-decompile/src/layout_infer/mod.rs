@@ -350,6 +350,7 @@ mod tests {
             audio: Default::default(),
             inherited_elements: Vec::new(),
             elements,
+            source_words: Vec::new(),
         }
     }
 

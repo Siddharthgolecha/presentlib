@@ -35,7 +35,7 @@ fn axis_with_title(spec: &ChartSpec, pos: AxisPos) -> Option<&ChartAxis> {
 
 fn title_room(spec: &ChartSpec, pos: AxisPos, with_titles: bool) -> f32 {
     if with_titles && axis_with_title(spec, pos).is_some() {
-        TITLE_ROOM
+        TITLE_ROOM * spec.typography.axis_size(pos, 9.5) / 9.5
     } else {
         0.0
     }
@@ -70,16 +70,21 @@ pub(super) fn plot_rect(
         .axes
         .iter()
         .any(|axis| axis.pos == AxisPos::Left && !axis.visible);
+    let value_text_scale = |pos| spec.typography.axis_size(pos, 8.5) / 8.5;
     let pad_l = if spec.kind == presentlib_ir::ChartKind::Line && spec.rtl && left_axis_hidden {
         13.0
     } else {
-        30.0
+        30.0 * value_text_scale(AxisPos::Left)
     } + title_room(spec, AxisPos::Left, with_titles);
-    let pad_r =
-        (if secondary { 34.0 } else { 12.0 }) + title_room(spec, AxisPos::Right, with_titles);
+    let pad_r = (if secondary {
+        34.0 * value_text_scale(AxisPos::Right)
+    } else {
+        12.0
+    }) + title_room(spec, AxisPos::Right, with_titles);
     let pad_t = 12.0 + title_room(spec, AxisPos::Top, with_titles);
-    let pad_b =
-        22.0 + category_label_extra_room(spec) + title_room(spec, AxisPos::Bottom, with_titles);
+    let pad_b = 22.0 * (spec.typography.axis_size(AxisPos::Bottom, 10.0) / 10.0).max(1.0)
+        + category_label_extra_room(spec)
+        + title_room(spec, AxisPos::Bottom, with_titles);
     (
         frame.x + pad_l,
         frame.y + pad_t,
@@ -117,11 +122,12 @@ pub(super) fn draw_axis_titles(
             AxisPos::Bottom => (mid_x, frame.y + frame.height - 4.0, None),
             AxisPos::Top => (mid_x, frame.y + 9.0, None),
         };
+        let size = spec.typography.axis_size(axis.pos, 9.5);
         let transform = rotate
             .map(|deg| format!(" transform=\"rotate({deg} {x:.2} {y:.2})\""))
             .unwrap_or_default();
         out.push_str(&format!(
-            "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\"{transform} font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+            "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\"{transform} font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{}</text>\n",
             xml_escape(&theme.body_font),
             muted.to_css(),
             xml_escape(title)
@@ -201,7 +207,7 @@ pub(super) fn category_label_extra_room(spec: &ChartSpec) -> f32 {
 
 /// PowerPoint uses the inside base for negative columns with room and falls
 /// back below the segment when its label would be taller than the bar.
-pub(super) fn clustered_column_label_y(top: f32, height: f32, plot_top: f32, value: f32) -> f32 {
+pub(super) fn clustered_column_label_y(top: f32, height: f32, plot_top: f32, value: f64) -> f32 {
     if value >= 0.0 {
         (top - 7.0).max(plot_top + 4.0)
     } else if height >= 15.0 {
@@ -214,7 +220,7 @@ pub(super) fn clustered_column_label_y(top: f32, height: f32, plot_top: f32, val
 /// A data label centred on `at`, drawn with the label number `format`.
 pub(super) fn value_label(
     at: Point,
-    v: f32,
+    v: f64,
     format: Option<&str>,
     color: Color,
     frame: Frame,
@@ -250,8 +256,14 @@ impl TickSide {
 }
 
 /// One axis number, placed beside the axis.
-pub(crate) fn tick_text(at: Point, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
-    let size = crate::VALUE_AXIS_FONT_SZ as f32 / 100.0;
+pub(crate) fn tick_text(
+    at: Point,
+    anchor: &str,
+    text: &str,
+    size: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
     let Point { x, y } = at;
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     out.push_str(&format!(
@@ -329,7 +341,7 @@ fn draw_major_ticks(
         color: axis_color,
     };
     for value in axis.major_values() {
-        let ratio = axis.ratio_f64(value);
+        let ratio = axis.ratio(value);
         if axis.gridlines {
             draw_rule(
                 gridline_segment(plot, side, ratio),
@@ -350,7 +362,7 @@ fn draw_major_ticks(
             TickSide::Right => (Point::new(anchor.0 + 2.0, anchor.1), "start"),
             TickSide::Bottom => (Point::new(anchor.0, anchor.1 + 5.5), "middle"),
         };
-        tick_text(point, alignment, &text, theme, out);
+        tick_text(point, alignment, &text, axis.font_size_pt, theme, out);
     }
 }
 
@@ -371,7 +383,7 @@ fn draw_minor_ticks(
         color: axis_line_color(theme),
     };
     for value in axis.minor_values() {
-        let ratio = axis.ratio_f64(value);
+        let ratio = axis.ratio(value);
         if axis.minor_gridlines {
             draw_rule(
                 gridline_segment(plot, side, ratio),
@@ -519,7 +531,7 @@ pub(crate) fn category_count(spec: &ChartSpec) -> usize {
 }
 
 /// Contiguous drawn points, with their original category offset.
-pub(super) fn finite_runs(values: &[f32]) -> impl Iterator<Item = (usize, &[f32])> {
+pub(super) fn finite_runs(values: &[f64]) -> impl Iterator<Item = (usize, &[f64])> {
     let mut offset = 0;
     values
         .split(|value| !value.is_finite())
@@ -531,7 +543,7 @@ pub(super) fn finite_runs(values: &[f32]) -> impl Iterator<Item = (usize, &[f32]
 }
 
 /// Value of a series at a category, treating a missing value as zero.
-pub(super) fn value_at(series: &ChartSeries, index: usize) -> f32 {
+pub(super) fn value_at(series: &ChartSeries, index: usize) -> f64 {
     series
         .values
         .get(index)
@@ -541,7 +553,7 @@ pub(super) fn value_at(series: &ChartSeries, index: usize) -> f32 {
 }
 
 /// Totals used to normalize positive and negative segments independently in a percent stack.
-pub(super) fn category_totals(spec: &ChartSpec, index: usize) -> [f32; 2] {
+pub(super) fn category_totals(spec: &ChartSpec, index: usize) -> [f64; 2] {
     spec.series.iter().fold([0.0; 2], |mut totals, series| {
         let value = value_at(series, index);
         totals[usize::from(value >= 0.0)] += value.abs();
@@ -570,11 +582,11 @@ impl Stacking {
 
 /// Baseline and endpoint for a stacked segment, in value-axis units.
 pub(super) fn stack_segment(
-    value: f32,
-    ends: &mut [f32; 2],
-    totals: [f32; 2],
+    value: f64,
+    ends: &mut [f64; 2],
+    totals: [f64; 2],
     percent: bool,
-) -> (f32, f32) {
+) -> (f64, f64) {
     let side = usize::from(value >= 0.0);
     let start = ends[side];
     let increment = if percent && totals[side] > 0.0 {
@@ -707,9 +719,9 @@ pub(super) fn draw_ref_lines_svg(
     }
 }
 
-pub(super) fn fmt_num(v: f32) -> String {
+pub(super) fn fmt_num(v: f64) -> String {
     if (v - v.round()).abs() < 0.01 {
-        format!("{}", v.round() as i64)
+        format!("{v:.0}")
     } else {
         format!("{v:.1}")
     }
@@ -726,7 +738,7 @@ pub(super) fn label_format<'a>(spec: &'a ChartSpec, s: &'a ChartSeries) -> Optio
 /// separators (`#,##0`), scaling commas (`#,##0,`), percent (`0%`), quoted or escaped literals
 /// (`"$"0.0"B"`) and bracketed colours, which are skipped. A missing, `General` or unrecognised code
 /// falls back to [`fmt_num`].
-pub(crate) fn fmt_label(v: f32, format: Option<&str>) -> String {
+pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
     let Some(code) = format
         .map(str::trim)
         .filter(|c| !c.is_empty() && !c.eq_ignore_ascii_case("general"))
@@ -789,7 +801,7 @@ pub(crate) fn fmt_label(v: f32, format: Option<&str>) -> String {
         .filter(|&c| matches!(c, '#' | '?'))
         .count();
     let grouping = int_part.trim_end_matches(',').contains(',');
-    let mut value = f64::from(v) / 1000f64.powi(scaling as i32);
+    let mut value = v / 1000f64.powi(scaling as i32);
     if percent {
         value *= 100.0;
     }
@@ -902,7 +914,8 @@ pub(super) fn draw_trendlines(
             let poly: String = pts
                 .iter()
                 .map(|&(idx, val)| {
-                    let ratio = x_axis.map_or((idx + 0.5) / cats as f32, |axis| axis.ratio(idx));
+                    let ratio =
+                        x_axis.map_or(((idx + 0.5) / cats as f64) as f32, |axis| axis.ratio(idx));
                     let ratio = if x_axis.is_none() && spec.rtl {
                         1.0 - ratio
                     } else {
@@ -930,6 +943,7 @@ pub(super) fn draw_trendlines(
                     Point::new(plot.x + plot.w - TREND_LABEL_RIGHT_INSET, label_y),
                     "end",
                     &label,
+                    axis.font_size_pt,
                     theme,
                     out,
                 );

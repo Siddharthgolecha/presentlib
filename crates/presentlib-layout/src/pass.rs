@@ -74,6 +74,8 @@ pub(crate) fn layout_with_fonts(
         sections: styled.sections.clone(),
         loaded_fonts,
         template_pkg: styled.template_pkg.clone(),
+        theme_overrides_template: styled.theme_overrides_template,
+        no_template_fidelity: styled.no_template_fidelity,
         theme: styled.theme.clone(),
         width_pt: styled.width_pt,
         height_pt: styled.height_pt,
@@ -98,6 +100,22 @@ fn layout_reference_message(
         ))
     } else if !matches_html_layout && !matches_tpl_layout {
         Some(format!("<slide> references unknown layout '{layout_name}'"))
+    } else if let Some(tpl) = template
+        && let candidates = tpl.layout_candidates(layout_name)
+        && candidates.len() > 1
+    {
+        let names: Vec<String> = candidates
+            .iter()
+            .map(|l| match &l.master_name {
+                Some(master) => format!("'{master}/{}'", l.name),
+                None => format!("'{}'", l.zip_path),
+            })
+            .collect();
+        Some(format!(
+            "layout '{layout_name}' is ambiguous: it names a layout in more than one master; \
+             use one of {}",
+            names.join(", ")
+        ))
     } else {
         None
     }
@@ -118,6 +136,8 @@ fn collect_slot_rects(node: &LayoutNode, out: &mut Vec<(Rect, Option<String>)>) 
 struct SlideKey<'a> {
     index: usize,
     layout: Option<&'a str>,
+    /// Laying out an HTML `<layout>` itself, where `placeholder=` declares a placeholder.
+    declares_layout: bool,
 }
 
 /// Shared state for laying out every slide and template of one deck.
@@ -138,6 +158,7 @@ impl LayoutPass<'_> {
         let key = SlideKey {
             index: 0,
             layout: None,
+            declares_layout: true,
         };
         let root = self.layout_tree(&lo.root, key, None);
         let mut slots = Vec::new();
@@ -161,6 +182,8 @@ impl LayoutPass<'_> {
             .filter(|r| r.width > 0.0 && r.height > 0.0);
         LayoutTemplate {
             name: lo.name.clone(),
+            layout_type: lo.layout_type.clone(),
+            master: lo.master.clone(),
             root,
             slot,
         }
@@ -196,6 +219,7 @@ impl LayoutPass<'_> {
         let key = SlideKey {
             index: slide_idx,
             layout: s.layout.as_deref(),
+            declares_layout: false,
         };
         let mut root = self.layout_tree(&s.root, key, slot);
         self.audio.slide(
@@ -220,6 +244,7 @@ impl LayoutPass<'_> {
             advance: s.advance,
             animations,
             layout: s.layout.clone(),
+            theme: s.theme.clone(),
             width_pt: styled.width_pt,
             height_pt: styled.height_pt,
             root,
@@ -316,6 +341,7 @@ impl LayoutPass<'_> {
             theme: &self.styled.theme,
             template_pkg: self.styled.template_pkg.as_deref(),
             slide_layout: slide.layout,
+            declares_layout: slide.declares_layout,
             env: self.env,
             diagram_provider: self.diagram_provider,
             img_cache: &mut *self.img_cache,

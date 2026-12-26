@@ -72,6 +72,9 @@ pub(crate) struct ColorScope<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct PlaceholderInfo {
     pub rect: Option<Rect>,
+    /// The bullet of each paragraph level, from the master's text styles and the master and
+    /// layout placeholders' list styles.
+    pub bullets: crate::text::ListBullets,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -82,6 +85,9 @@ pub struct LayoutInheritance {
     pub placeholders: HashMap<(String, String), PlaceholderInfo>,
     pub clr_map_override: Option<HashMap<String, String>>,
     pub artwork: Vec<(String, XmlNode)>,
+    /// The nearest `<p:bg>` as written, so it can be resolved again through a colour map that
+    /// replaces the one it was first resolved with.
+    pub background_xml: Option<XmlNode>,
 }
 
 impl PptxTheme {
@@ -91,6 +97,29 @@ impl PptxTheme {
             theme.parse_theme_xml(&root);
         }
         if let Ok(Some(master)) = pkg.read_xml("ppt/slideMasters/slideMaster1.xml")
+            && let Some(clr_map) = master.child("clrMap")
+        {
+            for (k, v) in &clr_map.attrs {
+                theme.clr_map.insert(k.clone(), v.clone());
+            }
+        }
+        theme
+    }
+
+    /// The theme of one slide master, with that master's colour map. Falls back to the first
+    /// theme when the master has no theme relationship.
+    pub fn load_for_master(pkg: &mut PptxPackage<'_>, master_path: &str) -> Self {
+        let theme_path = pkg
+            .read_rels_for(master_path)
+            .values()
+            .find(|r| r.rel_type.ends_with("/theme"))
+            .map(|r| resolve_rel_target(master_path, &r.target))
+            .unwrap_or_else(|| "ppt/theme/theme1.xml".to_owned());
+        let mut theme = Self::default();
+        if let Ok(Some(root)) = pkg.read_xml(&theme_path) {
+            theme.parse_theme_xml(&root);
+        }
+        if let Ok(Some(master)) = pkg.read_xml(master_path)
             && let Some(clr_map) = master.child("clrMap")
         {
             for (k, v) in &clr_map.attrs {
@@ -302,11 +331,40 @@ pub fn load_slide_inheritance(
     }
 
     if let Some(layout_xml) = layout_xml {
+        // A layout can replace the master's colour map; its background and everything on the
+        // slide then resolve through the replacement.
+        if let Some(mapping) = clr_map_override_of(&layout_xml) {
+            info.clr_map_override = Some(mapping);
+            // An inherited master background resolves through the layout's colour map.
+            if let Some(bg) = &info.background_xml {
+                info.background = resolve_background(bg, theme, info.clr_map_override.as_ref())
+                    .or(info.background.take());
+            }
+        }
         extract_bg_and_placeholders(&layout_xml, theme, &mut info);
         collect_artwork(&layout_xml, &layout_path, &mut info);
     }
 
     info
+}
+
+/// A part's `<p:clrMapOvr><a:overrideClrMapping>`, when it replaces the colour map.
+pub(crate) fn clr_map_override_of(part: &XmlNode) -> Option<HashMap<String, String>> {
+    let mapping = part.child("clrMapOvr")?.child("overrideClrMapping")?;
+    Some(mapping.attrs.iter().cloned().collect())
+}
+
+/// The slide master a slide's layout belongs to.
+pub(crate) fn slide_master_path(pkg: &mut PptxPackage<'_>, slide_path: &str) -> Option<String> {
+    let layout = pkg
+        .read_rels_for(slide_path)
+        .values()
+        .find(|r| r.rel_type.ends_with("/slideLayout"))
+        .map(|r| resolve_rel_target(slide_path, &r.target))?;
+    pkg.read_rels_for(&layout)
+        .values()
+        .find(|r| r.rel_type.ends_with("/slideMaster"))
+        .map(|r| resolve_rel_target(&layout, &r.target))
 }
 
 fn collect_artwork(root: &XmlNode, part: &str, info: &mut LayoutInheritance) {
@@ -330,22 +388,33 @@ fn collect_artwork(root: &XmlNode, part: &str, info: &mut LayoutInheritance) {
     }
 }
 
+/// A `<p:bg>`'s fill, resolved through `clr_map`.
+pub(crate) fn resolve_background(
+    bg: &XmlNode,
+    theme: &PptxTheme,
+    clr_map: Option<&HashMap<String, String>>,
+) -> Option<Background> {
+    if let Some(bg_pr) = bg.child("bgPr") {
+        return theme.resolve_fill(bg_pr, clr_map);
+    }
+    let bg_ref = bg.child("bgRef")?;
+    theme
+        .resolve_color_with_map(bg_ref, clr_map)
+        .map(Background::Solid)
+}
+
 fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut LayoutInheritance) {
     let Some(csld) = root.child("cSld") else {
         return;
     };
     if let Some(bg) = csld.child("bg") {
-        if let Some(bg_pr) = bg.child("bgPr")
-            && let Some(fill) = theme.resolve_fill(bg_pr, info.clr_map_override.as_ref())
-        {
+        info.background_xml = Some(bg.clone());
+        if let Some(fill) = resolve_background(bg, theme, info.clr_map_override.as_ref()) {
             info.background = Some(fill);
-        } else if let Some(bg_ref) = bg.child("bgRef")
-            && let Some(c) = theme.resolve_color_with_map(bg_ref, info.clr_map_override.as_ref())
-        {
-            info.background = Some(Background::Solid(c));
         }
     }
 
+    let tx_styles = root.child("txStyles");
     if let Some(sp_tree) = csld.child("spTree") {
         for sp in sp_tree.children_named("sp") {
             let Some(ph) = sp
@@ -357,16 +426,74 @@ fn extract_bg_and_placeholders(root: &XmlNode, theme: &PptxTheme, info: &mut Lay
             };
             let ph_type = ph.attr("type").unwrap_or("").to_string();
             let ph_idx = ph.attr("idx").unwrap_or("").to_string();
+            // A layout placeholder without its own frame keeps the master's, matched by type
+            // (a layout footer idx="12" inherits the master footer idx="3"). A master has only
+            // title, body and footer placeholders: a cover title inherits the title, and a
+            // subtitle or content slot of any type (an untyped `obj` too) inherits the body.
+            let master_kind = master_placeholder_type(&ph_type);
             let rect = sp
                 .child("spPr")
                 .and_then(|p| p.child("xfrm"))
-                .and_then(parse_xfrm_rect);
+                .and_then(parse_xfrm_rect)
+                .or_else(|| {
+                    let inherited = |(kind, _): &&(String, String)| {
+                        !kind.is_empty() && (*kind == ph_type || kind == master_kind)
+                    };
+                    info.placeholders
+                        .iter()
+                        .filter(|(key, entry)| inherited(key) && entry.rect.is_some())
+                        .min_by_key(|(key, _)| key.1.clone())
+                        .and_then(|(_, entry)| entry.rect)
+                });
+
+            // Bullets: the shape's own list style, over the master placeholder it inherits from
+            // (on a layout) or the master's text style for its kind (on the master).
+            let base = match tx_styles {
+                Some(styles) => crate::text::list_bullets(styles.child(match master_kind {
+                    "title" => "titleStyle",
+                    "body" => "bodyStyle",
+                    _ => "otherStyle",
+                })),
+                None => info
+                    .placeholders
+                    .get(&(ph_type.clone(), ph_idx.clone()))
+                    .or_else(|| {
+                        info.placeholders
+                            .iter()
+                            .filter(|((kind, _), _)| {
+                                !kind.is_empty() && (*kind == ph_type || kind == master_kind)
+                            })
+                            .min_by_key(|((_, idx), _)| idx.clone())
+                            .map(|(_, entry)| entry)
+                    })
+                    .map(|entry| entry.bullets)
+                    .unwrap_or_default(),
+            };
+            let own = crate::text::list_bullets(
+                sp.child("txBody").and_then(|body| body.child("lstStyle")),
+            );
+            let mut bullets = base;
+            for (slot, value) in bullets.iter_mut().zip(own) {
+                if value.is_some() {
+                    *slot = value;
+                }
+            }
 
             let entry = info.placeholders.entry((ph_type, ph_idx)).or_default();
             if rect.is_some() {
                 entry.rect = rect;
             }
+            entry.bullets = bullets;
         }
+    }
+}
+
+/// The slide master placeholder type a layout placeholder of `ph_type` inherits from.
+fn master_placeholder_type(ph_type: &str) -> &str {
+    match ph_type {
+        "title" | "ctrTitle" => "title",
+        "dt" | "ftr" | "sldNum" | "hdr" => ph_type,
+        _ => "body",
     }
 }
 
@@ -509,4 +636,38 @@ fn apply_lum_mod(c: Color, factor: f32) -> Color {
 fn apply_lum_off(c: Color, offset: f32) -> Color {
     let (h, s, l) = rgb_to_hsl(c);
     hsl_to_rgb(h, s, (l + offset).clamp(0.0, 1.0), c.a)
+}
+
+#[cfg(test)]
+mod placeholder_tests {
+    use super::*;
+
+    #[test]
+    fn a_layout_placeholder_without_a_frame_keeps_the_master_frame_of_its_type() {
+        let part = |root: &str, idx: &str, xfrm: &str| {
+            crate::xml_util::parse_xml(&format!(
+                r#"<p:{root} xmlns:p="p" xmlns:a="a"><p:cSld><p:spTree><p:sp>
+                <p:nvSpPr><p:nvPr><p:ph type="ftr" idx="{idx}"/></p:nvPr></p:nvSpPr>
+                <p:spPr>{xfrm}</p:spPr></p:sp></p:spTree></p:cSld></p:{root}>"#
+            ))
+            .unwrap()
+        };
+        let master = part(
+            "sldMaster",
+            "3",
+            r#"<a:xfrm><a:off x="12700" y="25400"/><a:ext cx="127000" cy="254000"/></a:xfrm>"#,
+        );
+        let layout = part("sldLayout", "12", "");
+        let theme = PptxTheme::default();
+        let mut info = LayoutInheritance::default();
+        extract_bg_and_placeholders(&master, &theme, &mut info);
+        extract_bg_and_placeholders(&layout, &theme, &mut info);
+        let rect = info.placeholders[&("ftr".to_owned(), "12".to_owned())]
+            .rect
+            .unwrap();
+        assert_eq!(
+            (rect.x, rect.y, rect.width, rect.height),
+            (1.0, 2.0, 10.0, 20.0)
+        );
+    }
 }

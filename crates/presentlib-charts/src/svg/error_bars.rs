@@ -32,56 +32,66 @@ impl ErrorBars {
         (series_index, series): (usize, &ChartSeries),
         index: usize,
         cross: f32,
-        value: f32,
-        divisor: f32,
+        value: f64,
+        divisor: f64,
         scale: impl Fn(f64) -> f32,
     ) {
-        let Some(bars) = &series.error_bars else {
+        let Some(&point) = series.values.get(index).filter(|point| point.is_finite()) else {
             return;
         };
-        if !series
-            .values
-            .get(index)
-            .is_some_and(|value| value.is_finite())
-        {
-            return;
-        }
+        self.axis_point(
+            (series_index, &series.name),
+            series.error_bars.as_ref(),
+            (index, point),
+            (cross, value, divisor),
+            scale,
+        );
+    }
+
+    pub(super) fn axis_point(
+        &mut self,
+        (series_index, series_name): (usize, &str),
+        bars: Option<&presentlib_ir::ErrorBars>,
+        (index, point): (usize, f64),
+        (cross, value, divisor): (f32, f64, f64),
+        scale: impl Fn(f64) -> f32,
+    ) {
+        let Some(bars) = bars else { return };
         if !divisor.is_finite() || divisor <= 0.0 {
             return;
         }
-        let (plus, minus) = error_amount(series, index);
-        let value = f64::from(value);
-        let divisor = f64::from(divisor);
+        let (plus, minus) = error_amount(Some(bars), point, index);
+        if !plus.is_finite() || !minus.is_finite() {
+            return;
+        }
         let high = scale(value + plus / divisor);
-        let low = scale(
-            value
-                - if bars.both_directions {
-                    minus / divisor
-                } else {
-                    0.0
-                },
-        );
+        let low = scale(value - minus / divisor);
         if ![cross, high, low].into_iter().all(f32::is_finite) {
             return;
         }
         let (cap_min, cap_max) = (cross - 3.5, cross + 3.5);
         let mut path = if self.horizontal {
-            format!("M{high:.2},{cross:.2} H{low:.2} M{high:.2},{cap_min:.2} V{cap_max:.2}")
+            format!("M{high:.2},{cross:.2} H{low:.2}")
         } else {
-            format!("M{cross:.2},{high:.2} V{low:.2} M{cap_min:.2},{high:.2} H{cap_max:.2}")
+            format!("M{cross:.2},{high:.2} V{low:.2}")
         };
-        if bars.both_directions {
-            if self.horizontal {
-                let _ = write!(path, " M{low:.2},{cap_min:.2} V{cap_max:.2}");
-            } else {
-                let _ = write!(path, " M{cap_min:.2},{low:.2} H{cap_max:.2}");
+        for (included, end) in [
+            (bars.direction.includes_plus(), high),
+            (bars.direction.includes_minus(), low),
+        ] {
+            if included {
+                if self.horizontal {
+                    let _ = write!(path, " M{end:.2},{cap_min:.2} V{cap_max:.2}");
+                } else {
+                    let _ = write!(path, " M{cap_min:.2},{end:.2} H{cap_max:.2}");
+                }
             }
         }
         open_mark(&mut self.svg, self.addressable, series_index, Some(index));
         let _ = writeln!(
             self.svg,
             "  <path class=\"chart-error-bar\" data-series=\"{}\" data-point=\"{index}\" d=\"{path}\" fill=\"none\" stroke=\"{}\" stroke-width=\"1\"/>",
-            xml_escape(&series.name),
+            xml_escape(series_name),
             self.stroke
         );
         close_mark(&mut self.svg, self.addressable);

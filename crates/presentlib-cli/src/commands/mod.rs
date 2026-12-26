@@ -7,6 +7,7 @@ mod dev_inspect;
 pub(crate) mod init;
 pub(crate) mod inspect;
 pub(crate) mod lint;
+pub(crate) mod template;
 pub(crate) mod verify;
 
 mod native_report;

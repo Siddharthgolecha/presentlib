@@ -465,10 +465,20 @@ fn apply_spans(
                         _ => {}
                     }
                 }
-                !span.text.is_empty()
+                !span.text.is_empty() || (span.source_text.is_none() && applied.size)
             },
         )
     });
+    // A native soft break takes the preceding run's size unless it declares its own.
+    let mut previous = (None, None);
+    for span in spans {
+        if span.text == "\n" {
+            span.font_size = span.font_size.or(previous.0);
+            span.line_height_pt = span.line_height_pt.or(previous.1);
+        } else if !span.text.is_empty() {
+            previous = (span.font_size, span.line_height_pt);
+        }
+    }
 }
 
 pub(crate) fn insert_generated_text(

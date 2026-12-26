@@ -43,6 +43,9 @@ pub fn tab_stops(value: &str) -> Option<Vec<(f32, &'static str)>> {
     Some(stops)
 }
 
+/// Default interval for native paragraph tabs, in points.
+const DEFAULT_TAB_INTERVAL_PT: f32 = 72.0;
+
 /// Advance between tab fields given the width of the following field.
 pub fn tab_offset(
     stops: &[(f32, &str)],
@@ -54,7 +57,10 @@ pub fn tab_offset(
         .iter()
         .copied()
         .find(|(p, _)| *p > cursor)
-        .unwrap_or(((cursor / 36.0).floor().mul_add(36.0, 36.0), "l"));
+        .unwrap_or_else(|| {
+            let stop = (cursor / DEFAULT_TAB_INTERVAL_PT).floor() + 1.0;
+            (stop * DEFAULT_TAB_INTERVAL_PT, "l")
+        });
     let aligned_width = match align {
         "ctr" => width / 2.0,
         "r" => width,

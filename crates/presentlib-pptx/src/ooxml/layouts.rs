@@ -63,8 +63,13 @@ fn slide_layout_document(layout_type: &str, name: &str, bg_xml: &str, shapes_xml
         .to_document()
 }
 
-pub fn custom_slide_layout_xml(name: &str, bg_xml: &str, shapes_xml: &str) -> String {
-    slide_layout_document("cust", name, bg_xml, shapes_xml)
+pub fn custom_slide_layout_xml(
+    name: &str,
+    layout_type: &str,
+    bg_xml: &str,
+    shapes_xml: &str,
+) -> String {
+    slide_layout_document(layout_type, name, bg_xml, shapes_xml)
 }
 
 pub fn slide_layout_xml() -> String {

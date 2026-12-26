@@ -2,7 +2,7 @@
 //! `presentlib-parse` -> `presentlib-style` -> `presentlib-layout` -> `presentlib-pptx`
 //! and measures text retention, layout diagnostics, and geometric drift.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use presentlib_ir::{BulletItem, NodeKind, RichSpan, TableCell};
@@ -157,6 +157,7 @@ fn measure_slide(
     let mut orig_words = Vec::new();
     collect_parsed_leaves(&orig.inherited_elements, &mut orig_rects, &mut orig_words);
     collect_parsed_leaves(&orig.elements, &mut orig_rects, &mut orig_words);
+    add_unparsed_words(&orig.source_words, &mut orig_words);
 
     let mut recomp_rects = Vec::new();
     let mut recomp_words = Vec::new();
@@ -207,7 +208,8 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
             ElementPayload::Image { .. }
             | ElementPayload::Media { .. }
             | ElementPayload::Divider { .. }
-            | ElementPayload::Connector(_) => {
+            | ElementPayload::Connector(_)
+            | ElementPayload::Zoom { .. } => {
                 rects.push(el.rect);
             }
         }
@@ -361,6 +363,44 @@ fn collect_smartart_words(items: &[presentlib_ir::SmartArtItem], out: &mut Vec<S
     }
 }
 
+/// The words of a slide shape tree's DrawingML text runs. Equations and the fallback branch of
+/// alternate content are left out, as the parse reads them in other forms or not at all.
+pub(crate) fn source_words(tree: &crate::xml_util::XmlNode) -> Vec<String> {
+    fn walk(node: &crate::xml_util::XmlNode, in_run: bool, out: &mut Vec<String>) {
+        match node.local_name.as_str() {
+            "oMath" | "oMathPara" | "Fallback" | "txbx" => return,
+            "t" if in_run => {
+                push_words(&node.text_content(), out);
+                return;
+            }
+            _ => {}
+        }
+        let run = matches!(node.local_name.as_str(), "r" | "fld");
+        for child in node.children_elements() {
+            walk(child, run, out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(tree, false, &mut out);
+    out
+}
+
+/// Add the source words the parsed elements are missing, so a dropped shape counts as lost.
+fn add_unparsed_words(source: &[String], parsed: &mut Vec<String>) {
+    let mut have: HashMap<&str, usize> = HashMap::new();
+    for word in parsed.iter() {
+        *have.entry(word.as_str()).or_default() += 1;
+    }
+    let mut missing = Vec::new();
+    for word in source {
+        match have.get_mut(word.as_str()) {
+            Some(n) if *n > 0 => *n -= 1,
+            _ => missing.push(word.clone()),
+        }
+    }
+    parsed.extend(missing);
+}
+
 fn push_words(text: &str, out: &mut Vec<String>) {
     for w in text.split_whitespace() {
         let cleaned = w.trim();
@@ -403,4 +443,31 @@ fn compute_rect_drift(orig: &[Rect], recomp: &[Rect]) -> (f32, f32) {
         }
     }
     (sum / orig.len() as f32, max_d)
+}
+
+#[cfg(test)]
+mod source_text_tests {
+    use super::*;
+
+    #[test]
+    fn a_shape_the_parse_drops_counts_as_lost_text() {
+        let tree = crate::xml_util::parse_xml(
+            r#"<p:spTree xmlns:p="p" xmlns:a="a" xmlns:mc="mc" xmlns:m="m">
+              <p:sp><p:txBody><a:p><a:r><a:t>Kept title</a:t></a:r></a:p></p:txBody></p:sp>
+              <p:sp><p:txBody><a:p><a:r><a:t>Dropped body</a:t></a:r><a:fld><a:t>7</a:t></a:fld></a:p></p:txBody></p:sp>
+              <mc:AlternateContent><mc:Choice><a:r><a:t>Choice</a:t></a:r></mc:Choice>
+                <mc:Fallback><a:r><a:t>Fallback</a:t></a:r></mc:Fallback></mc:AlternateContent>
+              <m:oMath><m:r><m:t>x</m:t></m:r></m:oMath>
+            </p:spTree>"#,
+        )
+        .expect("xml");
+        let source = source_words(&tree);
+        assert_eq!(source, ["kept", "title", "dropped", "body", "7", "choice"]);
+        let mut parsed = vec!["kept".to_owned(), "title".to_owned(), "choice".to_owned()];
+        add_unparsed_words(&source, &mut parsed);
+        assert_eq!(
+            compute_text_retention(&parsed, &["kept".into(), "title".into(), "choice".into()]),
+            50.0
+        );
+    }
 }

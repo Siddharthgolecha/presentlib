@@ -7,15 +7,14 @@
 
 use std::ops::Range;
 
+use crate::svg_png::MIN_SVG_EXTENT_PT;
+
 /// Relative aspect-ratio difference below which a drawing already fits its frame.
 const ASPECT_TOLERANCE: f32 = 1e-3;
 
-/// Returns `svg` with its root `viewBox` (and `width`/`height`, when set) matched to a
-/// `width_pt` × `height_pt` frame.
-///
-/// Returns `None` when there is nothing to change: no usable root `viewBox`, a drawing that
-/// already has the frame's aspect ratio, or `preserveAspectRatio="none"`, which asks for the
-/// stretch PowerPoint already does.
+/// Match the root viewport to the picture frame. Very thin frames also need an explicit
+/// stretch after fitting, as rounding the intrinsic SVG dimensions in PowerPoint can add
+/// letterboxing even when the authored aspect ratio matches.
 pub(crate) fn fit_svg_to_frame(svg: &str, width_pt: f32, height_pt: f32) -> Option<String> {
     if !(width_pt.is_finite() && height_pt.is_finite() && width_pt > 0.0 && height_pt > 0.0) {
         return None;
@@ -25,23 +24,37 @@ pub(crate) fn fit_svg_to_frame(svg: &str, width_pt: f32, height_pt: f32) -> Opti
     let find = |name: &str| attrs.iter().find(|a| a.name.eq_ignore_ascii_case(name));
     let view_box = find("viewBox")?;
     let [vx, vy, vw, vh] = view_box_numbers(view_box.value)?;
-    let (ax, ay, slice) = alignment(find("preserveAspectRatio").map_or("", |a| a.value))?;
+    let preserve = find("preserveAspectRatio");
+    let (ax, ay, slice) = alignment(preserve.map_or("", |a| a.value))?;
     let sx = width_pt / vw;
     let sy = height_pt / vh;
-    if ((sx - sy) / sx.max(sy)).abs() < ASPECT_TOLERANCE {
+    let thin = width_pt.min(height_pt) < MIN_SVG_EXTENT_PT;
+    let needs_fit = ((sx - sy) / sx.max(sy)).abs() >= ASPECT_TOLERANCE;
+    if !needs_fit && !thin {
         return None;
     }
-    let scale = if slice { sx.max(sy) } else { sx.min(sy) };
-    let (nw, nh) = (width_pt / scale, height_pt / scale);
-    let (nx, ny) = (vx - (nw - vw) * ax, vy - (nh - vh) * ay);
 
-    let mut edits = vec![(
-        view_box.value_range.clone(),
-        format!("{} {} {} {}", num(nx), num(ny), num(nw), num(nh)),
-    )];
-    for (name, value) in [("width", width_pt), ("height", height_pt)] {
-        if let Some(a) = find(name) {
-            edits.push((a.value_range.clone(), num(value)));
+    let mut edits = Vec::new();
+    if needs_fit {
+        let scale = if slice { sx.max(sy) } else { sx.min(sy) };
+        let (nw, nh) = (width_pt / scale, height_pt / scale);
+        let (nx, ny) = (vx - (nw - vw) * ax, vy - (nh - vh) * ay);
+        edits.push((
+            view_box.value_range.clone(),
+            format!("{} {} {} {}", num(nx), num(ny), num(nw), num(nh)),
+        ));
+        for (name, value) in [("width", width_pt), ("height", height_pt)] {
+            if let Some(attr) = find(name) {
+                edits.push((attr.value_range.clone(), num(value)));
+            }
+        }
+    }
+    if thin {
+        if let Some(attr) = preserve {
+            edits.push((attr.value_range.clone(), "none".to_owned()));
+        } else {
+            let end = tag.trim_end().trim_end_matches('/').trim_end().len();
+            edits.push((end..end, r#" preserveAspectRatio="none""#.to_owned()));
         }
     }
     edits.sort_by_key(|(range, _)| range.start);
@@ -54,6 +67,14 @@ pub(crate) fn fit_svg_to_frame(svg: &str, width_pt: f32, height_pt: f32) -> Opti
     }
     out.push_str(&svg[at..]);
     Some(out)
+}
+
+pub(crate) fn svg_stretches_to_frame(svg: &str) -> bool {
+    root_tag(svg).is_some_and(|(_, tag)| {
+        attributes(tag).iter().any(|attr| {
+            attr.name.eq_ignore_ascii_case("preserveAspectRatio") && alignment(attr.value).is_none()
+        })
+    })
 }
 
 /// One `name="value"` pair of a start tag; `value_range` is relative to the tag.
@@ -184,6 +205,18 @@ mod tests {
     use super::fit_svg_to_frame;
 
     const MOON: &str = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><circle cx="100" cy="100" r="98"/></svg>"#;
+
+    #[test]
+    fn thin_pictures_disable_powerpoint_letterboxing_after_fitting() {
+        let ribbon = r#"<svg width="266pt" height="3.9pt" viewBox="474 120 266 3.9"><path/></svg>"#;
+        let fit = fit_svg_to_frame(ribbon, 266.0, 3.9).unwrap();
+        assert!(fit.contains(r#"viewBox="474 120 266 3.9""#));
+        assert!(fit.contains(r#"preserveAspectRatio="none""#));
+
+        let aligned = r#"<svg viewBox="10 20 16 16" preserveAspectRatio="xMinYMid"/>"#;
+        let fit = fit_svg_to_frame(aligned, 18.0, 4.0).unwrap();
+        assert_eq!(fit, r#"<svg viewBox="10 20 72 16" preserveAspectRatio="none"/>"#);
+    }
 
     #[test]
     fn square_drawing_in_wide_frame_is_centred_not_stretched() {

@@ -106,7 +106,7 @@ fn trendline_layouts(
     let plot = crate::svg::trendline_plot(spec, size, theme);
     let font_size = crate::VALUE_AXIS_FONT_SZ as f32 / 100.0;
     let mut y = plot.y + TREND_LABEL_TOP - font_size / 2.0;
-    let mut text = crate::svg::text::ChartText { theme, fonts: None };
+    let mut text = crate::svg::text::ChartText::new(theme, None, Some(spec));
     spec.series
         .iter()
         .map(|series| {
@@ -195,19 +195,17 @@ fn plot_elements(spec: &ChartSpec, theme: &Theme, layouts: &TrendlineLayouts) ->
 }
 
 fn title_el(spec: &ChartSpec, theme: &Theme) -> El {
+    let size = crate::font_sz(spec.typography.title_size(TITLE_FONT_SZ as f32 / 100.0));
     match &spec.title {
         Some(t) if !t.is_empty() => {
             let run = El::new("a:r")
                 .child(
                     El::new("a:rPr")
                         .attr("lang", spec.lang.as_deref().unwrap_or("en-US"))
-                        .attr("sz", TITLE_FONT_SZ)
+                        .attr("sz", size)
                         .attr("b", 1)
                         .child_opt(spec.rtl.then(|| {
-                            El::new("a:cs").attr(
-                                "typeface",
-                                spec.font_family.as_deref().unwrap_or(&theme.body_font),
-                            )
+                            El::new("a:cs").attr("typeface", elements::body_typefaces(theme)[2])
                         })),
                 )
                 .child(El::new("a:t").text(t.as_str()));
@@ -244,7 +242,7 @@ fn legend_el(spec: &ChartSpec, theme: &Theme) -> Option<El> {
             .child(val_el("c:overlay", 0))
             .child(chart_text_properties(
                 "c:txPr",
-                crate::LEGEND_FONT_SZ,
+                crate::font_sz(spec.typography.legend_size()),
                 theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT),
                 theme,
             ))
@@ -346,8 +344,7 @@ fn chart_reference_drawing(
             .as_deref()
             .and_then(|c| theme.resolve_color(c))
             .unwrap_or(Color::DEFAULT_MUTED);
-        let fill =
-            || El::new("a:solidFill").child(El::new("a:srgbClr").attr("val", color.to_ooxml_hex()));
+        let fill = || El::new("a:solidFill").child(elements::srgb(color));
         let line = El::new("a:ln")
             .attr("w", 15240)
             .child(fill())
@@ -449,7 +446,8 @@ fn reference_label_shape(
                             El::new("a:r")
                                 .child(
                                     El::new("a:rPr").attr("sz", 850).child(fill()).child(
-                                        El::new("a:latin").attr("typeface", &theme.body_font),
+                                        El::new("a:latin")
+                                            .attr("typeface", elements::body_typefaces(theme)[0]),
                                     ),
                                 )
                                 .child(El::new("a:t").text(label)),
@@ -472,12 +470,14 @@ fn text_defaults(spec: &ChartSpec, theme: &Theme) -> El {
                         .child(
                             El::new("a:defRPr")
                                 .attr_opt("lang", spec.lang.as_deref())
-                                .child(El::new("a:latin").attr("typeface", &theme.body_font))
-                                .child_opt(
-                                    spec.rtl.then(|| {
-                                        El::new("a:cs").attr("typeface", &theme.body_font)
-                                    }),
-                                ),
+                                .child(
+                                    El::new("a:latin")
+                                        .attr("typeface", elements::body_typefaces(theme)[0]),
+                                )
+                                .child_opt(spec.rtl.then(|| {
+                                    El::new("a:cs")
+                                        .attr("typeface", elements::body_typefaces(theme)[2])
+                                })),
                         ),
                 )
                 .child(
