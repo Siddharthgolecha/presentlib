@@ -260,3 +260,26 @@ fn static_parts_are_stable() {
     .unwrap();
     snapshot::assert_snapshot("ooxml_static_parts", &log);
 }
+
+#[test]
+fn inherited_layout_ids_are_reserved_across_masters() {
+    let mut template = template_with_masters();
+    for entry in &mut template.preserved_entries {
+        if entry.zip_path.ends_with("slideMaster1.xml") {
+            entry.bytes = br#"<p:sldMaster xmlns:p="urn:test"><p:sldLayoutId id="2147483648"/></p:sldMaster>"#.to_vec();
+        }
+        if entry.zip_path.ends_with("slideMaster2.xml") {
+            entry.bytes = br#"<p:sldMaster xmlns:p="urn:test"><p:sldLayoutId id="2147483650"></p:sldLayoutId></p:sldMaster>"#.to_vec();
+        }
+    }
+    let (pres, _) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
+        slide_count: 1,
+        width_pt: 960.0,
+        height_pt: 540.0,
+        sections: &[],
+        embeddable_fonts: &[],
+        template: Some(&template),
+    });
+    assert!(pres.contains(r#"<p:sldMasterId id="2147483649""#));
+    assert!(pres.contains(r#"<p:sldMasterId id="2147483651""#));
+}

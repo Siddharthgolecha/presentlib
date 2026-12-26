@@ -902,8 +902,7 @@ pub(super) fn draw_trendlines(
             let poly: String = pts
                 .iter()
                 .map(|&(idx, val)| {
-                    let ratio =
-                        x_axis.map_or_else(|| (idx + 0.5) / cats as f32, |axis| axis.ratio(idx));
+                    let ratio = x_axis.map_or((idx + 0.5) / cats as f32, |axis| axis.ratio(idx));
                     let ratio = if x_axis.is_none() && spec.rtl {
                         1.0 - ratio
                     } else {

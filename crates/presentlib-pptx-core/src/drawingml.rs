@@ -356,10 +356,11 @@ pub(crate) fn object_properties_with_layout(
     link: Option<El>,
     absolute: bool,
 ) -> El {
-    let name = node.morph_id().map_or_else(
-        || std::borrow::Cow::Borrowed(name),
-        |id| std::borrow::Cow::Owned(format!("!!{id}")),
-    );
+    let name = node
+        .morph_id()
+        .map_or(std::borrow::Cow::Borrowed(name), |id| {
+            std::borrow::Cow::Owned(format!("!!{id}"))
+        });
     let decorative = node.is_decorative();
     let props = El::new("p:cNvPr")
         .attr("id", id)
