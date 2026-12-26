@@ -54,8 +54,8 @@ p { font-size: 10pt; line-height: 1.3; color: text; }
 .step .code { font-family: Consolas; font-size: 8pt; line-height: 1.35; color: navy; }
 
 /* Tables */
-.tbl { font-size: 9pt; color: text; }
-.tbl td, .tbl th { font-size: 9pt; color: text; }
+.tbl { font-size: 10pt; color: text; }
+.tbl td, .tbl th { font-size: 10pt; color: text; }
 .tbl th { font-weight: bold; color: muted; }
 
 /* The showpiece chart on slide 9: placed here so the quoted markup stays short. */

@@ -109,11 +109,33 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--template FILE` | Corporate `.pptx`/`.potx` template. |
 | `--strict` | Exit with a failure if any warning is found |
 | `--accessibility` | Check that supported informative visuals have descriptions |
-| `--typography` | Report short text (six words or fewer) that wraps in the previews, and numbers split from their units |
+| `--typography` | Report short text (six words or fewer) that wraps in previews, numbers split from their units, titles wrapping at a hyphen, and table text below 10 pt and chart text below 8 pt per 960 pt of slide width. Report large unused bands in occupied template content slots as advisories |
 | `--template-fidelity` | With a corporate template, run the [conformance checks](guide/07-templates-and-reuse.md#conformance) without `--strict`: placeholder frames and sizes, empty footer and title slots, off-theme fonts and colours, content outside the layout's region or over its artwork. `--strict` runs them too. |
 | `--no-template-fidelity` | Skip the conformance checks that `--strict` runs |
 
 Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Errors always fail: parse and script errors, and errors reported on an element, such as a diagram provider that cannot run.
+
+### Template sample guidance
+
+`template inspect` and `init --template` announce guidance when present. In `template.json`, each `samples[]` and `layouts[]` entry has a `guidance` object:
+
+| Key | Items |
+|---|---|
+| `slots` | `sample` (1-based), `binding` (placeholder selector or null), `role`, `secondary` (boolean), `sizes_pt` (array), `min_lines` and `max_lines` (number or null), and `sentence_case` (boolean) |
+| `prose` | `sample` and `text` from the sample |
+| `conventions` | `sample`, `kind` (`source-line`, `numbered-sources`, `as-provided`, or `leave-space`), and `binding` (placeholder selector or null) |
+
+A null binding means the sample did not identify a unique slot. The policy field `guidance` maps 1-based sample numbers to arrays of layout references. The HTML layout attribute `guidance-from` copies guidance from a stock layout when running `template build`.
+
+| Rule | Message |
+|---|---|
+| `guidance-size` | An authored placeholder or run size falls outside its sample sizes |
+| `guidance-lines` | A bound placeholder renders more lines than the sample allows |
+| `guidance-case` | A title appears to use Title Case where the sample requests sentence case. Advisory |
+| `as-provided` | A free object appears on a layout that should be used as provided |
+| `source-citation` | A claim lacks a trailing superscript source number or the speaker notes lack a source URL |
+
+`lint --typography` issues an advisory when an occupied content slot has more than 35% and more than 200 pt of unused space below or beside its content.
 
 ### `inspect <INPUT>`
 

@@ -5,6 +5,9 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use presentlib_ir::template::{
+    GuidanceConvention, GuidanceConventionKind, GuidanceProse, GuidanceSlot, TemplateGuidance,
+};
 use presentlib_ir::{Color, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout};
 use serde::Serialize;
 
@@ -69,6 +72,7 @@ pub(crate) struct LayoutBrief {
     pub(crate) protected_artwork: Vec<[f32; 4]>,
     /// Sample slides on this layout, by number.
     pub(crate) samples: Vec<usize>,
+    pub(crate) guidance: LayoutGuidanceBrief,
 }
 
 #[derive(Debug, Serialize)]
@@ -88,6 +92,86 @@ pub(crate) struct PlaceholderBrief {
 }
 
 #[derive(Debug, Serialize)]
+pub(crate) struct LayoutGuidanceBrief {
+    slots: Vec<GuidanceRuleBrief<GuidanceSlot>>,
+    prose: Vec<GuidanceProse>,
+    conventions: Vec<GuidanceRuleBrief<GuidanceConvention>>,
+}
+
+#[derive(Debug, Serialize)]
+struct GuidanceRuleBrief<T> {
+    #[serde(flatten)]
+    rule: T,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    also_bindings: Vec<String>,
+}
+
+impl LayoutGuidanceBrief {
+    fn new(guidance: TemplateGuidance) -> Self {
+        Self {
+            slots: group_rules(
+                guidance.slots,
+                |a, b| {
+                    a.role == b.role
+                        && a.secondary == b.secondary
+                        && a.sizes_pt == b.sizes_pt
+                        && a.min_lines == b.min_lines
+                        && a.max_lines == b.max_lines
+                        && a.sentence_case == b.sentence_case
+                },
+                |rule| (&rule.binding, rule.sample, &mut rule.also_samples),
+            ),
+            prose: guidance.prose,
+            conventions: group_rules(
+                guidance.conventions,
+                |a, b| a.kind == b.kind,
+                |rule| (&rule.binding, rule.sample, &mut rule.also_samples),
+            ),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.slots.is_empty() && self.prose.is_empty() && self.conventions.is_empty()
+    }
+}
+
+fn group_rules<T>(
+    rules: Vec<T>,
+    same_rule: impl Fn(&T, &T) -> bool,
+    details: impl Fn(&mut T) -> (&Option<String>, usize, &mut Vec<usize>),
+) -> Vec<GuidanceRuleBrief<T>> {
+    let mut groups: Vec<GuidanceRuleBrief<T>> = Vec::new();
+    for mut rule in rules {
+        if let Some(group) = groups
+            .iter_mut()
+            .find(|group| same_rule(&group.rule, &rule))
+        {
+            let (binding, first, samples) = details(&mut group.rule);
+            let (other, sample, more) = details(&mut rule);
+            if let Some(other) = other
+                && binding.as_ref() != Some(other)
+                && !group.also_bindings.contains(other)
+            {
+                group.also_bindings.push(other.clone());
+            }
+            samples.extend(
+                std::iter::once(sample)
+                    .chain(more.drain(..))
+                    .filter(|n| *n != first),
+            );
+            samples.sort_unstable();
+            samples.dedup();
+        } else {
+            groups.push(GuidanceRuleBrief {
+                rule,
+                also_bindings: Vec::new(),
+            });
+        }
+    }
+    groups
+}
+
+#[derive(Debug, Serialize)]
 pub(crate) struct SampleBrief {
     pub(crate) number: usize,
     pub(crate) part: String,
@@ -96,10 +180,19 @@ pub(crate) struct SampleBrief {
     pub(crate) contents: BTreeMap<String, usize>,
     pub(crate) font_sizes_pt: Vec<f32>,
     pub(crate) content_sha256: String,
+    pub(crate) guidance: TemplateGuidance,
 }
 
 impl Brief {
     pub(crate) fn new(file: &str, tpl: &TemplatePackage) -> Self {
+        Self::with_policy(file, tpl, None)
+    }
+
+    pub(crate) fn with_policy(
+        file: &str,
+        tpl: &TemplatePackage,
+        policy: Option<&presentlib_ir::TemplatePolicy>,
+    ) -> Self {
         let scale = tpl.scale();
         let (w, h) = (tpl.width_pt, tpl.height_pt);
         let masters = masters(tpl);
@@ -155,6 +248,7 @@ impl Brief {
                     .into_iter()
                     .map(|r| r.map(round))
                     .collect(),
+                guidance: LayoutGuidanceBrief::new(tpl.layout_guidance(layout, policy)),
                 samples: tpl
                     .samples
                     .iter()
@@ -179,6 +273,7 @@ impl Brief {
                 contents: s.contents.clone(),
                 font_sizes_pt: s.font_sizes_pt.clone(),
                 content_sha256: s.content_sha256.clone(),
+                guidance: s.guidance.clone(),
             })
             .collect();
         let quirks = quirks(tpl, &masters, &layouts);
@@ -267,9 +362,129 @@ impl Brief {
         );
 
         self.write_masters(&mut md);
+        self.write_guidance(&mut md);
         self.write_layouts(&mut md);
         self.write_samples(&mut md);
         md
+    }
+
+    pub(crate) fn announce_guidance(&self) {
+        let count = self
+            .samples
+            .iter()
+            .filter(|sample| !sample.guidance.is_empty())
+            .count();
+        if count > 0 {
+            eprintln!(
+                "note: {count} sample slides carry authoring rules. Read \"Rules in the sample slides\" in TEMPLATE.md before planning slides."
+            );
+        } else if self
+            .layouts
+            .iter()
+            .any(|layout| !layout.guidance.is_empty())
+        {
+            eprintln!(
+                "note: this template carries authoring rules. Read \"Rules in the sample slides\" in TEMPLATE.md before planning slides."
+            );
+        }
+    }
+
+    fn write_guidance(&self, md: &mut String) {
+        md.push_str("\n## Rules in the sample slides\n\n");
+        md.push_str("Rules below apply to the listed layouts. A sample that has no clear layout target is listed separately.\n");
+        for layout in &self.layouts {
+            let guidance = &layout.guidance;
+            let _ = writeln!(md, "\n### {}\n", layout.reference);
+            if guidance.is_empty() {
+                md.push_str("No sample size or line rules apply to this layout.\n");
+                continue;
+            }
+            for entry in &guidance.slots {
+                let slot = &entry.rule;
+                let sizes = slot
+                    .sizes_pt
+                    .iter()
+                    .map(u32::to_string)
+                    .collect::<Vec<_>>()
+                    .join("/");
+                let binding = slot
+                    .binding
+                    .iter()
+                    .chain(&entry.also_bindings)
+                    .map(|binding| format!("`{binding}`"))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                let binding = if binding.is_empty() {
+                    "slot not identified"
+                } else {
+                    &binding
+                };
+                let secondary = if slot.secondary {
+                    ", inside the placeholder"
+                } else {
+                    ""
+                };
+                let lines = match (slot.min_lines, slot.max_lines) {
+                    (Some(min), Some(max)) => format!(", {min}–{max} lines"),
+                    (_, Some(max)) => format!(", {max} lines maximum"),
+                    _ => String::new(),
+                };
+                let case = if slot.sentence_case {
+                    ", sentence case"
+                } else {
+                    ""
+                };
+                let _ = writeln!(
+                    md,
+                    "- {binding} {}: {sizes} pt{lines}{case}{secondary} ({})",
+                    slot.role,
+                    guidance_sources(slot.sample, &slot.also_samples)
+                );
+            }
+            for rule in &guidance.prose {
+                let _ = writeln!(
+                    md,
+                    "- “{}” ({})",
+                    rule.text,
+                    guidance_sources(rule.sample, &rule.also_samples)
+                );
+            }
+            for entry in &guidance.conventions {
+                let rule = &entry.rule;
+                let description = match rule.kind {
+                    GuidanceConventionKind::SourceLine => "Put a Source line in the footer band",
+                    GuidanceConventionKind::NumberedSources => {
+                        "End claims with superscript numbers and put numbered source URLs in the speaker notes"
+                    }
+                    GuidanceConventionKind::AsProvided => "Use the layout as provided",
+                    GuidanceConventionKind::LeaveSpace => {
+                        "Keep the space the sample asks you to leave"
+                    }
+                };
+                let _ = writeln!(
+                    md,
+                    "- {description} ({})",
+                    guidance_sources(rule.sample, &rule.also_samples)
+                );
+            }
+        }
+        for sample in &self.samples {
+            for prose in &sample.guidance.prose {
+                if self.layouts.iter().all(|layout| {
+                    !layout.guidance.prose.iter().any(|rule| {
+                        rule.text == prose.text
+                            && (rule.sample == prose.sample
+                                || rule.also_samples.contains(&prose.sample))
+                    })
+                }) {
+                    let _ = writeln!(
+                        md,
+                        "\nUnmapped rule from sample {}: “{}”",
+                        prose.sample, prose.text
+                    );
+                }
+            }
+        }
     }
 
     fn write_masters(&self, md: &mut String) {
@@ -365,7 +580,7 @@ impl Brief {
             md.push_str(
                 "Start from one with `presentlib template extract-slide`. Reusing one verbatim \
                  (`<slide pptx=...>`) needs the owner's approval in `template-policy.json`; ask \
-                 before adding one.\n\n| # | Layout | Title | Contents | Sizes (pt) |\n|---|---|---|---|---|\n",
+                 before adding one. See [Rules in the sample slides](#rules-in-the-sample-slides) for their authoring guidance.\n\n| # | Layout | Title | Contents | Sizes (pt) |\n|---|---|---|---|---|\n",
             );
             for s in &self.samples {
                 let contents: Vec<String> = s
@@ -435,7 +650,7 @@ fn masters(tpl: &TemplatePackage) -> Vec<MasterBrief> {
     out
 }
 
-fn master_name(tpl: &TemplatePackage, layout: &TemplateSlideLayout) -> String {
+pub(super) fn master_name(tpl: &TemplatePackage, layout: &TemplateSlideLayout) -> String {
     if let Some(name) = layout
         .master_name
         .as_deref()
@@ -642,6 +857,15 @@ fn frame(r: [f32; 4]) -> String {
         fmt_pt(r[2]),
         fmt_pt(r[3])
     )
+}
+
+fn guidance_sources(first: usize, also: &[usize]) -> String {
+    let sources = std::iter::once(first)
+        .chain(also.iter().copied())
+        .map(|sample| sample.to_string())
+        .collect::<Vec<_>>()
+        .join(", ");
+    format!("sample{} {sources}", plural(1 + also.len()))
 }
 
 fn plural(n: usize) -> &'static str {

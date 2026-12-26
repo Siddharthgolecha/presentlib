@@ -36,6 +36,7 @@ pub(crate) struct RunStyle<'a> {
     pub font_family: &'a str,
     /// The theme font `font_family` refers to; written as `+mj-*` / `+mn-*` when set.
     pub font_theme: Option<ThemeFont>,
+    pub math_in_title: bool,
     pub letter_spacing_pt: f32,
     pub text_transform: TextTransform,
     pub text_decoration: TextDecoration,
@@ -62,6 +63,13 @@ impl<'a> RunStyle<'a> {
             opacity: ln.style.opacity,
             font_family: &ln.style.font_family,
             font_theme: ln.style.font_theme,
+            math_in_title: matches!(
+                ln.node.tag.as_str(),
+                "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+            ) || ln
+                .placeholder_match
+                .as_ref()
+                .is_some_and(|ph| matches!(ph.ph_type.as_deref(), Some("title" | "ctrTitle"))),
             letter_spacing_pt: ln.style.letter_spacing,
             text_transform: ln.style.text_transform,
             text_decoration: ln.style.text_decoration,
@@ -77,6 +85,7 @@ impl<'a> RunStyle<'a> {
         !authored.has(AuthoredText::SIZE)
             && self
                 .inherited
+                .filter(|t| !t.font_size_from_content)
                 .and_then(|t| t.font_size_pt)
                 .is_some_and(|inherited| pt_to_hundredths(inherited) == pt_to_hundredths(size_pt))
     }
@@ -151,7 +160,9 @@ pub(crate) fn shape_body_pr(ln: &LayoutNode, wrap: &'static str, anchor: &'stati
         .attr_opt("bIns", differs(insets.bottom, 3))
         .attr_opt(
             "anchor",
-            (text.anchor.map(anchor_value) != Some(anchor)).then_some(anchor),
+            (ln.style.authored_text.has(AuthoredText::VERTICAL_ALIGN)
+                || text.anchor.map(anchor_value) != Some(anchor))
+            .then_some(anchor),
         )
 }
 
@@ -179,7 +190,7 @@ fn inherits_line_spacing(ln: &LayoutNode, para: &[RichSpan]) -> bool {
     }
 }
 
-fn text_anchor(node: &LayoutNode) -> &'static str {
+pub(crate) fn text_anchor(node: &LayoutNode) -> &'static str {
     anchor_value(node.style.vertical_align)
 }
 
@@ -430,6 +441,31 @@ fn baseline_offset(span: &RichSpan) -> Option<i32> {
     }
 }
 
+pub(crate) fn math_text_typeface<'a>(
+    style: &RunStyle<'a>,
+    theme: &Theme,
+    explicit: Option<&'a str>,
+) -> &'a str {
+    if let Some(family) = explicit {
+        return family;
+    }
+    if let Some(font) = style.font_theme {
+        return font.typefaces()[0];
+    }
+    if !style.authored.has(AuthoredText::FAMILY) {
+        if style.math_in_title && style.font_family == theme.heading_font {
+            return ThemeFont::Major.typefaces()[0];
+        }
+        if style.font_family == theme.body_font {
+            return ThemeFont::Minor.typefaces()[0];
+        }
+        if style.font_family == theme.heading_font {
+            return ThemeFont::Major.typefaces()[0];
+        }
+    }
+    style.font_family
+}
+
 /// Render one rich-text span as a run, field, or inline OMML math.
 pub(crate) fn build_rich_run_xml(
     span: &RichSpan,
@@ -437,6 +473,15 @@ pub(crate) fn build_rich_run_xml(
     theme: &Theme,
     rels: &mut Vec<SlideRel>,
 ) -> String {
+    if span.text == "\n" && span.field.is_none() && span.math.is_none() {
+        let props = El::new("a:rPr").attr_opt(
+            "sz",
+            Some(pt_to_hundredths(
+                span.font_size.unwrap_or(style.font_size_pt),
+            )),
+        );
+        return El::new("a:br").child(props).to_xml();
+    }
     let color = span
         .color
         .as_deref()
@@ -444,11 +489,17 @@ pub(crate) fn build_rich_run_xml(
         .unwrap_or(style.color);
 
     if let Some(latex) = &span.math {
-        return presentlib_math::latex_to_omml_inline_aligned(
+        let render = if span.display_math {
+            presentlib_math::latex_to_omml_display_with_text_font
+        } else {
+            presentlib_math::latex_to_omml_inline_with_text_font
+        };
+        return render(
             latex,
             span.font_size.unwrap_or(style.font_size_pt),
             &color.to_ooxml_hex(),
             style.align,
+            math_text_typeface(style, theme, span.font_family.as_deref()),
         );
     }
 
@@ -600,7 +651,15 @@ pub(crate) fn build_tx_body(
                 .child(El::new("a:endParaRPr").attr("lang", default_lang)),
         );
     } else {
+        let mut previous = None;
         for (index, para) in paragraphs.iter().enumerate() {
+            let blank = para.iter().all(|span| span.text.is_empty());
+            let end_span = para.last().or(previous);
+            let spacing_spans = if blank {
+                end_span.map_or(&[][..], std::slice::from_ref)
+            } else {
+                para.as_slice()
+            };
             let ppr = crate::native_text::apply_indent(
                 El::new("a:pPr")
                     .attr_opt("algn", algn)
@@ -608,10 +667,14 @@ pub(crate) fn build_tx_body(
                 ln,
                 None,
             )
-            .child_opt(
-                (!inherits_line_spacing(ln, para))
-                    .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size)),
-            )
+            .child_opt(if para.first().is_some_and(|span| span.display_math) {
+                Some(El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", 100000)))
+            } else {
+                small_paragraph_spacing(spacing_spans, ln.effective_font_size).or_else(|| {
+                    (!inherits_line_spacing(ln, para))
+                        .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size))
+                })
+            })
             .child_opt(crate::native_text::paragraph_bullet_font(ln))
             .child_opt(crate::native_text::bullet(
                 ln,
@@ -631,10 +694,33 @@ pub(crate) fn build_tx_body(
                     }
                 })
                 .collect();
-            tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs));
+            let mark_size = end_span.and_then(|span: &RichSpan| span.font_size);
+            let end_mark = blank.then(|| {
+                let mut style = RunStyle::for_node(ln, Some(em.sctx));
+                style.inherited = inherited_text(ln);
+                style.font_size_pt = mark_size.unwrap_or(style.font_size_pt);
+                end_paragraph_properties(&style, Some(default_lang))
+            });
+            if !blank {
+                previous = para.last();
+            }
+            tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs).child_opt(end_mark));
         }
     }
     tx_body.to_xml()
+}
+
+/// Keep the computed pitch on a paragraph made entirely of smaller runs. A relative rule
+/// would apply the host's font metrics again. Mixed-size paragraphs retain a relative rule.
+fn small_paragraph_spacing(spans: &[RichSpan], base_size: f32) -> Option<El> {
+    let first = spans.first()?;
+    let size = first.font_size?;
+    let pitch = first.line_height_pt?;
+    (size < base_size
+        && spans
+            .iter()
+            .all(|span| span.font_size == Some(size) && span.line_height_pt == Some(pitch)))
+    .then(|| El::new("a:lnSpc").child(El::new("a:spcPts").attr("val", pt_to_hundredths(pitch))))
 }
 
 /// `<a:buNone/>` for a paragraph (not a list item) in a content placeholder: the template's body
@@ -696,6 +782,7 @@ pub fn build_notes_tx_body(
         opacity: 1.0,
         font_family: &theme.body_font,
         font_theme: None,
+        math_in_title: false,
         letter_spacing_pt: 0.0,
         text_transform: TextTransform::None,
         text_decoration: TextDecoration::None,

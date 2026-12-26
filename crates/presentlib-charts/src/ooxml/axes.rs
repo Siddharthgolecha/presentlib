@@ -29,16 +29,23 @@ pub(super) fn find_axis(axes: &[ChartAxis], pos: AxisPos) -> Option<&ChartAxis> 
     axes.iter().find(|a| a.pos == pos)
 }
 
+fn axis_title_size(spec: &ChartSpec, pos: AxisPos) -> u32 {
+    crate::font_sz(
+        spec.typography
+            .axis_size(pos, AXIS_TITLE_FONT_SZ as f32 / 100.0),
+    )
+}
+
 pub(super) fn is_deleted(axis: Option<&ChartAxis>) -> u8 {
     flag(axis.is_some_and(|a| !a.visible))
 }
 
-pub(super) fn axis_title_el(axis: Option<&ChartAxis>, theme: &Theme) -> Option<El> {
+pub(super) fn axis_title_el(axis: Option<&ChartAxis>, font_size: u32, theme: &Theme) -> Option<El> {
     let title = axis.and_then(|a| a.title.as_deref())?;
     let paragraph = El::new("a:p").child(
         El::new("a:r")
             .child(
-                label_run("a:rPr", AXIS_TITLE_FONT_SZ, axis_line_color(theme), theme)
+                label_run("a:rPr", font_size, axis_line_color(theme), theme)
                     .attr("lang", "en-US")
                     .attr("b", 0),
             )
@@ -91,6 +98,7 @@ fn category_axis(
     pos: AxisPos,
     axis: Option<&ChartAxis>,
     reverse: bool,
+    title_size: u32,
     theme: &Theme,
 ) -> El {
     let major_tick = axis
@@ -107,7 +115,7 @@ fn category_axis(
         )))
         .child(val_el("c:delete", is_deleted(axis)))
         .child(val_el("c:axPos", axis_pos_code(pos)))
-        .child_opt(axis_title_el(axis, theme))
+        .child_opt(axis_title_el(axis, title_size, theme))
         .child(val_el("c:majorTickMark", major_tick))
         .child(val_el("c:minorTickMark", minor_tick))
 }
@@ -172,6 +180,11 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
             .attr("formatCode", "0%")
             .attr("sourceLinked", 0)
     });
+    let title = axis_title_el(
+        find_axis(&spec.axes, pos),
+        axis_title_size(spec, pos),
+        theme,
+    );
     let val = El::new("c:valAx")
         .child(val_el("c:axId", id))
         .child(scaling)
@@ -179,7 +192,7 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
         .child(val_el("c:axPos", axis_pos_code(pos)))
         .child_opt(grid)
         .child_opt(minor_grid)
-        .child_opt(axis_title_el(find_axis(&spec.axes, pos), theme))
+        .child_opt(title)
         .child_opt(percent_format)
         .child(val_el(
             "c:majorTickMark",
@@ -199,7 +212,7 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
         ));
     let typography = chart_text_properties(
         "c:txPr",
-        crate::VALUE_AXIS_FONT_SZ,
+        crate::font_sz(axis.font_size_pt),
         axis_line_color(theme),
         theme,
     );
@@ -216,6 +229,17 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
         typography,
         theme,
     );
+    let extension =
+        computed_axis_extension(axis, [emit_min, emit_max, emit_major_unit, emit_minor_unit]);
+    val.child_opt(emit_major_unit.map(|u| val_el("c:majorUnit", u)))
+        .child_opt(emit_minor_unit.map(|u| val_el("c:minorUnit", u)))
+        .child_opt(extension)
+}
+
+fn computed_axis_extension(
+    axis: ValueAxis,
+    [emit_min, emit_max, emit_major_unit, emit_minor_unit]: [Option<f64>; 4],
+) -> Option<El> {
     let computed = [
         ("min", axis.authored_min.is_none() && emit_min.is_some()),
         ("max", axis.authored_max.is_none() && emit_max.is_some()),
@@ -228,23 +252,20 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
             axis.authored_minor_unit.is_none() && emit_minor_unit.is_some(),
         ),
     ];
-    let extension = (axis.autoscale == AxisAutoscale::Locked
-        && computed.iter().any(|(_, value)| *value))
-    .then(|| {
-        let mut marker =
-            El::new("pl:computedAxis").attr("xmlns:pl", "https://presentlib.com/ooxml");
-        for (name, present) in computed {
-            marker = marker.attr_opt(name, present.then_some(1));
-        }
-        El::new("c:extLst").child(
-            El::new("c:ext")
-                .attr("uri", presentlib_ir::chart::COMPUTED_AXIS_EXT_URI)
-                .child(marker),
-        )
-    });
-    val.child_opt(emit_major_unit.map(|u| val_el("c:majorUnit", u)))
-        .child_opt(emit_minor_unit.map(|u| val_el("c:minorUnit", u)))
-        .child_opt(extension)
+    (axis.autoscale == AxisAutoscale::Locked && computed.iter().any(|(_, value)| *value)).then(
+        || {
+            let mut marker =
+                El::new("pl:computedAxis").attr("xmlns:pl", "https://presentlib.com/ooxml");
+            for (name, present) in computed {
+                marker = marker.attr_opt(name, present.then_some(1));
+            }
+            El::new("c:extLst").child(
+                El::new("c:ext")
+                    .attr("uri", presentlib_ir::chart::COMPUTED_AXIS_EXT_URI)
+                    .child(marker),
+            )
+        },
+    )
 }
 
 pub(super) fn axes_els(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
@@ -259,6 +280,7 @@ pub(super) fn axes_els(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         cat_pos,
         axis,
         spec.rtl && cat_pos == AxisPos::Bottom,
+        axis_title_size(spec, cat_pos),
         theme,
     );
     let value_axis_has_negative = spec.kind != ChartKind::Radar
@@ -268,16 +290,12 @@ pub(super) fn axes_els(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
     } else {
         "nextTo"
     };
-    let typography = if is_horizontal_bar(spec.kind) {
-        (
-            crate::HORIZONTAL_CATEGORY_FONT_SZ,
-            theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT),
-        )
-    } else if spec.kind == ChartKind::Radar {
-        (crate::RADAR_CATEGORY_FONT_SZ, axis_line_color(theme))
+    let color = if is_horizontal_bar(spec.kind) {
+        theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT)
     } else {
-        (crate::CATEGORY_AXIS_FONT_SZ, axis_line_color(theme))
+        axis_line_color(theme)
     };
+    let typography = (crate::font_sz(spec.category_font_size()), color);
     vec![
         axis_tail(
             cat,

@@ -9,7 +9,6 @@ use super::common::{Frame, Point};
 use crate::{effective_series_kind, resolve_palette, series_color, series_name};
 
 const FONT_SIZE: f32 = crate::LEGEND_FONT_SZ as f32 / 100.0;
-const CHAR_WIDTH: f32 = FONT_SIZE * 0.55;
 const SWATCH: f32 = 8.0;
 const LINE_KEY: f32 = 16.0;
 const SWATCH_GAP: f32 = 4.0;
@@ -39,8 +38,8 @@ impl Entry {
         }
     }
 
-    fn width(&self) -> f32 {
-        self.key_width() + SWATCH_GAP + text_width(&self.label)
+    fn width(&self, size: f32) -> f32 {
+        self.key_width() + SWATCH_GAP + text_width(&self.label, size)
     }
 }
 
@@ -129,12 +128,12 @@ fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
     list
 }
 
-fn text_width(label: &str) -> f32 {
-    label.chars().count() as f32 * CHAR_WIDTH
+fn text_width(label: &str, size: f32) -> f32 {
+    label.chars().count() as f32 * (size * 0.55)
 }
 
-fn truncate(label: &str, max_width: f32) -> String {
-    let max_chars = (max_width / CHAR_WIDTH).floor().max(1.0) as usize;
+fn truncate(label: &str, max_width: f32, size: f32) -> String {
+    let max_chars = (max_width / (size * 0.55)).floor().max(1.0) as usize;
     if label.chars().count() <= max_chars {
         return label.to_string();
     }
@@ -142,10 +141,10 @@ fn truncate(label: &str, max_width: f32) -> String {
     format!("{kept}…")
 }
 
-fn draw_entry(entry: &Entry, label: &str, at: Point, theme: &Theme, out: &mut String) {
+fn draw_entry(entry: &Entry, label: &str, at: Point, size: f32, theme: &Theme, out: &mut String) {
     let Point { x, y } = at;
     let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
-    let mid_y = y + ROW_HEIGHT * 0.5;
+    let mid_y = y + ROW_HEIGHT * size / FONT_SIZE * 0.5;
     match entry.key {
         Key::Fill => out.push_str(&format!(
             "  <rect x=\"{x:.2}\" y=\"{:.2}\" width=\"{SWATCH:.2}\" height=\"{SWATCH:.2}\" fill=\"{}\"/>\n",
@@ -176,7 +175,7 @@ fn draw_entry(entry: &Entry, label: &str, at: Point, theme: &Theme, out: &mut St
         }
     }
     out.push_str(&format!(
-        "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{FONT_SIZE}\" fill=\"{}\">{}</text>\n",
+        "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{}</text>\n",
         x + entry.key_width() + SWATCH_GAP,
         mid_y,
         xml_escape(&theme.body_font),
@@ -186,12 +185,12 @@ fn draw_entry(entry: &Entry, label: &str, at: Point, theme: &Theme, out: &mut St
 }
 
 /// Greedy left-to-right rows of entries that fit `max_width`.
-fn wrap_rows(entries: &[Entry], max_width: f32) -> Vec<Vec<usize>> {
+fn wrap_rows(entries: &[Entry], max_width: f32, size: f32) -> Vec<Vec<usize>> {
     let mut rows = Vec::new();
     let mut current_row = Vec::new();
     let mut used = 0.0;
     for (i, e) in entries.iter().enumerate() {
-        let w = e.width();
+        let w = e.width(size);
         let needed = if used == 0.0 { w } else { used + ENTRY_GAP + w };
         if needed > max_width && used > 0.0 {
             rows.push(std::mem::take(&mut current_row));
@@ -234,21 +233,30 @@ fn draw_row_legend(
     theme: &Theme,
     out: &mut String,
 ) -> Frame {
+    let size = spec.typography.legend_size();
+    let row_height = ROW_HEIGHT * size / FONT_SIZE;
     let max_width = (frame.width - 2.0 * EDGE_PAD).max(20.0);
-    let rows = wrap_rows(entries, max_width);
-    let thickness = rows.len() as f32 * ROW_HEIGHT + EDGE_PAD * 1.5;
+    let rows = wrap_rows(entries, max_width, size);
+    let thickness = rows.len() as f32 * row_height + EDGE_PAD * 1.5;
     let top = if spec.legend.pos == LegendPos::Top {
         frame.y
     } else {
         frame.y + frame.height - thickness
     };
     for (r, row) in rows.iter().enumerate() {
-        let widths: Vec<f32> = row.iter().map(|&i| entries[i].width()).collect();
+        let widths: Vec<f32> = row.iter().map(|&i| entries[i].width(size)).collect();
         let row_width = widths.iter().sum::<f32>() + ENTRY_GAP * (row.len() as f32 - 1.0);
         let mut x = (frame.x + (frame.width - row_width) * 0.5).max(frame.x + EDGE_PAD);
-        let y = top + EDGE_PAD * 0.5 + r as f32 * ROW_HEIGHT;
+        let y = top + EDGE_PAD * 0.5 + r as f32 * row_height;
         for (&i, w) in row.iter().zip(&widths) {
-            draw_entry(&entries[i], &entries[i].label, Point::new(x, y), theme, out);
+            draw_entry(
+                &entries[i],
+                &entries[i].label,
+                Point::new(x, y),
+                size,
+                theme,
+                out,
+            );
             x += w + ENTRY_GAP;
         }
     }
@@ -273,20 +281,25 @@ fn draw_column_legend(
     theme: &Theme,
     out: &mut String,
 ) -> Frame {
-    let widest = entries.iter().map(Entry::width).fold(0.0f32, f32::max);
+    let size = spec.typography.legend_size();
+    let row_height = ROW_HEIGHT * size / FONT_SIZE;
+    let widest = entries
+        .iter()
+        .map(|entry| entry.width(size))
+        .fold(0.0f32, f32::max);
     let thickness = (widest + 2.0 * EDGE_PAD + ENTRY_GAP * 0.5).min(frame.width * MAX_SIDE_SHARE);
     let left = if spec.legend.pos == LegendPos::Left {
         frame.x
     } else {
         frame.x + frame.width - thickness
     };
-    let block_height = entries.len() as f32 * ROW_HEIGHT;
+    let block_height = entries.len() as f32 * row_height;
     let top = (frame.y + (frame.height - block_height) * 0.5).max(frame.y);
     for (i, entry) in entries.iter().enumerate() {
         let label_width = thickness - entry.key_width() - SWATCH_GAP - 2.0 * EDGE_PAD;
-        let label = truncate(&entry.label, label_width);
-        let at = Point::new(left + EDGE_PAD, top + i as f32 * ROW_HEIGHT);
-        draw_entry(entry, &label, at, theme, out);
+        let label = truncate(&entry.label, label_width, size);
+        let at = Point::new(left + EDGE_PAD, top + i as f32 * row_height);
+        draw_entry(entry, &label, at, size, theme, out);
     }
     if spec.legend.pos == LegendPos::Left {
         Frame {

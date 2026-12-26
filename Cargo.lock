@@ -1361,6 +1361,7 @@ dependencies = [
  "presentlib-fonts",
  "presentlib-ir",
  "presentlib-layout",
+ "presentlib-math",
  "presentlib-parse",
  "presentlib-pptx",
  "presentlib-style",
@@ -1450,6 +1451,8 @@ dependencies = [
 name = "presentlib-math"
 version = "0.9.0"
 dependencies = [
+ "cosmic-text",
+ "presentlib-fonts",
  "presentlib-ir",
 ]
 
@@ -1460,6 +1463,8 @@ dependencies = [
  "presentlib-ir",
  "presentlib-script",
  "quick-xml",
+ "regex",
+ "serde_json",
  "sha2",
  "thiserror",
  "zip",

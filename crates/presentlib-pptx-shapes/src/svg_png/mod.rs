@@ -12,6 +12,8 @@ use image::{ColorType, ImageEncoder, Rgba, RgbaImage};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 
+use crate::svg_fit::svg_stretches_to_frame;
+
 use self::parse::{attr_f32, attr_str, local_name, parse_svg_color, parse_viewbox};
 use self::path::{parse_path_subpaths, parse_points};
 use self::raster::{
@@ -20,9 +22,20 @@ use self::raster::{
 };
 use self::transform::{Matrix, parse_transform};
 
-/// Maps the `viewBox` onto a `w_px` x `h_px` image: one scale for both axes, centred.
+/// Map the root viewport onto the fallback PNG.
 fn viewport(svg: &str, w_px: u32, h_px: u32) -> Matrix {
     let (vx, vy, vw, vh) = parse_viewbox(svg).unwrap_or((0.0, 0.0, w_px as f32, h_px as f32));
+    if svg_stretches_to_frame(svg) {
+        let sx = w_px as f32 / vw.max(f32::EPSILON);
+        let sy = h_px as f32 / vh.max(f32::EPSILON);
+        return Matrix {
+            a: sx,
+            d: sy,
+            e: -vx * sx,
+            f: -vy * sy,
+            ..Matrix::IDENTITY
+        };
+    }
     let sx = w_px as f32 / vw.max(1.0);
     let sy = h_px as f32 / vh.max(1.0);
     let scale = sx.min(sy);
@@ -178,7 +191,7 @@ impl Walker<'_, '_> {
 }
 
 /// Smallest SVG extent (pt) rasterized, so degenerate sizes still yield a visible image.
-const MIN_SVG_EXTENT_PT: f32 = 8.0;
+pub(crate) const MIN_SVG_EXTENT_PT: f32 = 8.0;
 /// Fallback pixels per point; 2x keeps the PNG sharp on high-DPI displays.
 const FALLBACK_PX_PER_PT: f32 = 2.0;
 /// Lower bound (px) of a fallback PNG side, so tiny shapes stay legible.
@@ -509,6 +522,18 @@ fn encode_png(img: &RgbaImage) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thin_ribbon_fallback_covers_its_frame_to_the_edges() {
+        let svg = r##"<svg viewBox="474 120 266 3.9" preserveAspectRatio="none">
+          <path d="M474 120H740V123.9H474Z" fill="#009D9A" fill-opacity="0.85"/>
+        </svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 266.0, 3.9);
+        let image = image::load_from_memory(&png).unwrap().to_rgba8();
+        for (x, y) in [(0, 0), (image.width() - 1, image.height() - 1)] {
+            assert!(image.get_pixel(x, y).0[3] > 200, "transparent edge at {x}, {y}");
+        }
+    }
 
     #[test]
     fn hostile_nan_polygons_and_huge_strokes_do_not_panic_or_hang() {

@@ -95,7 +95,9 @@ fn init_template(args: &InitArgs, source: &Path) -> CliResult<ExitCode> {
         std::fs::write(&copy, &bytes)?;
         println!("created {}", copy.display());
     }
-    let brief = Brief::new(&file, &tpl);
+    let existing = crate::pipeline::load_template_policy(&dir.join("deck.html"))?;
+    let brief = Brief::with_policy(&file, &tpl, existing.as_ref());
+    brief.announce_guidance();
     for path in write_brief(&brief, &copy, &template_dir, !args.no_previews)? {
         println!("wrote {}", path.display());
     }
@@ -239,7 +241,7 @@ fn template_deck(brief: &Brief, template: &str) -> String {
         for ph in &layout.placeholders {
             let line = match ph.kind.as_str() {
                 "ctrTitle" => "    <h1>The deck's one-line message</h1>".to_owned(),
-                "title" => format!("    <h1>A claim for a {} slide</h1>", escape(&layout.name)),
+                "title" => "    <h1>What should the audience take away?</h1>".to_owned(),
                 "subTitle" => "    <p>Who it is for, and when</p>".to_owned(),
                 "body" if ph.frame[3] < 100.0 * brief.scale => {
                     "    <p>A line that introduces what follows</p>".to_owned()
@@ -247,7 +249,7 @@ fn template_deck(brief: &Brief, template: &str) -> String {
                 "obj" | "body" => {
                     points += 1;
                     format!(
-                        "    <ul>\n      <li>Point {points} that supports the claim</li>\n      \
+                        "    <ul>\n      <li>Supporting point {points}</li>\n      \
                          <li>Evidence for it</li>\n    </ul>"
                     )
                 }

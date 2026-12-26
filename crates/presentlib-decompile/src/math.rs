@@ -47,6 +47,22 @@ fn write_group(node: &XmlNode, out: &mut String) -> Option<()> {
 fn write_atom(node: &XmlNode, out: &mut String) -> Option<()> {
     match node.local_name.as_str() {
         "r" => write_run(node, out)?,
+        "box" => {
+            let inner = node.child("e")?;
+            let text = inner.text_content();
+            match (guide(node, "boxPr", "noBreak"), text.as_str()) {
+                (Some("1"), "\u{205f}×\u{205f}") => out.push('×'),
+                (Some("1"), ",\u{2009}") => out.push(','),
+                _ if guide(node, "boxPr", "opEmu") == Some("1") => {
+                    let name = text.trim_matches('\u{2009}');
+                    if !balanced_braces(name) {
+                        return None;
+                    }
+                    write!(out, r"\operatorname{{{name}}}").ok()?;
+                }
+                _ => write_sequence(inner, out)?,
+            }
+        }
         "f" => {
             if guide(node, "fPr", "type").is_some_and(|kind| kind != "bar") {
                 return None;
@@ -140,6 +156,9 @@ fn write_run(run: &XmlNode, out: &mut String) -> Option<()> {
     let normal = run
         .children_named("rPr")
         .any(|props| props.child("nor").is_some());
+    let upright = run
+        .children_named("rPr")
+        .any(|props| props.child("sty").and_then(|style| style.attr("val")) == Some("p"));
     let relation = match text.as_str() {
         " − " => Some("-"),
         " = " | " + " | " < " | " > " | " ≤ " | " ≥ " | " ≠ " | " ∧ " | " ∨ " => {
@@ -150,6 +169,21 @@ fn write_run(run: &XmlNode, out: &mut String) -> Option<()> {
     if let Some(relation) = relation.filter(|_| normal && !bold) {
         // These tokens end a trailing operand in the Presentlib LaTeX parser.
         out.push_str(relation);
+    } else if upright
+        && text
+            .chars()
+            .all(|ch| matches!(ch, '\u{2009}' | '\u{205f}' | '\u{2004}' | '\u{2003}'))
+    {
+        for ch in text.chars() {
+            out.push_str(match ch {
+                '\u{2009}' => r"\,",
+                '\u{205f}' => r"\:",
+                '\u{2004}' => r"\;",
+                _ => r"\quad ",
+            });
+        }
+    } else if upright && text.chars().any(|ch| ch.is_alphabetic()) && balanced_braces(&text) {
+        write!(out, r"\mathrm{{{text}}}").ok()?;
     } else if normal && balanced_braces(&text) {
         write!(out, r"\text{{{text}}}").ok()?;
     } else {

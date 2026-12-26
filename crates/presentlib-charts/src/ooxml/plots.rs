@@ -314,7 +314,15 @@ pub(super) fn radial_data_labels(
         .or(spec.data_labels.format.as_deref());
     let selected = series.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]);
     if color.is_some() || (!show.value && !show.percent && selected.is_empty()) {
-        return dlbls_el(show, color, format, selected, None, None);
+        return dlbls_el(
+            crate::font_sz(spec.typography.label_size()),
+            show,
+            color,
+            format,
+            selected,
+            None,
+            None,
+        );
     }
     let points = series
         .into_iter()
@@ -330,6 +338,7 @@ pub(super) fn radial_data_labels(
             (index, flags, Some(crate::contrasting_text(fill)), None)
         });
     build_data_labels(
+        crate::font_sz(spec.typography.label_size()),
         if selected.is_empty() {
             show
         } else {
@@ -421,6 +430,7 @@ pub(super) fn build_scatter_plot(
                         || !s.label_points.is_empty())
                     .then(|| {
                         dlbls_el(
+                            crate::font_sz(spec.typography.label_size()),
                             ShowFlags {
                                 value: s.show_values.unwrap_or(spec.data_labels.visible),
                                 percent: false,

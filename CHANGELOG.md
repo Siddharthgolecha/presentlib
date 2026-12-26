@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Use `<math>` between prose paragraphs in a template text slot. `lint --typography` flags inline equations taller than their line.
+
+- Extract authoring rules from template sample slides. The template brief and JSON report include slot sizes, line limits, case, prose and citation conventions with sample numbers. `template inspect` and `init --template` announce the guidance.
+- Check sample guidance during strict lint and build. The summary counts the findings and exceptions by rule.
+- Copy sample rules to an extended layout with `guidance-from` and adjust sample-to-layout mappings in `template-policy.json`.
+- Report large unused bands in template content slots through `lint --typography`.
+
+### Changed
+
+- The presentlib-deck skill plans the story before the slides. A new `references/story.md` gives five story templates: a hero's journey for research and technical talks, a question chain for tutorials, a decision arc for proposals, before and after for launches, and a results chronicle for reviews. Choose the template first. A slide's title is now a beat in it: a claim with its number, or a question the slide answers with a takeaway line. Section dividers name their act's question, setbacks stay in, and the close calls back to the opening. The visual review and the audit of an existing draft read the titles against the template's beats.
+
+### Fixed
+
+- Keep thin Sankey ribbons connected to their nodes in PowerPoint and its PNG fallback.
+- Let PowerPoint size native equation scripts and limits once, preserve grouped digits such as `4,096`, and identify the specific formula in inline-math wrap advisories using its intrinsic width.
+- Typeset native equations with math operator and punctuation spacing, honour explicit TeX math spaces, and use the surrounding typeface for equation prose in PowerPoint and SVG. Typography lint reports inline formulas that wrap.
+- Deduplicate template rules per layout while retaining sample provenance, omit footnote digits from guidance quotes, and count primary title lines against sample line limits.
+- Measure lines with smaller runs at their actual size in mixed-size placeholders and match the preview's line spacing.
+- Scale default chart typography with the canvas and support CSS font sizes on charts, axes, legends and data labels. Typography lint flags undersized chart text.
+- Honor table font sizes from the table, cells and inline text in PowerPoint and previews.
+- Keep empty paragraphs from consecutive `<br />` tags and preserve tabs in extracted sample text without requiring explicit stops.
+- Apply authored vertical alignment to layout placeholders and accept the master names printed by `template inspect`.
+- Use layout footer and slide-number font sizes for overflow checks, previews and PowerPoint output.
+- Replace the generic claim titles in the template starter deck with takeaway prompts.
+- Flag small table text relative to the canvas and titles that wrap at a hyphen in `lint --typography`.
+
 ## [0.10.0] - 2026-12-22
 
 ### Added

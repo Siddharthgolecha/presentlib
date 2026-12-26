@@ -297,7 +297,7 @@ fn style_slide(
     let bound_root = auto.as_ref().and_then(Option::as_ref).unwrap_or(&s.root);
     let chrome = layout
         .filter(|_| deck.template_footers)
-        .and_then(|layout| with_template_chrome(bound_root, layout));
+        .and_then(|layout| with_template_chrome(bound_root, layout, number));
     let cx = StyleCtx {
         template: tpl.map(|tpl| (tpl, s.layout.as_deref())),
         ..cx
@@ -478,7 +478,7 @@ pub(crate) fn apply_placeholder_text_base(style: &mut ComputedStyle, text: &Temp
 /// A copy of `root` with the layout's footer and slide-number placeholders that it does not
 /// bind itself added; `None` when nothing is missing or the slide opts out with `no-footer` or
 /// `no-master`.
-fn with_template_chrome(root: &Node, layout: &TemplateSlideLayout) -> Option<Node> {
+fn with_template_chrome(root: &Node, layout: &TemplateSlideLayout, number: usize) -> Option<Node> {
     if root.attrs.contains_key("no-footer") || root.attrs.contains_key("no-master") {
         return None;
     }
@@ -487,7 +487,7 @@ fn with_template_chrome(root: &Node, layout: &TemplateSlideLayout) -> Option<Nod
         .placeholders
         .iter()
         .filter(|ph| !bound.iter().any(|b| b.same_slot(ph)))
-        .filter_map(chrome_node)
+        .filter_map(|ph| chrome_node(ph, number))
         .collect();
     if missing.is_empty() {
         return None;
@@ -519,12 +519,12 @@ pub(crate) fn bound_placeholders<'a>(
 
 /// A text node bound to a footer (with the layout's own footer text) or slide-number
 /// placeholder.
-fn chrome_node(ph: &TemplatePlaceholder) -> Option<Node> {
+fn chrome_node(ph: &TemplatePlaceholder, number: usize) -> Option<Node> {
     let span = match ph.ph_type.as_deref() {
         Some("ftr") => RichSpan::plain(ph.default_text.clone()?),
         Some("sldNum") => RichSpan {
             field: Some(TextField::SlideNumber),
-            ..RichSpan::plain("00")
+            ..RichSpan::plain(number.to_string())
         },
         _ => return None,
     };

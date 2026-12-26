@@ -640,6 +640,7 @@ fn init_template_seeds_a_project_that_conforms() {
         deck.contains("template=\"template/fixture-rev1.potx\" bind=\"auto\" footers=\"template\"")
     );
     assert!(deck.contains("<slide layout=\"Dark/Title and Content\">"));
+    assert!(deck.contains("<h1>What should the audience take away?</h1>"));
     let policy: presentlib_ir::TemplatePolicy =
         serde_json::from_slice(&std::fs::read(project.join("template-policy.json")).unwrap())
             .expect("policy");
@@ -1578,5 +1579,240 @@ fn a_decompiled_deck_is_not_checked_against_its_own_source() {
     assert!(
         lint(&["--template-fidelity"]).contains("template conformance:"),
         "an explicit request still runs"
+    );
+}
+
+#[test]
+fn template_build_accepts_the_inspected_master_name_and_keeps_placeholder_anchors() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = rev2_variant(
+        dir.path(),
+        "unnamed.potx",
+        &[(
+            "ppt/slideMasters/slideMaster1.xml",
+            r#"<p:cSld name="Light">"#,
+            "<p:cSld>",
+        )],
+    );
+    let inspect = presentlib(&[
+        "template".as_ref(),
+        "inspect".as_ref(),
+        base.as_os_str(),
+        "--json".as_ref(),
+    ]);
+    assert!(inspect.status.success());
+    let brief: serde_json::Value = serde_json::from_slice(&inspect.stdout).unwrap();
+    let master = brief["masters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|master| master["part"] == "ppt/slideMasters/slideMaster1.xml")
+        .unwrap();
+    let name = master["name"].as_str().unwrap();
+    assert_eq!(name, "Master 1");
+    let source = format!(
+        r#"<deck>
+      <layout name="Anchors" master="{name}">
+        <h1 placeholder="title" x="40pt" y="20pt" width="600pt" height="80pt" style="vertical-align: bottom">Title</h1>
+        <ul placeholder="body" x="40pt" y="120pt" width="600pt" height="200pt" valign="middle"><li>Body</li></ul>
+      </layout>
+    </deck>"#
+    );
+    let (_dir, out, output) = template_build(&source, &["--base", base.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let template = presentlib_parse::load_template(&out).unwrap();
+    let anchors = template
+        .layouts
+        .iter()
+        .find(|layout| layout.name == "Anchors")
+        .unwrap();
+    assert_eq!(
+        anchors.master_path.as_deref(),
+        Some("ppt/slideMasters/slideMaster1.xml")
+    );
+    assert_eq!(
+        anchors.placeholder("title").unwrap().text.anchor,
+        Some(presentlib_ir::VAlign::Bottom)
+    );
+    assert_eq!(
+        anchors.placeholder("body").unwrap().text.anchor,
+        Some(presentlib_ir::VAlign::Middle)
+    );
+}
+
+#[test]
+fn template_chrome_measures_sizes_from_layout_runs_and_fields() {
+    let dir = tempfile::tempdir().unwrap();
+    let part_name = "ppt/slideLayouts/slideLayout1.xml";
+    rev2_variant(
+        dir.path(),
+        "chrome.potx",
+        &[
+            (part_name, r#"cy="304800""#, r#"cy="203200""#),
+            (
+                part_name,
+                r#"dirty="0"/><a:t>Fixture Co. internal"#,
+                r#"dirty="0" sz="700"/><a:t>Fixture Co. internal"#,
+            ),
+            (
+                part_name,
+                r#"lang="en-GB"/><a:t>&#8249;#&#8250;"#,
+                r#"lang="en-GB" sz="600"/><a:t>&#8249;#&#8250;"#,
+            ),
+        ],
+    );
+    let html = dir.path().join("deck.html");
+    std::fs::write(
+        &html,
+        r#"<deck template="chrome.potx" footers="template">
+      <slide layout="Title Slide"><h1 placeholder="title">Cover</h1></slide>
+    </deck>"#,
+    )
+    .unwrap();
+    let out = dir.path().join("deck.pptx");
+    let build = presentlib(&[
+        "build".as_ref(),
+        html.as_os_str(),
+        "-o".as_ref(),
+        out.as_os_str(),
+        "--strict".as_ref(),
+        "--svg".as_ref(),
+        dir.path().as_os_str(),
+    ]);
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let text = paragraphs(&std::fs::read(out).unwrap(), 1);
+    assert!(
+        text.contains(&("Fixture Co. internal".into(), None, Some("700".into()))),
+        "{text:?}"
+    );
+    assert!(
+        text.contains(&("1".into(), None, Some("600".into()))),
+        "{text:?}"
+    );
+    let svg = std::fs::read_to_string(dir.path().join("slide-1.svg")).unwrap();
+    let dom = roxmltree::Document::parse(&svg).unwrap();
+    for (label, size) in [("Fixture Co. internal", 7.0), ("1", 6.0)] {
+        let font_size = dom
+            .descendants()
+            .find(|node| node.is_text() && node.text() == Some(label))
+            .unwrap()
+            .ancestors()
+            .find_map(|node| node.attribute("font-size"))
+            .unwrap();
+        assert_eq!(font_size.parse::<f32>().unwrap(), size);
+    }
+}
+
+#[test]
+fn extracted_sample_tabs_survive_preview_and_rebuild_without_explicit_stops() {
+    let dir = tempfile::tempdir().unwrap();
+    let base = rev2_variant(
+        dir.path(),
+        "tabs.potx",
+        &[(
+            "ppt/slides/slide1.xml",
+            "Sample cover headline",
+            "Sample&#9;&#9;headline",
+        )],
+    );
+    let extract = presentlib(&[
+        "template".as_ref(),
+        "extract-slide".as_ref(),
+        base.as_os_str(),
+        "1".as_ref(),
+        "-o".as_ref(),
+        dir.path().as_os_str(),
+    ]);
+    assert!(
+        extract.status.success(),
+        "{}",
+        String::from_utf8_lossy(&extract.stderr)
+    );
+    let snippet = std::fs::read_to_string(dir.path().join("slide-01.html")).unwrap();
+    assert!(snippet.contains("Sample&#9;&#9;headline"), "{snippet}");
+    assert!(!snippet.contains("tab-stops="), "{snippet}");
+    let svg = std::fs::read_to_string(dir.path().join("slide-01.svg")).unwrap();
+    let dom = roxmltree::Document::parse(&svg).unwrap();
+    let offset = dom
+        .descendants()
+        .find(|node| node.is_text() && node.text() == Some("headline"))
+        .and_then(|node| {
+            node.ancestors()
+                .find_map(|ancestor| ancestor.attribute("dx"))
+        })
+        .unwrap();
+    assert!(offset.parse::<f32>().unwrap() >= 72.0);
+    let html = dir.path().join("deck.html");
+    std::fs::write(
+        &html,
+        format!("<deck template=\"tabs.potx\">{snippet}</deck>"),
+    )
+    .unwrap();
+    let out = dir.path().join("deck.pptx");
+    let build = presentlib(&[
+        "build".as_ref(),
+        html.as_os_str(),
+        "-o".as_ref(),
+        out.as_os_str(),
+    ]);
+    assert!(
+        build.status.success(),
+        "{}",
+        String::from_utf8_lossy(&build.stderr)
+    );
+    let text = paragraphs(&std::fs::read(out).unwrap(), 1);
+    assert!(
+        text.iter().any(|(text, ..)| text == "Sample\t\theadline"),
+        "{text:?}"
+    );
+}
+
+#[test]
+fn display_math_in_a_bound_text_slot() {
+    let (pptx, _) = build_on_rev1(
+        r#"<deck><slide layout="Light/Title and Content">
+      <h1 placeholder="title">Series</h1>
+      <p placeholder="idx:1">
+        <p>Before</p>
+        <math size="22">\sum_{i=1}^n i</math><p>After</p></p>
+    </slide></deck>"#,
+    );
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let body = doc
+        .descendants()
+        .find(|n| n.has_tag_name("txBody") && n.descendants().any(|t| t.text() == Some("Before")))
+        .unwrap();
+    let rows: Vec<_> = body
+        .children()
+        .filter(|n| n.has_tag_name((A_NS, "p")))
+        .collect();
+    assert_eq!(rows.len(), 3, "{xml}");
+    assert!(rows[0].descendants().any(|n| n.text() == Some("Before")));
+    assert!(rows[2].descendants().any(|n| n.text() == Some("After")));
+    assert!(
+        rows[1]
+            .descendants()
+            .any(|n| n.has_tag_name("limLoc") && n.attributes().any(|a| a.value() == "undOvr"))
+    );
+    let equation = rows[1];
+    assert!(equation.descendants().any(|n| n.has_tag_name("oMathPara")));
+    assert!(
+        equation
+            .descendants()
+            .any(|n| n.has_tag_name("spcPct") && n.attribute("val") == Some("100000"))
+    );
+    assert!(
+        equation
+            .descendants()
+            .any(|n| n.attribute("sz") == Some("2200"))
     );
 }

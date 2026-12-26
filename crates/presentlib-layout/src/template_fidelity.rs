@@ -23,6 +23,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use presentlib_ir::template::{GuidanceConventionKind, GuidanceSlot, TemplateGuidance};
 use presentlib_ir::{
     Color, Diagnostic, DiagnosticLevel, Node, NodeKind, TemplatePackage, TemplatePolicy,
     TemplateSlideLayout, Theme,
@@ -49,6 +50,8 @@ pub struct ConformanceSummary {
     pub conforming_slides: usize,
     /// Accepted findings per rule id.
     pub exceptions: BTreeMap<String, usize>,
+    pub guidance_findings: BTreeMap<String, usize>,
+    pub checked_guidance: bool,
     /// Objects per contract class: A bound and inheriting, B bound with authored values,
     /// C free and theme-linked, D free and literal, E template-supplied, F reused verbatim.
     pub classes: [usize; 6],
@@ -68,6 +71,22 @@ impl fmt::Display for ConformanceSummary {
                 .map(|(rule, n)| format!("{rule} {n}"))
                 .collect();
             write!(f, "; exceptions: {}", list.join(", "))?;
+        }
+        if self.checked_guidance {
+            let counts = GUIDANCE_RULES
+                .iter()
+                .map(|rule| {
+                    format!(
+                        "{rule} {} finding(s), {} exception(s)",
+                        self.guidance_findings
+                            .get(*rule)
+                            .copied()
+                            .unwrap_or_default(),
+                        self.exceptions.get(*rule).copied().unwrap_or_default(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            write!(f, "; guidance: {}", counts.join(", "))?;
         }
         let [a, b, c, d, e, reused] = self.classes;
         write!(
@@ -131,9 +150,12 @@ pub fn template_conformance(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) 
         let Some(layout) = tpl.resolve_slide_layout(slide.layout.as_deref()) else {
             continue;
         };
+        let guidance = tpl.layout_guidance(layout, policy);
+        out.summary.checked_guidance |= !guidance.is_empty();
         let mut check = SlideCheck {
             slide,
             layout,
+            guidance: &guidance,
             tpl,
             theme: slide.theme_or(&deck.theme),
             policy,
@@ -159,7 +181,12 @@ pub fn template_conformance(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) 
             .layout
             .as_deref()
             .is_some_and(|name| tpl.layout_candidates(name).is_empty());
-        if findings.is_empty() && !unknown_layout {
+        count_guidance_findings(&findings, &mut out.summary);
+        if findings
+            .iter()
+            .all(|d| d.level == DiagnosticLevel::Advisory)
+            && !unknown_layout
+        {
             out.summary.conforming_slides += 1;
         }
         out.diagnostics.extend(findings);
@@ -191,6 +218,31 @@ pub fn template_conformance(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) 
     out
 }
 
+fn count_guidance_findings(findings: &[Diagnostic], summary: &mut ConformanceSummary) {
+    for finding in findings {
+        if let Some(rule) = finding
+            .message
+            .strip_prefix('[')
+            .and_then(|message| message.split_once(']'))
+            .map(|(rule, _)| rule)
+            && GUIDANCE_RULES.contains(&rule)
+        {
+            *summary
+                .guidance_findings
+                .entry(rule.to_owned())
+                .or_default() += 1;
+        }
+    }
+}
+
+const GUIDANCE_RULES: [&str; 5] = [
+    "guidance-size",
+    "guidance-lines",
+    "guidance-case",
+    "as-provided",
+    "source-citation",
+];
+
 type Slot = (Option<String>, Option<String>);
 
 /// A declared exception, with the element that declares it and how often it was used.
@@ -206,6 +258,7 @@ struct Exception {
 struct SlideCheck<'a> {
     slide: &'a LayoutSlide,
     layout: &'a TemplateSlideLayout,
+    guidance: &'a TemplateGuidance,
     tpl: &'a TemplatePackage,
     theme: &'a Theme,
     policy: Option<&'a TemplatePolicy>,
@@ -251,13 +304,16 @@ impl SlideCheck<'_> {
             .exceptions
             .iter_mut()
             .rev()
-            .find(|e| e.rule == rule && scopes.contains(&e.scope))
+            .find(|e| e.rule == rule && !e.reason.is_empty() && scopes.contains(&e.scope))
         {
             exception.used += 1;
             return;
         }
-        self.findings
-            .push(warning(self.slide, node, format!("[{rule}] {message}")));
+        let mut finding = warning(self.slide, node, format!("[{rule}] {message}"));
+        if rule == "guidance-case" {
+            finding.level = DiagnosticLevel::Advisory;
+        }
+        self.findings.push(finding);
     }
 
     fn walk(&mut self, ln: &LayoutNode, top_level: bool, next_scope: &mut usize) {
@@ -285,6 +341,17 @@ impl SlideCheck<'_> {
             self.check_placeholder(ln, ph, scopes);
         } else {
             self.classify_free(ln);
+            if draws_object(ln) && self.has_convention(GuidanceConventionKind::AsProvided) {
+                self.finding(
+                    "as-provided",
+                    &ln.node,
+                    scopes,
+                    format!(
+                        "layout '{}' is to be used as provided; <{}> adds free content",
+                        self.layout.name, ln.node.tag
+                    ),
+                );
+            }
             self.check_free_paint(ln, scopes);
             if top_level {
                 self.check_region(ln, scopes);
@@ -352,7 +419,14 @@ impl SlideCheck<'_> {
                 ),
             );
         }
+        let slot_rules = self
+            .guidance
+            .slots
+            .iter()
+            .filter(|rule| matches_binding(self.layout, ph, rule.binding.as_deref()))
+            .collect::<Vec<_>>();
         if is_text(&ln.node.kind)
+            && !slot_rules.iter().any(|rule| !rule.secondary)
             && let Some(size) = ph.text.font_size_pt
             && (ln.style.font_size - size).abs() > 0.05
             && !self
@@ -372,6 +446,7 @@ impl SlideCheck<'_> {
                 ),
             );
         }
+        self.check_guidance(ln, ph, &slot_rules, scopes);
         if is_text(&ln.node.kind)
             && ln.style.authored_text.has(AuthoredText::FAMILY)
             && let Some(face) = self.literal_face(ln)
@@ -381,6 +456,116 @@ impl SlideCheck<'_> {
                 &ln.node,
                 scopes,
                 format!("text uses '{face}', which is not one of the theme's fonts"),
+            );
+        }
+    }
+
+    fn has_convention(&self, kind: GuidanceConventionKind) -> bool {
+        self.guidance
+            .conventions
+            .iter()
+            .any(|rule| rule.kind == kind)
+    }
+
+    fn check_guidance(
+        &mut self,
+        ln: &LayoutNode,
+        ph: &PlaceholderMatch,
+        rules: &[&GuidanceSlot],
+        scopes: &[usize],
+    ) {
+        let Some(paragraphs) = guidance_paragraphs(&ln.node.kind) else {
+            return;
+        };
+        let is_title = matches!(ph.ph_type.as_deref(), Some("title" | "ctrTitle"));
+        let name = ln.node.placeholder.as_deref().unwrap_or("placeholder");
+        let allowed = |secondary| {
+            rules
+                .iter()
+                .filter(|rule| rule.secondary == secondary)
+                .flat_map(|rule| rule.sizes_pt.iter().copied())
+                .collect::<std::collections::BTreeSet<_>>()
+        };
+        let primary = allowed(false);
+        let secondary = allowed(true);
+        let mut invalid = Vec::new();
+        if ln.style.authored_text.has(AuthoredText::SIZE)
+            && !primary.is_empty()
+            && !contains_size(&primary, ln.style.font_size)
+        {
+            invalid.push(ln.style.font_size);
+        }
+        for span in paragraphs.iter().flat_map(|paragraph| paragraph.iter()) {
+            if let Some(size) = span.font_size {
+                let allowed = if !secondary.is_empty() && !contains_size(&primary, size) {
+                    &secondary
+                } else {
+                    &primary
+                };
+                if !allowed.is_empty() && !contains_size(allowed, size) && !invalid.contains(&size)
+                {
+                    invalid.push(size);
+                }
+            }
+        }
+        if !invalid.is_empty() {
+            self.finding("guidance-size", &ln.node, scopes, format!(
+                "placeholder '{name}' uses sizes {invalid:?} pt; sample guidance allows {primary:?} pt for primary text and {secondary:?} pt for secondary text"
+            ));
+        }
+        if let Some(usage) = &ln.text_usage
+            && let Some(max) = rules
+                .iter()
+                .filter(|rule| !rule.secondary)
+                .filter_map(|rule| rule.max_lines)
+                .max()
+        {
+            let lines = if is_title {
+                let title_size = usage.line_sizes.iter().copied().fold(0.0, f32::max);
+                usage
+                    .line_sizes
+                    .iter()
+                    .filter(|&&size| (size - title_size).abs() < 0.05)
+                    .count()
+            } else {
+                usage.lines
+            };
+            if lines > max {
+                self.finding("guidance-lines", &ln.node, scopes, format!(
+                    "placeholder '{name}' renders on {lines} lines; sample guidance allows at most {max}"
+                ));
+            }
+        }
+        if is_title
+            && rules
+                .iter()
+                .any(|rule| !rule.secondary && rule.sentence_case)
+            && likely_title_case(&paragraphs)
+        {
+            self.finding("guidance-case", &ln.node, scopes, format!(
+                "placeholder '{name}' appears to use Title Case; the samples ask for sentence case"
+            ));
+        }
+        if self.guidance.conventions.iter().any(|rule| {
+            rule.kind == GuidanceConventionKind::NumberedSources
+                && (matches_binding(self.layout, ph, rule.binding.as_deref())
+                    || rule.binding.is_none()
+                        && !is_title
+                        && !matches!(ph.ph_type.as_deref(), Some("ftr" | "sldNum" | "dt" | "hdr")))
+        }) && !paragraphs
+            .iter()
+            .flat_map(|paragraph| paragraph.iter())
+            .rev()
+            .find(|span| !span.text.trim().is_empty())
+            .is_some_and(|span| {
+                span.superscript && span.text.trim().chars().all(|ch| ch.is_ascii_digit())
+            })
+        {
+            self.finding(
+                "source-citation",
+                &ln.node,
+                scopes,
+                format!("claim in placeholder '{name}' needs a trailing superscript source number"),
             );
         }
     }
@@ -517,6 +702,16 @@ impl SlideCheck<'_> {
     }
 
     fn slide_rules(&mut self) {
+        if self.has_convention(GuidanceConventionKind::NumberedSources)
+            && !speaker_notes_have_source(self.slide)
+        {
+            self.finding(
+                "source-citation",
+                &self.slide.root.node,
+                &[0],
+                "speaker notes need an http(s):// source URL for the numbered citations".into(),
+            );
+        }
         let slide = self.slide;
         let root = &slide.root.node;
         let layout = self.layout;
@@ -604,6 +799,90 @@ impl SlideCheck<'_> {
     }
 }
 
+fn speaker_notes_have_source(slide: &LayoutSlide) -> bool {
+    fn url(word: &str) -> bool {
+        let word = word.trim_start_matches(['(', '<', '[', '"']);
+        word.strip_prefix("https://")
+            .or_else(|| word.strip_prefix("http://"))
+            .is_some_and(|host| host.starts_with(char::is_alphanumeric))
+    }
+    if slide
+        .notes
+        .as_deref()
+        .is_some_and(|notes| notes.split_whitespace().any(url))
+    {
+        return true;
+    }
+    let spans_have_source = |spans: &[presentlib_ir::RichSpan]| {
+        spans
+            .iter()
+            .any(|span| span.href.as_deref().is_some_and(url))
+    };
+    slide.rich_notes.iter().flatten().any(|block| match block {
+        presentlib_ir::NoteBlock::Paragraph(spans) => spans_have_source(spans),
+        presentlib_ir::NoteBlock::List { items, .. } => {
+            items.iter().any(|spans| spans_have_source(spans))
+        }
+    })
+}
+
+fn matches_binding(
+    layout: &TemplateSlideLayout,
+    ph: &PlaceholderMatch,
+    binding: Option<&str>,
+) -> bool {
+    binding
+        .and_then(|value| layout.placeholder(value).ok())
+        .is_some_and(|slot| slot.ph_type == ph.ph_type && slot.ph_idx == ph.ph_idx)
+}
+
+fn contains_size(sizes: &std::collections::BTreeSet<u32>, size: f32) -> bool {
+    sizes
+        .iter()
+        .any(|&allowed| (allowed as f32 - size).abs() < 0.05)
+}
+
+fn guidance_paragraphs(kind: &NodeKind) -> Option<Vec<&[presentlib_ir::RichSpan]>> {
+    match kind {
+        NodeKind::Text { paragraphs, .. }
+        | NodeKind::Shape {
+            label: Some(paragraphs),
+            ..
+        } => Some(paragraphs.iter().map(Vec::as_slice).collect()),
+        NodeKind::Bullets { items, .. } => {
+            let mut flat = Vec::new();
+            presentlib_ir::text::flatten_bullets(items, 0, &mut flat);
+            Some(flat.into_iter().map(|(_, spans)| spans).collect())
+        }
+        _ => None,
+    }
+}
+
+fn likely_title_case(paragraphs: &[&[presentlib_ir::RichSpan]]) -> bool {
+    let title: String = paragraphs
+        .first()
+        .into_iter()
+        .flat_map(|p| p.iter())
+        .map(|span| span.text.as_str())
+        .collect();
+    let words = title
+        .split(|ch: char| !ch.is_alphabetic())
+        .filter(|word| !word.is_empty());
+    let significant: Vec<_> = words
+        .filter(|word| {
+            word.chars().any(char::is_lowercase)
+                && !matches!(
+                    word.to_ascii_lowercase().as_str(),
+                    "and" | "or" | "the" | "a" | "an" | "of" | "in" | "to" | "for" | "on"
+                )
+        })
+        .collect();
+    significant.len() >= 3
+        && significant
+            .iter()
+            .all(|word| word.starts_with(char::is_uppercase))
+}
+
 fn is_text(kind: &NodeKind) -> bool {
     matches!(
         kind,
@@ -681,5 +960,101 @@ fn warning(slide: &LayoutSlide, node: &Node, message: String) -> Diagnostic {
         node_id: node.id.clone(),
         span: node.span,
         message,
+    }
+}
+
+/// Advisory for a large unused band in an occupied, explicitly defined content slot.
+pub fn template_density(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) -> Vec<Diagnostic> {
+    let Some(tpl) = &deck.template_pkg else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for slide in &deck.slides {
+        if slide.root.node.attrs.contains_key("pptx") {
+            continue;
+        }
+        let Some(layout) = tpl.resolve_slide_layout(slide.layout.as_deref()) else {
+            continue;
+        };
+        if tpl
+            .layout_guidance(layout, policy)
+            .conventions
+            .iter()
+            .any(|rule| rule.kind == GuidanceConventionKind::LeaveSpace)
+        {
+            continue;
+        }
+        for slot in layout.placeholders.iter().filter(|ph| ph.is_content_slot()) {
+            let region = slot.frame();
+            let mut used = None;
+            for node in &slide.root.children {
+                collect_slot_content(node, region, &mut used);
+            }
+            let Some([x, y, w, h]) = used else { continue };
+            let below = region[1] + region[3] - y - h;
+            let right = region[0] + region[2] - x - w;
+            let left = x - region[0];
+            let message = [
+                (below, region[3], "below its content"),
+                (right.max(left), region[2], "beside its content"),
+            ]
+            .into_iter()
+            .filter(|(empty, full, _)| *empty > 200.0 && *empty > 0.35 * *full)
+            .max_by(|a, b| (a.0 / a.1).total_cmp(&(b.0 / b.1)));
+            if let Some((empty, full, where_)) = message {
+                let mut advisory = warning(
+                    slide,
+                    &slide.root.node,
+                    format!(
+                        "content slot {} is {:.0}% empty {where_}; grow the type to the layout's size or the visual to the slot",
+                        slot.binding_spec(),
+                        100.0 * empty / full
+                    ),
+                );
+                advisory.level = DiagnosticLevel::Advisory;
+                out.push(advisory);
+            }
+        }
+    }
+    out
+}
+
+fn collect_slot_content(node: &LayoutNode, region: [f32; 4], used: &mut Option<[f32; 4]>) {
+    if node.style.display == Display::None || node.node.hidden {
+        return;
+    }
+    if draws_object(node) {
+        let mut rect = node.image_content_rect.unwrap_or(node.rect);
+        if let Some(text) = &node.text_usage {
+            let available_w = (rect.width - node.style.padding.horizontal()).max(0.0);
+            let available_h = (rect.height - node.style.padding.vertical()).max(0.0);
+            let w = text.width.min(available_w);
+            let h = text.height.min(available_h);
+            rect.x += node.style.padding.left
+                + match node.style.text_align {
+                    presentlib_ir::HAlign::Center => (available_w - w) / 2.0,
+                    presentlib_ir::HAlign::Right => available_w - w,
+                    _ => 0.0,
+                };
+            rect.y += node.style.padding.top
+                + match node.style.vertical_align {
+                    presentlib_ir::VAlign::Middle => (available_h - h) / 2.0,
+                    presentlib_ir::VAlign::Bottom => available_h - h,
+                    _ => 0.0,
+                };
+            rect.width = w;
+            rect.height = h;
+        }
+        let x = rect.x.max(region[0]);
+        let y = rect.y.max(region[1]);
+        let w = (rect.x + rect.width).min(region[0] + region[2]) - x;
+        let h = (rect.y + rect.height).min(region[1] + region[3]) - y;
+        let frame = [x, y, w, h];
+        if w > 0.0 && h > 0.0 && w * h >= rect.width * rect.height * 0.5 {
+            *used = Some(used.map_or(frame, |previous| union(previous, frame)));
+        }
+    }
+    for child in &node.children {
+        collect_slot_content(child, region, used);
     }
 }

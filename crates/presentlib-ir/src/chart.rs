@@ -494,6 +494,71 @@ fn deserialize_error_direction<'de, D: serde::Deserializer<'de>>(
     })
 }
 
+/// Resolved typography for an editable chart and its text-bearing children.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ChartTypography {
+    pub scale: f32,
+    pub chart_pt: Option<f32>,
+    pub axes_pt: [Option<f32>; 4],
+    pub legend_pt: Option<f32>,
+    pub labels_pt: Option<f32>,
+    #[serde(skip)]
+    pub children: Vec<crate::document::SourceElement>,
+}
+
+impl Default for ChartTypography {
+    fn default() -> Self {
+        Self {
+            scale: 1.0,
+            chart_pt: None,
+            axes_pt: [None; 4],
+            legend_pt: None,
+            labels_pt: None,
+            children: Vec::new(),
+        }
+    }
+}
+
+impl ChartTypography {
+    pub fn is_default(&self) -> bool {
+        self.scale == 1.0
+            && self.chart_pt.is_none()
+            && self.axes_pt.iter().all(Option::is_none)
+            && self.legend_pt.is_none()
+            && self.labels_pt.is_none()
+    }
+
+    pub fn axis_index(pos: AxisPos) -> usize {
+        match pos {
+            AxisPos::Left => 0,
+            AxisPos::Right => 1,
+            AxisPos::Bottom => 2,
+            AxisPos::Top => 3,
+        }
+    }
+
+    pub fn axis_size(&self, pos: AxisPos, default: f32) -> f32 {
+        self.axes_pt[Self::axis_index(pos)]
+            .or(self.chart_pt)
+            .unwrap_or(default * self.scale)
+    }
+
+    pub fn legend_size(&self) -> f32 {
+        self.legend_pt.or(self.chart_pt).unwrap_or(9.0 * self.scale)
+    }
+
+    pub fn label_size(&self) -> f32 {
+        self.labels_pt
+            .or(self.chart_pt)
+            .unwrap_or(10.0 * self.scale)
+    }
+
+    pub fn title_size(&self, default: f32) -> f32 {
+        self.chart_pt.unwrap_or(default * self.scale)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChartSpec {
     pub kind: ChartKind,
@@ -503,6 +568,8 @@ pub struct ChartSpec {
     pub lang: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
+    #[serde(default, skip_serializing_if = "ChartTypography::is_default")]
+    pub typography: Box<ChartTypography>,
     pub title: Option<String>,
     pub categories: Vec<String>,
     pub series: Vec<ChartSeries>,
@@ -567,6 +634,7 @@ impl Default for ChartSpec {
             rtl: false,
             lang: None,
             font_family: None,
+            typography: Box::default(),
             title: None,
             categories: Vec::new(),
             series: Vec::new(),
@@ -588,6 +656,17 @@ impl Default for ChartSpec {
 }
 
 impl ChartSpec {
+    pub fn category_font_size(&self) -> f32 {
+        let (pos, default) = match self.kind {
+            ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
+                (AxisPos::Left, 10.5)
+            }
+            ChartKind::Radar => (AxisPos::Bottom, 9.5),
+            _ => (AxisPos::Bottom, 10.0),
+        };
+        self.typography.axis_size(pos, default)
+    }
+
     /// Whether the chart uses the combo renderer, including implicit mixed series and axes.
     pub fn uses_combo_plot(&self) -> bool {
         match self.kind {

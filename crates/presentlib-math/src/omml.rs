@@ -1,9 +1,9 @@
 //! Native PowerPoint Office Math Markup Language (OMML `<a14:m><m:oMath>`) emitter.
 
-use crate::parser::{MathNode, is_spaced_operator};
+use crate::{parser::MathNode, spacing};
 use presentlib_ir::text::xml_escape;
 
-/// Script content (limits, exponents) is drawn at this fraction of the base size.
+/// Office sizes normal text in scripts from the explicit run size.
 const SCRIPT_SIZE_RATIO: f32 = 0.75;
 /// Extended big operators emitted as plain runs are enlarged by this factor.
 const EXTENDED_NARY_SCALE: f32 = 1.45;
@@ -16,7 +16,10 @@ const SUBSCRIPT_BASELINE: i32 = -25000;
 #[derive(Clone, Copy)]
 struct RunStyle<'a> {
     font_size_pt: f32,
+    text_size_scale: f32,
+    inline: bool,
     color: &'a str,
+    text_font: &'a str,
     bold: bool,
     upright: bool,
 }
@@ -25,6 +28,13 @@ impl RunStyle<'_> {
     fn scaled(self, ratio: f32) -> Self {
         Self {
             font_size_pt: self.font_size_pt * ratio,
+            ..self
+        }
+    }
+
+    fn script(self) -> Self {
+        Self {
+            text_size_scale: self.text_size_scale * SCRIPT_SIZE_RATIO,
             ..self
         }
     }
@@ -38,7 +48,8 @@ impl RunStyle<'_> {
 #[derive(Clone, Copy)]
 enum RunForm {
     Italic,
-    Normal,
+    Upright,
+    Text,
 }
 
 /// [`RunStyle`] plus the vertical offset used by DrawingML fallback runs.
@@ -74,10 +85,14 @@ pub fn to_omml_display(
     font_size_pt: f32,
     color_hex: &str,
     align: presentlib_ir::HAlign,
+    text_font: &str,
 ) -> String {
     let style = RunStyle {
         font_size_pt,
+        text_size_scale: 1.0,
+        inline: false,
         color: color_hex,
+        text_font,
         bold: false,
         upright: false,
     };
@@ -107,10 +122,14 @@ pub fn to_omml_inline(
     font_size_pt: f32,
     color_hex: &str,
     align: presentlib_ir::HAlign,
+    text_font: &str,
 ) -> String {
     let style = RunStyle {
         font_size_pt,
+        text_size_scale: 1.0,
+        inline: true,
         color: color_hex,
+        text_font,
         bold: false,
         upright: false,
     };
@@ -141,7 +160,7 @@ fn emit_fallback_run(text: &str, form: RunForm, style: FallbackStyle<'_>, out: &
     let clr = xml_escape(style.run.color);
     let i = match form {
         RunForm::Italic => "1",
-        RunForm::Normal => "0",
+        RunForm::Upright | RunForm::Text => "0",
     };
     let b = if style.run.bold { "1" } else { "0" };
     let bl = if style.baseline != 0 {
@@ -149,8 +168,9 @@ fn emit_fallback_run(text: &str, form: RunForm, style: FallbackStyle<'_>, out: &
     } else {
         String::new()
     };
+    let font = typeface(style.run, form);
     out.push_str(&format!(
-        "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" b=\"{b}\" i=\"{i}\"{bl} dirty=\"0\"><a:solidFill><a:srgbClr val=\"{clr}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr><a:t>{}</a:t></a:r>",
+        "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" b=\"{b}\" i=\"{i}\"{bl} dirty=\"0\"><a:solidFill><a:srgbClr val=\"{clr}\"/></a:solidFill><a:latin typeface=\"{font}\"/></a:rPr><a:t>{}</a:t></a:r>",
         xml_escape(text)
     ));
 }
@@ -158,32 +178,28 @@ fn emit_fallback_run(text: &str, form: RunForm, style: FallbackStyle<'_>, out: &
 fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut String) {
     match node {
         MathNode::Row(items) => {
-            for item in items {
+            for (item, gap, _) in spacing::row(items) {
+                if let Some(gap) = gap.filter(|_| style.baseline == 0) {
+                    emit_fallback_run(gap.text(), RunForm::Upright, style, out);
+                }
                 emit_fallback_runs(item, style, out);
             }
         }
         MathNode::Ident(s) => emit_fallback_run(
             s,
             if style.run.upright {
-                RunForm::Normal
+                RunForm::Upright
             } else {
                 RunForm::Italic
             },
             style,
             out,
         ),
-        MathNode::Number(s) | MathNode::Text(s) => {
-            emit_fallback_run(s, RunForm::Normal, style, out);
-        }
-        MathNode::Operator(s) => {
-            let pad = is_spaced_operator(s);
-            let txt = if pad && style.baseline == 0 {
-                format!(" {s} ")
-            } else {
-                s.clone()
-            };
-            emit_fallback_run(&txt, RunForm::Normal, style, out);
-        }
+        MathNode::Number(s)
+        | MathNode::Operator(s)
+        | MathNode::OperatorName(s)
+        | MathNode::Space(s) => emit_fallback_run(s, RunForm::Upright, style, out),
+        MathNode::Text(s) => emit_fallback_run(s, RunForm::Text, style, out),
         MathNode::Upright(inner) => emit_fallback_runs(
             inner,
             FallbackStyle {
@@ -196,16 +212,16 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
             out,
         ),
         MathNode::Bold(inner) => emit_fallback_runs(inner, style.bold(), out),
-        MathNode::Phantom(_) => emit_fallback_run("\u{2007}", RunForm::Normal, style, out),
+        MathNode::Phantom(_) => emit_fallback_run("\u{2007}", RunForm::Upright, style, out),
         MathNode::Frac(n, d) => {
             emit_fallback_runs(n, style, out);
-            emit_fallback_run("/", RunForm::Normal, style, out);
+            emit_fallback_run("/", RunForm::Upright, style, out);
             emit_fallback_runs(d, style, out);
         }
         MathNode::Sqrt(r) => {
-            emit_fallback_run("√(", RunForm::Normal, style, out);
+            emit_fallback_run("√(", RunForm::Upright, style, out);
             emit_fallback_runs(r, style, out);
-            emit_fallback_run(")", RunForm::Normal, style, out);
+            emit_fallback_run(")", RunForm::Upright, style, out);
         }
         MathNode::Sup(b, s) => {
             emit_fallback_runs(b, style, out);
@@ -221,7 +237,7 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
             emit_fallback_runs(sup, style.at_baseline(SUPERSCRIPT_BASELINE), out);
         }
         MathNode::Nary { op, sub, sup, body } => {
-            emit_fallback_run(op, RunForm::Normal, style, out);
+            emit_fallback_run(op, RunForm::Upright, style, out);
             if let Some(sb) = sub {
                 emit_fallback_runs(sb, style.at_baseline(SUBSCRIPT_BASELINE), out);
             }
@@ -234,9 +250,9 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
         }
         MathNode::GroupChr { expr, .. } => emit_fallback_runs(expr, style, out),
         MathNode::Delim { left, right, inner } => {
-            emit_fallback_run(left, RunForm::Normal, style, out);
+            emit_fallback_run(left, RunForm::Upright, style, out);
             emit_fallback_runs(inner, style, out);
-            emit_fallback_run(right, RunForm::Normal, style, out);
+            emit_fallback_run(right, RunForm::Upright, style, out);
         }
         MathNode::Cases(_) | MathNode::Aligned(_) | MathNode::Matrix { .. } => {
             let txt = crate::svg::to_unicode_inline(node);
@@ -245,42 +261,117 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
     }
 }
 
-fn rpr_xml(style: RunStyle<'_>) -> String {
-    let sz = (style.font_size_pt * 100.0).round() as i32;
+fn typeface(style: RunStyle<'_>, form: RunForm) -> String {
+    match form {
+        RunForm::Text => xml_escape(style.text_font),
+        _ => "Cambria Math".to_owned(),
+    }
+}
+
+fn rpr_xml(style: RunStyle<'_>, form: RunForm) -> String {
+    let font = typeface(style, form);
+    let size = match form {
+        RunForm::Text => style.font_size_pt * style.text_size_scale,
+        _ => style.font_size_pt,
+    };
+    let sz = (size * 100.0).round() as i32;
     let color_hex = xml_escape(style.color);
     let b = if style.bold { " b=\"1\"" } else { "" };
     format!(
-        "<a:rPr lang=\"en-US\" sz=\"{sz}\"{b}><a:solidFill><a:srgbClr val=\"{color_hex}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr>"
+        "<a:rPr lang=\"en-US\" sz=\"{sz}\"{b}><a:solidFill><a:srgbClr val=\"{color_hex}\"/></a:solidFill><a:latin typeface=\"{font}\"/></a:rPr>"
     )
 }
 
 fn emit_run(text: &str, style: RunStyle<'_>, form: RunForm) -> String {
-    let nor = match form {
-        RunForm::Normal => "<m:rPr><m:nor/></m:rPr>",
+    let props = match form {
+        RunForm::Text => "<m:rPr><m:nor/></m:rPr>",
+        RunForm::Upright => "<m:rPr><m:sty m:val=\"p\"/></m:rPr>",
         RunForm::Italic => "",
     };
-    let rpr = rpr_xml(style);
-    format!("<m:r>{nor}{rpr}<m:t>{}</m:t></m:r>", xml_escape(text))
+    let rpr = rpr_xml(style, form);
+    format!("<m:r>{props}{rpr}<m:t>{}</m:t></m:r>", xml_escape(text))
+}
+
+fn emit_row(items: &[MathNode], style: RunStyle<'_>) -> String {
+    let mut nodes = spacing::row(items).peekable();
+    let mut out = String::new();
+    let mut previous: Option<&MathNode> = None;
+    while let Some((node, gap, binary)) = nodes.next() {
+        let next = nodes.peek();
+        match node {
+            // Office leaves U+00D7 tight even in math mode.
+            MathNode::Operator(op) if binary && op == "×" => {
+                let space = emit_run(spacing::Gap::Medium.text(), style, RunForm::Upright);
+                let operator = emit_run(op, style, RunForm::Upright);
+                no_break(&mut out, &format!("{space}{operator}{space}"));
+            }
+            // A comma between two numbers is treated as part of a single number by Office.
+            MathNode::Operator(op)
+                if op == ","
+                    && matches!(previous, Some(MathNode::Number(_)))
+                    && matches!(next, Some((MathNode::Number(_), _, _))) =>
+            {
+                let comma = emit_run(op, style, RunForm::Upright);
+                let space = emit_run(spacing::Gap::Thin.text(), style, RunForm::Upright);
+                no_break(&mut out, &format!("{comma}{space}"));
+            }
+            MathNode::OperatorName(name) => {
+                let thin = |gap| matches!(gap, Some(spacing::Gap::Thin));
+                out.push_str(&emit_operator_name(
+                    name,
+                    style,
+                    thin(gap) && !matches!(previous, Some(MathNode::OperatorName(_))),
+                    next.is_some_and(|(_, gap, _)| thin(*gap)),
+                ));
+            }
+            _ => out.push_str(&emit_node(node, style)),
+        }
+        previous = Some(node);
+    }
+    out
+}
+
+fn no_break(out: &mut String, content: &str) {
+    use std::fmt::Write;
+    let _ = write!(
+        out,
+        "<m:box><m:boxPr><m:noBreak m:val=\"1\"/></m:boxPr><m:e>{content}</m:e></m:box>"
+    );
+}
+
+fn emit_operator_name(name: &str, style: RunStyle<'_>, before: bool, after: bool) -> String {
+    let space = |yes| {
+        if yes {
+            emit_run(spacing::Gap::Thin.text(), style, RunForm::Upright)
+        } else {
+            String::new()
+        }
+    };
+    let before = space(before);
+    let after = space(after);
+    let name = emit_run(name, style, RunForm::Upright);
+    format!(
+        "<m:box><m:boxPr><m:opEmu m:val=\"1\"/></m:boxPr><m:e>{before}{name}{after}</m:e></m:box>"
+    )
 }
 
 fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
     match node {
-        MathNode::Row(items) => items.iter().map(|n| emit_node(n, style)).collect(),
+        MathNode::Row(items) => emit_row(items, style),
         MathNode::Ident(s) => emit_run(
             s,
             style,
             if style.upright {
-                RunForm::Normal
+                RunForm::Upright
             } else {
                 RunForm::Italic
             },
         ),
-        MathNode::Operator(s) => {
-            let pad = is_spaced_operator(s);
-            let txt = if pad { format!(" {s} ") } else { s.clone() };
-            emit_run(&txt, style, RunForm::Normal)
-        }
-        MathNode::Number(s) | MathNode::Text(s) => emit_run(s, style, RunForm::Normal),
+        MathNode::Operator(s) | MathNode::Number(s) => emit_run(s, style, RunForm::Upright),
+        MathNode::Space(s) if s.is_empty() => String::new(),
+        MathNode::Space(s) => emit_run(s, style, RunForm::Upright),
+        MathNode::OperatorName(s) => emit_operator_name(s, style, false, false),
+        MathNode::Text(s) => emit_run(s, style, RunForm::Text),
         MathNode::Upright(inner) => emit_node(
             inner,
             RunStyle {
@@ -342,7 +433,7 @@ fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
 }
 
 fn emit_script_node(node: &MathNode, style: RunStyle<'_>) -> String {
-    let script = style.scaled(SCRIPT_SIZE_RATIO);
+    let script = style.script();
     match node {
         MathNode::Sup(base, sup) => format!(
             "<m:sSup><m:e>{}</m:e><m:sup>{}</m:sup></m:sSup>",
@@ -394,7 +485,7 @@ fn emit_nary(limits: NaryLimits<'_>, style: RunStyle<'_>) -> String {
     let NaryLimits { op, sub, sup, body } = limits;
     let script_xml = |n: &Option<Box<MathNode>>| {
         n.as_deref()
-            .map(|n| emit_node(n, style.scaled(SCRIPT_SIZE_RATIO)))
+            .map(|n| emit_node(n, style.script()))
             .unwrap_or_default()
     };
     let sub_xml = script_xml(sub);
@@ -413,15 +504,16 @@ fn emit_nary(limits: NaryLimits<'_>, style: RunStyle<'_>) -> String {
         let body_xml = body
             .as_deref()
             .map(|n| emit_node(n, style))
-            .unwrap_or_else(|| emit_run("\u{200B}", style, RunForm::Normal));
+            .unwrap_or_else(|| emit_run("\u{200B}", style, RunForm::Upright));
+        let location = if style.inline { "subSup" } else { "undOvr" };
         return format!(
-            "<m:nary><m:naryPr><m:chr m:val=\"{}\"/><m:limLoc m:val=\"undOvr\"/>{sub_hide}{sup_hide}</m:naryPr><m:sub>{sub_xml}</m:sub><m:sup>{sup_xml}</m:sup><m:e>{body_xml}</m:e></m:nary>",
+            "<m:nary><m:naryPr><m:chr m:val=\"{}\"/><m:limLoc m:val=\"{location}\"/>{sub_hide}{sup_hide}</m:naryPr><m:sub>{sub_xml}</m:sub><m:sup>{sup_xml}</m:sup><m:e>{body_xml}</m:e></m:nary>",
             xml_escape(op)
         );
     }
     // Extended big operators (⋁, ⋀, ⋃, ⋂, ⨁, ⨂) fail LibreOffice's <m:nary> whitelist;
     // emit stacked limits via <m:limLow>/<m:limUpp> for cross-renderer compatibility.
-    let mut base = emit_run(op, style.scaled(EXTENDED_NARY_SCALE), RunForm::Normal);
+    let mut base = emit_run(op, style.scaled(EXTENDED_NARY_SCALE), RunForm::Upright);
     if sub.is_some() {
         base = format!("<m:limLow><m:e>{base}</m:e><m:lim>{sub_xml}</m:lim></m:limLow>");
     }
@@ -453,7 +545,7 @@ fn emit_group_chr(spec: GroupSpec<'_>, style: RunStyle<'_>) -> String {
     let Some(lbl) = label else {
         return gc;
     };
-    let lim = emit_node(lbl, style.scaled(SCRIPT_SIZE_RATIO));
+    let lim = emit_node(lbl, style.script());
     match side {
         GroupSide::Bottom => {
             format!("<m:limLow><m:e>{gc}</m:e><m:lim>{lim}</m:lim></m:limLow>")

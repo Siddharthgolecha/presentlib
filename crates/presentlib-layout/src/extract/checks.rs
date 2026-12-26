@@ -114,7 +114,7 @@ pub(super) fn check_line_categories(cx: &mut ExtractCtx<'_>, styled: &StyledNode
     let slot = width / spec.categories.len() as f32;
     let mut measure = cx.text_measurer();
     let constraints = TextConstraints {
-        font_size_override: Some(8.0),
+        font_size_override: Some(8.0 * spec.typography.scale),
         wrap: false,
         ..TextConstraints::wrapping(None)
     };
@@ -142,7 +142,11 @@ pub(super) fn check_line_categories(cx: &mut ExtractCtx<'_>, styled: &StyledNode
 }
 
 /// Text overflow check and autofit. Returns the effective font size for the node.
-pub(super) fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layout: &Layout) -> f32 {
+pub(super) fn check_text_fit(
+    cx: &mut ExtractCtx<'_>,
+    styled: &StyledNode,
+    layout: &Layout,
+) -> (f32, Option<crate::TextUsage>) {
     let mut effective_font_size = styled.style.font_size;
     let flow = presentlib_ir::native_text::TextFlow::from_attrs(&styled.node.attrs);
     let native_flow =
@@ -165,13 +169,13 @@ pub(super) fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layou
                 .is_none_or(presentlib_style::WhiteSpace::wraps),
             false,
         ),
-        NodeKind::Bullets { items, .. } if native_flow => {
+        NodeKind::Bullets { items, .. } if native_flow || styled.node.placeholder.is_some() => {
             let mut flat = Vec::new();
             presentlib_ir::text::flatten_bullets(items, 0, &mut flat);
             list_rows = flat.into_iter().map(|(_, spans)| spans.to_vec()).collect();
             (&list_rows, true, false)
         }
-        _ => return effective_font_size,
+        _ => return (effective_font_size, None),
     };
     let body_w = (layout.size.width - layout.padding.left - layout.padding.right).max(1.0);
     let body_h = (layout.size.height - layout.padding.top - layout.padding.bottom).max(1.0);
@@ -203,8 +207,10 @@ pub(super) fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layou
     if autofit {
         effective_font_size = text.autofit_columns(paragraphs, &styled.style, &bounds);
     }
-    {
-        let (req_w, req_h) = text.measure_paragraphs(
+    let usage = {
+        let mut line_sizes = Vec::new();
+        let measure_title = styled.node.placeholder.is_some();
+        let (req_w, req_h, lines) = text.measure_text_lines(
             paragraphs,
             &styled.style,
             TextConstraints {
@@ -213,19 +219,28 @@ pub(super) fn check_text_fit(cx: &mut ExtractCtx<'_>, styled: &StyledNode, layou
                 wrap,
                 tab_stops,
             },
+            measure_title.then_some(&mut line_sizes),
         );
         let available_height = bounds.available_height(&styled.style, effective_font_size);
         // Measurement reserves extra horizontal room for font substitution in PowerPoint.
         // Check the glyph advance itself when deciding whether the authored frame fits.
         let glyph_width = crate::text::text_wrap_width(req_w);
-        warn_text_overflow(
-            cx,
-            styled,
-            (glyph_width, req_h),
-            (inner_w, available_height),
-        );
-    }
-    effective_font_size
+        if native_flow || !matches!(styled.node.kind, NodeKind::Bullets { .. }) {
+            warn_text_overflow(
+                cx,
+                styled,
+                (glyph_width, req_h),
+                (inner_w, available_height),
+            );
+        }
+        crate::TextUsage {
+            width: glyph_width,
+            height: req_h,
+            lines,
+            line_sizes,
+        }
+    };
+    (effective_font_size, Some(usage))
 }
 
 /// Warn for each axis along which `required` text size exceeds the `inner` box.

@@ -1,11 +1,15 @@
 //! Pure-Rust LaTeX math parser into a typed `MathNode` AST.
 
+use crate::spacing::{MEDIUM, QUAD, THICK, THIN, space_em};
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum MathNode {
     Row(Vec<MathNode>),
     Ident(String),
     Number(String),
     Operator(String),
+    OperatorName(String),
+    Space(String),
     Text(String),
     Bold(Box<MathNode>),
     Upright(Box<MathNode>),
@@ -45,30 +49,6 @@ pub enum MathNode {
     },
 }
 
-/// Operators that are typeset with extra space around them (relations and binary connectives).
-pub fn is_spaced_operator(op: &str) -> bool {
-    matches!(
-        op,
-        "=" | "+"
-            | "−"
-            | "<"
-            | ">"
-            | "≤"
-            | "≥"
-            | "≠"
-            | "≈"
-            | "≡"
-            | "∧"
-            | "∨"
-            | "∈"
-            | "∉"
-            | "→"
-            | "⇒"
-            | "⟶"
-            | "↦"
-    )
-}
-
 /// Parse a LaTeX math string into a `MathNode` AST.
 pub fn parse_latex(input: &str) -> MathNode {
     parse_latex_with_diagnostics(input).0
@@ -106,7 +86,7 @@ fn flatten_row(mut nodes: Vec<MathNode>) -> MathNode {
                     && let MathNode::Operator(sign) = &nodes[i]
                     && matches!(sign.as_str(), "+" | "−")
                 {
-                    nodes[i] = MathNode::Text(sign.clone());
+                    nodes[i] = MathNode::Upright(Box::new(MathNode::Ident(sign.clone())));
                 }
             }
             MathNode::Row(nodes)
@@ -122,7 +102,8 @@ const ROW_SEPARATOR: &str = "\\\\";
 
 /// Characters that end the operand of an n-ary operator.
 const NARY_STOP_CHARS: &[char] = &[
-    '=', '<', '>', '+', '-', ',', ';', ')', ']', '}', '&', '∧', '∨', '≤', '≥', '≠',
+    '=', '<', '>', '+', '-', '−', ',', ';', ')', ']', '}', '&', '∧', '∨', '≤', '≥', '≠', '∈', '∉',
+    '→', '←', '↔', '↦', '⇒', '⇔', '⟶', '⟵',
 ];
 /// Commands that end the operand of an n-ary operator (relations, connectives, group ends).
 const NARY_STOP_COMMANDS: &[&str] = &[
@@ -204,7 +185,7 @@ impl<'a> Parser<'a> {
     }
 
     fn skip_ws(&mut self) {
-        self.take_while(char::is_whitespace);
+        self.take_while(|c| c.is_whitespace() && space_em(c).is_none());
     }
 
     fn starts_with(&self, s: &str) -> bool {
@@ -360,9 +341,12 @@ impl<'a> Parser<'a> {
                 Some(flatten_row(inner))
             }
             '\\' => Some(self.parse_command()),
+            c if space_em(c).is_some() => {
+                self.bump();
+                Some(MathNode::Space(c.to_string()))
+            }
             c if c.is_ascii_digit() => {
-                let digits = self.take_while(|d| d.is_ascii_digit() || d == '.');
-                Some(MathNode::Number(digits.to_string()))
+                Some(self.parse_number())
             }
             c if c.is_ascii_alphabetic() => {
                 let letters = self.take_while(|a| a.is_ascii_alphabetic());
@@ -372,12 +356,33 @@ impl<'a> Parser<'a> {
                 self.bump();
                 Some(MathNode::Operator("−".to_string()))
             }
+            c if c.is_alphabetic()
+                && !matches!(c, 'ℂ' | 'ℍ' | 'ℕ' | 'ℙ' | 'ℚ' | 'ℝ' | 'ℤ')
+                && !matches!(c, '\u{1d400}'..='\u{1d7ff}') =>
+            {
+                self.bump();
+                Some(MathNode::Ident(c.to_string()))
+            }
             // Everything else, including `+ = < > , : ; ! / ( ) [ ] |`, is a literal operator.
             _ => {
                 self.bump();
                 Some(MathNode::Operator(ch.to_string()))
             }
         }
+    }
+
+    fn parse_number(&mut self) -> MathNode {
+        let start = self.pos;
+        let mut digits = self.take_while(|d| d.is_ascii_digit() || d == '.');
+        while digits.ends_with(|ch: char| ch.is_ascii_digit())
+            && let Some(tail) = self.rest().strip_prefix(',')
+            && tail.as_bytes().get(..3).is_some_and(|group| group.iter().all(u8::is_ascii_digit))
+            && !tail.as_bytes().get(3).is_some_and(u8::is_ascii_digit)
+        {
+            self.bump();
+            digits = self.take_while(|d| d.is_ascii_digit() || d == '.');
+        }
+        MathNode::Number(self.src[start..self.pos].to_owned())
     }
 
     fn read_braced_raw(&mut self) -> String {
@@ -461,9 +466,10 @@ impl<'a> Parser<'a> {
         {
             self.bump();
             return match c {
-                '!' => MathNode::Text("\u{200b}".into()),
-                ',' => MathNode::Text(" ".to_string()),
-                ';' | ':' | ' ' => MathNode::Text(" ".to_string()),
+                '!' => MathNode::Space(String::new()),
+                ',' => MathNode::Space(THIN.to_string()),
+                ':' | '>' | ' ' => MathNode::Space(MEDIUM.to_string()),
+                ';' => MathNode::Space(THICK.to_string()),
                 _ => MathNode::Operator(c.to_string()),
             };
         }
@@ -487,23 +493,25 @@ impl<'a> Parser<'a> {
                 self.skip_optional_bracket_arg();
                 MathNode::Sqrt(Box::new(self.parse_required_atom()))
             }
-            "text" | "textrm" | "operatorname" | "mathsf" | "mathtt" => {
-                MathNode::Text(self.read_braced_raw())
-            }
+            "text" | "textrm" | "mathsf" | "mathtt" => MathNode::Text(self.read_braced_raw()),
+            "operatorname" => MathNode::OperatorName(self.read_braced_raw()),
             "mathrm" => MathNode::Upright(Box::new(self.parse_required_atom())),
-            "mathbb" => MathNode::Text(map_blackboard_bold(&self.read_braced_raw())),
-            "mathcal" => MathNode::Text(map_mathcal(&self.read_braced_raw())),
+            "mathbb" => MathNode::Upright(Box::new(MathNode::Ident(map_blackboard_bold(
+                &self.read_braced_raw(),
+            )))),
+            "mathcal" => MathNode::Upright(Box::new(MathNode::Ident(map_mathcal(
+                &self.read_braced_raw(),
+            )))),
             "mathbf" | "boldsymbol" | "bm" => MathNode::Bold(Box::new(self.parse_required_atom())),
             "underbrace" => self.parse_group_chr('⏟', true, '_'),
             "overbrace" => self.parse_group_chr('⏞', false, '^'),
-            "quad" => MathNode::Text("  ".to_string()),
-            "qquad" => MathNode::Text("    ".to_string()),
+            "quad" => MathNode::Space(QUAD.to_string()),
+            "qquad" => MathNode::Space(QUAD.to_string().repeat(2)),
             "left" => self.parse_delimited(),
             "big" | "Big" | "bigg" | "Bigg" | "bigl" | "bigr" | "Bigl" | "Bigr" => {
                 MathNode::Operator(self.read_delim_token())
             }
             "phantom" => MathNode::Phantom(Box::new(self.parse_required_atom())),
-            "arcsin" | "arccos" | "arctan" => MathNode::Text(cmd),
             "begin" => {
                 let env = self.read_braced_raw();
                 self.parse_environment(&env)
@@ -550,6 +558,12 @@ impl<'a> Parser<'a> {
     }
 
     fn symbol_or_unknown(&mut self, name: &str) -> MathNode {
+        if let Some(name) = function_name(name) {
+            return MathNode::OperatorName(name.to_owned());
+        }
+        if let Some(sym) = greek_symbol(name) {
+            return MathNode::Ident(sym.to_owned());
+        }
         if let Some(sym) = symbol_lookup(name) {
             return MathNode::Operator(sym.to_string());
         }
@@ -688,7 +702,6 @@ fn symbol_lookup(cmd: &str) -> Option<&'static str> {
         .or_else(|| operator_symbol(cmd))
         .or_else(|| arrow_symbol(cmd))
         .or_else(|| misc_symbol(cmd))
-        .or_else(|| function_name(cmd))
 }
 
 /// Greek letters.
@@ -811,6 +824,9 @@ fn misc_symbol(cmd: &str) -> Option<&'static str> {
 /// Upright function names such as `\log` and `\sin`.
 fn function_name(cmd: &str) -> Option<&'static str> {
     Some(match cmd {
+        "arcsin" => "arcsin",
+        "arccos" => "arccos",
+        "arctan" => "arctan",
         "log" => "log",
         "ln" => "ln",
         "sin" => "sin",

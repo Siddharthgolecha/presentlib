@@ -68,11 +68,13 @@ pub fn emit_text_shape(
 }
 
 pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, latex: &str) {
-    let omml = presentlib_math::latex_to_omml_display_aligned(
+    let style = crate::text_body::RunStyle::for_node(ln, None);
+    let omml = presentlib_math::latex_to_omml_display_with_text_font(
         latex,
         ln.effective_font_size,
         &ln.style.color.to_ooxml_hex(),
         ln.style.text_align,
+        crate::text_body::math_text_typeface(&style, em.theme, None),
     );
     let sp_pr = format!(
         "{xfrm}{RECT_GEOM}{fill}{line}",
@@ -129,7 +131,7 @@ fn bullets_tx_body(em: &mut SlideEmitter<'_>, ln: &LayoutNode, list: &BulletList
 
     let mut tx_body = El::new("p:txBody")
         .child(crate::native_text::apply_body(
-            crate::text_body::shape_body_pr(ln, "square", "t"),
+            crate::text_body::shape_body_pr(ln, "square", crate::text_body::text_anchor(ln)),
             ln,
         ))
         .child(El::new("a:lstStyle"));

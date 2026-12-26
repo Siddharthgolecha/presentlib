@@ -145,3 +145,84 @@ fn typography_flags_cramped_labels_but_not_planned_breaks() {
     );
     assert!(warnings[0].contains(r#"("LEAV"#), "{text}");
 }
+
+#[test]
+fn typography_flags_small_table_runs_and_hyphenated_titles() {
+    let source = r#"<deck size="1920x1080"><slide>
+      <h1 x="40pt" y="40pt" width="84pt" style="font-size: 20pt">A new room-based system for tracking indoor occupancy</h1>
+      <h1 x="300pt" y="40pt" width="700pt" style="font-size: 20pt">A planned room-<br />based title</h1>
+      <table x="40pt" y="350pt" width="500pt" style="font-size: 28pt">
+        <tr><th>Readable</th><td style="font-size: 13pt">Tiny</td></tr>
+      </table>
+      <table x="700pt" y="350pt" width="500pt" style="font-size: 20pt">
+        <tr><td>At the threshold</td><td></td></tr>
+      </table>
+    </slide></deck>"#;
+    let (output, report) = lint(source, &["--strict", "--typography"]);
+    assert!(!output.status.success(), "{report}");
+    assert_eq!(
+        report.matches("title wraps at a hyphen").count(),
+        1,
+        "{report}"
+    );
+    assert_eq!(
+        report.matches("text is small for this canvas").count(),
+        1,
+        "{report}"
+    );
+    assert!(
+        report.contains("13.0pt; suggested minimum 20.0pt"),
+        "{report}"
+    );
+}
+
+#[test]
+fn typography_advises_on_the_formula_that_exceeds_the_frame() {
+    let deck = r#"<deck><slide>
+      <p id="narrow" width="145pt" height="100pt" style="font-size:28pt">Value <m>W(s)=a+b+c+d+e+f+g+h+i+j+k+l</m></p>
+      <p id="wide" width="880pt" height="100pt" style="font-size:28pt"><m>W(s)=a+b+c+d+e+f+g+h+i+j+k+l</m></p>
+      <p id="fraction" width="150pt" height="100pt" style="font-size:28pt"><m>Y=\frac{1234}{5678}</m></p>
+      <p id="refit" width="390pt" height="100pt" style="font-size:26pt"><m>\quad\lor\forall b\in B(s,a):T(s,a,b)\in W_k\,\}</m></p>
+      <p id="too-wide" width="390pt" height="100pt" style="font-size:28pt"><m>\quad\lor\forall b\in B(s,a):T(s,a,b)\in W_k\,\}</m></p>
+    </slide></deck>"#;
+    let (output, report) = lint(deck, &["--strict", "--typography"]);
+    assert!(output.status.success(), "{report}");
+    let advisories: Vec<_> = report
+        .lines()
+        .filter(|line| line.contains("inline math wraps across lines"))
+        .collect();
+    assert_eq!(advisories.len(), 2, "{report}");
+    assert!(
+        advisories
+            .iter()
+            .all(|line| line.starts_with("advisory") && line.contains("display <math>"))
+    );
+    assert!(
+        advisories[0].contains("W(s)=a+b+c+d+e+f+g+h+i+j+k+l"),
+        "{report}"
+    );
+    assert!(
+        advisories[1].contains(r"\quad\lor\forall b\in B(s,a)")
+            && advisories[1].contains(r#"T(s, a, b)""#),
+        "{report}"
+    );
+}
+
+#[test]
+fn typography_checks_inline_equation_height() {
+    let (_, report) = lint(
+        r#"<deck><slide>
+      <p style="font-size:24pt;line-height:1"><m>x^2</m><br/><m>\begin{aligned}a&amp;=b\\c&amp;=d\end{aligned}</m></p>
+      <p><math>\frac{a}{b}</math></p>
+      <p style="line-height:1"><m>\frac{a}{b}</m><br/><m>\begin{cases}a \\ b\end{cases}</m></p>
+      <p style="line-height:5"><m>\frac{a}{b}</m></p>
+    </slide></deck>"#,
+        &["--typography"],
+    );
+    assert_eq!(
+        report.matches("display-height formula").count(),
+        3,
+        "{report}"
+    );
+    assert!(report.contains("aligned"), "{report}");
+}

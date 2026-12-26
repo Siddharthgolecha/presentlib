@@ -240,7 +240,7 @@ color color-scheme colors cols colspan column-gap column_gap columns company cor
 crop dashed datetime decorative description dir direction disabled display-eq display-r2 download
 dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers
 font-weight for format from from-anchor gap gap-width gridline-color gridline-dash gridline-width
-gridlines group h hanging-indent header-fill header_fill headers height hidden high highlight
+gridlines group h guidance-from hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
 label-color label-interval label-points labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low

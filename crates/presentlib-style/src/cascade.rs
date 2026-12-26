@@ -588,8 +588,94 @@ fn style_own_content(
         }
         apply_css_gridline_vars(spec, cx.vars);
         style_chart_axes(spec, ancestors, style.font_size, cx);
+        style_chart_typography(spec, ancestors, style, cx);
     }
     crate::native_text::style_native_text(kind, ancestors, style, cx);
+}
+
+fn style_chart_typography(
+    spec: &mut presentlib_ir::ChartSpec,
+    ancestors: &[AncestorRef<'_>],
+    style: &ComputedStyle,
+    cx: StyleCtx<'_>,
+) {
+    use presentlib_ir::{AxisPos, chart::ChartTypography};
+    spec.typography.scale = cx.viewport.width_pt / SlideSize::WIDESCREEN_16_9.width_pt;
+    if style.authored_text.has(crate::AuthoredText::SIZE) {
+        spec.typography.chart_pt = Some(style.font_size);
+    }
+    let resolve =
+        |tag: &str, position: Option<&str>, source: Option<&presentlib_ir::SourceElement>| {
+            let mut node = Node::new(tag, NodeKind::Spacer);
+            if let Some(source) = source {
+                node.attrs.clone_from(&source.attrs);
+                node.inline_style.clone_from(&source.inline_style);
+                node.id = source.attrs.get("id").cloned();
+                node.classes = source
+                    .attrs
+                    .get("class")
+                    .into_iter()
+                    .flat_map(|classes| classes.split_ascii_whitespace())
+                    .map(str::to_owned)
+                    .collect();
+            }
+            if let Some(position) = position {
+                node.attrs
+                    .entry("pos".into())
+                    .or_insert_with(|| position.to_owned());
+            }
+            let mut child = ComputedStyle::inherit_from(style);
+            let mut authored = crate::AuthoredText::default();
+            let siblings = std::slice::from_ref(&node);
+            let site = NodeSite {
+                node: &node,
+                ancestors,
+                pos: SiblingPos { index: 0, siblings },
+            };
+            let matched = cx.matching_declarations(site);
+            let ordered = cx.ordered_declarations(&node, &matched);
+            let scoped = cx.scoped_vars(&ordered);
+            let font_only: Vec<_> = ordered
+                .into_iter()
+                .filter(|entry| entry.is_none_or(|entry| entry.decl.name == "font-size"))
+                .collect();
+            cx.apply_ordered(
+                &font_only,
+                CascadeInput {
+                    node: &node,
+                    vars: scoped.as_ref().unwrap_or(cx.vars),
+                    inherited_font: style.font_size,
+                },
+                &mut child,
+                |name| authored.record(name),
+            );
+            authored
+                .has(crate::AuthoredText::SIZE)
+                .then_some(child.font_size.clamp(1.0, 4000.0))
+        };
+    for (pos, name) in [
+        (AxisPos::Left, "left"),
+        (AxisPos::Right, "right"),
+        (AxisPos::Bottom, "bottom"),
+        (AxisPos::Top, "top"),
+    ] {
+        let source = spec
+            .axes
+            .iter()
+            .find(|axis| axis.pos == pos)
+            .and_then(|axis| axis.source.as_ref());
+        spec.typography.axes_pt[ChartTypography::axis_index(pos)] =
+            resolve("axis", Some(name), source);
+    }
+    let sources = std::mem::take(&mut spec.typography.children);
+    let legend = sources.iter().rev().find(|entry| entry.tag == "legend");
+    let labels = sources.iter().rev().find(|entry| entry.tag != "legend");
+    spec.typography.legend_pt = resolve("legend", None, legend);
+    spec.typography.labels_pt = resolve(
+        labels.map_or("data-labels", |entry| entry.tag.as_str()),
+        None,
+        labels,
+    );
 }
 
 fn apply_css_gridline_vars(spec: &mut presentlib_ir::ChartSpec, vars: &VarScope<'_>) {

@@ -68,7 +68,6 @@ p { font-size: 10.5pt; line-height: 1.3; color: text; }
 
 /* Table */
 table { font-size: 10pt; }
-table.small { font-size: 9.5pt; }
 
 /* Exceptions */
 .chip { font-size: 9.5pt; font-weight: bold; padding: 2pt 7pt; border-radius: 3pt; }

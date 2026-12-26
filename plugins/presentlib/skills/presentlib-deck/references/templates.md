@@ -2,6 +2,8 @@
 
 Read this when the deck has a template (`template="brand.potx"`, `--template`, or a `.potx` / `.pptx` the user supplies). A template is the owner's design. Create freely inside its frame, and leave the frame alone. A deck that only looks right on the day you built it does not follow the template. It must still follow it when someone edits the master, changes a slide's layout, or moves to the next revision of the template.
 
+Put tall formulas on their own line with `<math>` inside the text slot. In narrow columns, write quantifier ranges in words. Avoid manual spacing and hand-split rows.
+
 ## What follows the template, and what stays
 
 Every object on a slide falls in one of these classes. `lint --strict` and `build --strict` count them in the conformance summary.
@@ -32,7 +34,7 @@ This writes:
 - `deck.html` with `template=`, `bind="auto"` and `footers="template"`, and one slide per layout family.
 - `theme.css`: only a stub for colours the template lacks.
 
-Read `template/TEMPLATE.md` before planning slides. It lists:
+Read **Rules in the sample slides** in `template/TEMPLATE.md` before listing slides. Tell the user which sizes, line limits, cover rules and source conventions apply. The brief also lists:
 
 - each master's fonts and colours;
 - the layout families (layouts grouped by master and placeholder signature), each with its placeholders, `placeholder=` values, frames, sizes and regions;
@@ -45,9 +47,9 @@ For a template you only want to look at, run `presentlib template inspect brand.
 
 In the slide plan (SKILL.md section 2), give each slide its **layout family** and, where one fits, its **sample slide**. Then work in this order, and stop at the first step that fits:
 
-1. **A template layout.** `<slide layout="Title and Content">`, with text in its placeholders. Name a layout that more than one master has with its master: `layout="Dark/Title and Content"`.
-2. **An extracted sample slide.** When a sample already shows this kind of content, start from it (see "Sample slides").
-3. **A new layout in an extended copy of the template** (see "Extending the template"). Never edit the original.
+1. **An extracted sample slide.** Start each slide from the closest sample with `template extract-slide`. Check chart and diagram samples for their native structure and source line.
+2. **A template layout.** Bind the content to the closest stock layout when the template has no suitable sample. Qualify ambiguous layout names with the master, as in `layout="Dark/Title and Content"`.
+3. **A new layout in an extended copy.** Use this when no stock layout fits. Set `guidance-from` to the nearest stock layout when building the extension.
 4. **A declared exception**, as a last resort (see "Exceptions").
 
 A free element (a chart, a diagram, cards) goes inside the layout's content region, which the brief lists. It never goes over the title, the footer band or the master's artwork, a small logo included.
@@ -139,6 +141,8 @@ presentlib template migrate deck.html --to new-brand.potx --write
 - Rebuild with `--strict`, and look at every slide.
 
 ## Hand-over
+
+Check the conformance summary and read the sample rules again. Contract checks cover inheritance and geometry, while sample rules can also require a particular citation, title or cover treatment. Review the rendered slides one by one for unused slot space.
 
 - `presentlib lint deck.html --strict --accessibility --typography` and `presentlib build deck.html --strict` are clean.
 - Give the user the conformance summary: slides that conform, exceptions by rule and objects by class. List each exception with its reason, and every class B and D object that is not deliberate.

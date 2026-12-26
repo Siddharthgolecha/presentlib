@@ -7,6 +7,7 @@ use presentlib_ir::{
 
 #[derive(Clone, Copy)]
 pub(crate) struct ValueAxis {
+    pub(crate) font_size_pt: f32,
     pub(crate) min: f64,
     pub(crate) max: f64,
     pub(crate) major_unit: f64,
@@ -81,6 +82,7 @@ impl ValueAxis {
             0.4,
         );
         Self {
+            font_size_pt: spec.typography.axis_size(pos, 8.5),
             min,
             max,
             major_unit,

@@ -311,6 +311,13 @@ fn apply_line_decorations(span: &mut RichSpan, rpr: &XmlNode) {
 
 /// Record body typography defaults, preserving differences on individual runs.
 fn apply_run_typography(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut DominantStyle) {
+    apply_run_metrics(span, rpr, dominant);
+    if let Some(family) = explicit_typeface(rpr) {
+        apply_run_family(span, family, dominant);
+    }
+}
+
+fn apply_run_metrics(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut DominantStyle) {
     if dominant.letter_spacing_pt.is_none()
         && let Some(spc) = rpr.attr_f32("spc")
         && spc.abs() > 0.5
@@ -322,12 +329,13 @@ fn apply_run_typography(span: &mut RichSpan, rpr: &XmlNode, dominant: &mut Domin
     {
         span.font_size = Some(size);
     }
-    if let Some(family) = explicit_typeface(rpr) {
-        if dominant.font_family.is_none() {
-            dominant.font_family = Some(family);
-        } else if dominant.font_family.as_deref() != Some(&family) {
-            span.font_family = Some(family);
-        }
+}
+
+fn apply_run_family(span: &mut RichSpan, family: String, dominant: &mut DominantStyle) {
+    if dominant.font_family.is_none() {
+        dominant.font_family = Some(family);
+    } else if dominant.font_family.as_deref() != Some(&family) {
+        span.font_family = Some(family);
     }
 }
 
@@ -492,16 +500,30 @@ fn parse_paragraph_spans(
                 span.math = Some(span.text.clone());
                 let mut runs = Vec::new();
                 equation.find_all_descendants("r", &mut runs);
+                fn drawing_props(run: &XmlNode) -> Option<&XmlNode> {
+                    run.children_named("rPr")
+                        .find(|props| !crate::math::is_omml(props))
+                }
                 if let Some(props) = runs
-                    .into_iter()
-                    .filter_map(|run| {
-                        run.children_named("rPr")
-                            .find(|props| !crate::math::is_omml(props))
-                    })
+                    .iter()
+                    .copied()
+                    .filter_map(drawing_props)
                     .max_by_key(|props| props.attr_i64("sz"))
                 {
-                    apply_run_typography(&mut span, props, dominant);
+                    apply_run_metrics(&mut span, props, dominant);
                     apply_color(&mut span, props, dominant, cx);
+                }
+                // The Cambria Math runs do not specify the paragraph's prose typeface.
+                if let Some(family) = runs
+                    .into_iter()
+                    .filter(|run| {
+                        run.children_named("rPr")
+                            .any(|pr| pr.child("nor").is_some())
+                    })
+                    .filter_map(drawing_props)
+                    .find_map(explicit_typeface)
+                {
+                    apply_run_family(&mut span, family, dominant);
                 }
                 spans.push(span);
             } else {

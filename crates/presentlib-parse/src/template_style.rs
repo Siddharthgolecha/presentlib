@@ -41,6 +41,10 @@ impl XmlEl {
             .map(|(_, v)| v.as_str())
     }
 
+    pub(crate) fn text(&self) -> &str {
+        &self.text
+    }
+
     pub(crate) fn child(&self, name: &str) -> Option<&XmlEl> {
         self.children.iter().find(|c| c.name == name)
     }
@@ -326,6 +330,10 @@ fn flag(value: &str) -> Option<bool> {
 }
 
 impl RawTextStyle {
+    pub(crate) fn font_size(&self) -> Option<f32> {
+        self.size_pt
+    }
+
     /// Values set in `over` replace those in `self`.
     pub(crate) fn merge(&mut self, over: &Self) {
         fn take<T: Clone>(slot: &mut Option<T>, over: &Option<T>) {
@@ -435,8 +443,12 @@ impl RawTextStyle {
             .child("bodyPr")
             .map(Self::from_body)
             .unwrap_or_default();
-        if let Some(level) = body.path(&["lstStyle", "lvl1pPr"]) {
-            style.merge(&Self::from_level(level));
+        if let Some(list) = body.child("lstStyle") {
+            for level in ["defPPr", "lvl1pPr"] {
+                if let Some(props) = list.child(level) {
+                    style.merge(&Self::from_level(props));
+                }
+            }
         }
         style
     }
@@ -467,6 +479,7 @@ impl RawTextStyle {
         }
         TemplateTextStyle {
             font_size_pt: Some(self.size_pt.unwrap_or(DEFAULT_FONT_SIZE_PT)),
+            font_size_from_content: false,
             bold: Some(self.bold.unwrap_or(false)),
             italic: Some(self.italic.unwrap_or(false)),
             font_family,
@@ -546,6 +559,37 @@ pub(crate) fn presentation_default(presentation: &XmlEl) -> Vec<RawTextStyle> {
                 .unwrap_or_default()
         })
         .collect()
+}
+
+/// Footer text and slide-number fields can carry their size on the paragraph or run itself.
+pub(crate) fn chrome_font_size(sp: &XmlEl) -> Option<f32> {
+    let body = sp.child("txBody")?;
+    let paragraph = body
+        .children
+        .iter()
+        .filter(|p| p.name == "p")
+        .find(|p| {
+            p.children
+                .iter()
+                .any(|run| matches!(run.name.as_str(), "r" | "fld"))
+        })
+        .or_else(|| body.child("p"))?;
+    let first_run = paragraph.children.iter().find(|run| {
+        matches!(run.name.as_str(), "r" | "fld")
+            && run.child("t").is_some_and(|t| !t.text.is_empty())
+    });
+    first_run
+        .and_then(|run| run.child("rPr")?.attr("sz"))
+        .or_else(|| paragraph.path(&["pPr", "defRPr"])?.attr("sz"))
+        .or_else(|| {
+            if first_run.is_some() {
+                return None;
+            }
+            paragraph.child("endParaRPr")?.attr("sz")
+        })
+        .and_then(|sz| sz.parse::<u32>().ok())
+        .filter(|&sz| (100..=400_000).contains(&sz))
+        .map(|sz| sz as f32 / 100.0)
 }
 
 /// The literal text of a placeholder shape, paragraphs separated by line breaks.

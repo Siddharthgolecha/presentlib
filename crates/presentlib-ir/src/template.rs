@@ -20,6 +20,9 @@ use crate::{HAlign, VAlign};
 pub struct TemplateTextStyle {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_size_pt: Option<f32>,
+    /// A font size carried by the layout's own footer text or field. Materialize it on the slide.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub font_size_from_content: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bold: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -167,6 +170,8 @@ pub struct TemplateSlideLayout {
     /// placeholders (logos, rules, panels) and that slides on this layout show.
     #[serde(default)]
     pub artwork: Vec<[f32; 4]>,
+    #[serde(default, skip_serializing_if = "TemplateGuidance::is_empty")]
+    pub copied_guidance: TemplateGuidance,
 }
 
 /// Placeholder types that carry footer chrome rather than slide content.
@@ -240,6 +245,9 @@ pub struct TemplatePolicy {
     pub approved_sizes: HashMap<String, Vec<f32>>,
     /// Sample slides approved for verbatim reuse.
     pub approved_slides: Vec<ApprovedSlide>,
+    /// Sample number to an explicit list of target layout references.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub guidance: BTreeMap<usize, Vec<String>>,
 }
 
 /// A template sample slide approved for verbatim reuse, tied to the template revision and to
@@ -287,6 +295,10 @@ pub struct TemplateSample {
     pub contents: BTreeMap<String, usize>,
     /// The distinct font sizes its text sets, in points, smallest first.
     pub font_sizes_pt: Vec<f32>,
+    #[serde(default)]
+    pub guidance: TemplateGuidance,
+    #[serde(default)]
+    pub text: Vec<SampleText>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -508,4 +520,208 @@ fn match_placeholder_in_layout<'a>(
         }),
         _ => Err("no match on the selected layout"),
     }
+}
+
+/// Stable sample-slide authoring guidance. Each rule keeps its source slide number.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct TemplateGuidance {
+    pub slots: Vec<GuidanceSlot>,
+    pub prose: Vec<GuidanceProse>,
+    pub conventions: Vec<GuidanceConvention>,
+}
+
+impl TemplateGuidance {
+    pub fn is_empty(&self) -> bool {
+        self.slots.is_empty() && self.prose.is_empty() && self.conventions.is_empty()
+    }
+
+    fn extend(&mut self, other: &Self) {
+        self.slots.extend(other.slots.iter().cloned());
+        self.prose.extend(other.prose.iter().cloned());
+        self.conventions.extend(other.conventions.iter().cloned());
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GuidanceSlot {
+    pub sample: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_samples: Vec<usize>,
+    pub binding: Option<String>,
+    pub role: String,
+    pub secondary: bool,
+    pub sizes_pt: Vec<u32>,
+    pub min_lines: Option<usize>,
+    pub max_lines: Option<usize>,
+    pub sentence_case: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuidanceProse {
+    pub sample: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_samples: Vec<usize>,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuidanceConvention {
+    pub sample: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also_samples: Vec<usize>,
+    pub kind: GuidanceConventionKind,
+    pub binding: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum GuidanceConventionKind {
+    SourceLine,
+    NumberedSources,
+    AsProvided,
+    LeaveSpace,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SampleText {
+    pub shape: Option<String>,
+    pub binding: Option<String>,
+    pub runs: Vec<SampleTextRun>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SampleTextRun {
+    pub text: String,
+    pub superscript: bool,
+}
+
+pub const GUIDANCE_EXTENSION_URI: &str = "{0C1D217D-6436-4D05-AA7A-B75D4F23F362}";
+
+impl TemplatePackage {
+    /// Combine guidance on samples for this layout with any guidance copied by template build.
+    pub fn layout_guidance(
+        &self,
+        layout: &TemplateSlideLayout,
+        policy: Option<&TemplatePolicy>,
+    ) -> TemplateGuidance {
+        let mut guidance = layout.copied_guidance.clone();
+        for sample in &self.samples {
+            let mapped = |targets: &[String]| {
+                targets.iter().any(|target| {
+                    self.layout_candidates(target)
+                        .iter()
+                        .any(|candidate| candidate.zip_path == layout.zip_path)
+                })
+            };
+            if let Some(targets) = policy.and_then(|p| p.guidance.get(&sample.number)) {
+                if mapped(targets) {
+                    guidance.extend(&sample.guidance);
+                }
+                continue;
+            }
+            let provided_rule = sample
+                .guidance
+                .prose
+                .iter()
+                .find(|rule| rule.text.to_lowercase().contains("exactly as provided"));
+            let generic_sample = sample
+                .layout_path
+                .as_deref()
+                .and_then(|path| self.layouts.iter().find(|l| l.zip_path == path))
+                .is_none_or(|l| {
+                    l.name.to_lowercase().starts_with("blank")
+                        || (!l.has_title()
+                            && !l
+                                .placeholders
+                                .iter()
+                                .any(TemplatePlaceholder::is_content_slot))
+                });
+            if let Some(rule) = provided_rule
+                && generic_sample
+            {
+                if names_layout(&rule.text, &layout.name) {
+                    guidance.prose.extend(sample.guidance.prose.iter().cloned());
+                    guidance.conventions.extend(
+                        sample
+                            .guidance
+                            .conventions
+                            .iter()
+                            .filter(|rule| rule.kind == GuidanceConventionKind::AsProvided)
+                            .cloned(),
+                    );
+                }
+            } else if sample.layout_path.as_deref() == Some(&layout.zip_path) {
+                guidance.extend(&sample.guidance);
+            }
+        }
+        dedup_guidance(
+            &mut guidance.slots,
+            |a, b| {
+                a.binding == b.binding
+                    && a.role == b.role
+                    && a.secondary == b.secondary
+                    && a.sizes_pt == b.sizes_pt
+                    && a.min_lines == b.min_lines
+                    && a.max_lines == b.max_lines
+                    && a.sentence_case == b.sentence_case
+            },
+            |rule| (rule.sample, &mut rule.also_samples),
+        );
+        dedup_guidance(
+            &mut guidance.prose,
+            |a, b| a.text == b.text,
+            |rule| (rule.sample, &mut rule.also_samples),
+        );
+        dedup_guidance(
+            &mut guidance.conventions,
+            |a, b| a.kind == b.kind && a.binding == b.binding,
+            |rule| (rule.sample, &mut rule.also_samples),
+        );
+        guidance
+    }
+}
+
+fn dedup_guidance<T>(
+    rules: &mut Vec<T>,
+    same_rule: impl Fn(&T, &T) -> bool,
+    provenance: impl Fn(&mut T) -> (usize, &mut Vec<usize>),
+) {
+    let mut unique: Vec<T> = Vec::new();
+    for mut rule in std::mem::take(rules) {
+        if let Some(existing) = unique.iter_mut().find(|item| same_rule(item, &rule)) {
+            let (first, sources) = provenance(existing);
+            let (sample, also) = provenance(&mut rule);
+            sources.extend(
+                std::iter::once(sample)
+                    .chain(also.drain(..))
+                    .filter(|n| *n != first),
+            );
+            sources.sort_unstable();
+            sources.dedup();
+        } else {
+            unique.push(rule);
+        }
+    }
+    *rules = unique;
+}
+
+/// Layout variants usually share a noun before their first comma. Match that phrase in prose,
+/// with common English plurals normalized. Policy can resolve ambiguous or brand-specific names.
+fn names_layout(prose: &str, name: &str) -> bool {
+    let words = |value: &str| {
+        value
+            .to_lowercase()
+            .split(|ch: char| !ch.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .map(|word| {
+                word.strip_suffix("ies").map_or_else(
+                    || word.strip_suffix('s').unwrap_or(word).to_owned(),
+                    |stem| format!("{stem}y"),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    let name = words(name.split(',').next().unwrap_or(name));
+    let prose = words(prose);
+    !name.is_empty() && prose.windows(name.len()).any(|words| words == name)
 }

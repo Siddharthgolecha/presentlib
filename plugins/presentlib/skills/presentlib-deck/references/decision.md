@@ -6,7 +6,7 @@ This covers proposals, business cases, investment requests, pitches to leadershi
 - **An outcome they want.** Revenue, cost, risk or a deadline met, in their terms. Not the mechanism that produces it.
 - **A reason to believe it will work here.** The plan fits the systems, people and budget they already have, and the effort and risk are known.
 
-If one of the three is missing, the decision stalls. The structure below makes each one a slide.
+If one of the three is missing, the decision stalls. The structure below makes each one a slide. It is the decision arc in [story.md](story.md), which covers the other story templates and how to write titles.
 
 The [CI pilot brief](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-10-decision-brief-for-a-ci-pilot) is a complete four-slide example. It uses the repository's own GitHub Actions history, a shared list of causes and fixes, a labelled projection, and two options the maintainer can choose between.
 

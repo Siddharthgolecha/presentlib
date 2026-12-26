@@ -194,7 +194,14 @@ fn layout_and_media_parts() -> Vec<(&'static str, Vec<u8>)> {
             "ppt/tableStyles.xml",
             text(format!("<a:tblStyleLst {NS}/>")),
         ),
-        ("ppt/slides/slide1.xml", text("<p:sld/>")),
+        (
+            "ppt/slides/slide1.xml",
+            text(slide_part(
+                "sld",
+                None,
+                "<p:sp><p:nvSpPr><p:cNvPr id=\"1\" name=\"Title\"/><p:nvPr><p:ph type=\"title\"/></p:nvPr></p:nvSpPr><p:txBody><a:p><a:r><a:t>30/42pt headline, 2 lines maximum, sentence case</a:t></a:r></a:p></p:txBody></p:sp>",
+            )),
+        ),
     ]
 }
 
@@ -263,6 +270,17 @@ fn dump(label: &str, bytes: &[u8], log: &mut String) {
                 for ph in &l.placeholders {
                     writeln!(log, "  {ph:?}").unwrap();
                 }
+            }
+            for sample in &p.samples {
+                writeln!(
+                    log,
+                    "sample {} {:?} shapes={} guidance={:?}",
+                    sample.number,
+                    sample.title,
+                    sample.text.len(),
+                    sample.guidance
+                )
+                .unwrap();
             }
             for e in &p.preserved_entries {
                 writeln!(log, "keep {} {:?}", e.zip_path, e.bytes.len()).unwrap();

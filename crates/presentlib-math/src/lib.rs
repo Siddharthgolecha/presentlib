@@ -2,15 +2,77 @@
 
 mod omml;
 mod parser;
+mod spacing;
 mod svg;
 
 pub use parser::{MathNode, parse_latex, parse_latex_checked, parse_latex_with_diagnostics};
 
 /// Measure a display LaTeX math expression in points `(width_pt, height_pt)`.
 pub fn measure_math(latex: &str, font_size_pt: f32) -> (f32, f32) {
+    measure_math_with_text_font(latex, font_size_pt, "Arial")
+}
+
+/// Measure display math with the font used for embedded prose.
+pub fn measure_math_with_text_font(latex: &str, font_size_pt: f32, text_font: &str) -> (f32, f32) {
     let ast = parse_latex(latex);
-    let b = svg::measure_node(&ast, font_size_pt);
+    let b = svg::measure_node(&ast, font_size_pt, text_font);
     (b.width + 6.0, b.height() + 4.0)
+}
+
+/// Height of the formula itself, excluding the display canvas padding.
+/// Ordinary scripts fit within the line's normal superscript allowance.
+pub fn inline_math_height(latex: &str, size: f32, font: &str) -> f32 {
+    let ast = parse_latex(latex);
+    let height = svg::measure_node(&ast, size, font).height();
+    if height <= size * 1.25 && !has_display_structure(&ast) {
+        return height.min(size);
+    }
+    height
+}
+
+fn has_display_structure(node: &MathNode) -> bool {
+    match node {
+        MathNode::Row(items) => items.iter().any(has_display_structure),
+        MathNode::Ident(_)
+        | MathNode::Number(_)
+        | MathNode::Operator(_)
+        | MathNode::Space(_)
+        | MathNode::Text(_)
+        | MathNode::OperatorName(_) => false,
+        MathNode::Sub(base, script) | MathNode::Sup(base, script) => {
+            has_display_structure(base) || has_display_structure(script)
+        }
+        MathNode::Bold(inner) | MathNode::Upright(inner) => has_display_structure(inner),
+        _ => true,
+    }
+}
+
+/// Estimate the text before the first line break of an inline native equation.
+pub fn inline_math_before_wrap(
+    latex: &str,
+    font_size_pt: f32,
+    text_font: &str,
+    line_width: f32,
+) -> Option<String> {
+    let MathNode::Row(items) = parse_latex(latex) else {
+        return None;
+    };
+    let mut width = 0.0;
+    let mut breakpoint = None;
+    for (index, (node, gap, binary)) in spacing::row(&items).enumerate() {
+        if index > 0 && width <= line_width && spacing::can_break_before(node, binary) {
+            breakpoint = Some(index);
+        }
+        width += gap.map_or(0.0, |gap| font_size_pt * gap.width())
+            + svg::measure_node(node, font_size_pt, text_font).width;
+    }
+    // SVG glyph advances are estimates. Leave half an em of uncertainty at
+    // the line edge so close fits are not reported as native line breaks.
+    if width <= line_width + 0.5 * font_size_pt {
+        return None;
+    }
+    let text = svg::to_unicode_inline(&MathNode::Row(items[..breakpoint?].to_vec()));
+    Some(text.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// Compile LaTeX to native display PowerPoint OMML (`<a14:m><m:oMathPara>...</m:oMathPara></a14:m>`).
@@ -29,8 +91,19 @@ pub fn latex_to_omml_display_aligned(
     color_hex: &str,
     align: presentlib_ir::HAlign,
 ) -> String {
+    latex_to_omml_display_with_text_font(latex, font_size_pt, color_hex, align, "+mn-lt")
+}
+
+/// Compile display math with a DrawingML typeface for embedded prose.
+pub fn latex_to_omml_display_with_text_font(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+    text_font: &str,
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_display(&ast, font_size_pt, color_hex, align)
+    omml::to_omml_display(&ast, font_size_pt, color_hex, align, text_font)
 }
 
 /// Compile LaTeX to native inline PowerPoint OMML (`<a14:m><m:oMath>...</m:oMath></a14:m>`).
@@ -45,8 +118,19 @@ pub fn latex_to_omml_inline_aligned(
     color_hex: &str,
     align: presentlib_ir::HAlign,
 ) -> String {
+    latex_to_omml_inline_with_text_font(latex, font_size_pt, color_hex, align, "+mn-lt")
+}
+
+/// Compile inline math with a DrawingML typeface for embedded prose.
+pub fn latex_to_omml_inline_with_text_font(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+    text_font: &str,
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_inline(&ast, font_size_pt, color_hex, align)
+    omml::to_omml_inline(&ast, font_size_pt, color_hex, align, text_font)
 }
 
 /// Parameters for rendering a LaTeX math expression into vector SVG.
@@ -71,6 +155,16 @@ pub fn render_math_svg_aligned(
     align: presentlib_ir::HAlign,
     out: &mut String,
 ) {
+    render_math_svg_with_text_font(params, align, "Arial", out);
+}
+
+/// Render display math with the font used for embedded prose.
+pub fn render_math_svg_with_text_font(
+    params: &MathSvgParams<'_>,
+    align: presentlib_ir::HAlign,
+    text_font: &str,
+    out: &mut String,
+) {
     let ast = parse_latex(params.latex);
     svg::render_svg_box(
         &svg::MathBoxParams {
@@ -81,6 +175,7 @@ pub fn render_math_svg_aligned(
             height: params.height,
             fs: params.font_size_pt,
             color_css: params.color_css,
+            text_font,
         },
         align,
         out,
@@ -114,18 +209,162 @@ pub fn render_inline_math_svg(
     color: &str,
     out: &mut String,
 ) -> f32 {
-    svg::render_inline(&parse_latex(latex), origin, advance, font_size, color, out)
+    render_inline_math_svg_with_text_font(latex, origin, advance, font_size, color, "Arial", out)
+}
+
+/// Draw inline math with the font used for embedded prose.
+pub fn render_inline_math_svg_with_text_font(
+    latex: &str,
+    origin: (f32, f32),
+    advance: f32,
+    font_size: f32,
+    color: &str,
+    text_font: &str,
+    out: &mut String,
+) -> f32 {
+    svg::render_inline(
+        &parse_latex(latex),
+        origin,
+        advance,
+        font_size,
+        color,
+        text_font,
+        out,
+    )
 }
 
 /// Convert an inline LaTeX expression to SVG `<tspan>` markup with real superscript/subscript shifts.
 pub fn latex_to_inline_svg_tspans(latex: &str, font_size_pt: f32) -> String {
+    latex_to_inline_svg_tspans_with_text_font(latex, font_size_pt, "Arial")
+}
+
+/// Convert inline LaTeX into SVG tspans using the supplied font for embedded prose.
+pub fn latex_to_inline_svg_tspans_with_text_font(
+    latex: &str,
+    font_size_pt: f32,
+    text_font: &str,
+) -> String {
     let ast = parse_latex(latex);
-    svg::to_inline_svg_tspans(&ast, font_size_pt)
+    svg::to_inline_svg_tspans(&ast, font_size_pt, text_font)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn office_sizes_math_scripts_and_limits_from_full_size_runs() {
+        let xml = latex_to_omml_inline(
+            r"n^6+x_i+\sum_{j=0}^{15}j+\bigvee_{k=1}^{8}x+\underbrace{a}_{\text{time}}",
+            28.0,
+            "000000",
+        );
+        let (native, fallback) = xml.split_once("<mc:Fallback>").unwrap();
+        for (tag, value) in [("sup", "6"), ("sub", "i"), ("sup", "15"), ("lim", "8")] {
+            assert!(
+                native.split(&format!("<m:{tag}>")).skip(1).any(|part| {
+                    let contents = part.split_once(&format!("</m:{tag}>")).unwrap().0;
+                    contents.contains(r#"sz="2800""#)
+                        && contents.contains(&format!("<m:t>{value}</m:t>"))
+                }),
+                "missing full-size {tag} {value}"
+            );
+        }
+        let label = native.rsplit("<m:lim>").next().unwrap();
+        assert!(label.contains(r#"sz="2100""#) && label.contains("<m:nor/>"));
+        assert!(fallback.contains(r#"sz="2800""#));
+        assert!(fallback.contains(r#"baseline="30000""#));
+        assert!(fallback.contains(r#"baseline="-25000""#));
+    }
+
+    #[test]
+    fn number_grouping_keeps_commas_inside_three_digit_groups() {
+        for (latex, expected) in [
+            ("4,096", "4,096"),
+            ("1,091,424", "1,091,424"),
+            ("f(1,000)", "f(1,000)"),
+            ("(1,2)", "(1,\u{2009}2)"),
+            (r"\{0,1\}", "{0,\u{2009}1}"),
+            ("(s,a,b)", "(s,\u{2009}a,\u{2009}b)"),
+            ("n=4,5,6", "n\u{2005}=\u{2005}4,\u{2009}5,\u{2009}6"),
+            ("4, 096", "4,\u{2009}096"),
+            ("4,0960", "4,\u{2009}0960"),
+        ] {
+            assert_eq!(latex_to_inline_unicode(latex), expected, "{latex}");
+        }
+        let xml = latex_to_omml_inline("2^{12}=4,096", 28.0, "000000");
+        assert!(xml.contains("<m:t>4,096</m:t>"));
+    }
+
+    #[test]
+    fn native_equations_keep_upright_math_and_body_prose_distinct() {
+        let latex = r"o\oplus m(x), a\times b, x\mapsto y, f(s,a,b), \log n, \max n, \operatorname{NAND} n, \mathrm{K} + 1";
+        for xml in [
+            latex_to_omml_inline(latex, 28.0, "000000"),
+            latex_to_omml_display(latex, 28.0, "000000"),
+        ] {
+            let native = xml.split("</m:oMath>").next().unwrap();
+            assert!(!native.contains("<m:nor"));
+            for glyph in ["⊕", "×", "↦", ",", "log", "max", "NAND", "K", "1"] {
+                assert!(native.contains(&format!("<m:t>{glyph}</m:t>")), "{glyph}");
+            }
+            assert!(native.contains(r#"<m:sty m:val="p"/>"#));
+        }
+        let themed = latex_to_omml_inline(r"\text{time}", 28.0, "000000");
+        assert!(themed.contains("<m:nor/>"));
+        assert_eq!(themed.matches(r#"typeface="+mn-lt""#).count(), 2);
+        let explicit = latex_to_omml_display_with_text_font(
+            r"O(\sqrt{N})\ \text{time}",
+            28.0,
+            "000000",
+            presentlib_ir::HAlign::Left,
+            "IBM Plex Sans Light",
+        );
+        assert_eq!(
+            explicit
+                .matches(r#"typeface="IBM Plex Sans Light""#)
+                .count(),
+            1
+        );
+        assert!(explicit.contains(r#"typeface="Cambria Math""#));
+    }
+
+    #[test]
+    fn measures_equation_prose_in_its_surrounding_face() {
+        let text = r"\text{iiiiiiii}";
+        let (sans, _) = measure_math_with_text_font(text, 28.0, "Liberation Sans");
+        let (mono, _) = measure_math_with_text_font(text, 28.0, "Liberation Mono");
+        assert!(mono > sans + 50.0, "sans {sans} pt, mono {mono} pt");
+    }
+
+    #[test]
+    fn spacing_distinguishes_binary_unary_and_punctuation() {
+        assert_eq!(latex_to_inline_unicode(r"a\times b"), "a\u{205f}×\u{205f}b");
+        assert_eq!(
+            latex_to_inline_unicode(r"f(s,a,b)"),
+            "f(s,\u{2009}a,\u{2009}b)"
+        );
+        assert_eq!(
+            latex_to_inline_unicode(r"V\in\{+1,0,-1\}"),
+            "V\u{2005}∈\u{2005}{+1,\u{2009}0,\u{2009}−1}"
+        );
+        assert_eq!(
+            latex_to_inline_unicode(r"H=-A(G)"),
+            "H\u{2005}=\u{2005}−A(G)"
+        );
+        assert_eq!(latex_to_inline_unicode(r"e^{-ir\theta}"), "e^−irθ");
+        let source = r"a\,b\:c\>d\;e\quad f\!g";
+        assert_eq!(
+            latex_to_inline_unicode(source),
+            "a\u{2009}b\u{205f}c\u{205f}d\u{2004}e\u{2003}fg"
+        );
+        let native = latex_to_omml_display(source, 28.0, "000000");
+        for space in ["\u{2009}", "\u{205f}", "\u{2004}", "\u{2003}"] {
+            assert!(native.contains(&format!("<m:t>{space}</m:t>")));
+        }
+        assert!(!native.contains('\u{200b}'));
+        assert_eq!(latex_to_inline_unicode("a\u{2009}b"), "a\u{2009}b");
+    }
 
     #[test]
     fn compiles_cases_frac_and_inline_relations() {

@@ -26,7 +26,19 @@ pub(crate) struct InspectArgs {
 
 pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
     let tpl = presentlib_parse::load_template(&args.template)?;
-    let brief = Brief::new(&file_name(&args.template), &tpl);
+    let mut policy = crate::pipeline::load_template_policy(&args.template)?;
+    if policy.is_none()
+        && let Some(project) = args.template.parent().and_then(Path::parent)
+        && args
+            .template
+            .parent()
+            .and_then(Path::file_name)
+            .is_some_and(|name| name == "template")
+    {
+        policy = crate::pipeline::load_template_policy(&project.join("deck.html"))?;
+    }
+    let brief = Brief::with_policy(&file_name(&args.template), &tpl, policy.as_ref());
+    brief.announce_guidance();
     match &args.out {
         Some(out) => {
             for path in write_brief(&brief, &args.template, out, !args.no_previews)? {

@@ -79,6 +79,7 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
             .unwrap_or_default(),
     };
     let layouts = parse_layouts(&entries, &master_paths, &theme);
+    let samples = sample_slides(&entries, &layouts, height_pt);
 
     Ok(TemplatePackage {
         theme_colors,
@@ -95,7 +96,7 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
         default_text_style: entry_text(&entries, "ppt/presentation.xml")
             .and_then(default_text_style_element),
         sha256: sha256_hex(bytes),
-        samples: sample_slides(&entries),
+        samples,
     })
 }
 
@@ -105,7 +106,11 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 /// The slides the template ships with, in `presentation.xml`'s slide order.
-fn sample_slides(entries: &ZipEntries) -> Vec<TemplateSample> {
+fn sample_slides(
+    entries: &ZipEntries,
+    layouts: &[TemplateSlideLayout],
+    height: f32,
+) -> Vec<TemplateSample> {
     let rels = entry_text(entries, "ppt/_rels/presentation.xml.rels")
         .map(parse_rels)
         .unwrap_or_default();
@@ -139,6 +144,11 @@ fn sample_slides(entries: &ZipEntries) -> Vec<TemplateSample> {
                 .find(|r| r.rel_type.ends_with("/slideLayout") && !r.external)
                 .and_then(|r| resolve_rel_target(&part, &r.target));
             let scan = scan_sample(xml);
+            let layout = layouts
+                .iter()
+                .find(|layout| Some(&layout.zip_path) == layout_path.as_ref());
+            let (text, guidance) =
+                crate::template_guidance::sample(xml, i + 1, layout, height, &scan.contents);
             Some(TemplateSample {
                 number: i + 1,
                 part,
@@ -147,6 +157,8 @@ fn sample_slides(entries: &ZipEntries) -> Vec<TemplateSample> {
                 title: scan.title,
                 contents: scan.contents,
                 font_sizes_pt: scan.sizes,
+                text,
+                guidance,
             })
         })
         .collect()
@@ -534,6 +546,10 @@ fn parse_layouts(
             body_font: layout_theme.minor_font.map(str::to_owned),
             background,
             artwork,
+            copied_guidance: root
+                .as_ref()
+                .and_then(crate::template_guidance::copied)
+                .unwrap_or_default(),
         });
     }
     layouts
@@ -836,6 +852,7 @@ struct RawPlaceholder {
     /// The `lstStyle` levels 2–9 the shape sets itself.
     levels: Vec<RawTextStyle>,
     text: Option<String>,
+    chrome_font_size: Option<f32>,
 }
 
 /// Every placeholder shape in a master or layout tree, in document order.
@@ -855,6 +872,9 @@ fn raw_placeholders(root: &XmlEl) -> Vec<RawPlaceholder> {
                 style: RawTextStyle::of_shape(sp),
                 levels: RawTextStyle::deeper_levels_of_shape(sp),
                 text: template_style::shape_text(sp),
+                chrome_font_size: matches!(ph.attr("type"), Some("ftr" | "sldNum" | "dt" | "hdr"))
+                    .then(|| template_style::chrome_font_size(sp))
+                    .flatten(),
             })
         })
         .collect()
@@ -1060,7 +1080,17 @@ fn parse_placeholders(
                 }
                 style
             };
-            let style = level_style(1);
+            let mut text = level_style(1).resolve(&refs);
+            let content_size = ph.chrome_font_size.or_else(|| {
+                if ph.style.font_size().is_some() {
+                    return None;
+                }
+                parent?.chrome_font_size
+            });
+            if let Some(size) = content_size {
+                text.font_size_pt = Some(size);
+                text.font_size_from_content = true;
+            }
             let levels = (2..=template_style::LIST_LEVELS)
                 .map(|level| level_style(level).resolve(&refs))
                 .collect();
@@ -1074,7 +1104,7 @@ fn parse_placeholders(
                 y_pt,
                 width_pt,
                 height_pt,
-                text: style.resolve(&refs),
+                text,
                 levels,
                 default_text,
             })

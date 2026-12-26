@@ -116,6 +116,12 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     } else {
         pkg.replace(&declared, &base_tpl)?
     };
+    let policy = crate::pipeline::load_template_policy(&args.source)?;
+    for (result, layout) in added.iter().zip(&declaring.layouts) {
+        if let Some(reference) = layout.root.attrs.get("guidance-from") {
+            pkg.copy_guidance(result, reference, &base_tpl, policy.as_ref())?;
+        }
+    }
     pkg.set_main_content_type(is_template_path(&args.output))?;
     pkg.check_relationships()?;
     let bytes = pkg.write()?;
@@ -307,6 +313,72 @@ impl Package {
         }
     }
 
+    fn copy_guidance(
+        &mut self,
+        layout: &Added,
+        reference: &str,
+        base: &TemplatePackage,
+        policy: Option<&presentlib_ir::TemplatePolicy>,
+    ) -> CliResult<()> {
+        let candidates = base.layout_candidates(reference);
+        let [stock] = candidates.as_slice() else {
+            return Err(format!(
+                "layout '{}' names missing or ambiguous guidance-from '{}'",
+                layout.name, reference
+            )
+            .into());
+        };
+        if stock.zip_path == layout.path {
+            return Err(format!("layout '{}' cannot copy guidance from itself", stock.name).into());
+        }
+        let mut rules = base.layout_guidance(stock, policy);
+        let mut xml = self.text(&layout.path)?;
+        let doc = roxmltree::Document::parse(&xml)?;
+        let slots: Vec<_> = doc
+            .descendants()
+            .filter(|node| node.has_tag_name((NS_P, "ph")))
+            .collect();
+        let remap = |binding: Option<&str>| {
+            let old = stock.placeholder(binding?).ok()?;
+            let kind = old.ph_type.as_deref().unwrap_or("obj");
+            let mut matching = slots
+                .iter()
+                .filter(|slot| slot.attribute("type").unwrap_or("obj") == kind);
+            let target = matching
+                .clone()
+                .find(|slot| slot.attribute("idx") == old.ph_idx.as_deref())
+                .or_else(|| {
+                    let first = matching.next()?;
+                    matching.next().is_none().then_some(first)
+                })?;
+            Some(
+                target
+                    .attribute("idx")
+                    .map_or_else(|| kind.to_owned(), |idx| format!("idx:{idx}")),
+            )
+        };
+        for rule in &mut rules.slots {
+            rule.binding = remap(rule.binding.as_deref());
+        }
+        for rule in &mut rules.conventions {
+            if let Some(binding) = remap(rule.binding.as_deref()) {
+                rule.binding = Some(binding);
+            }
+        }
+        let json = serde_json::to_string(&rules)?;
+        let escaped = presentlib_ir::text::xml_escape(&json);
+        let uri = presentlib_ir::template::GUIDANCE_EXTENSION_URI;
+        let extension = format!(
+            r#"<p:extLst><p:ext uri="{uri}"><pl:guidance xmlns:pl="urn:presentlib:template-guidance:1">{escaped}</pl:guidance></p:ext></p:extLst>"#
+        );
+        let end = xml
+            .rfind("</p:sldLayout>")
+            .ok_or("missing layout end tag")?;
+        xml.insert_str(end, &extension);
+        self.set(&layout.path, xml.into_bytes());
+        Ok(())
+    }
+
     /// Add every declared layout to its master in the base template.
     fn append(
         &mut self,
@@ -441,10 +513,16 @@ impl Package {
             let Some(path) = id.attribute((NS_R, "id")).and_then(|r| targets.get(r)) else {
                 continue;
             };
+            let inspected_name = tpl
+                .layouts
+                .iter()
+                .find(|layout| layout.master_path.as_ref() == Some(path))
+                .map(|layout| super::brief::master_name(tpl, layout))
+                .unwrap_or_else(|| format!("Master {}", number + 1));
             let mut master = Master {
                 path: path.clone(),
-                label: path.clone(),
-                aliases: vec![(number + 1).to_string(), path.clone()],
+                label: inspected_name.clone(),
+                aliases: vec![(number + 1).to_string(), path.clone(), inspected_name],
                 layout_names: Vec::new(),
                 conventions: HashMap::new(),
             };
@@ -456,12 +534,6 @@ impl Package {
                     .any(|t| t == path);
                 if !on_master {
                     continue;
-                }
-                if let Some(name) = &layout.master_name
-                    && master.label == *path
-                {
-                    master.label = name.clone();
-                    master.aliases.push(name.clone());
                 }
                 master.layout_names.push(layout.name.clone());
                 for ph in &layout.placeholders {
@@ -666,7 +738,7 @@ impl Package {
 
 struct Master {
     path: String,
-    /// The master's name when its layouts give one, else its part name.
+    /// The master name reported by template inspect.
     label: String,
     /// What `<layout master="...">` may say: the name, the part name or the 1-based number.
     aliases: Vec<String>,
@@ -682,7 +754,11 @@ fn pick_master<'a>(masters: &'a [Master], layout: &DeclaredLayout) -> CliResult<
     };
     masters
         .iter()
-        .find(|m| m.aliases.iter().any(|a| a.eq_ignore_ascii_case(wanted)))
+        .find(|m| {
+            m.aliases
+                .iter()
+                .any(|a| a.eq_ignore_ascii_case(wanted.trim()))
+        })
         .ok_or_else(|| {
             let known: Vec<String> = masters.iter().map(|m| format!("'{}'", m.label)).collect();
             format!(

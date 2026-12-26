@@ -424,6 +424,9 @@ pub struct RichSpan {
     pub subscript: bool,
     /// Inline LaTeX math expression (emitted as native OMML `<m:oMath>` in PPTX).
     pub math: Option<String>,
+    /// A block equation occupying its own text paragraph.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub display_math: bool,
     /// Dynamic slide field (`<slide-number />` or `<slide-count />`).
     pub field: Option<TextField>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

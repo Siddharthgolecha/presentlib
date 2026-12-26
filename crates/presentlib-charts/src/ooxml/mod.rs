@@ -106,7 +106,7 @@ fn trendline_layouts(
     let plot = crate::svg::trendline_plot(spec, size, theme);
     let font_size = crate::VALUE_AXIS_FONT_SZ as f32 / 100.0;
     let mut y = plot.y + TREND_LABEL_TOP - font_size / 2.0;
-    let mut text = crate::svg::text::ChartText { theme, fonts: None };
+    let mut text = crate::svg::text::ChartText::new(theme, None, Some(spec));
     spec.series
         .iter()
         .map(|series| {
@@ -195,13 +195,14 @@ fn plot_elements(spec: &ChartSpec, theme: &Theme, layouts: &TrendlineLayouts) ->
 }
 
 fn title_el(spec: &ChartSpec, theme: &Theme) -> El {
+    let size = crate::font_sz(spec.typography.title_size(TITLE_FONT_SZ as f32 / 100.0));
     match &spec.title {
         Some(t) if !t.is_empty() => {
             let run = El::new("a:r")
                 .child(
                     El::new("a:rPr")
                         .attr("lang", spec.lang.as_deref().unwrap_or("en-US"))
-                        .attr("sz", TITLE_FONT_SZ)
+                        .attr("sz", size)
                         .attr("b", 1)
                         .child_opt(spec.rtl.then(|| {
                             El::new("a:cs").attr("typeface", elements::body_typefaces(theme)[2])
@@ -241,7 +242,7 @@ fn legend_el(spec: &ChartSpec, theme: &Theme) -> Option<El> {
             .child(val_el("c:overlay", 0))
             .child(chart_text_properties(
                 "c:txPr",
-                crate::LEGEND_FONT_SZ,
+                crate::font_sz(spec.typography.legend_size()),
                 theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT),
                 theme,
             ))

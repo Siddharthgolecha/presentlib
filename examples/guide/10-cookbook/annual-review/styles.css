@@ -67,8 +67,8 @@ p { font-family: "Inter"; color: #1a1d21; font-size: 9pt; line-height: 1.25; }
 .barl { font-size: 9pt; color: #1a1d21; vertical-align: middle; }
 .barv { font-size: 8.5pt; color: #1a1d21; }
 .barw { font-size: 9pt; color: #ffffff; vertical-align: middle; }
-.kf { font-family: "Inter"; font-size: 9pt; color: #1a1d21; }
-.kf td, .kf th { font-family: "Inter"; font-size: 9pt; color: #1a1d21; }
+.kf { font-family: "Inter"; font-size: 10pt; color: #1a1d21; }
+.kf td, .kf th { font-family: "Inter"; font-size: 10pt; color: #1a1d21; }
 .kf th { font-weight: bold; color: #3f444b; }
 .notes { gap: 7pt; }
 .notes p { font-size: 9pt; line-height: 1.4; color: #3f444b; }

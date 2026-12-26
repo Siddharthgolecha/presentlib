@@ -35,7 +35,7 @@ fn axis_with_title(spec: &ChartSpec, pos: AxisPos) -> Option<&ChartAxis> {
 
 fn title_room(spec: &ChartSpec, pos: AxisPos, with_titles: bool) -> f32 {
     if with_titles && axis_with_title(spec, pos).is_some() {
-        TITLE_ROOM
+        TITLE_ROOM * spec.typography.axis_size(pos, 9.5) / 9.5
     } else {
         0.0
     }
@@ -70,16 +70,21 @@ pub(super) fn plot_rect(
         .axes
         .iter()
         .any(|axis| axis.pos == AxisPos::Left && !axis.visible);
+    let value_text_scale = |pos| spec.typography.axis_size(pos, 8.5) / 8.5;
     let pad_l = if spec.kind == presentlib_ir::ChartKind::Line && spec.rtl && left_axis_hidden {
         13.0
     } else {
-        30.0
+        30.0 * value_text_scale(AxisPos::Left)
     } + title_room(spec, AxisPos::Left, with_titles);
-    let pad_r =
-        (if secondary { 34.0 } else { 12.0 }) + title_room(spec, AxisPos::Right, with_titles);
+    let pad_r = (if secondary {
+        34.0 * value_text_scale(AxisPos::Right)
+    } else {
+        12.0
+    }) + title_room(spec, AxisPos::Right, with_titles);
     let pad_t = 12.0 + title_room(spec, AxisPos::Top, with_titles);
-    let pad_b =
-        22.0 + category_label_extra_room(spec) + title_room(spec, AxisPos::Bottom, with_titles);
+    let pad_b = 22.0 * (spec.typography.axis_size(AxisPos::Bottom, 10.0) / 10.0).max(1.0)
+        + category_label_extra_room(spec)
+        + title_room(spec, AxisPos::Bottom, with_titles);
     (
         frame.x + pad_l,
         frame.y + pad_t,
@@ -117,11 +122,12 @@ pub(super) fn draw_axis_titles(
             AxisPos::Bottom => (mid_x, frame.y + frame.height - 4.0, None),
             AxisPos::Top => (mid_x, frame.y + 9.0, None),
         };
+        let size = spec.typography.axis_size(axis.pos, 9.5);
         let transform = rotate
             .map(|deg| format!(" transform=\"rotate({deg} {x:.2} {y:.2})\""))
             .unwrap_or_default();
         out.push_str(&format!(
-            "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\"{transform} font-family=\"{}\" font-size=\"9.5\" fill=\"{}\">{}</text>\n",
+            "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"middle\"{transform} font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{}</text>\n",
             xml_escape(&theme.body_font),
             muted.to_css(),
             xml_escape(title)
@@ -250,8 +256,14 @@ impl TickSide {
 }
 
 /// One axis number, placed beside the axis.
-pub(crate) fn tick_text(at: Point, anchor: &str, text: &str, theme: &Theme, out: &mut String) {
-    let size = crate::VALUE_AXIS_FONT_SZ as f32 / 100.0;
+pub(crate) fn tick_text(
+    at: Point,
+    anchor: &str,
+    text: &str,
+    size: f32,
+    theme: &Theme,
+    out: &mut String,
+) {
     let Point { x, y } = at;
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     out.push_str(&format!(
@@ -350,7 +362,7 @@ fn draw_major_ticks(
             TickSide::Right => (Point::new(anchor.0 + 2.0, anchor.1), "start"),
             TickSide::Bottom => (Point::new(anchor.0, anchor.1 + 5.5), "middle"),
         };
-        tick_text(point, alignment, &text, theme, out);
+        tick_text(point, alignment, &text, axis.font_size_pt, theme, out);
     }
 }
 
@@ -933,6 +945,7 @@ pub(super) fn draw_trendlines(
                     Point::new(plot.x + plot.w - TREND_LABEL_RIGHT_INSET, label_y),
                     "end",
                     &label,
+                    axis.font_size_pt,
                     theme,
                     out,
                 );

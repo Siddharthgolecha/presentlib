@@ -107,6 +107,16 @@ A comment at the top of the file lists what is left, such as a colour outside th
 
 When a new revision of the template arrives, `presentlib init --refresh new.potx`, run in the project, puts it under `template/rev-<sha>/` beside the accepted one. The accepted revision stays current until the deck is migrated (see [Updating a template](#updating-a-template)).
 
+### Rules in the sample slides
+
+When a template includes authoring guidance in its samples, `template inspect` and `init --template` announce it. Read **Rules in the sample slides** in `TEMPLATE.md` before outlining the deck. The brief lists font sizes, line limits, and sentence case by layout and placeholder. Identical rules appear once per layout with all applicable slots and source samples. It quotes prose rules with their sample numbers and identifies source lines and numbered citations. Start from the closest sample with `template extract-slide`, including when it demonstrates a chart or diagram.
+
+The brief can map a rule from a generic sample to the layouts it names. To correct the mapping, add `"guidance": {"1": ["Cover, plain", "Cover, imagery"]}` to the project's `template-policy.json`. The keys are 1-based sample numbers. An empty list suppresses that sample's mapping. When no stock layout fits, declare `<layout name="Custom" guidance-from="Title and Content">` in the HTML for `template build`. Its new PowerPoint layout carries the stock layout's guidance. A layout without a sample or copied guidance has no sample size or line rules.
+
+Strict builds and lint runs report `guidance-size`, `guidance-lines`, `guidance-case`, `as-provided` and `source-citation`. Use `template-exception="rule: reason"` for an approved departure. For titles, `guidance-lines` counts visual lines at the largest rendered title size. Set smaller subtitles and presenter details in their own spans. The case check is advisory because proper names can resemble title case. The summary counts findings and exceptions separately. Read the remaining prose rules and review every slide visually.
+
+`lint --typography` also points out large unused bands in content slots. It reports an advisory when occupied content leaves more than 35% and more than 200 pt unused below or beside it. Title-only layouts and layouts with guidance to leave space are exempt.
+
 ### What is inherited
 
 When a template is loaded, presentlib extracts and applies these visual and structural systems:

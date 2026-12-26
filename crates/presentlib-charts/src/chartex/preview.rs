@@ -4,7 +4,7 @@ use presentlib_ir::{ChartExKind, ChartExSpec, ChartSpec, Color, Theme};
 
 use crate::axis::{axis_grid_color, axis_line_color};
 use crate::svg::common::{Frame, Point, fmt_label, tick_text};
-use crate::svg::text::{ChartText, SMALL_FONT};
+use crate::svg::text::ChartText;
 
 use super::{ChartExOptions, LevelScale, entry_value, running_level};
 
@@ -32,7 +32,7 @@ pub fn render_chartex_svg(
             show_values: true,
             ..Default::default()
         },
-        &mut ChartText { theme, fonts: None },
+        &mut ChartText::new(theme, None, None),
         out,
     );
 }
@@ -154,7 +154,18 @@ impl LevelScale {
                 } else {
                     fmt_label(value, options.format)
                 };
-                tick_text(Point::new(x - 3.0, tick_y), "end", &label, theme, out);
+                tick_text(
+                    Point::new(x - 3.0, tick_y),
+                    "end",
+                    &label,
+                    options.axis_size(
+                        options
+                            .axis
+                            .map_or(presentlib_ir::AxisPos::Left, |axis| axis.pos),
+                    ),
+                    theme,
+                    out,
+                );
             }
         }
     }
@@ -168,17 +179,19 @@ fn render_waterfall(
     text: &mut ChartText<'_>,
     out: &mut String,
 ) {
-    let left = 36.0_f32.min(area.w * 0.25);
-    let top = 14.0_f32.min(area.h * 0.12);
-    let bottom = 19.0_f32.min(area.h * 0.17);
+    let category_size = options.axis_size(presentlib_ir::AxisPos::Bottom);
+    let label_size = options.label_size(8.5);
+    let left = (36.0 * options.axis_size(presentlib_ir::AxisPos::Left) / 8.5).min(area.w * 0.25);
+    let top = (14.0 * label_size / 8.5).min(area.h * 0.12);
+    let bottom = (19.0 * category_size / 8.5).min(area.h * 0.17);
     let plot_width = area.w - left - 4.0_f32.min(area.w * 0.05);
     let group = plot_width / spec.entries.len() as f32;
-    let stagger = bottom >= SMALL_FONT * 2.0
+    let stagger = bottom >= category_size * 2.0
         && spec
             .entries
             .iter()
-            .any(|entry| text.natural_width(&entry.label, SMALL_FONT) > group - 2.0);
-    let bottom = bottom + if stagger { SMALL_FONT } else { 0.0 };
+            .any(|entry| text.natural_width(&entry.label, category_size) > group - 2.0);
+    let bottom = bottom + if stagger { category_size } else { 0.0 };
     let plot = Area {
         x: area.x + left,
         y: area.y + top,
@@ -226,14 +239,14 @@ fn render_waterfall(
                     },
                 ),
                 group - 2.0,
-                SMALL_FONT.min(top),
+                label_size.min(top),
                 label_color,
                 out,
             );
         }
         let (label_y, label_width) = if stagger {
             (
-                plot.y + plot.h + SMALL_FONT * if i % 2 == 0 { 2.25 } else { 1.0 },
+                plot.y + plot.h + category_size * if i % 2 == 0 { 2.25 } else { 1.0 },
                 (2.0 * group - 2.0).min(2.0 * (center - area.x).min(area.x + area.w - center)),
             )
         } else {
@@ -243,7 +256,7 @@ fn render_waterfall(
             &entry.label,
             (center, label_y),
             label_width,
-            SMALL_FONT.min(bottom),
+            category_size.min(bottom),
             label_color,
             out,
         );
@@ -275,6 +288,8 @@ fn render_funnel(
     };
     let categories_w = area.w * 0.28;
     let plot_w = area.w - categories_w;
+    let category_size = options.axis_size(presentlib_ir::AxisPos::Left);
+    let label_size = options.label_size(8.5);
     let max = spec
         .entries
         .iter()
@@ -304,20 +319,20 @@ fn render_funnel(
             &entry.label,
             (area.x + categories_w / 2.0, center_y),
             categories_w - 4.0,
-            SMALL_FONT,
+            category_size,
             label_color,
             out,
         );
-        if options.show_values && entry.value.is_finite() && bar.h >= SMALL_FONT {
+        if options.show_values && entry.value.is_finite() && bar.h >= label_size {
             let label = fmt_label(entry.value, options.format);
-            if text.natural_width(&label, SMALL_FONT) > width - 2.0 {
+            if text.natural_width(&label, label_size) > width - 2.0 {
                 continue;
             }
             text.draw(
                 &label,
                 bar.center(),
                 width - 2.0,
-                SMALL_FONT,
+                label_size,
                 label_on_fill(color),
                 out,
             );
@@ -458,7 +473,7 @@ impl super::TreemapNode {
                 text.draw_tile_label(
                     &label,
                     (tile.x, tile.y, tile.w, tile.h),
-                    super::TREEMAP_LABEL_FONT_SZ as f32 / 100.0,
+                    options.label_size(super::TREEMAP_LABEL_FONT_SZ as f32 / 100.0),
                     label_on_fill(color),
                     out,
                 );
@@ -467,7 +482,7 @@ impl super::TreemapNode {
                 text.draw_tile_label(
                     name,
                     (tile.x, tile.y, tile.w, header),
-                    super::TREEMAP_BANNER_FONT_SZ as f32 / 100.0,
+                    options.label_size(super::TREEMAP_BANNER_FONT_SZ as f32 / 100.0),
                     Color::DEFAULT_TEXT,
                     out,
                 );

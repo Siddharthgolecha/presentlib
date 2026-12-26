@@ -22,16 +22,16 @@ mod taffy_style;
 pub mod template_fidelity;
 mod text;
 mod transform;
+pub use measure::DEFAULT_TABLE_CELL_PADDING;
 pub use measure::table_cell_font_size;
-pub use measure::{DEFAULT_TABLE_CELL_PADDING, MAX_TABLE_FONT_PT};
 pub use table_geometry::{
     fit_table_row_heights, mirror_table_cells, table_cell_rectangles,
     table_cell_rectangles_with_heights,
 };
 pub use text::{
-    VisualLineBox, nested_list_font_size, paragraph_line_spacing, rich_span_attrs,
-    shape_with_atomic_math, shape_with_tracking, shaped_line_box, text_wrap_width,
-    tracked_line_width,
+    VisualLineBox, empty_line_box, nested_list_font_size, paragraph_line_spacing, rich_span_attrs,
+    shape_with_atomic_math, shape_with_tracking, shaped_line_box,
+    text_wrap_width, tracked_line_width,
 };
 
 use std::path::Path;
@@ -106,6 +106,15 @@ pub struct LoadedFont {
     pub bytes: Vec<u8>,
 }
 
+#[derive(Debug, Clone)]
+pub struct TextUsage {
+    pub width: f32,
+    pub height: f32,
+    pub lines: usize,
+    /// Largest visible font size on each title line.
+    pub line_sizes: Vec<f32>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutNode {
     pub rect: Rect,
@@ -115,6 +124,9 @@ pub struct LayoutNode {
     /// Fractional content width used when shaping text before pixel rounding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_content_width: Option<f32>,
+    /// Shaped text dimensions and line count, used by template diagnostics.
+    #[serde(skip)]
+    pub text_usage: Option<TextUsage>,
     /// Intrinsic native-table row heights in points, before fitting the table frame.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_row_heights_pt: Vec<f32>,
@@ -144,6 +156,7 @@ impl LayoutNode {
             style,
             effective_font_size,
             text_content_width: None,
+            text_usage: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,

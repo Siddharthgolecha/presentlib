@@ -279,8 +279,23 @@ fn apply_chart_child(spec: &mut ChartSpec, ce: &Element) -> Result<(), crate::Pa
                 spec.ref_lines.push(line);
             }
         }
-        "legend" => apply_legend(spec, ce),
-        "datalabels" | "data-labels" => apply_data_labels(spec, ce),
+        "legend" | "datalabels" | "data-labels" => {
+            if ce.tag == "legend" {
+                apply_legend(spec, ce);
+            } else {
+                apply_data_labels(spec, ce);
+            }
+            spec.typography.children.push(presentlib_ir::SourceElement {
+                tag: ce.tag.clone(),
+                attrs: ce.attrs.clone(),
+                inline_style: ce
+                    .attrs
+                    .get("style")
+                    .map(|style| crate::css::parse_declarations(style))
+                    .unwrap_or_default(),
+                span: ce.span,
+            });
+        }
         "plot-area" | "plot_area" => spec.plot_area = Some(parse_plot_area(ce)),
         "data-table" | "data_table" => {
             spec.data_table = attr_not_false(ce, "visible").unwrap_or(true);

@@ -47,7 +47,7 @@ pub fn render_chart_svg(
             height,
             addressable: false,
         },
-        &mut ChartText { theme, fonts: None },
+        &mut ChartText::new(theme, None, Some(spec)),
         out,
     );
 }
@@ -68,7 +68,7 @@ pub fn render_animated_chart_svg(
             height,
             addressable: true,
         },
-        &mut ChartText { theme, fonts: None },
+        &mut ChartText::new(theme, None, Some(spec)),
         out,
     );
 }
@@ -91,10 +91,7 @@ pub fn render_chart_svg_with_fonts(
             height,
             addressable,
         },
-        &mut ChartText {
-            theme,
-            fonts: Some(fonts),
-        },
+        &mut ChartText::new(theme, Some(fonts), Some(spec)),
         out,
     );
 }
@@ -166,11 +163,11 @@ fn draw_title(spec: &ChartSpec, frame: Frame, text: &mut ChartText<'_>, out: &mu
 }
 
 fn title_font_size(spec: &ChartSpec) -> f32 {
-    if spec.chart_ex.is_some() {
+    spec.typography.title_size(if spec.chart_ex.is_some() {
         18.0
     } else {
         crate::ooxml::TITLE_FONT_SZ as f32 / 100.0
-    }
+    })
 }
 
 fn frame_after_title(spec: &ChartSpec, frame: Frame) -> Frame {

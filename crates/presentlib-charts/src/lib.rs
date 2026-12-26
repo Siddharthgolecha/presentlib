@@ -14,10 +14,11 @@ const MAX_GAP_WIDTH: u32 = 500;
 const DATA_LABEL_FONT_PT: u32 = 10;
 // Native text sizes are in hundredths of a point.
 const VALUE_AXIS_FONT_SZ: u32 = 850;
-const CATEGORY_AXIS_FONT_SZ: u32 = 1000;
-const HORIZONTAL_CATEGORY_FONT_SZ: u32 = 1050;
-const RADAR_CATEGORY_FONT_SZ: u32 = 950;
 const LEGEND_FONT_SZ: u32 = 900;
+
+fn font_sz(points: f32) -> u32 {
+    (points.clamp(1.0, 4000.0) * 100.0).round() as u32
+}
 
 pub use chartex::{
     build_chartex_styles, build_configured_chartex, build_ooxml_chartex, build_themed_chartex,

@@ -107,9 +107,9 @@ pub fn rich_span_attrs<'a>(span: &'a RichSpan, base: Attrs<'a>, metrics: Metrics
 }
 
 fn span_line_pitch(span: &RichSpan, base: Metrics, size: f32) -> f32 {
-    span.line_height_pt
-        .unwrap_or(base.line_height * size / base.font_size)
-        .max(size * MIN_LINE_HEIGHT_RATIO)
+    span.line_height_pt.unwrap_or_else(|| {
+        (base.line_height * size / base.font_size).max(size * MIN_LINE_HEIGHT_RATIO)
+    })
 }
 
 /// Extents of a visual line, relative to its own baseline.
@@ -129,10 +129,6 @@ impl VisualLineBox {
         }
     }
 
-    fn include(&mut self, font_size: f32, height: f32) {
-        *self = self.union(Self::new(font_size, height));
-    }
-
     pub fn union(mut self, other: Self) -> Self {
         let below = (self.height - self.baseline).max(other.height - other.baseline);
         self.baseline = self.baseline.max(other.baseline);
@@ -142,15 +138,31 @@ impl VisualLineBox {
     }
 }
 
-/// Include the paragraph strut and only the runs that participate in this visual line.
+/// Size occupied by the glyphs on a visual line. An empty line uses the paragraph metrics.
 pub fn shaped_line_box(run: &cosmic_text::LayoutRun<'_>, metrics: Metrics) -> VisualLineBox {
-    let mut line = VisualLineBox::new(metrics.font_size, metrics.line_height);
-    for glyph in run.glyphs {
-        if let Some(height) = glyph.line_height_opt {
-            line.include(glyph.font_size, height);
-        }
-    }
-    line
+    run.glyphs
+        .iter()
+        .map(|glyph| {
+            let height = glyph.line_height_opt.unwrap_or(metrics.line_height);
+            VisualLineBox::new(glyph.font_size, height)
+        })
+        .reduce(VisualLineBox::union)
+        .unwrap_or_else(|| VisualLineBox::new(metrics.font_size, metrics.line_height))
+}
+
+/// An explicit blank paragraph uses the font of its break or the preceding run.
+pub fn empty_line_box(
+    spans: &[RichSpan],
+    previous: Option<&RichSpan>,
+    font_size: f32,
+    line_height: f32,
+) -> VisualLineBox {
+    let base = Metrics::new(font_size, line_height);
+    let Some(span) = spans.last().or(previous) else {
+        return VisualLineBox::new(font_size, line_height);
+    };
+    let size = span.font_size.unwrap_or(font_size).max(MIN_MEASURE_FONT_PT);
+    VisualLineBox::new(size, span_line_pitch(span, base, size))
 }
 
 /// DrawingML has one line-spacing rule per paragraph. Resolve styled inline
@@ -164,12 +176,16 @@ pub fn paragraph_line_spacing(
         return None;
     }
     let pitch = measured_line_height(style, font_size);
-    let mut line = VisualLineBox::new(font_size, pitch);
     let base = Metrics::new(font_size, pitch);
-    for span in spans.iter().filter(|span| !span.text.is_empty()) {
-        let size = span.font_size.unwrap_or(font_size).max(MIN_MEASURE_FONT_PT);
-        line.include(size, span_line_pitch(span, base, size));
-    }
+    let line = spans
+        .iter()
+        .filter(|span| !span.text.is_empty())
+        .map(|span| {
+            let size = span.font_size.unwrap_or(font_size).max(MIN_MEASURE_FONT_PT);
+            VisualLineBox::new(size, span_line_pitch(span, base, size))
+        })
+        .reduce(VisualLineBox::union)
+        .unwrap_or_else(|| empty_line_box(spans, None, font_size, pitch));
     Some(if style.line_height_pt.is_some() {
         line.height
     } else {
@@ -364,13 +380,14 @@ fn measured_line_height(style: &ComputedStyle, font_size: f32) -> f32 {
 }
 
 impl TextMeasurer<'_> {
-    /// Shape one paragraph, returning `(widest_line_pt, total_height_pt)`.
+    /// Shape a paragraph and optionally collect each visible line’s largest text size.
     fn shape_paragraph(
         &mut self,
         para: &[RichSpan],
         style: &ComputedStyle,
         shaping: &ParagraphShaping<'_>,
-    ) -> (f32, f32) {
+        line_sizes: Option<&mut Vec<f32>>,
+    ) -> (f32, f32, usize) {
         let font_system = &mut *self.font_system;
         let ParagraphShaping {
             metrics,
@@ -429,6 +446,19 @@ impl TextMeasurer<'_> {
             style.letter_spacing,
             &equations,
         );
+        if let Some(line_sizes) = line_sizes {
+            line_sizes.extend(buffer.layout_runs().filter_map(|run| {
+                run.glyphs
+                    .iter()
+                    .filter(|glyph| {
+                        run.text
+                            .get(glyph.start..glyph.end)
+                            .is_some_and(|text| text.chars().any(|ch| !ch.is_whitespace()))
+                    })
+                    .map(|glyph| glyph.font_size)
+                    .reduce(f32::max)
+            }));
+        }
         let height = if para
             .iter()
             .any(|span| span.font_size.is_some() || span.line_height_pt.is_some())
@@ -440,7 +470,15 @@ impl TextMeasurer<'_> {
         } else {
             count as f32 * metrics.line_height
         };
-        (width, height.max(metrics.line_height))
+        (
+            width,
+            if count == 0 {
+                metrics.line_height
+            } else {
+                height
+            },
+            count.max(1),
+        )
     }
 
     fn shape_tabbed_paragraph(
@@ -449,13 +487,15 @@ impl TextMeasurer<'_> {
         style: &ComputedStyle,
         shaping: &ParagraphShaping<'_>,
         stops: &[(f32, &str)],
-    ) -> (f32, f32) {
+        mut line_sizes: Option<&mut Vec<f32>>,
+    ) -> (f32, f32, usize) {
         let mut line = vec![Vec::new()];
         let mut widest: f32 = 0.0;
         let mut height = 0.0;
+        let mut lines = 0;
         let mut finish = |fields: &[Vec<RichSpan>]| {
-            let (w, line_height) = if fields.len() == 1 {
-                self.shape_paragraph(&fields[0], style, shaping)
+            let (w, line_height, count) = if fields.len() == 1 {
+                self.shape_paragraph(&fields[0], style, shaping, line_sizes.as_deref_mut())
             } else {
                 let unwrapped = ParagraphShaping {
                     constraints: TextConstraints {
@@ -466,8 +506,14 @@ impl TextMeasurer<'_> {
                 };
                 let mut cursor = 0.0;
                 let mut height = shaping.metrics.line_height;
+                let mut field_sizes = Vec::new();
                 for (index, field) in fields.iter().enumerate() {
-                    let (width, field_height) = self.shape_paragraph(field, style, &unwrapped);
+                    let (width, field_height, _) = self.shape_paragraph(
+                        field,
+                        style,
+                        &unwrapped,
+                        line_sizes.as_ref().map(|_| &mut field_sizes),
+                    );
                     height = height.max(field_height);
                     if index > 0 {
                         cursor +=
@@ -480,7 +526,7 @@ impl TextMeasurer<'_> {
                                             ..span.clone()
                                         });
                                         return self
-                                            .shape_paragraph(&before_decimal, style, &unwrapped)
+                                            .shape_paragraph(&before_decimal, style, &unwrapped, None)
                                             .0;
                                     }
                                     before_decimal.push(span.clone());
@@ -490,10 +536,14 @@ impl TextMeasurer<'_> {
                     }
                     cursor += width;
                 }
-                (cursor, height)
+                if let Some(sizes) = line_sizes.as_deref_mut() {
+                    sizes.extend(field_sizes.into_iter().reduce(f32::max));
+                }
+                (cursor, height, 1)
             };
             widest = widest.max(w);
             height += line_height;
+            lines += count;
         };
         for span in para {
             for (index, segment) in span.text.split('\n').enumerate() {
@@ -517,7 +567,7 @@ impl TextMeasurer<'_> {
             }
         }
         finish(&line);
-        (widest, height)
+        (widest, height, lines)
     }
 
     /// Measure rich-text paragraphs, returning `(width_pt, height_pt)`.
@@ -527,6 +577,27 @@ impl TextMeasurer<'_> {
         style: &ComputedStyle,
         constraints: TextConstraints<'_>,
     ) -> (f32, f32) {
+        let (width, height, _) = self.measure_text(paragraphs, style, constraints);
+        (width, height)
+    }
+
+    /// Measure the text and count visual lines at its resolved wrapping width.
+    pub(crate) fn measure_text(
+        &mut self,
+        paragraphs: &[Vec<RichSpan>],
+        style: &ComputedStyle,
+        constraints: TextConstraints<'_>,
+    ) -> (f32, f32, usize) {
+        self.measure_text_lines(paragraphs, style, constraints, None)
+    }
+
+    pub(crate) fn measure_text_lines(
+        &mut self,
+        paragraphs: &[Vec<RichSpan>],
+        style: &ComputedStyle,
+        constraints: TextConstraints<'_>,
+        mut line_sizes: Option<&mut Vec<f32>>,
+    ) -> (f32, f32, usize) {
         let font_size = constraints
             .font_size_override
             .unwrap_or(style.font_size)
@@ -534,7 +605,7 @@ impl TextMeasurer<'_> {
         let line_height = measured_line_height(style, font_size);
 
         if paragraphs.is_empty() {
-            return (0.0, line_height);
+            return (0.0, line_height, 0);
         }
 
         let family = shaping_family(style, self.resolver);
@@ -545,29 +616,51 @@ impl TextMeasurer<'_> {
         };
         let stops = constraints
             .tab_stops
-            .and_then(presentlib_ir::native_text::tab_stops);
+            .and_then(presentlib_ir::native_text::tab_stops)
+            .unwrap_or_default();
         let mut total_w = 0.0f32;
         let mut total_h = 0.0f32;
+        let mut lines = 0;
+        let mut previous = None;
 
         for para in paragraphs {
-            if para.iter().all(|span| span.text.is_empty()) {
-                total_h += line_height;
+            if let [span] = para.as_slice()
+                && span.display_math
+                && let Some(latex) = &span.math
+            {
+                let size = span.font_size.unwrap_or(font_size);
+                let (width, height) = presentlib_math::measure_math_with_text_font(
+                    latex, size, span.font_family.as_deref().unwrap_or(&style.font_family),
+                );
+                total_w = total_w.max(width);
+                total_h += height.max(size);
+                lines += 1;
+                if let Some(sizes) = line_sizes.as_deref_mut() {
+                    sizes.push(size);
+                }
+                previous = Some(span);
                 continue;
             }
-            let (para_w, para_h) = if let Some(stops) = &stops
-                && para.iter().any(|span| span.text.contains('\t'))
-            {
-                self.shape_tabbed_paragraph(para, style, &shaping, stops)
+            if para.iter().all(|span| span.text.is_empty()) {
+                total_h += empty_line_box(para, previous, font_size, line_height).height;
+                lines += 1;
+                continue;
+            }
+            let (para_w, para_h, count) = if para.iter().any(|span| span.text.contains('\t')) {
+                self.shape_tabbed_paragraph(para, style, &shaping, &stops, line_sizes.as_deref_mut())
             } else {
-                self.shape_paragraph(para, style, &shaping)
+                self.shape_paragraph(para, style, &shaping, line_sizes.as_deref_mut())
             };
             total_w = total_w.max(para_w);
             total_h += para_h;
+            lines += count;
+            previous = para.last();
         }
 
         (
             total_w * WIDTH_SAFETY_FACTOR + WIDTH_SAFETY_PAD_PT,
             total_h + HEIGHT_SAFETY_PAD_PT,
+            lines,
         )
     }
 
@@ -705,6 +798,37 @@ mod tests {
         assert!(
             (wrapped - single - 13.0).abs() < 0.01,
             "measured {single} and {wrapped}"
+        );
+    }
+
+    #[test]
+    fn small_lines_in_a_large_placeholder_use_their_own_metrics() {
+        let mut fonts = presentlib_fonts::bundled_font_system();
+        let mut text = TextMeasurer {
+            font_system: &mut fonts,
+            resolver: None,
+        };
+        let mut style = ComputedStyle::root_default(&Theme::default_theme());
+        style.font_size = 86.0;
+        style.line_height = 1.0;
+        let small = RichSpan {
+            font_size: Some(28.0),
+            line_height_pt: Some(28.0),
+            ..RichSpan::plain("Small")
+        };
+        let title = vec![RichSpan::plain("Title")];
+        let constraints = TextConstraints::wrapping(None);
+        let (_, tall_height, _) =
+            text.measure_text(std::slice::from_ref(&title), &style, constraints);
+        let (_, mixed_height, lines) = text.measure_text(
+            &[title, vec![small.clone()], vec![], vec![small]],
+            &style,
+            constraints,
+        );
+        assert_eq!(lines, 4);
+        assert!(
+            (mixed_height - tall_height - 84.0).abs() < 0.01,
+            "{mixed_height}, {tall_height}"
         );
     }
 

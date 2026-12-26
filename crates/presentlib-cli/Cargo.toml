@@ -16,6 +16,7 @@ presentlib-ir.workspace = true
 presentlib-parse.workspace = true
 presentlib-style.workspace = true
 presentlib-layout.workspace = true
+presentlib-math.workspace = true
 presentlib-pptx.workspace = true
 presentlib-decompile.workspace = true
 presentlib-svg.workspace = true

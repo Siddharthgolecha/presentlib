@@ -37,6 +37,7 @@ impl AuthoredText {
     pub const LINE_HEIGHT: u16 = 1 << 5;
     pub const ALIGN: u16 = 1 << 6;
     pub const LETTER_SPACING: u16 = 1 << 7;
+    pub const VERTICAL_ALIGN: u16 = 1 << 8;
 
     fn bit(name: &str) -> u16 {
         match name {
@@ -48,6 +49,7 @@ impl AuthoredText {
             "line-height" => Self::LINE_HEIGHT,
             "text-align" | "align" => Self::ALIGN,
             "letter-spacing" => Self::LETTER_SPACING,
+            "vertical-align" | "valign" => Self::VERTICAL_ALIGN,
             _ => 0,
         }
     }

@@ -287,7 +287,7 @@ fn draw_category_labels(
     let interval = super::common::category_label_interval(spec, AxisPos::Bottom).unwrap_or(1);
     let width = (scale.plot.w / scale.cats as f32 * interval as f32 - 4.0).max(1.0);
     for (i, cat) in spec.categories.iter().enumerate().step_by(interval) {
-        let (cat, size) = text.fit_tick(cat, super::text::TICK_SIZE, width);
+        let (cat, size) = text.fit_tick(cat, spec.category_font_size(), width);
         out.push_str(&format!(
             "  <text x=\"{:.2}\" y=\"{label_y:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{}</text>\n",
             scale.category_x(i),

@@ -41,6 +41,7 @@ impl ShowFlags {
 }
 
 pub(super) fn dlbls_el(
+    size: u32,
     show: ShowFlags,
     color: Option<Color>,
     fmt: Option<&str>,
@@ -75,6 +76,7 @@ pub(super) fn dlbls_el(
         })
         .map(|index| (index, show, color, point_position(index)));
     build_data_labels(
+        size,
         if label_points.is_empty() {
             show
         } else {
@@ -87,7 +89,7 @@ pub(super) fn dlbls_el(
     )
 }
 
-fn data_label_text(color: Option<Color>) -> El {
+fn data_label_text(color: Option<Color>, size: u32) -> El {
     El::new("c:txPr")
         .child(El::new("a:bodyPr"))
         .child(El::new("a:lstStyle"))
@@ -96,7 +98,7 @@ fn data_label_text(color: Option<Color>) -> El {
                 .child(
                     El::new("a:pPr").child(
                         El::new("a:defRPr")
-                            .attr("sz", crate::DATA_LABEL_FONT_PT * 100)
+                            .attr("sz", size)
                             .child_opt(color.map(solid_fill)),
                     ),
                 )
@@ -105,13 +107,14 @@ fn data_label_text(color: Option<Color>) -> El {
 }
 
 pub(super) fn build_data_labels(
+    size: u32,
     show: ShowFlags,
     color: Option<Color>,
     fmt: Option<&str>,
     position: Option<presentlib_ir::LineLabelPosition>,
     points: impl IntoIterator<Item = (usize, ShowFlags, Option<Color>, Option<&'static str>)>,
 ) -> El {
-    let tx_pr = data_label_text(color);
+    let tx_pr = data_label_text(color, size);
     let num_fmt = fmt.map(|f| {
         El::new("c:numFmt")
             .attr("formatCode", f)
@@ -127,7 +130,7 @@ pub(super) fn build_data_labels(
                     El::new("c:dLbl")
                         .child(val_el("c:idx", index))
                         .child_opt(num_fmt.clone())
-                        .child(data_label_text(color))
+                        .child(data_label_text(color, size))
                         .child_opt(
                             point_position
                                 .map(|value| val_el("c:dLblPos", value))
@@ -292,6 +295,7 @@ pub(super) fn build_one_category_series(
         .or(spec.data_labels.color.as_deref())
         .and_then(|c| theme.resolve_color(c));
     let dlbls = dlbls_el(
+        crate::font_sz(spec.typography.label_size()),
         ShowFlags {
             value: s.show_values.unwrap_or(spec.data_labels.visible),
             percent: spec.data_labels.show_percent,

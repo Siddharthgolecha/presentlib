@@ -1,7 +1,14 @@
 //! Intrinsic box measurement of `MathNode` trees.
 
 use super::{AXIS_DEPTH_RATIO, COLUMN_GAP_RATIO, ROW_GAP_RATIO, SCRIPT_SCALE};
-use crate::parser::{MathNode, is_spaced_operator};
+use crate::{parser::MathNode, spacing};
+use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping};
+use std::cell::RefCell;
+
+thread_local! {
+    static SYSTEM_FONTS: RefCell<FontSystem> = RefCell::new(presentlib_fonts::preview_font_system());
+    static BUNDLED_FONTS: RefCell<FontSystem> = RefCell::new(presentlib_fonts::bundled_font_system());
+}
 
 /// Ascent of ordinary glyphs above the baseline, as a fraction of the font size.
 const GLYPH_ASCENT_RATIO: f32 = 0.78;
@@ -10,7 +17,6 @@ const ROW_ASCENT_RATIO: f32 = 0.75;
 const IDENT_ADVANCE_RATIO: f32 = 0.54;
 const NUMBER_ADVANCE_RATIO: f32 = 0.52;
 const OPERATOR_ADVANCE_RATIO: f32 = 0.56;
-const SPACED_OPERATOR_PAD_RATIO: f32 = 0.5;
 const PLAIN_OPERATOR_PAD_PT: f32 = 0.5;
 const FRAC_CONTENT_SCALE: f32 = 0.85;
 const FRAC_NUM_LIFT_RATIO: f32 = 0.35;
@@ -82,56 +88,92 @@ impl MathBox {
 }
 
 /// Measure a `MathNode` at `font_size_pt`.
-pub fn measure_node(node: &MathNode, fs: f32) -> MathBox {
+pub fn measure_node(node: &MathNode, fs: f32, text_font: &str) -> MathBox {
     match node {
-        MathNode::Row(items) => measure_row(items, fs),
+        MathNode::Row(items) => measure_row(items, fs, text_font),
         MathNode::Ident(s) => MathBox::glyphs(fs * text_em(s, IDENT_ADVANCE_RATIO) + 1.0, fs),
-        MathNode::Text(s) if s == "\u{200b}" => MathBox {
-            width: -fs / 6.0,
+        MathNode::Space(s) => MathBox {
+            width: fs * s.chars().filter_map(spacing::space_em).sum::<f32>(),
             ..MathBox::EMPTY
         },
-        MathNode::Text(s) if s.chars().all(char::is_whitespace) => MathBox {
-            width: fs * text_em(s, NUMBER_ADVANCE_RATIO),
-            ..MathBox::EMPTY
-        },
-        MathNode::Number(s) | MathNode::Text(s) => {
+        MathNode::Text(s) => MathBox::glyphs(text_width(s, fs, text_font), fs),
+        MathNode::Number(s) | MathNode::OperatorName(s) => {
             MathBox::glyphs(fs * text_em(s, NUMBER_ADVANCE_RATIO) + 1.0, fs)
         }
         MathNode::Operator(s) => measure_operator(s, fs),
         MathNode::Bold(inner) | MathNode::Upright(inner) | MathNode::Phantom(inner) => {
-            measure_node(inner, fs)
+            measure_node(inner, fs, text_font)
         }
-        MathNode::Frac(num, den) => measure_frac(num, den, fs),
-        MathNode::Sqrt(rad) => measure_sqrt(rad, fs),
-        MathNode::Sup(base, sup) => measure_sup(base, sup, fs),
-        MathNode::Sub(base, sub) => measure_sub(base, sub, fs),
-        MathNode::SubSup { base, sub, sup } => measure_subsup(base, sub, sup, fs),
-        MathNode::Nary { sub, sup, body, .. } => measure_nary(sub, sup, body, fs),
+        MathNode::Frac(num, den) => measure_frac(num, den, fs, text_font),
+        MathNode::Sqrt(rad) => measure_sqrt(rad, fs, text_font),
+        MathNode::Sup(base, sup) => measure_sup(base, sup, fs, text_font),
+        MathNode::Sub(base, sub) => measure_sub(base, sub, fs, text_font),
+        MathNode::SubSup { base, sub, sup } => measure_subsup(base, sub, sup, fs, text_font),
+        MathNode::Nary { sub, sup, body, .. } => measure_nary(sub, sup, body, fs, text_font),
         MathNode::GroupChr {
             pos_bottom,
             expr,
             label,
             ..
-        } => measure_group(*pos_bottom, expr, label.as_deref(), fs),
+        } => measure_group(*pos_bottom, expr, label.as_deref(), fs, text_font),
         MathNode::Delim { left, right, inner } => {
-            measure_delim(inner, fs, !left.is_empty(), !right.is_empty())
+            measure_delim(inner, fs, !left.is_empty(), !right.is_empty(), text_font)
         }
-        MathNode::Cases(rows) => measure_cases(rows, fs),
-        MathNode::Aligned(rows) => measure_aligned(rows, fs),
-        MathNode::Matrix { rows, .. } => measure_matrix(rows, fs),
+        MathNode::Cases(rows) => measure_cases(rows, fs, text_font),
+        MathNode::Aligned(rows) => measure_aligned(rows, fs, text_font),
+        MathNode::Matrix { rows, .. } => measure_matrix(rows, fs, text_font),
     }
+}
+
+fn text_width(text: &str, fs: f32, font: &str) -> f32 {
+    let family = font
+        .split(',')
+        .next()
+        .unwrap_or(font)
+        .trim()
+        .trim_matches(['\'', '"']);
+    let family = match family {
+        "sans-serif" => Family::SansSerif,
+        "serif" => Family::Serif,
+        "monospace" => Family::Monospace,
+        family => Family::Name(family),
+    };
+    if !fs.is_finite() || fs <= 0.0 || text.is_empty() {
+        return 0.0;
+    }
+    let fonts = if presentlib_ir::security::allows_filesystem_assets() {
+        &SYSTEM_FONTS
+    } else {
+        &BUNDLED_FONTS
+    };
+    fonts.with(|fonts| {
+        let mut fonts = fonts.borrow_mut();
+        let mut buffer = Buffer::new(&mut fonts, Metrics::new(fs, fs));
+        buffer.set_text(
+            &mut fonts,
+            text,
+            Attrs::new().family(family),
+            Shaping::Advanced,
+        );
+        buffer
+            .layout_runs()
+            .map(|run| run.line_w)
+            .fold(0.0, f32::max)
+    })
 }
 
 fn text_em(text: &str, default_advance: f32) -> f32 {
     text.chars()
         .map(|c| match c {
             'm' | 'M' | 'W' => 0.93,
-            'w' | 'G' => 0.77,
-            'X' | 'Z' => 0.71,
-            'H' => 0.82,
-            '1' => 0.41,
-            '0' | '2'..='9' => 0.58,
-            '.' | ' ' => 0.27,
+            'w' => 0.75,
+            'H' | 'N' => 0.73,
+            'D' | 'K' | 'O' | 'Q' | 'U' => 0.69,
+            'A' | 'B' | 'E' | 'G' | 'P' | 'R' | 'V' | 'X' => 0.64,
+            'C' | 'F' | 'T' | 'Y' | 'Z' => 0.60,
+            'I' | 'J' => 0.38,
+            '0'..='9' => 0.55,
+            ',' | '.' | ' ' => 0.27,
             's' => 0.45,
             'i' | 'l' => 0.31,
             '/' => 0.48,
@@ -142,22 +184,26 @@ fn text_em(text: &str, default_advance: f32) -> f32 {
 }
 
 fn measure_operator(s: &str, fs: f32) -> MathBox {
-    let extra = if is_spaced_operator(s) {
-        fs * SPACED_OPERATOR_PAD_RATIO
-    } else {
-        PLAIN_OPERATOR_PAD_PT
-    };
+    // Keep symbol advances stable across hosts. Wide arrows and circled operators
+    // need more room than ordinary glyphs before adding inter-atom spacing.
     let ratio = match s {
-        "⊗" | "⊕" => 0.83,
-        "⟨" | "⟩" => 0.48,
-        "|" | "′" => 0.3,
+        "⟶" | "⟵" => 1.55,
+        "⊗" | "⊕" | "⇔" => 1.0,
+        "↦" | "→" | "←" | "↔" | "⇒" => 0.95,
+        "=" | "+" | "−" | "≤" | "≥" | "≠" | "≈" | "≡" | "∼" | "±" | "∓" | "×" | "÷" => {
+            0.75
+        }
+        "∈" | "∉" | "⊂" | "⊆" | "⊊" | "⊃" | "⊇" => 0.72,
+        "(" | ")" | "[" | "]" | "{" | "}" | "⟨" | "⟩" => 0.41,
+        "|" | "′" | "·" | "∣" => 0.30,
+        "," | ";" | ":" => 0.26,
         _ => OPERATOR_ADVANCE_RATIO,
     };
-    MathBox::glyphs(char_count(s) * fs * ratio + extra, fs)
+    MathBox::glyphs(char_count(s) * fs * ratio + PLAIN_OPERATOR_PAD_PT, fs)
 }
 
-fn measure_sqrt(rad: &MathNode, fs: f32) -> MathBox {
-    let rb = measure_node(rad, fs);
+fn measure_sqrt(rad: &MathNode, fs: f32, text_font: &str) -> MathBox {
+    let rb = measure_node(rad, fs, text_font);
     MathBox {
         width: rb.width + fs * SQRT_SIGN_WIDTH_RATIO + SQRT_PAD_PT,
         ascent: rb.ascent + SQRT_BAR_RISE_PT,
@@ -165,9 +211,9 @@ fn measure_sqrt(rad: &MathNode, fs: f32) -> MathBox {
     }
 }
 
-fn measure_sup(base: &MathNode, sup: &MathNode, fs: f32) -> MathBox {
-    let bb = measure_node(base, fs);
-    let sb = measure_node(sup, fs * SCRIPT_SCALE);
+fn measure_sup(base: &MathNode, sup: &MathNode, fs: f32, text_font: &str) -> MathBox {
+    let bb = measure_node(base, fs, text_font);
+    let sb = measure_node(sup, fs * SCRIPT_SCALE, text_font);
     MathBox {
         width: bb.width + sb.width + SCRIPT_GAP_PT,
         ascent: bb.ascent.max(fs * SUPERSCRIPT_RAISE_RATIO + sb.ascent),
@@ -175,9 +221,9 @@ fn measure_sup(base: &MathNode, sup: &MathNode, fs: f32) -> MathBox {
     }
 }
 
-fn measure_sub(base: &MathNode, sub: &MathNode, fs: f32) -> MathBox {
-    let bb = measure_node(base, fs);
-    let sb = measure_node(sub, fs * SCRIPT_SCALE);
+fn measure_sub(base: &MathNode, sub: &MathNode, fs: f32, text_font: &str) -> MathBox {
+    let bb = measure_node(base, fs, text_font);
+    let sb = measure_node(sub, fs * SCRIPT_SCALE, text_font);
     MathBox {
         width: bb.width + sb.width + SCRIPT_GAP_PT,
         ascent: bb.ascent,
@@ -185,10 +231,16 @@ fn measure_sub(base: &MathNode, sub: &MathNode, fs: f32) -> MathBox {
     }
 }
 
-fn measure_subsup(base: &MathNode, sub: &MathNode, sup: &MathNode, fs: f32) -> MathBox {
-    let bb = measure_node(base, fs);
-    let sb = measure_node(sub, fs * SCRIPT_SCALE);
-    let sp = measure_node(sup, fs * SCRIPT_SCALE);
+fn measure_subsup(
+    base: &MathNode,
+    sub: &MathNode,
+    sup: &MathNode,
+    fs: f32,
+    text_font: &str,
+) -> MathBox {
+    let bb = measure_node(base, fs, text_font);
+    let sb = measure_node(sub, fs * SCRIPT_SCALE, text_font);
+    let sp = measure_node(sup, fs * SCRIPT_SCALE, text_font);
     MathBox {
         width: bb.width + sb.width.max(sp.width) + SUBSUP_GAP_PT,
         ascent: bb.ascent.max(fs * SUPERSCRIPT_RAISE_RATIO + sp.ascent),
@@ -196,8 +248,8 @@ fn measure_subsup(base: &MathNode, sub: &MathNode, sup: &MathNode, fs: f32) -> M
     }
 }
 
-fn measure_delim(inner: &MathNode, fs: f32, left: bool, right: bool) -> MathBox {
-    let ib = measure_node(inner, fs);
+fn measure_delim(inner: &MathNode, fs: f32, left: bool, right: bool, text_font: &str) -> MathBox {
+    let ib = measure_node(inner, fs, text_font);
     MathBox {
         width: ib.width
             + fs * DELIM_WIDTH_RATIO * 0.5 * f32::from(u8::from(left) + u8::from(right)),
@@ -210,24 +262,24 @@ fn char_count(s: &str) -> f32 {
     s.chars().count() as f32
 }
 
-fn measure_row(items: &[MathNode], fs: f32) -> MathBox {
+fn measure_row(items: &[MathNode], fs: f32, text_font: &str) -> MathBox {
     let mut row = MathBox {
         width: 0.0,
         ascent: fs * ROW_ASCENT_RATIO,
         descent: fs * AXIS_DEPTH_RATIO,
     };
-    for item in items {
-        let b = measure_node(item, fs);
-        row.width += b.width;
+    for (item, gap, _) in spacing::row(items) {
+        let b = measure_node(item, fs, text_font);
+        row.width += b.width + gap.map_or(0.0, |gap| fs * gap.width());
         row.ascent = row.ascent.max(b.ascent);
         row.descent = row.descent.max(b.descent);
     }
     row
 }
 
-fn measure_frac(num: &MathNode, den: &MathNode, fs: f32) -> MathBox {
-    let nb = measure_node(num, fs * FRAC_CONTENT_SCALE);
-    let db = measure_node(den, fs * FRAC_CONTENT_SCALE);
+fn measure_frac(num: &MathNode, den: &MathNode, fs: f32, text_font: &str) -> MathBox {
+    let nb = measure_node(num, fs * FRAC_CONTENT_SCALE, text_font);
+    let db = measure_node(den, fs * FRAC_CONTENT_SCALE, text_font);
     MathBox {
         width: nb.width.max(db.width) + FRAC_PAD_PT,
         ascent: nb.height() + fs * FRAC_NUM_LIFT_RATIO,
@@ -240,10 +292,11 @@ pub(super) fn nary_core_width(
     sub: &Option<Box<MathNode>>,
     sup: &Option<Box<MathNode>>,
     fs: f32,
+    text_font: &str,
 ) -> f32 {
     let limit_width = |n: &Option<Box<MathNode>>| {
         n.as_deref()
-            .map(|n| measure_node(n, fs * NARY_LIMIT_SCALE).width)
+            .map(|n| measure_node(n, fs * NARY_LIMIT_SCALE, text_font).width)
             .unwrap_or(0.0)
     };
     (fs * NARY_OPERATOR_WIDTH_RATIO)
@@ -257,9 +310,10 @@ fn measure_nary(
     sup: &Option<Box<MathNode>>,
     body: &Option<Box<MathNode>>,
     fs: f32,
+    text_font: &str,
 ) -> MathBox {
-    let core_w = nary_core_width(sub, sup, fs);
-    let body_box = body.as_deref().map(|n| measure_node(n, fs));
+    let core_w = nary_core_width(sub, sup, fs, text_font);
+    let body_box = body.as_deref().map(|n| measure_node(n, fs, text_font));
     let body_w = body_box
         .map(|b| b.width + fs * NARY_BODY_GAP_RATIO)
         .unwrap_or(0.0);
@@ -282,9 +336,15 @@ fn measure_nary(
     }
 }
 
-fn measure_group(pos_bottom: bool, expr: &MathNode, label: Option<&MathNode>, fs: f32) -> MathBox {
-    let eb = measure_node(expr, fs);
-    let lb = label.map(|l| measure_node(l, fs * GROUP_LABEL_SCALE));
+fn measure_group(
+    pos_bottom: bool,
+    expr: &MathNode,
+    label: Option<&MathNode>,
+    fs: f32,
+    text_font: &str,
+) -> MathBox {
+    let eb = measure_node(expr, fs, text_font);
+    let lb = label.map(|l| measure_node(l, fs * GROUP_LABEL_SCALE, text_font));
     let width = eb.width.max(lb.map(|b| b.width).unwrap_or(0.0)) + GROUP_PAD_PT;
     let extra =
         fs * GROUP_BRACE_HEIGHT_RATIO + lb.map(|b| b.height() + GROUP_LABEL_GAP_PT).unwrap_or(0.0);
@@ -295,9 +355,9 @@ fn measure_group(pos_bottom: bool, expr: &MathNode, label: Option<&MathNode>, fs
     }
 }
 
-fn optional_box(node: &Option<MathNode>, fs: f32) -> MathBox {
+fn optional_box(node: &Option<MathNode>, fs: f32, text_font: &str) -> MathBox {
     node.as_ref()
-        .map(|n| measure_node(n, fs))
+        .map(|n| measure_node(n, fs, text_font))
         .unwrap_or(MathBox::EMPTY)
 }
 
@@ -309,13 +369,13 @@ fn row_gap(index: usize, count: usize, fs: f32) -> f32 {
     }
 }
 
-fn measure_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32) -> MathBox {
+fn measure_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32, text_font: &str) -> MathBox {
     let mut col1_w = 0.0f32;
     let mut col2_w = 0.0f32;
     let mut total_h = 0.0f32;
     for (idx, (expr, cond)) in rows.iter().enumerate() {
-        let eb = measure_node(expr, fs);
-        let cb = optional_box(cond, fs);
+        let eb = measure_node(expr, fs, text_font);
+        let cb = optional_box(cond, fs, text_font);
         col1_w = col1_w.max(eb.width);
         col2_w = col2_w.max(cb.width);
         total_h += eb.height().max(cb.height()) + row_gap(idx, rows.len(), fs);
@@ -329,14 +389,14 @@ fn measure_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32) -> MathBox {
     MathBox::centred_block(width, total_h, fs)
 }
 
-fn measure_aligned(rows: &[Vec<MathNode>], fs: f32) -> MathBox {
+fn measure_aligned(rows: &[Vec<MathNode>], fs: f32, text_font: &str) -> MathBox {
     let mut max_w = 0.0f32;
     let mut total_h = 0.0f32;
     for (idx, row) in rows.iter().enumerate() {
         let mut row_w = 0.0f32;
         let mut row_h = fs;
         for c in row {
-            let b = measure_node(c, fs);
+            let b = measure_node(c, fs, text_font);
             row_w += b.width;
             row_h = row_h.max(b.height());
         }
@@ -355,7 +415,7 @@ pub(super) struct MatrixMetrics {
 }
 
 impl MatrixMetrics {
-    pub(super) fn of(rows: &[Vec<MathNode>], fs: f32) -> Self {
+    pub(super) fn of(rows: &[Vec<MathNode>], fs: f32, text_font: &str) -> Self {
         let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
         let mut col_widths = vec![0.0f32; cols];
         let mut row_heights = Vec::with_capacity(rows.len());
@@ -365,7 +425,7 @@ impl MatrixMetrics {
             let mut row_h = fs;
             let mut row_boxes = Vec::with_capacity(row.len());
             for (c_idx, cell) in row.iter().enumerate() {
-                let b = measure_node(cell, fs);
+                let b = measure_node(cell, fs, text_font);
                 col_widths[c_idx] = col_widths[c_idx].max(b.width);
                 row_h = row_h.max(b.height());
                 row_boxes.push(b);
@@ -389,8 +449,8 @@ impl MatrixMetrics {
     }
 }
 
-fn measure_matrix(rows: &[Vec<MathNode>], fs: f32) -> MathBox {
-    let metrics = MatrixMetrics::of(rows, fs);
+fn measure_matrix(rows: &[Vec<MathNode>], fs: f32, text_font: &str) -> MathBox {
+    let metrics = MatrixMetrics::of(rows, fs, text_font);
     let width = metrics.inner_width(fs) + fs * MATRIX_BRACKET_RATIO;
     MathBox::centred_block(width, metrics.total_height, fs)
 }

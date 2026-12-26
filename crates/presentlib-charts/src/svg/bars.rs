@@ -212,7 +212,7 @@ fn draw_row_label(
         return;
     };
     let theme = text.theme;
-    let size = (crate::HORIZONTAL_CATEGORY_FONT_SZ as f32 / 100.0).min(layout.row_slot);
+    let size = spec.category_font_size().min(layout.row_slot);
     let width = text.natural_width(cat, size);
     // Small font-metric differences at the width limit should not lose a word.
     let (cat, size) = if width <= layout.label_width + 0.05 {

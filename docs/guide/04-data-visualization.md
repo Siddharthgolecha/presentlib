@@ -146,6 +146,22 @@ A log axis compares growth rates. The sixth slide draws the same solar series tw
 ![Preview of the log axis slide](../images/guide/04-data-visualization/log-axis.png)
 *Slide preview rendered by presentlib: solar generation in China, the US, the EU and India from 2015 to 2025 on a linear axis and on a log axis, where China and India rise with the same slope.*
 
+### Chart typography
+
+Default chart text sizes scale with slide width. A 1920 pt slide uses 17 pt value-axis labels and 20 pt column-chart category labels. Set `font-size` on `<chart>` to give the whole chart an explicit size. Set it on an `<axis>`, `<legend>`, or `<data-labels>` to override that part. The sizes are used in the editable PowerPoint chart and the SVG and PNG previews.
+
+```html
+<chart kind="column" title="Orders by quarter" categories="Q1, Q2, Q3" style="font-size: 20pt">
+  <series name="Online" values="12, 19, 24" />
+  <series name="In store" values="8, 10, 12" />
+  <axis pos="left" style="font-size: 18pt" />
+  <legend pos="bottom" style="font-size: 16pt" />
+  <data-labels style="font-size: 18pt" />
+</chart>
+```
+
+`lint --typography` flags chart text below 8 pt per 960 pt of slide width.
+
 ## Combo charts, trendlines and error bars
 
 Two series with different units are easiest to read as small multiples: separate charts, each with its own axis and title. The second slide shows UK generation and its carbon intensity this way. All three charts on the slide set `label-interval="3"`, so the 16 years from 2010 to 2025 start and end on a label:

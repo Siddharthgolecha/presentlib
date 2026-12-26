@@ -214,7 +214,7 @@
       <h1 class="t">Decompile and rebuild keep {{ pct(SIG - LOST, SIG) }} of native signatures and all {{ TRANS }} transitions</h1>
       <p class="st">presentlib verify --native on each built deck: count native signatures, decompile to HTML, rebuild, compare per slide. {{ ANIM - ANIM_KEPT }} of {{ ANIM }} animated slides change.</p>
       <table class="tt" x="32pt" y="86pt" width="596pt" borders="horizontal" header-fill="surface" col-widths="2, 0.7, 1, 0.8, 1.1, 1.2, 1.3">
-        <thead><tr><th>Deck</th><th align="right">Slides</th><th align="right">Signatures</th><th align="right">Lost</th><th align="right">Transitions kept</th><th align="right">Animated<br />slides kept</th><th></th></tr></thead>
+        <thead><tr><th>Deck</th><th align="right">Slides</th><th align="right">Signatures</th><th align="right">Lost</th><th align="right">Transitions<br />kept</th><th align="right">Animated<br />slides kept</th><th></th></tr></thead>
         <tbody>
           <tr p-for="r in roundTrip()"><td>{{ r.label }}</td><td align="right">{{ r.slides }}</td><td align="right">{{ r.sig }}</td><td align="right">{{ r.lost }}</td><td align="right">{{ r.trans }}</td><td align="right">{{ r.anim }}</td><td><data-bar p-if="r.anim !== 'none'" value="{{ r.animBar }}" max="100" color="{{ r.animBar === 100 ? 'teal' : 'coral' }}" /></td></tr>
         </tbody>

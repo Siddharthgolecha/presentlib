@@ -10,6 +10,9 @@ use crate::pipeline::{
     CliResult, compile_layout, has_errors, has_strict_diagnostics, print_diagnostics,
 };
 
+/// Suggested minimum table text size on a standard widescreen slide.
+const MIN_TABLE_FONT_PT: f32 = 10.0;
+
 #[derive(Args)]
 pub(crate) struct LintArgs {
     /// Path to the input .html deck file
@@ -23,7 +26,7 @@ pub(crate) struct LintArgs {
     /// Check that informative visuals have accessibility descriptions.
     #[arg(long)]
     accessibility: bool,
-    /// Flag short text that wraps in the previews and numbers split from their units.
+    /// Flag awkward preview wraps, small table and chart text, and unused template slot space.
     #[arg(long)]
     typography: bool,
     /// With a corporate template: check that the deck keeps to it (placeholder frames and
@@ -51,12 +54,21 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
         check_advance(slide, &mut laid.diagnostics);
     }
     if args.typography {
+        let policy = crate::pipeline::load_template_policy(&args.input)?;
+        let density =
+            presentlib_layout::template_fidelity::template_density(&laid, policy.as_ref());
+        laid.diagnostics.extend(density);
         let opts = SvgOptions {
             base_dir: args.input.parent().map(PathBuf::from),
             ..Default::default()
         };
         let wraps = text_wraps(&laid, &opts);
         laid.diagnostics.extend(wraps.iter().filter_map(check_wrap));
+        let minimum =
+            MIN_TABLE_FONT_PT * laid.width_pt / presentlib_ir::SlideSize::WIDESCREEN_16_9.width_pt;
+        for slide in &laid.slides {
+            check_small_text(&slide.root, slide.index + 1, minimum, &mut laid.diagnostics);
+        }
     }
     let mut summary = None;
     if args.template_fidelity || (args.strict && !args.no_template_fidelity) {
@@ -220,6 +232,163 @@ fn check_advance(slide: &LayoutSlide, diagnostics: &mut Vec<Diagnostic>) {
     }
 }
 
+fn check_equation_height(node: &LayoutNode, slide: usize, diagnostics: &mut Vec<Diagnostic>) {
+    if let NodeKind::Text { paragraphs, .. } = &node.node.kind {
+        let size = node.effective_font_size;
+        for paragraph in paragraphs {
+            let pitch = presentlib_layout::paragraph_line_spacing(paragraph, &node.style, size)
+                .map(|spacing| {
+                    if node.style.line_height_pt.is_some() {
+                        spacing
+                    } else {
+                        spacing * size
+                    }
+                })
+                .unwrap_or_else(|| {
+                    node.style
+                        .line_height_at(size)
+                        .max(size * presentlib_ir::line_spacing::MIN_LINE_HEIGHT)
+                });
+            for span in paragraph {
+                let Some(latex) = span.math.as_deref().filter(|_| !span.display_math) else {
+                    continue;
+                };
+                let height = presentlib_math::inline_math_height(
+                    latex,
+                    span.font_size.unwrap_or(size),
+                    span.font_family
+                        .as_deref()
+                        .unwrap_or(&node.style.font_family),
+                );
+                if height > pitch {
+                    diagnostics.push(Diagnostic {
+                        level: DiagnosticLevel::Advisory,
+                        slide: Some(slide),
+                        node_id: node.node.id.clone(),
+                        span: node.node.span,
+                        message: format!(
+                            "display-height formula in a text line will overlap the line above: \"{}\"; use a display <math> in the slot (or split it into one-line rows)",
+                            clip(&latex.split_whitespace().collect::<Vec<_>>().join(" "))
+                        ),
+                    });
+                }
+            }
+        }
+    }
+}
+
+fn check_small_text(
+    node: &LayoutNode,
+    slide: usize,
+    minimum: f32,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    if node.style.display == presentlib_style::Display::None {
+        return;
+    }
+    check_equation_height(node, slide, diagnostics);
+    if let NodeKind::Table { rows, .. } = &node.node.kind
+        && let Some(smallest) = rows
+            .iter()
+            .flatten()
+            .filter(|cell| !cell.merged_h && !cell.merged_v)
+            .flat_map(|cell| {
+                if cell.paragraphs.is_empty() {
+                    std::slice::from_ref(&cell.spans)
+                } else {
+                    &cell.paragraphs
+                }
+                .iter()
+                .flatten()
+            })
+            .filter(|span| {
+                !span.text.trim().is_empty() || span.math.is_some() || span.field.is_some()
+            })
+            .map(|span| span.font_size.unwrap_or(node.style.font_size))
+            .reduce(f32::min)
+        && smallest + 0.05 < minimum
+    {
+        diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Warning,
+            slide: Some(slide),
+            node_id: node.node.id.clone(),
+            span: node.node.span,
+            message: format!(
+                "<table> text is small for this canvas ({smallest:.1}pt; suggested minimum {minimum:.1}pt)"
+            ),
+        });
+    }
+    if let NodeKind::Chart(chart) = &node.node.kind {
+        use presentlib_ir::{AxisPos, ChartKind};
+        let chart_minimum = minimum * 0.8;
+        let mut sizes = Vec::new();
+        if !matches!(chart.kind, ChartKind::Pie | ChartKind::Doughnut) {
+            let horizontal = matches!(
+                chart.kind,
+                ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100
+            );
+            let (category_axis, value_axis) = if horizontal {
+                (AxisPos::Left, AxisPos::Bottom)
+            } else {
+                (AxisPos::Bottom, AxisPos::Left)
+            };
+            let visible = |pos| {
+                chart
+                    .axes
+                    .iter()
+                    .find(|axis| axis.pos == pos)
+                    .is_none_or(|axis| axis.visible)
+            };
+            if visible(category_axis) {
+                sizes.push(chart.category_font_size());
+            }
+            if visible(value_axis) {
+                sizes.push(chart.typography.axis_size(value_axis, 8.5));
+            }
+            for axis in chart.axes.iter().filter(|axis| axis.visible) {
+                if axis.pos != category_axis && axis.pos != value_axis {
+                    sizes.push(chart.typography.axis_size(axis.pos, 8.5));
+                }
+                if axis.title.is_some() {
+                    sizes.push(chart.typography.axis_size(axis.pos, 9.5));
+                }
+            }
+        }
+        if chart.legend.visible
+            && (chart.series.len() > 1
+                || matches!(chart.kind, ChartKind::Pie | ChartKind::Doughnut))
+        {
+            sizes.push(chart.typography.legend_size());
+        }
+        if chart.data_labels.visible
+            || chart.data_labels.show_percent
+            || chart
+                .series
+                .iter()
+                .any(|series| !series.label_points.is_empty() || series.show_values == Some(true))
+        {
+            sizes.push(chart.typography.label_size());
+        }
+        if chart.title.is_some() {
+            sizes.push(chart.typography.title_size(13.0));
+        }
+        if let Some(size) = sizes.into_iter().reduce(f32::min)
+            && size + 0.05 < chart_minimum
+        {
+            diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: Some(slide),
+                node_id: node.node.id.clone(),
+                span: node.node.span,
+                message: format!("<chart> text is small for this canvas ({size:.1}pt; suggested minimum {chart_minimum:.1}pt)"),
+            });
+        }
+    }
+    for child in &node.children {
+        check_small_text(child, slide, minimum, diagnostics);
+    }
+}
+
 /// Units that read wrongly when a line break separates them from their number.
 const UNITS: &[&str] = &[
     "%", "°", "°c", "°f", "k", "m", "cm", "mm", "km", "km/h", "km/s", "m/s", "mph", "kg", "g", "t",
@@ -232,13 +401,45 @@ const UNITS: &[&str] = &[
 const LABEL_WORDS: usize = 6;
 
 fn check_wrap(wrap: &TextWrap) -> Option<Diagnostic> {
+    if let Some(math) = &wrap.inline_math {
+        let latex = clip(&math.latex.split_whitespace().collect::<Vec<_>>().join(" "));
+        let before = if math.before_break.chars().count() <= 32 {
+            math.before_break.clone()
+        } else {
+            let tail: String = math
+                .before_break
+                .chars()
+                .rev()
+                .take(31)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            format!("…{tail}")
+        };
+        return Some(Diagnostic {
+            level: DiagnosticLevel::Advisory,
+            slide: Some(wrap.slide),
+            node_id: wrap.node_id.clone(),
+            span: wrap.span,
+            message: format!(
+                "inline math wraps across lines in {}: \"{latex}\" near \"{before}\"; put it on its own line, use a display <math>, or shorten it",
+                wrap.tag
+            ),
+        });
+    }
     let quoted = wrap
         .lines
         .iter()
         .map(|line| format!("\"{}\"", clip(line)))
         .collect::<Vec<_>>()
         .join(" / ");
-    let message = if let Some((number, unit)) = split_unit(&wrap.lines) {
+    let message = if wrap.is_title && title_wraps_at_hyphen(&wrap.lines) {
+        format!(
+            "<{}> title wraps at a hyphen ({quoted}); widen or rephrase it, or use a nonbreaking hyphen (‑)",
+            wrap.tag
+        )
+    } else if let Some((number, unit)) = split_unit(&wrap.lines) {
         format!(
             "<{}> \"{number}\" and \"{unit}\" are split across lines ({quoted}); join them \
              with &nbsp;",
@@ -267,6 +468,16 @@ fn check_wrap(wrap: &TextWrap) -> Option<Diagnostic> {
         node_id: wrap.node_id.clone(),
         span: wrap.span,
         message,
+    })
+}
+
+fn title_wraps_at_hyphen(lines: &[String]) -> bool {
+    lines.windows(2).any(|pair| {
+        pair[0]
+            .strip_suffix(['-', '‐', '\u{00ad}'])
+            .and_then(|left| left.chars().next_back())
+            .is_some_and(char::is_alphanumeric)
+            && pair[1].starts_with(char::is_alphanumeric)
     })
 }
 
@@ -310,6 +521,8 @@ mod tests {
             node_id: None,
             span: None,
             tag: "p".into(),
+            is_title: false,
+            inline_math: None,
             lines: lines.iter().map(|line| (*line).to_owned()).collect(),
         }
     }

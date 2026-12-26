@@ -159,7 +159,7 @@ impl SvgRenderer<'_> {
     pub(crate) fn emit_math(&mut self, ln: &LayoutNode, latex: &str) {
         let r = ln.rect;
         let pad = &ln.style.padding;
-        presentlib_math::render_math_svg_aligned(
+        presentlib_math::render_math_svg_with_text_font(
             &presentlib_math::MathSvgParams {
                 latex,
                 x: r.x + pad.left,
@@ -170,6 +170,7 @@ impl SvgRenderer<'_> {
                 color_css: &ln.style.color.to_css(),
             },
             ln.style.text_align,
+            &ln.style.font_family,
             &mut self.out,
         );
     }
