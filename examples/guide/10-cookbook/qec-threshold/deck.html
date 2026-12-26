@@ -125,7 +125,7 @@ def stabilizer_circuit(basis="Z"):
     <p class="fine" x="548pt" y="138pt" width="172pt">Neural network. Weighted fit to SI Table S1; the paper reports {{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }}.</p>
     <p class="val teal" x="740pt" y="112pt" width="180pt">Λ = {{ FIT_ZL.lambda.toFixed(2) }} ± {{ FIT_ZL.sigma.toFixed(2) }}</p>
     <p class="fine" x="740pt" y="138pt" width="180pt">Libra, from {{ (SHOTS / 1e6).toFixed(1) }} million Zenodo shots; the paper reports {{ P25.lambda.libra.value }} ± {{ P25.lambda.libra.sigma }}.</p>
-    <table class="tbl" x="548pt" y="186pt" width="372pt" borders="horizontal" col-widths="0.5, 0.7, 1.45, 1.45, 1.45">
+    <table class="tbl" x="548pt" y="186pt" width="372pt" borders="horizontal" col-widths="0.3, 0.7, 1.55, 1.55, 1.55">
       <thead><tr><th>d</th><th align="right">qubits</th><th align="right">Network, paper</th><th align="right">Libra, Zenodo</th><th align="right">Libra, paper</th></tr></thead>
       <tbody>
         <tr p-for="r in MAIN_ROWS"><td>{{ r.d }}</td><td align="right">{{ r.q }}</td><td align="right">{{ r.nn }}</td><td align="right" color="teal">{{ r.zl }}</td><td align="right">{{ r.lib }}</td></tr>
