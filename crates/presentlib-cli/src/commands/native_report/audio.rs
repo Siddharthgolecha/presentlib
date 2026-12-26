@@ -134,28 +134,6 @@ pub(super) fn compare(
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn compares_audio_content_and_flags_unresolved_references() {
-        let clip = |asset: Option<&'static [u8]>| AudioEvent {
-            settings: Settings::Transition,
-            bytes: asset.map(<[u8]>::len),
-            asset: asset.map(Arc::from),
-        };
-        let first = BTreeMap::from([(2, vec![clip(Some(b"sound"))])]);
-        let renamed = BTreeMap::from([(2, vec![clip(Some(b"sound"))])]);
-        let changed = BTreeMap::from([(2, vec![clip(Some(b"SOUND"))])]);
-        let missing = BTreeMap::from([(2, vec![clip(None)])]);
-        assert_eq!(compare(&first, &renamed, true)[0].preserved, Some(true));
-        assert_eq!(compare(&first, &changed, true)[0].preserved, Some(false));
-        assert_eq!(compare(&missing, &missing, true)[0].preserved, Some(false));
-        assert_eq!(compare(&first, &missing, false)[0].preserved, None);
-    }
-}
-
 #[derive(Default)]
 pub(super) struct MediaCache(HashMap<String, Option<Arc<[u8]>>>);
 
@@ -319,4 +297,26 @@ pub(super) fn scan_slide(
             })
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn compares_audio_content_and_flags_unresolved_references() {
+        let clip = |asset: Option<&'static [u8]>| AudioEvent {
+            settings: Settings::Transition,
+            bytes: asset.map(<[u8]>::len),
+            asset: asset.map(Arc::from),
+        };
+        let first = BTreeMap::from([(2, vec![clip(Some(b"sound"))])]);
+        let renamed = BTreeMap::from([(2, vec![clip(Some(b"sound"))])]);
+        let changed = BTreeMap::from([(2, vec![clip(Some(b"SOUND"))])]);
+        let missing = BTreeMap::from([(2, vec![clip(None)])]);
+        assert_eq!(compare(&first, &renamed, true)[0].preserved, Some(true));
+        assert_eq!(compare(&first, &changed, true)[0].preserved, Some(false));
+        assert_eq!(compare(&missing, &missing, true)[0].preserved, Some(false));
+        assert_eq!(compare(&first, &missing, false)[0].preserved, None);
+    }
 }
