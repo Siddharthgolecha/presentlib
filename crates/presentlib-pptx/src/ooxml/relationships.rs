@@ -200,8 +200,6 @@ fn master_relationships(
     master_ids
 }
 
-/// Every `<p:sldLayoutId id="…">` value in the template's slide masters.
-
 /// Relationships to the fixed presentation property parts.
 fn property_relationships(rids: &mut RidAllocator, rels: &mut Vec<El>) {
     for (kind, target) in [

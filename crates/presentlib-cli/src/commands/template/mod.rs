@@ -33,7 +33,7 @@ enum TemplateCommand {
     ExtractSlide(extract::ExtractArgs),
     /// Approve a sample slide for verbatim reuse in template-policy.json
     ApproveSlide(approve::ApproveArgs),
-    /// Write a deck's <layout> elements as real layouts into a copy of a template
+    /// Write a deck's `<layout>` elements as real layouts into a copy of a template
     Build(build::BuildArgs),
     /// Show how one template revision's layouts map onto the next
     Diff(diff::DiffArgs),

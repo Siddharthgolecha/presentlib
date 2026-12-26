@@ -24,7 +24,7 @@ pub(crate) struct InitArgs {
     /// from the template
     #[arg(long, requires = "template")]
     commit_template: bool,
-    /// Add a new revision of the project's template under template/rev-<sha>/, beside the
+    /// Add a new revision of the project's template under `template/rev-<sha>/`, beside the
     /// accepted one, which stays current until the deck is migrated
     #[arg(long, conflicts_with = "template")]
     refresh: Option<PathBuf>,

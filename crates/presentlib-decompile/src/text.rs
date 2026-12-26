@@ -490,6 +490,11 @@ fn parse_paragraph_spans(
     dominant: &mut DominantStyle,
     cx: &RunContext<'_>,
 ) -> (Vec<RichSpan>, bool) {
+    fn drawing_props(run: &XmlNode) -> Option<&XmlNode> {
+        run.children_named("rPr")
+            .find(|props| !crate::math::is_omml(props))
+    }
+
     let def_rpr = p.child("pPr").and_then(|ppr| ppr.child("defRPr"));
     let mut spans: Vec<RichSpan> = Vec::new();
     let mut unsupported_math = false;
@@ -500,10 +505,6 @@ fn parse_paragraph_spans(
                 span.math = Some(span.text.clone());
                 let mut runs = Vec::new();
                 equation.find_all_descendants("r", &mut runs);
-                fn drawing_props(run: &XmlNode) -> Option<&XmlNode> {
-                    run.children_named("rPr")
-                        .find(|props| !crate::math::is_omml(props))
-                }
                 if let Some(props) = runs
                     .iter()
                     .copied()

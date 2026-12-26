@@ -461,6 +461,99 @@ fn adjust_line_geometry(
     }
 }
 
+fn glyph_bounds(
+    run: &cosmic_text::LayoutRun<'_>,
+    origin: f32,
+    tracking: f32,
+    lo: usize,
+    hi: usize,
+) -> Option<(f32, f32, bool)> {
+    let mut glyphs = run
+        .glyphs
+        .iter()
+        .enumerate()
+        .filter(|(_, glyph)| glyph.start >= lo && glyph.start < hi);
+    let (index, first) = glyphs.next()?;
+    let x = first.x + index as f32 * tracking;
+    let (left, right) = glyphs.fold((x, x + first.w), |(left, right), (index, glyph)| {
+        let x = glyph.x + index as f32 * tracking;
+        (left.min(x), right.max(x + glyph.w))
+    });
+    Some((left - origin, right - origin, first.level.is_rtl()))
+}
+
+fn shape_line_buffer(
+    fs: &mut cosmic_text::FontSystem,
+    ln: &LayoutNode,
+    plain: &str,
+    ranges: &[SpanRange<'_>],
+    config: LineShapeConfig,
+    family: &str,
+    metrics: Metrics,
+) -> Buffer {
+    let mut buf = Buffer::new(fs, metrics);
+    buf.set_wrap(
+        fs,
+        if config.wrap {
+            Wrap::WordOrGlyph
+        } else {
+            Wrap::None
+        },
+    );
+    let width = if config.wrap && ln.style.letter_spacing > 0.01 {
+        presentlib_layout::text_wrap_width(config.width)
+    } else {
+        config.width
+    };
+    buf.set_size(fs, Some(width), None);
+    let attrs = Attrs::new()
+        .family(Family::Name(family))
+        .weight(Weight(ln.style.font_weight.native_numeric()))
+        .style(if config.italic {
+            Style::Italic
+        } else {
+            Style::Normal
+        });
+    set_line_text(&mut buf, fs, plain, ranges, attrs, metrics);
+    let equations: Vec<_> = ranges
+        .iter()
+        .filter_map(|&(lo, hi, span)| (span.math.is_some() && lo < hi).then_some(lo..hi))
+        .collect();
+    presentlib_layout::shape_with_atomic_math(
+        &mut buf,
+        fs,
+        config.wrap.then_some(width),
+        ln.style.letter_spacing,
+        &equations,
+    );
+    buf
+}
+
+fn paragraph_geometry(
+    ln: &LayoutNode,
+    flow: presentlib_ir::native_text::TextFlow,
+) -> (f32, f32, f32, f32, bool, &'static str, f32) {
+    let inner_x = ln.rect.x + ln.style.padding.left + flow.margin;
+    let inner_h = (ln.rect.height - ln.style.padding.vertical()).max(1.0);
+    let inner_w = flow
+        .column_width(ln.rect.width - ln.style.padding.horizontal())
+        .max(1.0);
+    let wrap_w = flow
+        .column_width(
+            ln.text_content_width
+                .unwrap_or(ln.rect.width - ln.style.padding.horizontal()),
+        )
+        .max(1.0);
+
+    let rtl = ln.style.dir == presentlib_ir::TextDir::Rtl;
+    let (anchor, text_x) = match ln.style.text_align {
+        HAlign::Center => ("middle", inner_x + inner_w / 2.0),
+        HAlign::Right => ("end", inner_x + inner_w),
+        _ => ("start", inner_x),
+    };
+    (inner_x, inner_h, inner_w, wrap_w, rtl, anchor, text_x)
+}
+
 fn split_positioned_runs(
     run: &cosmic_text::LayoutRun<'_>,
     (start, end): (usize, usize),
@@ -481,21 +574,7 @@ fn split_positioned_runs(
         .iter()
         .map(|glyph| glyph.x)
         .fold(f32::INFINITY, f32::min);
-    let bounds = |lo, hi| {
-        let tracking = style.ln.style.letter_spacing;
-        let mut glyphs = run
-            .glyphs
-            .iter()
-            .enumerate()
-            .filter(|(_, glyph)| glyph.start >= lo && glyph.start < hi);
-        let (index, first) = glyphs.next()?;
-        let x = first.x + index as f32 * tracking;
-        let (left, right) = glyphs.fold((x, x + first.w), |(left, right), (index, glyph)| {
-            let x = glyph.x + index as f32 * tracking;
-            (left.min(x), right.max(x + glyph.w))
-        });
-        Some((left - origin, right - origin, first.level.is_rtl()))
-    };
+    let bounds = |lo, hi| glyph_bounds(run, origin, style.ln.style.letter_spacing, lo, hi);
     let mut out = Vec::new();
     let mut text_start = start;
     let mut advance_adjustments = Vec::new();
@@ -880,60 +959,14 @@ impl SvgRenderer<'_> {
         vec![result]
     }
 
-    fn shape_single_line(
+    fn record_inline_math_wraps(
         &mut self,
         ln: &LayoutNode,
-        plain: &str,
         ranges: &[SpanRange<'_>],
-        config: LineShapeConfig,
-    ) -> Vec<ShapedLine> {
-        let font_size = ln.effective_font_size.clamp(0.5, 2000.0);
-        let lh = line_height(ln);
-        let font = self.font_css();
-        let family = self.fonts.as_ref().map_or_else(
-            || font.shaping_family(&ln.style.font_family),
-            |fonts| presentlib_ir::FontResolver::resolve(fonts, &ln.style.font_family).actual,
-        );
-        let fs = &mut *self.font_system;
-        let metrics = Metrics::new(font_size, lh);
-        let mut buf = Buffer::new(fs, metrics);
-        buf.set_wrap(
-            fs,
-            if config.wrap {
-                Wrap::WordOrGlyph
-            } else {
-                Wrap::None
-            },
-        );
-        let width = if config.wrap && ln.style.letter_spacing > 0.01 {
-            presentlib_layout::text_wrap_width(config.width)
-        } else {
-            config.width
-        };
-        buf.set_size(fs, Some(width), None);
-        let attrs = Attrs::new()
-            .family(Family::Name(&family))
-            .weight(Weight(ln.style.font_weight.native_numeric()))
-            .style(if config.italic {
-                Style::Italic
-            } else {
-                Style::Normal
-            });
-        set_line_text(&mut buf, fs, plain, ranges, attrs, metrics);
-        let equations: Vec<_> = ranges
-            .iter()
-            .filter_map(|&(lo, hi, span)| (span.math.is_some() && lo < hi).then_some(lo..hi))
-            .collect();
-        presentlib_layout::shape_with_atomic_math(
-            &mut buf,
-            fs,
-            config.wrap.then_some(width),
-            ln.style.letter_spacing,
-            &equations,
-        );
-        if config.wrap
-            && let Some(report) = &mut self.wraps
-        {
+        font_size: f32,
+        width: f32,
+    ) {
+        if let Some(report) = &mut self.wraps {
             for (_, _, span) in ranges {
                 let Some(latex) = &span.math else {
                     continue;
@@ -942,7 +975,7 @@ impl SvgRenderer<'_> {
                     latex,
                     span.font_size.unwrap_or(font_size),
                     span.font_family.as_deref().unwrap_or(&ln.style.font_family),
-                    config.width,
+                    width,
                 ) else {
                     continue;
                 };
@@ -973,6 +1006,28 @@ impl SvgRenderer<'_> {
                 });
             }
         }
+    }
+
+    fn shape_single_line(
+        &mut self,
+        ln: &LayoutNode,
+        plain: &str,
+        ranges: &[SpanRange<'_>],
+        config: LineShapeConfig,
+    ) -> Vec<ShapedLine> {
+        let font_size = ln.effective_font_size.clamp(0.5, 2000.0);
+        let lh = line_height(ln);
+        if config.wrap {
+            self.record_inline_math_wraps(ln, ranges, font_size, config.width);
+        }
+        let font = self.font_css();
+        let family = self.fonts.as_ref().map_or_else(
+            || font.shaping_family(&ln.style.font_family),
+            |fonts| presentlib_ir::FontResolver::resolve(fonts, &ln.style.font_family).actual,
+        );
+        let fs = &mut *self.font_system;
+        let metrics = Metrics::new(font_size, lh);
+        let buf = shape_line_buffer(fs, ln, plain, ranges, config, &family, metrics);
         let capture = self.split_text
             || self
                 .motion
@@ -1198,24 +1253,7 @@ impl SvgRenderer<'_> {
 
         let font_size = ln.effective_font_size;
         let line_h = line_height(ln);
-        let inner_x = ln.rect.x + ln.style.padding.left + flow.margin;
-        let inner_h = (ln.rect.height - ln.style.padding.vertical()).max(1.0);
-        let inner_w = flow
-            .column_width(ln.rect.width - ln.style.padding.horizontal())
-            .max(1.0);
-        let wrap_w = flow
-            .column_width(
-                ln.text_content_width
-                    .unwrap_or(ln.rect.width - ln.style.padding.horizontal()),
-            )
-            .max(1.0);
-
-        let rtl = ln.style.dir == presentlib_ir::TextDir::Rtl;
-        let (anchor, text_x) = match ln.style.text_align {
-            HAlign::Center => ("middle", inner_x + inner_w / 2.0),
-            HAlign::Right => ("end", inner_x + inner_w),
-            _ => ("start", inner_x),
-        };
+        let (inner_x, inner_h, inner_w, wrap_w, rtl, anchor, text_x) = paragraph_geometry(ln, flow);
         let lines = self.shape_paragraphs(
             ln,
             paragraphs,

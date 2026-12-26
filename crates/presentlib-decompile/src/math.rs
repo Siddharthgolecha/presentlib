@@ -44,25 +44,28 @@ fn write_group(node: &XmlNode, out: &mut String) -> Option<()> {
     Some(())
 }
 
+fn write_box(node: &XmlNode, out: &mut String) -> Option<()> {
+    let inner = node.child("e")?;
+    let text = inner.text_content();
+    match (guide(node, "boxPr", "noBreak"), text.as_str()) {
+        (Some("1"), "\u{205f}×\u{205f}") => out.push('×'),
+        (Some("1"), ",\u{2009}") => out.push(','),
+        _ if guide(node, "boxPr", "opEmu") == Some("1") => {
+            let name = text.trim_matches('\u{2009}');
+            if !balanced_braces(name) {
+                return None;
+            }
+            write!(out, r"\operatorname{{{name}}}").ok()?;
+        }
+        _ => write_sequence(inner, out)?,
+    }
+    Some(())
+}
+
 fn write_atom(node: &XmlNode, out: &mut String) -> Option<()> {
     match node.local_name.as_str() {
         "r" => write_run(node, out)?,
-        "box" => {
-            let inner = node.child("e")?;
-            let text = inner.text_content();
-            match (guide(node, "boxPr", "noBreak"), text.as_str()) {
-                (Some("1"), "\u{205f}×\u{205f}") => out.push('×'),
-                (Some("1"), ",\u{2009}") => out.push(','),
-                _ if guide(node, "boxPr", "opEmu") == Some("1") => {
-                    let name = text.trim_matches('\u{2009}');
-                    if !balanced_braces(name) {
-                        return None;
-                    }
-                    write!(out, r"\operatorname{{{name}}}").ok()?;
-                }
-                _ => write_sequence(inner, out)?,
-            }
-        }
+        "box" => write_box(node, out)?,
         "f" => {
             if guide(node, "fPr", "type").is_some_and(|kind| kind != "bar") {
                 return None;

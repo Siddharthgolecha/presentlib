@@ -211,8 +211,7 @@ fn emit_svg(node: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
         MathNode::Row(items) => emit_row(items, cur, out),
         MathNode::Ident(s) if cur.paint.upright => emit_plain_text(s, cur, out),
         MathNode::Ident(s) => emit_ident(s, cur, out),
-        MathNode::Phantom(_) => {}
-        MathNode::Space(_) => {}
+        MathNode::Phantom(_) | MathNode::Space(_) => {}
         MathNode::Text(s) => emit_run(s, cur.paint.text_font, cur, out),
         MathNode::Number(s) | MathNode::OperatorName(s) | MathNode::Operator(s) => {
             emit_plain_text(s, cur, out);

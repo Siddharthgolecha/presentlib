@@ -367,9 +367,10 @@ fn emit_node(node: &MathNode, style: RunStyle<'_>) -> String {
                 RunForm::Italic
             },
         ),
-        MathNode::Operator(s) | MathNode::Number(s) => emit_run(s, style, RunForm::Upright),
         MathNode::Space(s) if s.is_empty() => String::new(),
-        MathNode::Space(s) => emit_run(s, style, RunForm::Upright),
+        MathNode::Operator(s) | MathNode::Number(s) | MathNode::Space(s) => {
+            emit_run(s, style, RunForm::Upright)
+        }
         MathNode::OperatorName(s) => emit_operator_name(s, style, false, false),
         MathNode::Text(s) => emit_run(s, style, RunForm::Text),
         MathNode::Upright(inner) => emit_node(
