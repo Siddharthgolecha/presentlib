@@ -30,8 +30,8 @@ pub use table_geometry::{
 };
 pub use text::{
     VisualLineBox, empty_line_box, nested_list_font_size, paragraph_line_spacing, rich_span_attrs,
-    shape_with_atomic_math, shape_with_tracking, shaped_line_box,
-    text_wrap_width, tracked_line_width,
+    shape_with_atomic_math, shape_with_tracking, shaped_line_box, text_wrap_width,
+    tracked_line_width,
 };
 
 use std::path::Path;

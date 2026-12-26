@@ -215,7 +215,10 @@ mod tests {
 
         let aligned = r#"<svg viewBox="10 20 16 16" preserveAspectRatio="xMinYMid"/>"#;
         let fit = fit_svg_to_frame(aligned, 18.0, 4.0).unwrap();
-        assert_eq!(fit, r#"<svg viewBox="10 20 72 16" preserveAspectRatio="none"/>"#);
+        assert_eq!(
+            fit,
+            r#"<svg viewBox="10 20 72 16" preserveAspectRatio="none"/>"#
+        );
     }
 
     #[test]

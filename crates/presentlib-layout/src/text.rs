@@ -526,7 +526,12 @@ impl TextMeasurer<'_> {
                                             ..span.clone()
                                         });
                                         return self
-                                            .shape_paragraph(&before_decimal, style, &unwrapped, None)
+                                            .shape_paragraph(
+                                                &before_decimal,
+                                                style,
+                                                &unwrapped,
+                                                None,
+                                            )
                                             .0;
                                     }
                                     before_decimal.push(span.clone());
@@ -630,7 +635,9 @@ impl TextMeasurer<'_> {
             {
                 let size = span.font_size.unwrap_or(font_size);
                 let (width, height) = presentlib_math::measure_math_with_text_font(
-                    latex, size, span.font_family.as_deref().unwrap_or(&style.font_family),
+                    latex,
+                    size,
+                    span.font_family.as_deref().unwrap_or(&style.font_family),
                 );
                 total_w = total_w.max(width);
                 total_h += height.max(size);
@@ -647,7 +654,13 @@ impl TextMeasurer<'_> {
                 continue;
             }
             let (para_w, para_h, count) = if para.iter().any(|span| span.text.contains('\t')) {
-                self.shape_tabbed_paragraph(para, style, &shaping, &stops, line_sizes.as_deref_mut())
+                self.shape_tabbed_paragraph(
+                    para,
+                    style,
+                    &shaping,
+                    &stops,
+                    line_sizes.as_deref_mut(),
+                )
             } else {
                 self.shape_paragraph(para, style, &shaping, line_sizes.as_deref_mut())
             };

@@ -345,9 +345,7 @@ impl<'a> Parser<'a> {
                 self.bump();
                 Some(MathNode::Space(c.to_string()))
             }
-            c if c.is_ascii_digit() => {
-                Some(self.parse_number())
-            }
+            c if c.is_ascii_digit() => Some(self.parse_number()),
             c if c.is_ascii_alphabetic() => {
                 let letters = self.take_while(|a| a.is_ascii_alphabetic());
                 Some(MathNode::Ident(letters.to_string()))
@@ -376,7 +374,10 @@ impl<'a> Parser<'a> {
         let mut digits = self.take_while(|d| d.is_ascii_digit() || d == '.');
         while digits.ends_with(|ch: char| ch.is_ascii_digit())
             && let Some(tail) = self.rest().strip_prefix(',')
-            && tail.as_bytes().get(..3).is_some_and(|group| group.iter().all(u8::is_ascii_digit))
+            && tail
+                .as_bytes()
+                .get(..3)
+                .is_some_and(|group| group.iter().all(u8::is_ascii_digit))
             && !tail.as_bytes().get(3).is_some_and(u8::is_ascii_digit)
         {
             self.bump();

@@ -531,7 +531,10 @@ mod tests {
         let png = rasterize_svg_fallback_png(svg, 266.0, 3.9);
         let image = image::load_from_memory(&png).unwrap().to_rgba8();
         for (x, y) in [(0, 0), (image.width() - 1, image.height() - 1)] {
-            assert!(image.get_pixel(x, y).0[3] > 200, "transparent edge at {x}, {y}");
+            assert!(
+                image.get_pixel(x, y).0[3] > 200,
+                "transparent edge at {x}, {y}"
+            );
         }
     }
 
