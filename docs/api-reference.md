@@ -47,6 +47,26 @@ presentlib build my-deck/deck.html --strict  # write my-deck/deck.pptx
 
 All commands take their input as the first argument. `--help` on any command prints its flags.
 
+### Windows x64 source build (GNU)
+
+Install the Rust GNU toolchain with `rustup toolchain install stable-x86_64-pc-windows-gnu`. Put MinGW-w64's 64-bit `gcc` and `ar` on your PATH. Install LLVM with libclang for bindgen and adjust the DLL directory below if needed. From the repository root, run these commands in PowerShell:
+
+```powershell
+$env:LIBCLANG_PATH = 'C:\Program Files\LLVM\bin'
+$env:CC = 'gcc'
+$env:AR = 'ar'
+$env:CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER = 'gcc'
+cargo +stable-x86_64-pc-windows-gnu build --locked -p presentlib-cli --config 'profile.dev.debug=0'
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$cli = '.\target\debug\presentlib.exe'
+& $cli --version
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& $cli build examples/hello.html --strict -o hello.pptx
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+```
+
+Check that the CLI prints its version, then open `hello.pptx` in PowerPoint. If `--version` exits with `0xC0000005`, check which linker Cargo used. [Issue #14](https://github.com/Siddharthgolecha/presentlib/issues/14) reports a working development build with MinGW-w64 GCC 16.2.0 and libclang 18.1.1.
+
 ### `init [DIR]`
 
 | Argument | Default |

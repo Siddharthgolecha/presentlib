@@ -82,3 +82,39 @@ jobs:
         with:
           node-version: 22
       - run: node playground/scripts/gen-language-metadata.mjs --check
+
+  windows-cli:
+    name: Windows x64 GNU CLI smoke test
+    runs-on: windows-2022
+    env:
+      CC: gcc
+      AR: ar
+      CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: gcc
+      LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build with MinGW-w64
+        shell: pwsh
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo +stable-x86_64-pc-windows-gnu build --locked -p presentlib-cli --config 'profile.dev.debug=0'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check startup and the generated PowerPoint package
+        shell: pwsh
+        run: |
+          $cli = '.\target\debug\presentlib.exe'
+          & $cli --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $deck = Join-Path $env:RUNNER_TEMP 'hello.pptx'
+          & $cli build examples/hello.html --strict -o $deck
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($deck)
+          try {
+            if (!$zip.GetEntry('ppt/presentation.xml')) { throw 'Missing presentation XML' }
+            if (!($zip.Entries.FullName -cmatch '^ppt/slides/slide[0-9]+\.xml$')) { throw 'Missing slide XML' }
+          } finally {
+            $zip.Dispose()
+          }
