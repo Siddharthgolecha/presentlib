@@ -59,7 +59,7 @@ def verify(target, tmp):
             package.extractall(tmp, filter="data")
         cli = tmp / "presentlib"
         env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
-        subprocess.run(["lipo", "-verify_arch", machine, cli], check=True)
+        subprocess.run(["lipo", cli, "-verify_arch", machine], check=True)
         for line in subprocess.check_output(["otool", "-L", cli], text=True).splitlines()[1:]:
             if not line.strip().startswith(("/usr/lib/", "/System/Library/")):
                 raise RuntimeError(f"Non-system dependency: {line}")
