@@ -7,36 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Use `<math>` between prose paragraphs in a template text slot. `lint --typography` flags inline equations taller than their line.
-
-- Extract authoring rules from template sample slides. The template brief and JSON report include slot sizes, line limits, case, prose and citation conventions with sample numbers. `template inspect` and `init --template` announce the guidance.
-- Check sample guidance during strict lint and build. The summary counts the findings and exceptions by rule.
-- Copy sample rules to an extended layout with `guidance-from` and adjust sample-to-layout mappings in `template-policy.json`.
-- Report large unused bands in template content slots through `lint --typography`.
-
-### Changed
-
-- The presentlib-deck skill plans the story before the slides. A new `references/story.md` gives five story templates: a hero's journey for research and technical talks, a question chain for tutorials, a decision arc for proposals, before and after for launches, and a results chronicle for reviews. Choose the template first. A slide's title is now a beat in it: a claim with its number, or a question the slide answers with a takeaway line. Section dividers name their act's question, setbacks stay in, and the close calls back to the opening. The visual review and the audit of an existing draft read the titles against the template's beats.
-
-### Fixed
-
-- Prevent PowerPoint from rejecting decks when a generated slide master ID collides with a layout ID inherited from a template. Thanks to [@kelvinalfaro](https://github.com/kelvinalfaro) for [#11](https://github.com/Siddharthgolecha/presentlib/pull/11).
-- Keep thin Sankey ribbons connected to their nodes in PowerPoint and its PNG fallback.
-- Let PowerPoint size native equation scripts and limits once, preserve grouped digits such as `4,096`, and identify the specific formula in inline-math wrap advisories using its intrinsic width.
-- Typeset native equations with math operator and punctuation spacing, honour explicit TeX math spaces, and use the surrounding typeface for equation prose in PowerPoint and SVG. Typography lint reports inline formulas that wrap.
-- Deduplicate template rules per layout while retaining sample provenance, omit footnote digits from guidance quotes, and count primary title lines against sample line limits.
-- Measure lines with smaller runs at their actual size in mixed-size placeholders and match the preview's line spacing.
-- Scale default chart typography with the canvas and support CSS font sizes on charts, axes, legends and data labels. Typography lint flags undersized chart text.
-- Honor table font sizes from the table, cells and inline text in PowerPoint and previews.
-- Keep empty paragraphs from consecutive `<br />` tags and preserve tabs in extracted sample text without requiring explicit stops.
-- Apply authored vertical alignment to layout placeholders and accept the master names printed by `template inspect`.
-- Use layout footer and slide-number font sizes for overflow checks, previews and PowerPoint output.
-- Replace the generic claim titles in the template starter deck with takeaway prompts.
-- Flag small table text relative to the canvas and titles that wrap at a hyphen in `lint --typography`.
-
-## [0.10.0] - 2026-12-22
+## [0.10.0] - 2026-12-27
 
 ### Added
 
@@ -55,6 +26,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `improve.md` to the presentlib-deck skill, for improving a draft that already exists, including a `.pptx`: decompile it with a round-trip report, audit it against the skill's standard, and rebuild it without overwriting the original.
 - Support independent horizontal and vertical error bars on scatter series, including plus-only and minus-only directions. Custom magnitudes stay editable in PowerPoint's workbook.
 - Add per-effect animation diagnostics and an opt-in `verify --native --fail-on-loss` check for CI.
+- Use `<math>` between prose paragraphs in a template text slot. `lint --typography` flags inline equations taller than their line.
+
+- Extract authoring rules from template sample slides. The template brief and JSON report include slot sizes, line limits, case, prose and citation conventions with sample numbers. `template inspect` and `init --template` announce the guidance.
+- Check sample guidance during strict lint and build. The summary counts the findings and exceptions by rule.
+- Copy sample rules to an extended layout with `guidance-from` and adjust sample-to-layout mappings in `template-policy.json`.
+- Report large unused bands in template content slots through `lint --typography`.
 
 ### Changed
 
@@ -67,10 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scale default text sizes with a template's canvas. On a 1920 pt wide template, text without a size starts at twice the size it has on a 960 pt slide.
 - The presentlib-deck skill works inside a corporate template: a new `references/templates.md` gives the inheritance contract, `init --template` and the brief, the order to work in (template layout, sample slide, extended template, declared exception), sample-slide extraction and approval, migration, and the conformance summary at hand-over. Its sizes are given for a 960 pt wide slide and scale with the canvas, and on a template its colours are theme tokens.
 - The presentlib-deck skill plans each slide before any markup: its claim, form, data and source, and density. The plan is checked against one standard (story, facts, density, charts, look, text, accessibility, no interaction), and the hand-over checklist asks for it. The skill bans a short coloured bar above a headline or label, and asks for visual density, such as proportional bars, pictograms and maps, in decks that are read alone. The plugin version is now 0.10.0, so installed copies update.
+- The presentlib-deck skill plans the story before the slides. A new `references/story.md` gives five story templates: a hero's journey for research and technical talks, a question chain for tutorials, a decision arc for proposals, before and after for launches, and a results chronicle for reviews. Choose the template first. A slide's title is now a beat in it: a claim with its number, or a question the slide answers with a takeaway line. Section dividers name their act's question, setbacks stay in, and the close calls back to the opening. The visual review and the audit of an existing draft read the titles against the template's beats.
 
 ### Fixed
 
-- Give slide masters ids that no template layout uses. With a template of two or more masters, the second master took the id of the first master's first layout, and PowerPoint repaired the file on open.
 - Nested list items in a list bound to a template placeholder take the layout's own paragraph levels, such as a smaller second level, in the preview and in PowerPoint. A list that sets its own size keeps it at every level.
 - A paragraph bound to a template content placeholder writes `buNone`. PowerPoint drew the master's body bullet in front of it, which the preview did not show.
 - Decompile a group of one shape as that shape.
@@ -89,6 +66,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Preserve embedded pictures on their original items when decompiling and rebuilding native SmartArt picture layouts.
 - Preserve native rounded-rectangle corner radii when decompiling shapes with explicit corner adjustments.
 - Preserve double-precision chart values in previews, native PowerPoint chart data, embedded Excel workbooks, and decompile output. For example, the ply-9 perft count stays at 2,439,530,234,167. Rust chart series, ChartEx entries, reference lines, and error bars now use `f64` for data values.
+- Prevent PowerPoint from rejecting decks when a generated slide master ID collides with a layout ID inherited from a template. Thanks to [@kelvinalfaro](https://github.com/kelvinalfaro) for [#11](https://github.com/Siddharthgolecha/presentlib/pull/11).
+- Keep thin Sankey ribbons connected to their nodes in PowerPoint and its PNG fallback.
+- Let PowerPoint size native equation scripts and limits once, preserve grouped digits such as `4,096`, and identify the specific formula in inline-math wrap advisories using its intrinsic width.
+- Typeset native equations with math operator and punctuation spacing, honour explicit TeX math spaces, and use the surrounding typeface for equation prose in PowerPoint and SVG. Typography lint reports inline formulas that wrap.
+- Deduplicate template rules per layout while retaining sample provenance, omit footnote digits from guidance quotes, and count primary title lines against sample line limits.
+- Measure lines with smaller runs at their actual size in mixed-size placeholders and match the preview's line spacing.
+- Scale default chart typography with the canvas and support CSS font sizes on charts, axes, legends and data labels. Typography lint flags undersized chart text.
+- Honor table font sizes from the table, cells and inline text in PowerPoint and previews.
+- Keep empty paragraphs from consecutive `<br />` tags and preserve tabs in extracted sample text without requiring explicit stops.
+- Apply authored vertical alignment to layout placeholders and accept the master names printed by `template inspect`.
+- Use layout footer and slide-number font sizes for overflow checks, previews and PowerPoint output.
+- Replace the generic claim titles in the template starter deck with takeaway prompts.
+- Flag small table text relative to the canvas and titles that wrap at a hyphen in `lint --typography`.
+- Warn when an unsupported custom picture mask is replaced by its bounding rectangle during decompilation. `--strict` now rejects this loss. Thanks to [@Sylphe](https://github.com/Sylphe) for [#13](https://github.com/Siddharthgolecha/presentlib/pull/13).
 
 ## [0.9.0] - 2026-12-21
 

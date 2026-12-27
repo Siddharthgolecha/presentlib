@@ -42,7 +42,7 @@ class PublicationTests(unittest.TestCase):
             manifest = json.loads((site / "versions.json").read_text())
             self.assertEqual(manifest["latest"], "v0.4.0")
             self.assertEqual(manifest["versions"], ["dev", "v0.4.0", "v0.1.0"])
-            landing = (site / "index.html").read_text()
+            landing = (site / "index.html").read_text(encoding="utf-8")
             self.assertIn("Presentations", landing)
             self.assertNotIn("http-equiv=\"refresh\"", landing)
             self.assertIn('href="v0.4.0/guide/01-getting-started.html"', landing)
@@ -72,7 +72,7 @@ class PublicationTests(unittest.TestCase):
             (site / "dev").mkdir()
             (site / "dev" / "api-reference.html").touch()
             module.main(["update", str(site), "dev"])
-            landing = (site / "index.html").read_text()
+            landing = (site / "index.html").read_text(encoding="utf-8")
             self.assertIn('href="dev/api-reference.html"', landing)
             self.assertNotIn("v0.4.0/", landing)
             self.assertNotIn('>Release docs', landing)
@@ -114,7 +114,7 @@ class PlaygroundTests(unittest.TestCase):
             site = Path(tmp)
             make_site(site)
             update_all(site)
-            landing = (site / "index.html").read_text()
+            landing = (site / "index.html").read_text(encoding="utf-8")
             self.assertNotIn("Try it online", landing)
             self.assertNotIn('href="playground/', landing)
             self.assertNotIn("Experimental.", landing)
@@ -132,7 +132,7 @@ class PlaygroundTests(unittest.TestCase):
             make_site(site)
             add_playground(site)
             update_all(site)
-            landing = (site / "index.html").read_text()
+            landing = (site / "index.html").read_text(encoding="utf-8")
             # Relative to the landing page, so it resolves to /presentlib/playground/.
             self.assertIn('<a class="primary" href="playground/">Try it online', landing)
             self.assertIn('<span class="badge">Experimental</span>', landing)
@@ -160,7 +160,7 @@ class PlaygroundTests(unittest.TestCase):
             self.assertEqual(manifest["versions"], ["dev", "v0.4.0"])
             self.assertEqual(manifest["playground"], "playground/")
             self.assertEqual(before, {p: p.read_bytes() for p in (site / "playground").rglob("*") if p.is_file()})
-            self.assertNotIn('href="playground/"', (site / "index.html").read_text().replace(
+            self.assertNotIn('href="playground/"', (site / "index.html").read_text(encoding="utf-8").replace(
                 '<a href="playground/">Playground</a>', "").replace(
                 '<a class="primary" href="playground/">', ""))
             self.assertEqual(module.main(["update", str(site), "playground"]), 2)
@@ -191,7 +191,7 @@ class PlaygroundTests(unittest.TestCase):
             (site / "playground").rmdir()
             module.main(["update", str(site)])
             self.assertNotIn("data-presentlib-playground", (site / "v0.4.0" / "index.html").read_text())
-            self.assertNotIn("Try it online", (site / "index.html").read_text())
+            self.assertNotIn("Try it online", (site / "index.html").read_text(encoding="utf-8"))
             self.assertNotIn("playground", json.loads((site / "versions.json").read_text()))
             self.assertNotEqual(original, "")
 
@@ -218,7 +218,7 @@ class LandingExhibitTests(unittest.TestCase):
             site = Path(tmp)
             make_site(site)
             update_all(site)
-            landing = (site / "index.html").read_text()
+            landing = (site / "index.html").read_text(encoding="utf-8")
             for relative, name in module.LANDING_IMAGES:
                 with self.subTest(image=name):
                     copied = site / "assets" / "landing" / name
