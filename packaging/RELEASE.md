@@ -1,26 +1,54 @@
 # Releasing presentlib
 
-1. Check the candidate on main and the release branch. Both must point at the same green commit. Set the changelog date to the planned tag date. Run the following from the root with Python 3.11+.
+## Before tagging
 
-   ```sh
-   cargo metadata --locked --no-deps --format-version 1
-   python3 scripts/extract-release-notes.py v0.10.0 > /tmp/presentlib-notes.md
-   python3 -m unittest discover -s scripts
-   ```
+Use GitHub Actions → **Release candidate** → **Run workflow** and choose
+`release/v0.10.0`. The workflow must exist on the default branch. From a checkout
+of the candidate, the equivalent commands are:
 
-2. On Apple Silicon and Intel Macs with their native Rust toolchains, run
-   `bash scripts/package-macos.sh` at that commit. Compare the printed Git hashes.
-   Collect the two archives from `target/dist/v0.10.0/` in one directory.
-   Run `shasum -a 256 presentlib-*.tar.gz > SHA256SUMS` there and check both
-   hashes against the builds. Keep the binaries unchanged.
+```sh
+gh workflow run release-candidate.yml --ref release/v0.10.0
+gh run list --workflow release-candidate.yml --limit 3
+```
 
-3. After release approval, create an annotated tag at the verified commit and
-   push the tag. The Docs workflow builds the tagged site. Create a draft
-   GitHub release using the existing tag, the extracted notes, both archives and
-   `SHA256SUMS`. Check the downloads before publishing. Publishing the release
-   triggers the release notes sync. A tag alone does not upload binaries.
+Use the run ID for the exact candidate SHA. Wait for a green run. Each job builds
+with the locked dependencies on its own hosted machine (Apple Silicon, Intel Mac,
+or Windows x64 GNU). It extracts the archive, checks the CLI version, builds the
+hello deck in strict mode, decompiles it and rebuilds it. Both PowerPoint packages
+must contain readable presentation and slide XML. The Windows test strips developer
+tools from PATH. The Mac test checks the architecture and linked libraries.
 
-4. Once both URLs work, update the version and both SHA-256 values together in
-   `packaging/homebrew/presentlib.rb` and the Homebrew tap. Run
-   `brew test presentlib` on both architectures. Keep the previous formula
-   available until the replacement archives are public.
+Download the combined artifact within 14 days into a new directory. Run from
+the repository root on Linux or macOS with GitHub CLI and Python 3.11+:
+
+```sh
+set -eu
+sha=$(git rev-parse HEAD)
+gh run download "$run_id" -n "release-candidate-$sha" -D "target/candidate-$run_id"
+cd "target/candidate-$run_id"
+test "$(cat COMMIT)" = "$sha"
+shasum -a 256 -c SHA256SUMS
+```
+
+Set `run_id` to the numeric ID before running the commands. Check that main and
+the release branch still point at this SHA, normal CI and Docs passed, and
+the date in CHANGELOG.md matches the planned tag date. If the commit changes,
+run the candidate workflow again. The workflow has read-only repository access
+and creates no tag or public release.
+
+## After approval
+
+1. Tag the verified SHA with an annotated tag (for example `v0.10.0`) and push
+   that tag. The Docs workflow builds the tagged site.
+2. From the downloaded directory, run
+   `gh release create v0.10.0 --repo Siddharthgolecha/presentlib --verify-tag --draft --title "Presentlib v0.10.0" --notes-file notes.md presentlib-*.tar.gz presentlib-*.zip SHA256SUMS`.
+   Inspect the draft, check the downloads against SHA256SUMS and publish it.
+   Use the tested archives unchanged. Publishing triggers release-note sync.
+3. Once both Mac URLs work, update the version and both SHA-256 values in
+   `packaging/homebrew/presentlib.rb` and the tap together. Run
+   `brew test presentlib` on both architectures. Windows users can verify
+   the ZIP with `Get-FileHash -Algorithm SHA256 .\presentlib-x86_64-pc-windows-gnu.zip`
+   before extracting it and running `.\presentlib.exe --version`.
+
+These CLI checks do not launch Microsoft PowerPoint. For a visual check, open a
+generated deck on a device with PowerPoint before publishing.
