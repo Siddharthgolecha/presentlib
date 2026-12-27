@@ -87,6 +87,7 @@ jobs:
     name: Windows x64 GNU CLI smoke test
     runs-on: windows-2022
     env:
+      GIT_DEFAULT_HASH: sha256
       CC: gcc
       AR: ar
       CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: gcc
