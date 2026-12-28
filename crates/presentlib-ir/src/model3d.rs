@@ -1,7 +1,9 @@
 //! Embedded binary glTF models and the native PowerPoint view shared by authoring and import.
 
+use serde::de::{self, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::fmt;
 
 pub const NAMESPACE: &str = "http://schemas.microsoft.com/office/drawing/2017/model3d";
 pub const RELATIONSHIP: &str = "http://schemas.microsoft.com/office/2017/06/relationships/model3d";
@@ -83,7 +85,7 @@ pub fn glb_document(bytes: &[u8]) -> Option<Value> {
     if kind != b"JSON" {
         return None;
     }
-    let document: Value = serde_json::from_slice(json).ok()?;
+    let document = serde_json::from_slice::<UniqueValue>(json).ok()?.0;
     if document.get("asset")?.get("version")?.as_str()? != "2.0" {
         return None;
     }
@@ -108,6 +110,89 @@ pub fn glb_document(bytes: &[u8]) -> Option<Value> {
         return None;
     }
     Some(document)
+}
+
+/// Keep duplicate JSON members visible to validation instead of letting `Value` silently
+/// overwrite earlier members. GLB consumers may resolve duplicates differently, so accepting
+/// them could hide an external resource from `contains_uri`.
+struct UniqueValue(Value);
+
+impl<'de> Deserialize<'de> for UniqueValue {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        deserializer.deserialize_any(UniqueValueVisitor)
+    }
+}
+
+struct UniqueValueVisitor;
+
+impl<'de> Visitor<'de> for UniqueValueVisitor {
+    type Value = UniqueValue;
+
+    fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("a JSON value with unique object keys")
+    }
+
+    fn visit_unit<E>(self) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Null))
+    }
+
+    fn visit_bool<E>(self, value: bool) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Bool(value)))
+    }
+
+    fn visit_i64<E>(self, value: i64) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Number(value.into())))
+    }
+
+    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::Number(value.into())))
+    }
+
+    fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E>
+    where
+        E: de::Error,
+    {
+        serde_json::Number::from_f64(value)
+            .map(Value::Number)
+            .map(UniqueValue)
+            .ok_or_else(|| E::custom("JSON numbers must be finite"))
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::String(value.to_owned())))
+    }
+
+    fn visit_string<E>(self, value: String) -> Result<Self::Value, E> {
+        Ok(UniqueValue(Value::String(value)))
+    }
+
+    fn visit_seq<A>(self, mut seq: A) -> Result<Self::Value, A::Error>
+    where
+        A: SeqAccess<'de>,
+    {
+        let mut values = Vec::new();
+        while let Some(UniqueValue(value)) = seq.next_element()? {
+            values.push(value);
+        }
+        Ok(UniqueValue(Value::Array(values)))
+    }
+
+    fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+    where
+        A: MapAccess<'de>,
+    {
+        let mut values = serde_json::Map::new();
+        while let Some(key) = map.next_key::<String>()? {
+            let UniqueValue(value) = map.next_value()?;
+            if values.insert(key, value).is_some() {
+                return Err(de::Error::custom("duplicate JSON object key"));
+            }
+        }
+        Ok(UniqueValue(Value::Object(values)))
+    }
 }
 
 fn contains_uri(value: &Value) -> bool {
@@ -325,4 +410,36 @@ fn finite_array<const N: usize>(value: &Value) -> Option<[f64; N]> {
         *out = value.as_f64().filter(|v| v.is_finite())?;
     }
     Some(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::glb_document;
+
+    fn glb(json: &str) -> Vec<u8> {
+        let mut json = json.as_bytes().to_vec();
+        while json.len() % 4 != 0 {
+            json.push(b' ');
+        }
+        let total_len = 12 + 8 + json.len();
+        let mut bytes = Vec::with_capacity(total_len);
+        bytes.extend_from_slice(b"glTF");
+        bytes.extend_from_slice(&2_u32.to_le_bytes());
+        bytes.extend_from_slice(&(total_len as u32).to_le_bytes());
+        bytes.extend_from_slice(&(json.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(b"JSON");
+        bytes.extend(json);
+        bytes
+    }
+
+    #[test]
+    fn glb_rejects_duplicate_keys_that_can_hide_external_uris() {
+        let hidden_uri = glb(
+            r#"{"asset":{"version":"2.0"},"buffers":[{"uri":"https://example.invalid/model.bin","byteLength":4}],"buffers":[]}"#,
+        );
+        assert!(glb_document(&hidden_uri).is_none());
+
+        let valid = glb(r#"{"asset":{"version":"2.0"}}"#);
+        assert!(glb_document(&valid).is_some());
+    }
 }
