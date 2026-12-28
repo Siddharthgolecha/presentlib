@@ -38,7 +38,7 @@ class CompareRoundTripTests(unittest.TestCase):
             self.assertEqual(comparison.audit_fonts(["Arial", "Missing"])["missing"], ["Missing"])
         with patch.object(comparison.sys, "platform", "linux"), patch.object(comparison.shutil, "which", return_value=None):
             self.assertEqual(comparison.audit_fonts(["Arial"])["status"], "unavailable")
-        with patch.object(comparison.sys, "platform", "win32"), patch.object(comparison, "windows_fonts", return_value={"arial"}):
+        with patch.object(comparison.sys, "platform", "win32"), patch.object(comparison.shutil, "which", return_value=None), patch.object(comparison, "windows_fonts", return_value={"arial"}):
             self.assertEqual(comparison.audit_fonts(["Arial", "Missing"])["missing"], ["Missing"])
 
     def test_report_and_threshold(self):
