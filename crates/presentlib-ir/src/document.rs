@@ -438,6 +438,10 @@ pub struct RichSpan {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_theme: Option<crate::ThemeFont>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub font_fallbacks: Vec<crate::FontChoice>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_size: Option<f32>,
     /// Resolved CSS line height of a styled inline box, in points.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -716,6 +720,12 @@ pub enum NodeKind {
         #[serde(default = "default_stroke_width")]
         stroke_width: f32,
     },
+    Model3d {
+        src: String,
+        poster: String,
+        rotation: crate::model3d::ModelRotation,
+        view: Option<crate::model3d::ModelView>,
+    },
     Media {
         kind: MediaKind,
         src: String,
@@ -727,6 +737,8 @@ pub enum NodeKind {
         loop_playback: bool,
         #[serde(default)]
         muted: bool,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tracks: Vec<crate::captions::CaptionTrack>,
     },
     /// Native PowerPoint Zoom navigation. Summary zooms list section names in `targets`.
     Zoom {
@@ -893,6 +905,7 @@ impl Node {
                     | NodeKind::Svg { .. }
                     | NodeKind::Icon { .. }
                     | NodeKind::Media { .. }
+                    | NodeKind::Model3d { .. }
                     | NodeKind::Chart { .. }
                     | NodeKind::Math { .. }
                     | NodeKind::Connector { .. }

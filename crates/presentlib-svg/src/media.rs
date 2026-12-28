@@ -46,6 +46,7 @@ impl SvgRenderer<'_> {
     pub(crate) fn emit_media_node(&mut self, ln: &LayoutNode, opacity: &str) {
         match &ln.node.kind {
             NodeKind::Image { src, fit, .. } => self.emit_image(ln, src, *fit),
+            NodeKind::Model3d { poster, .. } => self.emit_image(ln, poster, ImageFit::Stretch),
             NodeKind::Svg { raw_svg, .. } => self.emit_inline_svg(ln, raw_svg, opacity),
             NodeKind::Icon { name, stroke_width } => {
                 self.emit_icon(ln, name, *stroke_width, opacity);

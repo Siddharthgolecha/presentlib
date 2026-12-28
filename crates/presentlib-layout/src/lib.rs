@@ -12,8 +12,10 @@ pub use zoom::{contains_zoom, zoom_tiles};
 mod diagnostics;
 pub mod diagram;
 mod extract;
+mod font_fallback;
 mod fonts;
 mod image;
+mod layout_tree;
 mod measure;
 mod pass;
 pub mod slide_links;
@@ -116,12 +118,21 @@ pub struct TextUsage {
     pub line_sizes: Vec<f32>,
 }
 
+/// An editable group rotation with the translation needed to keep its CSS transform origin.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct GroupRotation {
+    pub degrees: f32,
+    pub offset: (f32, f32),
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutNode {
     pub rect: Rect,
     pub node: Node,
     pub style: ComputedStyle,
     pub effective_font_size: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_rotation: Option<GroupRotation>,
     /// Fractional content width used when shaping text before pixel rounding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_content_width: Option<f32>,
@@ -169,6 +180,7 @@ impl LayoutNode {
             node,
             style,
             effective_font_size,
+            group_rotation: None,
             text_content_width: None,
             text_usage: None,
             table_row_heights_pt: Vec::new(),

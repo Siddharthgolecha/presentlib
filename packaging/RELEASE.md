@@ -52,3 +52,18 @@ and creates no tag or public release.
 
 These CLI checks do not launch Microsoft PowerPoint. For a visual check, open a
 generated deck on a device with PowerPoint before publishing.
+
+## Native editability checks
+
+For v0.11, keep PowerPoint-authored references separate from Presentlib-generated
+round-trip tests. Save references containing a filled and stroked freeform with
+straight and Bézier segments, a rotated group with an attached connector, a
+video with selectable WebVTT tracks, and two embedded 3D models with default
+and edited initial views. Record the PowerPoint version and platform.
+
+Use `presentlib decompile` and `presentlib verify --native --fail-on-loss` to
+check package recovery. Open both the Presentlib export and the rebuilt deck
+in desktop PowerPoint. Check that you can edit freeform points, rotate the group
+without losing the connector, toggle captions, and rotate each model from its
+initial view. Save copies and reopen them. Package tests alone do not qualify
+these controls.

@@ -91,6 +91,7 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
     let mut remaining = limits.zip_total_bytes;
     let mut scan = PackageScan::default();
     let mut media = audio::MediaCache::default();
+    let mut models = HashMap::new();
     let zoom = super::zoom::PresentationTargets::read(&mut archive, &mut remaining)?;
     for index in 0..archive.len() {
         let part = archive.by_index(index)?;
@@ -119,6 +120,13 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
         )?);
         signatures.extend(doc.descendants().filter_map(video_timing_signature));
         signatures.extend(zoom.signatures(&doc));
+        signatures.extend(super::model3d::signatures(
+            &doc,
+            slide,
+            &mut archive,
+            &mut remaining,
+            &mut models,
+        )?);
         for key in signatures {
             *counts.entry(key.clone()).or_default() += 1;
             *effective_counts.entry(key).or_default() += 1;

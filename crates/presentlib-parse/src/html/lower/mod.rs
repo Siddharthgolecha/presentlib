@@ -21,7 +21,7 @@ use animation::parse_animation;
 use codeblock::lower_codeblock;
 use containers::{lower_box, lower_container, lower_grid, lower_unknown};
 use form::{lower_fieldset, lower_input, lower_label, lower_meter, lower_progress};
-use media::{lower_icon, lower_image, lower_media, lower_picture, lower_svg};
+use media::{lower_icon, lower_image, lower_media, lower_model3d, lower_picture, lower_svg};
 use shapes::{
     lower_chart, lower_connector, lower_diagram, lower_divider, lower_math, lower_shape,
     lower_smartart, lower_zoom,
@@ -87,8 +87,14 @@ pub(super) fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
         "diagram" => Ok(Some(lower_diagram(el))),
         "svg" => Ok(Some(lower_svg(el))),
         "icon" => Ok(Some(lower_icon(el))),
-        "video" => Ok(Some(lower_media(el, MediaKind::Video))),
-        "audio" => Ok(Some(lower_media(el, MediaKind::Audio))),
+        "model3d" => lower_model3d(el).map(Some),
+        "video" => lower_media(el, MediaKind::Video).map(Some),
+        "audio" => lower_media(el, MediaKind::Audio).map(Some),
+        "track" => Err(ParseError::Html {
+            line: el.span.line,
+            col: el.span.col,
+            message: "<track> requires a <video> parent".into(),
+        }),
         "chart" => lower_chart(el).map(Some),
         "table" => Ok(Some(lower_table(el))),
         "zoom" => Ok(Some(lower_zoom(el))),

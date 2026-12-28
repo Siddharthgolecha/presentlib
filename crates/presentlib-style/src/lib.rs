@@ -8,6 +8,7 @@ mod counters;
 mod css_math;
 mod deck;
 mod declarations;
+mod layout_math;
 mod native_text;
 mod selectors;
 mod smartart;
@@ -15,6 +16,7 @@ mod values;
 
 pub use computed::*;
 pub use deck::*;
+pub use layout_math::{LayoutLengthExpression, LayoutMath, LayoutMathProperty};
 
 #[cfg(test)]
 mod tests {

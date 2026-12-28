@@ -1,12 +1,10 @@
 use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 use presentlib_ir::security;
 use presentlib_ir::{Deck, Node, RawElement as DomElement, RawNode as DomNode, SlideSize};
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::template::{load_template, parse_template};
+use crate::template::{load_template, parse_project_template, parse_template};
 use crate::{CompilerOptions, ParseError};
 
 mod advisories;
@@ -105,13 +103,21 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
     Ok(scan)
 }
 
-pub fn parse_deck(
+pub(crate) fn parse_deck(
     source: &str,
     files: &Files<'_>,
     source_file: Option<&Path>,
     options: &CompilerOptions<'_>,
 ) -> Result<Deck, ParseError> {
-    let mut roots = expand_source_roots(source, files, source_file, options)?;
+    let roots = expand_source_roots(source, files, source_file, options)?;
+    lower_deck(roots, files, options)
+}
+
+pub(crate) fn lower_deck(
+    mut roots: Vec<DomNode>,
+    files: &Files<'_>,
+    options: &CompilerOptions<'_>,
+) -> Result<Deck, ParseError> {
     let mut deck = Deck::default();
 
     let deck_el = find_element_recursive(&roots, "deck");
@@ -141,7 +147,7 @@ pub fn parse_deck(
     Ok(deck)
 }
 
-fn expand_source_roots(
+pub(crate) fn expand_source_roots(
     source: &str,
     files: &Files<'_>,
     source_file: Option<&Path>,
@@ -263,50 +269,46 @@ fn apply_template(
     deck.template = template_override
         .map(|path| path.display().to_string())
         .or_else(|| template_attr.map(str::to_owned));
-    if files.is_project() {
-        // A project held in memory has no corporate template loader; say so instead of ignoring it.
-        if let Some(name) = &deck.template {
-            let (line, col) = deck_el
-                .map(|el| (el.span.line, el.span.col))
-                .unwrap_or((0, 0));
-            return Err(ParseError::Html {
+    let pkg = if files.is_project() {
+        let Some(name) = &deck.template else {
+            return Ok(());
+        };
+        let (line, col) = deck_el
+            .map(|el| (el.span.line, el.span.col))
+            .unwrap_or((1, 1));
+        let pkg = files
+            .read_project_template(name)
+            .and_then(|bytes| parse_project_template(&bytes))
+            .map_err(|source| ParseError::ProjectTemplate {
+                path: name.clone(),
                 line,
                 col,
-                message: format!(
-                    "template '{name}' cannot be loaded: corporate .pptx templates are not supported for in-memory projects"
-                ),
-            });
-        }
-        return Ok(());
-    }
-    let base_dir = files.base_dir();
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let pkg = if let Some(path) = template_override {
-            Some(load_template(path)?)
-        } else if let Some(src) = template_attr {
-            let (_, bytes) = security::read_asset(base_dir, Path::new(src)).map_err(|source| {
+                source,
+            })?;
+        Some(pkg)
+    } else if let Some(path) = template_override {
+        Some(load_template(path)?)
+    } else if let Some(src) = template_attr {
+        let (_, bytes) =
+            security::read_asset(files.base_dir(), Path::new(src)).map_err(|source| {
                 crate::TemplateError::Io {
                     path: src.to_owned(),
                     source,
                 }
             })?;
-            Some(parse_template(&bytes)?)
-        } else {
-            None
-        };
-        if let Some(pkg) = pkg {
-            if !deck.size_explicit {
-                deck.size = SlideSize {
-                    width_pt: pkg.width_pt,
-                    height_pt: pkg.height_pt,
-                };
-            }
-            deck.template_pkg = Some(Arc::new(pkg));
+        Some(parse_template(&bytes)?)
+    } else {
+        None
+    };
+    if let Some(pkg) = pkg {
+        if !deck.size_explicit {
+            deck.size = SlideSize {
+                width_pt: pkg.width_pt,
+                height_pt: pkg.height_pt,
+            };
         }
+        deck.template_pkg = Some(Arc::new(pkg));
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = base_dir;
     Ok(())
 }
 

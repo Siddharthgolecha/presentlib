@@ -18,6 +18,7 @@ cosmic-text.workspace = true
 presentlib-fonts.workspace = true
 image.workspace = true
 serde.workspace = true
+unicode-segmentation = "1"
 
 [dev-dependencies]
 presentlib-parse.workspace = true

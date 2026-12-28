@@ -468,7 +468,7 @@ export class DialogManager {
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.multiple = true;
-    fileInput.accept = "image/*,.ttf,.otf";
+    fileInput.accept = "image/*,audio/*,video/*,.pptx,.potx,.glb,.vtt,.ttf,.otf,.js,.mjs,.csv,.json";
     fileInput.hidden = true;
     fileInput.addEventListener("change", async () => {
       const files = fileInput.files;
@@ -515,7 +515,7 @@ export class DialogManager {
     if (paths.length === 0) {
       const empty = document.createElement("p");
       empty.className = "modal-note";
-      empty.textContent = "This project has no images or fonts yet. Add them here, or drop .png, .jpg, .svg, .ttf or .otf files onto the editor.";
+      empty.textContent = "This project has no assets yet. Add images, media, PowerPoint templates or fonts here, or drop them onto the editor.";
       body.appendChild(empty);
     } else {
       const table = document.createElement("table");
@@ -575,7 +575,7 @@ export class DialogManager {
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.className = "btn";
-    addBtn.append(icon("plus", 14), document.createTextNode("Add image or font"));
+    addBtn.append(icon("plus", 14), document.createTextNode("Add assets"));
     addBtn.addEventListener("click", () => fileInput.click());
     footer.appendChild(addBtn);
     const spacer = document.createElement("span");

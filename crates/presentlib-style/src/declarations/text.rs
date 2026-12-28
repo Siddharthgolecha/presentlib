@@ -1,5 +1,5 @@
 use presentlib_ir::units::{parse_length, parse_pt};
-use presentlib_ir::{HAlign, Length, TextDir, Theme, VAlign, Weight};
+use presentlib_ir::{FontChoice, HAlign, Length, TextDir, Theme, VAlign, Weight};
 
 use crate::{ComputedStyle, ListStyleType, TextDecoration, TextTransform, WhiteSpace};
 
@@ -24,12 +24,25 @@ fn apply_font_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme:
             }
         }
         "font-family" | "font" => {
-            let primary = v.split(',').next().unwrap_or(v);
-            style.font_family = theme.resolve_font(primary);
-            // `heading` and `body` refer to the theme fonts; a named face stays literal, even
-            // when it is the theme's face today.
-            style.font_theme = Theme::font_token_role(primary)
-                .and_then(|role| theme.font_link(role, &style.font_family));
+            let Some(families) = parse_font_family_list(v) else {
+                return false;
+            };
+            let mut choices = families.iter().map(|&token| {
+                let family = if families.len() > 1 && token.eq_ignore_ascii_case("monospace") {
+                    "monospace".to_owned()
+                } else {
+                    theme.resolve_font(token)
+                };
+                FontChoice {
+                    theme: Theme::font_token_role(token)
+                        .and_then(|role| theme.font_link(role, &family)),
+                    family,
+                }
+            });
+            let primary = choices.next().expect("a font list has at least one family");
+            style.font_family = primary.family;
+            style.font_theme = primary.theme;
+            style.font_fallbacks = choices.collect();
         }
         "font-size" => return apply_font_size(v, style),
         "font-weight" => {
@@ -44,6 +57,41 @@ fn apply_font_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme:
         _ => return false,
     }
     true
+}
+
+/// Commas inside quoted family names belong to that name.
+fn parse_font_family_list(value: &str) -> Option<Vec<&str>> {
+    let mut choices = Vec::new();
+    let mut start = 0;
+    let mut quote = None;
+    let mut escaped = false;
+    for (index, ch) in value.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' {
+            escaped = true;
+        } else if Some(ch) == quote {
+            quote = None;
+        } else if quote.is_none() {
+            match ch {
+                '\'' | '"' => quote = Some(ch),
+                ',' => {
+                    choices.push(value[start..index].trim());
+                    start = index + 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    choices.push(value[start..].trim());
+    (quote.is_none()
+        && !escaped
+        && choices
+            .iter()
+            .all(|choice| !choice.trim_matches(['\'', '"']).trim().is_empty()))
+    .then_some(choices)
 }
 
 fn apply_font_size(v: &str, style: &mut ComputedStyle) -> bool {

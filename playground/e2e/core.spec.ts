@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import type { PresentlibClient } from "../src/sdk/client";
 import { deck, editorText, exportVia, inspectPptx, isZip, loadExample, openApp, readDownload, setSource, slideCount, waitReady } from "./helpers";
 
 test.describe("loading", () => {
@@ -137,11 +139,48 @@ test.describe("diagnostics and recovery", () => {
     await expect(page.getByTestId("compiler-status")).toContainText("Ready");
   });
 
-  test("unsupported script content is reported, not silently ignored", async ({ page }) => {
+  test("deck scripts have no browser document", async ({ page }) => {
     await openApp(page);
     await setSource(page, deck(["<h1>scripted</h1><script>document.title = 'x'</script>"]));
     await page.getByTestId("problems-count").click();
     await expect(page.getByTestId("problem-item").first()).toContainText(/script/i);
+  });
+
+  test("runs project modules and uploaded CSV and JSON in the script worker", async ({ page }) => {
+    await openApp(page);
+    const folder = new URL("../../examples/guide/05-data-driven-decks/modules/", import.meta.url);
+    const read = (path: string) => readFileSync(new URL(path, folder), "utf8");
+    const request = {
+      entry: "deck.html",
+      files: {
+        "deck.html": read("deck.html"),
+        "scripts/summary.js": read("scripts/summary.js"),
+        "scripts/visits.js": read("scripts/visits.js"),
+      },
+    };
+    const result = await page.evaluate(async ({ request, csv, metadata }) => {
+      const { client } = (window as unknown as { __presentlib: { client: PresentlibClient } }).__presentlib;
+      await client.addAsset("data/visits.csv", new TextEncoder().encode(csv));
+      await client.addAsset("data/metadata.json", new TextEncoder().encode(metadata));
+      const outcome = await client.compile(request);
+      const pptx = outcome.kind === "ok" ? (await client.exportPptx(request)).bytes : [];
+      return { outcome, pptx: Array.from(pptx) };
+    }, { request, csv: read("data/visits.csv"), metadata: read("data/metadata.json") });
+    expect(result.outcome.kind).toBe("ok");
+    if (result.outcome.kind === "ok") {
+      expect(result.outcome.response.svgs[0]).toContain("2180");
+    }
+    expect(inspectPptx(Uint8Array.from(result.pptx)).texts.join(" ")).toContain("2180");
+  });
+
+  test("recovers after a deck script exceeds its time limit", async ({ page }) => {
+    await openApp(page);
+    await setSource(page, "<deck><script>while (true) {}</script><slide><h1>Busy</h1></slide></deck>");
+    await expect(page.getByTestId("preview-stale")).toBeVisible();
+    await page.getByTestId("problems-count").click();
+    await expect(page.getByTestId("problem-item").first()).toContainText(/time budget/);
+    await setSource(page, "<deck><script>const label = 'Worker recovered';</script><slide><h1>{{ label }}</h1></slide></deck>");
+    await expect(page.getByTestId("preview")).toContainText("Worker recovered");
   });
 
   test("a deck that produces an SVG never injects a script into the page", async ({ page }) => {

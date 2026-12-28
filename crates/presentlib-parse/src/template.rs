@@ -101,6 +101,34 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
     })
 }
 
+/// Load a template supplied by an in-memory project. Reject archives that would leave the
+/// generated presentation without the referenced masters or layouts.
+pub(crate) fn parse_project_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
+    let pkg = parse_template(bytes)?;
+    let contains_master = |name: &str| {
+        pkg.preserved_entries
+            .iter()
+            .any(|part| part.zip_path == name && name.starts_with("ppt/slideMasters/"))
+    };
+    if pkg.master_paths.is_empty()
+        || !pkg.master_paths.iter().all(|name| contains_master(name))
+        || pkg.layouts.is_empty()
+        || !pkg.layouts.iter().all(|layout| {
+            layout
+                .master_path
+                .as_ref()
+                .is_some_and(|master| pkg.master_paths.contains(master))
+        })
+    {
+        return Err(TemplateError::Xml {
+            part: "ppt/presentation.xml".into(),
+            message: "an uploaded template must provide slide layouts linked to its slide masters"
+                .into(),
+        });
+    }
+    Ok(pkg)
+}
+
 /// The sha256 of `bytes`, as lowercase hex.
 pub fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))

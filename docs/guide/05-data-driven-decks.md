@@ -28,7 +28,7 @@ Template expansion runs after `<include>` files are merged and before CSS stylin
 
 Plain static slide decks skip JavaScript initialization entirely.
 
-Template expansion is supported in the CLI and Python bindings. WebAssembly builds (`presentlib-wasm`) have no script engine: `<script>` elements are stripped, `{{ ... }}` expressions remain as literal text, and `p-for` and `p-if` are not evaluated. Static components and `<template>` definitions, which use none of these, still expand there. The built-in components come with the script engine, so WebAssembly builds do not have them.
+The CLI, Python bindings, and Playground expand deck templates. The Playground runs QuickJS in a separate worker and uses the project's uploaded scripts and data. The standalone WebAssembly compiler accepts static or pre-expanded decks.
 
 ```mermaid
 flowchart TD

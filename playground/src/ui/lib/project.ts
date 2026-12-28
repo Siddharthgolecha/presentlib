@@ -22,7 +22,7 @@ export const LIMITS = {
 /** Name of the manifest inside exported zips; a project cannot use it as a file path. */
 export const MANIFEST_PATH = "project.json";
 
-export const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(["html", "htm", "css", "svg", "txt", "md", "json"]);
+export const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(["html", "htm", "css", "svg", "txt", "md", "json", "js", "mjs", "csv"]);
 
 /** Lower-case extension without the dot, or "". */
 export function extensionOf(path: string): string {

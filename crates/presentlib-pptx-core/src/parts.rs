@@ -83,6 +83,7 @@ pub struct PackageParts {
     media: Vec<MediaItem>,
     images: HashMap<u64, Vec<usize>>,
     sounds: HashMap<u64, Vec<usize>>,
+    models: HashMap<u64, Vec<usize>>,
     pub charts: Vec<ChartPart>,
     pub diagrams: Vec<DiagramPart>,
     /// One static PNG thumbnail per slide, rendered by presentlib-svg for native Zoom covers.
@@ -168,6 +169,19 @@ impl PackageParts {
             &ext,
             bytes,
         )
+    }
+
+    /// Embed a verified binary glTF part, reusing byte-identical model assets.
+    pub fn embed_model3d(&mut self, bytes: Vec<u8>) -> String {
+        register_media(
+            &mut self.media,
+            &mut self.models,
+            self.media_offset,
+            "model3d",
+            "glb",
+            bytes,
+        )
+        .slide_target()
     }
 
     /// Embed a presentation cue or background track, reusing identical audio parts.

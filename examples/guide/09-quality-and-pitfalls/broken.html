@@ -14,8 +14,8 @@
     .rank { background: surface; border-radius: 6pt; padding: 8pt; gap: 2pt; }
     .source { font-size: 10.5pt; color: muted; }
 
-    /* 1. Mixes a percentage with points, so the declaration is skipped with an advisory. */
-    .cards { width: calc(100% - 40pt); gap: 16pt; }
+    /* 1. CSS math multiplication requires a unitless operand. */
+    .cards { width: calc(100% * 40pt); gap: 16pt; }
   </style>
 
   <!-- 2. Overflow: a text element with a fixed height smaller than its text. -->

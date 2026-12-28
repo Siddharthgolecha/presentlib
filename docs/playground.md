@@ -74,14 +74,33 @@ The playground is the WebAssembly build of the compiler, so it supports a subset
 | Area | In the playground |
 | --- | --- |
 | HTML and CSS | The same parser, cascade and layout as the CLI, including Flexbox, Grid, tables, charts, shapes, equations and diagrams that need no external tool |
-| Scripting | **Not available.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed. See [JavaScript and templates](js-templates.md) |
+| Scripting | A separate QuickJS worker expands scripts and templates at build time. Add local JS, CSV, and JSON as project files. See [JavaScript and templates](js-templates.md) and the [library visits example](../examples/guide/05-data-driven-decks/modules/deck.html). |
 | Playback | Fullscreen plays [transitions](transitions.md) and [object animations](animations.md), including sounds and music from imported project assets. Pass literal JSON to `animate-sequence`. |
-| File system | **None.** There is no base directory. `<include>`, `<slide src>`, `<link href>` and templates cannot read files. Put text files in the project and add images and fonts through the editor |
+| Project files | `<include>`, `<slide src>`, `<link href>` and `<deck template>` resolve against the uploaded project files and assets. |
+| Corporate templates | Upload a `.potx` or `.pptx` for its slide masters, layouts, and themes. The exported deck retains its native placeholders. |
 | Fonts | Only the **bundled** fonts, plus fonts you add. Operating-system fonts are never used |
 | External diagram engines | Not available. The default diagram provider is used |
 
-If a deck needs scripts or data files, expand it with the CLI or Python first and paste the expanded
-HTML. The [integration guide](guide/08-integration.md#webassembly) explains the trade-offs.
+Use Add File to load the HTML, JavaScript, CSV, and JSON files of a scripted project. Keep their relative paths as authored. The [integration guide](guide/08-integration.md#webassembly) describes standalone WebAssembly compilation.
+
+## Using a PowerPoint template
+
+Open **Assets** and upload your `.potx` or `.pptx`. Reference its uploaded file name in `template`
+and use a layout name from the file. For example, upload
+[the sample template](../test-support/templates/fixture-rev1.potx), paste this source, and export as PowerPoint.
+
+```html
+<deck template="fixture-rev1.potx" bind="auto" footers="template">
+  <slide layout="Light/Title and Content">
+    <h1>Quarterly review</h1>
+    <p>Service reliability improved across all regions.</p>
+  </slide>
+</deck>
+```
+
+The preview uses inherited slide size, backgrounds, theme colors, and placeholder positions and
+formatting. PowerPoint displays the full inherited slide master and layout artwork after export.
+Template inspection and migration commands run in the native CLI.
 
 ## Browser preview versus PowerPoint
 
@@ -117,13 +136,12 @@ families by name and do not embed the font files.
 
 ## Sharing and privacy
 
-- **Nothing leaves your browser.** The page has no backend. Your source, images and fonts are compiled
+- **Nothing leaves your browser.** The page has no backend. Your source and project assets are compiled
   in a Web Worker in your tab, stored in your browser's local storage and never uploaded. The page's
   Content Security Policy forbids connections to other origins.
 - **Sharing is explicit.** The *Share* action encodes the text files into the URL fragment
   (`#p=...`), which browsers do not send to servers. Nothing is shared until you copy that link. A
-  link carries at most 8 KiB of data, and the page tells you when a project does not fit. Images and
-  fonts are not part of a link; use the project `.zip` for those.
+  link carries at most 8 KiB of data, and the page tells you when a project does not fit. Binary assets are not part of a link; use the project `.zip` for those.
 - **Opening a shared link** shows the decoded project. Size limits apply after decompression.
 - **Reset** clears the stored project.
 
@@ -136,7 +154,7 @@ the tab:
 | --- | --- |
 | Text source per request (all text files together) | 2 MiB |
 | Slides | 200 |
-| Image and font assets (per file / total / count) | 16 MiB / 64 MiB / 512 |
+| Assets (per file / total / count) | 16 MiB / 64 MiB / 512 |
 | Layout nodes | 100 000 |
 
 A compile that runs longer than 10 seconds is stopped: the worker is restarted, your assets and fonts
@@ -188,8 +206,10 @@ Editor shortcuts:
 | `compile-timeout` | The deck is too large or too complex for 10 seconds. Reduce the slide count or the number of layout nodes. |
 | `internal-panic` | A compiler bug. The page recovered by restarting the worker. Please [report it](https://github.com/Siddharthgolecha/presentlib/issues) with the deck. |
 | `limit-exceeded` | One of the [limits](#limits) was reached. |
-| `unsupported-script` | `<script>` and templates are not available here. Expand the deck first. |
-| `missing-asset` or `missing-font` | The file is not in the project. Add the image or font through the editor and reference it by its project path. |
+| `script-expansion` | Deck JavaScript or template expansion failed. The diagnostic gives the script or element location when available. |
+| `script-timeout` | The script exceeded its time budget. Correct the script and compile again. |
+| `invalid-template` | The uploaded PowerPoint file cannot be used as a template. Check the file format and the named package part in the diagnostic. |
+| `missing-asset` or `missing-font` | The file is not in the project. Add the file through the editor and reference it by its project path. |
 | Text looks different in PowerPoint | See [Browser preview versus PowerPoint](#browser-preview-versus-powerpoint). |
 | A shared link does not open | The link was cut off by a chat or e-mail client, or the project is over the limits. Ask for the `.zip` instead. |
 
@@ -206,7 +226,7 @@ editor/preview tab switch, but a desktop browser is the intended environment.
 
 `.github/workflows/playground.yml` builds and publishes the playground:
 
-1. **wasm.** Builds the compiler for `wasm32-unknown-unknown` with `scripts/build-wasm.sh`. The
+1. **wasm.** Builds the compiler for `wasm32-unknown-unknown` and script worker for `wasm32-wasip1` with `scripts/build-wasm.sh`. The
    `wasm-bindgen` command-line tool is installed at exactly the version pinned in `Cargo.lock`
    (printed by `scripts/wasm-bindgen-version.py`).
 2. **web.** `npm ci`, typecheck, unit tests and the production build.
@@ -236,7 +256,7 @@ npm ci
 npm run build          # output in playground/dist
 ```
 
-`scripts/build-wasm.sh` needs the Rust `wasm32-unknown-unknown` target, the `wasm-bindgen` command-line
+`scripts/build-wasm.sh` needs the Rust `wasm32-unknown-unknown` and `wasm32-wasip1` targets, the `wasm-bindgen` command-line
 tool at the version in `Cargo.lock`, and `wasm-opt` from [binaryen](https://github.com/WebAssembly/binaryen).
 It writes the generated package to `playground/src/wasm/pkg/` and the build metadata to
 `playground/public/build-info.json`.

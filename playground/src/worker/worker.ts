@@ -1,3 +1,4 @@
+import { ScriptExpander } from "./script-expander.js";
 import type {
   BuildInfo,
   CompileResponse,
@@ -13,6 +14,7 @@ type CompilerInstance = InstanceType<WasmModule["Compiler"]>;
 
 let wasmModule: WasmModule | null = null;
 let compiler: CompilerInstance | null = null;
+const scripts = new ScriptExpander();
 let isDead = false;
 let debugEnabled = false;
 
@@ -103,7 +105,7 @@ async function handleInit(req: Extract<WorkerRequest, { type: "init" }>): Promis
   }
 }
 
-function handleMessage(event: MessageEvent<WorkerRequest>): void {
+async function handleMessage(event: MessageEvent<WorkerRequest>): Promise<void> {
   const req = event.data;
   if (!req || typeof req !== "object" || typeof req.id !== "number") {
     return;
@@ -120,7 +122,7 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
   }
 
   if (req.type === "init") {
-    void handleInit(req);
+    await handleInit(req);
     return;
   }
 
@@ -138,7 +140,7 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
     switch (req.type) {
       case "compile": {
         const start = performance.now();
-        const responseJson = compiler.compile(JSON.stringify(req.request));
+        const responseJson = compiler.compile(JSON.stringify(await scripts.expand(req.request)));
         const response: CompileResponse = JSON.parse(responseJson);
         const elapsedMs = performance.now() - start;
         postResponse({
@@ -157,7 +159,7 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
       }
 
       case "pptx": {
-        const bytes = compiler.compilePptx(JSON.stringify(req.request));
+        const bytes = compiler.compilePptx(JSON.stringify(await scripts.expand(req.request)));
         const copy = new Uint8Array(bytes.byteLength);
         copy.set(bytes);
         const buffer = copy.buffer as ArrayBuffer;
@@ -174,7 +176,9 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
       }
 
       case "addAsset": {
-        compiler.addAsset(req.path, new Uint8Array(req.bytes));
+        const bytes = new Uint8Array(req.bytes);
+        compiler.addAsset(req.path, bytes);
+        scripts.rememberAsset(req.path, bytes);
         postResponse({
           type: "ok",
           id: req.id,
@@ -184,6 +188,7 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
 
       case "removeAsset": {
         const removed = compiler.removeAsset(req.path);
+        scripts.removeAsset(req.path);
         postResponse({
           type: "ok",
           id: req.id,
@@ -194,6 +199,7 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
 
       case "clearAssets": {
         compiler.clearAssets();
+        scripts.clearAssets();
         postResponse({
           type: "ok",
           id: req.id,
@@ -210,6 +216,10 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
           throw error;
         }
         compiler.replaceAssets(batch);
+        scripts.clearAssets();
+        for (const { path, bytes } of req.assets) {
+          scripts.rememberAsset(path, new Uint8Array(bytes));
+        }
         postResponse({ type: "ok", id: req.id });
         break;
       }
@@ -226,7 +236,7 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
       }
 
       case "inspect": {
-        const inspectJson = compiler.inspect(JSON.stringify(req.request));
+        const inspectJson = compiler.inspect(JSON.stringify(await scripts.expand(req.request)));
         const inspection: Inspection = JSON.parse(inspectJson);
         postResponse({
           type: "inspected",
@@ -307,4 +317,9 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
   }
 }
 
-self.addEventListener("message", handleMessage);
+// The script worker adds an asynchronous phase. Keep asset changes, exports,
+// and playback requests in the same order as messages from the client.
+let queue: Promise<void> = Promise.resolve();
+self.addEventListener("message", (event: MessageEvent<WorkerRequest>) => {
+  queue = queue.then(() => handleMessage(event));
+});

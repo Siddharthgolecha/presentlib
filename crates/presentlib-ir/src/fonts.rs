@@ -12,6 +12,15 @@ use std::fmt::Debug;
 
 use serde::{Deserialize, Serialize};
 
+use crate::ThemeFont;
+
+/// One candidate from an ordered CSS font-family list.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FontChoice {
+    pub family: String,
+    pub theme: Option<ThemeFont>,
+}
+
 /// CSS generic family a resolved face belongs to; the last entry of an SVG `font-family` stack.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum GenericFamily {
@@ -83,7 +92,7 @@ fn is_generic_keyword(name: &str) -> bool {
 
 /// A family name as a CSS `<family-name>`: bare when every word is an identifier, else quoted.
 /// Quotes and backslashes inside the name are escaped; the caller XML-escapes the whole value.
-fn css_family(name: &str) -> String {
+pub fn css_family(name: &str) -> String {
     let bare = !name.is_empty()
         && name.split(' ').all(|word| {
             let mut chars = word.chars();

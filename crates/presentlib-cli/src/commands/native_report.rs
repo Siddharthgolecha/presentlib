@@ -13,6 +13,7 @@ mod animation;
 mod audio;
 mod charts;
 mod feature;
+pub(super) mod model3d;
 mod package;
 mod smartart;
 mod zoom;

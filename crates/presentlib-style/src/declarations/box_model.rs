@@ -58,9 +58,10 @@ pub(super) fn apply_box_model_declaration(
         }
         _ => return false,
     };
-    if let Some(length) = spacing_length(value, true) {
-        *target = Some(length);
-    }
+    let Some(length) = spacing_length(value, true) else {
+        return false;
+    };
+    *target = Some(length);
     true
 }
 

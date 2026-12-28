@@ -252,6 +252,8 @@ Only the attributes in this table work. Other CSS property names, such as `min-w
 | `svg` | Inline vector graphic (native `asvg:svgBlip`) | [Vector graphics](#vector-graphics-icons-and-media) |
 | `icon` | Built-in Lucide icon | [Vector graphics](#vector-graphics-icons-and-media) |
 | `video`, `audio` | Embedded media with poster | [Vector graphics](#vector-graphics-icons-and-media) |
+| `track` | Caption or subtitle track nested in a video | [Vector graphics](#vector-graphics-icons-and-media) |
+| `model3d` | Editable PowerPoint 3D model with a static poster | [3D model](#model3d) |
 | `diagram` | Mermaid flowchart / sequence diagram as native shapes | [Diagrams](#diagrams) |
 | `spacer` | Flexible gap | [Shapes](#shapes-images-dividers-math) |
 | `math` | LaTeX equation | [Shapes](#shapes-images-dividers-math) |
@@ -385,6 +387,15 @@ Children are the shape's label and use [inline markup](#text-and-inline-markup).
 <shape kind="chevron" bg="primary" color="white" text-align="center" valign="middle" width="140pt" height="48pt">Plan</shape>
 ```
 
+Use `freeform-geometry` on a rectangular `<shape>` to retain an editable DrawingML
+path. Its value is JSON with a `paths` array. Each path has a positive integer
+`width` and `height` for its coordinate space and a `commands` array starting with
+`{"move":[x,y]}`. Commands also accept `{"line":[x,y]}`,
+`{"quadratic":[[cx,cy],[x,y]]}`,
+`{"cubic":[[cx1,cy1],[cx2,cy2],[x,y]]}`, and `"close"`. Coordinates are
+literal integers. Set `no_fill` or `no_stroke` to `true` to disable that paint
+on an individual path. The shape's fill and outline apply to the other paths.
+
 ### `<img>` / `<image>`
 
 | Attribute | Values | Default |
@@ -435,6 +446,21 @@ In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `as
 
 About 80 icons are built in (arrows, chevrons, status, charts, files, people, devices, commerce). An unknown name renders nothing. Icons are MIT-licensed [Lucide](https://lucide.dev) glyphs.
 
+### `<model3d>`
+
+Embed a local, self-contained binary glTF 2.0 file as an editable PowerPoint 3D model.
+
+```html
+<model3d src="cube.glb" poster="cube.png" yaw="35" pitch="-25"
+  width="240pt" height="240pt" alt="Blue cube shown from above" />
+```
+
+`poster` points to a local PNG. It supplies the static SVG preview and the PowerPoint fallback. Prepare it to match the initial view. `pitch`, `yaw`, and `roll` rotate about X, Y, and Z in degrees between -360 and 360. The default angle is zero on each axis.
+
+The editable object and its camera and placement survive decompilation and rebuild. Decompilation writes an optional `native-view` with the recovered PowerPoint view values. The decompiler reports view features it cannot preserve, such as custom lighting and model-specific animations.
+
+[Runnable cube example](../examples/model3d/deck.html)
+
 ### `<video>` and `<audio>`
 
 | Attribute | Meaning |
@@ -446,6 +472,24 @@ About 80 icons are built in (arrows, chevrons, status, charts, files, people, de
 | `muted` | Mute audio |
 
 The file is embedded in the `.pptx`, so the output can be large. Default size is 320x180 pt (video) and 260x56 pt (audio). The SVG preview shows the poster with a play button.
+
+Add a local UTF-8 WebVTT file as a child of `<video>` to make captions selectable in PowerPoint and the Studio and Playground presenters.
+
+| `<track>` attribute | Meaning |
+|---|---|
+| `src` (required) | Local `.vtt` file relative to the deck. |
+| `label` (required) | Display name for the track. |
+| `kind` | `captions` or `subtitles`; defaults to `subtitles`. |
+| `srclang` | Language tag, such as `en` or `fr-CA`. |
+| `default` | Select this track by default in browser playback. At most one track per video can be default. |
+
+```html
+<video src="apollo11-liftoff.mp4" poster="apollo11-liftoff-poster.jpg">
+  <track kind="captions" src="apollo11-liftoff.en.vtt" srclang="en" label="English" default />
+</video>
+```
+
+PowerPoint uses its own caption setting. Decompile preserves embedded WebVTT bytes, labels, and languages, and keeps the `kind` and `default` authored in Presentlib. [PowerPoint Track Part](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/dc11428a-4c7e-4e40-a94d-e78631c54bd5)
 
 ## Diagrams
 

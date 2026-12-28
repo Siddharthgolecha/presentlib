@@ -3,6 +3,7 @@
 pub mod animation;
 pub mod assets;
 pub mod audio;
+pub mod captions;
 pub mod chart;
 #[doc(hidden)]
 pub mod component;
@@ -10,9 +11,11 @@ pub mod css;
 pub mod document;
 pub mod dom;
 pub mod fonts;
+pub mod freeform;
 pub mod highlight;
 pub mod icons;
 pub mod line_spacing;
+pub mod model3d;
 pub mod picture_mask;
 pub mod security;
 pub mod smartart;
@@ -63,8 +66,10 @@ pub use document::{
     TableCellOverlay, TextDir, TextField, VAlign, ZoomKind,
 };
 pub use document::{SourceBranch, SourceElement};
-pub use dom::{RawElement, RawNode};
-pub use fonts::{FontResolver, GenericFamily, Resolution, ResolutionKind, WithLoadedFamilies};
+pub use dom::{ExpandedNode, RawElement, RawNode, pack_expanded_markup, unpack_expanded_markup};
+pub use fonts::{
+    FontChoice, FontResolver, GenericFamily, Resolution, ResolutionKind, WithLoadedFamilies,
+};
 pub use smartart::{
     SmartArtColorScheme, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle,
     SmartArtRole, SmartArtSpec,

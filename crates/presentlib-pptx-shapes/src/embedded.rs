@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use presentlib_ir::captions::{CaptionTrack, TRACK_RELATIONSHIP, valid_webvtt};
 use presentlib_ir::{ChartSpec, MediaKind, SmartArtSpec};
 use presentlib_layout::LayoutNode;
 
@@ -142,6 +143,7 @@ pub struct MediaInputs<'a> {
     pub autoplay: bool,
     pub loop_playback: bool,
     pub muted: bool,
+    pub tracks: &'a [CaptionTrack],
 }
 
 /// Embed a `<video>` or `<audio>` file with poster frame and PowerPoint media relationships.
@@ -155,7 +157,27 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
     else {
         return;
     };
-    let id = emit_media_with_target(em, inputs.ln, inputs.kind, inputs.poster, media_target);
+    let caption_relationships: Vec<_> = inputs
+        .tracks
+        .iter()
+        .filter_map(|track| {
+            let bytes = em.assets.read(&track.src)?;
+            if !valid_webvtt(&bytes) {
+                return None;
+            }
+            let target = em.parts.embed_media_bytes("vtt", bytes);
+            let rid = add_rel(&mut em.rels, TRACK_RELATIONSHIP.into(), target, false);
+            Some((track, rid))
+        })
+        .collect();
+    let id = emit_media_with_target(
+        em,
+        inputs.ln,
+        inputs.kind,
+        inputs.poster,
+        media_target,
+        &caption_relationships,
+    );
     if inputs.autoplay || inputs.loop_playback || inputs.muted {
         em.media_timing.push(MediaTiming {
             spid: id,
@@ -197,6 +219,7 @@ pub fn emit_background_audio(
         MediaKind::Audio,
         None,
         target,
+        &[],
     ))
 }
 
@@ -206,6 +229,7 @@ fn emit_media_with_target(
     kind: MediaKind,
     poster: Option<&str>,
     media_target: String,
+    captions: &[(&CaptionTrack, String)],
 ) -> u32 {
     let is_video = kind == MediaKind::Video;
     let poster_target = poster
@@ -238,6 +262,7 @@ fn emit_media_with_target(
             media_link_rid: &media_link_rid,
             media_embed_rid: &media_embed_rid,
             is_video,
+            captions,
         },
     );
     id

@@ -129,32 +129,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     };
     cx.initialize_deck_counters(&root_default);
 
-    // A slide on another master (or a layout with its own colour map) gets that layout's
-    // theme; one theme per layout, built the same way as the deck's.
-    let mut layout_themes: HashMap<String, Option<(Theme, ComputedStyle)>> = HashMap::new();
-    if let Some(tpl) = deck
-        .template_pkg
-        .as_deref()
-        .filter(|_| !deck.theme_explicit)
-    {
-        for s in &deck.slides {
-            let Some(layout) = tpl.resolve_slide_layout(s.layout.as_deref()) else {
-                continue;
-            };
-            layout_themes
-                .entry(layout.zip_path.clone())
-                .or_insert_with(|| {
-                    let mut own = Theme::by_name(&deck.theme);
-                    tpl.apply_layout_theme(Some(&layout.zip_path), &mut own);
-                    own.apply_css_vars(&root_vars);
-                    own.scale_text_styles(scale);
-                    (own != theme).then(|| {
-                        let default = root_default_for_deck(deck, &own);
-                        (own, default)
-                    })
-                });
-        }
-    }
+    let layout_themes = layout_themes(deck, &theme, &root_vars, scale);
     let slides = deck
         .slides
         .iter()
@@ -224,6 +199,39 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     }
 }
 
+fn layout_themes(
+    deck: &Deck,
+    theme: &Theme,
+    root_vars: &HashMap<String, String>,
+    scale: f32,
+) -> HashMap<String, Option<(Theme, ComputedStyle)>> {
+    // A slide on another master (or a layout with its own colour map) gets that layout's
+    // theme; one theme per layout, built the same way as the deck's.
+    let mut themes = HashMap::new();
+    if let Some(tpl) = deck
+        .template_pkg
+        .as_deref()
+        .filter(|_| !deck.theme_explicit)
+    {
+        for slide in &deck.slides {
+            let Some(layout) = tpl.resolve_slide_layout(slide.layout.as_deref()) else {
+                continue;
+            };
+            themes.entry(layout.zip_path.clone()).or_insert_with(|| {
+                let mut own = Theme::by_name(&deck.theme);
+                tpl.apply_layout_theme(Some(&layout.zip_path), &mut own);
+                own.apply_css_vars(root_vars);
+                own.scale_text_styles(scale);
+                (own != *theme).then(|| {
+                    let default = root_default_for_deck(deck, &own);
+                    (own, default)
+                })
+            });
+        }
+    }
+    themes
+}
+
 fn collect_deck_root_inputs(
     deck: &Deck,
 ) -> (HashMap<String, String>, Vec<FontFaceRule>, Vec<Diagnostic>) {
@@ -277,6 +285,7 @@ fn style_root(
         pos: only_child,
     };
     let mut styled = style_node(root, &[ancestor], only_child, root_default, cx);
+    styled.style.clear_explicit_size_math();
     styled.style.width = Length::Pt(size.width_pt);
     styled.style.height = Length::Pt(size.height_pt);
     styled
@@ -457,6 +466,7 @@ pub(crate) fn apply_placeholder_text_base(style: &mut ComputedStyle, text: &Temp
     }
     if let Some(family) = &text.font_family {
         style.font_family.clone_from(family);
+        style.font_fallbacks.clear();
         // The placeholder inherits its face; the writer leaves it out.
         style.font_theme = None;
     }

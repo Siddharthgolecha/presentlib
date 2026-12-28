@@ -46,6 +46,22 @@ pub(crate) fn apply_html_attrs(
         let Some(value) = expand_vars(raw_value, cx.vars) else {
             continue;
         };
+        let layout_prop = match name.as_str() {
+            "width" | "height" => Some(name.as_str()),
+            "x" | "left" => Some("left"),
+            "y" | "top" => Some("top"),
+            _ => None,
+        };
+        if let Some(property) = layout_prop
+            && crate::layout_math::apply_layout_math(property, &value, cx.env, style, cx.theme)
+                == Some(true)
+        {
+            if matches!(property, "left" | "top") {
+                style.position = Position::Absolute;
+            }
+            on_declaration(name);
+            continue;
+        }
         let value = if takes_lengths(name) {
             let Some(resolved) = resolve_lengths(&value, cx.env) else {
                 continue;

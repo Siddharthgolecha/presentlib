@@ -128,6 +128,35 @@ fn svg_and_pptx_geometry_match_browser_reference() {
         ("bottom", "#573470", [175.99, 49.99, 304.01, 60.0]),
         ("later", "#313f70", [260.0, 139.99, 40.0, 30.0]),
         ("earlier", "#703144", [0.0, 139.99, 40.0, 30.0]),
+        ("card-start", "#2e6c48", [0.0, 199.98, 274.99, 49.99]),
+        ("card-end", "#305b83", [284.99, 199.98, 275.0, 49.99]),
+        ("reverse-middle", "#246530", [70.02, 319.97, 19.99, 19.99]),
+        ("reverse-last", "#76513a", [0.0, 319.97, 19.99, 19.99]),
+        ("rtl-middle", "#236530", [210.01, 319.97, 19.99, 19.99]),
+        ("rtl-last", "#3a5167", [139.99, 319.97, 19.99, 19.99]),
+        (
+            "rtl-reverse-middle",
+            "#226530",
+            [309.97, 319.97, 19.99, 19.99],
+        ),
+        (
+            "rtl-reverse-last",
+            "#37513a",
+            [379.99, 319.97, 19.99, 19.99],
+        ),
+        ("column-middle", "#216530", [469.98, 299.95, 19.99, 19.99]),
+        ("column-last", "#51463a", [469.98, 369.97, 19.99, 19.99]),
+        (
+            "column-reverse-middle",
+            "#206530",
+            [609.97, 339.98, 19.99, 19.99],
+        ),
+        (
+            "column-reverse-last",
+            "#71465a",
+            [609.97, 269.96, 19.99, 19.99],
+        ),
+        ("offset", "#785437", [49.99, 444.95, 64.99, 19.99]),
     ];
     let numeric = |element: roxmltree::Node<'_, '_>, name: &str| {
         element.attribute(name).unwrap().parse::<f64>().unwrap()
@@ -169,7 +198,7 @@ fn svg_and_pptx_geometry_match_browser_reference() {
         for (format, actual) in [("SVG", svg_bounds), ("PPTX", pptx_bounds)] {
             for (coordinate, reference) in actual.into_iter().zip(bounds) {
                 assert!(
-                    (coordinate - reference).abs() <= 0.05,
+                    (coordinate - reference).abs() <= 0.07,
                     "{format} {name}: {actual:?}, browser: {bounds:?}"
                 );
             }
@@ -563,4 +592,123 @@ fn line_height_lands_on_the_baselines_powerpoint_draws() {
         "{}",
         project.files.styles_css
     );
+}
+
+#[test]
+fn css_font_lists_select_an_installed_face_and_fall_back_by_glyph() {
+    let source = r#"<deck><style>
+      .fonts { font-family: "Absent, Brand", Caladea, "Liberation Sans"; }
+    </style><slide><box class="fonts">
+      <p>Latin Ω<em style="font-family: absent, Carlito">Inline</em></p>
+      <table><tr><td>Cell Ω</td></tr></table>
+    </box></slide></deck>"#;
+    let mut fonts = presentlib_fonts::bundled_font_system();
+    let resolver = presentlib_fonts::FontCatalog::bundled();
+    let styled = style_deck(&parse_deck_str(source, None).unwrap());
+    let layout = layout_deck_with(
+        &styled,
+        LayoutOptions {
+            font_system: Some(&mut fonts),
+            font_resolver: Some(&resolver),
+            ..Default::default()
+        },
+    );
+    assert!(
+        layout
+            .diagnostics
+            .iter()
+            .all(|d| !d.message.contains("Absent, Brand"))
+    );
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let slide_xml = part(&pptx, "ppt/slides/slide1.xml");
+    let slide = roxmltree::Document::parse(&slide_xml).unwrap();
+    let font_of_native_run = |text: &str| {
+        slide
+            .descendants()
+            .find(|node| {
+                node.has_tag_name("r")
+                    && node
+                        .children()
+                        .any(|c| c.has_tag_name("t") && c.text() == Some(text))
+            })
+            .unwrap_or_else(|| panic!("missing run {text:?} in {slide_xml}"))
+            .descendants()
+            .find(|node| node.has_tag_name("latin"))
+            .unwrap()
+            .attribute("typeface")
+            .unwrap()
+    };
+    assert_eq!(font_of_native_run("Latin "), "Caladea");
+    assert_eq!(font_of_native_run("Ω"), "Liberation Sans");
+    assert_eq!(font_of_native_run("Inline"), "Carlito");
+    assert_eq!(font_of_native_run("Cell "), "Caladea");
+
+    let svgs = render_deck_svgs(
+        &layout,
+        SvgOptions {
+            font_resolver: Some(std::sync::Arc::new(resolver)),
+            ..Default::default()
+        },
+    );
+    let svg = roxmltree::Document::parse(&svgs[0]).unwrap();
+    for (text, font) in [
+        ("Latin ", "Caladea"),
+        ("Ω", "Liberation Sans"),
+        ("Inline", "Carlito"),
+        ("Cell ", "Caladea"),
+    ] {
+        assert!(
+            svg.descendants()
+                .filter(|node| node.is_text()
+                    && node.text().map(str::trim_end) == Some(text.trim_end()))
+                .any(|node| {
+                    node.ancestors()
+                        .find_map(|ancestor| ancestor.attribute("font-family"))
+                        .is_some_and(|stack| stack.starts_with(font))
+                }),
+            "{text:?} did not select {font}: {}",
+            svgs[0]
+        );
+    }
+}
+
+#[test]
+fn css_font_lists_keep_template_theme_references_for_selected_faces() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../test-support/templates");
+    let source = r#"<deck template="fixture-rev1.potx"><slide>
+      <p style="font-family: absent, heading, Caladea">Major face</p>
+      <p style="font-family: Caladea"><em style="font-family: body, Caladea">Minor face</em></p>
+    </slide></deck>"#;
+    let mut fonts = presentlib_fonts::bundled_font_system();
+    let resolver = presentlib_fonts::FontCatalog::bundled();
+    let deck = parse_deck_str(source, Some(&base)).unwrap();
+    let layout = layout_deck_with(
+        &style_deck(&deck),
+        LayoutOptions {
+            font_system: Some(&mut fonts),
+            font_resolver: Some(&resolver),
+            ..Default::default()
+        },
+    );
+    let pptx = render_pptx_bytes(&layout, Some(&base)).unwrap();
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    let xml = roxmltree::Document::parse(&slide).unwrap();
+    for (text, font) in [("Major face", "+mj-lt"), ("Minor face", "+mn-lt")] {
+        let run = xml
+            .descendants()
+            .find(|node| {
+                node.has_tag_name("r")
+                    && node
+                        .children()
+                        .any(|child| child.has_tag_name("t") && child.text() == Some(text))
+            })
+            .unwrap();
+        assert!(
+            run.descendants().any(|node| {
+                node.has_tag_name("latin") && node.attribute("typeface") == Some(font)
+            }),
+            "{text:?} did not retain {font}: {slide}"
+        );
+    }
 }

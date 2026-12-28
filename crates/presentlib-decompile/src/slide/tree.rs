@@ -32,6 +32,20 @@ pub(super) fn parse_sp_tree_children(
                     out.push(parsed);
                     continue;
                 }
+                if let Some(branch) = child.children_named("Choice").find(|choice| {
+                    choice
+                        .child("graphicFrame")
+                        .is_some_and(super::model3d::is_model_frame)
+                }) {
+                    let count = out.len();
+                    parse_sp_tree_children(branch, scope, xform, ctx, out);
+                    if count == out.len()
+                        && let Some(fallback) = child.child("Fallback")
+                    {
+                        parse_sp_tree_children(fallback, scope, xform, ctx, out);
+                    }
+                    continue;
+                }
                 let choice = child.child("Choice");
                 let chart_choice = choice.filter(|branch| {
                     branch

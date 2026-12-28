@@ -3,7 +3,9 @@
 mod audio;
 mod connector;
 mod frame;
+mod freeform;
 mod group;
+mod model3d;
 mod notes;
 mod pic;
 mod scope;

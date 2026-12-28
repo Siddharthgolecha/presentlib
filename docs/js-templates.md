@@ -30,7 +30,7 @@ flowchart LR
     F --> H
 ```
 
-The CLI and the Python module run the full expansion. **The WebAssembly build** (`compile_to_svgs`, `compile_to_pptx`, `lint_html`) **has no script engine.** There, `<script>` is dropped, `{{ ... }}` stays as literal text, and built-in components, `p-for` and `p-if` are not expanded. Static components and `<template>` definitions still expand ([Components](#components)). See the [API Reference](api-reference.md#webassembly).
+The CLI, Python module, and [Playground](playground.md) run template expansion. The Playground runs QuickJS in a separate worker and reads project-local JavaScript, CSV and JSON. The low-level WebAssembly exports (`compile_to_svgs`, `compile_to_pptx`, `lint_html`) use the static compiler directly. See the [API Reference](api-reference.md#webassembly).
 
 ## Scripts
 
@@ -45,9 +45,24 @@ The CLI and the Python module run the full expansion. **The WebAssembly build** 
 
 - Scripts can be inline or loaded with `src`. They run in document order, in one shared global scope. Put `<script>` at deck level. A script inside a slide receives a placement advisory and still runs in the shared scope.
 - Every top-level `const`, `let`, `var`, and `function` is available to expressions in the template.
-- A leading `export ` at the start of a line is removed, so `export const x = 1` and `const x = 1` behave the same. Put each `export` on its own line. A second `export` later on the same line is a `JavaScript error: unsupported keyword: export`. ES `import` statements and `export default` are **not** supported. Put shared code in a `<script src>` file and use globals.
+- A leading `export ` at the start of a line is removed, so `export const x = 1` and `const x = 1` behave the same. Put each `export` on its own line. A second `export` later on the same line is a `JavaScript error: unsupported keyword: export`. For ES `import` and `export default`, use a module script.
 - The language is the QuickJS ES2020-level engine, so `map`, `filter`, `reduce`, arrow functions, destructuring, template literals and `??` all work. There is no `window`, `document`, `fetch`, `require`, timers or network.
 - `<script>` elements are removed from the output.
+
+### ES modules
+
+Use `<script type="module" src="scripts/summary.js"></script>` or an inline
+`<script type="module">` to load an entry module. Entries run in script order.
+An import such as `import rows from "./visits.js";` resolves from the importing
+module's directory. Inline modules resolve from the main deck directory. Use
+explicit project-relative file names and extensions.
+
+Module declarations and imports stay local. Named entry exports can be used
+directly in deck expressions. `moduleExports` exposes all entry exports,
+including `moduleExports.default`. Export names must be unique among entries.
+A named export that collides with an existing global property is an error.
+
+See the [library visits example](../examples/guide/05-data-driven-decks/modules/deck.html).
 
 ## Loading data
 

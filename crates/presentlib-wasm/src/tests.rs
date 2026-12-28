@@ -266,6 +266,117 @@ fn uploaded_images_are_inlined_into_svg_and_embedded_in_pptx() {
 }
 
 #[test]
+fn uploaded_corporate_template_binds_placeholders_and_survives_export() {
+    use std::io::Read;
+
+    let mut session = Session::default();
+    let template = include_bytes!("../../../test-support/templates/fixture-rev1.potx");
+    session
+        .add_asset("brand/fixture.potx", template.to_vec())
+        .unwrap();
+    let html = r#"<deck template="../brand/fixture.potx" bind="auto" footers="template">
+      <slide layout="Light/Title and Content"><h1>Auto title</h1><p>Auto content</p></slide>
+      <slide layout="Dark/Title and Content"><h1 placeholder="title">Explicit title</h1></slide>
+    </deck>"#;
+    let req = Request {
+        entry: "sources/deck.html".into(),
+        files: [("sources/deck.html".into(), html.into())].into(),
+        show_boxes: false,
+    };
+    let response = session.compile(&req);
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.svgs.len(), 2);
+    assert!(response.svgs[0].contains("Auto title"));
+    assert!(response.svgs[0].contains("Fixture Co. internal"));
+
+    let mut output =
+        zip::ZipArchive::new(Cursor::new(session.compile_pptx(&req).unwrap())).unwrap();
+    let mut source = zip::ZipArchive::new(Cursor::new(template)).unwrap();
+    for path in [
+        "ppt/slideMasters/slideMaster1.xml",
+        "ppt/slideMasters/slideMaster2.xml",
+        "ppt/slideLayouts/slideLayout2.xml",
+        "ppt/slideLayouts/slideLayout8.xml",
+        "ppt/theme/theme2.xml",
+    ] {
+        let mut before = Vec::new();
+        let mut after = Vec::new();
+        source
+            .by_name(path)
+            .unwrap()
+            .read_to_end(&mut before)
+            .unwrap();
+        output
+            .by_name(path)
+            .unwrap()
+            .read_to_end(&mut after)
+            .unwrap();
+        assert_eq!(before, after, "{path}");
+    }
+    for (num, layout, title) in [(1, 2, "Auto title"), (2, 8, "Explicit title")] {
+        let mut xml = String::new();
+        output
+            .by_name(&format!("ppt/slides/_rels/slide{num}.xml.rels"))
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        assert!(xml.contains(&format!("../slideLayouts/slideLayout{layout}.xml")));
+        xml.clear();
+        output
+            .by_name(&format!("ppt/slides/slide{num}.xml"))
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        assert!(xml.contains("<p:ph type=\"title\""), "{xml}");
+        assert!(xml.contains("<p:ph type=\"ftr\" idx=\"11\""), "{xml}");
+        assert!(xml.contains("<p:ph type=\"sldNum\" idx=\"12\""), "{xml}");
+        assert!(xml.contains(&format!("<a:t>{title}</a:t>")));
+    }
+}
+
+#[test]
+fn missing_and_unsafe_templates_yield_located_errors() {
+    use std::io::Write;
+
+    let mut session = Session::default();
+    let req = request(
+        r#"
+<deck template="brand.pptx"><slide><p>Title</p></slide></deck>"#,
+    );
+    let missing = session.compile(&req);
+    assert!(!missing.ok);
+    assert_eq!(missing.diagnostics[0].code, "missing-asset");
+    assert_eq!(missing.diagnostics[0].line, Some(2));
+
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file(
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+        zip::write::SimpleFileOptions::default(),
+    )
+    .unwrap();
+    zip.write_all(br#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" TargetMode="External" Target="https://example.test/beacon.png"/></Relationships>"#)
+        .unwrap();
+    session
+        .add_asset("brand.pptx", zip.finish().unwrap().into_inner())
+        .unwrap();
+    let unsafe_template = session.compile(&req);
+    assert!(!unsafe_template.ok);
+    let diagnostic = &unsafe_template.diagnostics[0];
+    assert_eq!(diagnostic.code, "invalid-template");
+    assert_eq!(diagnostic.line, Some(2));
+    assert!(diagnostic.message.contains("unsafe package content"));
+    assert!(session.compile_pptx(&req).is_err());
+
+    session
+        .add_asset("brand.pptx", b"not a PowerPoint package".to_vec())
+        .unwrap();
+    let invalid = session.compile(&req);
+    assert!(!invalid.ok);
+    assert_eq!(invalid.diagnostics[0].code, "invalid-template");
+    assert!(session.compile(&request(HELLO)).ok);
+}
+
+#[test]
 fn uploaded_fonts_are_listed_and_garbage_is_rejected() {
     let mut session = Session::default();
     let before = session.fonts().len();

@@ -9,12 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Embed editable PowerPoint 3D models from self-contained GLB files. Author an initial view and a PNG poster, and preserve supported native view settings and embedded assets through decompile and rebuild.
+- Support selectable WebVTT caption tracks for video in browser playback and native PowerPoint export.
+- Preserve editable literal DrawingML freeform paths and rotate explicit groups about a CSS transform origin.
+- Support mixed percentage and absolute CSS math in sizes and offsets, and automatic Grid track repetition with `auto-fit` and `auto-fill`.
+- Add CSS counters, polygon picture clipping, gradient-over-picture backgrounds, and slide-size-aware `<picture>` sources.
+- Add `build --fail-on-unsupported` and `lint --fail-on-unsupported` for skipped HTML and CSS.
+- Load project-local ES modules in deck scripts and run scripted decks in an isolated QuickJS worker in the Playground.
+- Use uploaded PowerPoint templates in the Playground and export inherited masters, themes, layouts, and editable placeholders.
+
 - Align unequal rows in native PowerPoint `aligned` equations, SVG previews and width checks. Decompile preserves the alignment tabs.
 - Set space above and below display equations in text slots with `margin-top` and `margin-bottom`. Both default to zero.
 - Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
 
 ### Fixed
 
+- Match browser Flexbox placement when a line combines gaps and automatic margins.
+- Honor ordered CSS font fallback lists in preview text and editable PowerPoint text runs.
 - Center contained pictures at their natural aspect ratio in PowerPoint, including images stretched by flex layouts.
 - Preserve simple closed polygon picture masks and their crops when decompiling and rebuilding PowerPoint presentations.
 

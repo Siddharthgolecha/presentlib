@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use cosmic_text::FontSystem;
 use presentlib_ir::audio::AudioUse;
+use presentlib_ir::captions::{CaptionKind, valid_webvtt};
 use presentlib_ir::{SlideAdvance, Transition, TransitionKind};
 use presentlib_layout::{LayoutDeck, LayoutSlide, Rect};
 use resvg::usvg;
@@ -48,7 +49,10 @@ impl PlaybackSettings {
 
     pub fn for_slide(slide: &LayoutSlide) -> Self {
         let mut settings = Self::new(slide.transition, slide.advance);
-        settings.has_animations = !slide.animations.is_empty();
+        settings.has_animations = !slide.animations.is_empty()
+            || presentlib_layout::animation::target_nodes(&slide.root)
+                .iter()
+                .any(|(_, node)| captioned_video(node));
         let audio = &slide.root.style.slide_audio;
         settings.has_audio = audio.transition.is_some()
             || audio.background.is_some()
@@ -119,6 +123,19 @@ struct MediaArtwork {
     data: String,
     muted: bool,
     loop_playback: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    autoplay: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tracks: Vec<TrackArtwork>,
+}
+
+#[derive(Serialize)]
+struct TrackArtwork {
+    kind: CaptionKind,
+    label: String,
+    language: Option<String>,
+    default: bool,
+    data: String,
 }
 
 #[derive(Serialize)]
@@ -354,11 +371,18 @@ fn animation_artwork(
         })
         .collect();
     let mut media = BTreeMap::new();
+    let mut timeline = slide.animations.clone();
     for (key, node) in presentlib_layout::animation::target_nodes(&slide.root) {
-        if slide.animations.targets.contains_key(&key)
+        if (timeline.targets.contains_key(&key) || captioned_video(node))
             && let Some(asset) = media_source(node, inputs.opts)
         {
-            let encoded_bytes = asset.bytes.len().div_ceil(3) * 4;
+            timeline.targets.entry(key).or_insert(node.rect);
+            let encoded_bytes = asset.bytes.len().div_ceil(3) * 4
+                + asset
+                    .tracks
+                    .iter()
+                    .map(|track| track.data.len())
+                    .sum::<usize>();
             remaining = remaining
                 .checked_sub(encoded_bytes)
                 .ok_or(ANIMATION_ARTWORK_LIMIT)?;
@@ -370,12 +394,14 @@ fn animation_artwork(
                     data: presentlib_ir::text::base64_encode(&asset.bytes),
                     muted: asset.muted,
                     loop_playback: asset.loop_playback,
+                    autoplay: asset.autoplay,
+                    tracks: asset.tracks,
                 },
             );
         }
     }
     let animation = AnimationArtwork {
-        timeline: slide.animations.clone(),
+        timeline,
         presets,
         width: slide.width_pt,
         height: slide.height_pt,
@@ -497,6 +523,14 @@ struct MediaSource {
     bytes: Vec<u8>,
     muted: bool,
     loop_playback: bool,
+    autoplay: bool,
+    tracks: Vec<TrackArtwork>,
+}
+
+pub(crate) fn captioned_video(node: &presentlib_layout::LayoutNode) -> bool {
+    matches!(&node.node.kind,
+        presentlib_ir::NodeKind::Media { kind: presentlib_ir::MediaKind::Video, tracks, .. }
+            if !tracks.is_empty() && !node.node.hidden)
 }
 
 fn media_source(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Option<MediaSource> {
@@ -506,6 +540,8 @@ fn media_source(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Opti
         src,
         muted,
         loop_playback,
+        autoplay,
+        tracks,
         ..
     } = &node.node.kind
     else {
@@ -529,12 +565,27 @@ fn media_source(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Opti
     if !presentlib_ir::security::validate_package_part(src, &bytes) {
         return None;
     }
+    let tracks: Vec<_> = tracks
+        .iter()
+        .filter_map(|track| {
+            let data = opts.asset_source().read(&track.src)?;
+            valid_webvtt(&data).then(|| TrackArtwork {
+                kind: track.kind,
+                label: track.label.clone(),
+                language: track.language.clone(),
+                default: track.default,
+                data: presentlib_ir::text::base64_encode(&data),
+            })
+        })
+        .collect();
     Some(MediaSource {
         kind: *kind,
         mime,
         bytes,
         muted: *muted,
         loop_playback: *loop_playback,
+        autoplay: *autoplay && !tracks.is_empty(),
+        tracks,
     })
 }
 

@@ -159,6 +159,24 @@ impl SvgRenderer<'_> {
     /// Slide background fill (the layout template's, else the slide's) and background image.
     fn emit_slide_background(&mut self, inputs: &RenderSlideInputs<'_>) {
         let slide = inputs.slide;
+        let is_layered = |root: &LayoutNode| {
+            root.style
+                .background_image
+                .as_ref()
+                .is_some_and(|b| b.overlay.is_some())
+        };
+        if is_layered(&slide.root) {
+            self.emit_rect(&slide.root, "");
+            return;
+        }
+        if slide.root.style.background_image.is_none()
+            && let Some(template) = inputs
+                .layout_tpl
+                .filter(|template| is_layered(&template.root))
+        {
+            self.emit_rect(&template.root, "");
+            return;
+        }
         let bg_opt = inputs
             .layout_tpl
             .and_then(|l| l.root.style.background.as_ref())
@@ -331,7 +349,9 @@ impl SvgRenderer<'_> {
             .collect();
         self.animated_targets = presentlib_layout::animation::target_nodes(&slide.root)
             .into_iter()
-            .filter(|(key, _)| slide.animations.targets.contains_key(key))
+            .filter(|(key, node)| {
+                slide.animations.targets.contains_key(key) || crate::playback::captioned_video(node)
+            })
             .map(|(key, node)| (node as *const LayoutNode, key))
             .collect();
     }

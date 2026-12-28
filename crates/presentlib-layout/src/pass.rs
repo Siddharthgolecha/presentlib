@@ -12,7 +12,8 @@ use crate::connectors::{collect_id_rects, diagnose_attachments, resolve_connecto
 use crate::extract::{ExtractCtx, extract_layout_node};
 use crate::fonts::{load_font_faces, warn_substituted_fonts};
 use crate::image::ImageDimsCache;
-use crate::measure::{LayoutEnv, LeafMeasurer, MeasureCtx};
+use crate::layout_tree::LayoutTree;
+use crate::measure::{LayoutEnv, LeafMeasurer};
 use crate::taffy_style::build_taffy_node;
 use crate::{
     LayoutDeck, LayoutNode, LayoutSlide, LayoutTemplate, Rect, diagnostics::SlideDiagnostics,
@@ -49,6 +50,7 @@ pub(crate) fn layout_with_fonts(
         diagnostics: &mut diagnostics,
         animation_bytes: presentlib_ir::security::limits().input_bytes as usize,
         audio: crate::audio::Validation::new(assets),
+        font_split_budget: crate::font_fallback::SplitBudget::new(),
     };
 
     let layouts: Vec<LayoutTemplate> = styled
@@ -62,6 +64,17 @@ pub(crate) fn layout_with_fonts(
         .enumerate()
         .map(|(slide_idx, s)| pass.layout_slide(slide_idx, s, &layouts))
         .collect();
+    if pass.font_split_budget.exhausted {
+        diagnostics.push(Diagnostic {
+            level: DiagnosticLevel::Warning,
+            slide: None,
+            node_id: None,
+            span: None,
+            message:
+                "font fallback run limit exceeded; later runs use their first available family"
+                    .into(),
+        });
+    }
     if font_resolver.is_some()
         && let Some(resolver) = resolver
     {
@@ -150,6 +163,7 @@ struct LayoutPass<'a> {
     diagnostics: &'a mut Vec<Diagnostic>,
     animation_bytes: usize,
     audio: crate::audio::Validation<'a>,
+    font_split_budget: crate::font_fallback::SplitBudget,
 }
 
 impl LayoutPass<'_> {
@@ -262,10 +276,16 @@ impl LayoutPass<'_> {
         frame: Option<Rect>,
     ) -> LayoutNode {
         let (root, origin, size) = self.frame_root(root, frame);
-        let (tree, root_id) = match self.solve_taffy(&root, size) {
-            Ok(solved) => solved,
-            Err(err) => return self.failed_layout(&root, slide.index, &err),
+        let root = match self.env.resolver {
+            Some(resolver) => crate::font_fallback::resolve_tree(
+                root,
+                self.font_system,
+                resolver,
+                &mut self.font_split_budget,
+            ),
+            None => root,
         };
+        let (tree, root_id) = self.solve_taffy(&root, size);
         let mut cx = self.extract_ctx(slide);
         let mut laid = extract_layout_node(&tree, root_id, &root, origin, &mut cx);
 
@@ -303,32 +323,20 @@ impl LayoutPass<'_> {
         &mut self,
         root: &StyledNode,
         (width, height): (f32, f32),
-    ) -> Result<(TaffyTree<MeasureCtx>, NodeId), taffy::TaffyError> {
-        let mut tree: TaffyTree<MeasureCtx> = TaffyTree::new();
-        if has_fractional_geometry(root) {
-            tree.disable_rounding();
-        }
-        let root_id = build_taffy_node(&mut tree, root, false, None, false)?;
+    ) -> (LayoutTree, NodeId) {
+        let mut tree = LayoutTree::default();
+        let root_id = build_taffy_node(&mut tree, root, false, None, false);
         let avail = Size {
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::Definite(height),
         };
-        let mut leaf = LeafMeasurer {
+        let leaf = LeafMeasurer {
             font_system: &mut *self.font_system,
             env: self.env,
             img_cache: &mut *self.img_cache,
         };
-        tree.compute_layout_with_measure(
-            root_id,
-            avail,
-            |known_dims, available_space, _node_id, ctx, _style| {
-                let Some(ctx) = ctx else {
-                    return Size::ZERO;
-                };
-                leaf.measure(ctx, known_dims, available_space)
-            },
-        )?;
-        Ok((tree, root_id))
+        tree.solve(root_id, avail, leaf, !has_fractional_geometry(root));
+        (tree, root_id)
     }
 
     /// Slide-wide state for reading the solved Taffy tree back into [`LayoutNode`]s.
@@ -348,28 +356,6 @@ impl LayoutPass<'_> {
             diag: SlideDiagnostics::new(slide.index, &mut *self.diagnostics),
         }
     }
-
-    /// Report a Taffy failure and fall back to an empty, zero-sized node for the slide root.
-    fn failed_layout(
-        &mut self,
-        root: &StyledNode,
-        slide_idx: usize,
-        err: &taffy::TaffyError,
-    ) -> LayoutNode {
-        self.diagnostics.push(Diagnostic {
-            level: DiagnosticLevel::Error,
-            slide: Some(slide_idx + 1),
-            node_id: root.node.id.clone(),
-            span: root.node.span,
-            message: format!("layout failed: {err}"),
-        });
-        LayoutNode::leaf(
-            Rect::default(),
-            root.node.clone(),
-            root.style.clone(),
-            root.style.font_size,
-        )
-    }
 }
 
 // Keep exact author coordinates on a slide using subpoint absolute geometry. Normal
@@ -378,17 +364,18 @@ fn has_fractional_geometry(node: &StyledNode) -> bool {
     use presentlib_ir::{Length, NodeKind};
     let style = &node.style;
     let authored = matches!(style.position, presentlib_style::Position::Absolute)
-        && [
-            Some(style.width),
-            Some(style.height),
-            style.left,
-            style.top,
-            style.right,
-            style.bottom,
-        ]
-        .into_iter()
-        .flatten()
-        .any(|length| matches!(length, Length::Pt(points) if points.fract() != 0.0));
+        && (style.layout_math.is_some()
+            || [
+                Some(style.width),
+                Some(style.height),
+                style.left,
+                style.top,
+                style.right,
+                style.bottom,
+            ]
+            .into_iter()
+            .flatten()
+            .any(|length| matches!(length, Length::Pt(points) if points.fract() != 0.0)));
     let endpoint = if let NodeKind::Connector { x1, y1, x2, y2, .. } = node.node.kind {
         [x1, y1, x2, y2]
             .into_iter()

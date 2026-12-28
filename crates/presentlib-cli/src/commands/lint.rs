@@ -192,6 +192,7 @@ fn check_accessibility(
                 | NodeKind::SmartArt(_)
                 | NodeKind::Chart(_)
                 | NodeKind::Media { .. }
+                | NodeKind::Model3d { .. }
         )
     {
         Some("informative visuals need alt text or a decorative attribute")

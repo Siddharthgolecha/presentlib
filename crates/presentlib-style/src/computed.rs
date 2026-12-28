@@ -69,6 +69,8 @@ impl AuthoredText {
 pub struct BackgroundImage {
     pub src: String,
     pub fit: ImageFit,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlay: Option<Gradient>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,7 +80,7 @@ pub enum Background {
     Gradient(Gradient),
 }
 
-/// One `grid-template-columns` track.
+/// One explicit or implicit grid track.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GridTrack {
@@ -91,6 +93,14 @@ pub enum GridTrack {
     MinContent,
     MaxContent,
     MinMax(GridBreadth, GridBreadth),
+}
+
+/// A list of tracks repeated at the given position among the axis's fixed-count tracks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GridAutoRepeat {
+    pub index: usize,
+    pub collapse_empty: bool,
+    pub tracks: Vec<GridTrack>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -347,6 +357,8 @@ pub struct ComputedStyle {
     pub grid_span: usize,
     #[serde(default)]
     pub grid_template_columns: Option<Vec<GridTrack>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_template_columns_repeat: Option<GridAutoRepeat>,
 
     #[serde(default)]
     pub flex_wrap_reverse: bool,
@@ -366,6 +378,8 @@ pub struct ComputedStyle {
     pub justify_self: Option<Align>,
     #[serde(default)]
     pub grid_template_rows: Option<Vec<GridTrack>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_template_rows_repeat: Option<GridAutoRepeat>,
     #[serde(default)]
     pub grid_auto_rows: Vec<GridTrack>,
     #[serde(default)]
@@ -390,6 +404,8 @@ pub struct ComputedStyle {
     pub column_gap_percent: bool,
 
     // Box model
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_math: Option<Box<crate::LayoutMath>>,
     pub width: Length,
     pub height: Length,
     pub min_width: Option<Length>,
@@ -441,6 +457,8 @@ pub struct ComputedStyle {
     pub object_position: Option<[Length; 2]>,
     #[serde(default)]
     pub clip_inset: Option<[Length; 4]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clip_polygon: Vec<[Length; 2]>,
     /// Optional CSS-triggered SmartArt conversion (e.g. `smartart: chevron;`).
     pub smartart: Option<String>,
     /// Optional CSS SmartArt QuickStyle (e.g. `smartart-style: gradient;`).
@@ -460,6 +478,8 @@ pub struct ComputedStyle {
     // Typography (inherited)
     pub color: Color,
     pub font_family: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub font_fallbacks: Vec<presentlib_ir::FontChoice>,
     /// The theme font `font_family` refers to, when it came from the template's heading or
     /// body font; written as `+mj-*` / `+mn-*` so it follows the theme.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -547,6 +567,7 @@ impl ComputedStyle {
                 font_family: body
                     .map(|b| b.font_family.clone())
                     .unwrap_or_else(|| theme.body_font.clone()),
+                font_fallbacks: Vec::new(),
                 font_theme: body.and_then(|b| theme.font_link(b.font_role?, &b.font_family)),
                 font_size: body.map(|b| b.font_size).unwrap_or(14.0),
                 font_weight: body.map(|b| b.weight).unwrap_or(Weight::Regular),
@@ -576,6 +597,7 @@ impl ComputedStyle {
             Typography {
                 color: parent.color,
                 font_family: parent.font_family.clone(),
+                font_fallbacks: parent.font_fallbacks.clone(),
                 font_theme: parent.font_theme,
                 font_size: parent.font_size,
                 font_weight: parent.font_weight,
@@ -634,6 +656,7 @@ impl ComputedStyle {
             column_gap: 0.0,
             grid_span: 1,
             grid_template_columns: None,
+            grid_template_columns_repeat: None,
             flex_wrap_reverse: Default::default(),
             flex_basis: Default::default(),
             order: Default::default(),
@@ -643,6 +666,7 @@ impl ComputedStyle {
             justify_items: Default::default(),
             justify_self: Default::default(),
             grid_template_rows: Default::default(),
+            grid_template_rows_repeat: None,
             grid_auto_rows: Default::default(),
             grid_auto_columns: Default::default(),
             grid_flow: Default::default(),
@@ -654,6 +678,7 @@ impl ComputedStyle {
             margin_lengths: Default::default(),
             row_gap_percent: Default::default(),
             column_gap_percent: Default::default(),
+            layout_math: None,
             width: Length::Auto,
             height: Length::Auto,
             min_width: None,
@@ -689,11 +714,13 @@ impl ComputedStyle {
             object_fit: None,
             object_position: None,
             clip_inset: None,
+            clip_polygon: Vec::new(),
             smartart: None,
             smartart_style: None,
             smartart_colors: None,
             color: typography.color,
             font_family: typography.font_family,
+            font_fallbacks: typography.font_fallbacks,
             font_theme: typography.font_theme,
             font_size: typography.font_size,
             font_weight: typography.font_weight,
@@ -731,6 +758,7 @@ struct InheritedTraits {
 struct Typography {
     color: Color,
     font_family: String,
+    font_fallbacks: Vec<presentlib_ir::FontChoice>,
     font_theme: Option<presentlib_ir::ThemeFont>,
     font_size: f32,
     font_weight: Weight,

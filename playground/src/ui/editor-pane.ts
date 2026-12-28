@@ -389,10 +389,10 @@ export class EditorPane {
       return;
     }
 
-    // 3. Binary image, audio or video asset.
+    // 3. Binary project asset.
     const assetExtensions = new Set([
-      "png", "jpg", "jpeg", "webp", "gif", "svg",
-      "wav", "mp3", "m4a", "aac", "ogg", "oga", "mp4", "m4v", "mov", "webm", "ogv",
+      "png", "jpg", "jpeg", "webp", "gif", "svg", "pptx", "potx", "glb",
+      "wav", "mp3", "m4a", "aac", "ogg", "oga", "mp4", "m4v", "mov", "webm", "ogv", "vtt",
     ]);
     if (assetExtensions.has(ext)) {
       const bytes = await readFileAsBytes(file);
@@ -423,7 +423,7 @@ export class EditorPane {
     }
 
     this.toast.show({
-      message: `Unsupported file type for ${name}. Upload images, audio, video, .ttf/.otf fonts, or HTML/CSS files.`,
+      message: `Unsupported file type for ${name}. Upload images, media, PowerPoint templates, fonts, or HTML/CSS files.`,
       type: "warning",
     });
   }

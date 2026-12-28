@@ -20,7 +20,8 @@ pub mod session;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use serde::Serialize;
+use presentlib_ir::ExpandedNode;
+use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
 use diag::Diagnostic;
@@ -94,7 +95,15 @@ fn failure_response(diagnostics: Vec<Diagnostic>) -> Response {
 
 const MAX_REQUEST_JSON_BYTES: usize = session::MAX_SOURCE_BYTES * 6;
 
-fn parse_request(json: &str) -> Result<Request, Box<Diagnostic>> {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CompilePayload {
+    #[serde(flatten)]
+    request: Request,
+    expanded_markup: Option<Vec<ExpandedNode>>,
+}
+
+fn parse_request(json: &str) -> Result<CompilePayload, Box<Diagnostic>> {
     if json.len() > MAX_REQUEST_JSON_BYTES {
         return Err(Box::new(Diagnostic::error(
             "limit-exceeded",
@@ -284,8 +293,11 @@ impl Compiler {
     pub fn compile(&mut self, request_json: &str) -> String {
         let response = match parse_request(request_json) {
             Err(d) => failure_response(vec![*d]),
-            Ok(request) => guarded(|| self.session.compile(&request))
-                .unwrap_or_else(|d| failure_response(vec![*d])),
+            Ok(payload) => guarded(|| {
+                self.session
+                    .compile_with_markup(&payload.request, payload.expanded_markup)
+            })
+            .unwrap_or_else(|d| failure_response(vec![*d])),
         };
         to_json(&response)
     }
@@ -311,8 +323,11 @@ impl Compiler {
     /// JSON `Diagnostic[]`.
     #[wasm_bindgen(js_name = compilePptx)]
     pub fn compile_pptx(&mut self, request_json: &str) -> Result<Vec<u8>, JsValue> {
-        let request = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
-        match guarded(|| self.session.compile_pptx(&request)) {
+        let payload = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
+        match guarded(|| {
+            self.session
+                .compile_pptx_with_markup(&payload.request, payload.expanded_markup)
+        }) {
             Ok(Ok(bytes)) => Ok(bytes),
             Ok(Err(diagnostics)) => Err(diagnostics_error(&diagnostics)),
             Err(d) => Err(diagnostics_error(&[*d])),
@@ -322,8 +337,11 @@ impl Compiler {
     /// Slide geometry with source positions as JSON `Inspection`. On failure throws a string
     /// holding a JSON `Diagnostic[]`.
     pub fn inspect(&mut self, request_json: &str) -> Result<String, JsValue> {
-        let request = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
-        match guarded(|| self.session.inspect(&request)) {
+        let payload = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
+        match guarded(|| {
+            self.session
+                .inspect_with_markup(&payload.request, payload.expanded_markup)
+        }) {
             Ok(Ok(inspection)) => Ok(to_json(&inspection)),
             Ok(Err(diagnostics)) => Err(diagnostics_error(&diagnostics)),
             Err(d) => Err(diagnostics_error(&[*d])),

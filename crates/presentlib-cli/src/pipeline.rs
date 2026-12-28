@@ -225,7 +225,7 @@ pub(crate) fn enforce_compatibility(diagnostics: &mut [Diagnostic]) {
 }
 
 fn unsupported_input(message: &str) -> bool {
-    [
+    const PREFIXES: &[&str] = &[
         "unsupported CSS ",
         "unsupported or invalid CSS selector ",
         "unresolved or unsupported CSS value ",
@@ -234,16 +234,12 @@ fn unsupported_input(message: &str) -> bool {
         "invalid CSS ",
         "incomplete CSS rule",
         "Undefined component <",
-        "Unrecognized attribute '",
-        "Unknown ",
         "Invalid mask-polygon on picture",
-    ]
-    .iter()
-    .any(|prefix| message.starts_with(prefix))
+    ];
+    PREFIXES.iter().any(|prefix| message.starts_with(prefix))
         || (message.starts_with("HTML ")
             && (message.contains(" is not natively supported")
                 || message.contains(" was lowered as a generic box")))
-        || (message.starts_with("CSS property ") && message.contains(" is ignored as an attribute"))
 }
 
 /// Directory containing `input`, or `.` when it has no parent component.

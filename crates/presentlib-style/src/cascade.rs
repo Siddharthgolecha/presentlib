@@ -136,6 +136,21 @@ impl StyleCtx<'_> {
         }
         let env = cx.env;
         let mut value = expand_vars(&decl.value, cx.vars);
+        if let Some(value) = &value
+            && let Some(applied) =
+                crate::layout_math::apply_layout_math(&decl.name, value, env, style, cx.theme)
+        {
+            if !applied {
+                self.notice(
+                    entry,
+                    format!(
+                        "unsupported CSS declaration `{}: {}`",
+                        decl.name, decl.value
+                    ),
+                );
+            }
+            return applied;
+        }
         if takes_lengths(&decl.name) {
             value = value.and_then(|v| resolve_lengths(&v, env));
         }
@@ -160,11 +175,12 @@ impl StyleCtx<'_> {
         {
             return false;
         }
-        if decl.name == "content" && self.generated.is_some() {
-            if let Some(content) = crate::native_text::generated_value(&value, node, |_| 0) {
-                style.generated_content = content.map(|_| value);
-                return true;
-            }
+        if decl.name == "content"
+            && self.generated.is_some()
+            && let Some(content) = crate::native_text::generated_value(&value, node, |_| 0)
+        {
+            style.generated_content = content.map(|_| value);
+            return true;
         }
         if matches!(decl.name.as_str(), "counter-reset" | "counter-increment") {
             let destination = if decl.name == "counter-reset" {
@@ -178,10 +194,7 @@ impl StyleCtx<'_> {
             }
         }
         if decl.name == "clip-path" && !matches!(node.kind, NodeKind::Image { .. }) {
-            self.notice(
-                entry,
-                "CSS clip-path is supported only for rectangular insets on images".into(),
-            );
+            self.notice(entry, "CSS clip-path is supported only on images".into());
             return false;
         }
         if node.tag == "slide"

@@ -128,6 +128,14 @@ impl SecurityPolicy {
         }
     }
 
+    /// In-memory assets with bounded script execution in a separate script worker.
+    pub fn script_worker() -> Self {
+        Self {
+            scripts: true,
+            ..Self::untrusted()
+        }
+    }
+
     /// Return a policy copy with template scripts disabled.
     pub fn without_scripts(mut self) -> Self {
         self.scripts = false;

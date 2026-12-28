@@ -766,6 +766,45 @@ mod tests {
     }
 
     #[test]
+    fn freeform_native_paths_survive_hybrid_and_exact_roundtrips() {
+        let source = r##"<deck><slide>
+            <shape id="freeform" width="180pt" height="100pt" bg="#102030" line="#405060" freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[-5,10]},{"line":[20,20]},{"quadratic":[[30,10],[40,50]]},{"cubic":[[50,10],[90,40],[100,0]]},"close"]},{"width":200,"height":100,"no_fill":true,"no_stroke":true,"commands":[{"move":[100,50]},{"line":[200,100]}]}]}'/>
+            <p x="20pt" y="40pt" width="80pt">Above shape</p>
+        </slide></deck>"##;
+        let original = compile_source(source);
+        let before = slide_xml(&original, 1);
+        let geom = |xml: &str| {
+            let start = xml.find("<a:custGeom>").unwrap();
+            let end = xml[start..].find("</a:custGeom>").unwrap() + "</a:custGeom>".len();
+            xml[start..start + end].to_owned()
+        };
+        let expected = geom(&before);
+        for layout_mode in [LayoutMode::Hybrid, LayoutMode::Exact] {
+            let project = decompile_pptx_bytes(
+                &original,
+                &DecompileOptions {
+                    layout_mode,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert!(
+                project
+                    .report
+                    .warnings
+                    .iter()
+                    .all(|warning| warning.ooxml_tag != "a:custGeom")
+            );
+            assert!(project.files.deck_html.contains("freeform-geometry="));
+            let after = slide_xml(&rebuild(&project), 1);
+            assert_eq!(geom(&after), expected);
+            for color in ["102030", "405060"] {
+                assert!(before.contains(color) && after.contains(color));
+            }
+        }
+    }
+
+    #[test]
     fn polygon_picture_roundtrip_keeps_crop_and_editable_geometry() {
         let dir =
             std::env::temp_dir().join(format!("presentlib-picture-polygon-{}", std::process::id()));

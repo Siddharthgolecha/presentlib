@@ -1,3 +1,6 @@
+use presentlib_ir::captions::{
+    CaptionKind, CaptionTrack, TRACK_INFO_URI, TRACK_OPTIONS_URI, TRACK_RELATIONSHIP,
+};
 use presentlib_ir::{ImageFit, MediaKind, ShapeKind};
 use presentlib_layout::Rect;
 
@@ -27,7 +30,7 @@ pub(super) fn parse_pic(
 
     let media = nv_pic_pr
         .and_then(|n| n.child("nvPr"))
-        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, spid, scope, ctx));
+        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, spid, name.as_deref(), scope, ctx));
     if let Some(payload) = media {
         let style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
         let animate = scope.animation_for(spid, ctx);
@@ -156,7 +159,7 @@ fn picture_crop(rect: &XmlNode) -> Option<[f32; 4]> {
 
 /// Copy the media part behind relationship `rid` into the extracted assets (once per part) and
 /// return its relative output path.
-fn extract_asset(
+pub(super) fn extract_asset(
     rid: &str,
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
@@ -224,6 +227,7 @@ fn parse_media_payload(
     pic: &XmlNode,
     nv_pr: &XmlNode,
     spid: Option<u32>,
+    name: Option<&str>,
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ElementPayload> {
@@ -234,8 +238,8 @@ fn parse_media_payload(
     } else {
         return None;
     };
-    let media_rid = nv_pr
-        .find_descendant("media")
+    let native_media = nv_pr.find_descendant("media");
+    let media_rid = native_media
         .and_then(|m| m.attr("r:embed").or_else(|| m.attr("embed")))
         .or_else(|| {
             nv_pr
@@ -253,6 +257,9 @@ fn parse_media_payload(
         .and_then(|id| scope.media.get(&id))
         .copied()
         .unwrap_or_default();
+    let tracks = native_media.map_or_else(Vec::new, |media| {
+        parse_caption_tracks(media, scope, ctx, name)
+    });
     Some(ElementPayload::Media {
         kind,
         asset_rel_path,
@@ -260,7 +267,86 @@ fn parse_media_payload(
         autoplay: playback.autoplay,
         loop_playback: playback.loop_playback,
         muted: playback.muted,
+        tracks,
     })
+}
+
+fn parse_caption_tracks(
+    media: &XmlNode,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+    name: Option<&str>,
+) -> Vec<CaptionTrack> {
+    let Some(ext_list) = media.child("extLst") else {
+        return Vec::new();
+    };
+    let Some(tracks_info) = ext_list
+        .children_named("ext")
+        .find(|ext| ext.attr("uri") == Some(TRACK_INFO_URI))
+        .and_then(|ext| ext.child("tracksInfo"))
+    else {
+        return Vec::new();
+    };
+    if tracks_info.attr("displayLoc") != Some("media") {
+        scope.warn(
+            ctx,
+            name.map(str::to_owned),
+            "p173:tracksInfo",
+            "Unsupported caption placement; rebuilt tracks display on the video".into(),
+        );
+    }
+    let Some(list) = tracks_info.child("trackLst") else {
+        return Vec::new();
+    };
+    let options = ext_list
+        .children_named("ext")
+        .find(|ext| ext.attr("uri") == Some(TRACK_OPTIONS_URI))
+        .and_then(|ext| ext.child("trackOptions"));
+    let mut tracks = Vec::new();
+    for track in list.children_named("track") {
+        let src = track
+            .attr("link")
+            .or_else(|| track.attr("embed"))
+            .and_then(|rid| scope.rels.get(rid))
+            .filter(|rel| rel.rel_type == TRACK_RELATIONSHIP)
+            .filter(|rel| {
+                resolve_rel_target(scope.slide_path, &rel.target)
+                    .to_ascii_lowercase()
+                    .ends_with(".vtt")
+            })
+            .and_then(|rel| extract_related_part(rel, scope.slide_path, ctx, None));
+        let Some(src) = src else {
+            scope.warn(
+                ctx,
+                name.map(str::to_owned),
+                "p173:track",
+                "Missing, external, or invalid WebVTT caption part".into(),
+            );
+            continue;
+        };
+        let html = options.and_then(|options| {
+            options
+                .children_named("trackOption")
+                .find(|option| option.attr("id") == track.attr("id"))
+        });
+        tracks.push(CaptionTrack {
+            src,
+            label: track
+                .attr("label")
+                .filter(|label| !label.trim().is_empty())
+                .unwrap_or("Captions")
+                .into(),
+            language: track.attr("lang").map(str::to_owned),
+            kind: if html.and_then(|option| option.attr("kind")) == Some("subtitles") {
+                CaptionKind::Subtitles
+            } else {
+                CaptionKind::Captions
+            },
+            default: html.and_then(|option| option.attr("default")) == Some("1")
+                && !tracks.iter().any(|track: &CaptionTrack| track.default),
+        });
+    }
+    tracks
 }
 
 /// Relationship id of the picture, preferring `asvg:svgBlip` so SVG vectors round-trip cleanly
@@ -326,7 +412,8 @@ fn safe_media_extension(path: &str) -> Option<String> {
         .map(|(_, ext)| ext.to_ascii_lowercase())?;
     matches!(
         ext.as_str(),
-        "png"
+        "glb"
+            | "png"
             | "jpg"
             | "jpeg"
             | "gif"
@@ -346,6 +433,7 @@ fn safe_media_extension(path: &str) -> Option<String> {
             | "m4a"
             | "ogg"
             | "aac"
+            | "vtt"
     )
     .then_some(ext)
 }

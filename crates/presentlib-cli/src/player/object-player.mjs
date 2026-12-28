@@ -103,6 +103,9 @@ export class ObjectPlayer {
       }
       this.nextGroup = this.timeline.clicks.length;
     } else this.run(this.timeline.entry);
+    for (const [target, asset] of Object.entries(this.artwork.media ?? {})) {
+      if (asset.autoplay && !this.media.has(Number(target))) this.mediaCommand(Number(target), "media-play");
+    }
   }
 
   mediaCommand(target, command) {
@@ -112,20 +115,36 @@ export class ObjectPlayer {
       const shape = this.scene.targets.get(target);
       if (!asset || !shape || (asset.kind !== "audio" && asset.kind !== "video")) return;
       const node = document.createElement(asset.kind);
-      const bytes = Uint8Array.from(atob(asset.data), (byte) => byte.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], {type:asset.mime}));
+      const urls = [];
+      const makeUrl = (data,mime) => {
+        const bytes = Uint8Array.from(atob(data), (byte) => byte.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], {type:mime}));
+        urls.push(url);
+        return url;
+      };
+      const url = makeUrl(asset.data,asset.mime);
       node.src = url;
       node.preload = "metadata";
       node.loop = asset.loopPlayback;
       node.muted = asset.muted;
       node.playsInline = true;
+      for (const track of asset.tracks ?? []) {
+        const caption = document.createElement("track");
+        caption.kind = track.kind;
+        caption.label = track.label;
+        if (track.language) caption.srclang = track.language;
+        caption.default = track.default;
+        caption.src = makeUrl(track.data,"text/vtt");
+        node.append(caption);
+        node.controls = true;
+      }
       const frame = svgElement("foreignObject");
       const bounds = this.timeline.targets[target];
       for (const key of ["x","y","width","height"]) frame.setAttribute(key,bounds[key]);
       frame.setAttribute("class","pl-object-media");
       frame.append(node);
       shape.append(frame);
-      item = {node,url,frame};
+      item = {node,urls,frame};
       this.media.set(target,item);
     }
     if (command === "media-pause") {
@@ -236,9 +255,9 @@ export class ObjectPlayer {
     this.clearClock();
     this.loop = null;
     this.repeats.clear();
-    for (const {node,url} of this.media.values()) {
+    for (const {node,urls} of this.media.values()) {
       node.pause();
-      URL.revokeObjectURL(url);
+      for (const url of urls) URL.revokeObjectURL(url);
     }
     this.media.clear();
   }
@@ -311,6 +330,10 @@ export class ObjectPlayer {
     const node = event?.target?.closest?.("[data-pl-target]");
     const target = Number(node?.getAttribute("data-pl-target"));
     const triggered = this.timeline.interactive.filter((group) => group.trigger === target);
+    if (!triggered.length && this.artwork.media?.[target]?.tracks?.length) {
+      this.mediaCommand(target,"media-play");
+      return true;
+    }
     if (!triggered.length && !this.hasMain) return false;
     this.finishRunning();
     if (!triggered.length) this.history.push(this.snapshot());

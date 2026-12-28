@@ -4,7 +4,7 @@ use presentlib_ir::{Length, NodeKind, ShapeKind};
 use presentlib_style::{Display, TransformOp};
 
 use crate::diagnostics::SlideDiagnostics;
-use crate::{LayoutNode, Rect};
+use crate::{GroupRotation, LayoutNode, Rect};
 
 #[derive(Clone, Copy)]
 struct Matrix {
@@ -141,7 +141,7 @@ fn apply_css_transforms(
     {
         translate(node, m.x, m.y);
         return Some((m.x, m.y));
-    } else if apply_native_transform(node, m) {
+    } else if apply_group_rotation(node, m) || apply_native_transform(node, m) {
         return None;
     } else {
         diag.advisory(
@@ -187,6 +187,59 @@ fn supports_native_transform(kind: &NodeKind, scale: bool, flip: bool) -> bool {
         && (matches!(kind, NodeKind::Text { .. } | NodeKind::Bullets { .. })
             || matches!(kind, NodeKind::Shape { shape, .. } if is_native_transformable_shape(*shape)));
     geometry_only || rotation_only
+}
+
+fn apply_group_rotation(node: &mut LayoutNode, m: Matrix) -> bool {
+    if !node.node.grouped
+        || !matches!(
+            node.node.kind,
+            NodeKind::Row { .. }
+                | NodeKind::Column { .. }
+                | NodeKind::Grid { .. }
+                | NodeKind::Stack { .. }
+                | NodeKind::Box { .. }
+                | NodeKind::Diagram { .. }
+        )
+        || !node
+            .style
+            .transforms
+            .iter()
+            .all(|op| matches!(op, TransformOp::Rotate(_) | TransformOp::Translate(..)))
+    {
+        return false;
+    }
+    let degrees = node
+        .style
+        .transforms
+        .iter()
+        .filter_map(|op| match op {
+            TransformOp::Rotate(angle) => Some(f64::from(*angle)),
+            _ => None,
+        })
+        .sum::<f64>()
+        .rem_euclid(360.0) as f32;
+    let [origin_x, origin_y] = node
+        .style
+        .transform_origin
+        .unwrap_or([Length::Percent(50.0); 2]);
+    let center_x = node.rect.width * 0.5;
+    let center_y = node.rect.height * 0.5;
+    let origin_x = origin_x
+        .resolve_pt(Some(node.rect.width))
+        .unwrap_or_default();
+    let origin_y = origin_y
+        .resolve_pt(Some(node.rect.height))
+        .unwrap_or_default();
+    let (x, y) = m.apply(center_x - origin_x, center_y - origin_y);
+    let offset = (x + origin_x - center_x, y + origin_y - center_y);
+    if !offset.0.is_finite() || !offset.1.is_finite() {
+        return false;
+    }
+    // Child coordinates stay in the original frame. The group shifts its center in the parent
+    // coordinate space before rotating, so native and preview use the same pivot.
+    node.group_rotation = Some(GroupRotation { degrees, offset });
+    node.style.rotate_deg = 0.0;
+    true
 }
 
 fn apply_native_transform(node: &mut LayoutNode, m: Matrix) -> bool {

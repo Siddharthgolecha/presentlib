@@ -157,6 +157,7 @@ impl LeafMeasurer<'_> {
             NodeKind::Diagram { .. } => {
                 inputs.content_size((max_content_w.unwrap_or(560.0), 240.0))
             }
+            NodeKind::Model3d { .. } => inputs.content_size((180.0, 180.0)),
             NodeKind::Media { kind, .. } => measure_media(&inputs, *kind),
             NodeKind::Math { latex } => {
                 inputs.content_size(presentlib_math::measure_math_with_text_font(

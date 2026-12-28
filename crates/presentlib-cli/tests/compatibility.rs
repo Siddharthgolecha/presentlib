@@ -11,11 +11,18 @@ fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
     let input = directory.path().join("deck.html");
     let css = directory.path().join("deck.css");
     let pptx = directory.path().join("out.pptx");
-    std::fs::write(&css, ".card { filter: blur(2pt) }\n").unwrap();
+    std::fs::write(
+        &css,
+        ".card { filter: blur(2pt) }\n.card:unsupported { color: red }\n.card { width: var(--missing) }\n",
+    )
+    .unwrap();
     std::fs::write(
         &input,
         r#"<deck><link rel="stylesheet" href="deck.css" />
-        <slide><card class="card"><unknown>Label</unknown></card></slide></deck>"#,
+        <slide>
+          <card class="card"><unknown>Label</unknown></card>
+        </slide>
+        </deck>"#,
     )
     .unwrap();
 
@@ -44,11 +51,46 @@ fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
             "{stderr}"
         );
         assert!(
-            stderr.contains("error [slide 1 (2:") && stderr.contains("<unknown>"),
+            stderr.contains("error [2:") && stderr.contains("unsupported or invalid CSS selector"),
+            "{stderr}"
+        );
+        assert!(
+            stderr.contains("error [3:") && stderr.contains("unresolved or unsupported CSS value"),
+            "{stderr}"
+        );
+        assert!(
+            stderr.contains("error [slide 1 (3:") && stderr.contains("<unknown>"),
             "{stderr}"
         );
         assert!(!pptx.exists());
     }
+}
+
+#[test]
+fn fail_on_unsupported_does_not_promote_supported_approximations() {
+    let directory = tempfile::tempdir().unwrap();
+    let input = directory.path().join("deck.html");
+    std::fs::write(
+        &input,
+        r#"<deck><slide><p tab-stops="100pt">Approximation</p></slide></deck>"#,
+    )
+    .unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["lint", "--fail-on-unsupported"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("approximated"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[test]

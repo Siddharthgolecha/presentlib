@@ -32,6 +32,15 @@ fn semantics_open_tag(ln: &LayoutNode) -> Option<String> {
 
 /// Opening `<g transform>` for a rotated or vertically flipped node, about its visual centre.
 fn rotation_open_tag(ln: &LayoutNode) -> Option<String> {
+    if let Some(rotation) = ln.group_rotation {
+        let (dx, dy) = rotation.offset;
+        let cx = ln.rect.x + ln.rect.width * 0.5;
+        let cy = ln.rect.y + ln.rect.height * 0.5;
+        return Some(format!(
+            r#"<g transform="translate({dx:.4} {dy:.4}) rotate({:.4} {cx:.4} {cy:.4})">"#,
+            rotation.degrees
+        ));
+    }
     let transformed = ln.style.rotate_deg.abs() > 0.01 || ln.style.flip_v;
     transformed.then(|| {
         let r = ln.picture_frame();
@@ -196,6 +205,7 @@ impl SvgRenderer<'_> {
             NodeKind::Image { .. }
             | NodeKind::Svg { .. }
             | NodeKind::Icon { .. }
+            | NodeKind::Model3d { .. }
             | NodeKind::Media { .. } => self.emit_media_node(ln, opacity),
             NodeKind::Connector { .. } => self.emit_connector_node(ln, opacity),
             NodeKind::Spacer => {}

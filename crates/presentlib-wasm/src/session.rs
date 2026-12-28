@@ -13,12 +13,12 @@ use std::sync::Arc;
 use cosmic_text::FontSystem;
 use presentlib_fonts::{FontCatalog, FontFace, add_user_font, bundled_font_system, list_faces};
 use presentlib_ir::{
-    AssetLimits, AssetProvider, Deck, FontResolver, MemoryAssets, Node, NodeKind, SlideSize,
-    normalize_asset_path,
+    AssetLimits, AssetProvider, Deck, ExpandedNode, FontResolver, MemoryAssets, Node, NodeKind,
+    RawNode, SlideSize, normalize_asset_path, unpack_expanded_markup,
 };
 use presentlib_layout::slide_links::{SlideLink, slide_links};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, layout_deck_with};
-use presentlib_parse::{parse_deck_with_assets, scan_markup};
+use presentlib_parse::{parse_deck_with_assets, parse_expanded_project_markup, scan_markup};
 use presentlib_pptx::{PptxOptions, render_pptx_bytes_with};
 use presentlib_style::style_deck;
 use presentlib_svg::playback::{
@@ -349,11 +349,26 @@ impl Session {
         out
     }
 
-    fn build_layout(&mut self, request: &Request) -> Result<LaidOut, Vec<Diagnostic>> {
+    fn build_layout(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<LaidOut, Vec<Diagnostic>> {
         let entry = Self::validate(request)?;
         let source = entry_source(request, &entry);
 
-        let mut diagnostics = Self::unsupported(&source, &entry);
+        let limits = ResourceLimits::untrusted();
+        let expanded = expanded_markup
+            .map(|markup| unpack_expanded_markup(markup, limits.template_nodes, limits.html_depth))
+            .transpose()
+            .map_err(|message| {
+                vec![Diagnostic::error("limit-exceeded", message).in_file(&entry)]
+            })?;
+        let mut diagnostics = if let Some(roots) = &expanded {
+            check_expanded_markup(roots, &entry)
+        } else {
+            Self::unsupported(&source, &entry)
+        };
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             return Err(diagnostics);
         }
@@ -362,8 +377,11 @@ impl Session {
         let mut mark = self.now();
         let started_at = mark;
 
-        let deck = parse_deck_with_assets(&source, &project, &entry)
-            .map_err(|e| vec![diag::from_parse_error(&e, &entry)])?;
+        let deck = match expanded {
+            Some(roots) => parse_expanded_project_markup(roots, &project, &entry),
+            None => parse_deck_with_assets(&source, &project, &entry),
+        }
+        .map_err(|e| vec![diag::from_parse_error(&e, &entry)])?;
         let mut timings = Timings {
             parse_ms: self.lap(&mut mark),
             ..Timings::default()
@@ -404,8 +422,9 @@ impl Session {
     fn build_preview(
         &mut self,
         request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
     ) -> Result<(LaidOut, Vec<String>), Vec<Diagnostic>> {
-        let mut layout = self.build_layout(request)?;
+        let mut layout = self.build_layout(request, expanded_markup)?;
         let mut svgs = Vec::new();
         if !layout
             .diagnostics
@@ -446,9 +465,17 @@ impl Session {
 
     /// Compile to SVG. Every foreseeable failure is a diagnostic, never an error value.
     pub fn compile(&mut self, request: &Request) -> Response {
+        self.compile_with_markup(request, None)
+    }
+
+    pub(crate) fn compile_with_markup(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Response {
         self.playback_source = None;
         self.playback_revision = self.playback_revision.wrapping_add(1);
-        match untrusted_options().run(|| self.build_preview(request)) {
+        match untrusted_options().run(|| self.build_preview(request, expanded_markup)) {
             Err(mut diagnostics) => {
                 diag::sort(&mut diagnostics);
                 Response {
@@ -517,11 +544,23 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn compile_pptx(&mut self, request: &Request) -> Result<Vec<u8>, Vec<Diagnostic>> {
-        untrusted_options().run(|| self.compile_pptx_inner(request))
+        self.compile_pptx_with_markup(request, None)
     }
 
-    fn compile_pptx_inner(&mut self, request: &Request) -> Result<Vec<u8>, Vec<Diagnostic>> {
-        let built = self.build_layout(request)?;
+    pub(crate) fn compile_pptx_with_markup(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<Vec<u8>, Vec<Diagnostic>> {
+        untrusted_options().run(|| self.compile_pptx_inner(request, expanded_markup))
+    }
+
+    fn compile_pptx_inner(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<Vec<u8>, Vec<Diagnostic>> {
+        let built = self.build_layout(request, expanded_markup)?;
         let mut diagnostics = built.diagnostics;
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             diag::sort(&mut diagnostics);
@@ -553,7 +592,7 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn lint_core(&mut self, request: &Request) -> Result<String, Vec<Diagnostic>> {
-        let built = untrusted_options().run(|| self.build_layout(request))?;
+        let built = untrusted_options().run(|| self.build_layout(request, None))?;
         let diagnostics: Vec<_> = built
             .deck
             .diagnostics
@@ -577,7 +616,15 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn inspect(&mut self, request: &Request) -> Result<Inspection, Vec<Diagnostic>> {
-        let built = untrusted_options().run(|| self.build_layout(request))?;
+        self.inspect_with_markup(request, None)
+    }
+
+    pub(crate) fn inspect_with_markup(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<Inspection, Vec<Diagnostic>> {
+        let built = untrusted_options().run(|| self.build_layout(request, expanded_markup))?;
         let slides = built
             .deck
             .slides
@@ -742,6 +789,34 @@ fn kind_name(node: &Node) -> &'static str {
         _ if has_text(node) => "text",
         _ => "other",
     }
+}
+
+fn check_expanded_markup(roots: &[RawNode], entry: &str) -> Vec<Diagnostic> {
+    let mut pending = vec![roots];
+    while let Some(nodes) = pending.pop() {
+        for node in nodes {
+            if let RawNode::Element(element) = node {
+                if element.tag == "review-kpi" || element.attrs.contains_key("p-extension") {
+                    let file = element
+                        .source_file
+                        .as_deref()
+                        .and_then(std::path::Path::to_str)
+                        .unwrap_or(entry);
+                    return vec![
+                        Diagnostic::error(
+                            "unsupported-extension",
+                            format!("<{}> requires a native extension host", element.tag),
+                        )
+                        .at(file, element.span.line, element.span.col),
+                    ];
+                }
+                if !element.children.is_empty() {
+                    pending.push(&element.children);
+                }
+            }
+        }
+    }
+    Vec::new()
 }
 
 fn untrusted_options() -> CompileOptions {

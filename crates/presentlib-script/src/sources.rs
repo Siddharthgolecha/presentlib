@@ -54,6 +54,8 @@ fn script_source(el: &RawElement, base_dir: Option<&Path>) -> Result<Option<Stri
 pub(crate) struct ScriptSource {
     pub text: String,
     pub origin: String,
+    pub module: bool,
+    pub path: Option<String>,
 }
 
 pub(crate) fn collect_scripts_and_components(
@@ -72,12 +74,28 @@ pub(crate) fn collect_scripts_and_components(
                 .as_deref()
                 .map_or_else(|| "<deck>".to_owned(), |path| path.display().to_string());
             let site = format!("{file}:{}:{}", el.span.line, el.span.col);
-            if let Some(text) = script_source(el, base_dir)? {
+            let module = el
+                .attrs
+                .get("type")
+                .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("module"));
+            let path = el.attrs.get("src").cloned();
+            let text = if module && path.is_some() {
+                // The module loader reads all external modules, including entry points.
+                Some(String::new())
+            } else {
+                script_source(el, base_dir)?
+            };
+            if let Some(text) = text {
                 let origin = el
                     .attrs
                     .get("src")
                     .map_or_else(|| site.clone(), |src| format!("{src} (script at {site})"));
-                scripts.push(ScriptSource { text, origin });
+                scripts.push(ScriptSource {
+                    text,
+                    origin,
+                    module,
+                    path,
+                });
             }
         } else if el.tag == "component" {
             if let Some(name) = el.attrs.get("name") {

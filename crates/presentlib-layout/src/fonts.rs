@@ -5,7 +5,8 @@ use std::path::Path;
 
 use cosmic_text::FontSystem;
 use presentlib_ir::{
-    AssetSource, Diagnostic, DiagnosticLevel, FontFaceRule, FontResolver, Node, NodeKind, Weight,
+    AssetSource, Diagnostic, DiagnosticLevel, FontFaceRule, FontResolver, Node, NodeKind,
+    ResolutionKind, Weight,
 };
 use presentlib_style::{StyledDeck, StyledNode};
 
@@ -197,13 +198,20 @@ pub(crate) fn warn_substituted_fonts(
 ) {
     let mut uses = Vec::new();
     for layout in &styled.layouts {
-        collect_family_uses(&layout.root, None, &styled.theme.mono_font, &mut uses);
+        collect_family_uses(
+            &layout.root,
+            None,
+            &styled.theme.mono_font,
+            resolver,
+            &mut uses,
+        );
     }
     for (idx, slide) in styled.slides.iter().enumerate() {
         collect_family_uses(
             &slide.root,
             Some(idx + 1),
             &styled.theme.mono_font,
+            resolver,
             &mut uses,
         );
     }
@@ -235,11 +243,18 @@ fn collect_family_uses<'a>(
     styled: &'a StyledNode,
     slide: Option<usize>,
     mono_font: &str,
+    resolver: &dyn FontResolver,
     out: &mut Vec<FirstUse<'a>>,
 ) {
     if has_text(&styled.node.kind) {
         let family = styled.style.font_family.trim();
-        if !family.is_empty() {
+        if !family.is_empty()
+            && (styled.style.font_fallbacks.is_empty()
+                || (resolver.resolve(family).kind == ResolutionKind::Fallback
+                    && styled.style.font_fallbacks.iter().all(|choice| {
+                        resolver.resolve(&choice.family).kind == ResolutionKind::Fallback
+                    })))
+        {
             out.push(FirstUse {
                 family: family.to_string(),
                 slide,
@@ -255,7 +270,7 @@ fn collect_family_uses<'a>(
         }
     }
     for child in &styled.children {
-        collect_family_uses(child, slide, mono_font, out);
+        collect_family_uses(child, slide, mono_font, resolver, out);
     }
 }
 

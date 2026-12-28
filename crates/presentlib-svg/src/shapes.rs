@@ -1,10 +1,14 @@
 //! Preset shapes (`<shape kind="...">`) rendered as SVG primitives.
 
+use std::fmt::Write;
+
 use presentlib_ir::ShapeKind;
+use presentlib_ir::freeform::{ATTRIBUTE, FreeformGeometry, PathCommand, Point};
 use presentlib_ir::native_shape::MIN_ROUNDED_RADIUS_PT;
 use presentlib_layout::{LayoutNode, Rect};
+use presentlib_style::Background;
 
-use crate::paint::stroke_attrs;
+use crate::paint::{stroke_attrs, svg_fill};
 use crate::renderer::SvgRenderer;
 
 /// Minimum brace stroke width (pt).
@@ -228,7 +232,42 @@ impl SvgRenderer<'_> {
         // Computed up front (even for braces) because gradient fills register entries in `defs`.
         let fill = self.fill_or_none(ln);
         let stroke = stroke_attrs(&ln.style);
-        let opacity = &format!("{opacity}{}", self.shadow_filter(ln));
+        let effect = format!("{opacity}{}", self.shadow_filter(ln));
+        if let Some(geometry) = ln
+            .node
+            .attrs
+            .get(ATTRIBUTE)
+            .and_then(|value| FreeformGeometry::parse(value))
+        {
+            for path in geometry.paths {
+                let mut data = String::new();
+                let mut append = |verb: char, points: &[Point]| {
+                    data.push(verb);
+                    for [x, y] in points {
+                        let x = f64::from(r.x) + *x as f64 / path.width as f64 * f64::from(r.width);
+                        let y =
+                            f64::from(r.y) + *y as f64 / path.height as f64 * f64::from(r.height);
+                        let _ = write!(data, " {x:.4} {y:.4}");
+                    }
+                    data.push(' ');
+                };
+                for command in path.commands {
+                    match command {
+                        PathCommand::Move(point) => append('M', &[point]),
+                        PathCommand::Line(point) => append('L', &[point]),
+                        PathCommand::Quadratic(points) => append('Q', &points),
+                        PathCommand::Cubic(points) => append('C', &points),
+                        PathCommand::Close => append('Z', &[]),
+                    }
+                }
+                let fill = if path.no_fill { "none" } else { &fill };
+                let stroke = if path.no_stroke { "" } else { &stroke };
+                self.out.push_str(&format!(
+                    "  <path d=\"{data}\" fill=\"{fill}\"{stroke}{effect}/>\n"
+                ));
+            }
+            return;
+        }
         let brace_path = match shape {
             ShapeKind::BraceLeft => Some(brace_left_path(r)),
             ShapeKind::BraceRight => Some(brace_right_path(r)),
@@ -240,11 +279,49 @@ impl SvgRenderer<'_> {
             let clr = ln.style.border_color.unwrap_or(ln.style.color).to_css();
             let w_stroke = ln.style.border_width.max(MIN_BRACE_STROKE_PT);
             self.out.push_str(&format!(
-                "  <path d=\"{d}\" fill=\"none\" stroke=\"{clr}\" stroke-width=\"{w_stroke:.2}\"{opacity}/>\n"
+                "  <path d=\"{d}\" fill=\"none\" stroke=\"{clr}\" stroke-width=\"{w_stroke:.2}\"{effect}/>\n"
             ));
             return;
         }
 
+        let fill = if shape != ShapeKind::Line
+            && let Some(image) = ln.style.background_image.as_ref()
+            && let Some(gradient) = image.overlay.as_ref()
+        {
+            if ln.style.background.is_some() {
+                self.emit_shape_geometry(ln, shape, &fill, "", opacity);
+            }
+            if let Some(href) = self.opts.asset_source().image_data_url(&image.src) {
+                // Reuse the rendered shape geometry for the picture layer's clipping path.
+                let start = self.out.len();
+                self.emit_shape_geometry(ln, shape, "#fff", "", "");
+                let geometry = self.out.split_off(start);
+                self.def_counter += 1;
+                let clip = format!("bg-shape-clip-{}", self.def_counter);
+                self.defs
+                    .push_str(&format!("<clipPath id=\"{clip}\">{geometry}</clipPath>"));
+                self.emit_background_image(ln, image, &href, &clip, opacity);
+            }
+            svg_fill(
+                &Background::Gradient(gradient.clone()),
+                &mut self.defs,
+                &mut self.def_counter,
+            )
+        } else {
+            fill
+        };
+        self.emit_shape_geometry(ln, shape, &fill, &stroke, &effect);
+    }
+
+    fn emit_shape_geometry(
+        &mut self,
+        ln: &LayoutNode,
+        shape: ShapeKind,
+        fill: &str,
+        stroke: &str,
+        opacity: &str,
+    ) {
+        let r = ln.rect;
         match shape {
             ShapeKind::Line => {
                 if !stroke.is_empty() {
@@ -293,13 +370,13 @@ impl SvgRenderer<'_> {
                     "  <path d=\"M{x:.2},{top:.2} A{rx:.2},{ry:.2} 0 0 0 {right:.2},{top:.2}\" fill=\"none\"{stroke}{opacity}/>",
                 ));
             }
-            ShapeKind::Diamond => self.emit_polygon(&diamond_points(r), &fill, &stroke, opacity),
-            ShapeKind::Triangle => self.emit_polygon(&triangle_points(r), &fill, &stroke, opacity),
+            ShapeKind::Diamond => self.emit_polygon(&diamond_points(r), fill, stroke, opacity),
+            ShapeKind::Triangle => self.emit_polygon(&triangle_points(r), fill, stroke, opacity),
             ShapeKind::Chevron | ShapeKind::Pentagon => {
-                self.emit_polygon(&pointed_shape_points(r, shape, ln), &fill, &stroke, opacity);
+                self.emit_polygon(&pointed_shape_points(r, shape, ln), fill, stroke, opacity);
             }
             ShapeKind::Arrow | ShapeKind::LeftArrow | ShapeKind::UpArrow | ShapeKind::DownArrow => {
-                self.emit_polygon(&arrow_points(r, shape, ln), &fill, &stroke, opacity);
+                self.emit_polygon(&arrow_points(r, shape, ln), fill, stroke, opacity);
             }
             ShapeKind::Hexagon
             | ShapeKind::Octagon
@@ -309,8 +386,8 @@ impl SvgRenderer<'_> {
             | ShapeKind::Plus => {
                 self.emit_polygon(
                     &polygon_points(&extra_polygon(r, shape)),
-                    &fill,
-                    &stroke,
+                    fill,
+                    stroke,
                     opacity,
                 );
             }

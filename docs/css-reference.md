@@ -105,7 +105,7 @@ The slide root takes the theme background, and its width and height are fixed to
 | (none) | A bare number is points. |
 | `auto` | Automatic size. |
 
-A 16:9 slide is 960 × 540 pt. `calc()`, `min()`, `max()`, and `clamp()` resolve compatible numbers, lengths, or percentages. Expressions mixing a percentage with an absolute length are reported unless the values resolve to the same unit. The `fr` unit is available in Grid tracks and PresentLib's `columns` attribute.
+A 16:9 slide is 960 × 540 pt. `calc()`, `min()`, `max()`, and `clamp()` resolve compatible numbers, lengths, or percentages. Width, height, min/max sizes and positional offsets also accept mixed percentages and lengths, such as `width: calc(100% - 20pt)`. Their percentage is resolved against the same containing box as a plain percentage on the property. The `fr` unit is available in Grid tracks and PresentLib's `columns` attribute.
 
 ## Colours and theme tokens
 
@@ -190,14 +190,15 @@ Declare variables in a `:root` rule:
 | `align-content` | Like `justify-content`, plus `stretch` | Aligns Grid tracks or wrapped Flexbox lines. |
 | `justify-items`, `justify-self` | Like `align-items` and `align-self` | Grid inline-axis alignment. |
 | `gap`, `row-gap`, `column-gap` | Lengths or percentages | `gap` accepts one value or row and column values. |
-| `grid-template-columns`, `grid-template-rows`, `grid-auto-columns`, `grid-auto-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat(N, tracks)` | Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic. |
+| `grid-template-columns`, `grid-template-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat()` | `repeat(auto-fit, minmax(160pt, 1fr))` collapses empty tracks. `auto-fill` keeps them. Each track on an axis with auto-repeat needs a fixed length or percentage in at least one size bound. |
+| `grid-auto-columns`, `grid-auto-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat(N, tracks)` | Sets implicit track sizes. |
 | `grid-row`, `grid-column`, `grid-row-start`, `grid-row-end`, `grid-column-start`, `grid-column-end` | Numbered lines, `span N`, `auto` | Negative indices count from the end of the explicit grid. |
 | `grid-template-areas`, `grid-area` | Quoted rows and area names, or numbered placement for `grid-area` | Areas must be rectangular. |
 | `grid-auto-flow` | `row`, `column`, optionally `dense` | Controls placement of otherwise unpositioned items. |
 
 Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.
 
-A Flexbox line with automatic main-axis margins and positive free space can place items one gap closer to the start for each preceding item than a browser does. Use a zero main-axis gap on lines that rely on automatic margins for edge alignment.
+An explicit `auto` track retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic.
 
 ### Box model and position
 
@@ -219,7 +220,7 @@ A Flexbox line with automatic main-axis margins and positive free space can plac
 | Property | Values | Notes |
 |---|---|---|
 | `background`, `background-color` | colour, `linear-gradient(...)`, `radial-gradient(...)`, `url(...)`, `none`, `transparent` | See below. |
-| `background-image` | `url("file.png")`, `none` | Embedded as a picture fill (PPTX) and clipped `<image>` (SVG). |
+| `background-image` | `url("file.png")`, one gradient above a URL, `none` | The picture stays editable in PPTX. SVG clips it to the painted geometry. |
 | `background-size` | `cover` (default), `contain`, `stretch` | Used with `background-image`. |
 | `border` | `none`, or width, style (`solid`, `dashed`, `dotted`), and colour (`1pt dashed #E0E0E0`) | |
 | `border-style` | `solid`, `dashed`, `dotted` | |
@@ -229,11 +230,11 @@ A Flexbox line with automatic main-axis margins and positive free space can plac
 | `border-radius`, `border-top-left-radius`, `border-top-right-radius`, `border-bottom-right-radius`, `border-bottom-left-radius` | Lengths and percentages; elliptical shorthand with `/` | Rectangular shapes, text boxes, and picture geometry can retain independent corner radii. |
 | `box-shadow` | One outer shadow and optionally one `inset` shadow | Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
-| `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped. |
-| `clip-path` | `inset()` on images | Rectangular insets use the native picture crop. Rounded and arbitrary clip paths are skipped. |
+| `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Rotation applies to supported leaf shapes, text, and explicit groups. An explicit group and its children rotate together about the chosen CSS transform origin. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped. |
+| `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon with percentage or length coordinates becomes an editable picture mask. |
 | `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
-**Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`.
+**Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
 
 - The linear angle is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0).
 - A radial gradient centre is `at <x>% <y>%` (or `center`, `left`, `right`, `top`, `bottom`); the default is `50% 50%`. It maps to `<a:path path="circle">` in PPTX and `<radialGradient>` in SVG.
@@ -265,7 +266,7 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | Property | Values | Notes |
 |---|---|---|
 | `color` | colour | Inherited. |
-| `font-family`, `font` | family name, or `heading` / `body` / `mono` | Only the first family in a list is used. Inherited. |
+| `font-family`, `font` | Comma-separated family names, generic families, or `heading` / `body` / `mono` | Tries the list in order for editable text, including when an available face lacks a glyph. Quote names containing commas. Inherited. |
 | `font-size` | length | A bare number is points. Inherited. |
 | `font-weight` | `light` (300), `normal`/`regular` (400), `medium` (500), `semibold` (600), `bold` (700, 800, 900) | Inherited. |
 | `font-style` | `italic` | Anything else clears italic. Inherited. |
@@ -375,15 +376,15 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | `white-space`, `line-height`, and inline typography | Text runs and paragraphs | Text spans and spacing | Editable text and paragraph spacing. Font substitution and later edits can change wrapping. |
 | Cell fills, text formatting, and structural selectors | Native tables and cells | Cell fills and formatted text | Editable cells and retained merges |
 | Item fills, borders, and text colour | Explicit SmartArt items | Styled items | Native SmartArt item styling |
-| Solid and single gradient backgrounds, `background-image` | Shape and box fills | SVG paint or clipped image | Native fill on an editable shape |
+| Solid and gradient backgrounds, `background-image` | Shape and box fills | SVG paint and clipped image | Native editable fills, grouped for a gradient-over-picture background |
 | Border sides and independent corner radii | Boxes and supported shapes, text and picture outlines | Strokes and paths | Editable lines or freeform geometry |
 | One outer and one inset `box-shadow` with zero spread | Supported shapes and boxes | SVG filters | Native editable effects |
 | `opacity` | Fills and strokes | Paint alpha | Native paint transparency |
-| `object-fit`, `object-position`, rectangular `clip-path: inset()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop |
-| `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures and translated subtrees | Transformed geometry | Editable transforms. Scaling live text, general group rotation and shear are skipped. |
+| `object-fit`, `object-position`, `clip-path: inset()` and `polygon()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and polygon mask |
+| `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures, explicit groups and translated subtrees | Transformed geometry | Editable transforms. Scaling live text, scaling groups, and shear are skipped. |
 | `:has()`, `:hover`, and other browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
 | `@import`, `@layer`, `@supports`, `@container`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
-| Layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
+| Other layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
 | Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |
 
 PowerPoint decompilation recovers supported resolved styles and geometry. It cannot reconstruct the originating CSS cascade, variable scopes, or layout rules from the slide.

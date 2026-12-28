@@ -125,8 +125,9 @@ compiler's output can do to the page, and in what the page can be made to send e
   fonts and connections only from the page's own origin, `img-src` limited to the origin, `data:` and
   `blob:`, no `base-uri` and no `form-action`, and `wasm-unsafe-eval` for WebAssembly. The page has no
   server to talk to.
-- **No scripting engine.** The WebAssembly build omits the QuickJS script engine, so deck text cannot
-  execute code.
+- **Isolated template execution.** The compiler receives expanded markup from a dedicated
+  QuickJS worker. The QuickJS instance receives project text in memory and has no browser APIs,
+  filesystem directories, environment variables, or network access.
 - **Resource limits.** Source size, slide count, asset sizes and layout nodes are limited in Rust, and
   the worker timeout bounds the time. A hostile deck can cost the visitor a few seconds in a throwaway
   worker, not the tab.
@@ -237,42 +238,14 @@ reusing `lint_html` and the metadata, a VS Code extension with the same preview,
 SDK in other web applications (its API has no DOM dependency for this reason). Each should reuse the
 generated metadata rather than fork it.
 
-### Scripting plan
+### Template execution
 
-Scripts and templates (`<script>`, `<component>`, `p-for`, `p-if`, `{{ }}`) are the biggest missing
-feature of the playground. Today they run in `presentlib-script`, which embeds QuickJS through the
-`rquickjs` crate (a binding to a C library), and the WebAssembly build turns the feature off. There
-are two realistic ways to bring scripting to the browser. Both need a decision about data files, which
-depends on the virtual file system above.
+Scripted requests start a separate worker with QuickJS compiled to WASI. A fresh instance uses the
+same Rust expander as the CLI. The worker resolves includes and project modules, expands templates,
+and returns markup with original file names and source spans. The compiler worker styles and lays
+out those nodes for previews and PowerPoint export.
 
-**Option A: pre-expansion in a sandboxed worker.** Keep the compiler as it is. Before compiling, a
-separate worker runs the deck's scripts in a JavaScript engine and produces the expanded, script-free
-HTML that the existing WebAssembly compiler already accepts. The engine could be the browser's own
-JavaScript (in a worker with no DOM, a strict CSP and no network) or QuickJS compiled to WebAssembly
-and run inside that worker.
-
-**Option B: a WebAssembly-friendly engine inside the compiler.** Replace or supplement `rquickjs`
-with a pure-Rust engine such as [boa](https://boajs.dev/), which targets `wasm32-unknown-unknown`,
-so `presentlib-script` can run inside the same module as everything else. (Whether the current boa
-release meets the project's needs, size and compatibility would be verified in a prototype; this page
-does not claim it.)
-
-| Criterion | A: sandboxed worker, pre-expansion | B: pure-Rust engine in the module (e.g. boa) |
-| --- | --- | --- |
-| Behaviour parity with CLI and Python | **Risk.** The CLI runs QuickJS; a different engine can differ in edge cases. QuickJS-in-WebAssembly in the worker keeps parity; the browser's native engine does not | **Risk.** A different engine than the CLI, with its own conformance gaps, unless the CLI moves to it too |
-| Security isolation | Strong. A separate worker with no DOM and no network and its own timeout; the script can never touch compiler memory. A runaway script is killed by terminating that worker | Weaker. Scripts run in the compiler's own memory and worker; a runaway script blocks the compile and is stopped only by terminating the whole worker |
-| Resource control | Timeout and memory limits per script run, independent of the compile | Needs the engine to support limits and interruption; engines differ |
-| Module size and load time | The compiler module is unchanged. An extra engine is loaded only when a deck uses scripts, which can be lazy | The engine ships inside the module for everyone, which increases download and compile time for decks that never use scripts |
-| Performance | An extra hop and a second serialisation of the expanded DOM. Native browser JS would be fastest; QuickJS-in-WebAssembly is slower than native QuickJS | One module, no hop. A pure-Rust interpreter is typically slower than QuickJS |
-| Diagnostics and source mapping | Errors come from outside the compiler and must be mapped back to the source. Expansion hides which template produced which node, unless the expander records origins | Errors originate in the same process and can carry source positions end to end |
-| Engineering effort | A new worker, a new protocol message, an expansion contract. The Rust core stays untouched except for exposing the expander's pure part | Port `presentlib-script`'s standard library and host functions to a new engine API; keep it building for native targets too |
-| Maintenance | Two ways of running scripts (native QuickJS and the worker) must be kept equivalent | One engine if the CLI adopts it; otherwise two engines with the same problem |
-| Data files | Needs the virtual file system either way | Same |
-
-**Recommendation, as a plan and not a decision:** start with Option A using QuickJS compiled to
-WebAssembly, because it keeps parity with the engine the CLI already ships, isolates untrusted scripts
-from the compiler, and does not make everyone pay for scripting. Choose Option B only if a prototype
-shows that parity and size are acceptable, or if the project decides to adopt the pure-Rust engine for
-all targets. Either way, scripts stay a build-time feature: the exported `.pptx` never contains
-JavaScript, and the page's Content Security Policy should not be loosened for the main page; only an
-isolated script worker would need `wasm-unsafe-eval` for its engine.
+The script worker receives only the project's text files, including uploaded JavaScript, CSV and
+JSON. QuickJS uses its own heap, stack, wall-clock and expansion limits. The compiler worker also
+has an independent watchdog and terminates an unresponsive script worker. Plain deck requests
+continue directly to the static compiler.

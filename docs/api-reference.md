@@ -108,6 +108,7 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--diagram-config FILE` | none | Configure local diagram providers |
 | `--show-boxes` | off | Draw dashed layout boxes in the SVG files |
 | `--strict` | off | Exit with a failure and write nothing if there are any warnings. With a corporate template, also run the template conformance checks. |
+| `--fail-on-unsupported` | off | Reject skipped or lowered HTML and CSS with source locations. |
 | `--no-template-fidelity` | off | Skip the conformance checks that `--strict` runs, as `<deck template-fidelity="off">` does for one deck |
 
 ```mermaid
@@ -128,6 +129,7 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--css FILE` | Extra stylesheet. Repeatable. |
 | `--template FILE` | Corporate `.pptx`/`.potx` template. |
 | `--strict` | Exit with a failure if any warning is found |
+| `--fail-on-unsupported` | Exit with a failure for skipped or lowered HTML and CSS |
 | `--accessibility` | Check that supported informative visuals have descriptions |
 | `--typography` | Report short text (six words or fewer) that wraps in previews, numbers split from their units, titles wrapping at a hyphen, and table text below 10 pt and chart text below 8 pt per 960 pt of slide width. Report large unused bands in occupied template content slots as advisories |
 | `--template-fidelity` | With a corporate template, run the [conformance checks](guide/07-templates-and-reuse.md#conformance) without `--strict`: placeholder frames and sizes, empty footer and title slots, off-theme fonts and colours, content outside the layout's region or over its artwork. `--strict` runs them too. |
@@ -178,6 +180,8 @@ Prints JSON to stdout. Use it to see what the parser and template engine produce
 Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. Use `--native` to check the editable package and decompile/rebuild it without LibreOffice. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
 
 Changed animation timelines include a list of per-effect field differences and target descriptions. For decks with presentation sounds, `verify --native --json` includes an `audio` array with the original and rebuilt cues and music settings for each affected slide. The report compares the embedded sound bytes, effect targets, background track range, looping, and playback options. Asset renames during extraction preserve identity.
+
+For native 3D models, `inspect --native` lists each model's slide, authored assets and angles, source byte count, and SHA-256. `verify --native` compares the native camera and transform, GLB bytes, and PNG poster through decompile and rebuild.
 
 ### `decompile <INPUT.pptx>`
 
@@ -280,8 +284,8 @@ resource limits; its methods are documented in [Playground architecture](playgro
 Limits of the WebAssembly build:
 
 - **Fonts.** Layout and SVG use only the bundled, open-licensed fonts (Liberation, Carlito, Caladea) plus fonts you add to the session; the browser has no operating-system font database. Other family names fall back predictably to a bundled face. See [Playground fonts](playground-fonts.md) for the fallback table and for how PowerPoint substitutes fonts.
-- **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed and produce an `unsupported-script` diagnostic. Pre-expand the deck first if you need them. [Playground architecture](playground-architecture.md) describes the plan for scripting.
-- **Project assets.** File references resolve against the source files and assets registered with the session. Register binary assets for embedded media, animation sounds, transition sounds, and background music. A missing file produces a `missing-asset` diagnostic.
+- **Template expansion.** The direct WebAssembly exports use the static compiler and diagnose dynamic script constructs as `unsupported-script`. The Playground SDK can use the same requests with a separate QuickJS worker that expands templates before compilation. See the [Playground architecture](playground-architecture.md).
+- **Project assets.** File references resolve against the source files and assets registered with the session. Upload a corporate `.potx` or `.pptx` and reference it with `<deck template="…">` to use its theme, masters, and layouts in the exported deck. Register binary assets for embedded media, animation sounds, transition sounds, and background music. A missing file produces a `missing-asset` diagnostic.
 
 The WASM bindings apply the untrusted compiler profile. The one-shot functions also offer `compile_to_svgs_with_assets`, `compile_to_pptx_with_assets`, and `lint_html_with_assets` with a JSON map from project-relative paths to byte arrays.
 

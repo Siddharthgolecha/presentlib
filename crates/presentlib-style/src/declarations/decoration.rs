@@ -105,16 +105,39 @@ fn apply_box_shadow(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
 fn apply_clip_path(v: &str, style: &mut ComputedStyle) -> bool {
     if v.eq_ignore_ascii_case("none") {
         style.clip_inset = None;
+        style.clip_polygon.clear();
     } else if let Some(inset) = v
         .strip_prefix("inset(")
         .and_then(|args| args.strip_suffix(')'))
         && let Some(edges) = expand_radii(inset)
     {
         style.clip_inset = Some(edges);
+        style.clip_polygon.clear();
+    } else if let Some(polygon) = v.strip_prefix("polygon(").and_then(|v| v.strip_suffix(')'))
+        && let Some(points) = parse_polygon(polygon)
+    {
+        style.clip_inset = None;
+        style.clip_polygon = points;
     } else {
         return false;
     }
     true
+}
+
+fn parse_polygon(value: &str) -> Option<Vec<[Length; 2]>> {
+    let value = value.strip_prefix("nonzero,").unwrap_or(value);
+    let points = value
+        .split(',')
+        .take(1025)
+        .map(|pair| {
+            let mut coordinates = pair.split_whitespace();
+            let x = parse_length(coordinates.next()?).ok()?;
+            let y = parse_length(coordinates.next()?).ok()?;
+            (coordinates.next().is_none() && x != Length::Auto && y != Length::Auto)
+                .then_some([x, y])
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (3..=1024).contains(&points.len()).then_some(points)
 }
 
 /// Image fitting and positioning.

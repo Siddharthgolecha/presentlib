@@ -697,6 +697,7 @@ impl Package {
             "wav" => "audio/wav",
             "m4a" => "audio/mp4",
             "mp4" => "video/mp4",
+            "vtt" => "text/vtt",
             _ => return Err(format!("layout media of type .{ext} is not supported").into()),
         };
         let entry = format!(r#"<Default Extension="{ext}" ContentType="{content_type}"/>"#);

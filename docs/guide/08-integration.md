@@ -411,7 +411,7 @@ const slides = JSON.parse(compile_to_svgs_with_assets(html, false, assets));
 const pptx = compile_to_pptx_with_assets(html, assets);
 ```
 
-`<img src>`, `<include src>`, `<slide src>` and `<link rel="stylesheet" href>` all resolve from the map. A stylesheet or include missing from it is an error, thrown as `'wasm-status.css' is not in the project (add the file, or check the path)`. A missing image is a warning, `missing-asset: image 'a.png' could not be read: 'a.png' is not in the project assets`, and the slide is built without it. The WebAssembly build applies the `untrusted` [security profile](#security-profiles), so the map's size limits are lower than on the command line.
+`<img src>`, `<include src>`, `<slide src>` and `<link rel="stylesheet" href>` and `<deck template>` all resolve from the map. A stylesheet or include missing from it is an error, thrown as `'wasm-status.css' is not in the project (add the file, or check the path)`. A missing image is a warning, `missing-asset: image 'a.png' could not be read: 'a.png' is not in the project assets`, and the slide is built without it. The WebAssembly build applies the `untrusted` [security profile](#security-profiles), so the map's size limits are lower than on the command line.
 
 The WebAssembly build measures default-theme text with a bundled substitute. The one-shot lint reports `missing-font:` at level `advisory`, and the Session API reports it as information. The `.pptx` keeps the authored font name.
 
@@ -420,9 +420,9 @@ The WebAssembly build measures default-theme text with a bundled substitute. The
 | Limit | Consequence |
 |---|---|
 | Bundled fonts only | There is no operating-system font database. Layout and SVG use the bundled Liberation, Carlito and Caladea families, and other family names fall back to one of them. See [Playground fonts](../playground-fonts.md). |
-| No script engine | `<component>`, `p-for`, `p-if` and `{{ }}` are not processed, and `{{ }}` stays as literal text. A `<script>` throws `<script> needs the script engine, which is not available in the browser build; use the native CLI for scripted decks (see docs/playground.md)`. Expand the deck first. |
+| Standalone WebAssembly compiles static markup | The Playground SDK runs template expansion in a separate QuickJS worker. When using direct WebAssembly exports, pass static or pre-expanded markup. |
 | No file system and no base directory | Files come only from memory: the asset map of the `*_with_assets` functions, or the stateful `Compiler` session, which also accepts fonts and multiple source files (see [Playground architecture](../playground-architecture.md)). The three plain functions see no files at all. `<icon>`, inline `<svg>` and `<diagram>` need no files and work everywhere. |
-| No templates or reused slides | `<deck template>` fails with `corporate .pptx templates are not supported for in-memory projects`, and `<slide pptx>` fails with `reusing slides from a .pptx file is not available in the browser build`, even when the `.pptx` is in the asset map. |
+| Verbatim slide reuse requires the native CLI | A `.pptx` or `.potx` supplied as an asset can be used with `<deck template>`. The browser does not support importing an entire slide with `<slide pptx>`. |
 | External diagram engines | Not available. The default diagram provider is used and selecting another engine reports an error. |
 
 Compilation errors are thrown as strings. Run `lint_html` before compiling and stop on warnings or errors, as the example does. The [browser playground](../playground.md) shows the same compiler with structured diagnostics.

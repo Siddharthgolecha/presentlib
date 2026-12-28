@@ -9,6 +9,7 @@ members = [
     "crates/presentlib-math",
     "crates/presentlib-diagram",
     "crates/presentlib-script",
+    "crates/presentlib-script-worker",
     "crates/presentlib-parse",
     "crates/presentlib-style",
     "crates/presentlib-layout",
@@ -70,7 +71,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 thiserror = "2"
-taffy = "0.7"
+taffy = "=0.14.0"
 cosmic-text = "0.12"
 quick-xml = "0.41"
 zip = { version = "9.0.5", default-features = false, features = ["deflate"] }

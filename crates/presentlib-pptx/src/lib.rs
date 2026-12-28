@@ -214,6 +214,14 @@ pub fn render_pptx_bytes_with(
         font_system,
         mut zoom_svg,
     } = options;
+    if deck.template_pkg.is_some()
+        && assets.is_none()
+        && !presentlib_ir::security::allows_filesystem_assets()
+    {
+        return Err(PptxError::SlideImport(
+            "native PowerPoint templates are disabled by the compiler security policy".into(),
+        ));
+    }
     let source = AssetSource::new(base_dir, assets);
     if base_dir.is_some() {
         zoom_svg.base_dir = base_dir.map(Path::to_path_buf);

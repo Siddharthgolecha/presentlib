@@ -634,6 +634,14 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "fit", description: "Image scaling fit mode", values: ["contain", "cover", "stretch"] },
     { name: "crop", description: "Image crop rectangle (top, right, bottom, left)" },
   ],
+  model3d: [
+    { name: "src", description: "Local binary glTF 2.0 (.glb) model file path" },
+    { name: "poster", description: "Local PNG used for the preview and PowerPoint fallback" },
+    { name: "pitch", description: "Rotation about X in degrees (-360 to 360)" },
+    { name: "yaw", description: "Rotation about Y in degrees (-360 to 360)" },
+    { name: "roll", description: "Rotation about Z in degrees (-360 to 360)" },
+    { name: "native-view", description: "Recovered PowerPoint camera view as JSON" },
+  ],
   icon: [
     { name: "name", description: "Lucide icon name (e.g. rocket, check-circle)" },
     { name: "stroke-width", description: "Icon stroke width in pt (default 2)" },
@@ -644,6 +652,13 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "autoplay", description: "Autoplay video on slide view", values: ["true", "false"] },
     { name: "loop", description: "Loop video playback", values: ["true", "false"] },
     { name: "muted", description: "Mute video audio", values: ["true", "false"] },
+  ],
+  track: [
+    { name: "src", description: "Local WebVTT captions or subtitles file path" },
+    { name: "label", description: "Display name for the caption or subtitle track" },
+    { name: "kind", description: "Caption track type", values: ["captions", "subtitles"] },
+    { name: "srclang", description: "Language tag for the track (e.g. en or fr-CA)" },
+    { name: "default", description: "Select this track by default", values: ["true", "false"] },
   ],
   audio: [
     { name: "src", description: "Audio media file path" },
@@ -938,6 +953,7 @@ const SPECIFIC_TAG_ATTRIBUTES = {
 const VOID_TAG_NAMES = new Set([
   "img",
   "image",
+  "track",
   "hr",
   "divider",
   "br",

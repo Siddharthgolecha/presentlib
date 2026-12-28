@@ -315,10 +315,14 @@ pub fn validate_package_part_with_mime(path: &str, mime: Option<&str>, bytes: &[
     if relationships && svg {
         return false;
     }
-    if relationships {
+    if path.ends_with(".glb") || mime == crate::model3d::CONTENT_TYPE {
+        !relationships && !svg && crate::model3d::glb_document(bytes).is_some()
+    } else if relationships {
         validate_package_relationships(bytes)
     } else if svg {
         std::str::from_utf8(bytes).is_ok_and(safe_svg)
+    } else if path.ends_with(".vtt") || mime == "text/vtt" {
+        crate::captions::valid_webvtt(bytes)
     } else if path.ends_with(".xml")
         || mime.ends_with("+xml")
         || matches!(mime.as_str(), "application/xml" | "text/xml")

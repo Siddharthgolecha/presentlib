@@ -1,8 +1,8 @@
 use presentlib_ir::units::parse_length;
 
 use super::grid::{
-    grid_area_name, parse_grid_areas, parse_grid_line, parse_grid_placement,
-    parse_grid_template_columns, split_top_level_whitespace,
+    grid_area_name, parse_grid_areas, parse_grid_line, parse_grid_placement, parse_grid_tracks,
+    split_top_level_whitespace,
 };
 use crate::values::{parse_align, parse_justify};
 use crate::{ComputedStyle, Display, FlexDirection, GridFlow, GridLine};
@@ -276,19 +276,21 @@ fn clamp_length(value: &str) -> Option<Length> {
 fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "width" => {
-            if let Some(l) = clamp_length(v) {
-                style.width = l;
-            }
+            let Some(length) = clamp_length(v) else {
+                return false;
+            };
+            style.width = length;
         }
         "height" => {
-            if let Some(l) = clamp_length(v) {
-                style.height = l;
-            }
+            let Some(length) = clamp_length(v) else {
+                return false;
+            };
+            style.height = length;
         }
-        "min-width" => set_size(v, &mut style.min_width),
-        "max-width" => set_size(v, &mut style.max_width),
-        "min-height" => set_size(v, &mut style.min_height),
-        "max-height" => set_size(v, &mut style.max_height),
+        "min-width" => return set_size(v, &mut style.min_width),
+        "max-width" => return set_size(v, &mut style.max_width),
+        "min-height" => return set_size(v, &mut style.min_height),
+        "max-height" => return set_size(v, &mut style.max_height),
         "aspect-ratio" => {
             let (w, h) = v.split_once('/').unwrap_or((v, "1"));
             if v.eq_ignore_ascii_case("auto") {
@@ -312,10 +314,12 @@ fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
     true
 }
 
-fn set_size(value: &str, target: &mut Option<Length>) {
-    if let Some(size) = parse_basis(value) {
-        *target = Some(size);
-    }
+fn set_size(value: &str, target: &mut Option<Length>) -> bool {
+    let Some(size) = parse_basis(value) else {
+        return false;
+    };
+    *target = Some(size);
+    true
 }
 
 fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
@@ -326,14 +330,21 @@ fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
 fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "grid-template-columns" | "grid-template-rows" | "grid-auto-columns" | "grid-auto-rows" => {
-            let Some(tracks) = parse_grid_template_columns(v) else {
+            let Some((tracks, auto_repeat)) = parse_grid_tracks(v) else {
                 return false;
             };
             match name {
-                "grid-template-columns" => style.grid_template_columns = Some(tracks),
-                "grid-template-rows" => style.grid_template_rows = Some(tracks),
-                "grid-auto-columns" => style.grid_auto_columns = tracks,
-                _ => style.grid_auto_rows = tracks,
+                "grid-template-columns" => {
+                    style.grid_template_columns = Some(tracks);
+                    style.grid_template_columns_repeat = auto_repeat;
+                }
+                "grid-template-rows" => {
+                    style.grid_template_rows = Some(tracks);
+                    style.grid_template_rows_repeat = auto_repeat;
+                }
+                "grid-auto-columns" if auto_repeat.is_none() => style.grid_auto_columns = tracks,
+                "grid-auto-rows" if auto_repeat.is_none() => style.grid_auto_rows = tracks,
+                _ => return false,
             }
         }
         "grid-auto-flow" => match v

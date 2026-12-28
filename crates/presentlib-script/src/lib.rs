@@ -7,6 +7,7 @@
 mod expander;
 mod extensions;
 pub use extensions::{ExtensionContext, ExtensionRegistry, register_review_extensions};
+mod modules;
 mod runtime;
 mod sources;
 
@@ -144,6 +145,9 @@ pub fn expand_dom_with_extensions(
     // Pass 1: collect deck-local <script> blocks and <component> definitions (overriding stdlib)
     let mut scripts = preloaded_scripts;
     collect_scripts_and_components(nodes, base_dir, &mut scripts, &mut components)?;
+    if scripts.iter().any(|source| source.module) {
+        modules::install_module_loader(&runtime, base_dir);
+    }
     run_scripts(&context, &scripts, &timed_out)?;
 
     // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
@@ -179,6 +183,45 @@ mod tests {
             span: SourceSpan::default(),
             source_file: None,
         })
+    }
+
+    #[test]
+    fn imports_project_modules_and_publishes_only_entry_exports() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/guide/05-data-driven-decks/modules");
+        let nodes = [
+            el("script", &[("type", "module"), ("src", "scripts/summary.js")], vec![]),
+            el("script", &[("type", "module"), ("src", "./scripts/summary.js")], vec![]),
+            el("script", &[("type", "module")], vec![RawNode::Text(
+                "import { total as initial } from './scripts/summary.js';
+                  export let count = initial;
+                  export function increase() { count++; return count; }".into(),
+            )]),
+            el("script", &[], vec![RawNode::Text("const classic = 'classic';".into())]),
+            RawNode::Text(
+                "{{ moduleExports.default }} / {{ total }} / {{ increase() }} / {{ count }} / {{ typeof rows }} / {{ classic }}".into(),
+            ),
+        ];
+        let expanded = expand_dom(&nodes, Some(&base)).unwrap();
+        assert!(matches!(
+            expanded.as_slice(),
+            [RawNode::Text(text)] if text == "Library visits by branch / 2180 / 2181 / 2181 / undefined / classic"
+        ));
+    }
+
+    #[test]
+    fn rejects_nonproject_module_specifiers_with_entry_location() {
+        for specifier in ["../outside.js", "package", "https://example.test/script.js"] {
+            let nodes = [el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text(format!("import {specifier:?};"))],
+            )];
+            let error = expand_dom(&nodes, None).unwrap_err().to_string();
+            assert!(error.contains("<deck>:"), "{error}");
+            assert!(error.contains(specifier), "{error}");
+            assert!(error.contains("inside the project"), "{error}");
+        }
     }
 
     #[test]

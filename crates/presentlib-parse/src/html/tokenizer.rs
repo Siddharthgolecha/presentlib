@@ -17,6 +17,7 @@ pub(super) const VOID_TAGS: &[&str] = &[
     "spacer",
     "input",
     "source",
+    "track",
     "wbr",
     "include",
     "slide-number",

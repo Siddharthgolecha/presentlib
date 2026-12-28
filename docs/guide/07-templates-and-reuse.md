@@ -939,7 +939,7 @@ conflict-demo.html fails as intended: HTML layout 'portfolio-page' cannot be use
 - **Empty reused slides:** A `<slide pptx="...">` tag must not contain child markup. Any child text or elements trigger a parse error.
 - **Preview required for direct export:** Reused slides require a valid `preview` attribute pointing to an existing image file (SVG, PNG, JPEG, WebP) when compiling with `--svg`, `--png`, `--pdf`, or running Studio.
 - **Previews of template decks:** Native CLI SVG, PNG and PDF previews draw supported template layout and master shapes behind authored slide content.
-- **WebAssembly limitations:** The WebAssembly build cannot use corporate templates or reused slides, even when the `.pptx` is supplied as a project asset. A template fails with `corporate .pptx templates are not supported for in-memory projects`, and a reused slide fails when the `.pptx` is written. WebAssembly decks should use HTML `<layout>` definitions instead.
+- **WebAssembly templates:** Registered project assets can supply a corporate `.potx` or `.pptx`. The Playground supports native placeholders, automatic binding, and template footers in the export. Native CLI previews additionally draw supported inherited artwork. Verbatim slide reuse via `<slide pptx>` requires the native CLI.
 - **`.potx` templates:** A PowerPoint template file (`.potx`) works wherever a `.pptx` template does, in `template="..."` and `--template`. The output is always a `.pptx` presentation. A reused slide's `pptx="..."` accepts either extension when the source contains the selected slide.
 
 ## See also

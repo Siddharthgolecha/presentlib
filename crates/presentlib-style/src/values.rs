@@ -197,7 +197,7 @@ pub(crate) fn split_top_level_commas(input: &str) -> Vec<&str> {
     out
 }
 
-fn split_top_level_ws(input: &str) -> Vec<&str> {
+pub(crate) fn split_top_level_ws(input: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start: Option<usize> = None;
     let mut depth = 0usize;

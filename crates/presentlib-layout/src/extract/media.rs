@@ -1,5 +1,6 @@
 //! Image and media extraction: CSS object fitting and missing-asset warnings.
 
+use presentlib_ir::picture_mask::PictureMask;
 use presentlib_ir::{DiagnosticLevel, ImageFit, Length, NodeKind, Spacing};
 use presentlib_style::{ObjectFit, StyledNode};
 
@@ -21,8 +22,10 @@ pub(super) fn image_geometry(
         return (None, None);
     };
     let style = &styled.style;
-    let css_geometry =
-        style.object_fit.is_some() || style.object_position.is_some() || style.clip_inset.is_some();
+    let css_geometry = style.object_fit.is_some()
+        || style.object_position.is_some()
+        || style.clip_inset.is_some()
+        || !style.clip_polygon.is_empty();
     if css_geometry || *fit == ImageFit::Contain {
         if let Some(dims) = probe_image_dims(src, cx.env.assets, cx.img_cache) {
             let bounds = if css_geometry {
@@ -94,17 +97,130 @@ fn clip_rect(rect: Rect, clip_inset: Option<[Length; 4]>) -> Rect {
     }
 }
 
+/// Intersect border-box polygon coordinates with the fitted picture frame. Keeping that
+/// frame intact lets DrawingML keep applying the original source crop before its mask.
+pub(super) fn picture_mask(
+    polygon: &[[Length; 2]],
+    border_box: Rect,
+    picture: Rect,
+) -> Result<Option<PictureMask>, ()> {
+    const SCALE: i64 = 1_000_000;
+
+    if picture.width <= 0.0 || picture.height <= 0.0 {
+        return Ok(None);
+    }
+    let mut vertices: Vec<[f64; 2]> = polygon
+        .iter()
+        .map(|&[x, y]| {
+            [
+                picture_coordinate(x, border_box.x - picture.x, border_box.width, picture.width),
+                picture_coordinate(
+                    y,
+                    border_box.y - picture.y,
+                    border_box.height,
+                    picture.height,
+                ),
+            ]
+        })
+        .collect();
+    for (axis, boundary) in [(0, 0.0), (0, 1.0), (1, 0.0), (1, 1.0)] {
+        let Some(&last) = vertices.last() else {
+            return Ok(None);
+        };
+        let inside = |point: [f64; 2]| (point[axis] - boundary) * (1.0 - 2.0 * boundary) >= 0.0;
+        let mut clipped = Vec::new();
+        let mut previous = last;
+        for current in vertices {
+            if inside(current) != inside(previous) {
+                let t = (boundary - previous[axis]) / (current[axis] - previous[axis]);
+                let other = 1 - axis;
+                let mut crossing = [boundary; 2];
+                crossing[other] = previous[other] + (current[other] - previous[other]) * t;
+                clipped.push(crossing);
+            }
+            if inside(current) {
+                clipped.push(current);
+            }
+            previous = current;
+        }
+        vertices = clipped;
+    }
+    let coord = |v: f64| (v.clamp(0.0, 1.0) * SCALE as f64).round() as i64;
+    let mut points: Vec<_> = vertices
+        .into_iter()
+        .map(|[x, y]| (coord(x), coord(y)))
+        .collect();
+    points.dedup();
+    if points.len() > 1 && points.first() == points.last() {
+        points.pop();
+    }
+    if points.len() > 1024 {
+        return Err(());
+    }
+    let signed_area: i64 = points
+        .iter()
+        .zip(points.iter().cycle().skip(1))
+        .map(|(&(x1, y1), &(x2, y2))| x1 * y2 - x2 * y1)
+        .sum();
+    Ok(
+        (points.len() >= 3 && signed_area != 0).then_some(PictureMask {
+            width: SCALE,
+            height: SCALE,
+            points,
+        }),
+    )
+}
+
+fn picture_coordinate(length: Length, offset: f32, basis: f32, fitted: f32) -> f64 {
+    let points = match length {
+        Length::Pt(value) => f64::from(value),
+        Length::Percent(value) => f64::from(basis) * f64::from(value) / 100.0,
+        _ => f64::from(length.resolve_pt(Some(basis)).unwrap_or_default()),
+    };
+    (f64::from(offset) + points) / f64::from(fitted)
+}
+
 /// Warn (`missing-asset:`) when an `<img>`, a background image, or a media source cannot be read
 /// from the project. Inline `data:` URIs and URLs are never read, so they never warn.
 pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) {
     let mut sources: Vec<(&str, &str)> = Vec::new();
     match &styled.node.kind {
+        NodeKind::Model3d { src, poster, .. } => {
+            if let Err(message) = cx.env.assets.try_read(src).and_then(|bytes| {
+                presentlib_ir::model3d::glb_document(&bytes)
+                    .map(|_| ())
+                    .ok_or_else(|| "expected a self-contained binary glTF 2.0 model".to_owned())
+            }) {
+                cx.diagnostic(
+                    styled,
+                    DiagnosticLevel::Error,
+                    format!("<model3d> source '{src}': {message}"),
+                );
+            }
+            if !matches!(cx.env.assets.read_image(poster), Some(("image/png", _))) {
+                cx.diagnostic(
+                    styled,
+                    DiagnosticLevel::Error,
+                    format!("<model3d> poster '{poster}' must be a readable PNG"),
+                );
+            }
+        }
         NodeKind::Image { src, .. } => sources.push(("image", src)),
-        NodeKind::Media { src, poster, .. } => {
+        NodeKind::Media {
+            src,
+            poster,
+            tracks,
+            ..
+        } => {
             sources.push(("media", src));
             if let Some(poster) = poster {
                 sources.push(("poster image", poster));
             }
+            sources.extend(
+                tracks
+                    .iter()
+                    .map(|track| ("WebVTT track", track.src.as_str())),
+            );
         }
         _ => {}
     }
@@ -117,6 +233,17 @@ pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) 
         }
         let error = match what {
             "media" | "poster image" => cx.env.assets.try_read(src).err(),
+            "WebVTT track" => match cx.env.assets.try_read(src) {
+                Ok(bytes) if presentlib_ir::captions::valid_webvtt(&bytes) => None,
+                Ok(_) => {
+                    cx.warn(
+                        styled,
+                        format!("caption track '{src}' has an invalid WebVTT header"),
+                    );
+                    None
+                }
+                Err(error) => Some(error),
+            },
             _ => probe_image(src, cx.env.assets, cx.img_cache).error.clone(),
         };
         if let Some(error) = error {

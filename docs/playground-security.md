@@ -21,7 +21,7 @@ For the design overview see [Playground architecture](playground-architecture.md
 flowchart LR
     Input["Untrusted input<br/>typed source, imported .html/.zip,<br/>share link, uploaded fonts and images"] --> Worker
     subgraph Worker["Web Worker (no DOM)"]
-        Wasm["presentlib WebAssembly<br/>limits, no scripts, no files, no network"]
+        Wasm["presentlib WebAssembly<br/>static compiler with resource limits"]
     end
     Worker -- "SVG strings, diagnostics, .pptx bytes" --> Sanitiser["Allow-list SVG sanitiser"]
     Sanitiser --> DOM["Page DOM (CSP-restricted)"]
@@ -36,7 +36,7 @@ own SVG. The compiler is not trusted to produce safe markup: the sanitiser is a 
 
 | Vector | Defence | Evidence |
 | --- | --- | --- |
-| `<script>` in the deck | The WebAssembly build has no script engine; `<script>` produces an `unsupported-script` error diagnostic and no output | `crates/presentlib-wasm/src/tests.rs`, `playground/tests/wasm/wasm.test.ts` |
+| `<script>` in the deck | A separate worker runs QuickJS with only memory-backed input/output and bounded execution. Deck scripts have no browser or network APIs. | `playground/e2e/core.spec.ts` covers script isolation, data files, and recovery from a timeout. |
 | Script, event handlers (`onload`, `onerror`, `onclick`), `foreignObject`, `javascript:` links in markup that reaches the SVG | The compiler's SVG goes through an allow-list sanitiser: only allow-listed elements and attributes survive, and every value is re-escaped. Removed items are reported, not silently dropped | `playground/tests/ui-lib/sanitize-svg.test.ts` (40+ hostile payloads); `e2e/security.spec.ts` "script, event handlers, external resources…" in three browsers |
 | Inline script injected into the page | CSP `script-src 'self' 'wasm-unsafe-eval'`: no `'unsafe-inline'`, no `'unsafe-eval'` | `e2e/security.spec.ts` "the CSP meta tag is present…" (asserts the directives and that an injected inline `<script>` does not run) |
 | Mutation XSS / namespace tricks in the sanitiser | The sanitiser parses to its own tree and serialises from allow-lists. It never hands the input string to `innerHTML` unchanged | Payload corpus in `sanitize-svg.test.ts` |
@@ -47,6 +47,7 @@ own SVG. The compiler is not trusted to produce safe markup: the sanitiser is a 
 | Vector | Defence | Evidence |
 | --- | --- | --- |
 | External `<img src>`, CSS `url()`, `@import`, `@font-face src` in a deck | The WebAssembly build has no network and no file system. The sanitiser removes external `href` and `url()`. CSP `connect-src 'self'`, `img-src 'self' data: blob:`, `font-src 'self'`, `default-src 'none'` | `e2e/security.spec.ts` records every request during a hostile deck and asserts none left the origin |
+| External relationships in corporate templates | The native package validator checks retained masters, layouts, themes, and their dependencies before preview or export. Disallowed external relationships produce an `invalid-template` error. | `crates/presentlib-wasm/src/tests.rs` |
 | The page itself phoning home | No analytics, no upload path. Sharing is a URL fragment the visitor copies; fragments are not sent to servers | `e2e/app.spec.ts` "a share link round-trips … and never leaves the page" |
 
 CSP is delivered through a `<meta>` tag because GitHub Pages cannot set response headers. A `<meta>` CSP
@@ -113,8 +114,9 @@ is not mitigated by the playground; a custom domain would isolate it.
 5. **Fuzzing is limited.** `crates/presentlib-wasm` tests and `tests/wasm/wasm.test.ts` include a small
    fuzz corpus, not a continuous fuzzer.
 6. **Sanitiser review was done by tests and one independent read, not by an external audit.**
-7. **Scripting is unsupported.** When it arrives, it must run in a separate worker without DOM or
-   network (see the scripting plan in the architecture page), never in the main context.
+7. **Template scripts run in a separate worker.** Each expansion receives a fresh WASI instance
+   with memory-backed input and output, and no preopened directories. The host fetches the engine
+   binary. Project code runs exclusively in QuickJS.
 
 ## Reporting
 

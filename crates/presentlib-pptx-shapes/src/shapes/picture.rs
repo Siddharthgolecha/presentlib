@@ -1,5 +1,9 @@
 //! Picture shapes: plain images, SVG pictures with a PNG fallback, and media posters.
 
+use presentlib_ir::captions::{
+    CaptionKind, CaptionTrack, TRACK_INFO_URI, TRACK_NAMESPACE, TRACK_OPTIONS_NAMESPACE,
+    TRACK_OPTIONS_URI,
+};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
@@ -153,6 +157,7 @@ pub struct MediaPictureInputs<'a> {
     pub media_link_rid: &'a str,
     pub media_embed_rid: &'a str,
     pub is_video: bool,
+    pub captions: &'a [(&'a CaptionTrack, String)],
 }
 
 pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs<'_>) {
@@ -162,20 +167,22 @@ pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs
         "a:audioFile"
     };
     let default_name = if inputs.is_video { "video" } else { "audio" };
+    let mut media = El::new("p14:media")
+        .attr(
+            "xmlns:p14",
+            "http://schemas.microsoft.com/office/powerpoint/2010/main",
+        )
+        .attr("r:embed", inputs.media_embed_rid);
+    if !inputs.captions.is_empty() {
+        media = media.child(caption_extensions(em.sctx.slide_num, inputs));
+    }
     let nv_pr = nv_pr_with_placeholder(inputs.ln.placeholder_match.as_ref())
         .child(El::new(media_tag).attr("r:link", inputs.media_link_rid))
         .child(
             El::new("p:extLst").child(
                 El::new("p:ext")
                     .attr("uri", "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}")
-                    .child(
-                        El::new("p14:media")
-                            .attr(
-                                "xmlns:p14",
-                                "http://schemas.microsoft.com/office/powerpoint/2010/main",
-                            )
-                            .attr("r:embed", inputs.media_embed_rid),
-                    ),
+                    .child(media),
             ),
         );
     emit_pic(
@@ -190,4 +197,49 @@ pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs
             nv_pr,
         },
     );
+}
+
+/// Native WebVTT tracks, with an extension for HTML-only round-trip metadata.
+fn caption_extensions(slide: usize, inputs: &MediaPictureInputs<'_>) -> El {
+    let mut list = El::new("p173:trackLst");
+    let mut html = El::new("pl:trackOptions").attr("xmlns:pl", TRACK_OPTIONS_NAMESPACE);
+    let mut has_html_options = false;
+    for (index, (caption, rid)) in inputs.captions.iter().enumerate() {
+        let id = format!(
+            "{{C4780F47-{:04X}-{:04X}-{:04X}-{:012X}}}",
+            slide >> 16,
+            slide & 0xFFFF,
+            index,
+            inputs.id
+        );
+        let mut track = El::new("p173:track")
+            .attr("id", &id)
+            .attr("label", &caption.label)
+            .attr("r:embed", rid);
+        if let Some(language) = &caption.language {
+            track = track.attr("lang", language);
+        }
+        list = list.child(track);
+        if caption.kind == CaptionKind::Subtitles || caption.default {
+            has_html_options = true;
+            html = html.child(
+                El::new("pl:trackOption")
+                    .attr("id", &id)
+                    .attr("kind", caption.kind.as_str())
+                    .attr("default", if caption.default { "1" } else { "0" }),
+            );
+        }
+    }
+    let mut extensions = El::new("p14:extLst").child(
+        El::new("p:ext").attr("uri", TRACK_INFO_URI).child(
+            El::new("p173:tracksInfo")
+                .attr("xmlns:p173", TRACK_NAMESPACE)
+                .attr("displayLoc", "media")
+                .child(list),
+        ),
+    );
+    if has_html_options {
+        extensions = extensions.child(El::new("p:ext").attr("uri", TRACK_OPTIONS_URI).child(html));
+    }
+    extensions
 }

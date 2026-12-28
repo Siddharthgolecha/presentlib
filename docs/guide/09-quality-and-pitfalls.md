@@ -106,7 +106,7 @@ presentlib lint examples/guide/09-quality-and-pitfalls/broken.html --strict
 
 ```text
 advisory [slide 2 (42:5)]: 'layout' on <box> is ignored. Use a container such as <row> or <column>.
-advisory [18:5]: unresolved or unsupported CSS value for `width`: calc(100% - 40pt)
+advisory [18:5]: unsupported CSS declaration `width: calc(100% * 40pt)`
 warning [slide 1 (32:7)]: <p> text overflows box vertically (needs 122.5pt, has 8.0pt)
 warning [slide 2 (44:9)]: <p> extends 20.4pt below the <column>
 warning [slide 2 (45:9)]: <p> extends 63.2pt below the <column>
@@ -192,16 +192,16 @@ A wrapped label still fits inside the card, so plain lint has nothing to report.
 ### Advisories for unsupported CSS values and misplaced settings
 
 ```css
-/* 1. Mixes a percentage with points, so the declaration is skipped with an advisory. */
-.cards { width: calc(100% - 40pt); gap: 16pt; }
+/* 1. CSS math multiplication requires a unitless operand. */
+.cards { width: calc(100% * 40pt); gap: 16pt; }
 ```
 
 ```css
-/* 1. calc() in one unit, or no width at all: a row already fills the slide's content box. */
+/* 1. A row already fills the slide's content box. */
 .cards { gap: 16pt; }
 ```
 
-`calc()` itself is supported. `calc(800pt - 40pt)` gives 760 pt and `calc(100% - 10%)` gives 90% of the parent. An expression that mixes a percentage with an absolute length cannot be resolved, so the declaration is skipped with the advisory shown above and the element keeps its default width. Use a fixed length, a `calc()` in one unit, or `flex`.
+`calc()` itself is supported. `calc(800pt - 40pt)` gives 760 pt and `calc(100% - 10%)` gives 90% of the parent. `width: calc(100% - 40pt)` subtracts 40 pt from the containing width. The broken example multiplies a percentage by a length, so the compiler skips the declaration and the element keeps its default width.
 
 ```html
 <box layout="row" class="cards" height="200pt">   <!-- broken: a box is always a column -->
@@ -507,10 +507,10 @@ These inputs build in strict mode. Check the advisory lines for skipped declarat
 | `:hover`, `:has()` and other browser states | The whole rule is skipped: `unsupported or invalid CSS selector`. | A plain class |
 | `outline`, `filter` | The declaration is skipped: `unsupported CSS declaration`. | `border` |
 | A supported property with an invalid value (`padding: banana`) | The declaration is skipped: `unsupported CSS declaration`. The previous value stays. | Check the value in the [CSS reference](../css-reference.md) |
-| `calc()` that mixes a percentage with an absolute length (`calc(100% - 40pt)`) | The declaration is skipped: `unresolved or unsupported CSS value for`, then the property and value. The default applies. | A fixed length, a `calc()` in one unit, or `flex` |
-| `var(--name)` that is never declared, such as `var(--primary)` | The declaration is skipped, with the same advisory. | Declare `--name`, or write the bare token (`primary`) |
+| `calc()` that multiplies two dimensions (`calc(100% * 40pt)`) | The declaration is skipped. The previous value stays. | Multiply a dimension by a unitless number, such as `calc(100% * 0.4)`. |
+| `var(--name)` that is never declared, such as `var(--primary)` | The declaration is skipped with an `unresolved or unsupported CSS value for` advisory. | Declare `--name`, or write the bare token (`primary`) |
 | `transform: scale(2)` on text | Not applied: `CSS transform cannot be expressed for this editable element`. | A larger `font-size`, `width` and `height` |
-| `grid-template-columns: repeat(auto-fill, 100pt)` or `repeat(auto-fit, 100pt)` | The declaration is skipped: `unsupported CSS declaration`. The grid uses its `columns` attribute, or two equal columns. | Use fixed repeats such as `repeat(3, 100pt)`, lengths, percentages, `fr` or `minmax()`. |
+| `grid-template-columns: repeat(auto-fit, 1fr)` | The declaration is skipped because auto-repeat needs a definite length or percentage for each track. | Use `repeat(auto-fit, minmax(160pt, 1fr))` to fit columns with a minimum width. |
 
 These work as in a browser and need no workaround: `calc()`, `min()`, `max()` and `clamp()` in compatible units; `em`, `rem`, `vw`, `vh`, `vmin` and `vmax`; `@media` on the slide size and orientation; attribute selectors; the `+` and `~` combinators; `:not()`, `:is()` and `:where()`; `::before` and `::after` with `content`; `white-space`; `transform: scale()` on shapes and pictures; and custom properties declared on any selector, not only `:root`. The [CSS reference](../css-reference.md) lists the accepted values, and its [compatibility table](../css-reference.md#compatibility-and-editability) lists what is skipped.
 

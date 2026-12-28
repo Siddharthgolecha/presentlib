@@ -96,7 +96,25 @@ fn estimate_kind_bytes(kind: &NodeKind) -> u64 {
         NodeKind::Math { latex } => latex.len() as u64,
         NodeKind::Svg { raw_svg, .. } => raw_svg.len() as u64,
         NodeKind::Diagram { source } => source.len() as u64,
-        NodeKind::Image { src, .. } | NodeKind::Media { src, .. } => src.len() as u64,
+        NodeKind::Image { src, .. } => src.len() as u64,
+        NodeKind::Media {
+            src,
+            poster,
+            tracks,
+            ..
+        } => {
+            src.len() as u64
+                + poster.as_deref().map_or(0, str::len) as u64
+                + tracks
+                    .iter()
+                    .map(|track| {
+                        (track.src.len()
+                            + track.label.len()
+                            + track.language.as_deref().map_or(0, str::len))
+                            as u64
+                    })
+                    .sum::<u64>()
+        }
         NodeKind::Table { rows, caption, .. } => {
             let cells: u64 = rows
                 .iter()

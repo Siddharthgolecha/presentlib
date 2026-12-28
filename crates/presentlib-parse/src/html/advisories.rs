@@ -118,13 +118,24 @@ fn check_element(
                 &mut report,
             );
         }
-        "shape" => check_value(
-            first_attribute(el, &["kind", "shape", "type"]),
-            tag,
-            "using rect",
-            |v| ShapeKind::parse_html_name(v).is_some(),
-            &mut report,
-        ),
+        "shape" => {
+            check_value(
+                first_attribute(el, &["kind", "shape", "type"]),
+                tag,
+                "using rect",
+                |v| ShapeKind::parse_html_name(v).is_some(),
+                &mut report,
+            );
+            if el
+                .attrs
+                .get(presentlib_ir::freeform::ATTRIBUTE)
+                .is_some_and(|value| {
+                    presentlib_ir::freeform::FreeformGeometry::parse(value).is_none()
+                })
+            {
+                report("Invalid freeform-geometry on <shape>; drawing the preset shape".into());
+            }
+        }
         "icon" => check_value(
             first_attribute(el, &["name"]),
             tag,
@@ -237,9 +248,9 @@ background-audio background-audio-loop background-audio-slides bg bind border bo
 border-color border-left-color border-radius border-right-color border-top-color border-width borders
 bullet-char categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
-crop dashed datetime decorative description dir direction disabled display-eq display-r2 download
+crop dashed datetime decorative default description dir direction disabled display-eq display-r2 download
 dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers
-font-weight for format from from-anchor gap gap-width gridline-color gridline-dash gridline-width
+font-weight for format freeform-geometry from from-anchor gap gap-width gridline-color gridline-dash gridline-width
 gridlines group h guidance-from hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
 label-color label-interval label-points labels lang language layout left left-label line line-cap
@@ -248,10 +259,10 @@ major-gridlines major-interval major-tick major-tick-mark major-unit margin marg
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
 numbering-start opacity open optimum order orientation output padding paragraph-margin path period
-placeholder plus point points pos position poster pptx preset preview private quick-style radius
+native-view pitch placeholder plus point points pos position poster pptx preset preview private quick-style radius roll
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
-show-percent show-values size sizes slide slide-number slot smartart smooth span src srcset start
+yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
 stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
 text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
 title to to-anchor top top-label total track transition transition-dir transition-direction
@@ -471,6 +482,7 @@ const KNOWN_TAGS: &[&str] = &[
     "image",
     "picture",
     "source",
+    "track",
     "connector",
     "hr",
     "divider",
@@ -483,6 +495,7 @@ const KNOWN_TAGS: &[&str] = &[
     "svg",
     "icon",
     "video",
+    "model3d",
     "audio",
     "chart",
     "categories",

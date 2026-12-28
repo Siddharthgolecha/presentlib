@@ -37,12 +37,17 @@ pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
             },
         );
         let features = super::native_report::authored_features(&laid);
-        serde_json::to_string_pretty(&serde_json::json!({
+        let mut result = serde_json::json!({
             "template_layouts": templates,
             "authored_native_attributes": super::native_report::count_authored(&features),
             "features": features,
             "diagnostics": laid.diagnostics,
-        }))?
+        });
+        let models = super::native_report::model3d::authored(&laid, args.input.parent());
+        if !models.is_empty() {
+            result["models3d"] = serde_json::to_value(models)?;
+        }
+        serde_json::to_string_pretty(&result)?
     } else if args.layout {
         let styled = style_deck(&deck);
         let laid = layout_deck_with(

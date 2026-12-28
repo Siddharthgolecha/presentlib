@@ -47,7 +47,7 @@ fn build_reports_input_advisories_without_failing_strict() {
     col { background: #123456; }
     img { border-radius: 8pt; }
     hr { border-color: #123458; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, 100pt); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, 1fr); }
   </style>
   <component name="known-card"><box><p>Component</p></box></component>
   <slide><p>First slide</p></slide>
@@ -101,7 +101,7 @@ fn build_reports_input_advisories_without_failing_strict() {
         "kind='blorp'",
         "name='no-such-icon'",
         "Undefined component <custom-typo>",
-        "repeat(auto-fit, 100pt)",
+        "repeat(auto-fit, 1fr)",
     ] {
         assert!(
             stderr.lines().any(|line| {

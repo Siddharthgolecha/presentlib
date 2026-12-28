@@ -266,9 +266,11 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
         rpr = rpr.child(El::new("a:highlight").raw(color_xml(hl, 1.0)));
     }
     if !style.inherits_family(font_family, authored) {
-        let theme_font = style
-            .font_theme
-            .filter(|_| extra.font_family_override.is_none());
+        let theme_font = if extra.font_family_override.is_some() {
+            extra.font_theme_override
+        } else {
+            style.font_theme
+        };
         rpr = rpr.children(typeface_children(font_family, theme_font));
     }
     if let Some(rid) = extra.hyperlink_rid {
@@ -347,6 +349,7 @@ struct RunPropsExtra<'a> {
     baseline: Option<i32>,
     highlight: Option<Color>,
     font_family_override: Option<&'a str>,
+    font_theme_override: Option<ThemeFont>,
     font_size_override: Option<f32>,
     hyperlink_rid: Option<&'a str>,
     hyperlink_action: Option<&'a str>,
@@ -469,7 +472,10 @@ pub(crate) fn build_rich_run_xml(
             span.font_size.unwrap_or(style.font_size_pt),
             &color.to_ooxml_hex(),
             style.align,
-            math_text_typeface(style, theme, span.font_family.as_deref()),
+            span.font_theme.map_or_else(
+                || math_text_typeface(style, theme, span.font_family.as_deref()),
+                |role| role.typefaces()[0],
+            ),
         );
     }
 
@@ -524,6 +530,7 @@ pub(crate) fn build_rich_run_xml(
         baseline: baseline_offset(span),
         highlight,
         font_family_override,
+        font_theme_override: if span.code { None } else { span.font_theme },
         font_size_override,
         hyperlink_rid: rid.as_deref(),
         hyperlink_action: action,

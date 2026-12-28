@@ -15,6 +15,8 @@ use crate::{
     Background, ComputedStyle, Display, ListStyleType, StyledNode, TextDecoration, WhiteSpace,
 };
 
+const MAX_DECK_GENERATED_BYTES: usize = 4 * 1024 * 1024;
+
 /// Share one selector-facing sibling list for every original HTML parent.
 #[derive(Default)]
 pub(crate) struct SourceNodes(RefCell<HashMap<*const SourceElement, Rc<[Node]>>>);
@@ -437,6 +439,8 @@ fn apply_spans(
                 }
                 if applied.family {
                     span.font_family = Some(style.font_family.clone());
+                    span.font_theme = style.font_theme;
+                    span.font_fallbacks.clone_from(&style.font_fallbacks);
                 }
                 if applied.size {
                     span.font_size = Some(style.font_size);
@@ -506,7 +510,6 @@ pub(crate) fn insert_generated_text(
     {
         return;
     }
-    const MAX_DECK_GENERATED_BYTES: usize = 4 * 1024 * 1024;
     let gen_cx = StyleCtx {
         generated: Some(side),
         ..cx
@@ -549,6 +552,8 @@ fn append_generated_content(
             text,
             color: Some(style.color.to_css()),
             font_family: Some(style.font_family),
+            font_theme: style.font_theme,
+            font_fallbacks: style.font_fallbacks,
             font_size: Some(style.font_size),
             bold: Some(style.font_weight.is_bold()),
             italic: Some(style.italic),

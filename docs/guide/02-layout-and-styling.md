@@ -298,7 +298,8 @@ You can define track sizing in CSS with `fr` fraction weights, fixed lengths, pe
 - **Track spans:** `span="N"` or `grid-column: span N` causes an item to span N tracks (minimum 1).
 - **Track functions:** `repeat(N, tracks)` repeats track patterns N times; `minmax(min, max)` uses the maximum size for initial track allocation.
 - **`auto` tracks:** An explicit `auto` track is one fraction, the same as `1fr`. Use `max-content` for a track sized to its content.
-- **Fallback:** If an unsupported track token is provided (such as `auto-fill` or `auto-fit` in `repeat()`), the declaration is skipped with an advisory and the layout falls back to the HTML `columns` attribute, or 2 equal columns.
+- **Automatic track count:** `grid-template-columns: repeat(auto-fit, minmax(160pt, 1fr))` fits as many columns as the available width allows, then divides spare width among occupied columns. Use `auto-fill` to reserve empty columns too. Each track on the axis must have a fixed length or percentage in at least one size bound.
+- **Fallback:** An unsupported track token skips the declaration with an advisory. Columns fall back to the HTML `columns` attribute or two equal columns.
 
 ![Slide 3 of the layout deck: a tall World panel with four headline figures beside four bar-list panels for access to electricity, rural access, internet use and people without electricity, with Sub-Saharan Africa in orange and the other regions in grey](../images/guide/02-layout-and-styling/grid-layout.png)
 *Slide 3: a dashboard placed with `grid-template-areas`. The title states the finding: 88% of people without electricity live in Sub-Saharan Africa.*
@@ -395,7 +396,7 @@ flowchart TD
 | `vw`, `vh`, `vmin`, `vmax` | Slide-relative | 1% of the slide width, height, smaller side or larger side. |
 | `auto` | Automatic sizing | Sizes element based on intrinsic content or layout rules. |
 
-`calc()`, `min()`, `max()` and `clamp()` resolve lengths, numbers and percentages, such as `calc(2em + 4pt)`. An expression that mixes a percentage with a length, such as `calc(100% - 20pt)`, is reported and skipped. See [CSS reference: units](../css-reference.md#units).
+`calc()`, `min()`, `max()` and `clamp()` resolve lengths, numbers and percentages, such as `calc(2em + 4pt)`. For sizes and positional offsets, mixed expressions such as `width: calc(100% - 20pt)` use the containing width or height to resolve their percentage during layout. See [CSS reference: units](../css-reference.md#units).
 
 *Note:* Standard slide dimensions in presentlib are 960 x 540 pt for 16:9 widescreen decks, and 720 x 540 pt for 4:3 standard decks.
 
@@ -778,13 +779,12 @@ presentlib implements a CSS subset designed for presentation slides. Unsupported
 | Non-slide media queries | `@media print` | Advisory. `@media` on slide width, height or orientation is supported. |
 | Browser states and `:has()` | `:hover`, `:focus`, `p:has(b)` | Advisory; the rule is skipped. |
 | Other pseudo-elements | `::first-line` | Advisory; only `::before` and `::after` are supported. |
-| `calc()` mixing a percentage and a length | `calc(100% - 20pt)` | Advisory; the declaration is skipped. Use `flex="1"`, `gap`, or grid tracks (`1fr`). |
+| Mixed-unit CSS math outside sizes and offsets | `padding: calc(10% + 5pt)` | Advisory. Use a single unit for padding or move the calculation into a supported size or offset. |
 | Matrix and skew transforms | `matrix()`, `skew()` | Advisory. `translate()`, `rotate()` and `scale()` are supported. |
 | Outline | `outline: 2pt solid red` | Advisory. Use `border` or nested containers. |
 | Shadow spread | `box-shadow: 0 2pt 4pt 3pt #000` | Advisory. Use a spread of `0` or omit it. |
-| Filters, blending, layered backgrounds | `filter: blur(2pt)`, `mix-blend-mode`, `background: url(a.png), linear-gradient(...)` | Advisory. |
+| Filters, blending, and other background layers | `filter: blur(2pt)`, `mix-blend-mode`, or an image placed on top of a gradient | Advisory. One gradient on top of one local image is supported. |
 | Browser-only properties | `float`, `overflow`, `transition`, `cursor`, `text-shadow` | Advisory. |
-| Auto-repeated grid tracks | `repeat(auto-fill, 100pt)` | Advisory; the grid falls back to its `columns` attribute or two equal columns. |
 
 ---
 

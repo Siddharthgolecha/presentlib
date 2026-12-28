@@ -26526,6 +26526,422 @@
       ]
     },
     {
+      "name": "model3d",
+      "description": "Editable PowerPoint 3D model with a static poster",
+      "attributes": [
+        {
+          "name": "align",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-items",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-self",
+          "description": "Self alignment on cross-axis",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "alt",
+          "description": "Accessible description for screen readers and reading order"
+        },
+        {
+          "name": "animate",
+          "description": "Slide animation effect",
+          "values": [
+            "appear",
+            "fade",
+            "fly-in",
+            "fly_in",
+            "fly",
+            "wipe",
+            "zoom",
+            "float-in",
+            "split",
+            "fade-out",
+            "disappear",
+            "pulse",
+            "grow"
+          ]
+        },
+        {
+          "name": "animate-delay",
+          "description": "Animation delay in milliseconds (e.g. 200ms)"
+        },
+        {
+          "name": "animate-dir",
+          "description": "Animation direction",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        },
+        {
+          "name": "animate-duration",
+          "description": "Animation duration in milliseconds"
+        },
+        {
+          "name": "animate-order",
+          "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
+          "name": "animate-trigger",
+          "description": "Animation trigger timing",
+          "values": [
+            "on-click",
+            "click",
+            "with-previous",
+            "with",
+            "after-previous",
+            "after"
+          ]
+        },
+        {
+          "name": "aria-hidden",
+          "description": "Exclude element from assistive reading order",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "aria-label",
+          "description": "Accessible description alias for alt"
+        },
+        {
+          "name": "background",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "bg",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "border",
+          "description": "Border shorthand (width style color)"
+        },
+        {
+          "name": "border-color",
+          "description": "Border line colour"
+        },
+        {
+          "name": "border-radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "border-width",
+          "description": "Border line thickness"
+        },
+        {
+          "name": "class",
+          "description": "Space-separated CSS class names"
+        },
+        {
+          "name": "color",
+          "description": "Foreground text / stroke colour"
+        },
+        {
+          "name": "column-gap",
+          "description": "Column spacing gap"
+        },
+        {
+          "name": "decorative",
+          "description": "Mark visual as decorative/non-informative",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "dir",
+          "description": "Text directionality",
+          "values": [
+            "ltr",
+            "rtl"
+          ]
+        },
+        {
+          "name": "fill",
+          "description": "Background fill colour alias"
+        },
+        {
+          "name": "flex",
+          "description": "Flex grow factor shorthand integer"
+        },
+        {
+          "name": "font",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-family",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-size",
+          "description": "Font size length"
+        },
+        {
+          "name": "font-weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "gap",
+          "description": "Spacing gap between child items"
+        },
+        {
+          "name": "group",
+          "description": "Group children into a single PowerPoint group shape",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "height",
+          "description": "Element height (length, %, or auto)"
+        },
+        {
+          "name": "hidden",
+          "description": "Hide element from layout, SVG, and PPTX export",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "id",
+          "description": "Unique element identifier for anchoring and selectors"
+        },
+        {
+          "name": "justify",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "justify-content",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "lang",
+          "description": "Language tag (e.g. en-US, ar-SA) emitted on OOXML text runs"
+        },
+        {
+          "name": "left",
+          "description": "Absolute left coordinate"
+        },
+        {
+          "name": "line",
+          "description": "Border line colour alias"
+        },
+        {
+          "name": "line-width",
+          "description": "Border line thickness alias"
+        },
+        {
+          "name": "margin",
+          "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
+          "name": "native-view",
+          "description": "Recovered PowerPoint camera view as JSON"
+        },
+        {
+          "name": "opacity",
+          "description": "Opacity between 0 and 1"
+        },
+        {
+          "name": "padding",
+          "description": "Internal padding"
+        },
+        {
+          "name": "pitch",
+          "description": "Rotation about X in degrees (-360 to 360)"
+        },
+        {
+          "name": "placeholder",
+          "description": "Layout placeholder target (title, subTitle, body, pic, tbl)"
+        },
+        {
+          "name": "poster",
+          "description": "Local PNG used for the preview and PowerPoint fallback"
+        },
+        {
+          "name": "radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "roll",
+          "description": "Rotation about Z in degrees (-360 to 360)"
+        },
+        {
+          "name": "row-gap",
+          "description": "Row spacing gap"
+        },
+        {
+          "name": "size",
+          "description": "Font size length (e.g. 18pt)"
+        },
+        {
+          "name": "span",
+          "description": "Grid column span count"
+        },
+        {
+          "name": "src",
+          "description": "Local binary glTF 2.0 (.glb) model file path"
+        },
+        {
+          "name": "style",
+          "description": "Inline CSS style declarations"
+        },
+        {
+          "name": "text-align",
+          "description": "Horizontal text alignment",
+          "values": [
+            "left",
+            "start",
+            "center",
+            "right",
+            "end",
+            "justify"
+          ]
+        },
+        {
+          "name": "title",
+          "description": "Tooltip text for links and abbreviations"
+        },
+        {
+          "name": "top",
+          "description": "Absolute top coordinate"
+        },
+        {
+          "name": "valign",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "vertical-align",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "width",
+          "description": "Element width (length, %, or auto)"
+        },
+        {
+          "name": "x",
+          "description": "Absolute left coordinate (switches position to absolute)"
+        },
+        {
+          "name": "y",
+          "description": "Absolute top coordinate (switches position to absolute)"
+        },
+        {
+          "name": "yaw",
+          "description": "Rotation about Y in degrees (-360 to 360)"
+        }
+      ]
+    },
+    {
       "name": "nav",
       "description": "Semantic & generic containers",
       "attributes": [
@@ -43726,6 +44142,427 @@
       ]
     },
     {
+      "name": "track",
+      "description": "Caption or subtitle track nested in a video",
+      "attributes": [
+        {
+          "name": "align",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-items",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-self",
+          "description": "Self alignment on cross-axis",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "alt",
+          "description": "Accessible description for screen readers and reading order"
+        },
+        {
+          "name": "animate",
+          "description": "Slide animation effect",
+          "values": [
+            "appear",
+            "fade",
+            "fly-in",
+            "fly_in",
+            "fly",
+            "wipe",
+            "zoom",
+            "float-in",
+            "split",
+            "fade-out",
+            "disappear",
+            "pulse",
+            "grow"
+          ]
+        },
+        {
+          "name": "animate-delay",
+          "description": "Animation delay in milliseconds (e.g. 200ms)"
+        },
+        {
+          "name": "animate-dir",
+          "description": "Animation direction",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        },
+        {
+          "name": "animate-duration",
+          "description": "Animation duration in milliseconds"
+        },
+        {
+          "name": "animate-order",
+          "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
+          "name": "animate-trigger",
+          "description": "Animation trigger timing",
+          "values": [
+            "on-click",
+            "click",
+            "with-previous",
+            "with",
+            "after-previous",
+            "after"
+          ]
+        },
+        {
+          "name": "aria-hidden",
+          "description": "Exclude element from assistive reading order",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "aria-label",
+          "description": "Accessible description alias for alt"
+        },
+        {
+          "name": "background",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "bg",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "border",
+          "description": "Border shorthand (width style color)"
+        },
+        {
+          "name": "border-color",
+          "description": "Border line colour"
+        },
+        {
+          "name": "border-radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "border-width",
+          "description": "Border line thickness"
+        },
+        {
+          "name": "class",
+          "description": "Space-separated CSS class names"
+        },
+        {
+          "name": "color",
+          "description": "Foreground text / stroke colour"
+        },
+        {
+          "name": "column-gap",
+          "description": "Column spacing gap"
+        },
+        {
+          "name": "decorative",
+          "description": "Mark visual as decorative/non-informative",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "default",
+          "description": "Select this track by default",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "dir",
+          "description": "Text directionality",
+          "values": [
+            "ltr",
+            "rtl"
+          ]
+        },
+        {
+          "name": "fill",
+          "description": "Background fill colour alias"
+        },
+        {
+          "name": "flex",
+          "description": "Flex grow factor shorthand integer"
+        },
+        {
+          "name": "font",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-family",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-size",
+          "description": "Font size length"
+        },
+        {
+          "name": "font-weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "gap",
+          "description": "Spacing gap between child items"
+        },
+        {
+          "name": "group",
+          "description": "Group children into a single PowerPoint group shape",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "height",
+          "description": "Element height (length, %, or auto)"
+        },
+        {
+          "name": "hidden",
+          "description": "Hide element from layout, SVG, and PPTX export",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "id",
+          "description": "Unique element identifier for anchoring and selectors"
+        },
+        {
+          "name": "justify",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "justify-content",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "kind",
+          "description": "Caption track type",
+          "values": [
+            "captions",
+            "subtitles"
+          ]
+        },
+        {
+          "name": "label",
+          "description": "Display name for the caption or subtitle track"
+        },
+        {
+          "name": "lang",
+          "description": "Language tag (e.g. en-US, ar-SA) emitted on OOXML text runs"
+        },
+        {
+          "name": "left",
+          "description": "Absolute left coordinate"
+        },
+        {
+          "name": "line",
+          "description": "Border line colour alias"
+        },
+        {
+          "name": "line-width",
+          "description": "Border line thickness alias"
+        },
+        {
+          "name": "margin",
+          "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
+          "name": "opacity",
+          "description": "Opacity between 0 and 1"
+        },
+        {
+          "name": "padding",
+          "description": "Internal padding"
+        },
+        {
+          "name": "placeholder",
+          "description": "Layout placeholder target (title, subTitle, body, pic, tbl)"
+        },
+        {
+          "name": "radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "row-gap",
+          "description": "Row spacing gap"
+        },
+        {
+          "name": "size",
+          "description": "Font size length (e.g. 18pt)"
+        },
+        {
+          "name": "span",
+          "description": "Grid column span count"
+        },
+        {
+          "name": "src",
+          "description": "Local WebVTT captions or subtitles file path"
+        },
+        {
+          "name": "srclang",
+          "description": "Language tag for the track (e.g. en or fr-CA)"
+        },
+        {
+          "name": "style",
+          "description": "Inline CSS style declarations"
+        },
+        {
+          "name": "text-align",
+          "description": "Horizontal text alignment",
+          "values": [
+            "left",
+            "start",
+            "center",
+            "right",
+            "end",
+            "justify"
+          ]
+        },
+        {
+          "name": "title",
+          "description": "Tooltip text for links and abbreviations"
+        },
+        {
+          "name": "top",
+          "description": "Absolute top coordinate"
+        },
+        {
+          "name": "valign",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "vertical-align",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "width",
+          "description": "Element width (length, %, or auto)"
+        },
+        {
+          "name": "x",
+          "description": "Absolute left coordinate (switches position to absolute)"
+        },
+        {
+          "name": "y",
+          "description": "Absolute top coordinate (switches position to absolute)"
+        }
+      ],
+      "selfClosing": true
+    },
+    {
       "name": "trendline",
       "description": "Trendline overlay for a chart series",
       "attributes": [
@@ -46951,7 +47788,7 @@
     },
     {
       "name": "background-image",
-      "description": "Embedded as a picture fill (PPTX) and clipped `<image>` (SVG)."
+      "description": "The picture stays editable in PPTX. SVG clips it to the painted geometry."
     },
     {
       "name": "background-size",
@@ -47164,7 +48001,7 @@
     },
     {
       "name": "clip-path",
-      "description": "Rectangular insets use the native picture crop. Rounded and arbitrary clip paths are skipped."
+      "description": "Rectangular insets use the native picture crop. A simple polygon with percentage or length coordinates becomes an editable picture mask."
     },
     {
       "name": "color",
@@ -47238,11 +48075,11 @@
     },
     {
       "name": "font",
-      "description": "Only the first family in a list is used. Inherited."
+      "description": "Tries the list in order for editable text, including when an available face lacks a glyph. Quote names containing commas. Inherited."
     },
     {
       "name": "font-family",
-      "description": "Only the first family in a list is used. Inherited."
+      "description": "Tries the list in order for editable text, including when an available face lacks a glyph. Quote names containing commas. Inherited."
     },
     {
       "name": "font-size",
@@ -47299,7 +48136,7 @@
     },
     {
       "name": "grid-auto-columns",
-      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic."
+      "description": "Sets implicit track sizes."
     },
     {
       "name": "grid-auto-flow",
@@ -47307,7 +48144,7 @@
     },
     {
       "name": "grid-auto-rows",
-      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic."
+      "description": "Sets implicit track sizes."
     },
     {
       "name": "grid-column",
@@ -47339,7 +48176,7 @@
     },
     {
       "name": "grid-template-columns",
-      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic.",
+      "description": "`repeat(auto-fit, minmax(160pt, 1fr))` collapses empty tracks. `auto-fill` keeps them. Each track on an axis with auto-repeat needs a fixed length or percentage in at least one size bound.",
       "units": [
         "%",
         "fr",
@@ -47349,7 +48186,7 @@
     },
     {
       "name": "grid-template-rows",
-      "description": "Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic."
+      "description": "`repeat(auto-fit, minmax(160pt, 1fr))` collapses empty tracks. `auto-fill` keeps them. Each track on an axis with auto-repeat needs a fixed length or percentage in at least one size bound."
     },
     {
       "name": "gridline-color",
@@ -47830,14 +48667,14 @@
     },
     {
       "name": "transform",
-      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped.",
+      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes, text, and explicit groups. An explicit group and its children rotate together about the chosen CSS transform origin. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped.",
       "units": [
         "deg"
       ]
     },
     {
       "name": "transform-origin",
-      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped."
+      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes, text, and explicit groups. An explicit group and its children rotate together about the chosen CSS transform origin. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped."
     },
     {
       "name": "transition-sound",

@@ -164,11 +164,6 @@ fn write_template_entries(
     pkg: &mut PackageWriter,
     template: &TemplatePackage,
 ) -> Result<(), PptxError> {
-    if !presentlib_ir::security::allows_filesystem_assets() {
-        return Err(PptxError::SlideImport(
-            "native PowerPoint templates are disabled by the compiler security policy".into(),
-        ));
-    }
     if let Some(part) = presentlib_ir::security::invalid_template_part(
         &template.preserved_entries,
         &template.extra_default_types,

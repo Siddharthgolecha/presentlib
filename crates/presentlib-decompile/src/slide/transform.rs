@@ -29,6 +29,10 @@ impl GroupTransform {
         }
     }
 
+    pub(super) fn has_nonuniform_scale(&self) -> bool {
+        (self.sx - self.sy).abs() > 0.0001
+    }
+
     pub(super) fn apply_rect(&self, r: Rect) -> Rect {
         Rect {
             x: self.tx + (r.x - self.ch_x) * self.sx,

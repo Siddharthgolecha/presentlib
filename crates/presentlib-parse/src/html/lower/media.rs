@@ -1,3 +1,4 @@
+use presentlib_ir::captions::{CaptionKind, CaptionTrack};
 use presentlib_ir::text::xml_escape_with_apos;
 use presentlib_ir::{
     Diagnostic, DiagnosticLevel, ImageFit, MediaKind, Node, NodeKind, RawElement as Element,
@@ -174,7 +175,7 @@ pub(super) fn lower_icon(el: &Element) -> Node {
     build_ir_node(el, "icon", NodeKind::Icon { name, stroke_width })
 }
 
-pub(super) fn lower_media(el: &Element, kind: MediaKind) -> Node {
+pub(super) fn lower_media(el: &Element, kind: MediaKind) -> Result<Node, crate::ParseError> {
     let src = el.attrs.get("src").cloned().unwrap_or_default();
     let poster = el.attrs.get("poster").cloned();
     let autoplay = attr_flag(el, "autoplay");
@@ -184,7 +185,8 @@ pub(super) fn lower_media(el: &Element, kind: MediaKind) -> Node {
         MediaKind::Video => "video",
         MediaKind::Audio => "audio",
     };
-    build_ir_node(
+    let tracks = lower_caption_tracks(el, kind)?;
+    Ok(build_ir_node(
         el,
         tag,
         NodeKind::Media {
@@ -194,6 +196,111 @@ pub(super) fn lower_media(el: &Element, kind: MediaKind) -> Node {
             autoplay,
             loop_playback,
             muted,
+            tracks,
         },
-    )
+    ))
+}
+
+fn lower_caption_tracks(
+    el: &Element,
+    kind: MediaKind,
+) -> Result<Vec<CaptionTrack>, crate::ParseError> {
+    let mut tracks = Vec::new();
+    for child in &el.children {
+        let DomNode::Element(track) = child else {
+            continue;
+        };
+        if track.tag != "track" {
+            continue;
+        }
+        let error = |message: &str| crate::ParseError::Html {
+            line: track.span.line,
+            col: track.span.col,
+            message: message.into(),
+        };
+        if kind != MediaKind::Video {
+            return Err(error("<track> requires a <video> parent"));
+        }
+        let kind = match attr_lowercase(track, "kind").as_deref() {
+            None | Some("subtitles") => CaptionKind::Subtitles,
+            Some("captions") => CaptionKind::Captions,
+            _ => return Err(error("<track> kind must be captions or subtitles")),
+        };
+        let src = track
+            .attrs
+            .get("src")
+            .filter(|path| {
+                !presentlib_ir::is_external_reference(path)
+                    && path.to_ascii_lowercase().ends_with(".vtt")
+            })
+            .ok_or_else(|| error("<track> requires a local .vtt src"))?;
+        let label = track
+            .attrs
+            .get("label")
+            .filter(|label| !label.trim().is_empty())
+            .ok_or_else(|| error("<track> requires a label"))?;
+        let default = attr_flag(track, "default");
+        if default && tracks.iter().any(|track: &CaptionTrack| track.default) {
+            return Err(error("only one <track> per video may be default"));
+        }
+        tracks.push(CaptionTrack {
+            src: src.clone(),
+            label: label.clone(),
+            language: track
+                .attrs
+                .get("srclang")
+                .filter(|tag| !tag.is_empty())
+                .cloned(),
+            kind,
+            default,
+        });
+    }
+    Ok(tracks)
+}
+
+pub(super) fn lower_model3d(el: &Element) -> Result<Node, crate::ParseError> {
+    use presentlib_ir::model3d::ModelRotation;
+    let error = |message: &str| crate::ParseError::Html {
+        line: el.span.line,
+        col: el.span.col,
+        message: message.into(),
+    };
+    let file = |name: &str, extension: &str| {
+        el.attrs
+            .get(name)
+            .filter(|path| path.to_ascii_lowercase().ends_with(extension))
+            .cloned()
+    };
+    let src = file("src", ".glb").ok_or_else(|| error("<model3d> requires a local .glb src"))?;
+    let poster =
+        file("poster", ".png").ok_or_else(|| error("<model3d> requires a local .png poster"))?;
+    let degrees = |name: &str| {
+        el.attrs
+            .get(name)
+            .map_or(Some(0.0), |value| value.parse::<f64>().ok())
+            .ok_or_else(|| error("<model3d> angles must be numbers in degrees"))
+    };
+    let rotation =
+        ModelRotation::from_degrees(degrees("pitch")?, degrees("yaw")?, degrees("roll")?)
+            .ok_or_else(|| error("<model3d> angles must be within -360 and 360 degrees"))?;
+    let view = el
+        .attrs
+        .get("native-view")
+        .map(|value| {
+            serde_json::from_str::<presentlib_ir::model3d::ModelView>(value)
+                .ok()
+                .filter(|view| view.is_valid())
+                .ok_or_else(|| error("<model3d> has an invalid native-view"))
+        })
+        .transpose()?;
+    Ok(build_ir_node(
+        el,
+        "model3d",
+        NodeKind::Model3d {
+            src,
+            poster,
+            rotation,
+            view,
+        },
+    ))
 }

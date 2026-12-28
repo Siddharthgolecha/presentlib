@@ -12,6 +12,7 @@ use crate::text::ParsedTextBody;
 
 #[derive(Debug, Clone)]
 pub struct ElementStyle {
+    pub(crate) freeform: Option<Box<presentlib_ir::freeform::FreeformGeometry>>,
     pub(crate) picture_mask: Option<presentlib_ir::picture_mask::PictureMask>,
     pub(crate) picture_crop: Option<[f32; 4]>,
     pub background: Option<Background>,
@@ -44,6 +45,7 @@ pub struct ElementStyle {
 impl Default for ElementStyle {
     fn default() -> Self {
         Self {
+            freeform: None,
             picture_mask: None,
             picture_crop: None,
             background: None,
@@ -105,6 +107,12 @@ pub enum ElementPayload {
         asset_rel_path: String,
         fit: ImageFit,
     },
+    Model3d {
+        asset_rel_path: String,
+        poster_rel_path: String,
+        rotation: presentlib_ir::model3d::ModelRotation,
+        view: Option<presentlib_ir::model3d::ModelView>,
+    },
     Media {
         kind: MediaKind,
         asset_rel_path: String,
@@ -112,6 +120,7 @@ pub enum ElementPayload {
         autoplay: bool,
         loop_playback: bool,
         muted: bool,
+        tracks: Vec<presentlib_ir::captions::CaptionTrack>,
     },
     Divider {
         vertical: bool,
