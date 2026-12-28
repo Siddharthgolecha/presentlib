@@ -94,9 +94,7 @@ impl<'a> SvgRenderer<'a> {
     }
 
     fn emit_children(&mut self, children: &[LayoutNode]) {
-        let mut ordered: Vec<&LayoutNode> = children.iter().collect();
-        ordered.sort_by_key(|c| c.style.z_index);
-        for child in ordered {
+        for child in LayoutNode::paint_order(children) {
             if !self.within_byte_limit() {
                 break;
             }

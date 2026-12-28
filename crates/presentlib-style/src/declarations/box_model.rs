@@ -34,6 +34,7 @@ pub(super) fn apply_box_model_declaration(
                 "static" => Position::Static,
                 _ => return false,
             };
+            style.position_declared = true;
             return true;
         }
         "inset" => {
@@ -51,8 +52,12 @@ pub(super) fn apply_box_model_declaration(
         "bottom" => &mut style.bottom,
         "left" => &mut style.left,
         "z-index" => {
-            if let Ok(z) = value.parse() {
+            if value.eq_ignore_ascii_case("auto") {
+                style.z_index = 0;
+                style.z_index_declared = false;
+            } else if let Ok(z) = value.parse() {
                 style.z_index = z;
+                style.z_index_declared = true;
             }
             return true;
         }

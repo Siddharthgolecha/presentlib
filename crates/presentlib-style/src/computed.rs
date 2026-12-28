@@ -423,6 +423,10 @@ pub struct ComputedStyle {
     pub padding: Spacing,
     pub margin: Spacing,
     pub position: Position,
+    #[serde(default)]
+    pub position_declared: bool,
+    #[serde(default)]
+    pub z_index_declared: bool,
     pub top: Option<Length>,
     pub right: Option<Length>,
     pub bottom: Option<Length>,
@@ -708,6 +712,8 @@ impl ComputedStyle {
             padding: Spacing::ZERO,
             margin: Spacing::ZERO,
             position: Position::Relative,
+            position_declared: false,
+            z_index_declared: false,
             top: None,
             right: None,
             bottom: None,

@@ -50,9 +50,7 @@ fn emit_tree(
 ) -> EmittedTree {
     reserve_shape_ids(&mut em, &root.children);
     emit_root_background_layers(&mut em, root);
-    let mut ordered: Vec<&LayoutNode> = root.children.iter().collect();
-    ordered.sort_by_key(|c| c.style.z_index);
-    for child in ordered {
+    for child in LayoutNode::paint_order(&root.children) {
         emit_node(&mut em, child);
     }
     let music = slide.and_then(|slide| {

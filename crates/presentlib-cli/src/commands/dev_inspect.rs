@@ -42,9 +42,7 @@ fn append_objects(node: &LayoutNode, base_dir: Option<&Path>, objects: &mut Vec<
         span: node.node.span,
     });
 
-    let mut children: Vec<_> = node.children.iter().collect();
-    children.sort_by_key(|child| child.style.z_index);
-    for child in children {
+    for child in LayoutNode::paint_order(&node.children) {
         append_objects(child, base_dir, objects);
     }
 }

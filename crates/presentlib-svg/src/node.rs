@@ -36,9 +36,20 @@ fn rotation_open_tag(ln: &LayoutNode) -> Option<String> {
         let (dx, dy) = rotation.offset;
         let cx = ln.rect.x + ln.rect.width * 0.5;
         let cy = ln.rect.y + ln.rect.height * 0.5;
+        if (rotation.scale - 1.0).abs() <= 0.0001 {
+            return Some(format!(
+                r#"<g transform="translate({dx:.4} {dy:.4}) rotate({:.4} {cx:.4} {cy:.4})">"#,
+                rotation.degrees
+            ));
+        }
         return Some(format!(
-            r#"<g transform="translate({dx:.4} {dy:.4}) rotate({:.4} {cx:.4} {cy:.4})">"#,
-            rotation.degrees
+            r#"<g transform="translate({:.4} {:.4}) rotate({:.4}) scale({:.6}) translate({:.4} {:.4})">"#,
+            cx + dx,
+            cy + dy,
+            rotation.degrees,
+            rotation.scale,
+            -cx,
+            -cy,
         ));
     }
     let transformed = ln.style.rotate_deg.abs() > 0.01 || ln.style.flip_v;
@@ -114,6 +125,10 @@ impl SvgRenderer<'_> {
         if let Some(start) = &semantics {
             self.out.push_str(start);
         }
+        let stacking_context = ln.has_z_index_context() || ln.transform_context;
+        if stacking_context {
+            self.out.push_str("<g data-stack-context=\"true\">");
+        }
         let rotation = rotation_open_tag(ln);
         if let Some(start) = &rotation {
             self.out.push_str(start);
@@ -131,6 +146,9 @@ impl SvgRenderer<'_> {
             self.out.push_str("</g>");
         }
         if rotation.is_some() {
+            self.out.push_str("</g>");
+        }
+        if stacking_context {
             self.out.push_str("</g>");
         }
         if semantics.is_some() {
@@ -271,16 +289,15 @@ impl SvgRenderer<'_> {
     }
 
     fn emit_container(&mut self, ln: &LayoutNode, opacity: &str) {
-        if ln.node.grouped {
+        let grouped = ln.node.grouped || ln.has_z_index_context() || ln.transform_context;
+        if grouped {
             self.out.push_str("  <g data-group=\"true\">\n");
         }
         self.emit_backing_rect(ln, opacity);
-        let mut ordered: Vec<&LayoutNode> = ln.children.iter().collect();
-        ordered.sort_by_key(|c| c.style.z_index);
-        for child in ordered {
+        for child in LayoutNode::paint_order(&ln.children) {
             self.emit_node(child);
         }
-        if ln.node.grouped {
+        if grouped {
             self.out.push_str("  </g>\n");
         }
     }

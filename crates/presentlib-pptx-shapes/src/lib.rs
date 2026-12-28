@@ -58,7 +58,7 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if reserved.is_none() && em.next_id == first_id {
         return;
     }
-    let target = if ln.node.grouped {
+    let target = if ln.is_stacking_context() {
         first_id
     } else {
         reserved.unwrap_or(first_id)
@@ -322,9 +322,16 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         em.active_link
             .replace((href.clone(), ln.node.tooltip.clone()))
     });
-    if ln.node.grouped {
+    let grouped = ln.node.grouped
+        || ((ln.has_z_index_context() || ln.transform_context) && ln.placeholder_match.is_none());
+    if grouped {
         let gid = em.alloc_id();
-        let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
+        let fallback = if ln.node.grouped {
+            ln.node.tag.as_str()
+        } else {
+            "CSS stacking context"
+        };
+        let name = ln.node.id.as_deref().unwrap_or(fallback);
         em.out.push_str(&group_open_for_layout(
             object_properties(gid, name, &ln.node),
             ln,
@@ -334,12 +341,10 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         let id = authored_id(em, ln);
         shapes::emit_box_shape(em, id, ln);
     }
-    let mut ordered: Vec<&LayoutNode> = ln.children.iter().collect();
-    ordered.sort_by_key(|c| c.style.z_index);
-    for child in ordered {
+    for child in LayoutNode::paint_order(&ln.children) {
         emit_node(em, child);
     }
-    if ln.node.grouped {
+    if grouped {
         em.out.push_str(GROUP_CLOSE_XML);
     }
     if let Some(prev) = prev_link {

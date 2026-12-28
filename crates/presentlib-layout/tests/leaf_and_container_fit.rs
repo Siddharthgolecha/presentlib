@@ -1,4 +1,4 @@
-use presentlib_layout::{LayoutDeck, layout_deck};
+use presentlib_layout::{LayoutDeck, LayoutNode, layout_deck};
 use presentlib_parse::parse_deck_str;
 use presentlib_style::style_deck;
 
@@ -134,4 +134,161 @@ fn authored_breaks_use_the_actual_line_pitch() {
         </p></slide></deck>"#,
     );
     assert!(laid.diagnostics.is_empty(), "{:?}", laid.diagnostics);
+}
+
+#[test]
+fn uniform_scale_on_an_explicit_group_keeps_child_geometry_editable() {
+    let laid = layout(
+        r#"<deck><slide>
+            <box id="scaled" group width="200pt" height="100pt"
+                 style="transform:scale(1.5);transform-origin:0 0">
+                <p id="child">Editable text</p>
+                <shape kind="rect" width="20pt" height="20pt"/>
+            </box>
+        </slide></deck>"#,
+    );
+    let group = &laid.slides[0].root.children[0];
+    assert_eq!(group.node.id.as_deref(), Some("scaled"));
+    let transform = group.group_rotation.expect("native group transform");
+    assert!((transform.scale - 1.5).abs() < 0.001);
+    assert_eq!(transform.degrees, 0.0);
+    assert!(!group.children.is_empty());
+    assert!(laid.diagnostics.is_empty(), "{:?}", laid.diagnostics);
+}
+
+#[test]
+fn nonuniform_group_scale_is_reported_as_unsupported() {
+    let laid = layout(
+        r#"<deck><slide>
+            <box id="scaled" group width="200pt" height="100pt"
+                 style="transform:scale(1.5,1.2)"><p>Editable text</p></box>
+        </slide></deck>"#,
+    );
+    let group = &laid.slides[0].root.children[0];
+    assert!(group.group_rotation.is_none());
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic.node_id.as_deref() == Some("scaled")
+            && diagnostic.message.contains("cannot be expressed")
+    }));
+}
+
+#[test]
+fn paint_order_honors_positioned_z_index_levels_stably() {
+    let laid = layout(
+        r#"<deck><slide><box id="block" style="display:block">
+            <box id="positive" style="position:absolute;z-index:4"><p>Positive</p></box>
+            <p id="flow">Flow</p>
+            <box id="negative" style="position:absolute;z-index:-2"><p>Negative</p></box>
+            <box id="static-z" style="position:static;z-index:90"><p>Static</p></box>
+            <box id="auto-z" style="position:absolute;z-index:auto"><p>Auto</p></box>
+            <box id="zero-a" style="position:absolute;z-index:0"><p>Zero A</p></box>
+            <box id="zero-b" style="position:absolute;z-index:0"><p>Zero B</p></box>
+        </box></slide></deck>"#,
+    );
+    let block = &laid.slides[0].root.children[0];
+    let ordered = LayoutNode::paint_order(&block.children);
+    let ids: Vec<_> = ordered
+        .into_iter()
+        .map(|node| node.node.id.as_deref().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "negative", "flow", "static-z", "auto-z", "zero-a", "zero-b", "positive"
+        ]
+    );
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic.node_id.as_deref() == Some("static-z")
+            && diagnostic.message.contains("no effect")
+    }));
+}
+
+#[test]
+fn z_index_orders_static_flex_items_as_stacking_contexts() {
+    let laid = layout(
+        r#"<deck><slide><row>
+            <box id="front" style="z-index:5"><p>Front</p></box>
+            <box id="back" style="z-index:1"><p>Back</p></box>
+        </row></slide></deck>"#,
+    );
+    let row = &laid.slides[0].root.children[0];
+    let ordered = LayoutNode::paint_order(&row.children);
+    assert_eq!(
+        ordered
+            .iter()
+            .map(|node| node.node.id.as_deref().unwrap())
+            .collect::<Vec<_>>(),
+        ["back", "front"]
+    );
+    assert!(ordered.iter().all(|node| node.z_index_context));
+    assert!(
+        !laid
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("z-index has no effect"))
+    );
+}
+
+#[test]
+fn successful_transforms_establish_paint_contexts() {
+    let laid = layout(
+        r#"<deck><slide><box id="block" style="display:block">
+            <box id="translated" style="transform:translate(5pt,0pt)"><p>Translated</p></box>
+            <p id="flow">Flow</p>
+        </box></slide></deck>"#,
+    );
+    let block = &laid.slides[0].root.children[0];
+    assert!(block.children[0].transform_context);
+    let ordered = LayoutNode::paint_order(&block.children);
+    assert_eq!(ordered[0].node.id.as_deref(), Some("flow"));
+    assert_eq!(ordered[1].node.id.as_deref(), Some("translated"));
+}
+
+#[test]
+fn nested_positioned_z_index_escape_is_reported() {
+    let laid = layout(
+        r#"<deck><slide>
+            <box id="plain-parent">
+                <box id="nested-overlay" style="position:absolute;z-index:8"><p>Overlay</p></box>
+            </box>
+        </slide></deck>"#,
+    );
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic.node_id.as_deref() == Some("nested-overlay")
+            && diagnostic
+                .message
+                .contains("cross-container paint order is unsupported")
+    }));
+}
+
+#[test]
+fn nested_z_index_inside_an_explicit_group_is_reported() {
+    let laid = layout(
+        r#"<deck><slide>
+            <box id="native-group" group>
+                <box id="nested-overlay" style="position:absolute;z-index:8"><p>Overlay</p></box>
+            </box>
+        </slide></deck>"#,
+    );
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic.node_id.as_deref() == Some("nested-overlay")
+            && diagnostic
+                .message
+                .contains("ancestor without CSS stacking isolation")
+    }));
+}
+
+#[test]
+fn descendant_opacity_compositing_is_reported_as_unsupported() {
+    let laid = layout(
+        r#"<deck><slide>
+            <box id="translucent" style="opacity:0.5"><p>Content</p></box>
+        </slide></deck>"#,
+    );
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic.node_id.as_deref() == Some("translucent")
+            && diagnostic
+                .message
+                .contains("not composited across descendants")
+    }));
 }
