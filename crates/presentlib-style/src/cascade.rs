@@ -4,8 +4,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    Declaration, Diagnostic, DiagnosticLevel, GeneratedSide, Node, NodeKind, SlideSize, SourceSpan,
-    Stylesheet, Theme,
+    ContainerQuery, Declaration, Diagnostic, DiagnosticLevel, GeneratedSide, Length, Node,
+    NodeKind, SlideSize, SourceSpan, Stylesheet, Theme,
 };
 
 use crate::animation::{AnimationBudget, AnimationDeclarations};
@@ -34,11 +34,24 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) has_generated: bool,
     pub(crate) generated_bytes: &'a Cell<usize>,
     pub(crate) counters: &'a RefCell<crate::counters::Counters>,
+    pub(crate) container_ancestors: &'a RefCell<Vec<ContainerAncestor>>,
     pub(crate) count: bool,
     pub(crate) animation_budget: &'a AnimationBudget,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
     /// The corporate template and slide layout name, while styling a slide of a templated deck.
     pub(crate) template: Option<(&'a presentlib_ir::TemplatePackage, Option<&'a str>)>,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct ContainerAncestor {
+    pub(crate) names: Vec<String>,
+    pub(crate) inline_size: Option<f32>,
+}
+
+impl ContainerAncestor {
+    fn matches(&self, query: &ContainerQuery) -> bool {
+        self.inline_size.is_some_and(|width| query.matches(width))
+    }
 }
 
 /// A stylesheet declaration that matched a node, with its cascade ordering keys.
@@ -94,6 +107,18 @@ impl StyleCtx<'_> {
                 let source = sheet.sources.get(rule.order);
                 if source.is_some_and(|source| {
                     !source.applies(self.viewport.width_pt, self.viewport.height_pt)
+                        || !source.container_queries.iter().all(|query| {
+                            self.container_ancestors
+                                .borrow()
+                                .iter()
+                                .rev()
+                                .find(|container| {
+                                    query.name.as_ref().is_none_or(|name| {
+                                        container.names.iter().any(|candidate| candidate == name)
+                                    })
+                                })
+                                .is_some_and(|container| container.matches(query))
+                        })
                 }) {
                     continue;
                 }
@@ -590,8 +615,7 @@ pub(crate) fn style_node(
         };
     }
     if matches!(node.kind, NodeKind::Spacer)
-        && (style.width != presentlib_ir::Length::Auto
-            || style.height != presentlib_ir::Length::Auto)
+        && (style.width != Length::Auto || style.height != Length::Auto)
         && !flex_size_authored
     {
         style.flex_grow = 0.0;
@@ -606,6 +630,14 @@ pub(crate) fn style_node(
 
     let mut next_ancestors = ancestors.to_vec();
     next_ancestors.push(AncestorRef { node, pos });
+    let container_stack_start = cx.container_ancestors.borrow().len();
+    if style.container_inline_size && style.display != Display::None {
+        style.container_query_inline_size = fixed_container_inline_size(&style);
+        cx.container_ancestors.borrow_mut().push(ContainerAncestor {
+            names: style.container_names.clone(),
+            inline_size: style.container_query_inline_size,
+        });
+    }
     let mut out_node = node.clone();
     style_own_content(&mut out_node.kind, &next_ancestors, &style, cx);
     let mut styled_children = Vec::new();
@@ -638,24 +670,66 @@ pub(crate) fn style_node(
     if cx.count {
         cx.counters.borrow_mut().leave();
     }
-
     // Explicit <smartart> / smartart="..." nodes: resolve per-item classes & inline styles.
     if let NodeKind::SmartArt(ref mut spec) = out_node.kind {
         style_explicit_smartart(spec, &style, &next_ancestors, cx);
+        cx.container_ancestors
+            .borrow_mut()
+            .truncate(container_stack_start);
         return childless(out_node, style);
     }
 
     // CSS-driven SmartArt lowering (e.g. `.pipeline { smartart: chevron; }`)
     if let Some(kind) = lower_css_smartart(&out_node, &style, &styled_children) {
         out_node.kind = kind;
+        cx.container_ancestors
+            .borrow_mut()
+            .truncate(container_stack_start);
         return childless(out_node, style);
     }
 
+    cx.container_ancestors
+        .borrow_mut()
+        .truncate(container_stack_start);
     StyledNode {
         node: out_node,
         style,
         children: styled_children,
     }
+}
+
+fn fixed_container_inline_size(style: &ComputedStyle) -> Option<f32> {
+    if style
+        .layout_math
+        .as_ref()
+        .is_some_and(|math| math[0].is_some())
+    {
+        return None;
+    }
+    if style
+        .padding_lengths
+        .iter()
+        .flatten()
+        .any(|length| matches!(length, Length::Percent(_)))
+    {
+        return None;
+    }
+    let Length::Pt(width) = style.width else {
+        return None;
+    };
+    if !width.is_finite() {
+        return None;
+    }
+    let border = style.resolved_borders();
+    let edges = style.padding.horizontal()
+        + border.left.map_or(0.0, |side| side.width)
+        + border.right.map_or(0.0, |side| side.width);
+    let content_width = if style.content_box {
+        width
+    } else {
+        width - edges
+    };
+    (content_width.is_finite() && content_width >= 0.0).then_some(content_width)
 }
 
 fn childless(node: Node, style: ComputedStyle) -> StyledNode {

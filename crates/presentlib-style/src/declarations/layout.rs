@@ -12,11 +12,48 @@ use presentlib_ir::Length;
 ///
 /// Each `apply_*_declaration` returns `true` when `name` belongs to its property group.
 pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
-    apply_flex_declaration(name, v, style)
+    apply_container_declaration(name, v, style)
+        || apply_flex_declaration(name, v, style)
         || apply_alignment_declaration(name, v, style)
         || apply_gap_declaration(name, v, style)
         || apply_size_declaration(name, v, style)
         || apply_grid_declaration(name, v, style)
+}
+
+fn apply_container_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    match name {
+        "container-type" => match v.trim().to_ascii_lowercase().as_str() {
+            "normal" => style.container_inline_size = false,
+            "inline-size" => style.container_inline_size = true,
+            _ => return false,
+        },
+        "container-name" => {
+            let value = v.trim();
+            if value.eq_ignore_ascii_case("none") {
+                style.container_names.clear();
+                return true;
+            }
+            let names: Vec<_> = value.split_whitespace().collect();
+            if names.is_empty() || names.iter().any(|name| !valid_container_name(name)) {
+                return false;
+            }
+            style.container_names = names.into_iter().map(str::to_owned).collect();
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn valid_container_name(name: &str) -> bool {
+    !name.eq_ignore_ascii_case("none")
+        && !name.is_empty()
+        && name
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+        && name
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '_' | '-'))
 }
 
 /// `display` and the flex container/item properties.

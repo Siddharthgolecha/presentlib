@@ -109,6 +109,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let source_nodes = crate::native_text::SourceNodes::default();
     let has_generated = has_generated_rules(&deck.stylesheets);
     let counters = RefCell::new(crate::counters::Counters::default());
+    let container_ancestors = RefCell::new(Vec::new());
 
     let root_default = root_default_for_deck(deck, &theme);
     let cx = StyleCtx {
@@ -123,6 +124,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         has_generated,
         generated_bytes: &generated_bytes,
         counters: &counters,
+        container_ancestors: &container_ancestors,
         count: has_generated,
         animation_budget: &animation_budget,
         source_nodes: &source_nodes,
@@ -247,11 +249,10 @@ fn collect_deck_root_inputs(
             vars.extend(sheet.root_vars.clone());
         }
         for rule in &sheet.root_rules {
-            if sheet
-                .sources
-                .get(rule.order)
-                .is_some_and(|src| !src.applies(deck.size.width_pt, deck.size.height_pt))
-            {
+            if sheet.sources.get(rule.order).is_some_and(|src| {
+                !src.applies(deck.size.width_pt, deck.size.height_pt)
+                    || !src.container_queries.is_empty()
+            }) {
                 continue;
             }
             for decl in &rule.declarations {

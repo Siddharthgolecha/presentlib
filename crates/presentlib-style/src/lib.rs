@@ -23,8 +23,8 @@ pub use layout_math::{LayoutLengthExpression, LayoutMath, LayoutMathProperty};
 mod tests {
     use super::*;
     use presentlib_ir::{
-        Color, ComplexSelector, CompoundSelector, Deck, Declaration, Node, NodeKind, Slide,
-        StyleRule, Stylesheet,
+        Color, ComplexSelector, CompoundSelector, ContainerQuery, ContainerSizeTest, Deck,
+        Declaration, Node, NodeKind, Slide, StyleRule, StyleRuleSource, Stylesheet,
     };
 
     #[test]
@@ -153,6 +153,114 @@ mod tests {
 
         assert_eq!(style_color(false), Color::rgb(0, 0, 255));
         assert_eq!(style_color(true), Color::rgb(255, 0, 0));
+    }
+
+    #[test]
+    fn named_query_finds_matching_ancestor_and_unnamed_query_uses_nearest_container() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "outer",
+            vec![
+                decl("width", "500pt"),
+                decl("container-type", "inline-size"),
+                decl("container-name", "shell"),
+            ],
+            0,
+        ));
+        sheet.rules.push(class_rule(
+            "inner",
+            vec![
+                decl("width", "200pt"),
+                decl("container-type", "inline-size"),
+                decl("container-name", "card"),
+            ],
+            1,
+        ));
+        sheet
+            .rules
+            .push(class_rule("label", vec![decl("color", "#FF0000")], 2));
+        sheet.sources.resize_with(3, StyleRuleSource::default);
+        sheet.sources[2].container_queries.push(ContainerQuery {
+            name: Some("shell".into()),
+            tests: vec![ContainerSizeTest::MinWidth(450.0)],
+        });
+        let mut unnamed = class_rule("label", vec![decl("color", "#0000FF")], 3);
+        unnamed.order = 3;
+        sheet.rules.push(unnamed);
+        sheet.sources.push(StyleRuleSource {
+            container_queries: vec![ContainerQuery {
+                name: None,
+                tests: vec![ContainerSizeTest::MinWidth(400.0)],
+            }],
+            ..Default::default()
+        });
+
+        let label = class_node("p", "label");
+        let inner = node_with_class("div", "inner", vec![label]);
+        let outer = node_with_class("div", "outer", vec![inner]);
+        let styled = style_deck(&deck_with_sheet(sheet, outer));
+        let label_style = &styled.slides[0].root.children[0].children[0].children[0].style;
+        assert_eq!(label_style.color, Color::rgb(255, 0, 0));
+    }
+
+    #[test]
+    fn percentage_width_does_not_answer_fixed_size_container_query() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "fluid",
+            vec![
+                decl("width", "50%"),
+                decl("container-type", "inline-size"),
+                decl("container-name", "card"),
+            ],
+            0,
+        ));
+        sheet
+            .rules
+            .push(class_rule("label", vec![decl("color", "#FF0000")], 1));
+        sheet.sources.resize_with(2, StyleRuleSource::default);
+        sheet.sources[1].container_queries.push(ContainerQuery {
+            name: Some("card".into()),
+            tests: vec![ContainerSizeTest::MinWidth(1.0)],
+        });
+
+        let fluid = node_with_class("div", "fluid", vec![class_node("p", "label")]);
+        let styled = style_deck(&deck_with_sheet(sheet, fluid));
+        assert_ne!(
+            styled.slides[0].root.children[0].children[0].style.color,
+            Color::rgb(255, 0, 0)
+        );
+    }
+
+    fn class_node(tag: &str, class: &str) -> Node {
+        node_with_class(tag, class, Vec::new())
+    }
+
+    fn node_with_class(tag: &str, class: &str, children: Vec<Node>) -> Node {
+        let mut node = Node::new(tag, NodeKind::Column { children });
+        node.classes.push(class.into());
+        node
+    }
+
+    fn deck_with_sheet(sheet: Stylesheet, root: Node) -> Deck {
+        Deck {
+            stylesheets: vec![sheet],
+            slides: vec![Slide {
+                name: None,
+                notes: None,
+                rich_notes: None,
+                transition: None,
+                advance: Default::default(),
+                layout: None,
+                root: Node::new(
+                    "slide",
+                    NodeKind::Column {
+                        children: vec![root],
+                    },
+                ),
+            }],
+            ..Default::default()
+        }
     }
 
     #[test]

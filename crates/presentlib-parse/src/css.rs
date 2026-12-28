@@ -2,9 +2,10 @@ use std::path::Path;
 
 use presentlib_ir::units::parse_pt;
 use presentlib_ir::{
-    AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector, CssImport,
-    Declaration, Diagnostic, DiagnosticLevel, FontFaceRule, GeneratedSide, MediaTest, PseudoClass,
-    RelativeSelector, SourceSpan, StyleRule, StyleRuleSource, Stylesheet, Weight,
+    AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
+    ContainerQuery, ContainerSizeTest, CssImport, Declaration, Diagnostic, DiagnosticLevel,
+    FontFaceRule, GeneratedSide, MediaTest, PseudoClass, RelativeSelector, SourceSpan, StyleRule,
+    StyleRuleSource, Stylesheet, Weight,
 };
 
 pub fn parse_stylesheet(input: &str) -> Stylesheet {
@@ -51,7 +52,7 @@ fn parse_stylesheet_with_origin(
         saw_non_import_rule: false,
         anonymous_layer: 0,
     };
-    parser.parse_rules(&cleaned, &[], &[]);
+    parser.parse_rules(&cleaned, &[], &[], &[]);
     parser.sheet
 }
 
@@ -67,8 +68,14 @@ struct SheetParser<'a> {
 }
 
 impl SheetParser<'_> {
-    fn parse_rules(&mut self, mut input: &str, media: &[Vec<Vec<MediaTest>>], layers: &[String]) {
-        if media.len() + layers.len() > 16 {
+    fn parse_rules(
+        &mut self,
+        mut input: &str,
+        media: &[Vec<Vec<MediaTest>>],
+        layers: &[String],
+        containers: &[ContainerQuery],
+    ) {
+        if media.len() + layers.len() + containers.len() > 16 {
             self.notice(input, "CSS at-rule nesting exceeds the supported depth");
             return;
         }
@@ -118,7 +125,7 @@ impl SheetParser<'_> {
             let (block, rest) = take_block(input, end + 1);
             if prelude.starts_with('@') {
                 self.saw_non_import_rule = true;
-                self.parse_at_rule(input, prelude, block, media, layers);
+                self.parse_at_rule(input, prelude, block, media, layers, containers);
             } else {
                 self.saw_non_import_rule = true;
                 let selectors = parse_selector_list(prelude);
@@ -156,6 +163,7 @@ impl SheetParser<'_> {
                         span: self.span(input),
                         audio_spans,
                         media: media.to_vec(),
+                        container_queries: containers.to_vec(),
                     };
                     self.add_rule(selectors, declarations, source, layers.last().cloned());
                 }
@@ -171,6 +179,7 @@ impl SheetParser<'_> {
         block: &str,
         media: &[Vec<Vec<MediaTest>>],
         layers: &[String],
+        containers: &[ContainerQuery],
     ) {
         let (keyword, argument) = prelude
             .split_once(char::is_whitespace)
@@ -179,7 +188,7 @@ impl SheetParser<'_> {
             if let Some(query) = parse_media(argument) {
                 let mut nested = media.to_vec();
                 nested.push(query);
-                self.parse_rules(block, &nested, layers);
+                self.parse_rules(block, &nested, layers, containers);
             } else {
                 self.notice(
                     input,
@@ -204,8 +213,22 @@ impl SheetParser<'_> {
             };
             self.register_layer(&full_name);
             nested.push(full_name);
-            self.parse_rules(block, media, &nested);
-        } else if prelude.eq_ignore_ascii_case("@font-face") && media.is_empty() {
+            self.parse_rules(block, media, &nested, containers);
+        } else if keyword.eq_ignore_ascii_case("@container") {
+            if let Some(query) = parse_container_query(argument) {
+                let mut nested = containers.to_vec();
+                nested.push(query);
+                self.parse_rules(block, media, layers, &nested);
+            } else {
+                self.notice(
+                    input,
+                    format_args!("unsupported CSS container query `{argument}`"),
+                );
+            }
+        } else if prelude.eq_ignore_ascii_case("@font-face")
+            && media.is_empty()
+            && containers.is_empty()
+        {
             if let Some(mut font) = parse_font_face(block) {
                 if let Some(base) = &self.base {
                     font.src = resolve_path(&font.src, base);
@@ -236,7 +259,7 @@ impl SheetParser<'_> {
                 .filter(|d| d.name.starts_with("--"))
                 .cloned()
                 .collect();
-            if source.media.is_empty() {
+            if source.media.is_empty() && source.container_queries.is_empty() {
                 for decl in &custom {
                     self.sheet
                         .root_vars
@@ -404,6 +427,54 @@ pub(crate) fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
             }
         })
         .collect()
+}
+
+fn parse_container_query(input: &str) -> Option<ContainerQuery> {
+    let input = input.trim();
+    let (name, condition) = if input.starts_with('(') {
+        (None, input)
+    } else {
+        let condition_at = input.find('(')?;
+        let name = input[..condition_at].trim();
+        if !valid_container_name(name) {
+            return None;
+        }
+        (Some(name.to_owned()), input[condition_at..].trim())
+    };
+
+    // Reuse the media-feature tokenizer, then deliberately retain only inline-size tests.
+    // Container queries do not inherit viewport height or orientation semantics.
+    let normalized = condition
+        .to_ascii_lowercase()
+        .replace("min-inline-size", "min-width")
+        .replace("max-inline-size", "max-width")
+        .replace("inline-size", "width");
+    let query = parse_media(&format!("screen and {normalized}"))?;
+    let [branch] = query.as_slice() else {
+        return None;
+    };
+    let tests = branch
+        .iter()
+        .map(|test| match test {
+            MediaTest::MinWidth(value) => Some(ContainerSizeTest::MinWidth(*value)),
+            MediaTest::MaxWidth(value) => Some(ContainerSizeTest::MaxWidth(*value)),
+            MediaTest::Width(value) => Some(ContainerSizeTest::Width(*value)),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (!tests.is_empty()).then_some(ContainerQuery { name, tests })
+}
+
+fn valid_container_name(name: &str) -> bool {
+    !name.eq_ignore_ascii_case("none")
+        && !name.is_empty()
+        && name
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+        && name
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '_' | '-'))
 }
 
 fn parse_import(input: &str) -> Option<String> {
@@ -1152,6 +1223,49 @@ mod tests {
         assert_eq!(sheet.layer_order, ["reset", "theme"]);
         assert_eq!(sheet.rules[0].layer.as_deref(), Some("theme"));
         assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn parses_named_and_unnamed_inline_size_container_queries() {
+        let sheet = parse_stylesheet(
+            "@container card (min-inline-size: 300px) and (max-width: 600pt) { .wide { color: red } }\
+             @container (width: 400pt) { .exact { color: blue } }",
+        );
+
+        assert_eq!(sheet.rules.len(), 2);
+        assert_eq!(
+            sheet.sources[0].container_queries[0].name.as_deref(),
+            Some("card")
+        );
+        assert_eq!(
+            sheet.sources[0].container_queries[0].tests,
+            [
+                ContainerSizeTest::MinWidth(225.0),
+                ContainerSizeTest::MaxWidth(600.0)
+            ]
+        );
+        assert_eq!(sheet.sources[1].container_queries[0].name, None);
+        assert_eq!(
+            sheet.sources[1].container_queries[0].tests,
+            [ContainerSizeTest::Width(400.0)]
+        );
+        assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn rejects_unsupported_container_query_features() {
+        let sheet = parse_stylesheet(
+            "@container (min-height: 300pt) { .x { color: red } }\
+             @container none (min-width: 300pt) { .y { color: blue } }",
+        );
+
+        assert!(sheet.rules.is_empty());
+        assert_eq!(sheet.diagnostics.len(), 2);
+        assert!(sheet.diagnostics.iter().all(|diagnostic| {
+            diagnostic
+                .message
+                .contains("unsupported CSS container query")
+        }));
     }
 
     #[test]
