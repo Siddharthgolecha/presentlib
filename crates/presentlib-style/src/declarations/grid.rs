@@ -83,8 +83,12 @@ fn parse_track_list(raw: &str, depth: usize) -> Option<(Vec<GridTrack>, Option<G
 }
 
 fn function<'a>(token: &'a str, name: &str) -> Option<&'a str> {
+    let prefix = token.get(..name.len())?;
+    if !prefix.eq_ignore_ascii_case(name) {
+        return None;
+    }
     token
-        .strip_prefix(name)?
+        .get(name.len()..)?
         .strip_prefix('(')?
         .strip_suffix(')')
 }
