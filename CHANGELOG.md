@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Select local responsive image candidates using `srcset` width or density descriptors and `sizes`, after choosing the slide-appropriate `<picture>` source.
+- Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors.
+- Shorten fixed-width text with `text-overflow: ellipsis` or `line-clamp`, retaining editable visible text and reporting truncation.
+- Add opt-in ES module entry namespaces and a browser SDK switch for the isolated script worker.
+- Add strict, guided, and brand-only template fidelity profiles with separate Theme, Typography, Layout, and Master/Footer results.
+- Render supported GLB models at their initial camera view in the Playground editor, with a poster fallback.
+- Preserve supported custom shape guides and adjustment handles, curved and compound picture-mask paths, and video caption placement in PowerPoint round trips.
+
+### Fixed
+
+- Honor tight line spacing in editable text and table cells, and report when the compiler applies its minimum spacing.
+- Match supported CSS stacking contexts in SVG and PPTX and scale explicit groups without flattening their children.
+
 ## [0.11.0] - 2026-12-29
 
 ### Added

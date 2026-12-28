@@ -110,6 +110,7 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--strict` | off | Exit with a failure and write nothing if there are any warnings. With a corporate template, also run the template conformance checks. |
 | `--fail-on-unsupported` | off | Reject skipped or lowered HTML and CSS with source locations. |
 | `--no-template-fidelity` | off | Skip the conformance checks that `--strict` runs, as `<deck template-fidelity="off">` does for one deck |
+| `--fidelity strict\|guided\|brand-only` | legacy behavior or project policy | Choose which template departures can fail the command. Does not change layout correctness checks. |
 
 ```mermaid
 flowchart LR
@@ -134,6 +135,7 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--typography` | Report short text (six words or fewer) that wraps in previews, numbers split from their units, titles wrapping at a hyphen, and table text below 10 pt and chart text below 8 pt per 960 pt of slide width. Report large unused bands in occupied template content slots as advisories |
 | `--template-fidelity` | With a corporate template, run the [conformance checks](guide/07-templates-and-reuse.md#conformance) without `--strict`: placeholder frames and sizes, empty footer and title slots, off-theme fonts and colours, content outside the layout's region or over its artwork. `--strict` runs them too. |
 | `--no-template-fidelity` | Skip the conformance checks that `--strict` runs |
+| `--fidelity strict\|guided\|brand-only` | Choose a template conformance profile and report its results by dimension. |
 
 Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Errors always fail: parse and script errors, and errors reported on an element, such as a diagram provider that cannot run.
 
@@ -195,7 +197,7 @@ For native 3D models, `inspect --native` lists each model's slide, authored asse
 | `--verify-roundtrip` | off | Recompile the result and report text retention and position drift |
 | `--strict` | off | Fail if any unsupported OOXML warning is reported |
 
-Decompilation preserves a picture mask made from one closed polygon with literal integer coordinates as editable PowerPoint geometry. The extracted `<img>` uses `mask-polygon="width,height x,y x,y ..."` in the original path's coordinate space, and keeps supported source crops. SVG previews use the same polygon. Compound paths, curves, formulas and other unsupported masks still produce an `a:custGeom` diagnostic and fall back to the bounding rectangle. Unsupported source crop coordinates produce an `a:srcRect` diagnostic. Use `presentlib decompile input.pptx --report report.json --strict` to catch these losses before rebuilding.
+Decompilation preserves supported closed picture paths and crops as editable PowerPoint geometry. Simple polygons use `mask-polygon="width,height x,y x,y ..."`; Bézier or compound paths use `mask-path`. SVG previews use even-odd holes for compound paths. PowerPoint knockout behavior can differ and is diagnosed. Formula-driven or otherwise unsupported masks still produce an `a:custGeom` diagnostic and use their bounding rectangle. Use `presentlib decompile input.pptx --report report.json --strict` to catch reported losses before rebuilding.
 
 For an optional visual comparison, install LibreOffice, Pillow and PyMuPDF (`python -m pip install Pillow PyMuPDF`), then run:
 

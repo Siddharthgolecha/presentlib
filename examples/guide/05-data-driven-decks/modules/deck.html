@@ -1,10 +1,10 @@
 <deck title="Library visits">
-  <script type="module" src="scripts/summary.js"></script>
+  <script type="module" namespace="library" src="scripts/summary.js"></script>
   <slide name="Library visits">
-    <h1>{{ moduleExports.default }}</h1>
+    <h1>{{ moduleExports.library.default }}</h1>
     <ul>
-      <li p-for="row in visits">{{ row.branch }} recorded {{ row.visits }} visits</li>
+      <li p-for="row in moduleExports.library.visits">{{ row.branch }} recorded {{ row.visits }} visits</li>
     </ul>
-    <p>Total visits: {{ total }}</p>
+    <p>Total visits: {{ moduleExports.library.total }}</p>
   </slide>
 </deck>

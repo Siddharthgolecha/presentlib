@@ -47,7 +47,7 @@ fn replace_display_location(bytes: &[u8], value: &str) -> Vec<u8> {
     let mut output = ZipWriter::new(Cursor::new(Vec::new()));
     for index in 0..input.len() {
         let mut entry = input.by_index(index).unwrap();
-        let name = entry.name().to_owned();
+        let name = entry.name().unwrap().into_owned();
         if name == "ppt/slides/slide1.xml" {
             let mut xml = String::new();
             entry.read_to_string(&mut xml).unwrap();

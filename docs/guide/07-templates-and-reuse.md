@@ -321,6 +321,19 @@ The chart fills its 380 pt placeholder. The table takes the placeholder's positi
 
 ## Conformance
 
+Use `--fidelity=strict` to gate all enforceable template rules, `--fidelity=guided`
+to keep brand and master requirements while treating layout departures as
+advisories, or `--fidelity=brand-only` to check just palette, fonts and required
+footers. The report separates Theme, Typography, Layout, and Master/Footer and
+counts accepted exceptions separately. New template projects use guided mode
+without `--strict`; existing `--strict` invocations still use strict fidelity
+unless you explicitly select another profile.
+
+An intentional diagram or chart that does not fit a stock frame should use a
+wider stock layout if one exists, then an extended layout if the pattern will
+repeat. For a one-off departure, use a scoped `template-exception` with a reason
+rather than disabling correctness checks or shrinking the content to fit.
+
 `lint --strict` and `build --strict` check every slide of a templated deck against its template, and end with a summary. For the example deck:
 
 ```text

@@ -21,7 +21,7 @@ const DECK: &str = r##"
               grid-template-areas: "main badge" "main below"; gap: 10pt 2% }
     .card { grid-area: main; font-size: 20pt; padding: 1em }
     .card:not([data-level='BASE' i]) { width: 10pt }
-    .card:has(.missing), .card { width: 10pt }
+    .card:hover, .card { width: 10pt }
     .card::before { content: attr(data-label) " "; color: #981530 }
     .card:where(#card) .tag { color: #ffeedd }
     .card :is(.tag, .other):first-child { color: var(--accent, rgb(0, 0, 0)); font-size: 1.5em }
@@ -439,10 +439,10 @@ fn css_layout_preserves_native_group_children_and_animation_targets() {
         .collect();
     assert_eq!(
         shape_ids.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
-        ["first", "second"]
+        ["second", "first"]
     );
     assert!(doc.descendants().any(|node| {
-        node.has_tag_name("spTgt") && node.attribute("spid") == Some(shape_ids[0].1)
+        node.has_tag_name("spTgt") && node.attribute("spid") == Some(shape_ids[1].1)
     }));
     assert!(doc.descendants().any(|node| node.has_tag_name((
         "http://schemas.openxmlformats.org/drawingml/2006/chart",

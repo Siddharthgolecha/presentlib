@@ -57,9 +57,9 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | the root of a deck `<layout>` | `layout` |
 | a `<slot />` inside a `<layout>` | `slot` |
 
-`:has()`, runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
+`:has()` matches child, descendant, and sibling relationships in the expanded deck. Nested `:has()`, runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
 
-`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. PresentLib reports skipped at-rules such as `@import`, `@layer`, `@supports`, `@container`, and `@keyframes`.
+`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file; remote imports, import modifiers, and cycles are not supported. PresentLib reports skipped at-rules such as `@supports`, `@container`, and `@keyframes`.
 
 ## Cascade and inheritance
 
@@ -213,7 +213,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | Length, percentage, or `auto` | |
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
-| `z-index` | integer | Stable-sorts sibling paint order in PPTX and SVG. |
+| `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |
 
 ### Visual
 
@@ -230,7 +230,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `border-radius`, `border-top-left-radius`, `border-top-right-radius`, `border-bottom-right-radius`, `border-bottom-left-radius` | Lengths and percentages; elliptical shorthand with `/` | Rectangular shapes, text boxes, and picture geometry can retain independent corner radii. |
 | `box-shadow` | One outer shadow and optionally one `inset` shadow | Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
-| `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Rotation applies to supported leaf shapes, text, and explicit groups. An explicit group and its children rotate together about the chosen CSS transform origin. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped. |
+| `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped. |
 | `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon with percentage or length coordinates becomes an editable picture mask. |
 | `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
@@ -271,6 +271,8 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `font-weight` | `light` (300), `normal`/`regular` (400), `medium` (500), `semibold` (600), `bold` (700, 800, 900) | Inherited. |
 | `font-style` | `italic` | Anything else clears italic. Inherited. |
 | `line-height` | Multiplier, length, percentage, or `normal` | Multipliers become proportional PowerPoint spacing (for example, `0.9` becomes 75% of single spacing). Lengths and percentages resolve to exact points. Presentlib reports when it raises spacing to its minimum of `0.25` or `1pt` respectively. Inherited by text and tables. |
+| `text-overflow` | `clip`, `ellipsis` | Use `overflow: hidden; white-space: nowrap; text-overflow: ellipsis` to shorten fixed-width text to one line. |
+| `line-clamp` | Positive line count or `none` | Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text. |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
 | `text-align` | `left`, `center`, `right`, `start`, `end`, `justify` | Inherited. `start` and `end` follow the text direction. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |
@@ -381,9 +383,11 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | One outer and one inset `box-shadow` with zero spread | Supported shapes and boxes | SVG filters | Native editable effects |
 | `opacity` | Fills and strokes | Paint alpha | Native paint transparency |
 | `object-fit`, `object-position`, `clip-path: inset()` and `polygon()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and polygon mask |
-| `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures, explicit groups and translated subtrees | Transformed geometry | Editable transforms. Scaling live text, scaling groups, and shear are skipped. |
-| `:has()`, `:hover`, and other browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
-| `@import`, `@layer`, `@supports`, `@container`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
+| `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures, explicit groups and translated subtrees | Transformed geometry | Uniform scaling of explicit groups stays editable. Unsupported text scaling and shear are diagnosed. |
+| `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
+| `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
+| Project-local `@import` and `@layer` | Stylesheet rules | Resolved during compilation | Editable styled objects |
+| `@supports`, `@container`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
 | Other layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
 | Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |
 

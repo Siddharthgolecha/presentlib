@@ -271,6 +271,21 @@ pub fn template_conformance_with_profile(
             }
         }
     }
+    if profile == TemplateFidelityProfile::BrandOnly {
+        out.summary.checked_guidance = false;
+        out.summary.guidance_findings.clear();
+        for dimension in ["Layout", "Typography", "Master/Footer"] {
+            if let Some(summary) = out.summary.dimensions.get_mut(dimension) {
+                summary.checked = false;
+            }
+        }
+        out.diagnostics.retain(|diagnostic| {
+            diagnostic_rule(diagnostic).is_none_or(|rule| profile_enforces(profile, rule))
+        });
+        out.summary
+            .exceptions
+            .retain(|rule, _| profile_enforces(profile, rule));
+    }
     summarize_dimensions(&mut out, profile);
     recount_conforming_slides(&mut out, deck, tpl);
     out
@@ -355,14 +370,17 @@ fn has_text_nodes(node: &LayoutNode) -> bool {
     is_text(&node.node.kind) || node.children.iter().any(has_text_nodes)
 }
 
+fn diagnostic_rule(diagnostic: &Diagnostic) -> Option<&str> {
+    diagnostic
+        .message
+        .strip_prefix('[')?
+        .split_once(']')
+        .map(|(rule, _)| rule)
+}
+
 fn summarize_dimensions(out: &mut Conformance, profile: TemplateFidelityProfile) {
     for diagnostic in &mut out.diagnostics {
-        let Some(rule) = diagnostic
-            .message
-            .strip_prefix('[')
-            .and_then(|message| message.split_once(']'))
-            .map(|(rule, _)| rule)
-        else {
+        let Some(rule) = diagnostic_rule(diagnostic) else {
             continue;
         };
         let dimension = dimension_for_rule(rule);
@@ -372,7 +390,7 @@ fn summarize_dimensions(out: &mut Conformance, profile: TemplateFidelityProfile)
             .entry(dimension.to_owned())
             .or_default();
         status.checked = true;
-        if profile_enforces(profile, rule) {
+        if profile_enforces(profile, rule) && diagnostic.level != DiagnosticLevel::Advisory {
             diagnostic.level = DiagnosticLevel::Warning;
             status.enforced_findings += 1;
         } else {

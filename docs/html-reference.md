@@ -395,6 +395,9 @@ path. Its value is JSON with a `paths` array. Each path has a positive integer
 `{"cubic":[[cx1,cy1],[cx2,cy2],[x,y]]}`, and `"close"`. Coordinates are
 literal integers. Set `no_fill` or `no_stroke` to `true` to disable that paint
 on an individual path. The shape's fill and outline apply to the other paths.
+When its paths use literal coordinates, decompile can also retain supported
+DrawingML guides, adjustment values, and handles in `native-geometry`.
+Formula-driven path coordinates still produce a round-trip warning.
 
 ### `<img>` / `<image>`
 
@@ -408,7 +411,7 @@ A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#
 
 ### `<picture>` and `<source>`
 
-`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) whose optional `media` query matches the slide size. Use width, height, and orientation conditions as in CSS `@media`. Presentlib takes the first candidate in `srcset` or the value of `src`, with the child `<img>` as the fallback. It also inherits `alt`, `fit`, and `crop` from that child.
+`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) whose optional `media` query matches the slide size. Use width, height, and orientation conditions as in CSS `@media`. The chosen source's `srcset` can specify width (`480w`) or density (`2x`) candidates, but not both. Presentlib picks the smallest candidate that meets the target, or the largest if none does, regardless of source order. Width selection uses `sizes` when present or the resolved picture width. Export defaults to 1×; Rust callers can set the density through `LayoutOptions`. The child `<img>` provides a fallback and supplies `alt`, `fit`, and `crop`.
 
 ## HTML5 widgets
 
@@ -455,7 +458,7 @@ Embed a local, self-contained binary glTF 2.0 file as an editable PowerPoint 3D 
   width="240pt" height="240pt" alt="Blue cube shown from above" />
 ```
 
-`poster` points to a local PNG. It supplies the static SVG preview and the PowerPoint fallback. Prepare it to match the initial view. `pitch`, `yaw`, and `roll` rotate about X, Y, and Z in degrees between -360 and 360. The default angle is zero on each axis.
+`poster` points to a local PNG. It supplies the static SVG preview and the PowerPoint fallback. The Playground editor can render the GLB at its initial view; it keeps the poster if rendering is unavailable. Prepare the poster to match the initial view. `pitch`, `yaw`, and `roll` rotate about X, Y, and Z in degrees between -360 and 360. The default angle is zero on each axis.
 
 The editable object and its camera and placement survive decompilation and rebuild. Decompilation writes an optional `native-view` with the recovered PowerPoint view values. The decompiler reports view features it cannot preserve, such as custom lighting and model-specific animations.
 
@@ -474,6 +477,8 @@ The editable object and its camera and placement survive decompilation and rebui
 The file is embedded in the `.pptx`, so the output can be large. Default size is 320x180 pt (video) and 260x56 pt (audio). The SVG preview shows the poster with a play button.
 
 Add a local UTF-8 WebVTT file as a child of `<video>` to make captions selectable in PowerPoint and the Studio and Playground presenters.
+
+PowerPoint caption placement is recorded as `caption-placement="media"` (default) or `"slide"` on `<video>`. Browser playback uses the video element's caption placement; it does not reproduce slide-wide placement.
 
 | `<track>` attribute | Meaning |
 |---|---|

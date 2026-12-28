@@ -48267,8 +48267,12 @@
       ]
     },
     {
+      "name": "line-clamp",
+      "description": "Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text."
+    },
+    {
       "name": "line-height",
-      "description": "Lengths become exact point spacing. Multipliers and percentages become proportional spacing divided by 1.2, because PowerPoint's single spacing is 1.2 times the font size, so `1.35` is written as 112.5%. Lines are never tighter than 1.05 times the font size. Inherited."
+      "description": "Multipliers become proportional PowerPoint spacing (for example, `0.9` becomes 75% of single spacing). Lengths and percentages resolve to exact points. Presentlib reports when it raises spacing to its minimum of `0.25` or `1pt` respectively. Inherited by text and tables."
     },
     {
       "name": "list-style",
@@ -48644,6 +48648,10 @@
       ]
     },
     {
+      "name": "text-overflow",
+      "description": "Use `overflow: hidden; white-space: nowrap; text-overflow: ellipsis` to shorten fixed-width text to one line."
+    },
+    {
       "name": "text-transform",
       "description": "Inherited.",
       "values": [
@@ -48667,14 +48675,14 @@
     },
     {
       "name": "transform",
-      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes, text, and explicit groups. An explicit group and its children rotate together about the chosen CSS transform origin. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped.",
+      "description": "Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped.",
       "units": [
         "deg"
       ]
     },
     {
       "name": "transform-origin",
-      "description": "Translation can move a subtree. Rotation applies to supported leaf shapes, text, and explicit groups. An explicit group and its children rotate together about the chosen CSS transform origin. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped."
+      "description": "Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped."
     },
     {
       "name": "transition-sound",
@@ -48708,7 +48716,7 @@
     },
     {
       "name": "z-index",
-      "description": "Stable-sorts sibling paint order in PPTX and SVG."
+      "description": "Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed."
     }
   ],
   "cssFunctions": [

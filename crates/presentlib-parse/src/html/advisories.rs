@@ -258,7 +258,7 @@ animate-group aria-hidden aria-label arrow arrow-end arrow-end-length arrow-end-
 arrow-start-length arrow-start-width assistant author autofit autoplay autoscale axis background
 background-audio background-audio-loop background-audio-slides bg bind border border-bottom-color
 border-color border-left-color border-radius border-right-color border-top-color border-width borders
-bullet-char categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
+bullet-char caption-placement categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
 crop dashed datetime decorative default description dir direction disabled display-eq display-r2 download
 dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers

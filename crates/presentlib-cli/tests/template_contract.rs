@@ -751,7 +751,8 @@ fn fidelity_profiles_report_dimensions_and_gate_template_departures() {
     let brand_output = String::from_utf8_lossy(&brand_only.stdout).into_owned()
         + &String::from_utf8_lossy(&brand_only.stderr);
     assert!(brand_only.status.success(), "{brand_output}");
-    assert!(brand_output.contains("Layout advisory"), "{brand_output}");
+    assert!(brand_output.contains("Layout N/A"), "{brand_output}");
+    assert!(!brand_output.contains("[safe-area]"), "{brand_output}");
     assert!(
         brand_output.contains("text overflows box horizontally")
             && brand_output.contains("text overflows box vertically"),

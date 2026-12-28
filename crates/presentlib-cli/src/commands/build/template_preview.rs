@@ -46,6 +46,7 @@ pub(crate) fn add_artwork(laid: &mut LayoutDeck, pptx: &Path) -> CliResult<()> {
         let mut nodes = overlay.root.children;
         for node in &mut nodes {
             node.style.z_index = i32::MIN;
+            node.z_index_context = true;
             inline_images(node, source);
         }
         slide.root.children.splice(..0, nodes);
