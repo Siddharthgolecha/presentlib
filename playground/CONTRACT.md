@@ -63,8 +63,10 @@ interface CompileResponse {
   modelPreviews: Array<{
     slideIndex: number;         // zero-based; matches `svgs`
     src: string;                // project-relative, self-contained GLB path
+    poster: string;             // project-relative PNG fallback path
     x: number; y: number; width: number; height: number; // point geometry
     rotation: { pitch: number; yaw: number; roll: number }; // DrawingML angle units
+    nativeView: boolean;       // true models keep their poster until browser camera mapping is supported
   }>;
   playback?: PlaybackSettings[]; // Same order as svgs
   slideLinks?: Array<Array<{ target: number; bounds: { x: number; y: number; width: number; height: number } }>>;

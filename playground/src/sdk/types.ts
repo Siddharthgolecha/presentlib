@@ -58,11 +58,15 @@ export interface ModelPreview {
   slideIndex: number;
   /** Project-relative path to a self-contained binary glTF asset. */
   src: string;
+  /** Project-relative PNG fallback path, used to identify its SVG image unambiguously. */
+  poster: string;
   x: number;
   y: number;
   width: number;
   height: number;
   rotation: { pitch: number; yaw: number; roll: number };
+  /** True when this model has a native PowerPoint camera that the browser does not yet reproduce. */
+  nativeView: boolean;
 }
 
 export interface BuildInfo {
