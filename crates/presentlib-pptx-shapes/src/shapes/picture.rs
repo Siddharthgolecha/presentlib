@@ -44,8 +44,7 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
             source.commands.iter().fold(
                 El::new("a:path")
                     .attr("w", mask.width)
-                    .attr("h", mask.height)
-                    .attr("fill", "norm"),
+                    .attr("h", mask.height),
                 |path, command| match command {
                     PictureMaskCommand::MoveTo((x, y)) => path.child(
                         El::new("a:moveTo").child(El::new("a:pt").attr("x", *x).attr("y", *y)),

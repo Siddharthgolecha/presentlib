@@ -774,8 +774,13 @@ mod tests {
         let original = compile_source(source);
         let before = slide_xml(&original, 1);
         let geom = |xml: &str| {
-            let start = xml.find("<a:custGeom>").unwrap();
-            let end = xml[start..].find("</a:custGeom>").unwrap() + "</a:custGeom>".len();
+            let start = xml
+                .find("<a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry: {xml}"));
+            let end = xml[start..]
+                .find("</a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry end: {xml}"))
+                + "</a:custGeom>".len();
             xml[start..start + end].to_owned()
         };
         let expected = geom(&before);
@@ -808,13 +813,18 @@ mod tests {
     fn custom_geometry_guides_and_adjustment_handles_survive_roundtrip() {
         let source = r##"<deck><slide>
             <shape id="guided" width="180pt" height="100pt"
-                freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[0,0]},{"line":[200,0]},{"line":[200,100]},{"close"}]}]}'
+                freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[0,0]},{"line":[200,0]},{"line":[200,100]},"close"]}]}'
                 native-geometry='{"adjustments":[{"name":"adj1","formula":"val 50000"}],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","min_x":"0","max_x":"100000","gd_ref_y":"adj1","position":{"x":"x1","y":"50"}},{"kind":"polar","gd_ref_r":"adj1","min_r":"0","max_r":"200","gd_ref_ang":"adj1","min_ang":"0","max_ang":"21600000","position":{"x":"100","y":"50"}}]}' />
         </slide></deck>"##;
         let original = compile_source(source);
         let geom = |xml: &str| {
-            let start = xml.find("<a:custGeom>").unwrap();
-            let end = xml[start..].find("</a:custGeom>").unwrap() + "</a:custGeom>".len();
+            let start = xml
+                .find("<a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry: {xml}"));
+            let end = xml[start..]
+                .find("</a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry end: {xml}"))
+                + "</a:custGeom>".len();
             xml[start..start + end].to_owned()
         };
         let expected = geom(&slide_xml(&original, 1));

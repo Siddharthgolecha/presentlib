@@ -50,6 +50,7 @@ pub struct GeometryGuide {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AdjustmentHandle {
+    #[serde(rename = "xy")]
     XY {
         gd_ref_x: Option<String>,
         min_x: Option<String>,
@@ -225,6 +226,8 @@ mod tests {
     #[test]
     fn native_geometry_metadata_accepts_formula_references_and_rejects_invalid_coordinates() {
         let valid = r#"{"adjustments":[],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","position":{"x":"x1","y":"50"}}]}"#;
+        let metadata = serde_json::from_str::<NativeGeometryMetadata>(valid).unwrap();
+        assert!(metadata.is_valid(), "{metadata:?}");
         assert!(NativeGeometryMetadata::parse(valid).is_some());
         assert!(
             NativeGeometryMetadata::parse(
@@ -232,6 +235,8 @@ mod tests {
             )
             .is_none()
         );
+        let complete = r#"{"adjustments":[{"name":"adj1","formula":"val 50000"}],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","min_x":"0","max_x":"100000","gd_ref_y":"adj1","position":{"x":"x1","y":"50"}},{"kind":"polar","gd_ref_r":"adj1","min_r":"0","max_r":"200","gd_ref_ang":"adj1","min_ang":"0","max_ang":"21600000","position":{"x":"100","y":"50"}}]}"#;
+        assert!(NativeGeometryMetadata::parse(complete).is_some());
     }
 }
 
