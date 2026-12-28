@@ -15,14 +15,23 @@ test("uploads a PowerPoint template and exports native placeholders", async ({ p
   await setSource(page, `<deck template="fixture-rev1.potx" bind="auto" footers="template">
     <script>const reviewTitle = "Templated review";</script>
     <slide layout="Light/Title and Content"><h1>{{ reviewTitle }}</h1><p>Editable content</p></slide>
+    <slide layout="Dark/Title and Content"><h1 placeholder="title">Dark-master title</h1></slide>
   </deck>`);
   await expect(page.getByTestId("preview")).toContainText("Templated review");
   await expect(page.getByTestId("preview")).toContainText("Fixture Co. internal");
 
   const pptx = unzipSync(await readDownload(await exportVia(page, "export-pptx")));
   expect(pptx["ppt/slideMasters/slideMaster1.xml"]).toBeDefined();
+  expect(pptx["ppt/slideMasters/slideMaster2.xml"]).toBeDefined();
+  expect(pptx["ppt/theme/theme2.xml"]).toBeDefined();
   const slide = strFromU8(pptx["ppt/slides/slide1.xml"]!);
   expect(slide).toContain('<p:ph type="title"');
   expect(slide).toContain('<p:ph type="ftr" idx="11"');
   expect(slide).toContain('<a:t>Templated review</a:t>');
+
+  const secondSlideRels = strFromU8(pptx["ppt/slides/_rels/slide2.xml.rels"]!);
+  expect(secondSlideRels).toContain("../slideLayouts/slideLayout8.xml");
+  const secondSlide = strFromU8(pptx["ppt/slides/slide2.xml"]!);
+  expect(secondSlide).toContain('<p:ph type="title"');
+  expect(secondSlide).toContain('<a:t>Dark-master title</a:t>');
 });
