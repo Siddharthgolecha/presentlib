@@ -11,8 +11,8 @@ use presentlib_svg::{DEFAULT_PREVIEW_BYTE_LIMIT, SvgOptions, render_deck_svgs_bo
 
 use crate::diagrams::DiagramHost;
 use crate::pipeline::{
-    CliResult, DeckSource, compile_layout_with, has_errors, has_strict_diagnostics,
-    print_diagnostics,
+    CliResult, DeckSource, FidelityProfileArg, compile_layout_with, has_errors,
+    has_strict_diagnostics, print_diagnostics, selected_fidelity_profile,
 };
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 
@@ -56,8 +56,11 @@ pub(crate) struct BuildArgs {
     fail_on_unsupported: bool,
     /// Skip the template checks that `--strict` runs on a templated deck, as
     /// `<deck template-fidelity="off">` does for one deck.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "fidelity")]
     no_template_fidelity: bool,
+    /// Select template checks: strict, guided, or brand-only.
+    #[arg(long, value_enum, conflicts_with = "no_template_fidelity")]
+    fidelity: Option<FidelityProfileArg>,
     /// Local configuration for optional draw.io, Mermaid and custom diagram providers
     #[arg(long)]
     diagram_config: Option<PathBuf>,
@@ -82,8 +85,16 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
 
     super::lint::check_slide_links(&mut laid);
     crate::pipeline::check_template_reuse(&mut laid, &args.input)?;
-    let summary = if args.strict && !args.no_template_fidelity {
-        crate::pipeline::run_template_conformance(&mut laid, &args.input, false)?
+    let selected = selected_fidelity_profile(
+        &args.input,
+        laid.template_pkg.is_some(),
+        args.fidelity,
+        args.strict,
+        false,
+        args.no_template_fidelity,
+    )?;
+    let conformance = if let Some((profile, explicit, _)) = selected {
+        crate::pipeline::run_template_conformance(&mut laid, &args.input, explicit, profile)?
     } else {
         None
     };
@@ -91,10 +102,15 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         crate::pipeline::enforce_compatibility(&mut laid.diagnostics);
     }
     print_diagnostics(&laid.diagnostics);
-    if let Some(summary) = &summary {
-        println!("{summary}");
+    if let Some(result) = &conformance {
+        println!("{}", result.summary);
     }
-    if has_errors(&laid.diagnostics) || (args.strict && has_strict_diagnostics(&laid.diagnostics)) {
+    let profile_failed = conformance.as_ref().is_some_and(|result| result.failed)
+        && selected.is_some_and(|(_, _, gate)| gate);
+    if has_errors(&laid.diagnostics)
+        || profile_failed
+        || (args.strict && has_strict_diagnostics(&laid.diagnostics))
+    {
         return Ok(ExitCode::FAILURE);
     }
 
