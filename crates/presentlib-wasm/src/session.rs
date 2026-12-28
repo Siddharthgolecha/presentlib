@@ -82,6 +82,7 @@ pub struct FontUse {
 pub struct Response {
     pub ok: bool,
     pub svgs: Vec<String>,
+    pub model_previews: Vec<ModelPreview>,
     pub diagnostics: Vec<Diagnostic>,
     pub slide_count: usize,
     pub playback: Vec<PlaybackSettings>,
@@ -92,6 +93,20 @@ pub struct Response {
     pub title: Option<String>,
     pub timings: Timings,
     pub fonts: FontUse,
+}
+
+/// Local model geometry and authored rotation for the browser-only 3D preview layer.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelPreview {
+    /// Zero-based slide index, matching `svgs`.
+    pub slide_index: usize,
+    pub src: String,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub rotation: presentlib_ir::model3d::ModelRotation,
 }
 
 /// One node of [`Inspection`], in slide points.
@@ -491,6 +506,21 @@ impl Session {
                 let response = Response {
                     ok,
                     svgs: if ok { svgs } else { Vec::new() },
+                    model_previews: if ok {
+                        built
+                            .deck
+                            .slides
+                            .iter()
+                            .enumerate()
+                            .flat_map(|(slide_index, slide)| {
+                                let mut models = Vec::new();
+                                collect_model_previews(&slide.root, slide_index, &mut models);
+                                models
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
                     slide_count: built.deck.slides.len(),
                     playback: built
                         .deck
@@ -773,6 +803,23 @@ fn collect(node: &LayoutNode, out: &mut Vec<InspectNode>) {
     });
     for child in &node.children {
         collect(child, out);
+    }
+}
+
+fn collect_model_previews(node: &LayoutNode, slide_index: usize, out: &mut Vec<ModelPreview>) {
+    if let NodeKind::Model3d { src, rotation, .. } = &node.node.kind {
+        out.push(ModelPreview {
+            slide_index,
+            src: src.clone(),
+            x: node.rect.x,
+            y: node.rect.y,
+            width: node.rect.width,
+            height: node.rect.height,
+            rotation: *rotation,
+        });
+    }
+    for child in &node.children {
+        collect_model_previews(child, slide_index, out);
     }
 }
 
