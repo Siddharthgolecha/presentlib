@@ -139,6 +139,7 @@ pub(super) fn emit_leaf(
             autoplay,
             loop_playback,
             muted,
+            caption_placement,
             tracks,
         } => leaf.media(
             *kind,
@@ -147,6 +148,7 @@ pub(super) fn emit_leaf(
             *autoplay,
             *loop_playback,
             *muted,
+            *caption_placement,
             tracks,
         ),
         ElementPayload::Divider {
@@ -435,7 +437,14 @@ impl LeafEmitter<'_, '_> {
             .style
             .picture_mask
             .as_ref()
-            .map(|mask| format!(" mask-polygon=\"{}\"", mask.attribute()))
+            .map(|mask| {
+                let (attribute, value) = if mask.is_polygon() {
+                    ("mask-polygon", mask.attribute())
+                } else {
+                    ("mask-path", mask.path_attribute())
+                };
+                format!(" {attribute}=\"{}\"", html_attr_escape(&value))
+            })
             .unwrap_or_default();
         let crop = self
             .el
@@ -487,6 +496,7 @@ impl LeafEmitter<'_, '_> {
         autoplay: bool,
         loop_playback: bool,
         muted: bool,
+        caption_placement: presentlib_ir::captions::CaptionPlacement,
         tracks: &[presentlib_ir::captions::CaptionTrack],
     ) {
         let pad = self.parts.pad();
@@ -499,10 +509,14 @@ impl LeafEmitter<'_, '_> {
         let poster_attr = poster_rel_path
             .map(|p| format!(" poster=\"{}\"", html_attr_escape(p)))
             .unwrap_or_default();
+        let placement_attr = (caption_placement
+            != presentlib_ir::captions::CaptionPlacement::Media)
+            .then(|| format!(" caption-placement=\"{}\"", caption_placement.as_str()))
+            .unwrap_or_default();
         let end = if tracks.is_empty() { " />" } else { ">" };
         putln!(
             self.out,
-            "{pad}<{tag} src=\"{}\"{poster_attr}{}{}{}{}{}{end}",
+            "{pad}<{tag} src=\"{}\"{poster_attr}{placement_attr}{}{}{}{}{}{end}",
             html_attr_escape(asset_rel_path),
             if autoplay { " autoplay" } else { "" },
             if loop_playback { " loop" } else { "" },

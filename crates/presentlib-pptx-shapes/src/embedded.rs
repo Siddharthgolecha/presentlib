@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use presentlib_ir::captions::{CaptionTrack, TRACK_RELATIONSHIP, valid_webvtt};
+use presentlib_ir::captions::{CaptionPlacement, CaptionTrack, TRACK_RELATIONSHIP, valid_webvtt};
 use presentlib_ir::{ChartSpec, MediaKind, SmartArtSpec};
 use presentlib_layout::LayoutNode;
 
@@ -143,6 +143,7 @@ pub struct MediaInputs<'a> {
     pub autoplay: bool,
     pub loop_playback: bool,
     pub muted: bool,
+    pub caption_placement: CaptionPlacement,
     pub tracks: &'a [CaptionTrack],
 }
 
@@ -176,6 +177,7 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
         inputs.kind,
         inputs.poster,
         media_target,
+        inputs.caption_placement,
         &caption_relationships,
     );
     if inputs.autoplay || inputs.loop_playback || inputs.muted {
@@ -219,6 +221,7 @@ pub fn emit_background_audio(
         MediaKind::Audio,
         None,
         target,
+        CaptionPlacement::Media,
         &[],
     ))
 }
@@ -229,6 +232,7 @@ fn emit_media_with_target(
     kind: MediaKind,
     poster: Option<&str>,
     media_target: String,
+    caption_placement: CaptionPlacement,
     captions: &[(&CaptionTrack, String)],
 ) -> u32 {
     let is_video = kind == MediaKind::Video;
@@ -262,6 +266,7 @@ fn emit_media_with_target(
             media_link_rid: &media_link_rid,
             media_embed_rid: &media_embed_rid,
             is_video,
+            caption_placement,
             captions,
         },
     );

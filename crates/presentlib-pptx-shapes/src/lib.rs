@@ -222,6 +222,7 @@ fn emit_media_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         autoplay,
         loop_playback,
         muted,
+        caption_placement,
         tracks,
     } = &ln.node.kind
     else {
@@ -237,6 +238,7 @@ fn emit_media_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             autoplay: *autoplay,
             loop_playback: *loop_playback,
             muted: *muted,
+            caption_placement: *caption_placement,
             tracks,
         },
     );

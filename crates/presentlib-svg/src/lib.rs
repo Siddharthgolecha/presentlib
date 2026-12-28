@@ -495,6 +495,10 @@ mod tests {
         let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-polygon="200,100 100,0 200,50 100,100 0,50"/></slide></deck>"#;
         let deck = parse_deck_str(html, None).unwrap();
         let laid = layout_deck(&style_deck(&deck));
+        assert_eq!(
+            laid.slides[0].root.children[0].image_src_rect,
+            Some([0.05, 0.23, 0.07, 0.12])
+        );
         let svg = &render_deck_svgs(
             &laid,
             SvgOptions {
@@ -508,6 +512,61 @@ mod tests {
         );
         assert!(svg.contains("clip-path=\"url(#img-clip-"), "{svg}");
         // Cropping scales the image beyond its original 200 x 100 point frame.
+        assert!(svg.contains("width=\"307.69\""), "{svg}");
+    }
+
+    #[test]
+    fn cubic_picture_mask_keeps_crop_and_bezier_boundary_in_svg() {
+        let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 0,0 L 200,0 C 200,25 175,50 150,50 L 0,100 Z"/></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        assert_eq!(
+            laid.slides[0].root.children[0].image_src_rect,
+            Some([0.05, 0.23, 0.07, 0.12])
+        );
+        let svg = &render_deck_svgs(
+            &laid,
+            SvgOptions {
+                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                ..SvgOptions::default()
+            },
+        )[0];
+        assert!(svg.contains("C 250 85 225 110 200 110"), "{svg}");
+        assert!(
+            svg.contains("fill-rule=\"evenodd\" clip-rule=\"evenodd\""),
+            "{svg}"
+        );
+        assert!(svg.contains("width=\"307.69\""), "{svg}");
+    }
+
+    #[test]
+    fn compound_picture_mask_uses_even_odd_hole_and_keeps_crop_in_svg() {
+        let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 0,0 L 200,0 L 200,100 L 0,100 Z|M 50,25 L 150,25 L 150,75 L 50,75 Z"/></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        assert_eq!(
+            laid.slides[0].root.children[0].image_src_rect,
+            Some([0.05, 0.23, 0.07, 0.12])
+        );
+        let svg = &render_deck_svgs(
+            &laid,
+            SvgOptions {
+                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                ..SvgOptions::default()
+            },
+        )[0];
+        assert!(
+            svg.contains("M 50 60 L 250 60 L 250 160 L 50 160 Z"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("M 100 85 L 200 85 L 200 135 L 100 135 Z"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("fill-rule=\"evenodd\" clip-rule=\"evenodd\""),
+            "{svg}"
+        );
         assert!(svg.contains("width=\"307.69\""), "{svg}");
     }
 

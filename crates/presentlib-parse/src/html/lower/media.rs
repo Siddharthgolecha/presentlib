@@ -1,4 +1,4 @@
-use presentlib_ir::captions::{CaptionKind, CaptionTrack};
+use presentlib_ir::captions::{CaptionKind, CaptionPlacement, CaptionTrack};
 use presentlib_ir::text::xml_escape_with_apos;
 use presentlib_ir::{
     Diagnostic, DiagnosticLevel, ImageFit, MediaKind, Node, NodeKind, RawElement as Element,
@@ -204,6 +204,7 @@ pub(super) fn lower_media(el: &Element, kind: MediaKind) -> Result<Node, crate::
     let autoplay = attr_flag(el, "autoplay");
     let loop_playback = attr_flag(el, "loop");
     let muted = attr_flag(el, "muted");
+    let caption_placement = lower_caption_placement(el, kind)?;
     let tag = match kind {
         MediaKind::Video => "video",
         MediaKind::Audio => "audio",
@@ -219,9 +220,35 @@ pub(super) fn lower_media(el: &Element, kind: MediaKind) -> Result<Node, crate::
             autoplay,
             loop_playback,
             muted,
+            caption_placement,
             tracks,
         },
     ))
+}
+
+fn lower_caption_placement(
+    el: &Element,
+    kind: MediaKind,
+) -> Result<CaptionPlacement, crate::ParseError> {
+    let Some(value) = attr_lowercase(el, "caption-placement") else {
+        return Ok(CaptionPlacement::Media);
+    };
+    if kind != MediaKind::Video {
+        return Err(crate::ParseError::Html {
+            line: el.span.line,
+            col: el.span.col,
+            message: "caption-placement is only supported on <video>".into(),
+        });
+    }
+    match value.as_str() {
+        "media" => Ok(CaptionPlacement::Media),
+        "slide" => Ok(CaptionPlacement::Slide),
+        _ => Err(crate::ParseError::Html {
+            line: el.span.line,
+            col: el.span.col,
+            message: format!("<video> caption-placement must be `media` or `slide`, got `{value}`"),
+        }),
+    }
 }
 
 fn lower_caption_tracks(

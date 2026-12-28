@@ -125,11 +125,25 @@ impl SvgRenderer<'_> {
         rx: f32,
         corner: Option<&str>,
     ) -> String {
+        self.add_clip_path_with_rule(prefix, rect, rx, corner, false)
+    }
+
+    pub(crate) fn add_clip_path_with_rule(
+        &mut self,
+        prefix: &str,
+        rect: presentlib_layout::Rect,
+        rx: f32,
+        corner: Option<&str>,
+        even_odd: bool,
+    ) -> String {
         self.def_counter += 1;
         let cid = format!("{prefix}-{}", self.def_counter);
         if let Some(path) = corner {
+            let rule = even_odd
+                .then_some(" fill-rule=\"evenodd\" clip-rule=\"evenodd\"")
+                .unwrap_or("");
             self.defs.push_str(&format!(
-                "    <clipPath id=\"{cid}\"><path d=\"{path}\"/></clipPath>\n"
+                "    <clipPath id=\"{cid}\"><path d=\"{path}\"{rule}/></clipPath>\n"
             ));
         } else {
             self.defs.push_str(&format!(

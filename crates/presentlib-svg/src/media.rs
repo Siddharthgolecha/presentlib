@@ -1,5 +1,6 @@
 //! Media nodes: raster images, inline SVG, icons and audio/video placeholders.
 
+use presentlib_ir::picture_mask::PictureMaskCommand;
 use presentlib_ir::{ImageFit, MediaKind, NodeKind};
 use presentlib_layout::{LayoutNode, Rect, uncropped_image_rect};
 
@@ -79,26 +80,55 @@ impl SvgRenderer<'_> {
         } else {
             0.0
         };
-        let polygon = ln.picture_mask().map(|mask| {
+        let mask_path = ln.picture_mask().map(|mask| {
             let mut path = String::new();
-            for (index, (x, y)) in mask.points.iter().enumerate() {
-                let command = if index == 0 { "M" } else { "L" };
-                let x = r.x + r.width * (*x as f64 / mask.width as f64) as f32;
-                let y = r.y + r.height * (*y as f64 / mask.height as f64) as f32;
-                path.push_str(&format!("{command} {x} {y} "));
+            let to_svg = |(x, y): (i64, i64)| {
+                (
+                    r.x + r.width * (x as f64 / mask.width as f64) as f32,
+                    r.y + r.height * (y as f64 / mask.height as f64) as f32,
+                )
+            };
+            for source in &mask.paths {
+                for command in &source.commands {
+                    match command {
+                        PictureMaskCommand::MoveTo(point) => {
+                            let (x, y) = to_svg(*point);
+                            path.push_str(&format!("M {x} {y} "));
+                        }
+                        PictureMaskCommand::LineTo(point) => {
+                            let (x, y) = to_svg(*point);
+                            path.push_str(&format!("L {x} {y} "));
+                        }
+                        PictureMaskCommand::CubicTo {
+                            control_1,
+                            control_2,
+                            to,
+                        } => {
+                            let (x1, y1) = to_svg(*control_1);
+                            let (x2, y2) = to_svg(*control_2);
+                            let (x, y) = to_svg(*to);
+                            path.push_str(&format!("C {x1} {y1} {x2} {y2} {x} {y} "));
+                        }
+                        PictureMaskCommand::Close => path.push_str("Z "),
+                    }
+                }
             }
-            path.push('Z');
             path
         });
         let crop = ln.image_src_rect;
-        let fit = if crop.is_some() || polygon.is_some() || ln.image_content_rect.is_some() {
+        let fit = if crop.is_some() || mask_path.is_some() || ln.image_content_rect.is_some() {
             ImageFit::Stretch
         } else {
             fit
         };
-        let corner = polygon.or_else(|| corner_path(ln, r));
-        let clip_id = (crop.is_some() || rx > 0.0 || corner.is_some())
-            .then(|| self.add_clip_path("img-clip", r, rx, corner.as_deref()));
+        let corner = mask_path.or_else(|| corner_path(ln, r));
+        let clip_id = (crop.is_some() || rx > 0.0 || corner.is_some()).then(|| {
+            if ln.picture_mask().is_some() {
+                self.add_clip_path_with_rule("img-clip", r, rx, corner.as_deref(), true)
+            } else {
+                self.add_clip_path("img-clip", r, rx, corner.as_deref())
+            }
+        });
         let element = ImageElement {
             rect: crop.map_or(r, |crop| uncropped_image_rect(r, crop)),
             href: &href,

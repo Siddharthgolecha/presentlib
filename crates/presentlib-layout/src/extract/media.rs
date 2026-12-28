@@ -162,13 +162,9 @@ pub(super) fn picture_mask(
         .zip(points.iter().cycle().skip(1))
         .map(|(&(x1, y1), &(x2, y2))| x1 * y2 - x2 * y1)
         .sum();
-    Ok(
-        (points.len() >= 3 && signed_area != 0).then_some(PictureMask {
-            width: SCALE,
-            height: SCALE,
-            points,
-        }),
-    )
+    Ok((points.len() >= 3 && signed_area != 0)
+        .then(|| PictureMask::from_polygon(SCALE, SCALE, points))
+        .flatten())
 }
 
 fn picture_coordinate(length: Length, offset: f32, basis: f32, fitted: f32) -> f64 {
@@ -207,11 +203,23 @@ pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) 
         }
         NodeKind::Image { src, .. } => sources.push(("image", src)),
         NodeKind::Media {
+            kind,
             src,
             poster,
+            caption_placement,
             tracks,
             ..
         } => {
+            if *kind == presentlib_ir::MediaKind::Video
+                && *caption_placement == presentlib_ir::captions::CaptionPlacement::Slide
+                && !tracks.is_empty()
+            {
+                cx.diagnostic(
+                    styled,
+                    DiagnosticLevel::Advisory,
+                    "caption-placement=\"slide\" is preserved in PowerPoint; browser and SVG preview display tracks on the video".into(),
+                );
+            }
             sources.push(("media", src));
             if let Some(poster) = poster {
                 sources.push(("poster image", poster));
