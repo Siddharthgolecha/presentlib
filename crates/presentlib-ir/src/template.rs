@@ -235,18 +235,13 @@ impl TemplateSlideLayout {
 }
 
 /// `template-policy.json`: what a project accepts from its template, kept with the deck.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum TemplateFidelityProfile {
+    #[default]
     Strict,
     Guided,
     BrandOnly,
-}
-
-impl Default for TemplateFidelityProfile {
-    fn default() -> Self {
-        Self::Strict
-    }
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

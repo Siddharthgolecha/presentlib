@@ -523,10 +523,11 @@ impl LeafEmitter<'_, '_> {
         let poster_attr = poster_rel_path
             .map(|p| format!(" poster=\"{}\"", html_attr_escape(p)))
             .unwrap_or_default();
-        let placement_attr = (caption_placement
-            != presentlib_ir::captions::CaptionPlacement::Media)
-            .then(|| format!(" caption-placement=\"{}\"", caption_placement.as_str()))
-            .unwrap_or_default();
+        let placement_attr = if caption_placement.is_media() {
+            String::new()
+        } else {
+            format!(" caption-placement=\"{}\"", caption_placement.as_str())
+        };
         let end = if tracks.is_empty() { " />" } else { ">" };
         putln!(
             self.out,

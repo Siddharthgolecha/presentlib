@@ -139,9 +139,11 @@ impl SvgRenderer<'_> {
         self.def_counter += 1;
         let cid = format!("{prefix}-{}", self.def_counter);
         if let Some(path) = corner {
-            let rule = even_odd
-                .then_some(" fill-rule=\"evenodd\" clip-rule=\"evenodd\"")
-                .unwrap_or("");
+            let rule = if even_odd {
+                " fill-rule=\"evenodd\" clip-rule=\"evenodd\""
+            } else {
+                ""
+            };
             self.defs.push_str(&format!(
                 "    <clipPath id=\"{cid}\"><path d=\"{path}\"{rule}/></clipPath>\n"
             ));

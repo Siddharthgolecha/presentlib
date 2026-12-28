@@ -271,21 +271,6 @@ pub fn template_conformance_with_profile(
             }
         }
     }
-    if profile == TemplateFidelityProfile::BrandOnly {
-        out.summary.checked_guidance = false;
-        out.summary.guidance_findings.clear();
-        for dimension in ["Layout", "Typography", "Master/Footer"] {
-            if let Some(summary) = out.summary.dimensions.get_mut(dimension) {
-                summary.checked = false;
-            }
-        }
-        out.diagnostics.retain(|diagnostic| {
-            diagnostic_rule(diagnostic).is_none_or(|rule| profile_enforces(profile, rule))
-        });
-        out.summary
-            .exceptions
-            .retain(|rule, _| profile_enforces(profile, rule));
-    }
     summarize_dimensions(&mut out, profile);
     recount_conforming_slides(&mut out, deck, tpl);
     out
@@ -379,6 +364,21 @@ fn diagnostic_rule(diagnostic: &Diagnostic) -> Option<&str> {
 }
 
 fn summarize_dimensions(out: &mut Conformance, profile: TemplateFidelityProfile) {
+    if profile == TemplateFidelityProfile::BrandOnly {
+        out.summary.checked_guidance = false;
+        out.summary.guidance_findings.clear();
+        for dimension in ["Layout", "Typography", "Master/Footer"] {
+            if let Some(summary) = out.summary.dimensions.get_mut(dimension) {
+                summary.checked = false;
+            }
+        }
+        out.diagnostics.retain(|diagnostic| {
+            diagnostic_rule(diagnostic).is_none_or(|rule| profile_enforces(profile, rule))
+        });
+        out.summary
+            .exceptions
+            .retain(|rule, _| profile_enforces(profile, rule));
+    }
     for diagnostic in &mut out.diagnostics {
         let Some(rule) = diagnostic_rule(diagnostic) else {
             continue;

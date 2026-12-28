@@ -1212,6 +1212,7 @@ impl SvgRenderer<'_> {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn emit_paragraphs_svg(
         &mut self,
         ln: &LayoutNode,

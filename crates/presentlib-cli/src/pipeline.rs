@@ -101,6 +101,8 @@ struct ContainerWidth {
     final_width: f32,
 }
 
+type ContainerWarningKey = (usize, Option<String>, usize, usize, Option<String>);
+
 fn warn_container_query_width_changes(deck: &Deck, laid: &mut LayoutDeck) {
     let mut queries = Vec::new();
     for sheet in &deck.stylesheets {
@@ -138,7 +140,7 @@ fn inspect_container_width_changes<'a>(
     slide: usize,
     queries: &[(&'a ContainerQuery, SourceSpan)],
     ancestors: &mut Vec<ContainerWidth>,
-    warned: &mut HashSet<(usize, Option<String>, usize, usize, Option<String>)>,
+    warned: &mut HashSet<ContainerWarningKey>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     for (query, query_span) in queries {
@@ -213,6 +215,7 @@ fn inspect_container_width_changes<'a>(
 }
 
 #[cfg(test)]
+#[allow(clippy::items_after_test_module)]
 mod container_query_tests {
     use super::*;
     use presentlib_ir::{Node, NodeKind, Slide};

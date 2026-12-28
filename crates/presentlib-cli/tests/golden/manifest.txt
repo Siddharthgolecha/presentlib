@@ -14,15 +14,15 @@ hello.html pptx ppt/slideMasters/_rels/slideMaster1.xml.rels 91cab8220ba698e8 44
 hello.html pptx ppt/slideMasters/slideMaster1.xml a15f5f9dc098651b 811
 hello.html pptx ppt/slides/_rels/slide1.xml.rels c595a928e40cea6b 311
 hello.html pptx ppt/slides/_rels/slide2.xml.rels c595a928e40cea6b 311
-hello.html pptx ppt/slides/slide1.xml 8152ab40334d5ab3 22512
+hello.html pptx ppt/slides/slide1.xml 9e2699947810f1af 23112
 hello.html pptx ppt/slides/slide2.xml e434698f133d4d41 24924
 hello.html pptx ppt/tableStyles.xml a3efa58def5f5dc2 182
 hello.html pptx ppt/theme/theme1.xml a615df3faceccb01 1918
 hello.html pptx ppt/viewProps.xml 133b2aa7a02fa4a1 279
-crates/presentlib-cli/tests/fixtures/features/v02_features.html diagnostics 09612b07b5ecb5a5 2
+crates/presentlib-cli/tests/fixtures/features/v02_features.html diagnostics 0d512763385e6128 486
 crates/presentlib-cli/tests/fixtures/features/v02_features.html svg 001 e3365714b6330df0 6059
 crates/presentlib-cli/tests/fixtures/features/v02_features.html svg 002 f6286a678873a7ee 6799
-crates/presentlib-cli/tests/fixtures/features/v02_features.html svg 003 b51752ef449a7a98 5549
+crates/presentlib-cli/tests/fixtures/features/v02_features.html svg 003 cc51a86bc6afaa00 5677
 crates/presentlib-cli/tests/fixtures/features/v02_features.html svg 004 6fe31ea410a27bd4 10814
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx [Content_Types].xml 040e634089fe94e7 2230
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx _rels/.rels e0e3d66dddb08c36 593
@@ -44,7 +44,7 @@ crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/slides/
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/slides/_rels/slide4.xml.rels cd641d1818482186 447
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/slides/slide1.xml 7dd15602a8237df4 18113
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/slides/slide2.xml 31c04a5baa08e3df 28772
-crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/slides/slide3.xml 1fda316793a46251 15499
+crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/slides/slide3.xml b76e197e374302b2 16081
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/slides/slide4.xml 30b6ba911625354b 5433
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/tableStyles.xml a3efa58def5f5dc2 182
 crates/presentlib-cli/tests/fixtures/features/v02_features.html pptx ppt/theme/theme1.xml a615df3faceccb01 1918

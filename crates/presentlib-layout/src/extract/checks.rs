@@ -142,6 +142,7 @@ pub(super) fn check_line_categories(cx: &mut ExtractCtx<'_>, styled: &StyledNode
 }
 
 /// Text overflow check and autofit. Returns the effective font size for the node.
+#[allow(clippy::too_many_lines)]
 pub(super) fn check_text_fit(
     cx: &mut ExtractCtx<'_>,
     styled: &StyledNode,
@@ -251,11 +252,13 @@ pub(super) fn check_text_fit(
             visible_text = text.clamp_paragraphs(
                 paragraphs,
                 &styled.style,
-                inner_w,
                 max_lines,
-                wrap,
-                tab_stops,
-                effective_font_size,
+                TextConstraints {
+                    font_size_override: Some(effective_font_size),
+                    max_width_pt: Some(inner_w),
+                    wrap,
+                    tab_stops,
+                },
             );
             was_truncated = visible_text.is_some();
             visible_text.as_deref().unwrap_or(paragraphs)

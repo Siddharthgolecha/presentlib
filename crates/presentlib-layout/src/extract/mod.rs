@@ -51,6 +51,7 @@ impl ExtractCtx<'_> {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(crate) fn extract_layout_node(
     tree: &LayoutTree,
     node_id: NodeId,

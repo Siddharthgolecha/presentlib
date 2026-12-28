@@ -12,8 +12,7 @@ pub(super) fn parse_geometry(custom: &XmlNode, rect: Rect) -> Option<FreeformGeo
     if !custom
         .children_elements()
         .all(|child| match child.local_name.as_str() {
-            "pathLst" => true,
-            "avLst" | "gdLst" | "ahLst" => true,
+            "pathLst" | "avLst" | "gdLst" | "ahLst" => true,
             "cxnLst" => child.children_elements().next().is_none(),
             "rect" => {
                 matches!(child.attr("l"), Some("l" | "0"))

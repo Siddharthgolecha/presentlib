@@ -492,18 +492,10 @@ impl TextMeasurer<'_> {
         &mut self,
         paragraphs: &[Vec<RichSpan>],
         style: &ComputedStyle,
-        width: f32,
         max_lines: usize,
-        wrap: bool,
-        tab_stops: Option<&str>,
-        font_size: f32,
+        constraints: TextConstraints<'_>,
     ) -> Option<Vec<Vec<RichSpan>>> {
-        let constraints = TextConstraints {
-            font_size_override: Some(font_size),
-            max_width_pt: Some(width),
-            wrap,
-            tab_stops,
-        };
+        let width = constraints.max_width_pt?;
         let (full_width, _, full_lines) =
             self.measure_text_lines(paragraphs, style, constraints, None);
         if full_lines <= max_lines && full_width <= width {
