@@ -158,6 +158,24 @@ mod tests {
     use presentlib_ir::NodeKind;
 
     #[test]
+    fn display_math_margin_attributes_are_recognized() {
+        let deck = parse_deck_str(
+            r#"<deck><slide><p placeholder="idx:1">
+                <p>Before</p><math margin-top="8pt" margin-bottom="8pt">x</math><p>After</p>
+            </p></slide></deck>"#,
+            None,
+        )
+        .unwrap();
+        assert!(
+            deck.diagnostics
+                .iter()
+                .all(|d| !d.message.contains("margin-")),
+            "{:?}",
+            deck.diagnostics
+        );
+    }
+
+    #[test]
     fn parses_codeblock_pre_code_and_inline_rich_tags() {
         let html = r##"
         <deck title="Code & Inline">

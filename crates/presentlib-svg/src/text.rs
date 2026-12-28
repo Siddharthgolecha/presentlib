@@ -1172,15 +1172,15 @@ impl SvgRenderer<'_> {
                     size,
                     span.font_family.as_deref().unwrap_or(&ln.style.font_family),
                 );
+                let mut metrics = presentlib_layout::VisualLineBox::new(size, height.max(size));
+                metrics.baseline += span.math_margin_top_pt;
+                metrics.height += span.math_margin_top_pt + span.math_margin_bottom_pt;
                 lines.push((
                     index,
                     0,
                     ShapedLine {
                         line_w: width,
-                        line_box: Some(presentlib_layout::VisualLineBox::new(
-                            size,
-                            height.max(size),
-                        )),
+                        line_box: Some(metrics),
                         ..ShapedLine::default()
                     },
                 ));
@@ -1290,9 +1290,11 @@ impl SvgRenderer<'_> {
                     &presentlib_math::MathSvgParams {
                         latex,
                         x: inner_x + dx,
-                        y: start_y + baseline - metrics.baseline,
+                        y: start_y + baseline - metrics.baseline + span.math_margin_top_pt,
                         width: inner_w,
-                        height: metrics.height,
+                        height: metrics.height
+                            - span.math_margin_top_pt
+                            - span.math_margin_bottom_pt,
                         font_size_pt: span.font_size.unwrap_or(font_size),
                         color_css: &ln.style.color.to_css(),
                     },

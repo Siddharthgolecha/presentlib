@@ -492,13 +492,29 @@ derivation in one `aligned` block. Write alignment tabs as `&amp;` in HTML.
 <p placeholder="idx:1">
   <p>Sum the first n terms.</p>
   <math>\sum_{i=1}^n i</math>
-  <p>Write the first three totals.</p>
-  <math>\begin{aligned}S_1 &amp;= 1 \\ S_2 &amp;= 3 \\ S_3 &amp;= 6\end{aligned}</math>
+  <p>Grow the set one step at a time.</p>
+  <math margin-top="8pt" margin-bottom="8pt">
+    \begin{aligned}
+      A_0     &amp;= \varnothing \\
+      A_{k+1} &amp;= A_k \cup \{s:\exists a\} \\
+              &amp;\quad\cup B_k
+    \end{aligned}
+  </math>
   <p>Choose the sign.</p>
   <math>f(x)=\begin{cases}1 &amp; x&gt;0 \\ 0 &amp; x\le 0\end{cases}</math>
   <p>Check the result.</p>
 </p>
 ```
+
+Put the alignment tab just before each equals sign. PowerPoint lines up the
+ends of the left cells and the starts of the right cells. Start a continuation
+row with `&amp;` and add `\quad` for a one-em indent. A row without a tab
+ends at the alignment point. Each additional pair of columns takes two more
+tabs, one between pairs and one at the next alignment point.
+
+Display paragraphs default to zero space above and below. Start with 0.4 em
+on each side (8 pt at 20 pt). Set `margin-top` and `margin-bottom` as attributes
+or in CSS. The extra space counts toward the slot height.
 
 Use `<m>` for a short expression such as `x^2` in a sentence. PowerPoint
 can draw a formula alone between line breaks at display height while keeping
@@ -507,7 +523,8 @@ fractions, stacked limits and multi-row expressions that may touch the line abov
 
 These PowerPoint for Mac exports use the same 20 pt text slot with single line height.
 In the first slide, the upper limit touches “Sum”. In the second, each equation
-has its own paragraph with 100% spacing.
+has its own paragraph with 100% spacing. The two equals signs line up, and
+the continuation starts one em inside the right column.
 
 ![Inline equations between breaks in PowerPoint](images/slot-inline.png)
 

@@ -734,6 +734,43 @@ mod tests {
     }
 
     #[test]
+    fn aligned_slot_preserves_native_tabs_and_paragraph_spacing() {
+        let bytes = compile_source(
+            r#"<deck><slide>
+          <p style="font-size:20pt"><p>Before</p>
+            <math size="26" margin-top="7pt" margin-bottom="9pt">\begin{aligned}A_0&amp;=x\\A_{k+1}&amp;=y\\&amp;\quad+q\end{aligned}</math>
+            <p>After</p></p>
+        </slide></deck>"#,
+        );
+        let project = decompile_pptx_bytes(
+            &bytes,
+            &DecompileOptions {
+                layout_mode: LayoutMode::Exact,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let html = &project.files.deck_html;
+        let equation = html
+            .split_once("<math")
+            .unwrap()
+            .1
+            .split_once("</math>")
+            .unwrap()
+            .0;
+        assert_eq!(
+            equation,
+            r#" size="26" margin-top="7pt" margin-bottom="9pt">\begin{aligned}{A }_{0 } &amp;= x  \\ {A }_{k + 1 } &amp;= y  \\ &amp;\quad  + q \end{aligned}"#
+        );
+        for data in [&bytes, &rebuild(&project)] {
+            let xml = slide_xml(data, 1);
+            assert_eq!(xml.matches("<m:t>&amp;</m:t>").count(), 3, "{xml}");
+            assert!(xml.contains(r#"<a:spcBef><a:spcPts val="700"/>"#));
+            assert!(xml.contains(r#"<a:spcAft><a:spcPts val="900"/>"#));
+        }
+    }
+
+    #[test]
     fn polygon_picture_roundtrip_keeps_crop_and_editable_geometry() {
         let dir =
             std::env::temp_dir().join(format!("presentlib-picture-polygon-{}", std::process::id()));

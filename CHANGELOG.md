@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Align unequal rows in native PowerPoint `aligned` equations, SVG previews and width checks. Decompile preserves the alignment tabs.
+- Set space above and below display equations in text slots with `margin-top` and `margin-bottom`. Both default to zero.
 - Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
 
 ### Fixed

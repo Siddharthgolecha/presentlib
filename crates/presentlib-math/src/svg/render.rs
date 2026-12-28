@@ -2,8 +2,8 @@
 
 use presentlib_ir::text::xml_escape;
 
-use super::measure::{MathBox, MatrixMetrics, measure_node, nary_core_width};
-use super::{AXIS_DEPTH_RATIO, COLUMN_GAP_RATIO, ROW_GAP_RATIO, SCRIPT_SCALE};
+use super::measure::{GridKind, GridMetrics, MathBox, measure_node, nary_core_width};
+use super::{AXIS_DEPTH_RATIO, ROW_GAP_RATIO, SCRIPT_SCALE};
 use crate::{parser::MathNode, spacing};
 
 pub(super) const FONT_FAMILY: &str = "'Cambria Math', Georgia, serif";
@@ -46,7 +46,6 @@ const CASES_TEXT_X_RATIO: f32 = 0.8;
 const CASES_COLUMN_GAP_RATIO: f32 = 1.2;
 const CASES_STROKE_PT: f32 = 1.2;
 const ALIGNED_INSET_PT: f32 = 2.0;
-const ALIGNED_DEFAULT_ASCENT_RATIO: f32 = 0.75;
 const MATRIX_CELL_X_RATIO: f32 = 0.5;
 const MATRIX_LEFT_BAR_PT: f32 = 3.0;
 const MATRIX_RIGHT_BAR_GAP_PT: f32 = 4.0;
@@ -596,37 +595,26 @@ fn emit_cases(rows: &[(MathNode, Option<MathNode>)], cur: DrawCursor<'_>, out: &
 }
 
 fn emit_aligned(rows: &[Vec<MathNode>], cur: DrawCursor<'_>, out: &mut String) {
-    let DrawCursor {
-        x, baseline_y, fs, ..
-    } = cur;
-    let mut row_metrics = Vec::with_capacity(rows.len());
-    let mut total_h = 0.0f32;
-    for (idx, row) in rows.iter().enumerate() {
-        let mut row_h = fs;
-        let mut ascent = fs * ALIGNED_DEFAULT_ASCENT_RATIO;
-        let mut cell_widths = Vec::with_capacity(row.len());
-        for c in row {
-            let b = measure_node(c, fs, cur.paint.text_font);
-            row_h = row_h.max(b.height());
-            ascent = ascent.max(b.ascent);
-            cell_widths.push(b.width);
+    let metrics = GridMetrics::of(rows, cur.fs, cur.paint.text_font, GridKind::Aligned);
+    emit_grid(rows, &metrics, ALIGNED_INSET_PT, cur, out);
+}
+
+fn emit_grid(
+    rows: &[Vec<MathNode>],
+    metrics: &GridMetrics,
+    inset: f32,
+    cur: DrawCursor<'_>,
+    out: &mut String,
+) {
+    let top = cur.baseline_y - cur.fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
+    for (row, placement) in rows.iter().zip(&metrics.rows) {
+        for (cell, x) in row.iter().zip(&placement.offsets) {
+            emit_svg(
+                cell,
+                cur.at(cur.x + inset + x, top + placement.baseline),
+                out,
+            );
         }
-        row_metrics.push((row_h, ascent, cell_widths));
-        let gap = if idx + 1 < rows.len() {
-            fs * ROW_GAP_RATIO
-        } else {
-            0.0
-        };
-        total_h += row_h + gap;
-    }
-    let mut cur_y = baseline_y - fs * AXIS_DEPTH_RATIO - total_h * 0.5;
-    for (row, (row_h, ascent, cell_widths)) in rows.iter().zip(row_metrics) {
-        let mut cx = x + ALIGNED_INSET_PT;
-        for (cell, cell_w) in row.iter().zip(cell_widths) {
-            emit_svg(cell, cur.at(cx, cur_y + ascent), out);
-            cx += cell_w;
-        }
-        cur_y += row_h + fs * ROW_GAP_RATIO;
     }
 }
 
@@ -636,7 +624,7 @@ fn emit_matrix(
     cur: DrawCursor<'_>,
     out: &mut String,
 ) {
-    let metrics = MatrixMetrics::of(rows, cur.fs, cur.paint.text_font);
+    let metrics = GridMetrics::of(rows, cur.fs, cur.paint.text_font, GridKind::Matrix);
     let top_y = cur.baseline_y - cur.fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
     let bot_y = top_y + metrics.total_height;
     if has_left {
@@ -648,30 +636,89 @@ fn emit_matrix(
             MATRIX_STROKE_PT,
         ));
     }
-    let mut cur_y = top_y;
-    for ((row, row_h), row_boxes) in rows
-        .iter()
-        .zip(&metrics.row_heights)
-        .zip(&metrics.cell_boxes)
-    {
-        let mut cx = cur.x + cur.fs * MATRIX_CELL_X_RATIO;
-        for (c_idx, (cell, cb)) in row.iter().zip(row_boxes).enumerate() {
-            let cell_x = cx + (metrics.col_widths[c_idx] - cb.width) * 0.5;
-            emit_svg(cell, cur.at(cell_x, cur_y + cb.ascent), out);
-            cx += metrics.col_widths[c_idx] + cur.fs * COLUMN_GAP_RATIO;
-        }
-        cur_y += row_h + cur.fs * ROW_GAP_RATIO;
-    }
+    emit_grid(rows, &metrics, cur.fs * MATRIX_CELL_X_RATIO, cur, out);
     if has_right {
-        let rx = cur.x
-            + cur.fs * MATRIX_CELL_X_RATIO
-            + metrics.inner_width(cur.fs)
-            + MATRIX_RIGHT_BAR_GAP_PT;
+        let rx = cur.x + cur.fs * MATRIX_CELL_X_RATIO + metrics.width + MATRIX_RIGHT_BAR_GAP_PT;
         out.push_str(&stroke_line(
             (rx, top_y),
             (rx, bot_y),
             cur.paint.color,
             MATRIX_STROKE_PT,
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parse_latex;
+
+    const SIZE: f32 = 26.0;
+
+    fn preview(latex: &str) -> String {
+        let mut svg = String::new();
+        render_svg_box(
+            &MathBoxParams {
+                node: &parse_latex(latex),
+                x: 0.0,
+                y: 0.0,
+                width: 390.0,
+                height: 240.0,
+                fs: SIZE,
+                color_css: "#000000",
+                text_font: "Arial",
+            },
+            presentlib_ir::HAlign::Left,
+            &mut svg,
+        );
+        svg
+    }
+
+    fn positions(svg: &str, glyph: &str) -> Vec<f32> {
+        let suffix = format!(">{glyph}</text>");
+        svg.lines()
+            .filter(|line| line.ends_with(&suffix))
+            .map(|line| line.split('"').nth(1).unwrap().parse().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn aligned_width_combines_widest_opposite_cells_and_aligns_continuations() {
+        let latex = r"\begin{aligned}A_0&=x+y+z\\A_{k+1}&=y\\&\quad+q\end{aligned}";
+        let width = |s| measure_node(&parse_latex(s), SIZE, "Arial").width;
+        let combined = width(r"\begin{aligned}A_{k+1}&=x+y+z\end{aligned}");
+        assert!((width(latex) - combined).abs() < 0.01);
+        assert!(combined > width(r"\begin{aligned}A_0&=x+y+z\end{aligned}"));
+        assert!(combined > width(r"\begin{aligned}A_{k+1}&=y\end{aligned}"));
+
+        let svg = preview(latex);
+        let equals = positions(&svg, "=");
+        assert_eq!(equals.len(), 2, "{svg}");
+        assert_eq!(equals[0], equals[1]);
+        let plus = positions(&svg, "+");
+        assert!((plus.last().unwrap() - equals[0] - SIZE).abs() < 0.01);
+    }
+
+    #[test]
+    fn ragged_rows_align_at_the_end_and_each_pair_has_its_own_axis() {
+        let svg = preview(r"\begin{aligned}a&=1&b&=234\\abc&=2&def&=5\\&z\\x\end{aligned}");
+        let equals = positions(&svg, "=");
+        assert_eq!(equals.len(), 4, "{svg}");
+        assert_eq!(equals[0], equals[2]);
+        assert_eq!(equals[1], equals[3]);
+        assert!(equals[1] > equals[0]);
+        assert_eq!(positions(&svg, "z"), vec![equals[0]]);
+        let x_width = measure_node(&parse_latex("x"), SIZE, "Arial").width;
+        assert!((positions(&svg, "x")[0] + x_width - equals[0]).abs() < 0.01);
+    }
+
+    #[test]
+    fn matrix_and_cases_columns_start_at_common_left_edges() {
+        for env in ["matrix", "cases"] {
+            let svg = preview(&format!(r"\begin{{{env}}}a&b^2\\d_2&f\end{{{env}}}"));
+            assert_eq!(positions(&svg, "a").len(), 1, "{svg}");
+            assert_eq!(positions(&svg, "a"), positions(&svg, "d"), "{svg}");
+            assert_eq!(positions(&svg, "b"), positions(&svg, "f"), "{svg}");
+        }
     }
 }

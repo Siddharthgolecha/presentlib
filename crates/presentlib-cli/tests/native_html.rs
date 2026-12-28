@@ -1249,6 +1249,32 @@ fn math_alignment_and_group_connector_offsets_match_in_preview_and_pptx() {
 }
 
 #[test]
+fn aligned_equation_rows_keep_native_column_tabs() {
+    let source = r#"<deck><slide>
+      <math>\begin{aligned}A_0&amp;=x\\A_{k+1}&amp;=y\\&amp;\quad+q\end{aligned}</math>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let slide = read_zip_entry(&bytes, "ppt/slides/slide1.xml");
+    let xml = roxmltree::Document::parse(&slide).unwrap();
+    let rows = xml
+        .descendants()
+        .find(|n| n.has_tag_name("eqArr"))
+        .unwrap()
+        .children()
+        .filter(|n| n.has_tag_name("e"))
+        .map(|row| {
+            row.descendants()
+                .filter(|n| n.has_tag_name("t"))
+                .filter_map(|n| n.text())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(rows, ["A0&=x", "Ak+1&=y", "&\u{2003}+q"]);
+}
+
+#[test]
 fn equation_prose_inherits_the_face_and_native_spaces_round_trip() {
     let source = r#"<deck><slide>
       <h1>Growth <m>\text{time}</m></h1>

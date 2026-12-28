@@ -441,6 +441,10 @@ fn apply_spans(
                 if applied.size {
                     span.font_size = Some(style.font_size);
                 }
+                if span.display_math {
+                    span.math_margin_top_pt = style.margin.top.max(0.0);
+                    span.math_margin_bottom_pt = style.margin.bottom.max(0.0);
+                }
                 if applied.line_height || applied.size {
                     span.line_height_pt = Some(style.line_height_at(style.font_size));
                 }

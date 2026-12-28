@@ -244,7 +244,7 @@ gridlines group h guidance-from hanging-indent header-fill header_fill headers h
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
 label-color label-interval label-points labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
-major-gridlines major-interval major-tick major-tick-mark major-unit margin marker mask-polygon master max media min
+major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-polygon master max media min
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
 numbering-start opacity open optimum order orientation output padding paragraph-margin path period

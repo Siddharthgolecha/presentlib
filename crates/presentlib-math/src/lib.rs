@@ -420,6 +420,7 @@ mod tests {
             "000000",
         );
         assert!(al.contains("<m:eqArr>"));
+        assert_eq!(al.matches("<m:t>&amp;</m:t>").count(), 2);
 
         let syms = latex_to_inline_unicode(
             r"\lceil \log_2 n \rceil \notin \mathbb{Z} \land \mathcal{A} \otimes \emptyset \mapsto \oplus",
@@ -448,6 +449,30 @@ mod tests {
         let wedge_omml = latex_to_omml_display(r"\bigwedge_{b \in B} P(b)", 11.0, "000000");
         assert!(wedge_omml.contains("<m:limLow>"));
         assert!(wedge_omml.contains("⋀"));
+    }
+
+    #[test]
+    fn alignment_tabs_are_separate_from_styled_runs() {
+        let marker = "<m:r><m:t>&amp;</m:t></m:r>";
+        for (source, counts) in [
+            (r"A_0&=x\\A_{k+1}&=y", [1, 1]),
+            (r"&a\\&\quad b", [1, 1]),
+            (r"a&=b&c&=d\\x", [3, 1]),
+        ] {
+            let latex = format!(r"\begin{{aligned}}{source}\end{{aligned}}");
+            let xml = latex_to_omml_display(&latex, 26.0, "000000");
+            let (_, body) = xml.split_once("</m:eqArrPr><m:e>").unwrap();
+            let (body, _) = body.split_once("</m:e></m:eqArr>").unwrap();
+            let rows: Vec<_> = body.split("</m:e><m:e>").collect();
+            assert_eq!(rows.len(), counts.len());
+            for (row, count) in rows.iter().zip(counts) {
+                assert_eq!(row.matches(marker).count(), count);
+                assert!(!row.replace(marker, "").contains('&'));
+            }
+            if source.starts_with('&') {
+                assert!(rows.iter().all(|row| row.starts_with(marker)));
+            }
+        }
     }
 
     #[test]

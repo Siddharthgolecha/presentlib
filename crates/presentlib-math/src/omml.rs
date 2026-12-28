@@ -457,15 +457,26 @@ fn emit_script_node(node: &MathNode, style: RunStyle<'_>) -> String {
 }
 
 fn emit_aligned(rows: &[Vec<MathNode>], style: RunStyle<'_>) -> String {
-    let mut es = String::new();
+    // PowerPoint consumes a bare ampersand run as an alignment tab. Putting it
+    // inside a styled run can print it literally, especially before a script.
+    const TAB: &str = "<m:r><m:t>&amp;</m:t></m:r>";
+    let mut xml = String::from(r#"<m:eqArr><m:eqArrPr><m:baseJc m:val="center"/></m:eqArrPr>"#);
     for row in rows {
-        let mut cell_xml = String::new();
-        for cell in row {
-            cell_xml.push_str(&emit_node(cell, style));
+        xml.push_str("<m:e>");
+        for (index, cell) in row.iter().enumerate() {
+            if index > 0 {
+                xml.push_str(TAB);
+            }
+            xml.push_str(&emit_node(cell, style));
         }
-        es.push_str(&format!("<m:e>{cell_xml}</m:e>"));
+        // An unpaired left cell ends at its alignment point.
+        if row.len() % 2 == 1 {
+            xml.push_str(TAB);
+        }
+        xml.push_str("</m:e>");
     }
-    format!("<m:eqArr>{es}</m:eqArr>")
+    xml.push_str("</m:eqArr>");
+    xml
 }
 
 struct NaryLimits<'a> {
@@ -585,7 +596,7 @@ fn emit_matrix(left: &str, right: &str, rows: &[Vec<MathNode>], style: RunStyle<
         mrs.push_str("</m:mr>");
     }
     let mat = format!(
-        "<m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val=\"{cols}\"/><m:mcJc m:val=\"center\"/></m:mcPr></m:mc></m:mcs></m:mPr>{mrs}</m:m>"
+        "<m:m><m:mPr><m:mcs><m:mc><m:mcPr><m:count m:val=\"{cols}\"/><m:mcJc m:val=\"left\"/></m:mcPr></m:mc></m:mcs></m:mPr>{mrs}</m:m>"
     );
     if left.is_empty() && right.is_empty() {
         return mat;

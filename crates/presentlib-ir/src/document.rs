@@ -427,6 +427,12 @@ pub struct RichSpan {
     /// A block equation occupying its own text paragraph.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub display_math: bool,
+    /// Space before a display equation's native paragraph, in points.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub math_margin_top_pt: f32,
+    /// Space after a display equation's native paragraph, in points.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub math_margin_bottom_pt: f32,
     /// Dynamic slide field (`<slide-number />` or `<slide-count />`).
     pub field: Option<TextField>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -452,6 +458,10 @@ pub struct RichSpan {
     pub ins: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub abbr: Option<String>,
+}
+
+fn is_zero(value: &f32) -> bool {
+    *value == 0.0
 }
 
 impl RichSpan {

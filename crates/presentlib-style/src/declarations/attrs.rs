@@ -82,6 +82,8 @@ fn takes_lengths(attr: &str) -> bool {
             | "column_gap"
             | "padding"
             | "margin"
+            | "margin-top"
+            | "margin-bottom"
             | "size"
             | "font-size"
             | "line-height"
@@ -127,6 +129,8 @@ fn css_property(attr: &str) -> Option<&'static str> {
         "column-gap" | "column_gap" => "column-gap",
         "padding" => "padding",
         "margin" => "margin",
+        "margin-top" => "margin-top",
+        "margin-bottom" => "margin-bottom",
         "align" | "align-items" => "align-items",
         "justify" | "justify-content" => "justify-content",
         "align-self" => "align-self",

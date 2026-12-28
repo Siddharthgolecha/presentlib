@@ -1816,3 +1816,48 @@ fn display_math_in_a_bound_text_slot() {
             .any(|n| n.attribute("sz") == Some("2200"))
     );
 }
+
+#[test]
+fn display_math_spacing_is_local_to_the_equation_paragraph() {
+    let (pptx, _) = build_on_rev1(
+        r#"<deck><slide layout="Light/Title and Content">
+          <h1 placeholder="title">Series</h1>
+          <p placeholder="idx:1">
+            <p>Before</p>
+            <math size="20" margin-top="7pt" margin-bottom="8pt">x</math>
+            <math size="20" margin-top="1pt" style="margin-top:0.4em;margin-bottom:12px">y</math>
+            <math>z</math>
+            <p>After</p>
+          </p>
+        </slide></deck>"#,
+    );
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let body = doc
+        .descendants()
+        .find(|n| n.has_tag_name("txBody") && n.descendants().any(|t| t.text() == Some("Before")))
+        .unwrap();
+    let spacing = |row: roxmltree::Node<'_, '_>, name: &str| {
+        row.descendants()
+            .find(|n| n.has_tag_name((A_NS, name)))
+            .and_then(|el| el.first_element_child())
+            .filter(|el| el.has_tag_name((A_NS, "spcPts")))
+            .and_then(|el| el.attribute("val"))
+            .map(|val| val.parse::<i32>().unwrap())
+    };
+    let points: Vec<_> = body
+        .children()
+        .filter(|n| n.has_tag_name((A_NS, "p")))
+        .map(|row| (spacing(row, "spcBef"), spacing(row, "spcAft")))
+        .collect();
+    assert_eq!(
+        points,
+        [
+            (None, None),
+            (Some(700), Some(800)),
+            (Some(800), Some(900)),
+            (Some(0), Some(0)),
+            (None, None)
+        ]
+    );
+}

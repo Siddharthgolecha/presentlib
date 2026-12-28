@@ -640,7 +640,7 @@ impl TextMeasurer<'_> {
                     span.font_family.as_deref().unwrap_or(&style.font_family),
                 );
                 total_w = total_w.max(width);
-                total_h += height.max(size);
+                total_h += span.math_margin_top_pt + height.max(size) + span.math_margin_bottom_pt;
                 lines += 1;
                 if let Some(sizes) = line_sizes.as_deref_mut() {
                     sizes.push(size);
@@ -776,6 +776,30 @@ pub fn nested_list_font_size(style: &ComputedStyle, depth: usize) -> Option<f32>
 mod tests {
     use super::*;
     use presentlib_ir::Theme;
+
+    #[test]
+    fn display_math_margins_increase_only_the_paragraph_height() {
+        let mut fonts = FontSystem::new();
+        let mut text = TextMeasurer {
+            font_system: &mut fonts,
+            resolver: None,
+        };
+        let style = ComputedStyle::root_default(&Theme::default_theme());
+        let mut equation = RichSpan {
+            math: Some("x".into()),
+            display_math: true,
+            ..RichSpan::plain("x")
+        };
+        let mut measure = |span| {
+            text.measure_paragraphs(&[vec![span]], &style, TextConstraints::wrapping(None))
+        };
+        let (width, height) = measure(equation.clone());
+        equation.math_margin_top_pt = 7.0;
+        equation.math_margin_bottom_pt = 9.0;
+        let (spaced_width, spaced_height) = measure(equation);
+        assert_eq!(spaced_width, width);
+        assert!((spaced_height - height - 16.0).abs() < 0.001);
+    }
 
     #[test]
     fn larger_inline_run_expands_only_its_visual_line() {

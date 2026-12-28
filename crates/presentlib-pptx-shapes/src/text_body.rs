@@ -660,28 +660,35 @@ pub(crate) fn build_tx_body(
             } else {
                 para.as_slice()
             };
-            let ppr = crate::native_text::apply_indent(
+            let mut ppr = crate::native_text::apply_indent(
                 El::new("a:pPr")
                     .attr_opt("algn", algn)
                     .attr_opt("rtl", rtl.then_some(1)),
                 ln,
                 None,
-            )
-            .child_opt(if para.first().is_some_and(|span| span.display_math) {
-                Some(El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", 100000)))
+            );
+            if let Some(equation) = para.first().filter(|span| span.display_math) {
+                // Zero explicitly overrides the template's paragraph spacing.
+                ppr = ppr
+                    .child(El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", 100000)))
+                    .child(paragraph_space("a:spcBef", equation.math_margin_top_pt))
+                    .child(paragraph_space("a:spcAft", equation.math_margin_bottom_pt));
             } else {
-                small_paragraph_spacing(spacing_spans, ln.effective_font_size).or_else(|| {
-                    (!inherits_line_spacing(ln, para))
-                        .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size))
-                })
-            })
-            .child_opt(crate::native_text::paragraph_bullet_font(ln))
-            .child_opt(crate::native_text::bullet(
-                ln,
-                paragraph_bullet_default(ln),
-                index == 0,
-            ))
-            .child_opt(crate::native_text::tabs(ln));
+                ppr = ppr.child_opt(
+                    small_paragraph_spacing(spacing_spans, ln.effective_font_size).or_else(|| {
+                        (!inherits_line_spacing(ln, para))
+                            .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size))
+                    }),
+                );
+            }
+            let ppr = ppr
+                .child_opt(crate::native_text::paragraph_bullet_font(ln))
+                .child_opt(crate::native_text::bullet(
+                    ln,
+                    paragraph_bullet_default(ln),
+                    index == 0,
+                ))
+                .child_opt(crate::native_text::tabs(ln));
             let runs: String = para
                 .iter()
                 .map(|span| {
@@ -708,6 +715,10 @@ pub(crate) fn build_tx_body(
         }
     }
     tx_body.to_xml()
+}
+
+fn paragraph_space(tag: &'static str, points: f32) -> El {
+    El::new(tag).child(El::new("a:spcPts").attr("val", pt_to_hundredths(points)))
 }
 
 /// Keep the computed pitch on a paragraph made entirely of smaller runs. A relative rule
