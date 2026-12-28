@@ -101,6 +101,17 @@ fn repeat_with_length_track() {
 }
 
 #[test]
+fn grid_track_functions_are_ascii_case_insensitive() {
+    let grid = first_container(&format!(
+        r#"<deck><style>.g {{ grid-template-columns: RePeAt(3, MiNmAx(100pt, 1fr)); }}</style>
+        <slide><grid class="g">{KIDS}</grid></slide></deck>"#
+    ));
+    for (i, width) in widths(&grid).iter().enumerate() {
+        assert_close(*width, 320.0, &format!("track {i}"));
+    }
+}
+
+#[test]
 fn css_columns_override_the_columns_attribute() {
     let grid = first_container(&format!(
         r#"<deck><style>.g {{ grid-template-columns: 1fr 1fr 1fr; }}</style>
