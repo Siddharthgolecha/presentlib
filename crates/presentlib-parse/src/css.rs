@@ -2,9 +2,9 @@ use std::path::Path;
 
 use presentlib_ir::units::parse_pt;
 use presentlib_ir::{
-    AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
+    AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector, CssImport,
     Declaration, Diagnostic, DiagnosticLevel, FontFaceRule, GeneratedSide, MediaTest, PseudoClass,
-    SourceSpan, StyleRule, StyleRuleSource, Stylesheet, Weight,
+    RelativeSelector, SourceSpan, StyleRule, StyleRuleSource, Stylesheet, Weight,
 };
 
 pub fn parse_stylesheet(input: &str) -> Stylesheet {
@@ -48,8 +48,10 @@ fn parse_stylesheet_with_origin(
             origin: file.map(|file| file.display().to_string()),
             ..Default::default()
         },
+        saw_non_import_rule: false,
+        anonymous_layer: 0,
     };
-    parser.parse_rules(&cleaned, &[]);
+    parser.parse_rules(&cleaned, &[], &[]);
     parser.sheet
 }
 
@@ -60,12 +62,14 @@ struct SheetParser<'a> {
     base: Option<std::path::PathBuf>,
     first_line: usize,
     sheet: Stylesheet,
+    saw_non_import_rule: bool,
+    anonymous_layer: usize,
 }
 
 impl SheetParser<'_> {
-    fn parse_rules(&mut self, mut input: &str, media: &[Vec<Vec<MediaTest>>]) {
-        if media.len() > 16 {
-            self.notice(input, "CSS media nesting exceeds the supported depth");
+    fn parse_rules(&mut self, mut input: &str, media: &[Vec<Vec<MediaTest>>], layers: &[String]) {
+        if media.len() + layers.len() > 16 {
+            self.notice(input, "CSS at-rule nesting exceeds the supported depth");
             return;
         }
         while !input.trim_start().is_empty() {
@@ -76,14 +80,47 @@ impl SheetParser<'_> {
             };
             let prelude = input[..end].trim_end();
             if delimiter == ';' {
-                self.notice(input, format_args!("unsupported CSS rule `{prelude}`"));
+                if prelude
+                    .get(..7)
+                    .is_some_and(|keyword| keyword.eq_ignore_ascii_case("@import"))
+                {
+                    if media.is_empty() && layers.is_empty() && !self.saw_non_import_rule {
+                        if let Some(path) = parse_import(prelude[7..].trim()) {
+                            if self.sheet.imports.len() < 64 {
+                                self.sheet.imports.push(CssImport {
+                                    path,
+                                    span: self.span(input),
+                                });
+                            } else {
+                                self.notice(input, "CSS stylesheet exceeds the import limit");
+                            }
+                        } else {
+                            self.notice(input, format_args!("unsupported CSS @import `{prelude}`"));
+                        }
+                    } else {
+                        self.notice(input, "CSS @import must precede all rules at the top level");
+                    }
+                } else if prelude
+                    .get(..6)
+                    .is_some_and(|keyword| keyword.eq_ignore_ascii_case("@layer"))
+                {
+                    self.saw_non_import_rule = true;
+                    if !self.parse_layer_order(prelude[6..].trim(), layers) {
+                        self.notice(input, format_args!("invalid CSS layer order `{prelude}`"));
+                    }
+                } else {
+                    self.saw_non_import_rule = true;
+                    self.notice(input, format_args!("unsupported CSS rule `{prelude}`"));
+                }
                 input = &input[end + 1..];
                 continue;
             }
             let (block, rest) = take_block(input, end + 1);
             if prelude.starts_with('@') {
-                self.parse_at_rule(input, prelude, block, media);
+                self.saw_non_import_rule = true;
+                self.parse_at_rule(input, prelude, block, media, layers);
             } else {
+                self.saw_non_import_rule = true;
                 let selectors = parse_selector_list(prelude);
                 if selectors.is_empty() {
                     self.notice(
@@ -120,7 +157,7 @@ impl SheetParser<'_> {
                         audio_spans,
                         media: media.to_vec(),
                     };
-                    self.add_rule(selectors, declarations, source);
+                    self.add_rule(selectors, declarations, source, layers.last().cloned());
                 }
             }
             input = &input[rest..];
@@ -133,6 +170,7 @@ impl SheetParser<'_> {
         prelude: &str,
         block: &str,
         media: &[Vec<Vec<MediaTest>>],
+        layers: &[String],
     ) {
         let (keyword, argument) = prelude
             .split_once(char::is_whitespace)
@@ -141,13 +179,32 @@ impl SheetParser<'_> {
             if let Some(query) = parse_media(argument) {
                 let mut nested = media.to_vec();
                 nested.push(query);
-                self.parse_rules(block, &nested);
+                self.parse_rules(block, &nested, layers);
             } else {
                 self.notice(
                     input,
                     format_args!("unsupported CSS media query `{argument}`"),
                 );
             }
+        } else if keyword.eq_ignore_ascii_case("@layer") {
+            let mut nested = layers.to_vec();
+            let name = if argument.trim().is_empty() {
+                self.anonymous_layer += 1;
+                format!("#anonymous-{}", self.anonymous_layer)
+            } else if valid_layer_name(argument.trim()) {
+                argument.trim().to_owned()
+            } else {
+                self.notice(input, format_args!("invalid CSS layer name `{argument}`"));
+                return;
+            };
+            let full_name = if let Some(parent) = layers.last() {
+                format!("{parent}.{name}")
+            } else {
+                name
+            };
+            self.register_layer(&full_name);
+            nested.push(full_name);
+            self.parse_rules(block, media, &nested);
         } else if prelude.eq_ignore_ascii_case("@font-face") && media.is_empty() {
             if let Some(mut font) = parse_font_face(block) {
                 if let Some(base) = &self.base {
@@ -167,6 +224,7 @@ impl SheetParser<'_> {
         mut selectors: Vec<ComplexSelector>,
         declarations: Vec<Declaration>,
         source: StyleRuleSource,
+        layer: Option<String>,
     ) {
         if declarations.is_empty() {
             return;
@@ -189,6 +247,7 @@ impl SheetParser<'_> {
                 selectors: Vec::new(),
                 declarations: custom,
                 order,
+                layer: layer.clone(),
             });
             let counters: Vec<_> = declarations
                 .iter()
@@ -204,6 +263,7 @@ impl SheetParser<'_> {
                         .collect(),
                     declarations: counters,
                     order,
+                    layer: layer.clone(),
                 });
             }
             selectors.retain(|sel| !sel.is_root());
@@ -214,7 +274,37 @@ impl SheetParser<'_> {
                 selectors,
                 declarations,
                 order,
+                layer,
             });
+        }
+    }
+
+    fn parse_layer_order(&mut self, argument: &str, parents: &[String]) -> bool {
+        let names = split_top_level(argument, ',');
+        if names.is_empty() || names.iter().any(|name| !valid_layer_name(name.trim())) {
+            return false;
+        }
+        for name in names {
+            let full_name = if let Some(parent) = parents.last() {
+                format!("{parent}.{}", name.trim())
+            } else {
+                name.trim().to_owned()
+            };
+            self.register_layer(&full_name);
+        }
+        true
+    }
+
+    fn register_layer(&mut self, name: &str) {
+        let mut prefix = String::new();
+        for segment in name.split('.') {
+            if !prefix.is_empty() {
+                prefix.push('.');
+            }
+            prefix.push_str(segment);
+            if !self.sheet.layer_order.contains(&prefix) {
+                self.sheet.layer_order.push(prefix.clone());
+            }
         }
     }
 
@@ -314,6 +404,48 @@ pub(crate) fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
             }
         })
         .collect()
+}
+
+fn parse_import(input: &str) -> Option<String> {
+    let input = input.trim();
+    let (path, rest) = if input
+        .get(..4)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("url("))
+    {
+        let end = url_end(&input[4..])?;
+        let path = input[4..end + 4].trim().trim_matches(['\'', '"']);
+        (path, input[end + 5..].trim())
+    } else {
+        let quote = input.chars().next()?;
+        if !matches!(quote, '\'' | '"') {
+            return None;
+        }
+        let end = input[1..].find(quote)? + 1;
+        (&input[1..end], input[end + 1..].trim())
+    };
+    if !rest.is_empty()
+        || path.is_empty()
+        || path.contains(['\\', ':', '\0'])
+        || Path::new(path).is_absolute()
+        || path.starts_with('#')
+    {
+        return None;
+    }
+    Some(path.to_owned())
+}
+
+fn valid_layer_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('.').all(|segment| {
+            !segment.is_empty()
+                && segment
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+                && segment
+                    .chars()
+                    .next()
+                    .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '_' | '-'))
+        })
 }
 
 fn media_length(value: &str) -> Option<f32> {
@@ -835,8 +967,37 @@ fn parse_pseudo_class(name: &str, arg: Option<&str>, depth: usize) -> Option<Pse
             depth + 1,
             true,
         )?)),
+        ("has", Some(raw)) if depth == 0 => Some(PseudoClass::Has(parse_relative_selector_group(
+            raw,
+            depth + 1,
+        )?)),
         _ => None,
     }
+}
+
+fn parse_relative_selector_group(input: &str, depth: usize) -> Option<Vec<RelativeSelector>> {
+    const MAX_RELATIVE_BRANCHES: usize = 32;
+    let mut selectors = Vec::new();
+    for raw in split_top_level(input, ',') {
+        if selectors.len() >= MAX_RELATIVE_BRANCHES {
+            return None;
+        }
+        let raw = raw.trim();
+        let (combinator, selector) = match raw.chars().next()? {
+            '>' => (Combinator::Child, raw[1..].trim_start()),
+            '+' => (Combinator::AdjacentSibling, raw[1..].trim_start()),
+            '~' => (Combinator::GeneralSibling, raw[1..].trim_start()),
+            _ => (Combinator::Descendant, raw),
+        };
+        if selector.is_empty() {
+            return None;
+        }
+        selectors.push(RelativeSelector {
+            combinator,
+            selector: parse_complex_at_depth(selector, depth)?,
+        });
+    }
+    (!selectors.is_empty()).then_some(selectors)
 }
 
 fn parse_nth(raw: &str) -> Option<(i32, i32)> {
@@ -979,6 +1140,26 @@ mod tests {
         assert_eq!(rule.selectors[0].rest[1].0, Combinator::Descendant);
         assert_eq!(rule.declarations.len(), 2);
         assert!(rule.declarations[1].important);
+    }
+
+    #[test]
+    fn parses_local_imports_and_layer_order() {
+        let sheet = parse_stylesheet(
+            "@import url('theme/base.css'); @layer reset, theme; @layer theme { .title { color: red } }",
+        );
+        assert_eq!(sheet.imports.len(), 1);
+        assert_eq!(sheet.imports[0].path, "theme/base.css");
+        assert_eq!(sheet.layer_order, ["reset", "theme"]);
+        assert_eq!(sheet.rules[0].layer.as_deref(), Some("theme"));
+        assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn rejects_nonlocal_or_late_imports() {
+        let sheet = parse_stylesheet(".title { color: red } @import 'https://example.test/a.css';");
+        assert!(sheet.imports.is_empty());
+        assert_eq!(sheet.diagnostics.len(), 1);
+        assert!(sheet.diagnostics[0].message.contains("must precede"));
     }
 
     #[test]
@@ -1181,5 +1362,47 @@ mod tests {
             )]
         );
         assert!(list[2].is_root());
+    }
+
+    #[test]
+    fn has_parses_relative_child_descendant_and_sibling_selectors() {
+        let selector =
+            parse_compound_selector(".card:has(> .figure, .warning, + .next, ~ .later .detail)")
+                .unwrap();
+        let [PseudoClass::Has(relative)] = selector.pseudos.as_slice() else {
+            panic!("expected :has()");
+        };
+        assert_eq!(relative.len(), 4);
+        assert_eq!(relative[0].combinator, Combinator::Child);
+        assert_eq!(relative[1].combinator, Combinator::Descendant);
+        assert_eq!(relative[2].combinator, Combinator::AdjacentSibling);
+        assert_eq!(relative[3].combinator, Combinator::GeneralSibling);
+        assert_eq!(relative[3].selector.rest.len(), 1);
+        assert_eq!(relative[3].selector.rest[0].0, Combinator::Descendant);
+    }
+
+    #[test]
+    fn has_uses_the_most_specific_relative_selector() {
+        let selector = parse_compound_selector(".card:has(> #hero .detail, .warning)").unwrap();
+        assert_eq!(selector.specificity(), (1, 2, 0));
+    }
+
+    #[test]
+    fn has_rejects_unsupported_relative_forms_with_a_diagnostic() {
+        for selector in [
+            ".card:has()",
+            ".card:has(> )",
+            ".card:has(.good, :hover)",
+            ".card:has(:has(.nested))",
+        ] {
+            assert!(parse_selector_list(selector).is_empty(), "{selector}");
+        }
+        let sheet = parse_stylesheet(".card:has(:hover) { color: red; }");
+        assert!(sheet.rules.is_empty());
+        assert!(sheet.diagnostics.iter().any(|diagnostic| {
+            diagnostic
+                .message
+                .contains("unsupported or invalid CSS selector")
+        }));
     }
 }

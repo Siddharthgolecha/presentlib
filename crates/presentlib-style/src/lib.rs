@@ -8,6 +8,7 @@ mod counters;
 mod css_math;
 mod deck;
 mod declarations;
+mod layers;
 mod layout_math;
 mod native_text;
 mod selectors;
@@ -44,6 +45,7 @@ mod tests {
                 important: false,
             }],
             order: 0,
+            layer: None,
         });
         sheet.rules.push(StyleRule {
             selectors: vec![ComplexSelector {
@@ -59,6 +61,7 @@ mod tests {
                 important: false,
             }],
             order: 1,
+            layer: None,
         });
 
         let mut h1 = Node::new(
@@ -90,6 +93,66 @@ mod tests {
         let styled = style_deck(&deck);
         let title_style = &styled.slides[0].root.children[0].style;
         assert_eq!(title_style.color, Color::rgb(15, 98, 254));
+    }
+
+    #[test]
+    fn layer_order_precedes_specificity_and_reverses_for_important_rules() {
+        let style_color = |important| {
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("hero", vec![decl("color", "#FF0000")], 0);
+            base.layer = Some("base".into());
+            base.selectors[0].head.id = Some("hero".into());
+            base.declarations[0].important = important;
+            let mut theme = class_rule("hero", vec![decl("color", "#00AA00")], 1);
+            theme.layer = Some("theme".into());
+            theme.declarations[0].important = important;
+            sheet.rules = vec![base, theme];
+            if !important {
+                sheet
+                    .rules
+                    .push(class_rule("hero", vec![decl("color", "#0000FF")], 2));
+            } else {
+                let mut unlayered = class_rule("hero", vec![decl("color", "#0000FF")], 2);
+                unlayered.declarations[0].important = true;
+                sheet.rules.push(unlayered);
+            }
+            let mut node = Node::new(
+                "p",
+                NodeKind::Text {
+                    paragraphs: Vec::new(),
+                    text_style: None,
+                    wrap: true,
+                    autofit: false,
+                },
+            );
+            node.id = Some("hero".into());
+            node.classes.push("hero".into());
+            let deck = Deck {
+                stylesheets: vec![sheet],
+                slides: vec![Slide {
+                    name: None,
+                    notes: None,
+                    rich_notes: None,
+                    transition: None,
+                    advance: Default::default(),
+                    layout: None,
+                    root: Node::new(
+                        "slide",
+                        NodeKind::Column {
+                            children: vec![node],
+                        },
+                    ),
+                }],
+                ..Default::default()
+            };
+            style_deck(&deck).slides[0].root.children[0].style.color
+        };
+
+        assert_eq!(style_color(false), Color::rgb(0, 0, 255));
+        assert_eq!(style_color(true), Color::rgb(255, 0, 0));
     }
 
     #[test]
@@ -154,6 +217,7 @@ mod tests {
             }],
             declarations,
             order,
+            layer: None,
         }
     }
 

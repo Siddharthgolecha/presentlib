@@ -45,6 +45,17 @@ impl<'a> Files<'a> {
         }
     }
 
+    pub(super) fn source(&self, content: String, path: &Path) -> Loaded<'a> {
+        Loaded {
+            content,
+            path: path.to_path_buf(),
+            files: Self {
+                from: path.parent().map(Path::to_path_buf),
+                ..self.clone()
+            },
+        }
+    }
+
     /// Project mode, positioned in the directory that contains `entry`.
     pub(crate) fn project(assets: &'a dyn AssetProvider, entry: &str) -> Self {
         Self {
@@ -188,6 +199,10 @@ impl<'a> Files<'a> {
 impl<'a> Loaded<'a> {
     pub(super) fn is_project(&self) -> bool {
         self.files.is_project()
+    }
+
+    pub(super) fn read_relative(&self, src: &str) -> Result<Loaded<'a>, ParseError> {
+        self.files.read(src)
     }
 
     /// The context for files this file refers to.

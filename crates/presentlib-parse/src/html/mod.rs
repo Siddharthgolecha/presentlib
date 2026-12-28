@@ -29,6 +29,10 @@ use includes::resolve_includes;
 use tokenizer::HtmlParser;
 pub use tokenizer::MAX_ELEMENT_DEPTH;
 
+pub(crate) fn parse_stylesheet_source(input: &str, path: &Path) -> Vec<presentlib_ir::Stylesheet> {
+    deck::parse_stylesheet_source(input, path)
+}
+
 /// One element found by [`scan_markup`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScannedElement {
