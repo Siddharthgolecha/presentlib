@@ -14,6 +14,7 @@ use crate::declarations::{
     AttrContext, CascadePass, TypographyOverrides, apply_declaration, apply_html_attrs,
     apply_kind_defaults,
 };
+use crate::layers::ordered_layers;
 use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
 use crate::values::{VarScope, expand_vars, resolve_custom_properties};
@@ -43,6 +44,7 @@ pub(crate) struct StyleCtx<'a> {
 /// A stylesheet declaration that matched a node, with its cascade ordering keys.
 struct MatchedDecl<'a> {
     important: bool,
+    layer_order: usize,
     specificity: (u32, u32, u32),
     sheet_idx: usize,
     rule_order: usize,
@@ -69,11 +71,24 @@ struct CascadeInput<'a> {
     inherited_font: f32,
 }
 
+fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) -> usize {
+    let Some(layer) = layer else {
+        return if important { 0 } else { layers.len() + 1 };
+    };
+    let index = layers.iter().position(|name| *name == layer).unwrap_or(0);
+    if important {
+        layers.len() - index
+    } else {
+        index + 1
+    }
+}
+
 impl StyleCtx<'_> {
     /// Collect declarations of every rule matching the node at `site`, sorted by
     /// `(important, specificity, sheet_idx, rule_order)`.
     fn matching_declarations(&self, site: NodeSite<'_>) -> Vec<MatchedDecl<'_>> {
         let mut matched = Vec::new();
+        let layers = ordered_layers(self.stylesheets);
         for (sheet_idx, sheet) in self.stylesheets.iter().enumerate() {
             for rule in &sheet.rules {
                 let source = sheet.sources.get(rule.order);
@@ -106,6 +121,11 @@ impl StyleCtx<'_> {
                             .or_else(|| source.map(|s| s.span));
                         matched.push(MatchedDecl {
                             important: decl.important,
+                            layer_order: cascade_layer_order(
+                                rule.layer.as_deref(),
+                                decl.important,
+                                &layers,
+                            ),
                             specificity,
                             sheet_idx,
                             rule_order: rule.order,
@@ -117,7 +137,15 @@ impl StyleCtx<'_> {
                 }
             }
         }
-        matched.sort_by_key(|m| (m.important, m.specificity, m.sheet_idx, m.rule_order));
+        matched.sort_by_key(|m| {
+            (
+                m.important,
+                m.layer_order,
+                m.specificity,
+                m.sheet_idx,
+                m.rule_order,
+            )
+        });
         matched
     }
 

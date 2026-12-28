@@ -173,6 +173,8 @@ pub struct StyleRule {
     pub selectors: Vec<ComplexSelector>,
     pub declarations: Vec<Declaration>,
     pub order: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -244,6 +246,10 @@ pub struct Stylesheet {
     pub root_rules: Vec<StyleRule>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<StyleRuleSource>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imports: Vec<CssImport>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layer_order: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -251,4 +257,10 @@ pub struct Stylesheet {
     pub rules: Vec<StyleRule>,
     #[serde(default)]
     pub font_faces: Vec<FontFaceRule>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CssImport {
+    pub path: String,
+    pub span: SourceSpan,
 }

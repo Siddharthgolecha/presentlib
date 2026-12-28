@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cascade::{StyleCtx, style_node};
 use crate::computed::{Background, ComputedStyle, Position};
+use crate::layers::ordered_layers;
 use crate::selectors::SiblingPos;
 use crate::values::resolve_custom_properties;
 
@@ -239,7 +240,9 @@ fn collect_deck_root_inputs(
     let mut important = HashMap::new();
     let mut font_faces = Vec::new();
     let mut diagnostics = deck.diagnostics.clone();
-    for sheet in &deck.stylesheets {
+    let layers = ordered_layers(&deck.stylesheets);
+    let mut root_declarations = Vec::new();
+    for (sheet_idx, sheet) in deck.stylesheets.iter().enumerate() {
         if sheet.root_rules.is_empty() {
             vars.extend(sheet.root_vars.clone());
         }
@@ -252,16 +255,41 @@ fn collect_deck_root_inputs(
                 continue;
             }
             for decl in &rule.declarations {
-                let target = if decl.important {
-                    &mut important
-                } else {
-                    &mut vars
+                let layer_order = match (decl.important, rule.layer.as_deref()) {
+                    (true, None) => 0,
+                    (false, None) => layers.len() + 1,
+                    (true, Some(layer)) => layers
+                        .iter()
+                        .position(|name| *name == layer)
+                        .map_or(layers.len(), |index| layers.len() - index),
+                    (false, Some(layer)) => layers
+                        .iter()
+                        .position(|name| *name == layer)
+                        .map_or(1, |index| index + 1),
                 };
-                target.insert(decl.name.clone(), decl.value.clone());
+                root_declarations.push((
+                    decl.important,
+                    layer_order,
+                    sheet_idx,
+                    rule.order,
+                    decl.name.clone(),
+                    decl.value.clone(),
+                ));
             }
         }
         font_faces.extend(sheet.font_faces.iter().cloned());
         diagnostics.extend(sheet.diagnostics.iter().cloned());
+    }
+    root_declarations.sort_by_key(|(important, layer_order, sheet_idx, rule_order, _, _)| {
+        (*important, *layer_order, *sheet_idx, *rule_order)
+    });
+    for (is_important, _, _, _, name, value) in root_declarations {
+        let target = if is_important {
+            &mut important
+        } else {
+            &mut vars
+        };
+        target.insert(name, value);
     }
     vars.extend(important);
     (vars, font_faces, diagnostics)

@@ -190,6 +190,10 @@ impl<'a> Loaded<'a> {
         self.files.is_project()
     }
 
+    pub(super) fn read_relative(&self, src: &str) -> Result<Loaded<'a>, ParseError> {
+        self.files.read(src)
+    }
+
     /// The context for files this file refers to.
     pub(super) fn files(&self) -> &Files<'_> {
         &self.files
