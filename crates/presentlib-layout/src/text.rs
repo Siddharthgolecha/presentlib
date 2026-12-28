@@ -4,6 +4,7 @@ use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, Style, We
 use presentlib_ir::text::flatten_list_items;
 use presentlib_ir::{BulletItem, BulletMarker, FontResolver, RichSpan};
 use presentlib_style::ComputedStyle;
+use unicode_segmentation::UnicodeSegmentation;
 
 /// Smallest font size (pt) the measurer will shape.
 const MIN_MEASURE_FONT_PT: f32 = 4.0;
@@ -363,6 +364,114 @@ pub(crate) struct TextFitBounds<'a> {
     pub tab_stops: Option<&'a str>,
 }
 
+fn clamped_measure_fits(
+    text: &mut TextMeasurer<'_>,
+    paragraphs: &[Vec<RichSpan>],
+    style: &ComputedStyle,
+    constraints: TextConstraints<'_>,
+    width: f32,
+    max_lines: usize,
+) -> bool {
+    let (measured_width, _, lines) = text.measure_text_lines(paragraphs, style, constraints, None);
+    lines <= max_lines && measured_width <= width
+}
+
+fn span_truncation_units(span: &RichSpan) -> usize {
+    if span.math.is_some() || span.field.is_some() {
+        usize::from(!span.text.is_empty() || span.math.is_some() || span.field.is_some())
+    } else {
+        span.text.graphemes(true).count()
+    }
+}
+
+fn truncation_units(paragraphs: &[Vec<RichSpan>]) -> usize {
+    let content = paragraphs
+        .iter()
+        .map(|paragraph| {
+            if paragraph
+                .iter()
+                .all(|span| span.text.is_empty() && span.math.is_none() && span.field.is_none())
+            {
+                1
+            } else {
+                paragraph.iter().map(span_truncation_units).sum()
+            }
+        })
+        .sum::<usize>();
+    content.saturating_add(paragraphs.len().saturating_sub(1))
+}
+
+fn prefix_paragraphs(paragraphs: &[Vec<RichSpan>], mut remaining: usize) -> Vec<Vec<RichSpan>> {
+    let mut prefix = Vec::new();
+    for (paragraph_index, paragraph) in paragraphs.iter().enumerate() {
+        if paragraph_index > 0 {
+            if remaining == 0 {
+                break;
+            }
+            remaining -= 1;
+        }
+        let blank = paragraph
+            .iter()
+            .all(|span| span.text.is_empty() && span.math.is_none() && span.field.is_none());
+        if blank {
+            if remaining == 0 {
+                break;
+            }
+            remaining -= 1;
+            prefix.push(paragraph.clone());
+            continue;
+        }
+
+        let mut visible = Vec::new();
+        let mut stopped = false;
+        for span in paragraph {
+            let units = span_truncation_units(span);
+            if units <= remaining {
+                visible.push(span.clone());
+                remaining -= units;
+                continue;
+            }
+            if remaining > 0 && span.math.is_none() && span.field.is_none() {
+                let end = span
+                    .text
+                    .grapheme_indices(true)
+                    .take(remaining)
+                    .map(|(start, grapheme)| start + grapheme.len())
+                    .last()
+                    .unwrap_or(0);
+                let mut partial = span.clone();
+                partial.text.truncate(end);
+                visible.push(partial);
+            }
+            stopped = true;
+            break;
+        }
+        prefix.push(visible);
+        if stopped {
+            break;
+        }
+    }
+    if prefix.is_empty() {
+        prefix.push(Vec::new());
+    }
+    prefix
+}
+
+fn append_ellipsis(paragraphs: &mut Vec<Vec<RichSpan>>) {
+    if let Some(span) = paragraphs
+        .iter_mut()
+        .rev()
+        .flat_map(|paragraph| paragraph.iter_mut().rev())
+        .find(|span| !span.text.is_empty() && span.math.is_none() && span.field.is_none())
+    {
+        span.text.push('…');
+    } else if let Some(paragraph) = paragraphs.last_mut() {
+        paragraph.push(RichSpan::plain("…"));
+    } else {
+        paragraphs.push(vec![RichSpan::plain("…")]);
+    }
+}
+
 impl TextFitBounds<'_> {
     pub fn available_height(&self, style: &ComputedStyle, font_size: f32) -> f32 {
         if self.columns == 1 {
@@ -379,6 +488,50 @@ fn measured_line_height(style: &ComputedStyle, font_size: f32) -> f32 {
 }
 
 impl TextMeasurer<'_> {
+    pub(crate) fn clamp_paragraphs(
+        &mut self,
+        paragraphs: &[Vec<RichSpan>],
+        style: &ComputedStyle,
+        width: f32,
+        max_lines: usize,
+        wrap: bool,
+        tab_stops: Option<&str>,
+        font_size: f32,
+    ) -> Option<Vec<Vec<RichSpan>>> {
+        let constraints = TextConstraints {
+            font_size_override: Some(font_size),
+            max_width_pt: Some(width),
+            wrap,
+            tab_stops,
+        };
+        let (full_width, _, full_lines) =
+            self.measure_text_lines(paragraphs, style, constraints, None);
+        if full_lines <= max_lines && full_width <= width {
+            return None;
+        }
+
+        let total_units = truncation_units(paragraphs);
+        let mut low = 0;
+        let mut high = total_units;
+        while low < high {
+            let middle = low + (high - low).div_ceil(2);
+            let mut candidate = prefix_paragraphs(paragraphs, middle);
+            append_ellipsis(&mut candidate);
+            if clamped_measure_fits(self, &candidate, style, constraints, width, max_lines) {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+
+        let mut candidate = prefix_paragraphs(paragraphs, low);
+        append_ellipsis(&mut candidate);
+        if !clamped_measure_fits(self, &candidate, style, constraints, width, max_lines) {
+            return Some(vec![vec![RichSpan::plain("")]]);
+        }
+        Some(candidate)
+    }
+
     /// Shape a paragraph and optionally collect each visible line’s largest text size.
     fn shape_paragraph(
         &mut self,
@@ -775,6 +928,18 @@ pub fn nested_list_font_size(style: &ComputedStyle, depth: usize) -> Option<f32>
 mod tests {
     use super::*;
     use presentlib_ir::Theme;
+
+    #[test]
+    fn clamped_prefixes_keep_graphemes_and_run_formatting() {
+        let source = vec![vec![RichSpan {
+            bold: Some(true),
+            ..RichSpan::plain("A👩‍🔬B")
+        }]];
+        let mut prefix = prefix_paragraphs(&source, 2);
+        append_ellipsis(&mut prefix);
+        assert_eq!(prefix[0][0].text, "A👩‍🔬…");
+        assert_eq!(prefix[0][0].bold, Some(true));
+    }
 
     #[test]
     fn display_math_margins_increase_only_the_paragraph_height() {

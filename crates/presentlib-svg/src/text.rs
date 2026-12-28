@@ -1218,6 +1218,12 @@ impl SvgRenderer<'_> {
         paragraphs: &[Vec<RichSpan>],
         wrap: bool,
     ) {
+        let paragraphs = ln.visible_text.as_deref().unwrap_or(paragraphs);
+        let wrap = if ln.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
+            false
+        } else {
+            wrap
+        };
         let flow = presentlib_ir::native_text::TextFlow::from_attrs(&ln.node.attrs);
         if let Some(angle) = flow.rotation {
             self.emit_rotated_paragraphs(ln, paragraphs, wrap, angle);
