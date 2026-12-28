@@ -4,7 +4,7 @@ use presentlib_ir::units::parse_pt;
 use presentlib_ir::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
     Declaration, Diagnostic, DiagnosticLevel, FontFaceRule, GeneratedSide, MediaTest, PseudoClass,
-    SourceSpan, StyleRule, StyleRuleSource, Stylesheet, Weight,
+    RelativeSelector, SourceSpan, StyleRule, StyleRuleSource, Stylesheet, Weight,
 };
 
 pub fn parse_stylesheet(input: &str) -> Stylesheet {
@@ -835,8 +835,37 @@ fn parse_pseudo_class(name: &str, arg: Option<&str>, depth: usize) -> Option<Pse
             depth + 1,
             true,
         )?)),
+        ("has", Some(raw)) if depth == 0 => Some(PseudoClass::Has(parse_relative_selector_group(
+            raw,
+            depth + 1,
+        )?)),
         _ => None,
     }
+}
+
+fn parse_relative_selector_group(input: &str, depth: usize) -> Option<Vec<RelativeSelector>> {
+    const MAX_RELATIVE_BRANCHES: usize = 32;
+    let mut selectors = Vec::new();
+    for raw in split_top_level(input, ',') {
+        if selectors.len() >= MAX_RELATIVE_BRANCHES {
+            return None;
+        }
+        let raw = raw.trim();
+        let (combinator, selector) = match raw.chars().next()? {
+            '>' => (Combinator::Child, raw[1..].trim_start()),
+            '+' => (Combinator::AdjacentSibling, raw[1..].trim_start()),
+            '~' => (Combinator::GeneralSibling, raw[1..].trim_start()),
+            _ => (Combinator::Descendant, raw),
+        };
+        if selector.is_empty() {
+            return None;
+        }
+        selectors.push(RelativeSelector {
+            combinator,
+            selector: parse_complex_at_depth(selector, depth)?,
+        });
+    }
+    (!selectors.is_empty()).then_some(selectors)
 }
 
 fn parse_nth(raw: &str) -> Option<(i32, i32)> {
@@ -1181,5 +1210,47 @@ mod tests {
             )]
         );
         assert!(list[2].is_root());
+    }
+
+    #[test]
+    fn has_parses_relative_child_descendant_and_sibling_selectors() {
+        let selector =
+            parse_compound_selector(".card:has(> .figure, .warning, + .next, ~ .later .detail)")
+                .unwrap();
+        let [PseudoClass::Has(relative)] = selector.pseudos.as_slice() else {
+            panic!("expected :has()");
+        };
+        assert_eq!(relative.len(), 4);
+        assert_eq!(relative[0].combinator, Combinator::Child);
+        assert_eq!(relative[1].combinator, Combinator::Descendant);
+        assert_eq!(relative[2].combinator, Combinator::AdjacentSibling);
+        assert_eq!(relative[3].combinator, Combinator::GeneralSibling);
+        assert_eq!(relative[3].selector.rest.len(), 1);
+        assert_eq!(relative[3].selector.rest[0].0, Combinator::Descendant);
+    }
+
+    #[test]
+    fn has_uses_the_most_specific_relative_selector() {
+        let selector = parse_compound_selector(".card:has(> #hero .detail, .warning)").unwrap();
+        assert_eq!(selector.specificity(), (1, 2, 0));
+    }
+
+    #[test]
+    fn has_rejects_unsupported_relative_forms_with_a_diagnostic() {
+        for selector in [
+            ".card:has()",
+            ".card:has(> )",
+            ".card:has(.good, :hover)",
+            ".card:has(:has(.nested))",
+        ] {
+            assert!(parse_selector_list(selector).is_empty(), "{selector}");
+        }
+        let sheet = parse_stylesheet(".card:has(:hover) { color: red; }");
+        assert!(sheet.rules.is_empty());
+        assert!(sheet.diagnostics.iter().any(|diagnostic| {
+            diagnostic
+                .message
+                .contains("unsupported or invalid CSS selector")
+        }));
     }
 }

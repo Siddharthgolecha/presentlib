@@ -54,6 +54,7 @@ pub enum PseudoClass {
     Is(Vec<ComplexSelector>),
     Not(Vec<ComplexSelector>),
     Where(Vec<ComplexSelector>),
+    Has(Vec<RelativeSelector>),
     Generated(GeneratedSide),
     Checked,
     Link,
@@ -112,6 +113,11 @@ impl CompoundSelector {
                     .map(ComplexSelector::specificity)
                     .max()
                     .unwrap_or_default(),
+                PseudoClass::Has(selectors) => selectors
+                    .iter()
+                    .map(|selector| selector.selector.specificity())
+                    .max()
+                    .unwrap_or_default(),
                 _ => (0, 1, 0),
             };
             a += ids;
@@ -142,6 +148,12 @@ pub enum Combinator {
 pub struct ComplexSelector {
     pub head: CompoundSelector,
     pub rest: Vec<(Combinator, CompoundSelector)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelativeSelector {
+    pub combinator: Combinator,
+    pub selector: ComplexSelector,
 }
 
 impl ComplexSelector {
