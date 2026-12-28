@@ -191,7 +191,15 @@ Changed animation timelines include a list of per-effect field differences and t
 | `--verify-roundtrip` | off | Recompile the result and report text retention and position drift |
 | `--strict` | off | Fail if any unsupported OOXML warning is reported |
 
-If a picture uses a custom mask that presentlib cannot reproduce, the report flags `a:custGeom` and the image falls back to its bounding rectangle. Use `presentlib decompile input.pptx --report report.json --strict` to catch this loss before rebuilding.
+Decompilation preserves a picture mask made from one closed polygon with literal integer coordinates as editable PowerPoint geometry. The extracted `<img>` uses `mask-polygon="width,height x,y x,y ..."` in the original path's coordinate space, and keeps supported source crops. SVG previews use the same polygon. Compound paths, curves, formulas and other unsupported masks still produce an `a:custGeom` diagnostic and fall back to the bounding rectangle. Unsupported source crop coordinates produce an `a:srcRect` diagnostic. Use `presentlib decompile input.pptx --report report.json --strict` to catch these losses before rebuilding.
+
+For an optional visual comparison, install LibreOffice, Pillow and PyMuPDF (`python -m pip install Pillow PyMuPDF`), then run:
+
+```sh
+python scripts/compare-roundtrip.py input.pptx --output roundtrip-report
+```
+
+The report contains original, rebuilt and highlighted slide previews, decompiler warnings, a font inventory and `summary.json`. Both decks are rendered by the same LibreOffice installation at the same resolution. Font availability is checked using Windows fonts or, on other platforms, `fc-list` when available. `--tolerance` sets the per-channel colour difference ignored for antialiasing (default 8); `--fail-above 0.05` exits unsuccessfully when any slide exceeds a 5% changed-pixel ratio. This ratio identifies visual differences and is not a quality score. Slide count or rendered-size mismatches also produce a non-zero exit status. Use `--presentlib` and `--soffice` to select executable paths.
 
 The default mode is a hybrid that infers rows, columns, grids and boxes and keeps overlapping elements absolute. `--exact` and `--exact-overrides` choose the other modes, and `--exact` wins if both are given.
 

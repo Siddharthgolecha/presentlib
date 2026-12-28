@@ -54,8 +54,11 @@ pub(super) fn parse_pic(
         return None;
     };
 
-    let (style, is_custom_geom) = parse_image_style(sp_pr, rect, clr_ovr, ctx);
+    let (mut style, is_custom_geom) = parse_image_style(sp_pr, rect, clr_ovr, ctx);
     if is_custom_geom {
+        style.picture_mask = sp_pr.child("custGeom").and_then(polygon_mask);
+    }
+    if is_custom_geom && style.picture_mask.is_none() {
         scope.warn(
             ctx,
             name.clone(),
@@ -63,8 +66,25 @@ pub(super) fn parse_pic(
             "Custom picture mask (<a:custGeom>) approximated as bounding rectangle".into(),
         );
     }
+    if let Some(src_rect) = blip_fill.child("srcRect") {
+        style.picture_crop = picture_crop(src_rect);
+        if style.picture_crop.is_none() {
+            scope.warn(
+                ctx,
+                name.clone(),
+                "a:srcRect",
+                "Picture crop (<a:srcRect>) has unsupported coordinates and may change on rebuild"
+                    .into(),
+            );
+        }
+    }
     let animate = scope.animation_for(spid, ctx);
     ctx.stats.images += 1;
+    let fit = if style.picture_mask.is_some() {
+        ImageFit::Stretch
+    } else {
+        image_fit(blip_fill)
+    };
 
     Some(ParsedElement {
         spid,
@@ -74,9 +94,64 @@ pub(super) fn parse_pic(
         animate,
         payload: ElementPayload::Image {
             asset_rel_path,
-            fit: image_fit(blip_fill),
+            fit,
         },
     })
+}
+
+/// Accept one closed polygon with literal integer coordinates and no guides.
+fn polygon_mask(custom: &XmlNode) -> Option<presentlib_ir::picture_mask::PictureMask> {
+    for name in ["avLst", "gdLst", "ahLst"] {
+        if custom
+            .child(name)
+            .is_some_and(|node| node.children_elements().next().is_some())
+        {
+            return None;
+        }
+    }
+    let mut paths = custom.child("pathLst")?.children_named("path");
+    let path = paths.next()?;
+    if paths.next().is_some() || path.attr("fill").is_some_and(|fill| fill != "norm") {
+        return None;
+    }
+    let width = path.attr_i64("w")?;
+    let height = path.attr_i64("h")?;
+    let commands: Vec<_> = path.children_elements().take(1026).collect();
+    if !(4..=1025).contains(&commands.len())
+        || commands.first()?.local_name != "moveTo"
+        || commands.last()?.local_name != "close"
+        || commands.last()?.children_elements().next().is_some()
+    {
+        return None;
+    }
+    let mut raw = format!("{width},{height}");
+    for (i, command) in commands[..commands.len() - 1].iter().enumerate() {
+        if i > 0 && command.local_name != "lnTo" {
+            return None;
+        }
+        let mut points = command.children_elements();
+        let point = points.next()?;
+        if point.local_name != "pt" || points.next().is_some() {
+            return None;
+        }
+        raw.push_str(&format!(
+            " {},{}",
+            point.attr_i64("x")?,
+            point.attr_i64("y")?
+        ));
+    }
+    presentlib_ir::picture_mask::PictureMask::parse(&raw)
+}
+
+fn picture_crop(rect: &XmlNode) -> Option<[f32; 4]> {
+    let read = |name| -> Option<f32> {
+        let value = rect.attr(name).unwrap_or("0").parse::<i32>().ok()?;
+        (0..=95_000)
+            .contains(&value)
+            .then_some(value as f32 / 100_000.0)
+    };
+    let crop = [read("t")?, read("r")?, read("b")?, read("l")?];
+    (crop[0] + crop[2] < 1.0 && crop[1] + crop[3] < 1.0).then_some(crop)
 }
 
 /// Copy the media part behind relationship `rid` into the extracted assets (once per part) and
@@ -278,6 +353,38 @@ fn safe_media_extension(path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn polygon_mask_accepts_only_one_closed_literal_path() {
+        let xml = r#"<a:custGeom><a:avLst/><a:gdLst/><a:pathLst><a:path w="200" h="100"><a:moveTo><a:pt x="100" y="0"/></a:moveTo><a:lnTo><a:pt x="200" y="50"/></a:lnTo><a:lnTo><a:pt x="100" y="100"/></a:lnTo><a:lnTo><a:pt x="0" y="50"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#;
+        let parse = |xml: &str| polygon_mask(&crate::xml_util::parse_xml(xml).unwrap());
+        assert_eq!(
+            parse(xml).unwrap().attribute(),
+            "200,100 100,0 200,50 100,100 0,50"
+        );
+        assert!(parse(&xml.replace("x=\"100\" y=\"0\"", "x=\"wd2\" y=\"0\"")).is_none());
+        assert!(parse(&xml.replace("<a:close/>", "<a:cubicBezTo/><a:close/>")).is_none());
+        assert!(parse(&xml.replace("<a:close/>", "")).is_none());
+        assert!(
+            parse(&xml.replace(
+                "<a:gdLst/>",
+                "<a:gdLst><a:gd name=\"x\" fmla=\"val 1\"/></a:gdLst>"
+            ))
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn picture_crop_reads_asymmetric_source_rectangle() {
+        let rect =
+            crate::xml_util::parse_xml(r#"<a:srcRect l="12000" t="5000" r="23000" b="7000"/>"#)
+                .unwrap();
+        assert_eq!(picture_crop(&rect), Some([0.05, 0.23, 0.07, 0.12]));
+        let negative = crate::xml_util::parse_xml(r#"<a:srcRect l="-1000"/>"#).unwrap();
+        assert!(picture_crop(&negative).is_none());
+        let excessive = crate::xml_util::parse_xml(r#"<a:srcRect l="60000" r="50000"/>"#).unwrap();
+        assert!(picture_crop(&excessive).is_none());
+    }
 
     #[test]
     fn media_suffix_cannot_contain_path_separators() {

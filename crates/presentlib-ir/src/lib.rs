@@ -13,6 +13,7 @@ pub mod fonts;
 pub mod highlight;
 pub mod icons;
 pub mod line_spacing;
+pub mod picture_mask;
 pub mod security;
 pub mod smartart;
 pub mod template;

@@ -199,7 +199,8 @@ pub(crate) fn resolve_image_src_rect(
             sr[2] += extra;
         }
     }
-    sr.iter().any(|&v| v > CROP_EPSILON).then_some(sr)
+    let threshold = if crop.is_some() { 0.0 } else { CROP_EPSILON };
+    sr.iter().any(|&v| v > threshold).then_some(sr)
 }
 
 /// Resolve the intersection of a CSS-positioned image and its content box, with source crop.

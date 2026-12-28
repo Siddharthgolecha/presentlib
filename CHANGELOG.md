@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
+
+### Fixed
+
+- Preserve simple closed polygon picture masks and their crops when decompiling and rebuilding PowerPoint presentations.
+
 ## [0.10.0] - 2026-12-27
 
 ### Added

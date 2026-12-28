@@ -491,6 +491,27 @@ mod tests {
     }
 
     #[test]
+    fn polygon_mask_clips_a_cropped_image_in_svg() {
+        let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-polygon="200,100 100,0 200,50 100,100 0,50"/></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svg = &render_deck_svgs(
+            &laid,
+            SvgOptions {
+                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                ..SvgOptions::default()
+            },
+        )[0];
+        assert!(
+            svg.contains("M 150 60 L 250 110 L 150 160 L 50 110 Z"),
+            "{svg}"
+        );
+        assert!(svg.contains("clip-path=\"url(#img-clip-"), "{svg}");
+        // Cropping scales the image beyond its original 200 x 100 point frame.
+        assert!(svg.contains("width=\"307.69\""), "{svg}");
+    }
+
+    #[test]
     fn renders_svg_icons_radial_gradients_clipped_images_and_media() {
         let html = r##"
         <deck title="Visuals SVG">

@@ -33,6 +33,35 @@ fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
 }
 
 fn picture_geom_xml(ln: &LayoutNode) -> String {
+    if let Some(mask) = ln
+        .node
+        .attrs
+        .get("mask-polygon")
+        .and_then(|s| presentlib_ir::picture_mask::PictureMask::parse(s))
+    {
+        let mut path = El::new("a:path")
+            .attr("w", mask.width)
+            .attr("h", mask.height);
+        for (index, (x, y)) in mask.points.iter().enumerate() {
+            let command = if index == 0 { "a:moveTo" } else { "a:lnTo" };
+            path = path.child(El::new(command).child(El::new("a:pt").attr("x", *x).attr("y", *y)));
+        }
+        path = path.child(El::new("a:close"));
+        return El::new("a:custGeom")
+            .child(El::new("a:avLst"))
+            .child(El::new("a:gdLst"))
+            .child(El::new("a:ahLst"))
+            .child(El::new("a:cxnLst"))
+            .child(
+                El::new("a:rect")
+                    .attr("l", "l")
+                    .attr("t", "t")
+                    .attr("r", "r")
+                    .attr("b", "b"),
+            )
+            .child(El::new("a:pathLst").child(path))
+            .to_xml();
+    }
     let rect = ln.image_content_rect.unwrap_or(ln.rect);
     if let Some(custom) = rounded_custom_geom(&ln.style, rect) {
         return custom;

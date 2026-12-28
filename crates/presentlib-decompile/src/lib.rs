@@ -734,6 +734,74 @@ mod tests {
     }
 
     #[test]
+    fn polygon_picture_roundtrip_keeps_crop_and_editable_geometry() {
+        let dir =
+            std::env::temp_dir().join(format!("presentlib-picture-polygon-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let png = include_bytes!("../../../examples/assets/sample.png");
+        std::fs::write(dir.join("picture.png"), png).unwrap();
+        let html = r#"<deck><slide><img src="picture.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-polygon="200,100 100,0 200,50 100,100 0,50"/><img src="picture.png" x="300pt" y="60pt" width="100pt" height="100pt" style="border-radius:50pt"/></slide></deck>"#;
+        let deck = parse_deck_str(html, Some(&dir)).unwrap();
+        let layout = presentlib_layout::layout_deck_with(
+            &style_deck(&deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+        let original = render_pptx_bytes(&layout, Some(&dir)).unwrap();
+        let project = decompile_pptx_bytes(
+            &original,
+            &DecompileOptions {
+                layout_mode: LayoutMode::Exact,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            !project
+                .report
+                .warnings
+                .iter()
+                .any(|w| w.ooxml_tag == "a:custGeom"),
+            "{:?}",
+            project.report.warnings
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains("mask-polygon=\"200,100 100,0 200,50 100,100 0,50\"")
+        );
+        for asset in &project.assets {
+            let path = dir.join(&asset.rel_path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, &asset.bytes).unwrap();
+        }
+        let source = project.files.deck_html.replace(
+            r#"<link rel="stylesheet" href="styles.css" />"#,
+            &format!("<style>{}</style>", project.files.styles_css),
+        );
+        let deck = parse_deck_str(&source, Some(&dir)).unwrap();
+        let layout = presentlib_layout::layout_deck_with(
+            &style_deck(&deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+        let rebuilt = render_pptx_bytes(&layout, Some(&dir)).unwrap();
+        let xml = slide_xml(&rebuilt, 1);
+        assert!(
+            xml.contains(r#"<a:srcRect l="12000" t="5000" r="23000" b="7000"/>"#),
+            "{xml}"
+        );
+        assert!(xml.contains(r#"<a:path w="200" h="100">"#), "{xml}");
+        assert!(xml.contains(r#"<a:prstGeom prst="ellipse""#), "{xml}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn editable_equations_keep_their_native_animation_targets() {
         let original = compile_source(
             r#"<deck><slide>

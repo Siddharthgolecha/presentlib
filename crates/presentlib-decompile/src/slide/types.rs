@@ -12,6 +12,8 @@ use crate::text::ParsedTextBody;
 
 #[derive(Debug, Clone)]
 pub struct ElementStyle {
+    pub(crate) picture_mask: Option<presentlib_ir::picture_mask::PictureMask>,
+    pub(crate) picture_crop: Option<[f32; 4]>,
     pub background: Option<Background>,
     pub(crate) background_image: Option<(String, ImageFit)>,
     pub border_width_pt: f32,
@@ -42,6 +44,8 @@ pub struct ElementStyle {
 impl Default for ElementStyle {
     fn default() -> Self {
         Self {
+            picture_mask: None,
+            picture_crop: None,
             background: None,
             background_image: None,
             border_width_pt: 0.0,

@@ -105,7 +105,28 @@ impl SvgRenderer<'_> {
         } else {
             0.0
         };
-        let corner = corner_path(ln, r);
+        let polygon = ln
+            .node
+            .attrs
+            .get("mask-polygon")
+            .and_then(|s| presentlib_ir::picture_mask::PictureMask::parse(s))
+            .map(|mask| {
+                let mut path = String::new();
+                for (index, (x, y)) in mask.points.iter().enumerate() {
+                    let command = if index == 0 { "M" } else { "L" };
+                    let x = r.x + r.width * (*x as f64 / mask.width as f64) as f32;
+                    let y = r.y + r.height * (*y as f64 / mask.height as f64) as f32;
+                    path.push_str(&format!("{command} {x} {y} "));
+                }
+                path.push('Z');
+                path
+            });
+        let fit = if polygon.is_some() && ln.image_content_rect.is_none() {
+            ImageFit::Stretch
+        } else {
+            fit
+        };
+        let corner = polygon.or_else(|| corner_path(ln, r));
         let clip_id = (ln.image_src_rect.is_some() || rx > 0.0 || corner.is_some())
             .then(|| self.add_clip_path("img-clip", r, rx, corner.as_deref()));
         let element = match ln.image_src_rect {

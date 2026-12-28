@@ -401,14 +401,27 @@ impl LeafEmitter<'_, '_> {
         let pad = self.parts.pad();
         self.parts
             .prepend_interned(self.cx, "img", format_element_style_css(&self.el.style));
-        let fit_str = match fit {
-            ImageFit::Contain => "contain",
-            ImageFit::Cover => "cover",
-            ImageFit::Stretch => "stretch",
+        let fit_str = match (fit, self.el.style.picture_crop) {
+            (ImageFit::Contain, None) => "contain",
+            (ImageFit::Cover, None) => "cover",
+            (_, Some(_)) | (ImageFit::Stretch, None) => "stretch",
         };
+        let mask = self
+            .el
+            .style
+            .picture_mask
+            .as_ref()
+            .map(|mask| format!(" mask-polygon=\"{}\"", mask.attribute()))
+            .unwrap_or_default();
+        let crop = self
+            .el
+            .style
+            .picture_crop
+            .map(|[t, r, b, l]| format!(" crop=\"{t} {r} {b} {l}\""))
+            .unwrap_or_default();
         putln!(
             self.out,
-            "{pad}<img src=\"{}\" fit=\"{fit_str}\"{}{} />",
+            "{pad}<img src=\"{}\" fit=\"{fit_str}\"{mask}{crop}{}{} />",
             html_attr_escape(asset_rel_path),
             self.parts.class_attr(),
             self.parts.object_attrs
