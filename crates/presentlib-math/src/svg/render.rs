@@ -2,8 +2,11 @@
 
 use presentlib_ir::text::xml_escape;
 
-use super::measure::{GridKind, GridMetrics, MathBox, measure_node, nary_core_width};
-use super::{AXIS_DEPTH_RATIO, ROW_GAP_RATIO, SCRIPT_SCALE};
+use super::measure::{
+    CASES_COLUMN_GAP_RATIO, CASES_TEXT_X_RATIO, CasesMetrics, GridKind, GridMetrics, measure_node,
+    nary_core_width,
+};
+use super::{AXIS_DEPTH_RATIO, SCRIPT_SCALE};
 use crate::{parser::MathNode, spacing};
 
 pub(super) const FONT_FAMILY: &str = "'Cambria Math', Georgia, serif";
@@ -42,8 +45,6 @@ const GROUP_STROKE_PT: f32 = 0.9;
 const DELIM_GLYPH_SCALE: f32 = 1.15;
 const DELIM_ADVANCE_RATIO: f32 = 0.45;
 const CASES_BRACE_X_RATIO: f32 = 0.5;
-const CASES_TEXT_X_RATIO: f32 = 0.8;
-const CASES_COLUMN_GAP_RATIO: f32 = 1.2;
 const CASES_STROKE_PT: f32 = 1.2;
 const ALIGNED_INSET_PT: f32 = 2.0;
 const MATRIX_CELL_X_RATIO: f32 = 0.5;
@@ -547,27 +548,9 @@ fn emit_cases(rows: &[(MathNode, Option<MathNode>)], cur: DrawCursor<'_>, out: &
         fs,
         paint,
     } = cur;
-    let mut col1_w = 0.0f32;
-    let mut row_boxes = Vec::with_capacity(rows.len());
-    let mut total_h = 0.0f32;
-    for (idx, (expr, cond)) in rows.iter().enumerate() {
-        let eb = measure_node(expr, fs, cur.paint.text_font);
-        let cb = cond
-            .as_ref()
-            .map(|c| measure_node(c, fs, cur.paint.text_font))
-            .unwrap_or(MathBox::EMPTY);
-        col1_w = col1_w.max(eb.width);
-        let row_h = eb.height().max(cb.height());
-        let gap = if idx + 1 < rows.len() {
-            fs * ROW_GAP_RATIO
-        } else {
-            0.0
-        };
-        total_h += row_h + gap;
-        row_boxes.push((expr, cond, eb, row_h));
-    }
-    let top_y = baseline_y - fs * AXIS_DEPTH_RATIO - total_h * 0.5;
-    let bot_y = top_y + total_h;
+    let metrics = CasesMetrics::of(rows, fs, paint.text_font);
+    let top_y = baseline_y - fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
+    let bot_y = top_y + metrics.total_height;
     let mid_y = (top_y + bot_y) * 0.5;
     let bx = x + fs * CASES_BRACE_X_RATIO;
     out.push_str(&format!(
@@ -582,15 +565,15 @@ fn emit_cases(rows: &[(MathNode, Option<MathNode>)], cur: DrawCursor<'_>, out: &
     ));
 
     let mut cur_y = top_y;
-    let c1_x = x + fs * CASES_TEXT_X_RATIO;
-    let c2_x = c1_x + col1_w + fs * CASES_COLUMN_GAP_RATIO;
-    for (expr, cond, eb, row_h) in row_boxes {
-        let row_base = cur_y + eb.ascent;
-        emit_svg(expr, cur.at(c1_x, row_base), out);
-        if let Some(c) = cond {
-            emit_svg(c, cur.at(c2_x, row_base), out);
+    let expression_x = x + fs * CASES_TEXT_X_RATIO;
+    let condition_x = expression_x + metrics.expression_width + fs * CASES_COLUMN_GAP_RATIO;
+    for ((expression, condition), row) in rows.iter().zip(metrics.rows) {
+        let row_baseline = cur_y + row.expression_ascent;
+        emit_svg(expression, cur.at(expression_x, row_baseline), out);
+        if let Some(condition) = condition {
+            emit_svg(condition, cur.at(condition_x, row_baseline), out);
         }
-        cur_y += row_h + fs * ROW_GAP_RATIO;
+        cur_y += row.advance;
     }
 }
 

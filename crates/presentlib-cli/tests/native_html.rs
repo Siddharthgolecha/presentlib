@@ -18,6 +18,88 @@ fn read_zip_entry(bytes: &[u8], name: &str) -> String {
 }
 
 #[test]
+fn dark_theme_marks_fall_back_to_the_same_highlight_in_svg_and_powerpoint() {
+    let deck = parse_deck_str(
+        r#"<deck theme="dark"><slide>
+          <p><mark bg="unknown-swatch">Fallback</mark> <mark>Default</mark></p>
+        </slide></deck>"#,
+        None,
+    )
+    .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    let tree = roxmltree::Document::parse(svg).unwrap();
+    let colors: Vec<_> = tree
+        .descendants()
+        .filter(|node| node.has_tag_name("rect") && node.attribute("rx") == Some("2"))
+        .filter_map(|node| node.attribute("fill"))
+        .collect();
+    assert_eq!(colors, ["#665500", "#665500"]);
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    let tree = roxmltree::Document::parse(&xml).unwrap();
+    let colors: Vec<_> = tree
+        .descendants()
+        .filter(|node| node.has_tag_name("highlight"))
+        .filter_map(|node| node.first_element_child()?.attribute("val"))
+        .collect();
+    assert_eq!(colors, ["665500", "665500"]);
+}
+
+#[test]
+fn rtl_table_visual_overlay_follows_its_cell_in_svg() {
+    let deck = parse_deck_str(
+        r##"<deck><slide><table dir="rtl" width="400pt" height="110pt">
+          <tr><td><shape kind="ellipse" color="#009900"/></td><td>Second cell</td></tr>
+        </table></slide></deck>"##,
+        None,
+    )
+    .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    let tree = roxmltree::Document::parse(svg).unwrap();
+    let ellipse = tree
+        .descendants()
+        .find(|node| node.has_tag_name("ellipse"))
+        .unwrap();
+    let center: f32 = ellipse.attribute("cx").unwrap().parse().unwrap();
+    let table = &layout.slides[0].root.children[0].rect;
+    assert!((center - (table.x + table.width * 0.75)).abs() < 0.01);
+}
+
+#[test]
+fn narrow_table_cell_keeps_metric_overlays_in_bounds() {
+    let deck = parse_deck_str(
+        r#"<deck><slide><table width="100pt" height="55pt" col-widths="1,24">
+          <tr><td><data-bar value="15" max="30" track="border"/>
+          <sparkline values="1,3,2"/></td><td>Wide cell</td></tr>
+        </table></slide></deck>"#,
+        None,
+    )
+    .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    let tree = roxmltree::Document::parse(svg).unwrap();
+    let overlay = |name| {
+        tree.descendants()
+            .find(|node| node.attribute("data-overlay") == Some(name))
+            .unwrap()
+    };
+    for kind in ["data-bar-track", "data-bar"] {
+        let width: f32 = overlay(kind).attribute("width").unwrap().parse().unwrap();
+        assert_eq!(width, 0.0, "{kind}");
+    }
+    let xs: Vec<f32> = overlay("sparkline")
+        .attribute("points")
+        .unwrap()
+        .split_whitespace()
+        .map(|point| point.split_once(',').unwrap().0.parse().unwrap())
+        .collect();
+    assert_eq!(xs, vec![2.0, 2.0, 2.0]);
+}
+
+#[test]
 fn decompile_keeps_native_layout_artwork_and_placeholder_bindings() {
     let source = r#"<deck>
         <layout name="Footer layout">

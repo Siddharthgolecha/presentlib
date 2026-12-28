@@ -2,6 +2,7 @@
 
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Style, Weight, Wrap};
 use presentlib_ir::text::flatten_list_items;
+use presentlib_ir::text::{inline_code_font_size, span_highlight_color};
 use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, RichSpan, TextField, Theme, VAlign};
 use presentlib_layout::LayoutNode;
 use presentlib_style::{TextDecoration, TextTransform};
@@ -113,31 +114,6 @@ fn line_height(ln: &LayoutNode) -> f32 {
     }
 }
 
-fn span_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
-    if let Some(hl) = &span.highlight {
-        if hl.eq_ignore_ascii_case("mark") {
-            let bg = theme.background;
-            let lum = 0.2126 * (bg.r as f32 / 255.0)
-                + 0.7152 * (bg.g as f32 / 255.0)
-                + 0.0722 * (bg.b as f32 / 255.0);
-            return Some(if lum < 0.5 {
-                Color::rgb(102, 85, 0)
-            } else {
-                Color::rgb(255, 243, 163)
-            });
-        }
-        return theme.resolve_color(hl).or(Some(Color::rgb(255, 243, 163)));
-    }
-    if span.code {
-        return Some(
-            theme
-                .resolve_color("surface")
-                .unwrap_or(Color::rgb(240, 242, 245)),
-        );
-    }
-    None
-}
-
 fn span_style_attrs(span: &RichSpan, theme: &Theme, font: FontCss<'_>, font_size: f32) -> String {
     let mut attrs = String::new();
     if let Some(b) = span.bold {
@@ -166,7 +142,7 @@ fn span_style_attrs(span: &RichSpan, theme: &Theme, font: FontCss<'_>, font_size
         attrs.push_str(&format!(
             " font-family=\"{}\" font-size=\"{:.2}\"",
             font.family(&theme.mono_font),
-            (font_size * 0.92).max(6.0)
+            inline_code_font_size(font_size)
         ));
     }
     if !span.code {

@@ -39,6 +39,7 @@ export class DialogManager {
   private readonly store: AppStore;
   private readonly client: PresentlibClient;
   private readonly toast: ToastManager;
+  private projectReplacement: Promise<boolean> | null = null;
 
   constructor(store: AppStore, client: PresentlibClient, toast: ToastManager) {
     this.store = store;
@@ -584,6 +585,7 @@ export class DialogManager {
   }
 
   async exportPptx(): Promise<void> {
+    await this.waitForProjectReplacement();
     const state = this.store.getState();
     const title = state.lastCompileResponse?.title || state.project.name || "presentation";
     const fileName = getExportFileName(title, "pptx");
@@ -743,28 +745,40 @@ export class DialogManager {
     this.toast.show({ message: "Please select a .zip archive or .html file to import", type: "warning" });
   }
 
-  private async applyImportedProject(project: Project): Promise<void> {
-    const previous = this.store.getState().project;
-    const register = async (assets: Project["assets"]) => {
-      // Post the asset operations together so the WASM worker receives them in order.
-      await Promise.all([
-        this.client.clearAssets(),
-        ...Object.entries(assets).map(([path, bytes]) => this.client.addAsset(path, bytes)),
-      ]);
-    };
+  async waitForProjectReplacement(): Promise<void> {
+    while (this.projectReplacement) await this.projectReplacement;
+  }
+
+  replaceProject(project: Project): Promise<boolean> {
+    const previous = this.projectReplacement;
+    const replacement = this.applyProjectReplacement(project, previous);
+    this.projectReplacement = replacement;
+    void replacement.then(() => {
+      if (this.projectReplacement === replacement) this.projectReplacement = null;
+    });
+    return replacement;
+  }
+
+  private async applyProjectReplacement(project: Project, previous: Promise<boolean> | null): Promise<boolean> {
+    await previous;
     try {
-      await register(project.assets);
+      await this.client.replaceAssets(project.assets);
     } catch (error) {
-      await register(previous.assets).catch(() => {});
-      this.toast.show({ message: `Could not import project assets: ${String(error)}`, type: "error" });
-      return;
+      this.toast.show({ message: `Could not load project assets: ${String(error)}`, type: "error" });
+      return false;
     }
     this.store.setState({
       project,
       activeFile: project.entry,
       currentSlide: 1,
     });
-    this.toast.show({ message: `Imported project "${project.name}"`, type: "success" });
+    return true;
+  }
+
+  private async applyImportedProject(project: Project): Promise<void> {
+    if (await this.replaceProject(project)) {
+      this.toast.show({ message: `Imported project "${project.name}"`, type: "success" });
+    }
   }
 
   resetProject(): void {
@@ -773,7 +787,7 @@ export class DialogManager {
       message: "This puts back the example you started from, or the welcome deck, and discards your edits.",
       confirmLabel: "Reset",
       isDanger: true,
-      onConfirm: () => {
+      onConfirm: async () => {
         const state = this.store.getState();
         let targetProject = defaultProject();
         if (state.project.exampleId) {
@@ -782,12 +796,9 @@ export class DialogManager {
             targetProject = projectFromExample(ex);
           }
         }
-        this.store.setState({
-          project: targetProject,
-          activeFile: targetProject.entry,
-          currentSlide: 1,
-        });
-        this.toast.show({ message: "Project reset", type: "info" });
+        if (await this.replaceProject(targetProject)) {
+          this.toast.show({ message: "Project reset", type: "info" });
+        }
       },
     });
   }

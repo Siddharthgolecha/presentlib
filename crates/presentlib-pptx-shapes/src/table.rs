@@ -2,13 +2,15 @@
 
 use std::collections::HashMap;
 
+use presentlib_ir::theme::TablePalette;
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{
     Color, HAlign, Node, NodeKind, ShapeKind, TableBorder, TableCell, TableCellOverlay, Theme,
 };
+use presentlib_layout::table_overlays::{data_bar_frames, overlay_color, sparkline_points};
 use presentlib_layout::{
-    LayoutNode, Rect, fit_table_row_heights, table_cell_font_size,
-    table_cell_rectangles_with_heights,
+    LayoutNode, Rect, TableCaption, fit_table_row_heights, resolve_table_cell_frames,
+    table_cell_font_size,
 };
 use presentlib_style::Background;
 use presentlib_xml::El;
@@ -27,8 +29,6 @@ const CELL_BORDER_EMU: i64 = 6350;
 /// Cell margins in EMU.
 const CELL_MARGIN_X_EMU: i64 = 76_200;
 const CELL_MARGIN_Y_EMU: i64 = 38_100;
-const DEFAULT_HEADER_FILL: Color = Color::rgb(244, 244, 244);
-const DEFAULT_ZEBRA_FILL: Color = Color::rgb(248, 248, 248);
 
 /// A table node's content and presentation.
 pub struct TableParams<'a> {
@@ -39,28 +39,6 @@ pub struct TableParams<'a> {
     pub zebra: bool,
     pub caption: Option<&'a [Vec<presentlib_ir::RichSpan>]>,
     pub footer_row_count: usize,
-}
-
-/// Fills and border colour shared by every cell of one table.
-struct TablePalette {
-    border: Color,
-    header_fill: Color,
-    zebra_fill: Color,
-}
-
-impl TablePalette {
-    fn resolve(theme: &Theme, header_fill: Option<&str>) -> Self {
-        Self {
-            border: theme
-                .resolve_color("border")
-                .unwrap_or(Color::DEFAULT_BORDER),
-            header_fill: header_fill
-                .and_then(|c| theme.resolve_color(c))
-                .or_else(|| theme.resolve_color("surface"))
-                .unwrap_or(DEFAULT_HEADER_FILL),
-            zebra_fill: theme.resolve_color("surface").unwrap_or(DEFAULT_ZEBRA_FILL),
-        }
-    }
 }
 
 fn solid_fill(color: Color) -> El {
@@ -441,26 +419,12 @@ fn emit_table_overlays(
     params: &TableParams<'_>,
     frame_rect: Rect,
 ) {
-    let mut cell_rects = table_cell_rectangles_with_heights(
-        params.rows,
-        params.col_widths,
-        frame_rect,
-        &ln.table_row_heights_pt,
-    );
-    if ln.style.dir == presentlib_ir::TextDir::Rtl {
-        presentlib_layout::mirror_table_cells(&mut cell_rects, frame_rect);
-    }
-    for (ri, row) in params.rows.iter().enumerate() {
-        for (ci, cell) in row.iter().enumerate() {
-            let Some(rect) = cell_rects
-                .get(ri)
-                .and_then(|r| r.get(ci))
-                .copied()
-                .flatten()
-            else {
-                continue;
-            };
-            emit_cell_overlays(em, ln, cell, rect);
+    let cell_frames = resolve_table_cell_frames(ln, params.rows, params.col_widths, frame_rect);
+    for (row, frames) in params.rows.iter().zip(cell_frames) {
+        for (cell, frame) in row.iter().zip(frames) {
+            if let Some(rect) = frame {
+                emit_cell_overlays(em, ln, cell, rect);
+            }
         }
     }
 }
@@ -470,20 +434,21 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         return;
     }
     let id = em.alloc_id();
-    let cap_h = 18.0f32;
-    let has_caption = params.caption.is_some_and(|p| !p.is_empty());
-    let caption_bottom = ln.style.caption_side == presentlib_style::CaptionSide::Bottom;
-    let mut table_ln = ln.clone();
-    if has_caption {
-        let offset = cap_h + 4.0;
-        if !caption_bottom {
-            table_ln.rect.y += offset;
-        }
-        table_ln.rect.height = (table_ln.rect.height - offset).max(MIN_TABLE_HEIGHT_PT);
-    }
-    let frame = TableFrame::of(&table_ln);
+    let caption = params.caption.filter(|paragraphs| !paragraphs.is_empty());
+    let caption_geometry = TableCaption::new(ln.rect, ln.style.caption_side);
+    let captioned_table;
+    let table_ln = if caption.is_some() {
+        captioned_table = LayoutNode {
+            rect: caption_geometry.grid_rect(),
+            ..ln.clone()
+        };
+        &captioned_table
+    } else {
+        ln
+    };
+    let frame = TableFrame::of(table_ln);
     let ctx = TableRenderCtx {
-        ln: &table_ln,
+        ln: table_ln,
         theme: em.theme,
         borders: params.borders,
         zebra: params.zebra,
@@ -494,7 +459,7 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
 
     let locks = El::new("a:graphicFrameLocks").attr("noGrp", 1);
     let graphic_data = El::new("a:graphicData").attr("uri", TABLE_URI).child(tbl);
-    let frame_rect = frame.rect(&table_ln);
+    let frame_rect = frame.rect(table_ln);
     em.out.push_str(&graphic_frame_with_placeholder(
         El::new("p:cNvPr").attr("id", id).attr("name", "table"),
         frame_rect,
@@ -504,23 +469,11 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
     ));
     // Overlays and the caption are separate shapes; they animate with the table.
     let first_companion = em.next_id;
-    emit_table_overlays(em, &table_ln, params, frame_rect);
-    if let Some(cap_paras) = params.caption
-        && !cap_paras.is_empty()
-    {
-        let cap_y = if caption_bottom {
-            frame_rect.y + frame_rect.height + 4.0
-        } else {
-            ln.rect.y
-        };
+    emit_table_overlays(em, table_ln, params, frame_rect);
+    if let Some(cap_paras) = caption {
         let mut cap_ln = ln.clone();
         cap_ln.placeholder_match = None;
-        cap_ln.rect = Rect {
-            x: ln.rect.x,
-            y: cap_y,
-            width: ln.rect.width,
-            height: cap_h,
-        };
+        cap_ln.rect = caption_geometry.rect(frame_rect);
         cap_ln.style.font_size = (ln.style.font_size * 0.85).max(10.0);
         cap_ln.style.background = None;
         cap_ln.style.border_width = 0.0;
@@ -552,55 +505,6 @@ fn emit_overlay_shape(
     ln.style.rotate_deg = 0.0;
     let id = em.alloc_id();
     crate::shapes::emit_geom_shape(em, id, &ln, shape, None);
-}
-
-/// Overlay colour: the authored one, else the theme's `primary`, else the default primary blue.
-fn overlay_color(theme: &Theme, authored: Option<&str>) -> Color {
-    authored
-        .and_then(|s| theme.resolve_color(s))
-        .unwrap_or_else(|| {
-            theme
-                .resolve_color("primary")
-                .unwrap_or(Color::rgb(15, 98, 254))
-        })
-}
-
-/// A data bar's value range and resolved colours.
-struct DataBar {
-    value: f32,
-    min: f32,
-    max: f32,
-    color: Color,
-    track: Option<Color>,
-}
-
-/// Horizontal padding (pt) between a cell edge and its data bar.
-const DATA_BAR_PADDING_PT: f32 = 3.0;
-
-fn emit_data_bar(em: &mut SlideEmitter<'_>, parent: &LayoutNode, rect: Rect, bar: &DataBar) {
-    let pad = DATA_BAR_PADDING_PT;
-    let track_width = (rect.width - 2.0 * pad).max(0.0);
-    let bar_rect = |w: f32| Rect {
-        x: rect.x + pad,
-        y: rect.y + rect.height * 0.35,
-        width: w,
-        height: rect.height * 0.3,
-    };
-    if let Some(track) = bar.track {
-        emit_overlay_shape(em, parent, bar_rect(track_width), ShapeKind::Rect, track);
-    }
-    let ratio = if bar.max > bar.min {
-        ((bar.value - bar.min) / (bar.max - bar.min)).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    emit_overlay_shape(
-        em,
-        parent,
-        bar_rect(track_width * ratio),
-        ShapeKind::Rect,
-        bar.color,
-    );
 }
 
 fn emit_shape_overlay(
@@ -637,26 +541,20 @@ fn emit_cell_overlays(
                 color,
                 track,
             } => {
-                let bar = DataBar {
-                    value: *value,
-                    min: *min,
-                    max: *max,
-                    color: overlay_color(theme, color.as_deref()),
-                    track: track.as_deref().and_then(|v| theme.resolve_color(v)),
-                };
-                emit_data_bar(em, parent, rect, &bar);
+                let frames = data_bar_frames(rect, *value, *min, *max);
+                if let Some(track) = track.as_deref().and_then(|c| theme.resolve_color(c)) {
+                    emit_overlay_shape(em, parent, frames.track, ShapeKind::Rect, track);
+                }
+                let fill = overlay_color(theme, color.as_deref());
+                emit_overlay_shape(em, parent, frames.fill, ShapeKind::Rect, fill);
             }
             TableCellOverlay::Sparkline {
                 values,
                 color,
                 width,
             } => {
-                let sparkline = Sparkline {
-                    values,
-                    color: overlay_color(theme, color.as_deref()),
-                    width: *width,
-                };
-                emit_sparkline(em, parent, rect, &sparkline);
+                let stroke = overlay_color(theme, color.as_deref());
+                emit_sparkline(em, parent, rect, values, stroke, *width);
             }
             TableCellOverlay::Shape { shape, color } => {
                 let color = overlay_color(theme, color.as_deref());
@@ -700,38 +598,19 @@ fn emit_cell_visual(em: &mut SlideEmitter<'_>, parent: &LayoutNode, node: &Node,
     crate::emit_node(em, &child);
 }
 
-struct Sparkline<'a> {
-    values: &'a [f32],
-    color: Color,
-    width: f32,
-}
-
 fn emit_sparkline(
     em: &mut SlideEmitter<'_>,
     parent: &LayoutNode,
     rect: Rect,
-    sparkline: &Sparkline<'_>,
+    values: &[f32],
+    color: Color,
+    width: f32,
 ) {
-    let Sparkline {
-        values,
-        color,
-        width,
-    } = *sparkline;
-    if values.len() < 2 {
+    let Some(mut points) = sparkline_points(rect, values) else {
         return;
-    }
-    let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
-    let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-    let span = (hi - lo).max(0.0001);
-    let px = 3.0_f32.min(rect.width * 0.5);
-    // Keep the line in the middle half of the cell, level with the row's text, so its highest
-    // and lowest points do not touch the rows above and below.
-    let py = (rect.height * 0.25).max(3.0).min(rect.height * 0.5);
-    let point = |index: usize| {
-        (
-            rect.x + px + index as f32 * (rect.width - 2.0 * px) / (values.len() - 1) as f32,
-            rect.y + rect.height - py - (values[index] - lo) / span * (rect.height - 2.0 * py),
-        )
+    };
+    let Some(mut previous) = points.next() else {
+        return;
     };
     let mut line = parent.clone();
     line.placeholder_match = None;
@@ -747,10 +626,11 @@ fn emit_sparkline(
         start: None,
         end: None,
     };
-    for index in 1..values.len() {
-        let ((x1, y1), (x2, y2)) = (point(index - 1), point(index));
+    for point in points {
+        let ((x1, y1), (x2, y2)) = (previous, point);
         line.connector_points = Some((x1, y1, x2, y2));
         let id = em.alloc_id();
         crate::shapes::emit_connector_shape(em, id, &line, &spec);
+        previous = point;
     }
 }

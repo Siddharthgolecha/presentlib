@@ -790,9 +790,8 @@ mod tests {
             display_math: true,
             ..RichSpan::plain("x")
         };
-        let mut measure = |span| {
-            text.measure_paragraphs(&[vec![span]], &style, TextConstraints::wrapping(None))
-        };
+        let mut measure =
+            |span| text.measure_paragraphs(&[vec![span]], &style, TextConstraints::wrapping(None));
         let (width, height) = measure(equation.clone());
         equation.math_margin_top_pt = 7.0;
         equation.math_margin_bottom_pt = 9.0;

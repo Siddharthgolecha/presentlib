@@ -18,6 +18,7 @@ mod measure;
 mod pass;
 pub mod slide_links;
 mod table_geometry;
+pub mod table_overlays;
 mod taffy_style;
 pub mod template_fidelity;
 mod text;
@@ -25,8 +26,8 @@ mod transform;
 pub use measure::DEFAULT_TABLE_CELL_PADDING;
 pub use measure::table_cell_font_size;
 pub use table_geometry::{
-    fit_table_row_heights, mirror_table_cells, table_cell_rectangles,
-    table_cell_rectangles_with_heights,
+    TableCaption, fit_table_row_heights, mirror_table_cells, resolve_table_cell_frames,
+    table_cell_rectangles, table_cell_rectangles_with_heights,
 };
 pub use text::{
     VisualLineBox, empty_line_box, nested_list_font_size, paragraph_line_spacing, rich_span_attrs,

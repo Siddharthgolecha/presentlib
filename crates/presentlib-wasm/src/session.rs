@@ -126,12 +126,15 @@ pub struct Inspection {
 /// native tests. Keeps `std::time::Instant`, which traps on `wasm32-unknown-unknown`, out of here.
 pub type Clock = Option<fn() -> f64>;
 
-/// Everything one pipeline run produces.
-struct Built {
+/// A laid out request, ready for rendering or inspection.
+struct LaidOut {
+    entry: String,
     deck: LayoutDeck,
     project: MemoryAssets,
     diagnostics: Vec<Diagnostic>,
     timings: Timings,
+    started_at: Option<f64>,
+    layout_finished_at: Option<f64>,
 }
 
 pub struct Session {
@@ -176,6 +179,10 @@ impl Session {
 
     pub fn clear_assets(&mut self) {
         self.assets.clear();
+    }
+
+    pub(crate) fn replace_assets(&mut self, assets: MemoryAssets) {
+        self.assets = assets;
     }
 
     pub fn asset_paths(&self) -> Vec<String> {
@@ -342,19 +349,7 @@ impl Session {
         out
     }
 
-    fn build(
-        &mut self,
-        request: &Request,
-        want_svg: bool,
-    ) -> Result<(Built, Vec<String>), Vec<Diagnostic>> {
-        untrusted_options().run(|| self.build_inner(request, want_svg))
-    }
-
-    fn build_inner(
-        &mut self,
-        request: &Request,
-        want_svg: bool,
-    ) -> Result<(Built, Vec<String>), Vec<Diagnostic>> {
+    fn build_layout(&mut self, request: &Request) -> Result<LaidOut, Vec<Diagnostic>> {
         let entry = Self::validate(request)?;
         let source = entry_source(request, &entry);
 
@@ -365,7 +360,7 @@ impl Session {
 
         let project = self.project(request)?;
         let mut mark = self.now();
-        let total_start = mark;
+        let started_at = mark;
 
         let deck = parse_deck_with_assets(&source, &project, &entry)
             .map_err(|e| vec![diag::from_parse_error(&e, &entry)])?;
@@ -395,55 +390,65 @@ impl Session {
         timings.layout_ms = self.lap(&mut mark);
         diagnostics.extend(laid.diagnostics.iter().map(|d| diag::from_core(d, &entry)));
 
-        let svgs = if want_svg && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
-            match self.render_svgs(&laid, request.show_boxes, project.clone()) {
-                Ok(svgs) => svgs,
-                Err(message) => {
-                    diagnostics.push(Diagnostic::error("limit-exceeded", message).in_file(&entry));
-                    Vec::new()
-                }
-            }
-        } else {
-            Vec::new()
-        };
-        timings.svg_ms = self.lap(&mut mark);
-        timings.total_ms = self.now().zip(total_start).map(|(end, start)| end - start);
-
-        Ok((
-            Built {
-                deck: laid,
-                project,
-                diagnostics,
-                timings,
-            },
-            svgs,
-        ))
+        Ok(LaidOut {
+            entry,
+            deck: laid,
+            project,
+            diagnostics,
+            timings,
+            started_at,
+            layout_finished_at: mark,
+        })
     }
 
-    fn render_svgs(
+    fn build_preview(
         &mut self,
-        laid: &LayoutDeck,
-        show_boxes: bool,
-        project: MemoryAssets,
-    ) -> Result<Vec<String>, &'static str> {
-        render_deck_svgs_with_fonts_bounded(
-            laid,
-            &mut self.fonts,
-            SvgOptions {
-                show_boxes,
-                font_resolver: Some(Arc::new(self.catalog.clone())),
-                assets: Some(SharedAssets::new(project)),
-                ..SvgOptions::default()
-            },
-            DEFAULT_PREVIEW_BYTE_LIMIT,
-        )
+        request: &Request,
+    ) -> Result<(LaidOut, Vec<String>), Vec<Diagnostic>> {
+        let mut layout = self.build_layout(request)?;
+        let mut svgs = Vec::new();
+        if !layout
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error)
+        {
+            let opts = SvgOptions {
+                show_boxes: request.show_boxes,
+                ..Self::svg_options(&self.catalog, layout.project.clone())
+            };
+            match render_deck_svgs_with_fonts_bounded(
+                &layout.deck,
+                &mut self.fonts,
+                opts,
+                DEFAULT_PREVIEW_BYTE_LIMIT,
+            ) {
+                Ok(rendered) => svgs = rendered,
+                Err(message) => layout
+                    .diagnostics
+                    .push(Diagnostic::error("limit-exceeded", message).in_file(&layout.entry)),
+            }
+        }
+        layout.timings.svg_ms = self.lap(&mut layout.layout_finished_at);
+        layout.timings.total_ms = self
+            .now()
+            .zip(layout.started_at)
+            .map(|(end, start)| end - start);
+        Ok((layout, svgs))
+    }
+
+    fn svg_options(catalog: &FontCatalog, project: MemoryAssets) -> SvgOptions {
+        SvgOptions {
+            font_resolver: Some(Arc::new(catalog.clone())),
+            assets: Some(SharedAssets::new(project)),
+            ..SvgOptions::default()
+        }
     }
 
     /// Compile to SVG. Every foreseeable failure is a diagnostic, never an error value.
     pub fn compile(&mut self, request: &Request) -> Response {
         self.playback_source = None;
         self.playback_revision = self.playback_revision.wrapping_add(1);
-        match self.build(request, true) {
+        match untrusted_options().run(|| self.build_preview(request)) {
             Err(mut diagnostics) => {
                 diag::sort(&mut diagnostics);
                 Response {
@@ -501,17 +506,8 @@ impl Session {
             .as_ref()
             .ok_or("No presentation artwork is available")?;
         untrusted_options().run(|| {
-            prepare_playback_slide(
-                deck,
-                index,
-                mode,
-                &mut self.fonts,
-                &SvgOptions {
-                    font_resolver: Some(Arc::new(self.catalog.clone())),
-                    assets: Some(SharedAssets::new(project.clone())),
-                    ..SvgOptions::default()
-                },
-            )
+            let opts = Self::svg_options(&self.catalog, project.clone());
+            prepare_playback_slide(deck, index, mode, &mut self.fonts, &opts)
         })
     }
 
@@ -525,18 +521,14 @@ impl Session {
     }
 
     fn compile_pptx_inner(&mut self, request: &Request) -> Result<Vec<u8>, Vec<Diagnostic>> {
-        let (built, _) = self.build_inner(request, false)?;
+        let built = self.build_layout(request)?;
         let mut diagnostics = built.diagnostics;
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             diag::sort(&mut diagnostics);
             return Err(diagnostics);
         }
-        let project = self.project(request)?;
-        let zoom_svg = SvgOptions {
-            font_resolver: Some(Arc::new(self.catalog.clone())),
-            assets: Some(SharedAssets::new(project.clone())),
-            ..SvgOptions::default()
-        };
+        let project = built.project;
+        let zoom_svg = Self::svg_options(&self.catalog, project.clone());
         render_pptx_bytes_with(
             &built.deck,
             PptxOptions {
@@ -561,7 +553,7 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn lint_core(&mut self, request: &Request) -> Result<String, Vec<Diagnostic>> {
-        let (built, _) = self.build(request, false)?;
+        let built = untrusted_options().run(|| self.build_layout(request))?;
         let diagnostics: Vec<_> = built
             .deck
             .diagnostics
@@ -585,7 +577,7 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn inspect(&mut self, request: &Request) -> Result<Inspection, Vec<Diagnostic>> {
-        let (built, _) = self.build(request, false)?;
+        let built = untrusted_options().run(|| self.build_layout(request))?;
         let slides = built
             .deck
             .slides

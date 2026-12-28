@@ -10,7 +10,7 @@ use resvg::usvg;
 use serde::{Deserialize, Serialize};
 
 use crate::SvgOptions;
-use crate::renderer::{RenderSlideInputs, render_slide_with_layers};
+use crate::renderer::{LayerRenderMode, RenderSlideInputs, render_layers};
 
 const MAX_AUDIO_PAYLOAD_BYTES: usize = 24 * 1024 * 1024;
 const MAX_ARTWORK_BYTES: usize = 8 * 1024 * 1024;
@@ -275,8 +275,12 @@ pub fn prepare_playback_slide(
             audio: None,
         });
     }
-    let layers =
-        render_slide_with_layers(&inputs, fonts, mode == LayerMode::Morph, MAX_ARTWORK_BYTES);
+    let render_mode = if mode == LayerMode::Morph {
+        LayerRenderMode::Morph
+    } else {
+        LayerRenderMode::Slide
+    };
+    let layers = render_layers(&inputs, fonts, render_mode, MAX_ARTWORK_BYTES);
     if layers.defs.len().saturating_add(layers.body.len()) > MAX_ARTWORK_BYTES {
         return Err("Slide artwork exceeds the playback byte limit".into());
     }
@@ -304,7 +308,12 @@ fn animation_artwork(
     fonts: &mut FontSystem,
 ) -> Result<PlaybackArtwork, String> {
     let slide = inputs.slide;
-    let layers = crate::renderer::render_animation_scene(inputs, fonts, MAX_ARTWORK_BYTES);
+    let layers = render_layers(
+        inputs,
+        fonts,
+        LayerRenderMode::ObjectAnimation,
+        MAX_ARTWORK_BYTES,
+    );
     if layers.defs.len().saturating_add(layers.body.len()) > MAX_ARTWORK_BYTES {
         return Err(ANIMATION_ARTWORK_LIMIT.into());
     }

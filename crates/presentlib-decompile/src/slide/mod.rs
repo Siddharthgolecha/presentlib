@@ -24,8 +24,9 @@ use self::scope::SlideScope;
 use self::transform::GroupTransform;
 use self::tree::parse_sp_tree_children;
 use crate::animations::parse_animations;
-use crate::theme::load_slide_inheritance;
+use crate::theme::{LayoutInheritance, PptxTheme, load_slide_inheritance};
 use crate::transitions::parse_transition;
+use crate::xml_util::XmlNode;
 
 pub fn parse_slide(
     slide_index: usize,
@@ -67,36 +68,9 @@ pub fn parse_slide(
         .filter(|s| !s.is_empty())
         .map(String::from);
 
-    // The slide's own colour map, when it replaces its layout's, applies to its shapes.
-    if let Some(mapping) = crate::theme::clr_map_override_of(&slide_xml) {
-        inheritance.clr_map_override = Some(mapping);
-        if let Some(bg) = &inheritance.background_xml {
-            inheritance.background = crate::theme::resolve_background(
-                bg,
-                ctx.theme,
-                inheritance.clr_map_override.as_ref(),
-            )
-            .or(inheritance.background.take());
-        }
-    }
-    // Slide background: explicit slide bg -> layout/master inherited bg
-    let mut background = inheritance.background.clone();
-    if let Some(bg) = csld.child("bg") {
-        if let Some(bg_pr) = bg.child("bgPr") {
-            if let Some(fill) = ctx
-                .theme
-                .resolve_fill(bg_pr, inheritance.clr_map_override.as_ref())
-            {
-                background = Some(fill);
-            }
-        } else if let Some(bg_ref) = bg.child("bgRef")
-            && let Some(c) = ctx
-                .theme
-                .resolve_color_with_map(bg_ref, inheritance.clr_map_override.as_ref())
-        {
-            background = Some(Background::Solid(c));
-        }
-    }
+    apply_slide_color_map(&slide_xml, &mut inheritance, ctx.theme);
+    let background = slide_background(csld, &inheritance, ctx.theme);
+    let sp_tree = csld.child("spTree");
 
     let (transition, advance, transition_sound) = parse_transition(&slide_xml);
     if transition.is_some() {
@@ -112,7 +86,7 @@ pub fn parse_slide(
 
     let mut audio = presentlib_ir::audio::SlideAudio::default();
     let mut elements = Vec::new();
-    if let Some(sp_tree) = csld.child("spTree") {
+    if let Some(sp_tree) = sp_tree {
         let mut connection_nodes = Vec::new();
         sp_tree.find_all_descendants("stCxn", &mut connection_nodes);
         sp_tree.find_all_descendants("endCxn", &mut connection_nodes);
@@ -157,18 +131,44 @@ pub fn parse_slide(
         audio,
         inherited_elements,
         elements,
-        source_words: slide_xml
-            .child("cSld")
-            .and_then(|c| c.child("spTree"))
-            .map(crate::verify::source_words)
-            .unwrap_or_default(),
+        source_words: sp_tree.map(crate::verify::source_words).unwrap_or_default(),
     })
+}
+
+/// Apply a slide's color map to its shapes and inherited background.
+fn apply_slide_color_map(slide: &XmlNode, inheritance: &mut LayoutInheritance, theme: &PptxTheme) {
+    let Some(mapping) = crate::theme::clr_map_override_of(slide) else {
+        return;
+    };
+    if let Some(bg) = &inheritance.background_xml {
+        inheritance.background = crate::theme::resolve_background(bg, theme, Some(&mapping))
+            .or(inheritance.background.take());
+    }
+    inheritance.clr_map_override = Some(mapping);
+}
+
+fn slide_background(
+    content: &XmlNode,
+    inheritance: &LayoutInheritance,
+    theme: &PptxTheme,
+) -> Option<Background> {
+    let colors = inheritance.clr_map_override.as_ref();
+    let explicit = content.child("bg").and_then(|bg| {
+        if let Some(bg_pr) = bg.child("bgPr") {
+            theme.resolve_fill(bg_pr, colors)
+        } else {
+            bg.child("bgRef")
+                .and_then(|bg_ref| theme.resolve_color_with_map(bg_ref, colors))
+                .map(Background::Solid)
+        }
+    });
+    explicit.or_else(|| inheritance.background.clone())
 }
 
 /// Parse inherited visual objects separately from the authored slide's IDs, animation and layout.
 fn parse_inherited_artwork(
     slide_index: usize,
-    inheritance: &crate::theme::LayoutInheritance,
+    inheritance: &LayoutInheritance,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Vec<ParsedElement> {
     let mut output = Vec::new();

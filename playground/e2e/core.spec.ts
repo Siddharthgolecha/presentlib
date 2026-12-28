@@ -44,14 +44,9 @@ test.describe("editing", () => {
   test("bold text renders with a bold weight in the preview SVG", async ({ page }) => {
     await openApp(page);
     await setSource(page, deck(["<p>plain words</p><p><b>bold words</b></p>"]));
-    await expect(page.getByTestId("preview")).toContainText("bold words");
-    const weights = await page.getByTestId("preview").locator("text, tspan").evaluateAll((els) =>
-      els.map((e) => ({ t: e.textContent ?? "", w: getComputedStyle(e).fontWeight, kids: e.children.length })).filter((x) => x.kids === 0),
-    );
-    const bold = weights.find((x) => x.t.includes("bold"));
-    const plain = weights.find((x) => x.t.includes("plain"));
-    expect(Number(bold?.w)).toBeGreaterThanOrEqual(600);
-    expect(Number(plain?.w)).toBeLessThan(600);
+    const runs = page.getByTestId("preview").locator("text:not(:has(*)), tspan:not(:has(*))");
+    await expect(runs.filter({ hasText: /\bbold\b/ })).toHaveCSS("font-weight", "700");
+    await expect(runs.filter({ hasText: /\bplain\b/ })).toHaveCSS("font-weight", "400");
   });
 
   test("slide navigation by buttons, thumbnails and keyboard", async ({ page }) => {
@@ -92,6 +87,33 @@ test.describe("editing", () => {
     await page.getByTestId("toggle-boxes").click();
     await expect(page.getByTestId("preview").locator("svg").first()).toBeVisible();
     await expect(page.getByTestId("compiler-status")).toContainText("Ready");
+  });
+
+  test("zooming keeps the current slide SVG mounted", async ({ page }) => {
+    await openApp(page);
+    const preview = page.getByTestId("preview");
+    const svg = await preview.locator(".slide-svg-wrapper > svg").elementHandle();
+    await page.getByTestId("zoom-in").click();
+    expect(await svg.evaluate(node => node.isConnected)).toBe(true);
+    await page.getByTestId("next-slide").click();
+    await expect(page.getByTestId("slide-label")).toHaveText("2 / 3");
+    expect(await svg.evaluate(node => node.isConnected)).toBe(false);
+  });
+
+  test("fit zoom preserves a square slide after a resize", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await openApp(page);
+    await setSource(page, '<deck size="400x400"><slide><p>Square preview</p></slide></deck>');
+    const preview = page.getByTestId("preview");
+    await expect(preview).toContainText("Square preview");
+    await page.getByTestId("zoom-fit").click();
+    const widthBefore = await preview.evaluate(node => parseFloat(node.style.width));
+
+    await page.setViewportSize({ width: 1000, height: 650 });
+    await expect.poll(() => preview.evaluate((node, initialWidth) => {
+      const width = parseFloat(node.style.width);
+      return width > 0 && width < initialWidth && width === parseFloat(node.style.height);
+    }, widthBefore)).toBe(true);
   });
 });
 

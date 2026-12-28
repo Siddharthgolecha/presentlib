@@ -16,8 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Center contained pictures at their natural aspect ratio in PowerPoint, including images stretched by flex layouts.
-
 - Preserve simple closed polygon picture masks and their crops when decompiling and rebuilding PowerPoint presentations.
+
+- Prevent a duplicate Playground compile from interrupting fullscreen transitions after loading an example.
+
+- Place embedded shapes in the correct cell in SVG previews of right-to-left tables.
+- Match PowerPoint data-bar and sparkline geometry in SVG previews of narrow table cells.
+- Match PowerPoint's theme-aware fallback for unknown inline highlight colors in SVG previews.
+- Keep the Playground preview mounted while zooming and preserve custom slide proportions when resizing in Fit mode.
+- Finish replaying accepted assets and fonts before the Playground compiles on a replacement worker.
+- Replace the Playground's binary assets together when importing, resetting, or loading a project.
 - Preserve narrow picture crops in SVG previews and PowerPoint, including CSS clips that remove more than 99% from one edge.
 
 ## [0.10.0] - 2026-12-27

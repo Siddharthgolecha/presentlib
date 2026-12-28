@@ -41,8 +41,8 @@ const GROUP_PAD_PT: f32 = 4.0;
 const GROUP_LABEL_GAP_PT: f32 = 2.0;
 const DELIM_WIDTH_RATIO: f32 = 0.9;
 const DELIM_EXTENT_PT: f32 = 2.0;
-const CASES_BRACE_RATIO: f32 = 0.8;
-const CASES_COLUMN_GAP_RATIO: f32 = 1.2;
+pub(super) const CASES_TEXT_X_RATIO: f32 = 0.8;
+pub(super) const CASES_COLUMN_GAP_RATIO: f32 = 1.2;
 const BLOCK_PAD_PT: f32 = 4.0;
 const MATRIX_BRACKET_RATIO: f32 = 1.0;
 
@@ -355,12 +355,6 @@ fn measure_group(
     }
 }
 
-fn optional_box(node: &Option<MathNode>, fs: f32, text_font: &str) -> MathBox {
-    node.as_ref()
-        .map(|n| measure_node(n, fs, text_font))
-        .unwrap_or(MathBox::EMPTY)
-}
-
 fn row_gap(index: usize, count: usize, fs: f32) -> f32 {
     if index + 1 < count {
         fs * ROW_GAP_RATIO
@@ -370,23 +364,59 @@ fn row_gap(index: usize, count: usize, fs: f32) -> f32 {
 }
 
 fn measure_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32, text_font: &str) -> MathBox {
-    let mut col1_w = 0.0f32;
-    let mut col2_w = 0.0f32;
-    let mut total_h = 0.0f32;
-    for (idx, (expr, cond)) in rows.iter().enumerate() {
-        let eb = measure_node(expr, fs, text_font);
-        let cb = optional_box(cond, fs, text_font);
-        col1_w = col1_w.max(eb.width);
-        col2_w = col2_w.max(cb.width);
-        total_h += eb.height().max(cb.height()) + row_gap(idx, rows.len(), fs);
+    let metrics = CasesMetrics::of(rows, fs, text_font);
+    MathBox::centred_block(metrics.width, metrics.total_height, fs)
+}
+
+pub(super) struct CasesMetrics {
+    width: f32,
+    pub expression_width: f32,
+    pub total_height: f32,
+    pub rows: Vec<CaseRow>,
+}
+
+pub(super) struct CaseRow {
+    pub expression_ascent: f32,
+    pub advance: f32,
+}
+
+impl CasesMetrics {
+    pub(super) fn of(rows: &[(MathNode, Option<MathNode>)], fs: f32, text_font: &str) -> Self {
+        let mut expression_width = 0.0f32;
+        let mut condition_width = 0.0f32;
+        let mut total_height = 0.0;
+        let mut placement = Vec::with_capacity(rows.len());
+        for (index, (expression, condition)) in rows.iter().enumerate() {
+            let expression = measure_node(expression, fs, text_font);
+            let condition = condition
+                .as_ref()
+                .map_or(MathBox::EMPTY, |node| measure_node(node, fs, text_font));
+            expression_width = expression_width.max(expression.width);
+            condition_width = condition_width.max(condition.width);
+            let advance =
+                expression.height().max(condition.height()) + row_gap(index, rows.len(), fs);
+            total_height += advance;
+            placement.push(CaseRow {
+                expression_ascent: expression.ascent,
+                advance,
+            });
+        }
+        let column_gap = if condition_width > 0.0 {
+            fs * CASES_COLUMN_GAP_RATIO
+        } else {
+            0.0
+        };
+        Self {
+            width: fs * CASES_TEXT_X_RATIO
+                + expression_width
+                + column_gap
+                + condition_width
+                + BLOCK_PAD_PT,
+            expression_width,
+            total_height,
+            rows: placement,
+        }
     }
-    let gap = if col2_w > 0.0 {
-        fs * CASES_COLUMN_GAP_RATIO
-    } else {
-        0.0
-    };
-    let width = fs * CASES_BRACE_RATIO + col1_w + gap + col2_w + BLOCK_PAD_PT;
-    MathBox::centred_block(width, total_h, fs)
 }
 
 fn measure_aligned(rows: &[Vec<MathNode>], fs: f32, text_font: &str) -> MathBox {

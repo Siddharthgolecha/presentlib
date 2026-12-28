@@ -169,6 +169,47 @@ describe("PresentlibClient with FakeWorker", () => {
     client.dispose();
   });
 
+  it("replays accepted assets and fonts after worker rejections", async () => {
+    const rejectRegistration = (req: { bytes: ArrayBuffer }) => new Uint8Array(req.bytes)[0] === 0;
+    FakeWorker.nextInstanceConfig = { shouldTrapOnCompile: true, rejectRegistration };
+    const client = createClient();
+    await client.ready();
+    await client.addAsset("logo.png", new Uint8Array([1]));
+    await client.addFont(new Uint8Array([2]));
+    await expect(client.addAsset("logo.png", new Uint8Array([0]))).rejects.toThrow("Rejected registration");
+    await expect(client.addFont(new Uint8Array([0]))).rejects.toThrow("Rejected registration");
+
+    FakeWorker.nextInstanceConfig = { rejectRegistration };
+    expect((await client.compile(sampleRequest)).kind).toBe("error");
+    await vi.waitFor(() => expect(client.status).toBe("idle"), { timeout: 300 });
+    const worker = FakeWorker.instances[1]!;
+    expect(new Uint8Array(worker.assetRegistry.get("logo.png")!)).toEqual(new Uint8Array([1]));
+    expect(worker.fontRegistry.map((bytes) => [...new Uint8Array(bytes)])).toEqual([[2]]);
+    client.dispose();
+  });
+
+  it("waits for registry replay before recompiling after a trap", async () => {
+    FakeWorker.nextInstanceConfig = { shouldTrapOnCompile: true };
+    const client = createClient();
+    await client.ready();
+    await client.addAsset("logo.png", new Uint8Array([1]));
+    await client.addFont(new Uint8Array([2]));
+
+    FakeWorker.nextInstanceConfig = {};
+    const recovered = new Promise<void>((resolve, reject) => {
+      client.on("crash", () => {
+        void client.compile(sampleRequest).then((outcome) => {
+          expect(outcome.kind).toBe("ok");
+        }).then(resolve, reject);
+      });
+    });
+    expect((await client.compile(sampleRequest)).kind).toBe("error");
+    await recovered;
+    expect(FakeWorker.instances[1]!.receivedMessages.map((message) => message.type))
+      .toEqual(["init", "addAsset", "addFont", "compile"]);
+    client.dispose();
+  });
+
   it("init failure then retry success", async () => {
     FakeWorker.nextInstanceConfig = {
       shouldFailInit: true,

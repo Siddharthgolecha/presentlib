@@ -751,3 +751,25 @@ impl Theme {
         m
     }
 }
+/// Shared theme defaults for the table grid.
+pub struct TablePalette {
+    pub border: Color,
+    pub header_fill: Color,
+    pub zebra_fill: Color,
+}
+
+impl TablePalette {
+    pub fn resolve(theme: &Theme, header_fill: Option<&str>) -> Self {
+        let surface = theme.resolve_color("surface");
+        Self {
+            border: theme
+                .resolve_color("border")
+                .unwrap_or(Color::DEFAULT_BORDER),
+            header_fill: header_fill
+                .and_then(|color| theme.resolve_color(color))
+                .or(surface)
+                .unwrap_or(Color::rgb(244, 244, 244)),
+            zebra_fill: surface.unwrap_or(Color::rgb(248, 248, 248)),
+        }
+    }
+}

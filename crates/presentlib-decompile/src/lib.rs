@@ -168,17 +168,12 @@ fn decompile_project(
     let mut parsed_slides = Vec::with_capacity(slide_paths.len());
 
     for (idx, spath) in slide_paths.iter().enumerate() {
-        let master = theme::slide_master_path(&mut pkg, spath);
-        if let Some(master) = &master
-            && !master_themes.contains_key(master)
-        {
-            let loaded = PptxTheme::load_for_master(&mut pkg, master);
-            master_themes.insert(master.clone(), loaded);
-        }
-        let slide_theme = master
-            .as_ref()
-            .and_then(|m| master_themes.get(m))
-            .unwrap_or(&theme);
+        let slide_theme = match theme::slide_master_path(&mut pkg, spath) {
+            Some(master) => master_themes
+                .entry(master)
+                .or_insert_with_key(|path| PptxTheme::load_for_master(&mut pkg, path)),
+            None => &theme,
+        };
         let mut ctx = ParseContext {
             pkg: &mut pkg,
             theme: slide_theme,

@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use presentlib_ir::text::{inline_code_font_size, span_highlight_color};
 use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
 use presentlib_ir::{
     Color, HAlign, NoteBlock, RichSpan, TemplateTextStyle, TextField, Theme, ThemeFont, VAlign,
@@ -399,37 +400,6 @@ fn hyperlink_rel(
     (Some(rid), None)
 }
 
-fn default_mark_highlight(theme: &Theme) -> Color {
-    let bg = theme.background;
-    let lum = 0.2126 * (bg.r as f32 / 255.0)
-        + 0.7152 * (bg.g as f32 / 255.0)
-        + 0.0722 * (bg.b as f32 / 255.0);
-    if lum < 0.5 {
-        Color::rgb(102, 85, 0)
-    } else {
-        Color::rgb(255, 243, 163)
-    }
-}
-
-fn resolve_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
-    if let Some(hl) = &span.highlight {
-        if hl.eq_ignore_ascii_case("mark") {
-            return Some(default_mark_highlight(theme));
-        }
-        return theme
-            .resolve_color(hl)
-            .or_else(|| Some(default_mark_highlight(theme)));
-    }
-    if span.code {
-        return Some(
-            theme
-                .resolve_color("surface")
-                .unwrap_or(Color::rgb(240, 242, 245)),
-        );
-    }
-    None
-}
-
 /// `baseline` attribute value (1/1000 %) for super/subscript spans.
 fn baseline_offset(span: &RichSpan) -> Option<i32> {
     if span.superscript {
@@ -527,11 +497,11 @@ pub(crate) fn build_rich_run_xml(
     }
 
     let (rid, action) = hyperlink_rel(span.href.as_deref(), style.slide_targets, rels);
-    let highlight = resolve_highlight_color(span, theme);
+    let highlight = span_highlight_color(span, theme);
     let (font_family_override, font_size_override) = if span.code {
         (
             Some(theme.mono_font.as_str()),
-            Some((style.font_size_pt * 0.92).max(6.0)),
+            Some(inline_code_font_size(style.font_size_pt)),
         )
     } else if span.small {
         (
@@ -616,8 +586,6 @@ pub(crate) fn build_tx_body(
     paragraphs: &[Vec<RichSpan>],
     wrap: bool,
 ) -> String {
-    let algn = paragraph_align_attr(ln);
-
     let mut tx_body = El::new("p:txBody")
         .child(crate::native_text::apply_body(
             shape_body_pr(ln, if wrap { "square" } else { "none" }, text_anchor(ln)),
@@ -625,96 +593,119 @@ pub(crate) fn build_tx_body(
         ))
         .child(El::new("a:lstStyle"));
 
-    let rtl = ln.style.dir == presentlib_ir::TextDir::Rtl;
-    let default_lang = ln.style.lang.as_deref().unwrap_or("en-US");
-    // An empty placeholder declared on a layout still has a text style: write it on an empty
-    // run, which the layout writer moves into the placeholder's list style.
-    let declared_empty = [vec![RichSpan::plain("")]];
+    // The layout writer moves the style of this empty run into the placeholder's list style.
+    let placeholder_prompt;
     let paragraphs = if paragraphs.iter().all(Vec::is_empty)
         && ln
             .placeholder_match
             .as_ref()
             .is_some_and(presentlib_layout::PlaceholderMatch::is_declared)
     {
-        &declared_empty[..]
+        placeholder_prompt = [vec![RichSpan::plain("")]];
+        &placeholder_prompt
     } else {
         paragraphs
     };
     if paragraphs.is_empty() {
+        return tx_body
+            .child(
+                El::new("a:p")
+                    .child(base_paragraph_properties(ln))
+                    .child(El::new("a:endParaRPr").attr("lang", paragraph_language(ln))),
+            )
+            .to_xml();
+    }
+
+    let mut previous_nonblank_end = None;
+    for (index, para) in paragraphs.iter().enumerate() {
+        let blank = para.iter().all(|span| span.text.is_empty());
+        let end_span = para.last().or(previous_nonblank_end);
+        let spacing_spans = if blank {
+            end_span.map_or(&[][..], std::slice::from_ref)
+        } else {
+            para.as_slice()
+        };
+        let properties = paragraph_properties(ln, para, spacing_spans, index);
+        let runs = paragraph_runs(em, ln, para);
+        let end_mark = blank.then(|| blank_paragraph_end(em, ln, end_span));
         tx_body = tx_body.child(
             El::new("a:p")
-                .child(
-                    El::new("a:pPr")
-                        .attr_opt("algn", algn)
-                        .attr_opt("rtl", rtl.then_some(1)),
-                )
-                .child(El::new("a:endParaRPr").attr("lang", default_lang)),
+                .child(properties)
+                .raw(runs)
+                .child_opt(end_mark),
         );
-    } else {
-        let mut previous = None;
-        for (index, para) in paragraphs.iter().enumerate() {
-            let blank = para.iter().all(|span| span.text.is_empty());
-            let end_span = para.last().or(previous);
-            let spacing_spans = if blank {
-                end_span.map_or(&[][..], std::slice::from_ref)
-            } else {
-                para.as_slice()
-            };
-            let mut ppr = crate::native_text::apply_indent(
-                El::new("a:pPr")
-                    .attr_opt("algn", algn)
-                    .attr_opt("rtl", rtl.then_some(1)),
-                ln,
-                None,
-            );
-            if let Some(equation) = para.first().filter(|span| span.display_math) {
-                // Zero explicitly overrides the template's paragraph spacing.
-                ppr = ppr
-                    .child(El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", 100000)))
-                    .child(paragraph_space("a:spcBef", equation.math_margin_top_pt))
-                    .child(paragraph_space("a:spcAft", equation.math_margin_bottom_pt));
-            } else {
-                ppr = ppr.child_opt(
-                    small_paragraph_spacing(spacing_spans, ln.effective_font_size).or_else(|| {
-                        (!inherits_line_spacing(ln, para))
-                            .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size))
-                    }),
-                );
-            }
-            let ppr = ppr
-                .child_opt(crate::native_text::paragraph_bullet_font(ln))
-                .child_opt(crate::native_text::bullet(
-                    ln,
-                    paragraph_bullet_default(ln),
-                    index == 0,
-                ))
-                .child_opt(crate::native_text::tabs(ln));
-            let runs: String = para
-                .iter()
-                .map(|span| {
-                    if span.lang.is_none() && ln.style.lang.is_some() {
-                        let mut with_lang = span.clone();
-                        with_lang.lang.clone_from(&ln.style.lang);
-                        build_run_xml(em, &with_lang, ln)
-                    } else {
-                        build_run_xml(em, span, ln)
-                    }
-                })
-                .collect();
-            let mark_size = end_span.and_then(|span: &RichSpan| span.font_size);
-            let end_mark = blank.then(|| {
-                let mut style = RunStyle::for_node(ln, Some(em.sctx));
-                style.inherited = inherited_text(ln);
-                style.font_size_pt = mark_size.unwrap_or(style.font_size_pt);
-                end_paragraph_properties(&style, Some(default_lang))
-            });
-            if !blank {
-                previous = para.last();
-            }
-            tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs).child_opt(end_mark));
+        if !blank {
+            previous_nonblank_end = para.last();
         }
     }
     tx_body.to_xml()
+}
+
+fn base_paragraph_properties(ln: &LayoutNode) -> El {
+    El::new("a:pPr")
+        .attr_opt("algn", paragraph_align_attr(ln))
+        .attr_opt(
+            "rtl",
+            (ln.style.dir == presentlib_ir::TextDir::Rtl).then_some(1),
+        )
+}
+
+fn paragraph_language(ln: &LayoutNode) -> &str {
+    ln.style.lang.as_deref().unwrap_or("en-US")
+}
+
+fn paragraph_properties(
+    ln: &LayoutNode,
+    para: &[RichSpan],
+    spacing_spans: &[RichSpan],
+    index: usize,
+) -> El {
+    let properties = crate::native_text::apply_indent(base_paragraph_properties(ln), ln, None);
+    let properties = if let Some(equation) = para.first().filter(|span| span.display_math) {
+        // Zero explicitly overrides the template's paragraph spacing.
+        properties
+            .child(El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", 100000)))
+            .child(paragraph_space("a:spcBef", equation.math_margin_top_pt))
+            .child(paragraph_space("a:spcAft", equation.math_margin_bottom_pt))
+    } else {
+        properties.child_opt(
+            small_paragraph_spacing(spacing_spans, ln.effective_font_size).or_else(|| {
+                (!inherits_line_spacing(ln, para))
+                    .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size))
+            }),
+        )
+    };
+    properties
+        .child_opt(crate::native_text::paragraph_bullet_font(ln))
+        .child_opt(crate::native_text::bullet(
+            ln,
+            paragraph_bullet_default(ln),
+            index == 0,
+        ))
+        .child_opt(crate::native_text::tabs(ln))
+}
+
+fn paragraph_runs(em: &mut SlideEmitter<'_>, ln: &LayoutNode, para: &[RichSpan]) -> String {
+    para.iter()
+        .map(|span| {
+            if span.lang.is_none() && ln.style.lang.is_some() {
+                let mut with_lang = span.clone();
+                with_lang.lang.clone_from(&ln.style.lang);
+                build_run_xml(em, &with_lang, ln)
+            } else {
+                build_run_xml(em, span, ln)
+            }
+        })
+        .collect()
+}
+
+fn blank_paragraph_end(em: &SlideEmitter<'_>, ln: &LayoutNode, span: Option<&RichSpan>) -> El {
+    let mut style = RunStyle::for_node(ln, Some(em.sctx));
+    style.inherited = inherited_text(ln);
+    style.font_size_pt = span
+        .and_then(|span| span.font_size)
+        .unwrap_or(style.font_size_pt);
+    end_paragraph_properties(&style, Some(paragraph_language(ln)))
 }
 
 fn paragraph_space(tag: &'static str, points: f32) -> El {

@@ -1,6 +1,5 @@
 //! Semantic SmartArt signatures associated with the slide that references each part.
 
-use std::collections::HashMap;
 use std::io::{Read, Seek};
 
 use roxmltree::Document;
@@ -8,7 +7,7 @@ use zip::ZipArchive;
 
 use crate::pipeline::CliResult;
 
-use super::package::{parse_part, read_part};
+use super::package::{internal_xml_targets, parse_part, read_part, read_slide_relationships};
 
 const DIAGRAM: &str = "http://schemas.openxmlformats.org/drawingml/2006/diagram";
 const RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -27,26 +26,9 @@ pub(super) fn signatures(
         return Ok(Vec::new());
     }
 
-    let rels = read_part(
-        archive,
-        &format!("ppt/slides/_rels/slide{slide}.xml.rels"),
-        remaining,
-    )?;
+    let rels = read_slide_relationships(archive, slide, remaining)?;
     let rels = rels.as_deref().map(parse_part).transpose()?;
-    let targets: HashMap<_, _> = rels
-        .iter()
-        .flat_map(|doc| doc.root_element().children())
-        .filter(|node| node.has_tag_name("Relationship"))
-        .filter(|node| {
-            node.attribute("TargetMode")
-                .is_none_or(|mode| mode == "Internal")
-        })
-        .filter_map(|node| {
-            let id = node.attribute("Id")?;
-            let target = node.attribute("Target")?.strip_prefix("../diagrams/")?;
-            (!target.contains(['/', '\\']) && target.ends_with(".xml")).then_some((id, target))
-        })
-        .collect();
+    let targets = internal_xml_targets(rels.as_ref(), "../diagrams/");
 
     let mut out = Vec::new();
     for diagram in diagrams {

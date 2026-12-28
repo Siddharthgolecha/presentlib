@@ -30,6 +30,8 @@ export type CrashListener = (event: { reason: string; count: number }) => void;
 type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never;
 type RequestPayload = DistributiveOmit<WorkerRequest, "id">;
 
+type ReadyPayload = { info: BuildInfo; fonts: FontInfo[]; initMs: number };
+
 interface PendingRequest<T = unknown> {
   reqType: string;
   resolve: (value: T) => void;
@@ -56,8 +58,8 @@ export class PresentlibClient {
   private isDisposed = false;
 
   private worker: Worker | null = null;
-  private readyPromise: Promise<{ info: BuildInfo; fonts: FontInfo[]; initMs: number }> | null = null;
-  private readyPayload: { info: BuildInfo; fonts: FontInfo[]; initMs: number } | null = null;
+  private readyPromise: Promise<ReadyPayload> | null = null;
+  private readyPayload: ReadyPayload | null = null;
 
   private readonly statusListeners = new Set<StatusListener>();
   private readonly crashListeners = new Set<CrashListener>();
@@ -66,7 +68,7 @@ export class PresentlibClient {
   private readonly inFlightCompiles = new Map<number, InFlightCompile>();
 
   // Asset and font registry for crash/timeout replay
-  private readonly assets = new Map<string, Uint8Array>();
+  private assets = new Map<string, Uint8Array>();
   private readonly fonts: Uint8Array[] = [];
 
   constructor(opts?: PresentlibClientOptions) {
@@ -82,8 +84,8 @@ export class PresentlibClient {
           name: this.debug ? "presentlib-debug" : "presentlib",
         }));
 
-    void this.startWorker().catch(() => {
-      // Handled in startWorker via setStatus("failed")
+    void this.initializeWorker("loading").catch(() => {
+      // The failed status is reported by initializeWorker.
     });
   }
 
@@ -113,7 +115,7 @@ export class PresentlibClient {
   /**
    * Resolves once the compiler is ready and fonts are loaded.
    */
-  async ready(): Promise<{ info: BuildInfo; fonts: FontInfo[]; initMs: number }> {
+  async ready(): Promise<ReadyPayload> {
     if (this.isDisposed) {
       throw new Error("Client is disposed");
     }
@@ -132,20 +134,9 @@ export class PresentlibClient {
   /**
    * Retries worker initialization after a "failed" status.
    */
-  async retry(): Promise<{ info: BuildInfo; fonts: FontInfo[]; initMs: number }> {
-    if (this.isDisposed) {
-      throw new Error("Client is disposed");
-    }
-    this.setStatus("loading");
-    try {
-      const readyData = await this.startWorker();
-      await this.replayRegistry();
-      this.setStatus("idle");
-      return readyData;
-    } catch (err) {
-      this.setStatus("failed");
-      throw err;
-    }
+  async retry(): Promise<ReadyPayload> {
+    if (this.isDisposed) throw new Error("Client is disposed");
+    return this.initializeWorker("loading");
   }
 
   /**
@@ -234,89 +225,47 @@ export class PresentlibClient {
    * Bytes are copied before sending to allow worker replay.
    */
   async addAsset(path: string, bytes: Uint8Array): Promise<void> {
-    if (this.isDisposed) throw new Error("Client is disposed");
     const copy = new Uint8Array(bytes);
-    this.assets.set(path, copy);
-
-    if (this._status !== "failed" && this.worker) {
-      if (this._status === "loading" || this._status === "recovering") {
-        await this.ready();
-      }
-      if (this.isDisposed) throw new Error("Client is disposed");
-      const buffer = copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength) as ArrayBuffer;
-      await this.sendRequest(
-        {
-          type: "addAsset",
-          path,
-          bytes: buffer,
-        },
-        [buffer]
-      );
-    }
+    await this.updateRegistry(
+      () => this.sendAsset(path, copy),
+      () => this.assets.set(path, copy),
+    );
   }
 
-  /**
-   * Removes a previously registered asset.
-   */
+  /** Removes a previously registered asset. */
   async removeAsset(path: string): Promise<boolean> {
-    if (this.isDisposed) throw new Error("Client is disposed");
-    this.assets.delete(path);
-    if (this._status !== "failed" && this.worker) {
-      if (this._status === "loading" || this._status === "recovering") {
-        await this.ready();
-      }
-      if (this.isDisposed) throw new Error("Client is disposed");
-      const res = await this.sendRequest<boolean | undefined>({
-        type: "removeAsset",
-        path,
-      });
-      return res ?? true;
-    }
-    return true;
+    const removed = await this.updateRegistry(
+      () => this.sendRequest<boolean>({ type: "removeAsset", path }),
+      () => this.assets.delete(path),
+    );
+    return removed ?? true;
   }
 
-  /**
-   * Clears all registered assets.
-   */
+  /** Clears all registered assets. */
   async clearAssets(): Promise<void> {
-    if (this.isDisposed) throw new Error("Client is disposed");
-    this.assets.clear();
-    if (this._status !== "failed" && this.worker) {
-      if (this._status === "loading" || this._status === "recovering") {
-        await this.ready();
-      }
-      if (this.isDisposed) throw new Error("Client is disposed");
-      await this.sendRequest({
-        type: "clearAssets",
-      });
-    }
+    await this.updateRegistry(
+      () => this.sendRequest({ type: "clearAssets" }),
+      () => this.assets.clear(),
+    );
   }
 
-  /**
-   * Registers a custom font from bytes.
-   * Bytes are copied before sending to allow worker replay.
-   */
-  async addFont(bytes: Uint8Array): Promise<FontInfo[]> {
-    if (this.isDisposed) throw new Error("Client is disposed");
-    const copy = new Uint8Array(bytes);
-    this.fonts.push(copy);
+  /** Replaces the binary asset registry as one validated worker operation. */
+  async replaceAssets(assets: Readonly<Record<string, Uint8Array>>): Promise<void> {
+    const copies = new Map(Object.entries(assets).map(([path, bytes]) => [path, new Uint8Array(bytes)]));
+    await this.updateRegistry(() => {
+      const transfers = [...copies].map(([path, bytes]) => ({ path, bytes: new Uint8Array(bytes).buffer }));
+      return this.sendRequest({ type: "replaceAssets", assets: transfers }, transfers.map(entry => entry.bytes));
+    }, () => { this.assets = copies; });
+  }
 
-    if (this._status !== "failed" && this.worker) {
-      if (this._status === "loading" || this._status === "recovering") {
-        await this.ready();
-      }
-      if (this.isDisposed) throw new Error("Client is disposed");
-      const buffer = copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength) as ArrayBuffer;
-      const res = await this.sendRequest<FontInfo[]>(
-        {
-          type: "addFont",
-          bytes: buffer,
-        },
-        [buffer]
-      );
-      return res ?? [];
-    }
-    return [];
+  /** Registers a custom font, keeping a copy for worker recovery. */
+  async addFont(bytes: Uint8Array): Promise<FontInfo[]> {
+    const copy = new Uint8Array(bytes);
+    const fonts = await this.updateRegistry(
+      () => this.sendFont(copy),
+      () => this.fonts.push(copy),
+    );
+    return fonts ?? [];
   }
 
   async preparePlayback(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork> {
@@ -403,60 +352,58 @@ export class PresentlibClient {
     }
   }
 
-  private startWorker(): Promise<{ info: BuildInfo; fonts: FontInfo[]; initMs: number }> {
+  private initializeWorker(status: "loading" | "recovering"): Promise<ReadyPayload> {
+    const promise: Promise<ReadyPayload> = this.startWorker()
+      .then(async (data) => {
+        this.checkInitialization(promise);
+        await this.replayRegistry(promise);
+        this.checkInitialization(promise);
+        this.readyPayload = data;
+        this.setStatus("idle");
+        return data;
+      })
+      .catch((error: unknown) => {
+        if (!this.isDisposed && this.readyPromise === promise) this.setStatus("failed");
+        throw error;
+      });
+    this.readyPayload = null;
+    this.readyPromise = promise;
+    this.setStatus(status);
+    return promise;
+  }
+
+  private checkInitialization(promise: Promise<ReadyPayload>): void {
+    if (this.isDisposed) throw new Error("Client is disposed");
+    if (this.readyPromise !== promise) throw new Error("Compiler initialisation superseded");
+  }
+
+  private startWorker(): Promise<ReadyPayload> {
     this.cleanupWorker();
 
     try {
       this.worker = this.workerFactory();
     } catch (err) {
-      this.setStatus("failed");
       return Promise.reject(err instanceof Error ? err : new Error(String(err)));
     }
 
-    this.worker.addEventListener("message", this.handleWorkerMessage);
-    this.worker.addEventListener("error", this.handleWorkerError);
+    const worker = this.worker;
+    worker.addEventListener("message", this.handleWorkerMessage);
+    worker.addEventListener("error", this.handleWorkerError);
+    const id = this.nextRequestId++;
 
-    const initId = this.nextRequestId++;
-    this.readyPromise = new Promise<{ info: BuildInfo; fonts: FontInfo[]; initMs: number }>((resolve, reject) => {
+    return new Promise<ReadyPayload>((resolve, reject) => {
       const timeoutTimer = setTimeout(() => {
-        this.pendingRequests.delete(initId);
-        this.setStatus("failed");
-        reject(new Error(`Worker initialisation timed out after ${this.timeoutMs}ms`));
+        this.takePendingRequest(id)?.reject(
+          new Error(`Worker initialisation timed out after ${this.timeoutMs}ms`),
+        );
       }, this.timeoutMs);
-
-      this.pendingRequests.set(initId, {
-        reqType: "init",
-        resolve: (data: any) => {
-          clearTimeout(timeoutTimer);
-          this.readyPayload = data;
-          this.setStatus("idle");
-          resolve(data);
-        },
-        reject: (err: Error) => {
-          clearTimeout(timeoutTimer);
-          this.setStatus("failed");
-          reject(err);
-        },
-      });
+      this.pendingRequests.set(id, { reqType: "init", resolve, reject, timeoutTimer });
+      try {
+        worker.postMessage({ type: "init", id, wasmUrl: this.wasmUrl, debug: this.debug });
+      } catch (err) {
+        this.takePendingRequest(id)?.reject(err instanceof Error ? err : new Error(String(err)));
+      }
     });
-
-    const initMessage: WorkerRequest = {
-      type: "init",
-      id: initId,
-      wasmUrl: this.wasmUrl,
-      debug: this.debug,
-    };
-
-    try {
-      this.worker.postMessage(initMessage);
-    } catch (err) {
-      this.setStatus("failed");
-      const error = err instanceof Error ? err : new Error(String(err));
-      this.pendingRequests.get(initId)?.reject(error);
-      this.pendingRequests.delete(initId);
-    }
-
-    return this.readyPromise;
   }
 
   private cleanupWorker(): void {
@@ -492,124 +439,84 @@ export class PresentlibClient {
       return;
     }
 
-    // 1. Check if it's a compile response
-    if (res.type === "compiled") {
-      const inFlight = this.takeInFlightCompile(res.id);
-      if (inFlight) {
-        if (res.id === this.latestCompileRequestId) {
-          inFlight.resolve({
-            kind: "ok",
-            response: res.response,
-            elapsedMs: res.elapsedMs,
-            requestId: res.id,
-          });
-        } else {
-          inFlight.resolve({
-            kind: "stale",
-            requestId: res.id,
-          });
-        }
-
-        if (this.inFlightCompiles.size === 0 && this._status === "compiling") {
-          this.setStatus("idle");
-        }
-      }
-      return;
-    }
-
-    // 2. Check if it's a failure response
-    if (res.type === "failure") {
-      if (res.kind === "trap") {
-        this.handleTrap(res.id, res.message, res.diagnostics);
-        return;
-      }
-
-      if (res.kind === "load") {
-        const pending = this.takePendingRequest(res.id);
-        if (pending) {
-          pending.reject(new Error(`Failed to load WASM: ${res.message}`));
-        }
-        this.setStatus("failed");
-        return;
-      }
-
-      // kind === "rejected"
-      const inFlightCompile = this.takeInFlightCompile(res.id);
-      if (inFlightCompile) {
-        inFlightCompile.resolve({
-          kind: "error",
-          diagnostics: res.diagnostics ?? [
-            {
-              severity: "error",
-              code: "rejected",
-              message: res.message,
-              file: null,
-              line: null,
-              column: null,
-              slide: null,
-              nodeId: null,
-            },
-          ],
-          requestId: res.id,
-        });
-        if (this.inFlightCompiles.size === 0 && this._status === "compiling") {
-          this.setStatus("idle");
-        }
-        return;
-      }
-
-      const pending = this.takePendingRequest(res.id);
-      if (pending) {
-        pending.reject(new Error(res.message));
-      }
-      return;
-    }
-
-    // 3. Handle ready response
-    if (res.type === "ready") {
-      const pending = this.takePendingRequest(res.id);
-      if (pending) {
-        pending.resolve({
+    switch (res.type) {
+      case "compiled":
+        this.handleCompiled(res);
+        break;
+      case "failure":
+        this.handleFailure(res);
+        break;
+      case "ready":
+        this.takePendingRequest(res.id)?.resolve({
           info: res.info,
           fonts: res.fonts,
           initMs: res.initMs,
         });
-      }
-      return;
-    }
-
-    // 4. Handle pptx response
-    if (res.type === "pptx") {
-      const pending = this.takePendingRequest(res.id);
-      if (pending) {
-        pending.resolve({
+        break;
+      case "pptx":
+        this.takePendingRequest(res.id)?.resolve({
           bytes: res.bytes,
           diagnostics: res.diagnostics,
         });
-      }
-      return;
-    }
-
-    // 5. Handle inspected response
-    if (res.type === "inspected") {
-      const pending = this.takePendingRequest(res.id);
-      if (pending) {
-        pending.resolve({
-          inspection: res.inspection,
-        });
-      }
-      return;
-    }
-
-    // 6. Handle generic ok response
-    if (res.type === "ok") {
-      const pending = this.takePendingRequest(res.id);
-      if (pending) {
-        pending.resolve(res.data);
-      }
-      return;
+        break;
+      case "inspected":
+        this.takePendingRequest(res.id)?.resolve({ inspection: res.inspection });
+        break;
+      case "ok":
+        this.takePendingRequest(res.id)?.resolve(res.data);
+        break;
     }
   };
+
+  private handleCompiled(res: Extract<WorkerResponse, { type: "compiled" }>): void {
+    const inFlight = this.takeInFlightCompile(res.id);
+    if (!inFlight) return;
+
+    const outcome: CompileOutcome = res.id === this.latestCompileRequestId
+      ? { kind: "ok", response: res.response, elapsedMs: res.elapsedMs, requestId: res.id }
+      : { kind: "stale", requestId: res.id };
+    this.finishCompile(inFlight, outcome);
+  }
+
+  private handleFailure(res: Extract<WorkerResponse, { type: "failure" }>): void {
+    if (res.kind === "trap") {
+      this.handleTrap(res.id, res.message, res.diagnostics);
+      return;
+    }
+    if (res.kind === "load") {
+      const pending = this.takePendingRequest(res.id);
+      pending?.reject(new Error(`Failed to load WASM: ${res.message}`));
+      if (pending?.reqType !== "init") this.setStatus("failed");
+      return;
+    }
+
+    const inFlight = this.takeInFlightCompile(res.id);
+    if (!inFlight) {
+      this.takePendingRequest(res.id)?.reject(new Error(res.message));
+      return;
+    }
+    this.finishCompile(inFlight, {
+      kind: "error",
+      diagnostics: res.diagnostics ?? [{
+        severity: "error",
+        code: "rejected",
+        message: res.message,
+        file: null,
+        line: null,
+        column: null,
+        slide: null,
+        nodeId: null,
+      }],
+      requestId: res.id,
+    });
+  }
+
+  private finishCompile(inFlight: InFlightCompile, outcome: CompileOutcome): void {
+    inFlight.resolve(outcome);
+    if (this.inFlightCompiles.size === 0 && this._status === "compiling") {
+      this.setStatus("idle");
+    }
+  }
 
   private readonly handleWorkerError = (event: ErrorEvent): void => {
     this.handleTrap(0, event.message || "Web Worker error");
@@ -654,7 +561,7 @@ export class PresentlibClient {
     this.pendingRequests.clear();
 
     // Trigger recovery
-    void this.recover("trap");
+    this.recover();
     // After recover() has started: status is "recovering", so a listener that recompiles waits for the new worker.
     this.emitCrash("trap");
   }
@@ -663,11 +570,8 @@ export class PresentlibClient {
     this.crashCount++;
 
     // If compile timed out
-    const inFlight = this.inFlightCompiles.get(requestId);
+    const inFlight = this.takeInFlightCompile(requestId);
     if (inFlight) {
-      if (inFlight.timeoutTimer) clearTimeout(inFlight.timeoutTimer);
-      this.inFlightCompiles.delete(requestId);
-
       inFlight.resolve({
         kind: "error",
         diagnostics: [
@@ -701,7 +605,7 @@ export class PresentlibClient {
     this.pendingRequests.clear();
 
     // Trigger recovery
-    void this.recover("timeout");
+    this.recover();
     this.emitCrash("timeout");
   }
 
@@ -715,46 +619,46 @@ export class PresentlibClient {
     }
   }
 
-  private async recover(reason: string): Promise<void> {
+  private recover(): void {
     if (this.isDisposed) return;
-    this.setStatus("recovering");
+    void this.initializeWorker("recovering").catch(() => {
+      // The failed status is reported by initializeWorker.
+    });
+  }
 
-    try {
-      await this.startWorker();
-      await this.replayRegistry();
-      this.setStatus("idle");
-    } catch {
-      this.setStatus("failed");
+  private async updateRegistry<T>(send: () => Promise<T>, commit: () => void): Promise<T | undefined> {
+    if (this.isDisposed) throw new Error("Client is disposed");
+    let result: T | undefined;
+    if (this._status !== "failed" && this.worker) {
+      if (this._status === "loading" || this._status === "recovering") {
+        await this.ready();
+      }
+      result = await send();
+    }
+    if (this.isDisposed) throw new Error("Client is disposed");
+    commit();
+    return result;
+  }
+
+  private async replayRegistry(initialization: Promise<ReadyPayload>): Promise<void> {
+    for (const [path, bytes] of this.assets) {
+      this.checkInitialization(initialization);
+      await this.sendAsset(path, bytes);
+    }
+    for (const bytes of this.fonts) {
+      this.checkInitialization(initialization);
+      await this.sendFont(bytes);
     }
   }
 
-  private async replayRegistry(): Promise<void> {
-    // Replay all registered assets
-    for (const [path, bytes] of this.assets.entries()) {
-      const copy = new Uint8Array(bytes);
-      const buffer = copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength) as ArrayBuffer;
-      await this.sendRequest(
-        {
-          type: "addAsset",
-          path,
-          bytes: buffer,
-        },
-        [buffer]
-      );
-    }
+  private sendAsset(path: string, bytes: Uint8Array): Promise<void> {
+    const buffer = new Uint8Array(bytes).buffer;
+    return this.sendRequest({ type: "addAsset", path, bytes: buffer }, [buffer]);
+  }
 
-    // Replay all registered fonts
-    for (const fontBytes of this.fonts) {
-      const copy = new Uint8Array(fontBytes);
-      const buffer = copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength) as ArrayBuffer;
-      await this.sendRequest(
-        {
-          type: "addFont",
-          bytes: buffer,
-        },
-        [buffer]
-      );
-    }
+  private sendFont(bytes: Uint8Array): Promise<FontInfo[]> {
+    const buffer = new Uint8Array(bytes).buffer;
+    return this.sendRequest({ type: "addFont", bytes: buffer }, [buffer]);
   }
 
   private sendRequest<T>(

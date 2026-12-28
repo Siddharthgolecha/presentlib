@@ -43,7 +43,9 @@ export class PlaygroundApp {
   private mobileTabPreviewBtn!: HTMLElement;
 
   private bootstrapped = false;
-  private debouncedCompile!: () => void;
+  private readonly debouncedCompile = debounce(() => {
+    void this.compileProject();
+  }, 350);
   private autosaver!: ReturnType<typeof createAutosaver>;
   private themeUnsubscribe: (() => void) | null = null;
 
@@ -80,10 +82,6 @@ export class PlaygroundApp {
       await saveProject(project);
       this.store.setState({ saveStatus: "saved" });
     }, 500);
-
-    this.debouncedCompile = debounce(() => {
-      void this.compileProject();
-    }, 350);
   }
 
   private initDOM(root: HTMLElement): void {
@@ -479,6 +477,9 @@ export class PlaygroundApp {
   }
 
   private async compileProject(): Promise<void> {
+    await this.dialogs.waitForProjectReplacement();
+    // Forced compiles already read the latest project, including any queued edits.
+    this.debouncedCompile.cancel();
     const state = this.store.getState();
     const req = {
       entry: state.project.entry,
@@ -534,24 +535,19 @@ export class PlaygroundApp {
         title: "Load this example?",
         message: `"${ex.title}" replaces the current project, and your edits are discarded.`,
         confirmLabel: "Load example",
-        onConfirm: () => {
-          this.applyExample(ex);
-        },
+        onConfirm: () => void this.applyExample(ex),
       });
     } else {
-      this.applyExample(ex);
+      void this.applyExample(ex);
     }
   }
 
-  private applyExample(ex: import("../sdk/types").ExampleProject): void {
+  private async applyExample(ex: import("../sdk/types").ExampleProject): Promise<void> {
     const newProj = projectFromExample(ex);
-    this.store.setState({
-      project: newProj,
-      activeFile: newProj.entry,
-      currentSlide: 1,
-    });
+    if (!(await this.dialogs.replaceProject(newProj))) return;
     this.toast.show({ message: `Loaded "${ex.title}"`, type: "info" });
-    this.autosaver.schedule(newProj);
+    // The project subscriber skips persistence during bootstrap.
+    if (!this.bootstrapped) this.autosaver.schedule(newProj);
     void this.compileProject();
   }
 }

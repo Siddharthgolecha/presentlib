@@ -100,6 +100,7 @@ export type WorkerRequest =
   | { type: "addAsset"; id: number; path: string; bytes: ArrayBuffer }
   | { type: "removeAsset"; id: number; path: string }
   | { type: "clearAssets"; id: number }
+  | { type: "replaceAssets"; id: number; assets: { path: string; bytes: ArrayBuffer }[] }
   | { type: "addFont"; id: number; bytes: ArrayBuffer }
   | { type: "inspect"; id: number; request: CompileRequest }
   | { type: "debugTrap"; id: number }

@@ -1,6 +1,5 @@
 //! Chart settings that must survive decompile and rebuild.
 
-use std::collections::HashMap;
 use std::io::{Read, Seek};
 
 use roxmltree::{Document, Node};
@@ -8,7 +7,7 @@ use zip::ZipArchive;
 
 use crate::pipeline::CliResult;
 
-use super::package::{parse_part, read_part};
+use super::package::{internal_xml_targets, parse_part, read_part, read_slide_relationships};
 
 const CHART: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 const CHARTEX: &str = "http://schemas.microsoft.com/office/drawing/2014/chartex";
@@ -27,26 +26,10 @@ pub(super) fn signatures(
     if charts.is_empty() {
         return Ok(Vec::new());
     }
-    let rels = read_part(
-        archive,
-        &format!("ppt/slides/_rels/slide{slide}.xml.rels"),
-        remaining,
-    )?;
+    let rels = read_slide_relationships(archive, slide, remaining)?;
     let rels = rels.as_deref().map(parse_part).transpose()?;
-    let targets: HashMap<_, _> = rels
-        .iter()
-        .flat_map(|doc| doc.root_element().children())
-        .filter(|node| node.has_tag_name("Relationship"))
-        .filter(|node| {
-            node.attribute("TargetMode")
-                .is_none_or(|mode| mode == "Internal")
-        })
-        .filter_map(|node| {
-            let target = node.attribute("Target")?.strip_prefix("../charts/")?;
-            (!target.contains(['/', '\\']) && target.ends_with(".xml"))
-                .then_some((node.attribute("Id")?, target))
-        })
-        .collect();
+    let targets = internal_xml_targets(rels.as_ref(), "../charts/");
+
     let mut out = Vec::new();
     for (ordinal, chart) in charts.into_iter().enumerate() {
         if let Some(part) = chart.attribute((REL, "id")).and_then(|id| targets.get(id))

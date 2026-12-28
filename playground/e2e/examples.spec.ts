@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { PresentlibClient } from "../src/sdk/client";
 import { EXAMPLE_IDS, editorText, exampleSlideCount, exportVia, inspectPptx, loadExample, openApp, readDownload, slideCount, waitReady } from "./helpers";
 
 test.describe("examples", () => {
@@ -72,5 +73,25 @@ test.describe("examples", () => {
     await openApp(page);
     await loadExample(page, "title-slide");
     await expect.poll(() => editorText(page)).toContain("A title slide in a dozen lines");
+  });
+
+  test("loading an example compiles once", async ({ page }) => {
+    await openApp(page);
+    await page.clock.install();
+    const requests = await page.evaluateHandle(() => {
+      const { client } = (window as unknown as { __presentlib: { client: PresentlibClient } }).__presentlib;
+      const compile = client.compile.bind(client);
+      let count = 0;
+      client.compile = (request) => {
+        count++;
+        return compile(request);
+      };
+      return { count: () => count };
+    });
+
+    await loadExample(page, "title-slide");
+    await expect.poll(() => requests.evaluate((probe) => probe.count())).toBe(1);
+    await page.clock.runFor(500);
+    expect(await requests.evaluate((probe) => probe.count())).toBe(1);
   });
 });

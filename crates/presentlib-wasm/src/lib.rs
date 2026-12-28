@@ -116,6 +116,30 @@ fn diagnostics_error(diagnostics: &[Diagnostic]) -> JsValue {
     JsValue::from_str(&to_json(&diagnostics))
 }
 
+/// A set of validated binary assets staged before replacing a compiler's project assets.
+#[derive(Default)]
+#[wasm_bindgen]
+pub struct AssetBatch {
+    assets: presentlib_ir::MemoryAssets,
+}
+
+#[wasm_bindgen]
+impl AssetBatch {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Stage an asset subject to the same path and size limits as the active project.
+    #[wasm_bindgen(js_name = addAsset)]
+    pub fn add_asset(&mut self, path: &str, bytes: &[u8]) -> Result<(), JsValue> {
+        self.assets
+            .insert(path, bytes.to_vec())
+            .map(|_| ())
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    }
+}
+
 /// A compiler session: bundled fonts, uploaded assets and fonts, and the whole pipeline.
 ///
 /// Create one per worker and reuse it; construction builds the font database, which is the
@@ -234,6 +258,11 @@ impl Compiler {
     #[wasm_bindgen(js_name = clearAssets)]
     pub fn clear_assets(&mut self) {
         self.session.clear_assets();
+    }
+
+    #[wasm_bindgen(js_name = replaceAssets)]
+    pub fn replace_assets(&mut self, batch: AssetBatch) {
+        self.session.replace_assets(batch.assets);
     }
 
     /// Add a TrueType/OpenType font. Returns the faces it provides as JSON `FontInfo[]`; throws a

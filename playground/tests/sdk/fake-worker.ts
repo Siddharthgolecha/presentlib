@@ -16,6 +16,7 @@ export interface FakeWorkerConfig {
   trapErrorMessage?: string;
   shouldHangOnCompile?: boolean;
   customCompileResponse?: (req: WorkerRequest) => CompileResponse;
+  rejectRegistration?: (req: Extract<WorkerRequest, { type: "addAsset" | "addFont" }>) => boolean;
 }
 
 export class FakeWorker implements EventTarget {
@@ -183,6 +184,11 @@ export class FakeWorker implements EventTarget {
           elapsedMs: 12.3,
         });
       }, delay);
+      return;
+    }
+
+    if ((req.type === "addAsset" || req.type === "addFont") && this.config.rejectRegistration?.(req)) {
+      this.emitMessage({ type: "failure", id: req.id, kind: "rejected", message: "Rejected registration" });
       return;
     }
 

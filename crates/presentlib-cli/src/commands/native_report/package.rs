@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Seek};
 use std::path::Path;
 
@@ -44,6 +44,39 @@ pub(super) fn parse_part(bytes: &[u8]) -> CliResult<roxmltree::Document<'_>> {
     )?)
 }
 
+pub(super) fn read_slide_relationships(
+    archive: &mut zip::ZipArchive<impl Read + Seek>,
+    slide: usize,
+    remaining: &mut u64,
+) -> CliResult<Option<Vec<u8>>> {
+    read_part(
+        archive,
+        &format!("ppt/slides/_rels/slide{slide}.xml.rels"),
+        remaining,
+    )
+}
+
+/// Internal relationships to XML files directly inside a sibling package directory.
+pub(super) fn internal_xml_targets<'a>(
+    relationships: Option<&'a roxmltree::Document<'_>>,
+    target_prefix: &str,
+) -> HashMap<&'a str, &'a str> {
+    relationships
+        .into_iter()
+        .flat_map(|doc| doc.root_element().children())
+        .filter(|node| node.has_tag_name("Relationship"))
+        .filter(|node| {
+            node.attribute("TargetMode")
+                .is_none_or(|mode| mode == "Internal")
+        })
+        .filter_map(|node| {
+            let id = node.attribute("Id")?;
+            let name = node.attribute("Target")?.strip_prefix(target_prefix)?;
+            (!name.contains(['/', '\\']) && name.ends_with(".xml")).then_some((id, name))
+        })
+        .collect()
+}
+
 pub(super) fn effective_transition(effect: Transition) -> Transition {
     Transition {
         speed: None,
@@ -72,13 +105,7 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
         let size = part.size();
         let xml = read_zip_part(part, size, &mut remaining)
             .map_err(|error| format!("{name}: {error}"))?;
-        let doc = roxmltree::Document::parse_with_options(
-            std::str::from_utf8(&xml)?,
-            roxmltree::ParsingOptions {
-                nodes_limit: u32::try_from(limits.template_nodes).unwrap_or(u32::MAX),
-                ..Default::default()
-            },
-        )?;
+        let doc = parse_part(&xml)?;
         let counts = scan.slides.entry(slide).or_default();
         let effective_counts = scan.effective_slides.entry(slide).or_default();
         count_slide_signatures(&doc, counts, effective_counts);
@@ -336,7 +363,29 @@ mod tests {
 
     use presentlib_ir::security::{CompileOptions, ResourceLimits};
 
-    use super::{Counts, count_slide_signatures, scan_package};
+    use super::{Counts, count_slide_signatures, internal_xml_targets, scan_package};
+
+    #[test]
+    fn related_xml_targets_are_internal_files_in_the_requested_directory() {
+        let doc = roxmltree::Document::parse(
+            r#"<Relationships>
+                <Relationship Id="default" Target="../charts/chart1.xml"/>
+                <Relationship Id="internal" TargetMode="Internal" Target="../charts/chart2.xml"/>
+                <Relationship Id="external" TargetMode="External" Target="../charts/chart3.xml"/>
+                <Relationship Id="diagram" Target="../diagrams/data1.xml"/>
+                <Relationship Id="nested" Target="../charts/sub/chart4.xml"/>
+                <Relationship Id="backslash" Target="../charts/sub\chart5.xml"/>
+                <Relationship Id="binary" Target="../charts/chart6.bin"/>
+                <Relationship Target="../charts/chart7.xml"/>
+            </Relationships>"#,
+        )
+        .unwrap();
+        let targets = internal_xml_targets(Some(&doc), "../charts/");
+        assert_eq!(targets.len(), 2);
+        assert_eq!(targets["default"], "chart1.xml");
+        assert_eq!(targets["internal"], "chart2.xml");
+        assert!(internal_xml_targets(None, "../charts/").is_empty());
+    }
 
     #[test]
     fn reports_effective_round_radius_and_ignores_inactive_arrowheads() {

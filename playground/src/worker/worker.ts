@@ -49,26 +49,15 @@ function isTrapError(err: unknown): boolean {
 }
 
 function parseDiagnostics(err: unknown): Diagnostic[] | undefined {
-  if (typeof err === "string") {
-    try {
-      const parsed = JSON.parse(err);
-      if (Array.isArray(parsed)) {
-        return parsed as Diagnostic[];
-      }
-    } catch {
-      // not JSON
-    }
-  } else if (err && typeof err === "object" && "message" in err && typeof (err as { message: unknown }).message === "string") {
-    try {
-      const parsed = JSON.parse((err as { message: string }).message);
-      if (Array.isArray(parsed)) {
-        return parsed as Diagnostic[];
-      }
-    } catch {
-      // not JSON
-    }
+  const payload = typeof err === "object" && err !== null && "message" in err ? err.message : err;
+  if (typeof payload !== "string") return undefined;
+
+  try {
+    const parsed: unknown = JSON.parse(payload);
+    return Array.isArray(parsed) ? parsed as Diagnostic[] : undefined;
+  } catch {
+    return undefined;
   }
-  return undefined;
 }
 
 function postResponse(response: WorkerResponse, transfer?: Transferable[]): void {
@@ -135,7 +124,7 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
     return;
   }
 
-  if (!compiler) {
+  if (!compiler || !wasmModule) {
     postResponse({
       type: "failure",
       id: req.id,
@@ -209,6 +198,19 @@ function handleMessage(event: MessageEvent<WorkerRequest>): void {
           type: "ok",
           id: req.id,
         });
+        break;
+      }
+
+      case "replaceAssets": {
+        const batch = new wasmModule.AssetBatch();
+        try {
+          for (const { path, bytes } of req.assets) batch.addAsset(path, new Uint8Array(bytes));
+        } catch (error) {
+          batch.free();
+          throw error;
+        }
+        compiler.replaceAssets(batch);
+        postResponse({ type: "ok", id: req.id });
         break;
       }
 

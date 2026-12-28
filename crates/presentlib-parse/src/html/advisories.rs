@@ -319,9 +319,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
                 | "padding-right"
                 | "padding-bottom"
                 | "padding-left"
-                | "margin-top"
                 | "margin-right"
-                | "margin-bottom"
                 | "margin-left"
                 | "grid-template-columns"
                 | "grid-template-rows",
