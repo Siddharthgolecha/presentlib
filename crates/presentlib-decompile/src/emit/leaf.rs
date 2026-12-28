@@ -411,13 +411,27 @@ impl LeafEmitter<'_, '_> {
                 )
             })
             .unwrap_or_default();
+        let native_geometry = self
+            .el
+            .style
+            .native_geometry
+            .as_deref()
+            .and_then(|geometry| serde_json::to_string(geometry).ok())
+            .map(|geometry| {
+                format!(
+                    " {}=\"{}\"",
+                    presentlib_ir::freeform::NATIVE_ATTRIBUTE,
+                    html_attr_escape(&geometry)
+                )
+            })
+            .unwrap_or_default();
         let native = text.map(native_text_attrs).unwrap_or_default();
         let body = text
             .map(|tx| format_rich_paragraphs(&tx.paragraphs))
             .unwrap_or_default();
         putln!(
             self.out,
-            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}{adjustments}{freeform}{native}>{body}</shape>"
+            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}{adjustments}{freeform}{native_geometry}{native}>{body}</shape>"
         );
     }
 

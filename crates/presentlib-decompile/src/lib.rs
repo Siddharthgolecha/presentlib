@@ -805,6 +805,34 @@ mod tests {
     }
 
     #[test]
+    fn custom_geometry_guides_and_adjustment_handles_survive_roundtrip() {
+        let source = r##"<deck><slide>
+            <shape id="guided" width="180pt" height="100pt"
+                freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[0,0]},{"line":[200,0]},{"line":[200,100]},{"close"}]}]}'
+                native-geometry='{"adjustments":[{"name":"adj1","formula":"val 50000"}],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","min_x":"0","max_x":"100000","gd_ref_y":"adj1","position":{"x":"x1","y":"50"}},{"kind":"polar","gd_ref_r":"adj1","min_r":"0","max_r":"200","gd_ref_ang":"adj1","min_ang":"0","max_ang":"21600000","position":{"x":"100","y":"50"}}]}' />
+        </slide></deck>"##;
+        let original = compile_source(source);
+        let geom = |xml: &str| {
+            let start = xml.find("<a:custGeom>").unwrap();
+            let end = xml[start..].find("</a:custGeom>").unwrap() + "</a:custGeom>".len();
+            xml[start..start + end].to_owned()
+        };
+        let expected = geom(&slide_xml(&original, 1));
+        let project = decompile_pptx_bytes(&original, &DecompileOptions::default()).unwrap();
+        assert!(
+            project
+                .report
+                .warnings
+                .iter()
+                .all(|warning| warning.ooxml_tag != "a:custGeom"),
+            "{:?}",
+            project.report.warnings
+        );
+        assert!(project.files.deck_html.contains("native-geometry="));
+        assert_eq!(geom(&slide_xml(&rebuild(&project), 1)), expected);
+    }
+
+    #[test]
     fn polygon_picture_roundtrip_keeps_crop_and_editable_geometry() {
         let dir =
             std::env::temp_dir().join(format!("presentlib-picture-polygon-{}", std::process::id()));
