@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
-use presentlib_ir::{AssetSource, ImageFit, Length, is_external_reference};
+use presentlib_ir::{AssetSource, ImageFit, Length, Node, NodeKind, is_external_reference};
 
 use crate::Rect;
 use presentlib_style::ObjectFit;
@@ -20,6 +20,332 @@ pub(crate) struct ImageProbe {
 /// Cache of probed images keyed by the `src` string used in the document.
 pub(crate) type ImageDimsCache = HashMap<String, ImageProbe>;
 
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ResponsiveImageSelection {
+    pub(crate) src: String,
+    pub(crate) warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum CandidateDescriptor {
+    Width(u32),
+    Density(f32),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct SrcsetCandidate {
+    url: String,
+    descriptor: CandidateDescriptor,
+}
+
+pub(crate) fn select_responsive_image(
+    node: &Node,
+    target_width_pt: Option<f32>,
+    viewport_pt: (f32, f32),
+    export_density: f32,
+) -> ResponsiveImageSelection {
+    let fallback = match &node.kind {
+        NodeKind::Image { src, .. } => src.clone(),
+        _ => String::new(),
+    };
+    let Some(srcset) = node
+        .attrs
+        .get("srcset")
+        .filter(|value| !value.trim().is_empty())
+    else {
+        return ResponsiveImageSelection {
+            src: fallback,
+            warnings: Vec::new(),
+        };
+    };
+    let (candidates, mut warnings) = parse_srcset(srcset);
+    if candidates.is_empty() {
+        return ResponsiveImageSelection {
+            src: fallback,
+            warnings,
+        };
+    }
+    let has_width = candidates
+        .iter()
+        .any(|candidate| matches!(candidate.descriptor, CandidateDescriptor::Width(_)));
+    let has_density = candidates
+        .iter()
+        .any(|candidate| matches!(candidate.descriptor, CandidateDescriptor::Density(_)));
+    if has_width && has_density {
+        warnings.push("srcset cannot mix width and density descriptors".to_string());
+        return ResponsiveImageSelection {
+            src: fallback,
+            warnings,
+        };
+    }
+    let mut local_candidates = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        if is_external_reference(&candidate.url)
+            && !presentlib_ir::security::safe_raster_data_url(&candidate.url)
+        {
+            warnings.push(format!(
+                "external srcset candidate `{}` is ignored",
+                candidate.url
+            ));
+        } else {
+            local_candidates.push(candidate);
+        }
+    }
+    let mut candidates = local_candidates;
+    if candidates.is_empty() {
+        warnings.push("srcset has no local image candidates".to_string());
+        return ResponsiveImageSelection {
+            src: fallback,
+            warnings,
+        };
+    }
+    candidates.sort_by(|left, right| {
+        descriptor_value(left.descriptor)
+            .total_cmp(&descriptor_value(right.descriptor))
+            .then_with(|| left.url.cmp(&right.url))
+    });
+    let density = if export_density.is_finite() && export_density > 0.0 {
+        export_density
+    } else {
+        1.0
+    };
+    let selected = if has_width {
+        let (slot_width, size_warnings) = node
+            .attrs
+            .get("sizes")
+            .map(|sizes| resolve_sizes(sizes, viewport_pt))
+            .unwrap_or((None, Vec::new()));
+        warnings.extend(size_warnings);
+        let slot_width = slot_width
+            .or(target_width_pt)
+            .filter(|width| width.is_finite() && *width > 0.0)
+            .unwrap_or(viewport_pt.0);
+        let required_width = slot_width / RESPONSIVE_PX_TO_PT * density;
+        candidates
+            .iter()
+            .find(|candidate| descriptor_value(candidate.descriptor) >= required_width)
+            .or_else(|| candidates.last())
+    } else {
+        candidates
+            .iter()
+            .find(|candidate| descriptor_value(candidate.descriptor) >= density)
+            .or_else(|| candidates.last())
+    };
+    ResponsiveImageSelection {
+        src: selected
+            .map(|candidate| candidate.url.clone())
+            .unwrap_or(fallback),
+        warnings,
+    }
+}
+
+fn descriptor_value(descriptor: CandidateDescriptor) -> f32 {
+    match descriptor {
+        CandidateDescriptor::Width(width) => width as f32,
+        CandidateDescriptor::Density(density) => density,
+    }
+}
+
+fn parse_srcset(srcset: &str) -> (Vec<SrcsetCandidate>, Vec<String>) {
+    let mut rest = srcset.trim();
+    let mut candidates = Vec::new();
+    let mut warnings = Vec::new();
+    while !rest.is_empty() {
+        rest = rest.trim_start_matches(|ch: char| ch.is_ascii_whitespace() || ch == ',');
+        if rest.is_empty() {
+            break;
+        }
+        let data_url = rest.to_ascii_lowercase().starts_with("data:");
+        let url_end = rest
+            .find(|ch: char| ch.is_ascii_whitespace() || (!data_url && ch == ','))
+            .unwrap_or(rest.len());
+        let mut url = &rest[..url_end];
+        rest = &rest[url_end..];
+        let ended_with_separator = if data_url {
+            url.ends_with(',')
+        } else {
+            rest.starts_with(',')
+        };
+        if data_url && ended_with_separator {
+            url = url.trim_end_matches(',');
+        }
+        if ended_with_separator {
+            rest = rest.trim_start_matches(',');
+        }
+        if url.is_empty() {
+            warnings.push("srcset contains an empty candidate URL".to_string());
+            continue;
+        }
+        let descriptor = if ended_with_separator {
+            CandidateDescriptor::Density(1.0)
+        } else {
+            rest = rest.trim_start_matches(|ch: char| ch.is_ascii_whitespace());
+            let descriptor_end = rest.find(',').unwrap_or(rest.len());
+            let tokens: Vec<&str> = rest[..descriptor_end].split_whitespace().collect();
+            rest = if descriptor_end < rest.len() {
+                &rest[descriptor_end + 1..]
+            } else {
+                ""
+            };
+            match parse_descriptor(&tokens) {
+                Some(descriptor) => descriptor,
+                None => {
+                    warnings.push(format!("invalid srcset descriptor for `{url}`"));
+                    continue;
+                }
+            }
+        };
+        if !url.is_empty() {
+            candidates.push(SrcsetCandidate {
+                url: url.to_string(),
+                descriptor,
+            });
+        }
+    }
+    (candidates, warnings)
+}
+
+fn parse_descriptor(tokens: &[&str]) -> Option<CandidateDescriptor> {
+    match tokens {
+        [] => Some(CandidateDescriptor::Density(1.0)),
+        [token] if token.ends_with('w') => {
+            let width = token[..token.len() - 1].parse::<u32>().ok()?;
+            (width > 0).then_some(CandidateDescriptor::Width(width))
+        }
+        [token] if token.ends_with('x') => {
+            let density = token[..token.len() - 1].parse::<f32>().ok()?;
+            (density.is_finite() && density > 0.0).then_some(CandidateDescriptor::Density(density))
+        }
+        _ => None,
+    }
+}
+
+fn resolve_sizes(sizes: &str, viewport_pt: (f32, f32)) -> (Option<f32>, Vec<String>) {
+    let mut warnings = Vec::new();
+    for component in split_sizes(sizes) {
+        let (conditions, length) = match parse_sizes_component(component) {
+            Some(parsed) => parsed,
+            None => {
+                warnings.push(format!(
+                    "unsupported sizes component `{}`",
+                    component.trim()
+                ));
+                continue;
+            }
+        };
+        let Some(width) = parse_size_length(length, viewport_pt) else {
+            warnings.push(format!("unsupported sizes length `{}`", length.trim()));
+            continue;
+        };
+        if conditions.is_empty() {
+            return (Some(width), warnings);
+        } else {
+            match conditions_match(&conditions, viewport_pt) {
+                Some(true) => return (Some(width), warnings),
+                Some(false) => {}
+                None => warnings.push(format!(
+                    "unsupported sizes media condition in `{}`",
+                    component.trim()
+                )),
+            }
+        }
+    }
+    (Some(viewport_pt.0), warnings)
+}
+
+fn split_sizes(sizes: &str) -> Vec<&str> {
+    let mut depth = 0usize;
+    let mut start = 0usize;
+    let mut components = Vec::new();
+    for (index, ch) in sizes.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => {
+                components.push(&sizes[start..index]);
+                start = index + ch.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    components.push(&sizes[start..]);
+    components
+}
+
+fn parse_sizes_component(component: &str) -> Option<(Vec<&str>, &str)> {
+    let mut rest = component.trim();
+    let mut conditions = Vec::new();
+    while rest.starts_with('(') {
+        let end = rest.find(')')?;
+        conditions.push(rest[1..end].trim());
+        rest = rest[end + 1..].trim_start();
+        if rest.is_empty() {
+            return None;
+        }
+        if rest.starts_with("and ") {
+            rest = rest[4..].trim_start();
+        } else if !rest.starts_with('(') {
+            break;
+        }
+    }
+    (!rest.is_empty()).then_some((conditions, rest))
+}
+
+fn conditions_match(conditions: &[&str], viewport_pt: (f32, f32)) -> Option<bool> {
+    for condition in conditions {
+        if !media_condition_matches(condition, viewport_pt)? {
+            return Some(false);
+        }
+    }
+    Some(true)
+}
+
+fn media_condition_matches(condition: &str, viewport_pt: (f32, f32)) -> Option<bool> {
+    let (feature, value) = condition.split_once(':')?;
+    let feature = feature.trim().to_ascii_lowercase();
+    let value = value.trim();
+    match feature.as_str() {
+        "orientation" => match value.to_ascii_lowercase().as_str() {
+            "portrait" => Some(viewport_pt.1 >= viewport_pt.0),
+            "landscape" => Some(viewport_pt.0 > viewport_pt.1),
+            _ => None,
+        },
+        "min-width" | "max-width" | "min-height" | "max-height" => {
+            let threshold = parse_size_length(value, viewport_pt)?;
+            let dimension = if feature.ends_with("width") {
+                viewport_pt.0
+            } else {
+                viewport_pt.1
+            };
+            if feature.starts_with("min-") {
+                Some(dimension >= threshold)
+            } else {
+                Some(dimension <= threshold)
+            }
+        }
+        _ => None,
+    }
+}
+
+fn parse_size_length(raw: &str, viewport_pt: (f32, f32)) -> Option<f32> {
+    let raw = raw.trim();
+    let lower = raw.to_ascii_lowercase();
+    let viewport = if let Some(number) = lower.strip_suffix("vw") {
+        Some((number.parse::<f32>().ok()?, viewport_pt.0))
+    } else if let Some(number) = lower.strip_suffix("vh") {
+        Some((number.parse::<f32>().ok()?, viewport_pt.1))
+    } else {
+        None
+    };
+    if let Some((number, dimension)) = viewport {
+        return (number.is_finite() && number >= 0.0).then_some(dimension * number / 100.0);
+    }
+    match presentlib_ir::units::parse_length(raw).ok()? {
+        Length::Pt(points) if points.is_finite() && points >= 0.0 => Some(points),
+        _ => None,
+    }
+}
+
 /// Fallback scale when opposing crop edges leave no visible source.
 const EMPTY_CROP_FALLBACK_FRACTION: f32 = 0.05;
 /// Aspect-ratio slack before a cover crop is applied.
@@ -28,6 +354,7 @@ const COVER_ASPECT_TOLERANCE: f32 = 1.01;
 const CROP_EPSILON: f32 = 0.001;
 /// Bytes at the start of a GIF that hold the signature and logical screen size.
 const GIF_HEADER_LEN: usize = 10;
+const RESPONSIVE_PX_TO_PT: f32 = 0.75;
 
 /// Probe `src` once per layout pass. Decode supported inline raster images locally.
 pub(crate) fn probe_image<'c>(
@@ -318,7 +645,7 @@ pub(crate) fn fit_css_object(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use presentlib_ir::MemoryAssets;
+    use presentlib_ir::{ImageFit, MemoryAssets, NodeKind};
 
     /// A real, fully valid PNG of the given size.
     fn png_header(w: u32, h: u32) -> Vec<u8> {
@@ -365,5 +692,100 @@ mod tests {
         assert!(missing.error.unwrap().contains("missing.png"));
         let inline = probe_image("data:image/png;base64,AA", source, &mut cache);
         assert!(inline.dims.is_none() && inline.error.is_none());
+    }
+
+    #[test]
+    fn responsive_candidates_select_by_width_sizes_density_and_order() {
+        let mut node = Node::new(
+            "image",
+            NodeKind::Image {
+                src: "fallback.png".into(),
+                fit: ImageFit::Contain,
+                crop: None,
+            },
+        );
+        node.attrs.insert(
+            "srcset".into(),
+            "large.png 400w, small.png 160w, medium.png 240w".into(),
+        );
+        assert_eq!(
+            select_responsive_image(&node, Some(120.0), (960.0, 540.0), 1.0).src,
+            "small.png"
+        );
+        node.attrs.insert(
+            "srcset".into(),
+            "medium.png 240w, large.png 400w, small.png 160w".into(),
+        );
+        assert_eq!(
+            select_responsive_image(&node, Some(120.0), (960.0, 540.0), 1.0).src,
+            "small.png"
+        );
+        node.attrs
+            .insert("sizes".into(), "(min-width: 600pt) 50vw, 60pt".into());
+        assert_eq!(
+            select_responsive_image(&node, Some(120.0), (960.0, 540.0), 1.0).src,
+            "large.png"
+        );
+        node.attrs
+            .insert("sizes".into(), "60pt, (min-width: 600pt) 50vw".into());
+        assert_eq!(
+            select_responsive_image(&node, Some(120.0), (960.0, 540.0), 1.0).src,
+            "small.png"
+        );
+        node.attrs.remove("sizes");
+        assert_eq!(
+            select_responsive_image(&node, Some(120.0), (960.0, 540.0), 2.0).src,
+            "large.png"
+        );
+    }
+
+    #[test]
+    fn responsive_density_candidates_default_to_one_x_and_use_export_density() {
+        let mut node = Node::new(
+            "image",
+            NodeKind::Image {
+                src: "fallback.png".into(),
+                fit: ImageFit::Contain,
+                crop: None,
+            },
+        );
+        node.attrs
+            .insert("srcset".into(), "retina.png 2x, standard.png 1x".into());
+        assert_eq!(
+            select_responsive_image(&node, Some(120.0), (960.0, 540.0), 1.0).src,
+            "standard.png"
+        );
+        assert_eq!(
+            select_responsive_image(&node, Some(120.0), (960.0, 540.0), 1.5).src,
+            "retina.png"
+        );
+    }
+
+    #[test]
+    fn responsive_candidates_ignore_invalid_sets_and_keep_fallback() {
+        let mut node = Node::new(
+            "image",
+            NodeKind::Image {
+                src: "fallback.png".into(),
+                fit: ImageFit::Contain,
+                crop: None,
+            },
+        );
+        node.attrs.insert("srcset".into(), "bad.png 0w".into());
+        let selected = select_responsive_image(&node, Some(120.0), (960.0, 540.0), 1.0);
+        assert_eq!(selected.src, "fallback.png");
+        assert!(!selected.warnings.is_empty());
+        node.attrs.insert(
+            "srcset".into(),
+            "https://example.test/remote.png 3x, local.png 1x".into(),
+        );
+        let selected = select_responsive_image(&node, Some(120.0), (960.0, 540.0), 2.0);
+        assert_eq!(selected.src, "local.png");
+        assert!(
+            selected
+                .warnings
+                .iter()
+                .any(|warning| warning.contains("external"))
+        );
     }
 }

@@ -326,14 +326,20 @@ mod tests {
                 <source media="(min-width: 900pt)" src="landscape.png" />
                 <img src="fallback.png" alt="Image description" />
             </picture></box></slide></deck>"#;
-        for (size, expected) in [
+        for (size, expected_src) in [
             ("16:9", "landscape.png"),
-            ("540x960", "portrait.png"),
+            ("540x960", "fallback.png"),
             ("700x700", "fallback.png"),
         ] {
             let deck = parse_deck(&markup.replace("SIZE", size), None).unwrap();
             let picture = &deck.slides[0].root.children()[0].children()[0];
-            assert!(matches!(&picture.kind, NodeKind::Image { src, .. } if src == expected));
+            assert!(matches!(&picture.kind, NodeKind::Image { src, .. } if src == expected_src));
+            if size == "540x960" {
+                assert_eq!(
+                    picture.attrs.get("srcset").map(String::as_str),
+                    Some("portrait.png 1x, portrait-2x.png 2x")
+                );
+            }
             assert_eq!(picture.alt_text(), Some("Image description"));
             let diagnostic = deck
                 .diagnostics
