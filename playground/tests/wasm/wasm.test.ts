@@ -4,6 +4,10 @@
 // with a visible reason, and FAILS when CI is set. Run: `npx vitest run tests/wasm`.
 
 import { beforeAll, describe, expect, it } from "vitest";
+// @ts-ignore (the Playground keeps Node types out of its application surface)
+import { readFileSync } from "node:fs";
+// @ts-ignore (the Playground keeps Node types out of its application surface)
+import { fileURLToPath } from "node:url";
 import { defaultExampleId, examples } from "../../src/examples";
 import type { CompileResponse, Diagnostic } from "../../src/sdk/types";
 import {
@@ -209,6 +213,40 @@ describeWithWasm("presentlib-wasm (Node)", () => {
       expect(c.removeAsset("logo.png")).toBe(true);
       c.clearAssets();
     });
+  });
+
+  it("keeps both corporate-template masters and their selected layouts in real WASM export", async () => {
+    const compiler = await newCompiler();
+    const template = new Uint8Array(readFileSync(fileURLToPath(
+      new URL("../../../test-support/templates/fixture-rev1.potx", import.meta.url),
+    )));
+    compiler.addAsset("brand/fixture.potx", template);
+    const files = {
+      "sources/deck.html": `<deck template="../brand/fixture.potx" bind="auto" footers="template">
+        <slide layout="Light/Title and Content"><h1>Light title</h1><p>Light content</p></slide>
+        <slide layout="Dark/Title and Content"><h1 placeholder="title">Dark title</h1></slide>
+      </deck>`,
+    };
+
+    const response = compile(compiler, files, "sources/deck.html");
+    expect(response.ok, describeDiagnostics(response.diagnostics)).toBe(true);
+    expect(response.svgs).toHaveLength(2);
+    expect(response.svgs.join("\n")).toContain("Dark title");
+
+    const zip = unzip(pptxBytes(compiler, files, "sources/deck.html"));
+    expect(zip["ppt/slideMasters/slideMaster1.xml"]).toBeDefined();
+    expect(zip["ppt/slideMasters/slideMaster2.xml"]).toBeDefined();
+    expect(zip["ppt/theme/theme2.xml"]).toBeDefined();
+    expect(entryText(zip, "ppt/slides/_rels/slide1.xml.rels")).toContain(
+      "../slideLayouts/slideLayout2.xml",
+    );
+    expect(entryText(zip, "ppt/slides/_rels/slide2.xml.rels")).toContain(
+      "../slideLayouts/slideLayout8.xml",
+    );
+    const darkSlide = entryText(zip, "ppt/slides/slide2.xml");
+    expect(darkSlide).toContain('<p:ph type="title"');
+    expect(darkSlide).toContain('<p:ph type="ftr" idx="11"');
+    expect(darkSlide).toContain("<a:t>Dark title</a:t>");
   });
 
   describe("(i) fuzz corpus", () => {
