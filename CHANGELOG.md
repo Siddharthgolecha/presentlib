@@ -48,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fix native Zoom tile placement so PowerPoint displays slides without overlapping agenda thumbnails.
 - Nested list items in a list bound to a template placeholder take the layout's own paragraph levels, such as a smaller second level, in the preview and in PowerPoint. A list that sets its own size keeps it at every level.
 - A paragraph bound to a template content placeholder writes `buNone`. PowerPoint drew the master's body bullet in front of it, which the preview did not show.
 - Decompile a group of one shape as that shape.
