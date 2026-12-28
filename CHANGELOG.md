@@ -7,41 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-
-- Select local responsive image candidates using `srcset` width or density descriptors and `sizes`, after choosing the slide-appropriate `<picture>` source.
-- Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors.
-- Use named or unnamed `@container` width queries on explicitly sized containers. The CLI warns when the final width changes the result.
-- Shorten fixed-width text with `text-overflow: ellipsis` or `line-clamp`, retaining editable visible text and reporting truncation.
-- Add opt-in ES module entry namespaces and a browser SDK switch for the isolated script worker.
-- Add strict, guided, and brand-only template fidelity profiles with separate Theme, Typography, Layout, and Master/Footer results.
-- Render supported GLB models at their initial camera view in the Playground editor, with a poster fallback.
-- Preserve supported custom shape guides and adjustment handles, curved and compound picture-mask paths, and video caption placement in PowerPoint round trips.
-
-### Fixed
-
-- Honor tight line spacing in editable text and table cells, and report when the compiler applies its minimum spacing.
-- Match supported CSS stacking contexts in SVG and PPTX and scale explicit groups without flattening their children.
-
 ## [0.11.0] - 2026-12-29
 
 ### Added
 
-- Add `<model3d src="model.glb" poster="model.png">` for self-contained glTF 2.0 models. Set `yaw`, `pitch` and `roll` to choose the initial view. The supplied PNG is used for SVG previews and as the PowerPoint fallback; browser previews do not render or animate the model itself. `inspect --native` reports the model identity, asset size and view, and `verify --native` compares them after a decompile and rebuild. Try [`examples/model3d`](examples/model3d/README.md).
-- Add local WebVTT captions and subtitles with `<video><track src="…" kind="captions" srclang="en" label="English" /></video>`. Browser playback uses `default` to select the initial track. PowerPoint uses its own caption setting; the export keeps the authored default for decompilation but does not force it in PowerPoint. Try the [media deck](examples/guide/03-content/media/deck.html).
-- Recover editable freeform shapes from literal DrawingML line and Bézier paths, including fill, stroke and closure. Decompile reports formula-driven geometry it cannot preserve.
-- Rotate explicit groups with `transform: rotate(...)` and `transform-origin`. The PowerPoint export keeps the group and its child objects, including attached connectors, instead of flattening the group into a picture.
+- Add `<model3d src="model.glb" poster="model.png">` for self-contained glTF 2.0 models. Set `yaw`, `pitch` and `roll` to choose the initial view. The Playground can render supported models at that view, with the PNG as a fallback. Static SVG exports use the poster, and browser model animation is not supported. `inspect --native` reports model identity, asset size and view; `verify --native` compares them after a round trip. Try [`examples/model3d`](examples/model3d/README.md).
+- Add local WebVTT captions and subtitles with `<video><track src="…" kind="captions" srclang="en" label="English" /></video>`. PowerPoint round trips retain supported media or slide caption placement. Browser playback uses `default` to select the initial track and displays captions on the video; PowerPoint uses its own caption selection setting. Try the [media deck](examples/guide/03-content/media/deck.html).
+- Recover editable freeform shapes from literal DrawingML line and Bézier paths, including supported guides and adjustment handles. Decompile reports formula-driven path coordinates it cannot preserve.
+- Rotate or uniformly scale explicit groups around `transform-origin` while keeping their PowerPoint children editable and connectors attached.
+- Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors.
+- Use named or unnamed `@container` width queries on explicitly sized containers. The CLI warns when the final layout width changes the result; it does not re-run fluid queries.
+- Shorten fixed-width text with `text-overflow: ellipsis` or `line-clamp`, retaining editable visible text and reporting truncation.
 - Use `calc()`, `min()`, `max()` and `clamp()` to mix absolute lengths and percentages in sizes and offsets. For example, `width: calc(100% - 24pt)` uses the same percentage basis as `width: 100%`.
 - Use `repeat(auto-fit, minmax(160pt, 1fr))` on an explicit Grid axis to collapse empty tracks and give the space to populated tracks. Use `auto-fill` to keep the empty tracks instead.
 - List fallback faces in `font-family`. If the first available face lacks a glyph, Presentlib tries the next face. Measurement, SVG previews and editable PowerPoint text runs use the resolved faces, and runs that use a theme face keep their native theme reference.
 - Number figures or sections with `counter-reset`, `counter-increment` and `counter()` in generated text. Counters follow document order across slides, and the numbers export as editable text.
 - Clip a picture with one simple `clip-path: polygon(...)` using percentages or lengths. Presentlib intersects the polygon with the existing crop and exports an editable picture mask.
 - Put a linear or radial gradient over a local background image. SVG paints the image first; PowerPoint keeps the gradient and picture as editable layers grouped with the object.
-- Choose a `<picture>` source using the slide’s width, height or orientation. Presentlib takes the first `srcset` candidate of the first matching supported source, or uses `<img src>` when none matches.
+- Choose a `<picture>` source using the slide’s width, height or orientation, then select a local `srcset` candidate using width or density descriptors and `sizes`. The child `<img src>` is the fallback.
 - Add `--fail-on-unsupported` to `build` and `lint`. It makes skipped HTML tags and unsupported CSS selectors, declarations and values fail the command with source locations. `--strict` keeps its existing behavior.
-- Load project-local ES modules with `<script type="module">`. Relative imports resolve from the importing file. Entry exports are available to deck expressions, and a default export is available as `moduleExports.default`. Classic scripts still work as before.
-- Run scripted decks in the Playground, including components, loops, conditions and interpolations with uploaded project data. The script worker runs QuickJS separately from the compiler and restarts after a timeout. Try the [library visits deck](examples/guide/05-data-driven-decks/modules/deck.html).
+- Load project-local ES modules with `<script type="module">`. Relative imports resolve from the importing file. Entry exports are available to deck expressions; add `namespace="name"` to expose them under `moduleExports.name` without adding globals. Classic scripts still work as before.
+- Run scripted decks in the Playground, including components, loops, conditions and interpolations with uploaded project data. The isolated QuickJS worker restarts after a timeout, and browser SDK callers can opt out of script expansion. Try the [library visits deck](examples/guide/05-data-driven-decks/modules/deck.html).
 - Upload a `.potx` or `.pptx` in the Playground and reference it with `<deck template="…">`. Export inherits the master, layout and theme and keeps editable placeholders, whether bound explicitly or with `bind="auto"`. Use `footers="template"` for inherited footers. [Template administration stays in the CLI](docs/playground.md#using-a-powerpoint-template).
+- Use `--fidelity=strict|guided|brand-only` to separate template adherence from layout correctness. Reports show Theme, Typography, Layout, and Master/Footer outcomes and count exceptions separately.
 - Align unequal rows in native PowerPoint `aligned` equations, SVG previews and width checks. Decompile preserves the alignment tabs.
 - Set space above and below display equations in text slots with `margin-top` and `margin-bottom`. Both default to zero.
 - Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
@@ -50,7 +38,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Preserve Flexbox gaps when automatic margins absorb the remaining space, including in reversed and right-to-left layouts.
 - Center contained pictures at their natural aspect ratio in PowerPoint, including images stretched by flex layouts.
-- Preserve simple closed polygon picture masks and their crops when decompiling and rebuilding PowerPoint presentations.
+- Preserve supported polygon, curved, and compound picture-mask paths and crops in PowerPoint round trips. SVG previews show compound holes; PowerPoint knockout differences are reported.
+- Honor tight line spacing in editable text and table cells, and report when the compiler applies its minimum spacing.
+- Match supported CSS stacking contexts in SVG and PPTX and report cases that would require breaking editable groups.
 - Prevent a duplicate Playground compile from interrupting fullscreen transitions after loading an example.
 - Place embedded shapes in the correct cell in SVG previews of right-to-left tables.
 - Match PowerPoint data-bar and sparkline geometry in SVG previews of narrow table cells.
