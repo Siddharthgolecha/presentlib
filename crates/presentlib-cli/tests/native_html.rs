@@ -1499,3 +1499,24 @@ fn table_fonts_and_empty_paragraphs_agree_in_powerpoint_and_previews() {
     };
     assert!((y("After") - y("Before") - 80.0).abs() < 0.01);
 }
+
+#[test]
+fn contained_pictures_use_centered_aspect_preserving_transforms() {
+    let source = r#"<deck><slide>
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" fit="contain" x="10pt" y="20pt" width="300pt" height="100pt" />
+        <svg viewBox="0 0 400 100" x="10pt" y="150pt" width="300pt" height="200pt"><circle cx="50" cy="50" r="40"/></svg>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let pptx = render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    for (x, y, w, h) in [(110, 20.0, 100, 100), (10, 212.5, 300, 75)] {
+        let transform = format!(
+            r#"<a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/>"#,
+            x * 12700,
+            y * 12700.0,
+            w * 12700,
+            h * 12700
+        );
+        assert!(xml.contains(&transform), "{xml}");
+    }
+}

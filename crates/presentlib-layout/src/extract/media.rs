@@ -21,9 +21,15 @@ pub(super) fn image_geometry(
         return (None, None);
     };
     let style = &styled.style;
-    if style.object_fit.is_some() || style.object_position.is_some() || style.clip_inset.is_some() {
+    let css_geometry =
+        style.object_fit.is_some() || style.object_position.is_some() || style.clip_inset.is_some();
+    if css_geometry || *fit == ImageFit::Contain {
         if let Some(dims) = probe_image_dims(src, cx.env.assets, cx.img_cache) {
-            let bounds = content_box(rect, padding);
+            let bounds = if css_geometry {
+                content_box(rect, padding)
+            } else {
+                rect
+            };
             let object_fit = style.object_fit.unwrap_or(match fit {
                 ImageFit::Contain => ObjectFit::Contain,
                 ImageFit::Cover => ObjectFit::Cover,
@@ -38,11 +44,13 @@ pub(super) fn image_geometry(
             let (visible, crop) = fit_css_object(bounds, clip, dims, *crop, placement);
             return (Some(visible), crop);
         }
-        cx.diagnostic(
-            styled,
-            DiagnosticLevel::Advisory,
-            "CSS image fitting needs intrinsic image dimensions".into(),
-        );
+        if css_geometry {
+            cx.diagnostic(
+                styled,
+                DiagnosticLevel::Advisory,
+                "CSS image fitting needs intrinsic image dimensions".into(),
+            );
+        }
     }
     (
         None,

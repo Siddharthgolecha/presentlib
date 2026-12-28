@@ -29,7 +29,7 @@ const CROP_EPSILON: f32 = 0.001;
 /// Bytes at the start of a GIF that hold the signature and logical screen size.
 const GIF_HEADER_LEN: usize = 10;
 
-/// Probe `src` once per layout pass. Inline `data:` URIs and URLs are not read from the project.
+/// Probe `src` once per layout pass. Decode supported inline raster images locally.
 pub(crate) fn probe_image<'c>(
     src: &str,
     assets: AssetSource<'_>,
@@ -49,6 +49,14 @@ pub(crate) fn probe_image_dims(
 }
 
 fn probe_uncached(src: &str, assets: AssetSource<'_>) -> ImageProbe {
+    if presentlib_ir::security::safe_raster_data_url(src) {
+        return ImageProbe {
+            dims: assets
+                .read_image(src)
+                .and_then(|(_, bytes)| image_dimensions_from_bytes(&bytes, src)),
+            error: None,
+        };
+    }
     if src.is_empty() || is_external_reference(src) {
         return ImageProbe::default();
     }

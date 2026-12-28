@@ -13,6 +13,7 @@ const ELLIPSE_RADIUS_RATIO: f32 = 0.49;
 
 /// The parts of a `<p:pic>` that differ between plain, SVG and media pictures.
 struct PicContent<'a> {
+    frame: presentlib_layout::Rect,
     id: u32,
     name: &'a str,
     blip: El,
@@ -89,7 +90,7 @@ fn emit_pic(em: &mut SlideEmitter<'_>, ln: &LayoutNode, content: PicContent<'_>)
         .child_opt(content.src_rect)
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
     let sp_pr = El::new("p:spPr")
-        .raw(xfrm_xml_at(ln, ln.image_content_rect.unwrap_or(ln.rect)))
+        .raw(xfrm_xml_at(ln, content.frame))
         .raw(picture_geom_xml(ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
@@ -103,6 +104,7 @@ pub fn emit_picture(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, rid: &s
         em,
         ln,
         PicContent {
+            frame: ln.image_content_rect.unwrap_or(ln.rect),
             id,
             name: node_name(ln, "image"),
             blip: El::new("a:blip").attr("r:embed", rid),
@@ -116,6 +118,7 @@ pub fn emit_svg_picture(
     em: &mut SlideEmitter<'_>,
     id: u32,
     ln: &LayoutNode,
+    frame: presentlib_layout::Rect,
     png_rid: &str,
     svg_rid: &str,
 ) {
@@ -137,6 +140,7 @@ pub fn emit_svg_picture(
         em,
         ln,
         PicContent {
+            frame,
             id,
             name: node_name(ln, "svg"),
             blip,
@@ -183,6 +187,7 @@ pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs
         em,
         inputs.ln,
         PicContent {
+            frame: inputs.ln.image_content_rect.unwrap_or(inputs.ln.rect),
             id: inputs.id,
             name: node_name(inputs.ln, default_name),
             blip: El::new("a:blip").attr("r:embed", inputs.poster_rid),

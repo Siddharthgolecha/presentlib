@@ -12,6 +12,30 @@ use crate::svg_png::MIN_SVG_EXTENT_PT;
 /// Relative aspect-ratio difference below which a drawing already fits its frame.
 const ASPECT_TOLERANCE: f32 = 1e-3;
 
+/// Place a meet-aligned drawing inside its allocated viewport.
+pub(crate) fn meet_frame(
+    svg: &str,
+    frame: presentlib_layout::Rect,
+) -> Option<presentlib_layout::Rect> {
+    let (_, tag) = root_tag(svg)?;
+    let attrs = attributes(tag);
+    let find = |name: &str| attrs.iter().find(|a| a.name.eq_ignore_ascii_case(name));
+    let [_, _, w, h] = view_box_numbers(find("viewBox")?.value)?;
+    let (ax, ay, slice) = alignment(find("preserveAspectRatio").map_or("", |a| a.value))?;
+    if slice || frame.width <= 0.0 || frame.height <= 0.0 {
+        return None;
+    }
+    let scale = (frame.width / w).min(frame.height / h);
+    let width = w * scale;
+    let height = h * scale;
+    Some(presentlib_layout::Rect {
+        x: frame.x + ax * (frame.width - width),
+        y: frame.y + ay * (frame.height - height),
+        width,
+        height,
+    })
+}
+
 /// Match the root viewport to the picture frame. Very thin frames also need an explicit
 /// stretch after fitting, as rounding the intrinsic SVG dimensions in PowerPoint can add
 /// letterboxing even when the authored aspect ratio matches.

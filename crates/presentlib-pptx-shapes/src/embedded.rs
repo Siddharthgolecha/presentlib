@@ -96,8 +96,21 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
         .then(|| ln.node.attrs.get("fallback-png"))
         .flatten()
         .and_then(|png| BASE64_STANDARD.decode(png).ok());
-    // PowerPoint stretches the picture to its frame, so give the drawing the frame's shape first.
-    let frame = ln.image_content_rect.unwrap_or(ln.rect);
+    let mut frame = ln.image_content_rect.unwrap_or(ln.rect);
+    if ln.image_content_rect.is_none()
+        && ln.image_src_rect.is_none()
+        && (ln.node.tag == "svg"
+            || matches!(
+                ln.node.kind,
+                presentlib_ir::NodeKind::Image {
+                    fit: presentlib_ir::ImageFit::Contain,
+                    ..
+                }
+            ))
+        && let Some(visible) = crate::svg_fit::meet_frame(raw_svg, frame)
+    {
+        frame = visible;
+    }
     let fitted = fit_svg_to_frame(raw_svg, frame.width, frame.height);
     let svg = fitted.as_deref().unwrap_or(raw_svg);
     let png_bytes =
@@ -107,7 +120,7 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
     let png_rid = add_rel(&mut em.rels, office_rel_type("image"), png_target, false);
     let svg_rid = add_rel(&mut em.rels, office_rel_type("image"), svg_target, false);
     let id = em.alloc_id();
-    emit_svg_picture(em, id, ln, &png_rid, &svg_rid);
+    emit_svg_picture(em, id, ln, frame, &png_rid, &svg_rid);
 }
 
 /// Render a built-in `<icon>` into SVG and emit it as native `asvg:svgBlip` + PNG fallback.
