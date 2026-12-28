@@ -449,7 +449,14 @@ impl LeafEmitter<'_, '_> {
             .style
             .picture_mask
             .as_ref()
-            .map(|mask| format!(" mask-polygon=\"{}\"", mask.attribute()))
+            .map(|mask| {
+                let (attribute, value) = if mask.is_polygon() {
+                    ("mask-polygon", mask.attribute())
+                } else {
+                    ("mask-path", mask.path_attribute())
+                };
+                format!(" {attribute}=\"{}\"", html_attr_escape(&value))
+            })
             .unwrap_or_default();
         let crop = self
             .el
