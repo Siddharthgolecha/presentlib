@@ -7,6 +7,7 @@ use presentlib_ir::captions::{
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
+use presentlib_ir::picture_mask::PictureMaskCommand;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     RECT_GEOM, node_name, nv_pr_with_placeholder, prst_geom_xml, rounded_custom_geom, xfrm_xml_at,
@@ -39,14 +40,32 @@ fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
 
 fn picture_geom_xml(ln: &LayoutNode) -> String {
     if let Some(mask) = ln.picture_mask() {
-        let mut path = El::new("a:path")
-            .attr("w", mask.width)
-            .attr("h", mask.height);
-        for (index, (x, y)) in mask.points.iter().enumerate() {
-            let command = if index == 0 { "a:moveTo" } else { "a:lnTo" };
-            path = path.child(El::new(command).child(El::new("a:pt").attr("x", *x).attr("y", *y)));
-        }
-        path = path.child(El::new("a:close"));
+        let paths = mask.paths.iter().map(|source| {
+            source.commands.iter().fold(
+                El::new("a:path")
+                    .attr("w", mask.width)
+                    .attr("h", mask.height)
+                    .attr("fill", "norm"),
+                |path, command| match command {
+                    PictureMaskCommand::MoveTo((x, y)) => path.child(
+                        El::new("a:moveTo").child(El::new("a:pt").attr("x", *x).attr("y", *y)),
+                    ),
+                    PictureMaskCommand::LineTo((x, y)) => path.child(
+                        El::new("a:lnTo").child(El::new("a:pt").attr("x", *x).attr("y", *y)),
+                    ),
+                    PictureMaskCommand::CubicTo {
+                        control_1: (x1, y1),
+                        control_2: (x2, y2),
+                        to: (x, y),
+                    } => path.child(El::new("a:cubicBezTo").children([
+                        El::new("a:pt").attr("x", *x1).attr("y", *y1),
+                        El::new("a:pt").attr("x", *x2).attr("y", *y2),
+                        El::new("a:pt").attr("x", *x).attr("y", *y),
+                    ])),
+                    PictureMaskCommand::Close => path.child(El::new("a:close")),
+                },
+            )
+        });
         return El::new("a:custGeom")
             .child(El::new("a:avLst"))
             .child(El::new("a:gdLst"))
@@ -59,7 +78,7 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
                     .attr("r", "r")
                     .attr("b", "b"),
             )
-            .child(El::new("a:pathLst").child(path))
+            .child(El::new("a:pathLst").children(paths))
             .to_xml();
     }
     let rect = ln.picture_frame();

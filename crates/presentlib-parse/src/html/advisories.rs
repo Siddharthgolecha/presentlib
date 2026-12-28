@@ -255,7 +255,7 @@ gridlines group h guidance-from hanging-indent header-fill header_fill headers h
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
 label-color label-interval label-points labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
-major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-polygon master max media min
+major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-path mask-polygon master max media min
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
 numbering-start opacity open optimum order orientation output padding paragraph-margin path period
@@ -308,6 +308,16 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
                 if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse(value).is_none()) =>
             {
                 report("Invalid mask-polygon on picture; expected width,height followed by at least three x,y points inside the bounds.".into());
+            }
+            ("img" | "image" | "picture", "mask-path")
+                if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value).is_none()) =>
+            {
+                report("Invalid mask-path on picture; expected closed M/L/C paths separated by '|', with integer coordinates inside the declared bounds.".into());
+            }
+            ("img" | "image" | "picture", "mask-path")
+                if el.attrs.get(name).and_then(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value)).is_some_and(|mask| mask.paths.len() > 1) =>
+            {
+                report("Compound mask-path uses even-odd holes in SVG preview; PowerPoint DrawingML preserves separate paths but does not define them as a knockout.".into());
             }
             ("slide", "theme" | "size") => {
                 report(format!("'{name}' on <slide> is ignored. Set it on <deck>."));

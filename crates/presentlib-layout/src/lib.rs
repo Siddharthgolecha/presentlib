@@ -165,12 +165,18 @@ impl LayoutNode {
         self.image_content_rect.unwrap_or(self.rect)
     }
 
-    /// The editable polygon clipping the picture, if present and valid.
+    /// The editable picture mask, if present and valid.
     pub fn picture_mask(&self) -> Option<presentlib_ir::picture_mask::PictureMask> {
         self.node
             .attrs
-            .get("mask-polygon")
-            .and_then(|value| presentlib_ir::picture_mask::PictureMask::parse(value))
+            .get("mask-path")
+            .and_then(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value))
+            .or_else(|| {
+                self.node
+                    .attrs
+                    .get("mask-polygon")
+                    .and_then(|value| presentlib_ir::picture_mask::PictureMask::parse(value))
+            })
     }
 
     /// A childless node with no image crop, connector geometry or placeholder binding.

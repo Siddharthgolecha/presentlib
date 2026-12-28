@@ -162,13 +162,9 @@ pub(super) fn picture_mask(
         .zip(points.iter().cycle().skip(1))
         .map(|(&(x1, y1), &(x2, y2))| x1 * y2 - x2 * y1)
         .sum();
-    Ok(
-        (points.len() >= 3 && signed_area != 0).then_some(PictureMask {
-            width: SCALE,
-            height: SCALE,
-            points,
-        }),
-    )
+    Ok((points.len() >= 3 && signed_area != 0)
+        .then(|| PictureMask::from_polygon(SCALE, SCALE, points))
+        .flatten())
 }
 
 fn picture_coordinate(length: Length, offset: f32, basis: f32, fitted: f32) -> f64 {
