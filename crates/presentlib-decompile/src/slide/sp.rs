@@ -125,10 +125,12 @@ fn recover_freeform(
     name: Option<&str>,
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
-) -> Option<Box<FreeformGeometry>> {
-    let geometry = properties
-        .and_then(|properties| properties.child("custGeom"))
-        .and_then(|custom| super::freeform::parse_geometry(custom, rect));
+) -> (
+    Option<Box<FreeformGeometry>>,
+    Option<Box<presentlib_ir::freeform::NativeGeometryMetadata>>,
+) {
+    let custom = properties.and_then(|properties| properties.child("custGeom"));
+    let geometry = custom.and_then(|custom| super::freeform::parse_geometry(custom, rect));
     if geometry.is_none() {
         scope.warn(
             ctx,
@@ -137,7 +139,26 @@ fn recover_freeform(
             "Custom vector path (<a:custGeom>) approximated as bounding rectangle".into(),
         );
     }
-    geometry.map(Box::new)
+    let native_geometry = if geometry.is_some() {
+        match custom.map(super::freeform::parse_native_geometry) {
+            Some(Ok(metadata)) => metadata.map(Box::new),
+            Some(Err(reason)) => {
+                scope.warn(
+                    ctx,
+                    name.map(str::to_owned),
+                    "a:custGeom",
+                    format!(
+                        "Custom shape guides or adjustment handles were not preserved: {reason}"
+                    ),
+                );
+                None
+            }
+            None => None,
+        }
+    } else {
+        None
+    };
+    (geometry.map(Box::new), native_geometry)
 }
 
 pub(super) fn parse_sp(
@@ -200,7 +221,8 @@ pub(super) fn parse_sp(
 
     let (shape_kind, is_custom_geom) = detect_shape_kind(sp_pr, &mut style, rect);
     if is_custom_geom {
-        style.freeform = recover_freeform(sp_pr, rect, name.as_deref(), scope, ctx);
+        (style.freeform, style.native_geometry) =
+            recover_freeform(sp_pr, rect, name.as_deref(), scope, ctx);
     }
 
     let parsed_tx = sp

@@ -1,6 +1,9 @@
 //! Box and preset-geometry shapes, plus the per-side border lines drawn around them.
 
-use presentlib_ir::freeform::{ATTRIBUTE, FreeformGeometry, PathCommand, Point};
+use presentlib_ir::freeform::{
+    ATTRIBUTE, AdjustmentHandle, FreeformGeometry, GeometryGuide, GuidePoint, NATIVE_ATTRIBUTE,
+    NativeGeometryMetadata, PathCommand, Point,
+};
 use presentlib_ir::native_shape::MIN_ROUNDED_RADIUS_PT;
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Length, RichSpan, ShapeKind};
@@ -745,6 +748,10 @@ fn adjusted_preset(ln: &LayoutNode, kind: ShapeKind) -> Option<String> {
 
 fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
     let geometry = FreeformGeometry::parse(ln.node.attrs.get(ATTRIBUTE)?)?;
+    let native = match ln.node.attrs.get(NATIVE_ATTRIBUTE) {
+        Some(value) => Some(NativeGeometryMetadata::parse(value)?),
+        None => None,
+    };
     let paths = geometry.paths.iter().map(|path| {
         let mut element = El::new("a:path")
             .attr("w", path.width)
@@ -771,8 +778,21 @@ fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
             }
         }))
     });
+    let mut custom = El::new("a:custGeom");
+    if let Some(native) = native {
+        if !native.adjustments.is_empty() {
+            custom = custom.child(guide_list("a:avLst", &native.adjustments));
+        }
+        if !native.guides.is_empty() {
+            custom = custom.child(guide_list("a:gdLst", &native.guides));
+        }
+        if !native.handles.is_empty() {
+            custom =
+                custom.child(El::new("a:ahLst").children(native.handles.iter().map(handle_xml)));
+        }
+    }
     Some(
-        El::new("a:custGeom")
+        custom
             .child(
                 El::new("a:rect")
                     .attr("l", "l")
@@ -783,6 +803,71 @@ fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
             .child(El::new("a:pathLst").children(paths))
             .to_xml(),
     )
+}
+
+fn guide_list(tag: &str, guides: &[GeometryGuide]) -> El {
+    El::new(tag).children(guides.iter().map(|guide| {
+        El::new("a:gd")
+            .attr("name", &guide.name)
+            .attr("fmla", &guide.formula)
+    }))
+}
+
+fn guide_point(point: &GuidePoint) -> El {
+    El::new("a:pos").attr("x", &point.x).attr("y", &point.y)
+}
+
+fn handle_xml(handle: &AdjustmentHandle) -> El {
+    match handle {
+        AdjustmentHandle::XY {
+            gd_ref_x,
+            min_x,
+            max_x,
+            gd_ref_y,
+            min_y,
+            max_y,
+            position,
+        } => {
+            let mut element = El::new("a:ahXY");
+            for (name, value) in [
+                ("gdRefX", gd_ref_x),
+                ("minX", min_x),
+                ("maxX", max_x),
+                ("gdRefY", gd_ref_y),
+                ("minY", min_y),
+                ("maxY", max_y),
+            ] {
+                if let Some(value) = value {
+                    element = element.attr(name, value);
+                }
+            }
+            element.child(guide_point(position))
+        }
+        AdjustmentHandle::Polar {
+            gd_ref_r,
+            min_r,
+            max_r,
+            gd_ref_ang,
+            min_ang,
+            max_ang,
+            position,
+        } => {
+            let mut element = El::new("a:ahPolar");
+            for (name, value) in [
+                ("gdRefR", gd_ref_r),
+                ("minR", min_r),
+                ("maxR", max_r),
+                ("gdRefAng", gd_ref_ang),
+                ("minAng", min_ang),
+                ("maxAng", max_ang),
+            ] {
+                if let Some(value) = value {
+                    element = element.attr(name, value);
+                }
+            }
+            element.child(guide_point(position))
+        }
+    }
 }
 
 pub fn emit_geom_shape(

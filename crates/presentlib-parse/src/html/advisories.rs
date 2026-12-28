@@ -135,6 +135,18 @@ fn check_element(
             {
                 report("Invalid freeform-geometry on <shape>; drawing the preset shape".into());
             }
+            if el
+                .attrs
+                .get(presentlib_ir::freeform::NATIVE_ATTRIBUTE)
+                .is_some_and(|value| {
+                    presentlib_ir::freeform::NativeGeometryMetadata::parse(value).is_none()
+                })
+            {
+                report(
+                    "Invalid native-geometry on <shape>; native guides and handles will be omitted"
+                        .into(),
+                );
+            }
         }
         "icon" => check_value(
             first_attribute(el, &["name"]),
@@ -258,7 +270,7 @@ line-height line-join line-numbers line-width line_numbers loading log-base loop
 major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-polygon master max media min
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
-numbering-start opacity open optimum order orientation output padding paragraph-margin path period
+native-geometry numbering-start opacity open optimum order orientation output padding paragraph-margin path period
 native-view pitch placeholder plus point points pos position poster pptx preset preview private quick-style radius roll
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
