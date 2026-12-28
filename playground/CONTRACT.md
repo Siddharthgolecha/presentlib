@@ -64,6 +64,12 @@ This option is not part of the direct WebAssembly API.
 interface CompileResponse {
   ok: boolean;                  // true when `svgs` is complete and no error diagnostics
   svgs: string[];
+  modelPreviews: Array<{
+    slideIndex: number;         // zero-based; matches `svgs`
+    src: string;                // project-relative, self-contained GLB path
+    x: number; y: number; width: number; height: number; // point geometry
+    rotation: { pitch: number; yaw: number; roll: number }; // DrawingML angle units
+  }>;
   playback?: PlaybackSettings[]; // Same order as svgs
   slideLinks?: Array<Array<{ target: number; bounds: { x: number; y: number; width: number; height: number } }>>;
   revision?: number;             // Identifies the successful compile for artwork preparation               // one per slide; [] when ok=false

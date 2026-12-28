@@ -8,6 +8,7 @@
 import { AppStore, calculateZoomIn, calculateZoomOut } from "./state";
 import type { AppState } from "./state";
 import { sanitizeSvg } from "./lib/sanitize-svg";
+import { Model3dPreviewLayer } from "./model3d-preview";
 import { SlidePlayer } from "../../../crates/presentlib-cli/src/player/player.mjs";
 import type { LayerMode, PlaybackArtwork } from "../../../crates/presentlib-cli/src/player/player.mjs";
 import type { CompileResponse } from "../sdk/types";
@@ -45,6 +46,7 @@ export class PreviewPane {
   private nextBtn!: HTMLElement;
   private fullscreenCounter!: HTMLElement;
   private readonly player: SlidePlayer;
+  private readonly model3dPreview: Model3dPreviewLayer;
   private presentation: CompileResponse | null = null;
   private staticSlide: { index: number; svg: string } | null = null;
   private forward = false;
@@ -67,6 +69,7 @@ export class PreviewPane {
     this.element.setAttribute("aria-label", "Slide preview");
 
     this.initDOM();
+    this.model3dPreview = new Model3dPreviewLayer(this.stage);
     this.player = new SlidePlayer(this.slideContainer, {
       settings: index => this.presentation?.playback?.[index],
       links: index => this.presentation?.slideLinks?.[index],
@@ -378,6 +381,7 @@ export class PreviewPane {
     const res = previewResponse(state);
 
     if (!res?.svgs?.length) {
+      this.model3dPreview.update({}, [], {}, 0, this.slideContainer, 0, 0, false);
       this.showPlaceholder(state);
       return;
     }
@@ -385,21 +389,55 @@ export class PreviewPane {
     const slideIndex = Math.min(state.currentSlide, res.svgs.length) - 1;
     const playing = document.fullscreenElement === this.stage
       && res.ok && !state.isStale && state.compilerStatus !== "compiling";
+    let presentationReady: Promise<void> | null = null;
     if (playing) {
-      this.showPresentation(res, slideIndex);
+      presentationReady = this.showPresentation(res, slideIndex);
     } else {
       this.showStaticSlide(res.svgs[slideIndex] ?? "", slideIndex);
     }
     this.forward = false;
     this.sizePreview(res, state.zoom);
+    this.updateModel3dPreview(state, res, slideIndex, !playing && !state.isStale && state.compilerStatus !== "compiling");
+    if (presentationReady) {
+      void presentationReady.then(() => {
+        const latest = this.store.getState();
+        if (
+          this.presentation === res
+          && document.fullscreenElement === this.stage
+          && latest.currentSlide === slideIndex + 1
+          && !latest.isStale
+          && latest.compilerStatus !== "compiling"
+        ) {
+          this.updateModel3dPreview(latest, res, slideIndex, true);
+        }
+      });
+    }
   }
 
-  private showPresentation(response: CompileResponse, slideIndex: number): void {
+  private updateModel3dPreview(
+    state: Readonly<AppState>,
+    response: CompileResponse,
+    slideIndex: number,
+    visible: boolean,
+  ): void {
+    this.model3dPreview.update(
+      response,
+      response.modelPreviews ?? [],
+      state.project.assets,
+      slideIndex,
+      this.slideContainer,
+      response.width,
+      response.height,
+      visible,
+    );
+  }
+
+  private showPresentation(response: CompileResponse, slideIndex: number): Promise<void> {
     this.staticSlide = null;
     if (this.presentation !== response) this.player.stop();
     this.presentation = response;
     this.player.setDeck(response.revision ?? 0, response.svgs.length);
-    void this.player.show(slideIndex, this.forward);
+    return this.player.show(slideIndex, this.forward);
   }
 
   private stopPresentation(): void {

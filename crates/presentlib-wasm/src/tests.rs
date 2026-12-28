@@ -266,6 +266,36 @@ fn uploaded_images_are_inlined_into_svg_and_embedded_in_pptx() {
 }
 
 #[test]
+fn compile_response_exposes_model_preview_geometry_and_rotation() {
+    let mut session = Session::default();
+    session
+        .add_asset(
+            "cube.glb",
+            include_bytes!("../../../examples/model3d/cube.glb").to_vec(),
+        )
+        .unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+    let req = request(
+        r#"<deck><slide><model3d src="cube.glb" poster="cube.png" pitch="-25" yaw="35" x="10pt" y="20pt" width="240pt" height="120pt"/></slide><slide><p>next</p></slide></deck>"#,
+    );
+
+    let response = session.compile(&req);
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.model_previews.len(), 1);
+    let model = &response.model_previews[0];
+    assert_eq!(model.slide_index, 0);
+    assert_eq!(model.src, "cube.glb");
+    assert_eq!(
+        (model.x, model.y, model.width, model.height),
+        (10.0, 20.0, 240.0, 120.0)
+    );
+    assert_eq!(model.rotation.pitch, -1_500_000);
+    assert_eq!(model.rotation.yaw, 2_100_000);
+    assert!(response.svgs[0].contains("data:image/png"));
+}
+
+#[test]
 fn uploaded_corporate_template_binds_placeholders_and_survives_export() {
     use std::io::Read;
 

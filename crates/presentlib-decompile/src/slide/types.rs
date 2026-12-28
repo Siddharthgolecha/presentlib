@@ -13,6 +13,7 @@ use crate::text::ParsedTextBody;
 #[derive(Debug, Clone)]
 pub struct ElementStyle {
     pub(crate) freeform: Option<Box<presentlib_ir::freeform::FreeformGeometry>>,
+    pub(crate) native_geometry: Option<Box<presentlib_ir::freeform::NativeGeometryMetadata>>,
     pub(crate) picture_mask: Option<presentlib_ir::picture_mask::PictureMask>,
     pub(crate) picture_crop: Option<[f32; 4]>,
     pub background: Option<Background>,
@@ -46,6 +47,7 @@ impl Default for ElementStyle {
     fn default() -> Self {
         Self {
             freeform: None,
+            native_geometry: None,
             picture_mask: None,
             picture_crop: None,
             background: None,

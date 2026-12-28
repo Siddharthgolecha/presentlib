@@ -40,6 +40,8 @@ export interface Timings {
 export interface CompileResponse {
   ok: boolean;
   svgs: string[];
+  /** Browser-only model bounds and initial rotations; static SVG output remains the poster. */
+  modelPreviews?: ModelPreview[];
   playback?: PlaybackSettings[];
   slideLinks?: SlideLink[][];
   revision?: number;
@@ -51,6 +53,18 @@ export interface CompileResponse {
   title: string | null;
   timings: Timings;
   fonts: { used: string[]; substituted: { requested: string; actual: string }[] };
+}
+
+export interface ModelPreview {
+  /** Zero-based index into `CompileResponse.svgs`. */
+  slideIndex: number;
+  /** Project-relative path to a self-contained binary glTF asset. */
+  src: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: { pitch: number; yaw: number; roll: number };
 }
 
 export interface BuildInfo {

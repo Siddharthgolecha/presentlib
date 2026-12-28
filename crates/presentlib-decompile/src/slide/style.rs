@@ -94,6 +94,13 @@ pub(super) fn detect_shape_kind(
         return (ShapeKind::Rect, false);
     };
     if let Some(custom) = sp_pr.child("custGeom") {
+        if ["avLst", "gdLst", "ahLst"].iter().any(|name| {
+            custom
+                .child(name)
+                .is_some_and(|list| list.children_elements().next().is_some())
+        }) {
+            return (ShapeKind::Rect, true);
+        }
         style.corner_radii_pt = read_rounded_path(custom, rect).map(Box::new);
         return (ShapeKind::Rect, style.corner_radii_pt.is_none());
     }
