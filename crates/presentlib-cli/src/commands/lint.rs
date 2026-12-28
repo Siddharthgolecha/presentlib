@@ -41,6 +41,9 @@ pub(crate) struct LintArgs {
     /// Fail with non-zero exit code if any warning is emitted
     #[arg(long)]
     strict: bool,
+    /// Fail if unsupported HTML or CSS inputs are skipped or lowered.
+    #[arg(long)]
+    fail_on_unsupported: bool,
 }
 
 pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
@@ -96,6 +99,9 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
             span: None,
             message: error.to_string(),
         });
+    }
+    if args.fail_on_unsupported {
+        crate::pipeline::enforce_compatibility(&mut laid.diagnostics);
     }
     print_diagnostics(&laid.diagnostics);
     if let Some(summary) = &summary {

@@ -17,7 +17,7 @@ use crate::declarations::{
 use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
 use crate::values::{VarScope, expand_vars, resolve_custom_properties};
-use crate::{ComputedStyle, StyledNode};
+use crate::{ComputedStyle, Display, StyledNode};
 
 /// Read-only inputs shared by every node of one styling pass.
 #[derive(Clone, Copy)]
@@ -32,6 +32,8 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) generated: Option<GeneratedSide>,
     pub(crate) has_generated: bool,
     pub(crate) generated_bytes: &'a Cell<usize>,
+    pub(crate) counters: &'a RefCell<crate::counters::Counters>,
+    pub(crate) count: bool,
     pub(crate) animation_budget: &'a AnimationBudget,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
     /// The corporate template and slide layout name, while styling a slide of a templated deck.
@@ -158,12 +160,22 @@ impl StyleCtx<'_> {
         {
             return false;
         }
-        if decl.name == "content"
-            && self.generated.is_some()
-            && let Some(content) = crate::native_text::generated_value(&value, node)
-        {
-            style.generated_content = content;
-            return true;
+        if decl.name == "content" && self.generated.is_some() {
+            if let Some(content) = crate::native_text::generated_value(&value, node, |_| 0) {
+                style.generated_content = content.map(|_| value);
+                return true;
+            }
+        }
+        if matches!(decl.name.as_str(), "counter-reset" | "counter-increment") {
+            let destination = if decl.name == "counter-reset" {
+                (&mut style.counter_reset, 0)
+            } else {
+                (&mut style.counter_increment, 1)
+            };
+            if let Some(list) = crate::counters::parse_counter_list(&value, destination.1) {
+                *destination.0 = list;
+                return true;
+            }
         }
         if decl.name == "clip-path" && !matches!(node.kind, NodeKind::Image { .. }) {
             self.notice(
@@ -377,6 +389,47 @@ impl StyleCtx<'_> {
         self.apply_ordered(&ordered, input, style, on_declaration);
         scoped
     }
+
+    pub(crate) fn initialize_deck_counters(&self, base: &ComputedStyle) {
+        if !self.count {
+            return;
+        }
+        let deck = Node::new("deck", NodeKind::Spacer);
+        let site = NodeSite {
+            node: &deck,
+            ancestors: &[],
+            pos: SiblingPos {
+                index: 0,
+                siblings: &[],
+            },
+        };
+        let matched = self.matching_declarations(site);
+        let ordered: Vec<_> = matched
+            .iter()
+            .filter(|entry| {
+                matches!(
+                    entry.decl.name.as_str(),
+                    "counter-reset" | "counter-increment"
+                )
+            })
+            .map(|entry| Some(entry.source()))
+            .collect();
+        let mut style = ComputedStyle::inherit_from(base);
+        self.apply_ordered(
+            &ordered,
+            CascadeInput {
+                node: &deck,
+                vars: self.vars,
+                inherited_font: base.font_size,
+            },
+            &mut style,
+            |_| {},
+        );
+        let mut counters = self.counters.borrow_mut();
+        counters.enter();
+        counters.apply(&style.counter_reset, &style.counter_increment);
+        counters.enter();
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -506,23 +559,43 @@ pub(crate) fn style_node(
     let cx = StyleCtx {
         vars: scoped.as_ref().unwrap_or(cx.vars),
         typography,
+        count: cx.count && style.display != Display::None,
         ..cx
     };
 
     let mut next_ancestors = ancestors.to_vec();
     next_ancestors.push(AncestorRef { node, pos });
-    let mut styled_children = style_children(node, &next_ancestors, &style, cx);
-
     let mut out_node = node.clone();
     style_own_content(&mut out_node.kind, &next_ancestors, &style, cx);
+    let mut styled_children = Vec::new();
+    if cx.count {
+        let mut counters = cx.counters.borrow_mut();
+        counters.apply(&style.counter_reset, &style.counter_increment);
+        counters.enter();
+    }
     if cx.has_generated {
         crate::native_text::insert_generated_text(
             site,
             &style,
             cx,
+            GeneratedSide::Before,
             &mut out_node.kind,
             &mut styled_children,
         );
+    }
+    styled_children.extend(style_children(node, &next_ancestors, &style, cx));
+    if cx.has_generated {
+        crate::native_text::insert_generated_text(
+            site,
+            &style,
+            cx,
+            GeneratedSide::After,
+            &mut out_node.kind,
+            &mut styled_children,
+        );
+    }
+    if cx.count {
+        cx.counters.borrow_mut().leave();
     }
 
     // Explicit <smartart> / smartart="..." nodes: resolve per-item classes & inline styles.

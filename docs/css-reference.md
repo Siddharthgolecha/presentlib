@@ -37,7 +37,7 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | Attribute | `[data-kind]`, `[data-kind="callout" i]` | Presence; operators `=`, `~=`, `\|=`, `^=`, `$=`, and `*=`. Supports `i` and `s` flags. |
 | Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)`, `:checked`, `:link`, `:dir(rtl)`, `:lang(en)` | Structural selectors count source elements from 1. `:checked` matches checked checkboxes, `:link` matches elements with `href`, `:dir()` matches inherited/authored `dir`, and `:lang()` matches BCP-47 prefixes. |
 | Selector functions | `:is(...)`, `:not(...)`, `:where(...)` | Nested selector lists; `:where()` contributes no specificity. |
-| Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)`, or `none`. Generates runs for text elements or text boxes for layout containers. |
+| Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)`, `counter(name)`, or `none`. Generates runs for text elements or text boxes for layout containers. |
 | Descendant | `slide .card p` | |
 | Child | `row > .card` | |
 | Adjacent / general sibling | `.label + p`, `.label ~ p` | Uses source order, including where Grid and Flexbox place items in a different order. |
@@ -62,6 +62,8 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 `@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. PresentLib reports skipped at-rules such as `@import`, `@layer`, `@supports`, `@container`, and `@keyframes`.
 
 ## Cascade and inheritance
+
+Use `counter-reset: figure` to start a decimal counter at zero, `counter-increment: figure` to advance it, and `content: "Figure " counter(figure)` in a generated label. Both counter properties accept an optional integer after each name. Reset on `:root` to carry numbering across slides, or on a slide or container to restart it in that scope.
 
 ```mermaid
 flowchart TD
@@ -359,7 +361,7 @@ Apply these properties to a `slide` selector or a slide’s inline style. See th
 
 ## Compatibility and editability
 
-PresentLib 0.6 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
+PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories by default. Use `build --fail-on-unsupported` or `lint --fail-on-unsupported` to reject skipped HTML and CSS. `--strict` checks layout warnings and errors.
 
 | CSS feature | Applies to | SVG preview | PowerPoint and editability |
 |---|---|---|---|

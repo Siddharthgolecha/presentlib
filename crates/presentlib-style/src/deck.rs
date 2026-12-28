@@ -107,6 +107,7 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let animation_budget = crate::animation::AnimationBudget::new();
     let source_nodes = crate::native_text::SourceNodes::default();
     let has_generated = has_generated_rules(&deck.stylesheets);
+    let counters = RefCell::new(crate::counters::Counters::default());
 
     let root_default = root_default_for_deck(deck, &theme);
     let cx = StyleCtx {
@@ -120,10 +121,13 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         generated: None,
         has_generated,
         generated_bytes: &generated_bytes,
+        counters: &counters,
+        count: has_generated,
         animation_budget: &animation_budget,
         source_nodes: &source_nodes,
         template: None,
     };
+    cx.initialize_deck_counters(&root_default);
 
     // A slide on another master (or a layout with its own colour map) gets that layout's
     // theme; one theme per layout, built the same way as the deck's.
@@ -182,7 +186,15 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let layouts = deck
         .layouts
         .iter()
-        .map(|lo| style_layout(lo, deck.size, &root_default, cx))
+        .map(|lo| {
+            let counters = RefCell::new(crate::counters::Counters::default());
+            let cx = StyleCtx {
+                counters: &counters,
+                ..cx
+            };
+            cx.initialize_deck_counters(&root_default);
+            style_layout(lo, deck.size, &root_default, cx)
+        })
         .collect();
 
     if animation_budget.exhausted() {

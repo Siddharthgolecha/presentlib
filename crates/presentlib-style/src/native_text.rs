@@ -489,6 +489,7 @@ pub(crate) fn insert_generated_text(
     site: NodeSite<'_>,
     base: &ComputedStyle,
     cx: StyleCtx<'_>,
+    side: GeneratedSide,
     kind: &mut NodeKind,
     children: &mut Vec<StyledNode>,
 ) {
@@ -505,27 +506,34 @@ pub(crate) fn insert_generated_text(
     {
         return;
     }
-    for side in [GeneratedSide::Before, GeneratedSide::After] {
-        const MAX_DECK_GENERATED_BYTES: usize = 4 * 1024 * 1024;
-        let gen_cx = StyleCtx {
-            generated: Some(side),
-            ..cx
-        };
-        let mut style = ComputedStyle::inherit_from(base);
-        gen_cx.cascade(site, &mut style, base.font_size, |_| {});
-        let Some(text) = style.generated_content.take() else {
-            continue;
-        };
-        if style.display == Display::None || text.is_empty() {
-            continue;
-        }
-        let next_bytes = cx.generated_bytes.get().saturating_add(text.len());
-        if next_bytes > MAX_DECK_GENERATED_BYTES {
-            continue;
-        }
+    const MAX_DECK_GENERATED_BYTES: usize = 4 * 1024 * 1024;
+    let gen_cx = StyleCtx {
+        generated: Some(side),
+        ..cx
+    };
+    let mut style = ComputedStyle::inherit_from(base);
+    gen_cx.cascade(site, &mut style, base.font_size, |_| {});
+    let Some(content) = style
+        .generated_content
+        .take()
+        .filter(|_| style.display != Display::None)
+    else {
+        return;
+    };
+    if cx.count {
+        cx.counters
+            .borrow_mut()
+            .apply(&style.counter_reset, &style.counter_increment);
+    }
+    let Some(Some(text)) =
+        generated_value(&content, site.node, |name| cx.counters.borrow().value(name))
+    else {
+        return;
+    };
+    let next_bytes = cx.generated_bytes.get().saturating_add(text.len());
+    if next_bytes <= MAX_DECK_GENERATED_BYTES && !text.is_empty() {
         cx.generated_bytes.set(next_bytes);
-        let before = side == GeneratedSide::Before;
-        append_generated_content(kind, children, text, style, before);
+        append_generated_content(kind, children, text, style, side == GeneratedSide::Before);
     }
 }
 
@@ -580,8 +588,12 @@ fn append_generated_content(
     }
 }
 
-/// CSS text and attr() generated content.
-pub(crate) fn generated_value(mut raw: &str, node: &Node) -> Option<Option<String>> {
+/// Resolve the supported pieces of CSS generated content in authored order.
+pub(crate) fn generated_value(
+    mut raw: &str,
+    node: &Node,
+    counter: impl Fn(&str) -> i32,
+) -> Option<Option<String>> {
     const MAX_GENERATED_TEXT_BYTES: usize = 64 * 1024;
     if matches!(raw.trim(), "none" | "normal") {
         return Some(None);
@@ -589,7 +601,23 @@ pub(crate) fn generated_value(mut raw: &str, node: &Node) -> Option<Option<Strin
     let mut content = String::new();
     while !raw.trim_start().is_empty() {
         raw = raw.trim_start();
-        if let Some(arguments) = raw.strip_prefix("attr(") {
+        if let Some(arguments) = raw.strip_prefix("counter(") {
+            let stop = arguments.find(')')?;
+            let (name, style) = arguments[..stop]
+                .split_once(',')
+                .unwrap_or((&arguments[..stop], "decimal"));
+            let name = name.trim();
+            if !crate::counters::counter_name(name) || !style.trim().eq_ignore_ascii_case("decimal")
+            {
+                return None;
+            }
+            let value = counter(name).to_string();
+            if content.len().saturating_add(value.len()) > MAX_GENERATED_TEXT_BYTES {
+                return None;
+            }
+            content.push_str(&value);
+            raw = &arguments[stop + 1..];
+        } else if let Some(arguments) = raw.strip_prefix("attr(") {
             let stop = arguments.find(')')?;
             let name = arguments[..stop].trim();
             if name.is_empty()

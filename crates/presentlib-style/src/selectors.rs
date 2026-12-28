@@ -162,8 +162,7 @@ fn matches_pseudo(pseudo: &PseudoClass, subject: NodeSite<'_>, budget: &mut usiz
         pos,
     } = subject;
     match pseudo {
-        // PresentLib reserves :root for deck theme variables.
-        PseudoClass::Root => false,
+        PseudoClass::Root => node.tag == "deck" && ancestors.is_empty(),
         PseudoClass::Generated(_) => true,
         PseudoClass::FirstChild => pos.index == 0,
         PseudoClass::LastChild => pos.index + 1 == pos.count(),

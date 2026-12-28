@@ -1,6 +1,7 @@
 use presentlib_ir::text::xml_escape_with_apos;
 use presentlib_ir::{
-    ImageFit, MediaKind, Node, NodeKind, RawElement as Element, RawNode as DomNode,
+    Diagnostic, DiagnosticLevel, ImageFit, MediaKind, Node, NodeKind, RawElement as Element,
+    RawNode as DomNode, SlideSize,
 };
 
 use super::super::inline::collect_raw_text;
@@ -16,6 +17,49 @@ pub(super) fn lower_image(el: &Element) -> Node {
     };
     let crop = el.attrs.get("crop").and_then(|s| parse_crop_rect(s));
     build_ir_node(el, "image", NodeKind::Image { src, fit, crop })
+}
+
+/// Resolve art direction once the template and deck have established the slide size.
+pub(in crate::html) fn select_picture_sources(
+    nodes: &mut [DomNode],
+    size: SlideSize,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for node in nodes {
+        let DomNode::Element(element) = node else {
+            continue;
+        };
+        if element.tag == "picture" {
+            element.children.retain(|child| {
+                let DomNode::Element(source) = child else {
+                    return true;
+                };
+                let Some(media) = source.attrs.get("media").filter(|_| source.tag == "source")
+                else {
+                    return true;
+                };
+                if media.trim().is_empty() {
+                    return true;
+                }
+                let Some(query) = crate::css::parse_media(media) else {
+                    diagnostics.push(Diagnostic {
+                        level: DiagnosticLevel::Advisory,
+                        slide: None,
+                        node_id: None,
+                        span: Some(source.span),
+                        message: format!("unsupported <source> media query `{media}`"),
+                    });
+                    return false;
+                };
+                query.iter().any(|branch| {
+                    branch
+                        .iter()
+                        .all(|test| test.matches(size.width_pt, size.height_pt))
+                })
+            });
+        }
+        select_picture_sources(&mut element.children, size, diagnostics);
+    }
 }
 
 pub(super) fn lower_picture(el: &Element) -> Node {

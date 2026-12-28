@@ -210,6 +210,42 @@ pub(crate) fn has_errors(diags: &[Diagnostic]) -> bool {
     diags.iter().any(|d| d.level == DiagnosticLevel::Error)
 }
 
+pub(crate) fn enforce_compatibility(diagnostics: &mut [Diagnostic]) {
+    for diagnostic in diagnostics {
+        if diagnostic.level == DiagnosticLevel::Advisory
+            && (unsupported_input(&diagnostic.message)
+                || diagnostic
+                    .message
+                    .split_once(": ")
+                    .is_some_and(|(_, message)| unsupported_input(message)))
+        {
+            diagnostic.level = DiagnosticLevel::Error;
+        }
+    }
+}
+
+fn unsupported_input(message: &str) -> bool {
+    [
+        "unsupported CSS ",
+        "unsupported or invalid CSS selector ",
+        "unresolved or unsupported CSS value ",
+        "unsupported <source> media query ",
+        "CSS clip-path is supported only ",
+        "invalid CSS ",
+        "incomplete CSS rule",
+        "Undefined component <",
+        "Unrecognized attribute '",
+        "Unknown ",
+        "Invalid mask-polygon on picture",
+    ]
+    .iter()
+    .any(|prefix| message.starts_with(prefix))
+        || (message.starts_with("HTML ")
+            && (message.contains(" is not natively supported")
+                || message.contains(" was lowered as a generic box")))
+        || (message.starts_with("CSS property ") && message.contains(" is ignored as an attribute"))
+}
+
 /// Directory containing `input`, or `.` when it has no parent component.
 pub(crate) fn parent_or_cwd(input: &Path) -> &Path {
     input

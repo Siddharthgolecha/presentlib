@@ -406,6 +406,10 @@ pub struct ComputedStyle {
     pub z_index: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub generated_content: Option<String>,
+    #[serde(skip)]
+    pub counter_reset: Vec<(String, i32)>,
+    #[serde(skip)]
+    pub counter_increment: Vec<(String, i32)>,
 
     // Visual
     pub background: Option<Background>,
@@ -665,6 +669,8 @@ impl ComputedStyle {
             left: None,
             z_index: 0,
             generated_content: None,
+            counter_reset: Vec::new(),
+            counter_increment: Vec::new(),
             background: None,
             background_image: None,
             border_width: 0.0,

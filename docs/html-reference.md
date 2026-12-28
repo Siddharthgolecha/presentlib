@@ -397,7 +397,7 @@ A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#
 
 ### `<picture>` and `<source>`
 
-`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) by `srcset` or `src`, falling back to its child `<img>` (inheriting `alt`, `fit`, and `crop`).
+`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) whose optional `media` query matches the slide size. Use width, height, and orientation conditions as in CSS `@media`. Presentlib takes the first candidate in `srcset` or the value of `src`, with the child `<img>` as the fallback. It also inherits `alt`, `fit`, and `crop` from that child.
 
 ## HTML5 widgets
 

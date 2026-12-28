@@ -4,6 +4,7 @@ mod animation;
 mod binding;
 mod cascade;
 mod computed;
+mod counters;
 mod css_math;
 mod deck;
 mod declarations;

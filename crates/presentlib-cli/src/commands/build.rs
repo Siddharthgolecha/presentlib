@@ -51,6 +51,9 @@ pub(crate) struct BuildArgs {
     /// corporate template, also run the template checks of `lint --template-fidelity`.
     #[arg(long)]
     strict: bool,
+    /// Fail if unsupported HTML or CSS inputs are skipped or lowered.
+    #[arg(long)]
+    fail_on_unsupported: bool,
     /// Skip the template checks that `--strict` runs on a templated deck, as
     /// `<deck template-fidelity="off">` does for one deck.
     #[arg(long)]
@@ -84,6 +87,9 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     } else {
         None
     };
+    if args.fail_on_unsupported {
+        crate::pipeline::enforce_compatibility(&mut laid.diagnostics);
+    }
     print_diagnostics(&laid.diagnostics);
     if let Some(summary) = &summary {
         println!("{summary}");

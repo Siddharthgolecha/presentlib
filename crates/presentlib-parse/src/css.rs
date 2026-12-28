@@ -190,6 +190,22 @@ impl SheetParser<'_> {
                 declarations: custom,
                 order,
             });
+            let counters: Vec<_> = declarations
+                .iter()
+                .filter(|decl| matches!(decl.name.as_str(), "counter-reset" | "counter-increment"))
+                .cloned()
+                .collect();
+            if !counters.is_empty() {
+                self.sheet.rules.push(StyleRule {
+                    selectors: selectors
+                        .iter()
+                        .filter(|selector| selector.is_root())
+                        .cloned()
+                        .collect(),
+                    declarations: counters,
+                    order,
+                });
+            }
             selectors.retain(|sel| !sel.is_root());
         }
         self.sheet.sources.push(source);
@@ -259,7 +275,7 @@ fn prelude_end(value: &str) -> Option<(usize, char)> {
     None
 }
 
-fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
+pub(crate) fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
     split_top_level(input, ',')
         .into_iter()
         .map(|branch| {

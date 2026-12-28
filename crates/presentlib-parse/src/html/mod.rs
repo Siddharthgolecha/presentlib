@@ -111,14 +111,15 @@ pub fn parse_deck(
     source_file: Option<&Path>,
     options: &CompilerOptions<'_>,
 ) -> Result<Deck, ParseError> {
-    let roots = expand_source_roots(source, files, source_file, options)?;
+    let mut roots = expand_source_roots(source, files, source_file, options)?;
     let mut deck = Deck::default();
 
     let deck_el = find_element_recursive(&roots, "deck");
     populate_deck_metadata(&mut deck, deck_el, &roots);
     apply_template(&mut deck, files, options.template, deck_el)?;
+    lower::select_picture_sources(&mut roots, deck.size, &mut deck.diagnostics);
 
-    let elements_to_scan: &[DomNode] = match deck_el {
+    let elements_to_scan: &[DomNode] = match find_element_recursive(&roots, "deck") {
         Some(el) => &el.children,
         None => &roots,
     };
@@ -313,6 +314,33 @@ fn apply_template(
 mod tests {
     use crate::parse_deck_str as parse_deck;
     use presentlib_ir::{NodeKind, TextField};
+
+    #[test]
+    fn picture_sources_follow_the_authored_slide_size() {
+        let markup = r#"<deck size="SIZE"><slide><box>
+            <picture><source media="(resolution: 2dppx)" src="invalid.png" />
+                <source media="(orientation: portrait) and (max-width: 600pt)"
+                    srcset="portrait.png 1x, portrait-2x.png 2x" />
+                <source media="(min-width: 900pt)" src="landscape.png" />
+                <img src="fallback.png" alt="Image description" />
+            </picture></box></slide></deck>"#;
+        for (size, expected) in [
+            ("16:9", "landscape.png"),
+            ("540x960", "portrait.png"),
+            ("700x700", "fallback.png"),
+        ] {
+            let deck = parse_deck(&markup.replace("SIZE", size), None).unwrap();
+            let picture = &deck.slides[0].root.children()[0].children()[0];
+            assert!(matches!(&picture.kind, NodeKind::Image { src, .. } if src == expected));
+            assert_eq!(picture.alt_text(), Some("Image description"));
+            let diagnostic = deck
+                .diagnostics
+                .iter()
+                .find(|item| item.message.starts_with("unsupported <source> media query"))
+                .unwrap();
+            assert_eq!(diagnostic.span.unwrap().line, 2);
+        }
+    }
 
     #[test]
     fn non_breaking_spaces_survive_decoding_and_collapsing() {
