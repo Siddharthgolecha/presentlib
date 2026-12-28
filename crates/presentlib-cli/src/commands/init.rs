@@ -109,6 +109,7 @@ fn init_template(args: &InitArgs, source: &Path) -> CliResult<ExitCode> {
     }
     let policy = presentlib_ir::TemplatePolicy {
         accepted_revisions: vec![tpl.sha256],
+        fidelity_profile: Some(presentlib_ir::TemplateFidelityProfile::Guided),
         ..Default::default()
     };
     write_if_missing(
@@ -122,7 +123,7 @@ fn init_template(args: &InitArgs, source: &Path) -> CliResult<ExitCode> {
         &template_deck(&brief, &format!("template/{file}")),
     )?;
     println!(
-        "\nRead {} before writing slides.\n\nNext steps:\n  presentlib dev {}\n  presentlib build {} --strict",
+        "\nRead {} before writing slides.\n\nNext steps:\n  presentlib dev {}\n  presentlib build {} --fidelity guided",
         template_dir.join("TEMPLATE.md").display(),
         html_path.display(),
         html_path.display()

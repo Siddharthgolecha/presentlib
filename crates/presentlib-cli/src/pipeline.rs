@@ -2,13 +2,37 @@
 
 use std::path::{Path, PathBuf};
 
-use presentlib_ir::{Deck, Diagnostic, DiagnosticLevel};
+use clap::ValueEnum;
+use presentlib_ir::{Deck, Diagnostic, DiagnosticLevel, TemplateFidelityProfile};
 use presentlib_layout::diagram::DiagramProvider;
 use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with_diagram_provider};
 use presentlib_parse::{native_host_options, parse_deck_file_with_options};
 use presentlib_style::style_deck;
 
 pub(crate) type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub(crate) enum FidelityProfileArg {
+    Strict,
+    Guided,
+    #[value(name = "brand-only")]
+    BrandOnly,
+}
+
+impl From<FidelityProfileArg> for TemplateFidelityProfile {
+    fn from(value: FidelityProfileArg) -> Self {
+        match value {
+            FidelityProfileArg::Strict => Self::Strict,
+            FidelityProfileArg::Guided => Self::Guided,
+            FidelityProfileArg::BrandOnly => Self::BrandOnly,
+        }
+    }
+}
+
+pub(crate) struct TemplateConformanceRun {
+    pub(crate) summary: String,
+    pub(crate) failed: bool,
+}
 
 /// Parse extra `.css` / `.pcss` files and append them to the deck's stylesheets.
 pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliResult<()> {
@@ -91,15 +115,60 @@ pub(crate) fn run_template_conformance(
     laid: &mut LayoutDeck,
     input: &Path,
     explicit: bool,
-) -> CliResult<Option<String>> {
+    profile: TemplateFidelityProfile,
+) -> CliResult<Option<TemplateConformanceRun>> {
     if laid.template_pkg.is_none() || (laid.no_template_fidelity && !explicit) {
         return Ok(None);
     }
     let policy = load_template_policy(input)?;
-    let conformance =
-        presentlib_layout::template_fidelity::template_conformance(laid, policy.as_ref());
+    let conformance = presentlib_layout::template_fidelity::template_conformance_with_profile(
+        laid,
+        policy.as_ref(),
+        profile,
+    );
+    let failed = conformance
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.level == DiagnosticLevel::Warning);
     laid.diagnostics.extend(conformance.diagnostics);
-    Ok(Some(conformance.summary.to_string()))
+    Ok(Some(TemplateConformanceRun {
+        summary: conformance.summary.to_string(),
+        failed,
+    }))
+}
+
+pub(crate) fn selected_fidelity_profile(
+    input: &Path,
+    has_template: bool,
+    requested: Option<FidelityProfileArg>,
+    strict: bool,
+    legacy_requested: bool,
+    disabled: bool,
+) -> CliResult<Option<(TemplateFidelityProfile, bool, bool)>> {
+    if disabled {
+        return Ok(None);
+    }
+    if let Some(profile) = requested {
+        return Ok(Some((profile.into(), true, true)));
+    }
+    if strict {
+        return Ok(Some((
+            TemplateFidelityProfile::Strict,
+            legacy_requested,
+            true,
+        )));
+    }
+    if !has_template {
+        return Ok(legacy_requested.then_some((TemplateFidelityProfile::Strict, true, false)));
+    }
+    let policy = load_template_policy(input)?;
+    if legacy_requested || policy.as_ref().and_then(|p| p.fidelity_profile).is_some() {
+        let profile = policy
+            .and_then(|policy| policy.fidelity_profile)
+            .unwrap_or(TemplateFidelityProfile::Strict);
+        return Ok(Some((profile, legacy_requested, !legacy_requested)));
+    }
+    Ok(None)
 }
 
 /// Refuse verbatim reuse (`<slide pptx=...>`) of a template's own slide unless

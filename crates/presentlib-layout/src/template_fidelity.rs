@@ -25,8 +25,8 @@ use std::fmt;
 
 use presentlib_ir::template::{GuidanceConventionKind, GuidanceSlot, TemplateGuidance};
 use presentlib_ir::{
-    Color, Diagnostic, DiagnosticLevel, Node, NodeKind, TemplatePackage, TemplatePolicy,
-    TemplateSlideLayout, Theme,
+    Color, Diagnostic, DiagnosticLevel, Node, NodeKind, TemplateFidelityProfile, TemplatePackage,
+    TemplatePolicy, TemplateSlideLayout, Theme,
 };
 use presentlib_style::{AuthoredText, Background, Display};
 
@@ -45,6 +45,7 @@ pub struct Conformance {
 /// How much of a deck keeps to its template.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct ConformanceSummary {
+    pub profile: TemplateFidelityProfile,
     pub slides: usize,
     /// Slides with no finding left (accepted exceptions do not count against a slide).
     pub conforming_slides: usize,
@@ -52,9 +53,19 @@ pub struct ConformanceSummary {
     pub exceptions: BTreeMap<String, usize>,
     pub guidance_findings: BTreeMap<String, usize>,
     pub checked_guidance: bool,
+    pub dimensions: BTreeMap<String, FidelityDimensionSummary>,
     /// Objects per contract class: A bound and inheriting, B bound with authored values,
     /// C free and theme-linked, D free and literal, E template-supplied, F reused verbatim.
     pub classes: [usize; 6],
+}
+
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct FidelityDimensionSummary {
+    pub checked: bool,
+    pub findings: usize,
+    pub enforced_findings: usize,
+    pub advisory_findings: usize,
+    pub exceptions: usize,
 }
 
 impl fmt::Display for ConformanceSummary {
@@ -88,6 +99,40 @@ impl fmt::Display for ConformanceSummary {
                 .collect::<Vec<_>>();
             write!(f, "; guidance: {}", counts.join(", "))?;
         }
+        write!(f, "; fidelity {}", profile_name(self.profile))?;
+        let dimensions = ["Theme", "Typography", "Layout", "Master/Footer"]
+            .iter()
+            .map(|name| {
+                let status = self.dimensions.get(*name).cloned().unwrap_or_default();
+                if !status.checked {
+                    return format!("{name} N/A");
+                }
+                let outcome = if status.enforced_findings > 0 {
+                    format!("failed: {}", status.enforced_findings)
+                } else if status.advisory_findings > 0 {
+                    format!("advisory: {}", status.advisory_findings)
+                } else if status.exceptions > 0 {
+                    "accepted deviations only".to_owned()
+                } else {
+                    "passed".to_owned()
+                };
+                format!("{name} {outcome} ({} exception(s))", status.exceptions)
+            })
+            .collect::<Vec<_>>();
+        write!(f, "; dimensions: {}", dimensions.join(", "))?;
+        let unchecked = ["Theme", "Typography", "Layout", "Master/Footer"]
+            .iter()
+            .filter(|name| {
+                !self
+                    .dimensions
+                    .get(**name)
+                    .is_some_and(|dimension| dimension.checked)
+            })
+            .copied()
+            .collect::<Vec<_>>();
+        if !unchecked.is_empty() {
+            write!(f, "; not applicable: {}", unchecked.join(", "))?;
+        }
         let [a, b, c, d, e, reused] = self.classes;
         write!(
             f,
@@ -105,10 +150,21 @@ pub fn template_fidelity_diagnostics(deck: &LayoutDeck) -> Vec<Diagnostic> {
 
 /// Every conformance finding of `deck`, with `policy`'s approvals applied, and the summary.
 pub fn template_conformance(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) -> Conformance {
+    template_conformance_with_profile(deck, policy, TemplateFidelityProfile::Strict)
+}
+
+/// Run template conformance using a profile that controls which findings remain warnings.
+pub fn template_conformance_with_profile(
+    deck: &LayoutDeck,
+    policy: Option<&TemplatePolicy>,
+    profile: TemplateFidelityProfile,
+) -> Conformance {
     let Some(tpl) = deck.template_pkg.as_deref() else {
         return Conformance::default();
     };
     let mut out = Conformance::default();
+    out.summary.profile = profile;
+    initialize_dimensions(&mut out.summary, deck, tpl);
     if deck.theme_overrides_template {
         out.diagnostics.push(Diagnostic {
             level: DiagnosticLevel::Warning,
@@ -215,7 +271,152 @@ pub fn template_conformance(deck: &LayoutDeck, policy: Option<&TemplatePolicy>) 
             }
         }
     }
+    summarize_dimensions(&mut out, profile);
+    recount_conforming_slides(&mut out, deck, tpl);
     out
+}
+
+fn recount_conforming_slides(out: &mut Conformance, deck: &LayoutDeck, tpl: &TemplatePackage) {
+    out.summary.conforming_slides = 0;
+    for slide in &deck.slides {
+        if slide.root.node.attrs.contains_key("pptx") {
+            out.summary.conforming_slides += 1;
+            continue;
+        }
+        if tpl.resolve_slide_layout(slide.layout.as_deref()).is_none()
+            || slide
+                .layout
+                .as_deref()
+                .is_some_and(|name| tpl.layout_candidates(name).is_empty())
+        {
+            continue;
+        }
+        let slide_number = slide.index + 1;
+        if out
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| {
+                diagnostic.slide == Some(slide_number) && diagnostic.message.starts_with('[')
+            })
+            .all(|diagnostic| diagnostic.level == DiagnosticLevel::Advisory)
+        {
+            out.summary.conforming_slides += 1;
+        }
+    }
+}
+
+fn initialize_dimensions(
+    summary: &mut ConformanceSummary,
+    deck: &LayoutDeck,
+    tpl: &TemplatePackage,
+) {
+    let theme_checked = !deck.slides.is_empty()
+        && (!tpl.theme_colors.is_empty() || tpl.heading_font.is_some() || tpl.body_font.is_some());
+    let mut typography_checked = false;
+    let mut layout_checked = false;
+    let mut master_footer_checked = false;
+    for slide in &deck.slides {
+        if slide.root.node.attrs.contains_key("pptx") {
+            continue;
+        }
+        let Some(layout) = tpl.resolve_slide_layout(slide.layout.as_deref()) else {
+            continue;
+        };
+        layout_checked = true;
+        typography_checked |= has_text_nodes(&slide.root)
+            || layout.placeholders.iter().any(|placeholder| {
+                !placeholder.text.is_empty()
+                    || placeholder.levels.iter().any(|style| !style.is_empty())
+            });
+        master_footer_checked |= layout
+            .artwork
+            .iter()
+            .any(|[_, _, width, height]| width * height < 0.9 * deck.width_pt * deck.height_pt)
+            || layout
+                .placeholders
+                .iter()
+                .any(|placeholder| placeholder.is_title_slot() || placeholder.is_footer_slot());
+    }
+    for (name, checked) in [
+        ("Theme", theme_checked),
+        ("Typography", typography_checked),
+        ("Layout", layout_checked),
+        ("Master/Footer", master_footer_checked),
+    ] {
+        summary
+            .dimensions
+            .entry(name.to_owned())
+            .or_default()
+            .checked = checked;
+    }
+}
+
+fn has_text_nodes(node: &LayoutNode) -> bool {
+    is_text(&node.node.kind) || node.children.iter().any(has_text_nodes)
+}
+
+fn summarize_dimensions(out: &mut Conformance, profile: TemplateFidelityProfile) {
+    for diagnostic in &mut out.diagnostics {
+        let Some(rule) = diagnostic
+            .message
+            .strip_prefix('[')
+            .and_then(|message| message.split_once(']'))
+            .map(|(rule, _)| rule)
+        else {
+            continue;
+        };
+        let dimension = dimension_for_rule(rule);
+        let status = out
+            .summary
+            .dimensions
+            .entry(dimension.to_owned())
+            .or_default();
+        status.checked = true;
+        if profile_enforces(profile, rule) {
+            diagnostic.level = DiagnosticLevel::Warning;
+            status.enforced_findings += 1;
+        } else {
+            diagnostic.level = DiagnosticLevel::Advisory;
+            status.advisory_findings += 1;
+        }
+        status.findings += 1;
+    }
+    for (rule, count) in &out.summary.exceptions {
+        out.summary
+            .dimensions
+            .entry(dimension_for_rule(rule).to_owned())
+            .or_default()
+            .exceptions += count;
+    }
+}
+
+fn dimension_for_rule(rule: &str) -> &'static str {
+    match rule {
+        "theme" | "drift" | "color" => "Theme",
+        "font" | "size" | "guidance-size" | "guidance-lines" | "guidance-case"
+        | "source-citation" => "Typography",
+        "footer" | "title" | "blank" | "artwork" | "master-artwork" => "Master/Footer",
+        _ => "Layout",
+    }
+}
+
+fn profile_name(profile: TemplateFidelityProfile) -> &'static str {
+    match profile {
+        TemplateFidelityProfile::Strict => "strict",
+        TemplateFidelityProfile::Guided => "guided",
+        TemplateFidelityProfile::BrandOnly => "brand-only",
+    }
+}
+
+fn profile_enforces(profile: TemplateFidelityProfile, rule: &str) -> bool {
+    match profile {
+        TemplateFidelityProfile::Strict => true,
+        TemplateFidelityProfile::Guided => matches!(
+            rule,
+            "theme" | "drift" | "color" | "font" | "footer" | "artwork" | "master-artwork"
+        ),
+        TemplateFidelityProfile::BrandOnly => matches!(rule, "color" | "font" | "footer"),
+    }
 }
 
 fn count_guidance_findings(findings: &[Diagnostic], summary: &mut ConformanceSummary) {
@@ -1056,5 +1257,46 @@ fn collect_slot_content(node: &LayoutNode, region: [f32; 4], used: &mut Option<[
     }
     for child in &node.children {
         collect_slot_content(child, region, used);
+    }
+}
+
+#[cfg(test)]
+mod fidelity_profile_tests {
+    use super::{TemplateFidelityProfile, profile_enforces};
+
+    #[test]
+    fn profiles_enforce_only_their_declared_template_rules() {
+        assert!(profile_enforces(TemplateFidelityProfile::Strict, "frame"));
+        for rule in [
+            "theme",
+            "color",
+            "font",
+            "footer",
+            "artwork",
+            "master-artwork",
+        ] {
+            assert!(
+                profile_enforces(TemplateFidelityProfile::Guided, rule),
+                "{rule}"
+            );
+        }
+        for rule in ["frame", "size", "safe-area", "title"] {
+            assert!(
+                !profile_enforces(TemplateFidelityProfile::Guided, rule),
+                "{rule}"
+            );
+        }
+        for rule in ["color", "font", "footer"] {
+            assert!(
+                profile_enforces(TemplateFidelityProfile::BrandOnly, rule),
+                "{rule}"
+            );
+        }
+        for rule in ["theme", "artwork", "master-artwork", "frame", "title"] {
+            assert!(
+                !profile_enforces(TemplateFidelityProfile::BrandOnly, rule),
+                "{rule}"
+            );
+        }
     }
 }

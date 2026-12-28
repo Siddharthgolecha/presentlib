@@ -75,8 +75,8 @@ pub use smartart::{
     SmartArtRole, SmartArtSpec,
 };
 pub use template::{
-    ApprovedSlide, TemplatePackage, TemplatePlaceholder, TemplatePolicy, TemplateSample,
-    TemplateSlideLayout, TemplateTextStyle, TemplateZipEntry,
+    ApprovedSlide, TemplateFidelityProfile, TemplatePackage, TemplatePlaceholder, TemplatePolicy,
+    TemplateSample, TemplateSlideLayout, TemplateTextStyle, TemplateZipEntry,
 };
 pub use theme::{Color, TemplateFonts, TextStyle, Theme, ThemeFont, ThemeSlot, Weight};
 pub use units::{Length, Spacing};

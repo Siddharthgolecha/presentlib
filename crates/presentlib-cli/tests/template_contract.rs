@@ -644,6 +644,10 @@ fn init_template_seeds_a_project_that_conforms() {
     let policy: presentlib_ir::TemplatePolicy =
         serde_json::from_slice(&std::fs::read(project.join("template-policy.json")).unwrap())
             .expect("policy");
+    assert_eq!(
+        policy.fidelity_profile,
+        Some(presentlib_ir::TemplateFidelityProfile::Guided)
+    );
     let sha = presentlib_parse::sha256_hex(&std::fs::read(rev(1)).unwrap());
     assert_eq!(policy.accepted_revisions, [sha]);
 
@@ -660,6 +664,128 @@ fn init_template_seeds_a_project_that_conforms() {
         "{stdout}"
     );
     assert!(stdout.contains("B 0 with own values"), "{stdout}");
+}
+
+#[test]
+fn fidelity_profiles_report_dimensions_and_gate_template_departures() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let project = dir.path().join("talk");
+    let init = presentlib(&[
+        "init".as_ref(),
+        project.as_os_str(),
+        "--template".as_ref(),
+        rev(1).as_os_str(),
+        "--no-previews".as_ref(),
+    ]);
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
+    let deck = project.join("deck.html");
+    let source = std::fs::read_to_string(&deck).unwrap();
+    let changed = source.replacen(
+        "<h1>What should the audience take away?</h1>",
+        "<h1 style=\"position:absolute;left:0pt;top:0pt;width:20pt;height:20pt\">What should the audience take away?</h1>",
+        1,
+    );
+    assert_ne!(source, changed, "found a generated title placeholder");
+    std::fs::write(&deck, changed).unwrap();
+
+    let default_profile = presentlib(&["lint".as_ref(), deck.as_os_str()]);
+    let default_output = String::from_utf8_lossy(&default_profile.stdout).into_owned()
+        + &String::from_utf8_lossy(&default_profile.stderr);
+    assert!(default_profile.status.success(), "{default_output}");
+    assert!(
+        default_output.contains("fidelity guided"),
+        "{default_output}"
+    );
+    assert!(
+        default_output.contains("7/7 slides conform"),
+        "{default_output}"
+    );
+
+    let legacy = presentlib(&[
+        "lint".as_ref(),
+        deck.as_os_str(),
+        "--template-fidelity".as_ref(),
+    ]);
+    let legacy_output = String::from_utf8_lossy(&legacy.stdout).into_owned()
+        + &String::from_utf8_lossy(&legacy.stderr);
+    assert!(legacy.status.success(), "{legacy_output}");
+
+    let run = |profile: &str| {
+        presentlib(&[
+            "lint".as_ref(),
+            deck.as_os_str(),
+            "--fidelity".as_ref(),
+            profile.as_ref(),
+        ])
+    };
+    let guided = run("guided");
+    let guided_output = String::from_utf8_lossy(&guided.stdout).into_owned()
+        + &String::from_utf8_lossy(&guided.stderr);
+    assert!(guided.status.success(), "{guided_output}");
+    assert!(guided_output.contains("[safe-area]"), "{guided_output}");
+    assert!(
+        guided_output.contains("text overflows box horizontally")
+            && guided_output.contains("text overflows box vertically"),
+        "{guided_output}"
+    );
+    assert!(guided_output.contains("Layout advisory"), "{guided_output}");
+    assert!(guided_output.contains("Theme "), "{guided_output}");
+    assert!(guided_output.contains("Master/Footer "), "{guided_output}");
+
+    let strict = run("strict");
+    let strict_output = String::from_utf8_lossy(&strict.stdout).into_owned()
+        + &String::from_utf8_lossy(&strict.stderr);
+    assert!(!strict.status.success(), "{strict_output}");
+    assert!(strict_output.contains("Layout failed"), "{strict_output}");
+    assert!(
+        strict_output.contains("text overflows box horizontally")
+            && strict_output.contains("text overflows box vertically"),
+        "{strict_output}"
+    );
+
+    let brand_only = run("brand-only");
+    let brand_output = String::from_utf8_lossy(&brand_only.stdout).into_owned()
+        + &String::from_utf8_lossy(&brand_only.stderr);
+    assert!(brand_only.status.success(), "{brand_output}");
+    assert!(brand_output.contains("Layout advisory"), "{brand_output}");
+    assert!(
+        brand_output.contains("text overflows box horizontally")
+            && brand_output.contains("text overflows box vertically"),
+        "{brand_output}"
+    );
+
+    let guided_output_path = project.join("guided.pptx");
+    let guided_build = presentlib(&[
+        "build".as_ref(),
+        deck.as_os_str(),
+        "--fidelity".as_ref(),
+        "guided".as_ref(),
+        "--output".as_ref(),
+        guided_output_path.as_os_str(),
+    ]);
+    assert!(
+        guided_build.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&guided_build.stdout),
+        String::from_utf8_lossy(&guided_build.stderr)
+    );
+    assert!(guided_output_path.is_file());
+
+    let strict_output_path = project.join("strict.pptx");
+    let strict_build = presentlib(&[
+        "build".as_ref(),
+        deck.as_os_str(),
+        "--fidelity".as_ref(),
+        "strict".as_ref(),
+        "--output".as_ref(),
+        strict_output_path.as_os_str(),
+    ]);
+    assert!(!strict_build.status.success());
+    assert!(!strict_output_path.exists());
 }
 
 #[test]
