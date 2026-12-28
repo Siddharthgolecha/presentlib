@@ -39,6 +39,40 @@ describe("Playground GLB preview input", () => {
     expect(isSelfContainedGlb(bytes)).toBe(false);
   });
 
+  it("rejects URI keys regardless of capitalization", () => {
+    const bytes = glb({
+      asset: { version: "2.0" },
+      buffers: [{ URI: "data:application/octet-stream;base64,AA==" }],
+    });
+    expect(isSelfContainedGlb(bytes)).toBe(false);
+  });
+
+  it("rejects a small GLB that declares an excessive decoded accessor", () => {
+    const bytes = glb({
+      asset: { version: "2.0" },
+      accessors: [{ componentType: 5126, count: 10_000_000, type: "VEC4" }],
+    });
+    expect(isSelfContainedGlb(bytes)).toBe(false);
+  });
+
+  it("rejects null accessors without throwing out of preview fallback handling", () => {
+    const bytes = glb({ asset: { version: "2.0" }, accessors: [null] });
+    expect(isSelfContainedGlb(bytes)).toBe(false);
+  });
+
+  it("includes generated instance matrices in the decoded memory budget", () => {
+    const bytes = glb({
+      asset: { version: "2.0" },
+      accessors: [{ componentType: 5126, count: 1_000_000, type: "VEC3" }],
+      meshes: [{ primitives: [{}] }],
+      nodes: [{
+        mesh: 0,
+        extensions: { EXT_mesh_gpu_instancing: { attributes: { TRANSLATION: 0 } } },
+      }],
+    });
+    expect(isSelfContainedGlb(bytes)).toBe(false);
+  });
+
   it("rejects malformed lengths and unsupported GLB versions", () => {
     const valid = glb({ asset: { version: "2.0" }, scenes: [{ nodes: [] }] });
     const badLength = valid.slice();

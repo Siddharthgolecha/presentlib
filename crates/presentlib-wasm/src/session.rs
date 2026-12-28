@@ -102,11 +102,14 @@ pub struct ModelPreview {
     /// Zero-based slide index, matching `svgs`.
     pub slide_index: usize,
     pub src: String,
+    pub poster: String,
     pub x: f32,
     pub y: f32,
     pub width: f32,
     pub height: f32,
     pub rotation: presentlib_ir::model3d::ModelRotation,
+    /// Native PowerPoint camera transforms are not yet mapped to the browser renderer.
+    pub native_view: bool,
 }
 
 /// One node of [`Inspection`], in slide points.
@@ -514,6 +517,19 @@ impl Session {
                             .enumerate()
                             .flat_map(|(slide_index, slide)| {
                                 let mut models = Vec::new();
+                                if let Some(layout) = slide.layout.as_ref().and_then(|name| {
+                                    built
+                                        .deck
+                                        .layouts
+                                        .iter()
+                                        .find(|layout| &layout.name == name)
+                                }) {
+                                    collect_layout_model_previews(
+                                        &layout.root,
+                                        slide_index,
+                                        &mut models,
+                                    );
+                                }
                                 collect_model_previews(&slide.root, slide_index, &mut models);
                                 models
                             })
@@ -807,19 +823,48 @@ fn collect(node: &LayoutNode, out: &mut Vec<InspectNode>) {
 }
 
 fn collect_model_previews(node: &LayoutNode, slide_index: usize, out: &mut Vec<ModelPreview>) {
-    if let NodeKind::Model3d { src, rotation, .. } = &node.node.kind {
+    collect_model_previews_inner(node, slide_index, out, false);
+}
+
+fn collect_layout_model_previews(
+    node: &LayoutNode,
+    slide_index: usize,
+    out: &mut Vec<ModelPreview>,
+) {
+    collect_model_previews_inner(node, slide_index, out, true);
+}
+
+fn collect_model_previews_inner(
+    node: &LayoutNode,
+    slide_index: usize,
+    out: &mut Vec<ModelPreview>,
+    omit_placeholders: bool,
+) {
+    if omit_placeholders && node.placeholder_match.is_some() {
+        return;
+    }
+    if let NodeKind::Model3d {
+        src,
+        poster,
+        rotation,
+        view,
+        ..
+    } = &node.node.kind
+    {
         out.push(ModelPreview {
             slide_index,
             src: src.clone(),
+            poster: poster.clone(),
             x: node.rect.x,
             y: node.rect.y,
             width: node.rect.width,
             height: node.rect.height,
             rotation: *rotation,
+            native_view: view.is_some(),
         });
     }
     for child in &node.children {
-        collect_model_previews(child, slide_index, out);
+        collect_model_previews_inner(child, slide_index, out, omit_placeholders);
     }
 }
 

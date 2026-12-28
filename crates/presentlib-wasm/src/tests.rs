@@ -286,13 +286,81 @@ fn compile_response_exposes_model_preview_geometry_and_rotation() {
     let model = &response.model_previews[0];
     assert_eq!(model.slide_index, 0);
     assert_eq!(model.src, "cube.glb");
+    assert_eq!(model.poster, "cube.png");
     assert_eq!(
         (model.x, model.y, model.width, model.height),
         (10.0, 20.0, 240.0, 120.0)
     );
     assert_eq!(model.rotation.pitch, -1_500_000);
     assert_eq!(model.rotation.yaw, 2_100_000);
+    assert!(!model.native_view);
     assert!(response.svgs[0].contains("data:image/png"));
+}
+
+#[test]
+fn compile_response_marks_models_with_native_camera_views() {
+    let model = include_bytes!("../../../examples/model3d/cube.glb");
+    let document = presentlib_ir::model3d::glb_document(model).unwrap();
+    let view = presentlib_ir::model3d::default_view(&document, 1_000_000);
+    let view = serde_json::to_string(&view).unwrap();
+    let html = format!(
+        "<deck><slide><model3d src=\"cube.glb\" poster=\"cube.png\" native-view='{view}' width=\"200pt\" height=\"200pt\"/></slide></deck>"
+    );
+    let mut session = Session::default();
+    session.add_asset("cube.glb", model.to_vec()).unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+
+    let response = session.compile(&request(&html));
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.model_previews.len(), 1);
+    assert!(response.model_previews[0].native_view);
+}
+
+#[test]
+fn compile_response_includes_models_from_the_selected_layout() {
+    let html = r#"<deck>
+      <layout name="Model"><model3d src="cube.glb" poster="cube.png" x="30pt" y="40pt" width="120pt" height="100pt"/></layout>
+      <slide layout="Model"><p>Slide content</p></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    session
+        .add_asset(
+            "cube.glb",
+            include_bytes!("../../../examples/model3d/cube.glb").to_vec(),
+        )
+        .unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+
+    let response = session.compile(&request(html));
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.model_previews.len(), 1);
+    assert_eq!(response.model_previews[0].src, "cube.glb");
+    assert_eq!(response.model_previews[0].poster, "cube.png");
+    assert!(response.svgs[0].contains("data:image/png"));
+}
+
+#[test]
+fn compile_response_omits_layout_placeholder_models_not_emitted_in_svg() {
+    let html = r#"<deck>
+      <layout name="Model"><model3d src="cube.glb" poster="cube.png" placeholder="title" x="30pt" y="40pt" width="120pt" height="100pt"/><slot/></layout>
+      <slide layout="Model"><h1>Slide title</h1><img src="cube.png" x="30pt" y="40pt" width="120pt" height="100pt"/></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    session
+        .add_asset(
+            "cube.glb",
+            include_bytes!("../../../examples/model3d/cube.glb").to_vec(),
+        )
+        .unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+
+    let response = session.compile(&request(html));
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(response.model_previews.is_empty());
+    assert_eq!(response.svgs[0].matches("data:image/png").count(), 1);
 }
 
 #[test]

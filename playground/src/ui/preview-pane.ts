@@ -48,6 +48,8 @@ export class PreviewPane {
   private readonly player: SlidePlayer;
   private readonly model3dPreview: Model3dPreviewLayer;
   private presentation: CompileResponse | null = null;
+  private presentationShow: { response: CompileResponse; slideIndex: number; promise: Promise<void> } | null = null;
+  private presentationSettled: { response: CompileResponse; slideIndex: number } | null = null;
   private staticSlide: { index: number; svg: string } | null = null;
   private forward = false;
   private fullscreenCounterTimer: ReturnType<typeof setTimeout> | null = null;
@@ -69,7 +71,7 @@ export class PreviewPane {
     this.element.setAttribute("aria-label", "Slide preview");
 
     this.initDOM();
-    this.model3dPreview = new Model3dPreviewLayer(this.stage);
+    this.model3dPreview = new Model3dPreviewLayer();
     this.player = new SlidePlayer(this.slideContainer, {
       settings: index => this.presentation?.playback?.[index],
       links: index => this.presentation?.slideLinks?.[index],
@@ -381,7 +383,7 @@ export class PreviewPane {
     const res = previewResponse(state);
 
     if (!res?.svgs?.length) {
-      this.model3dPreview.update({}, [], {}, 0, this.slideContainer, 0, 0, false);
+      this.model3dPreview.update({}, [], {}, 0, this.slideContainer, false);
       this.showPlaceholder(state);
       return;
     }
@@ -397,7 +399,10 @@ export class PreviewPane {
     }
     this.forward = false;
     this.sizePreview(res, state.zoom);
-    this.updateModel3dPreview(state, res, slideIndex, !playing && !state.isStale && state.compilerStatus !== "compiling");
+    const previewVisible = !state.isStale
+      && state.compilerStatus !== "compiling"
+      && (!playing || this.presentationSettled?.response === res && this.presentationSettled.slideIndex === slideIndex);
+    this.updateModel3dPreview(state, res, slideIndex, previewVisible);
     if (presentationReady) {
       void presentationReady.then(() => {
         const latest = this.store.getState();
@@ -426,24 +431,39 @@ export class PreviewPane {
       state.project.assets,
       slideIndex,
       this.slideContainer,
-      response.width,
-      response.height,
       visible,
     );
   }
 
   private showPresentation(response: CompileResponse, slideIndex: number): Promise<void> {
+    if (this.presentationShow?.response === response && this.presentationShow.slideIndex === slideIndex) {
+      return this.presentationShow.promise;
+    }
+    if (this.presentationSettled?.response !== response || this.presentationSettled.slideIndex !== slideIndex) {
+      this.presentationSettled = null;
+    }
     this.staticSlide = null;
     if (this.presentation !== response) this.player.stop();
     this.presentation = response;
     this.player.setDeck(response.revision ?? 0, response.svgs.length);
-    return this.player.show(slideIndex, this.forward);
+    const promise = this.player.show(slideIndex, this.forward);
+    const current = { response, slideIndex, promise };
+    this.presentationShow = current;
+    void promise.then(() => {
+      if (this.presentationShow === current && this.presentation === response) {
+        this.presentationShow = null;
+        this.presentationSettled = { response, slideIndex };
+      }
+    });
+    return promise;
   }
 
   private stopPresentation(): void {
     if (!this.presentation) return;
     this.player.stop();
     this.presentation = null;
+    this.presentationShow = null;
+    this.presentationSettled = null;
   }
 
   private showStaticSlide(svg: string, index: number): void {
