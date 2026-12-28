@@ -331,6 +331,9 @@ impl FallbackPass<'_> {
             };
             if index > 0 && next != prev {
                 if !self.budget.take() {
+                    // The rest of the text cannot be split safely; keep it on the first
+                    // candidate, as the run-limit diagnostic promises.
+                    prev = 0;
                     break;
                 }
                 push_run(
@@ -388,4 +391,54 @@ fn push_run(
         set_span_face(&mut span, choice);
     }
     out.push(span);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exhausted_run_budget_uses_first_face_for_the_unsplit_remainder() {
+        let mut fonts = presentlib_fonts::bundled_font_system();
+        let resolver = presentlib_fonts::FontCatalog::from_font_system(&fonts);
+        let choices = [
+            FontChoice {
+                family: "Caladea".into(),
+                theme: None,
+            },
+            FontChoice {
+                family: "Liberation Sans".into(),
+                theme: None,
+            },
+        ];
+        let mut budget = SplitBudget {
+            remaining: 1,
+            exhausted: false,
+        };
+        let mut pass = FallbackPass {
+            fonts: &mut fonts,
+            resolver: &resolver,
+            faces: HashMap::new(),
+            budget: &mut budget,
+        };
+        let mut out = Vec::new();
+        pass.split_span(
+            &mut out,
+            RichSpan::plain("Latin Ω Latin"),
+            &choices,
+            FaceStyle {
+                weight: 400,
+                italic: false,
+            },
+            true,
+        );
+
+        assert!(budget.exhausted);
+        assert_eq!(
+            out.iter()
+                .map(|span| (span.text.as_str(), span.font_family.as_deref()))
+                .collect::<Vec<_>>(),
+            [("Latin ", Some("Caladea")), ("Ω Latin", Some("Caladea"))]
+        );
+    }
 }
