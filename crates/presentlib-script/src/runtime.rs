@@ -294,6 +294,7 @@ pub(crate) fn run_scripts(
                 };
                 let namespace = crate::modules::run_module(&ctx, src, index)?;
                 if !published.contains(&namespace) {
+                    crate::modules::reject_global_binding_exports(&ctx, &namespace, timed_out)?;
                     publisher.call::<_, ()>((namespace.clone(),))?;
                     published.push(namespace);
                 }
