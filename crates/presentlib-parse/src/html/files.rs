@@ -45,6 +45,17 @@ impl<'a> Files<'a> {
         }
     }
 
+    pub(super) fn source(&self, content: String, path: &Path) -> Loaded<'a> {
+        Loaded {
+            content,
+            path: path.to_path_buf(),
+            files: Self {
+                from: path.parent().map(Path::to_path_buf),
+                ..self.clone()
+            },
+        }
+    }
+
     /// Project mode, positioned in the directory that contains `entry`.
     pub(crate) fn project(assets: &'a dyn AssetProvider, entry: &str) -> Self {
         Self {

@@ -364,6 +364,14 @@ fn load_stylesheet_tree(
     resolved
 }
 
+pub(super) fn parse_stylesheet_source(input: &str, path: &Path) -> Vec<Stylesheet> {
+    let files = Files::fs(path.parent());
+    let loaded = files.source(input.to_owned(), path);
+    let mut import_stack = vec![normalize_import_path(&loaded.path)];
+    let mut import_count = 1;
+    load_stylesheet_tree(loaded, &mut import_stack, &mut import_count)
+}
+
 fn normalize_import_path(path: &Path) -> PathBuf {
     use std::path::Component;
 

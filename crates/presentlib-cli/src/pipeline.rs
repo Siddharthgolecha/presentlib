@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use presentlib_ir::{Deck, Diagnostic, DiagnosticLevel};
 use presentlib_layout::diagram::DiagramProvider;
 use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with_diagram_provider};
-use presentlib_parse::{native_host_options, parse_deck_file_with_options};
+use presentlib_parse::{
+    native_host_options, parse_deck_file_with_options, parse_stylesheet_with_imports,
+};
 use presentlib_style::style_deck;
 
 pub(crate) type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
@@ -16,11 +18,7 @@ pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliRes
         let raw =
             presentlib_ir::security::asset_text(path, presentlib_ir::security::read_input(path)?)?;
         deck.stylesheets
-            .push(presentlib_parse::css::parse_stylesheet_at(
-                &raw,
-                Some(path),
-                1,
-            ));
+            .extend(parse_stylesheet_with_imports(&raw, path));
     }
     Ok(())
 }

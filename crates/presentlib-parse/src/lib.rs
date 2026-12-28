@@ -122,6 +122,14 @@ pub fn parse_deck_with_assets(
     )
 }
 
+/// Parse a CSS source with its project-local `@import` dependencies.
+///
+/// Imported paths resolve relative to the file that contains each import. Unreadable imports,
+/// cycles, and paths that escape the source directory are retained as stylesheet diagnostics.
+pub fn parse_stylesheet_with_imports(input: &str, file: &Path) -> Vec<presentlib_ir::Stylesheet> {
+    html::parse_stylesheet_source(input, file)
+}
+
 /// Expand an in-memory project using the same template runtime as a native deck.
 #[cfg(feature = "script")]
 pub fn expand_project_markup(
