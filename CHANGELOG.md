@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Center contained pictures at their natural aspect ratio in PowerPoint, including images stretched by flex layouts.
 
 - Preserve simple closed polygon picture masks and their crops when decompiling and rebuilding PowerPoint presentations.
+- Preserve narrow picture crops in SVG previews and PowerPoint, including CSS clips that remove more than 99% from one edge.
 
 ## [0.10.0] - 2026-12-27
 

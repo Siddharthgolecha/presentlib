@@ -24,7 +24,7 @@ struct PicContent<'a> {
 fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
     ln.image_src_rect.map(|[t, r, b, l]| {
         let pct =
-            |f: f32| (f.clamp(0.0, 0.99) * presentlib_ir::units::OOXML_PCT_UNITS).round() as i64;
+            |f: f32| (f.clamp(0.0, 1.0) * presentlib_ir::units::OOXML_PCT_UNITS).round() as i64;
         El::new("a:srcRect")
             .attr("l", pct(l))
             .attr("t", pct(t))
@@ -34,12 +34,7 @@ fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
 }
 
 fn picture_geom_xml(ln: &LayoutNode) -> String {
-    if let Some(mask) = ln
-        .node
-        .attrs
-        .get("mask-polygon")
-        .and_then(|s| presentlib_ir::picture_mask::PictureMask::parse(s))
-    {
+    if let Some(mask) = ln.picture_mask() {
         let mut path = El::new("a:path")
             .attr("w", mask.width)
             .attr("h", mask.height);
@@ -63,7 +58,7 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
             .child(El::new("a:pathLst").child(path))
             .to_xml();
     }
-    let rect = ln.image_content_rect.unwrap_or(ln.rect);
+    let rect = ln.picture_frame();
     if let Some(custom) = rounded_custom_geom(&ln.style, rect) {
         return custom;
     }
@@ -104,7 +99,7 @@ pub fn emit_picture(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, rid: &s
         em,
         ln,
         PicContent {
-            frame: ln.image_content_rect.unwrap_or(ln.rect),
+            frame: ln.picture_frame(),
             id,
             name: node_name(ln, "image"),
             blip: El::new("a:blip").attr("r:embed", rid),
@@ -187,7 +182,7 @@ pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs
         em,
         inputs.ln,
         PicContent {
-            frame: inputs.ln.image_content_rect.unwrap_or(inputs.ln.rect),
+            frame: inputs.ln.picture_frame(),
             id: inputs.id,
             name: node_name(inputs.ln, default_name),
             blip: El::new("a:blip").attr("r:embed", inputs.poster_rid),

@@ -38,7 +38,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cosmic_text::FontSystem;
-pub use image::{image_dimensions, image_dimensions_from_bytes};
+pub use image::{image_dimensions, image_dimensions_from_bytes, uncropped_image_rect};
 use presentlib_ir::{
     AssetProvider, AssetSource, ConnectorRoute, DeckMetadata, Diagnostic, FontResolver, Node,
     NoteBlock, SlideSection, TemplatePackage, Theme, Transition, Weight,
@@ -148,6 +148,19 @@ pub struct LayoutNode {
 }
 
 impl LayoutNode {
+    /// The positioned picture frame, or the node box when image fitting did not resolve one.
+    pub fn picture_frame(&self) -> Rect {
+        self.image_content_rect.unwrap_or(self.rect)
+    }
+
+    /// The editable polygon clipping the picture, if present and valid.
+    pub fn picture_mask(&self) -> Option<presentlib_ir::picture_mask::PictureMask> {
+        self.node
+            .attrs
+            .get("mask-polygon")
+            .and_then(|value| presentlib_ir::picture_mask::PictureMask::parse(value))
+    }
+
     /// A childless node with no image crop, connector geometry or placeholder binding.
     pub fn leaf(rect: Rect, node: Node, style: ComputedStyle, effective_font_size: f32) -> Self {
         Self {

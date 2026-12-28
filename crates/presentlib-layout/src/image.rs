@@ -20,8 +20,8 @@ pub(crate) struct ImageProbe {
 /// Cache of probed images keyed by the `src` string used in the document.
 pub(crate) type ImageDimsCache = HashMap<String, ImageProbe>;
 
-/// Minimum fraction of an image that may remain visible after cropping.
-const MIN_VISIBLE_FRACTION: f32 = 0.05;
+/// Fallback scale when opposing crop edges leave no visible source.
+const EMPTY_CROP_FALLBACK_FRACTION: f32 = 0.05;
 /// Aspect-ratio slack before a cover crop is applied.
 const COVER_ASPECT_TOLERANCE: f32 = 1.01;
 /// Crop fractions below this are treated as "no crop".
@@ -156,9 +156,34 @@ fn svg_view_box_dimensions(text: &str) -> Option<(u32, u32)> {
 
 /// Pixel size of an `iw`x`ih` image after applying `[top, right, bottom, left]` crop fractions.
 pub(crate) fn cropped_pixel_size(iw: u32, ih: u32, crop: [f32; 4]) -> (f32, f32) {
-    let cw = (iw as f32 * (1.0 - crop[1] - crop[3]).max(MIN_VISIBLE_FRACTION)).max(1.0);
-    let ch = (ih as f32 * (1.0 - crop[0] - crop[2]).max(MIN_VISIBLE_FRACTION)).max(1.0);
-    (cw, ch)
+    let (width, height) = visible_crop_fractions(crop);
+    (iw.max(1) as f32 * width, ih.max(1) as f32 * height)
+}
+
+fn visible_crop_fractions([top, right, bottom, left]: [f32; 4]) -> (f32, f32) {
+    fn visible_fraction(start: f32, end: f32) -> f32 {
+        let visible = 1.0 - start - end;
+        if visible > 0.0 {
+            visible
+        } else {
+            EMPTY_CROP_FALLBACK_FRACTION
+        }
+    }
+    (visible_fraction(left, right), visible_fraction(top, bottom))
+}
+
+/// Place the full source image so that its cropped region fits the visible frame.
+/// The caller clips the result to that frame.
+pub fn uncropped_image_rect(frame: Rect, crop: [f32; 4]) -> Rect {
+    let (visible_width, visible_height) = visible_crop_fractions(crop);
+    let width = frame.width / visible_width;
+    let height = frame.height / visible_height;
+    Rect {
+        x: frame.x - crop[3] * width,
+        y: frame.y - crop[0] * height,
+        width,
+        height,
+    }
 }
 
 /// How an HTML `<img>` is fitted into its box: the fit mode and its explicit source crop.

@@ -1024,7 +1024,7 @@ fn collect_slot_content(node: &LayoutNode, region: [f32; 4], used: &mut Option<[
         return;
     }
     if draws_object(node) {
-        let mut rect = node.image_content_rect.unwrap_or(node.rect);
+        let mut rect = node.picture_frame();
         if let Some(text) = &node.text_usage {
             let available_w = (rect.width - node.style.padding.horizontal()).max(0.0);
             let available_h = (rect.height - node.style.padding.vertical()).max(0.0);

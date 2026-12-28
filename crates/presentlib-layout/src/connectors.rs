@@ -23,7 +23,7 @@ pub(crate) struct AttachmentTarget {
 impl AttachmentTarget {
     fn from_node(node: &LayoutNode) -> Self {
         Self {
-            rect: node.image_content_rect.unwrap_or(node.rect),
+            rect: node.picture_frame(),
             rotate: node.style.rotate_deg,
             flip_v: node.style.flip_v,
         }

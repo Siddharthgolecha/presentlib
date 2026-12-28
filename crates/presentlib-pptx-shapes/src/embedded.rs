@@ -96,7 +96,7 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
         .then(|| ln.node.attrs.get("fallback-png"))
         .flatten()
         .and_then(|png| BASE64_STANDARD.decode(png).ok());
-    let mut frame = ln.image_content_rect.unwrap_or(ln.rect);
+    let mut frame = ln.picture_frame();
     if ln.image_content_rect.is_none()
         && ln.image_src_rect.is_none()
         && (ln.node.tag == "svg"

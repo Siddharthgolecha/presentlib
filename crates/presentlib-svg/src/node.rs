@@ -34,7 +34,7 @@ fn semantics_open_tag(ln: &LayoutNode) -> Option<String> {
 fn rotation_open_tag(ln: &LayoutNode) -> Option<String> {
     let transformed = ln.style.rotate_deg.abs() > 0.01 || ln.style.flip_v;
     transformed.then(|| {
-        let r = ln.image_content_rect.unwrap_or(ln.rect);
+        let r = ln.picture_frame();
         let cx = r.x + r.width / 2.0;
         let cy = r.y + r.height / 2.0;
         let flip = if ln.style.flip_v { -1 } else { 1 };

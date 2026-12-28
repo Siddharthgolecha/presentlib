@@ -316,6 +316,50 @@ fn css_picture_crop_and_connector_endpoints_remain_native() {
 }
 
 #[test]
+fn narrow_picture_crop_uses_the_same_source_region_in_svg_and_powerpoint() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let html = r#"
+      <deck><slide padding="0">
+        <image src="assets/sample.png" width="80pt" height="60pt" fit="stretch" crop="0 49% 0 49%" />
+        <image src="assets/sample.png" width="80pt" height="60pt" fit="contain" crop="0 49% 0 49%" />
+      </slide><slide padding="0">
+        <image src="assets/sample.png" width="100pt" height="60pt"
+               style="object-fit: fill; clip-path: inset(0 0 0 99.5%)" />
+      </slide></deck>
+    "#;
+    let deck = parse_deck_str(html, Some(&base)).unwrap();
+    let layout = layout_deck_with(
+        &style_deck(&deck),
+        LayoutOptions {
+            base_dir: Some(&base),
+            ..Default::default()
+        },
+    );
+    let contained = layout.slides[0].root.children[1].picture_frame();
+    assert!((contained.width - 1.92).abs() < 0.001);
+    assert_eq!(contained.height, 60.0);
+
+    let pptx = render_pptx_bytes(&layout, Some(&base)).unwrap();
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(xml.contains(r#"<a:srcRect l="49000" t="0" r="49000" b="0"/>"#));
+    let edge_xml = part(&pptx, "ppt/slides/slide2.xml");
+    assert!(edge_xml.contains(r#"<a:srcRect l="99500" t="0" r="0" b="0"/>"#));
+
+    let previews = render_deck_svgs(
+        &layout,
+        SvgOptions {
+            base_dir: Some(base),
+            ..Default::default()
+        },
+    );
+    // The 80pt frame shows the middle 2% of a 4000pt-wide image.
+    assert!(previews[0].contains(r#"<image x="-1960.00" y="0.00" width="4000.00" height="60.00""#));
+    assert!(previews[0].contains(r#"clip-path="url(#img-clip-"#));
+    assert!(previews[1].contains(r#"<rect x="99.50" y="0.00" width="0.50" height="60.00""#));
+    assert!(previews[1].contains(r#"width="100.00" height="60.00" href="#));
+}
+
+#[test]
 fn css_layout_preserves_native_group_children_and_animation_targets() {
     let html = r##"
       <deck><style>
