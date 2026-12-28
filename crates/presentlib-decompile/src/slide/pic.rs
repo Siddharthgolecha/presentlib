@@ -202,7 +202,7 @@ fn picture_mask(
         paths.push(presentlib_ir::picture_mask::PictureMaskPath { commands });
     }
     let (width, height) = dimensions.ok_or("custom geometry has no paths")?;
-    presentlib_ir::picture_mask::PictureMask::from_paths(width, height, paths)
+    presentlib_ir::picture_mask::from_paths(width, height, paths)
         .ok_or("path coordinates or path structure are outside supported bounds")
 }
 

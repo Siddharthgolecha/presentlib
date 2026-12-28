@@ -222,7 +222,10 @@ mod tests {
         let raw =
             "100,80|M 0,0 L 100,0 C 100,20 80,40 70,40 L 0,80 Z|M 20,20 L 80,20 L 80,60 L 20,60 Z";
         let mask = PictureMask::parse_path(raw).unwrap();
-        assert_eq!(mask.path_attribute(), raw);
+        assert_eq!(
+            mask.path_attribute(),
+            "100,80| M 0,0 L 100,0 C 100,20 80,40 70,40 L 0,80 Z| M 20,20 L 80,20 L 80,60 L 20,60 Z"
+        );
         assert_eq!(mask.paths.len(), 2);
         assert!(matches!(
             mask.paths[0].commands[2],

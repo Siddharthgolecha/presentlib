@@ -805,7 +805,7 @@ fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
     )
 }
 
-fn guide_list(tag: &str, guides: &[GeometryGuide]) -> El {
+fn guide_list(tag: &'static str, guides: &[GeometryGuide]) -> El {
     El::new(tag).children(guides.iter().map(|guide| {
         El::new("a:gd")
             .attr("name", &guide.name)
