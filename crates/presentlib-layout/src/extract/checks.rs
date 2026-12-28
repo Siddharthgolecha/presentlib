@@ -146,36 +146,67 @@ pub(super) fn check_text_fit(
     cx: &mut ExtractCtx<'_>,
     styled: &StyledNode,
     layout: &Layout,
-) -> (f32, Option<crate::TextUsage>) {
+) -> (
+    f32,
+    Option<crate::TextUsage>,
+    Option<Vec<Vec<presentlib_ir::RichSpan>>>,
+) {
     let mut effective_font_size = styled.style.font_size;
     let flow = presentlib_ir::native_text::TextFlow::from_attrs(&styled.node.attrs);
     let native_flow =
         flow.columns > 1 || flow.rotation.is_some() || flow.margin != 0.0 || flow.indent != 0.0;
+    let clamp_requested = styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis
+        || styled.style.line_clamp.is_some();
     let list_rows;
-    let (paragraphs, wrap, autofit) = match &styled.node.kind {
+    let (paragraphs, wrap, autofit, clampable) = match &styled.node.kind {
         NodeKind::Text {
             paragraphs,
             wrap,
             autofit,
             ..
-        } => (paragraphs, *wrap, *autofit),
+        } => (paragraphs, *wrap, *autofit, true),
         NodeKind::Shape {
             label: Some(label), ..
-        } if native_flow => (
+        } if native_flow || clamp_requested => (
             label,
             styled
                 .style
                 .white_space
                 .is_none_or(presentlib_style::WhiteSpace::wraps),
             false,
+            true,
         ),
         NodeKind::Bullets { items, .. } if native_flow || styled.node.placeholder.is_some() => {
             let mut flat = Vec::new();
             presentlib_ir::text::flatten_bullets(items, 0, &mut flat);
             list_rows = flat.into_iter().map(|(_, spans)| spans.to_vec()).collect();
-            (&list_rows, true, false)
+            (&list_rows, true, false, false)
         }
-        _ => return (effective_font_size, None),
+        _ => {
+            if clamp_requested
+                && matches!(
+                    styled.node.kind,
+                    NodeKind::Bullets { .. } | NodeKind::Shape { label: Some(_), .. }
+                )
+            {
+                cx.warn(
+                    styled,
+                    "CSS text clamping is supported on text boxes and labelled shapes only".into(),
+                );
+            }
+            return (effective_font_size, None, None);
+        }
+    };
+    if clamp_requested && (!clampable || flow.columns > 1 || flow.rotation.is_some()) {
+        cx.warn(
+            styled,
+            "CSS text clamping is not supported for this text flow".into(),
+        );
+    }
+    let wrap = if styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
+        false
+    } else {
+        wrap
     };
     let body_w = (layout.size.width - layout.padding.left - layout.padding.right).max(1.0);
     let body_h = (layout.size.height - layout.padding.top - layout.padding.bottom).max(1.0);
@@ -207,11 +238,35 @@ pub(super) fn check_text_fit(
     if autofit {
         effective_font_size = text.autofit_columns(paragraphs, &styled.style, &bounds);
     }
+    let mut visible_text = None;
+    let mut was_truncated = false;
+    let rendered_paragraphs =
+        if clamp_requested && clampable && flow.columns == 1 && flow.rotation.is_none() {
+            let max_lines =
+                if styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
+                    1
+                } else {
+                    styled.style.line_clamp.unwrap_or(usize::MAX).max(1)
+                };
+            visible_text = text.clamp_paragraphs(
+                paragraphs,
+                &styled.style,
+                inner_w,
+                max_lines,
+                wrap,
+                tab_stops,
+                effective_font_size,
+            );
+            was_truncated = visible_text.is_some();
+            visible_text.as_deref().unwrap_or(paragraphs)
+        } else {
+            paragraphs
+        };
     let usage = {
         let mut line_sizes = Vec::new();
         let measure_title = styled.node.placeholder.is_some();
         let (req_w, req_h, lines) = text.measure_text_lines(
-            paragraphs,
+            rendered_paragraphs,
             &styled.style,
             TextConstraints {
                 font_size_override: Some(effective_font_size),
@@ -240,7 +295,14 @@ pub(super) fn check_text_fit(
             line_sizes,
         }
     };
-    (effective_font_size, Some(usage))
+    if was_truncated {
+        cx.warn(
+            styled,
+            "text was truncated with an ellipsis; the complete text remains in the HTML source"
+                .into(),
+        );
+    }
+    (effective_font_size, Some(usage), visible_text)
 }
 
 /// Warn for each axis along which `required` text size exceeds the `inner` box.

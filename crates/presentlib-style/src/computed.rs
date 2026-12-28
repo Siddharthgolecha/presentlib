@@ -329,6 +329,14 @@ pub enum WhiteSpace {
     PreLine,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextOverflow {
+    #[default]
+    Clip,
+    Ellipsis,
+}
+
 impl WhiteSpace {
     pub fn wraps(self) -> bool {
         !matches!(self, Self::NoWrap | Self::Pre)
@@ -492,6 +500,10 @@ pub struct ComputedStyle {
     pub line_height_pt: Option<f32>,
     #[serde(default)]
     pub white_space: Option<WhiteSpace>,
+    #[serde(default)]
+    pub text_overflow: TextOverflow,
+    #[serde(default)]
+    pub line_clamp: Option<usize>,
     pub text_align: HAlign,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_align_start: Option<bool>,
@@ -728,6 +740,8 @@ impl ComputedStyle {
             line_height: typography.line_height,
             line_height_pt: typography.line_height_pt,
             white_space: typography.white_space,
+            text_overflow: TextOverflow::default(),
+            line_clamp: None,
             text_align: typography.text_align,
             text_align_start: None,
             vertical_align: typography.vertical_align,

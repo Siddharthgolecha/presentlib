@@ -44,7 +44,7 @@ use cosmic_text::FontSystem;
 pub use image::{image_dimensions, image_dimensions_from_bytes, uncropped_image_rect};
 use presentlib_ir::{
     AssetProvider, AssetSource, ConnectorRoute, DeckMetadata, Diagnostic, FontResolver, Node,
-    NoteBlock, SlideSection, TemplatePackage, Theme, Transition, Weight,
+    NoteBlock, RichSpan, SlideSection, TemplatePackage, Theme, Transition, Weight,
 };
 use presentlib_style::{ComputedStyle, StyledDeck};
 use serde::{Deserialize, Serialize};
@@ -139,6 +139,8 @@ pub struct LayoutNode {
     /// Shaped text dimensions and line count, used by template diagnostics.
     #[serde(skip)]
     pub text_usage: Option<TextUsage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_text: Option<Vec<Vec<RichSpan>>>,
     /// Intrinsic native-table row heights in points, before fitting the table frame.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_row_heights_pt: Vec<f32>,
@@ -183,6 +185,7 @@ impl LayoutNode {
             group_rotation: None,
             text_content_width: None,
             text_usage: None,
+            visible_text: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,

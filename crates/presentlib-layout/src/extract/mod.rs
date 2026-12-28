@@ -67,6 +67,7 @@ pub(crate) fn extract_layout_node(
             group_rotation: None,
             text_content_width: None,
             text_usage: None,
+            visible_text: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,
@@ -101,7 +102,8 @@ pub(crate) fn extract_layout_node(
         NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }
     )
     .then(|| text_layout.size.width - text_layout.padding.left - text_layout.padding.right);
-    let (effective_font_size, text_usage) = checks::check_text_fit(cx, styled, text_layout);
+    let (effective_font_size, text_usage, visible_text) =
+        checks::check_text_fit(cx, styled, text_layout);
     checks::check_smartart(cx, styled, rect);
     checks::check_line_categories(cx, styled, rect);
     media::warn_missing_assets(cx, styled);
@@ -163,6 +165,7 @@ pub(crate) fn extract_layout_node(
         group_rotation: None,
         text_content_width,
         text_usage,
+        visible_text,
         table_row_heights_pt,
         image_src_rect,
         image_content_rect,

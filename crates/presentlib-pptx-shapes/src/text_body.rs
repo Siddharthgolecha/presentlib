@@ -593,6 +593,12 @@ pub(crate) fn build_tx_body(
     paragraphs: &[Vec<RichSpan>],
     wrap: bool,
 ) -> String {
+    let paragraphs = ln.visible_text.as_deref().unwrap_or(paragraphs);
+    let wrap = if ln.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
+        false
+    } else {
+        wrap
+    };
     let mut tx_body = El::new("p:txBody")
         .child(crate::native_text::apply_body(
             shape_body_pr(ln, if wrap { "square" } else { "none" }, text_anchor(ln)),

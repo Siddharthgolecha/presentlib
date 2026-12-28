@@ -1,7 +1,9 @@
 use presentlib_ir::units::{parse_length, parse_pt};
 use presentlib_ir::{FontChoice, HAlign, Length, TextDir, Theme, VAlign, Weight};
 
-use crate::{ComputedStyle, ListStyleType, TextDecoration, TextTransform, WhiteSpace};
+use crate::{
+    ComputedStyle, ListStyleType, TextDecoration, TextOverflow, TextTransform, WhiteSpace,
+};
 
 /// Font, colour and text alignment properties.
 pub(super) fn apply_text_declaration(
@@ -174,6 +176,26 @@ fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -
 /// White space, letter spacing, transform, decoration and list style.
 fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
+        "text-overflow" => {
+            style.text_overflow = match v.to_ascii_lowercase().as_str() {
+                "clip" => TextOverflow::Clip,
+                "ellipsis" => TextOverflow::Ellipsis,
+                _ => return false,
+            };
+        }
+        "line-clamp" => {
+            if v.eq_ignore_ascii_case("none") {
+                style.line_clamp = None;
+            } else {
+                let Ok(lines) = v.parse::<usize>() else {
+                    return false;
+                };
+                if lines == 0 {
+                    return false;
+                }
+                style.line_clamp = Some(lines.min(10_000));
+            }
+        }
         "white-space" => {
             style.white_space = Some(match v.to_ascii_lowercase().as_str() {
                 "normal" => WhiteSpace::Normal,
@@ -230,4 +252,65 @@ fn apply_list_style(v: &str, style: &mut ComputedStyle) -> bool {
         _ => return false,
     });
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::apply_text_declaration;
+    use crate::{ComputedStyle, TextOverflow};
+    use presentlib_ir::Theme;
+
+    #[test]
+    fn text_clamping_declarations_accept_supported_values_only() {
+        let theme = Theme::default_theme();
+        let mut style = ComputedStyle::root_default(&theme);
+        assert!(apply_text_declaration(
+            "text-overflow",
+            "ellipsis",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.text_overflow, TextOverflow::Ellipsis);
+        assert!(apply_text_declaration(
+            "line-clamp",
+            "2",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.line_clamp, Some(2));
+        assert!(apply_text_declaration(
+            "line-clamp",
+            "none",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.line_clamp, None);
+        assert!(!apply_text_declaration(
+            "line-clamp",
+            "0",
+            &mut style,
+            &theme
+        ));
+        assert!(!apply_text_declaration(
+            "text-overflow",
+            "fade",
+            &mut style,
+            &theme
+        ));
+        assert!(apply_text_declaration(
+            "text-overflow",
+            "ellipsis",
+            &mut style,
+            &theme
+        ));
+        assert!(apply_text_declaration(
+            "line-clamp",
+            "2",
+            &mut style,
+            &theme
+        ));
+        let child = ComputedStyle::inherit_from(&style);
+        assert_eq!(child.text_overflow, TextOverflow::Clip);
+        assert_eq!(child.line_clamp, None);
+    }
 }
