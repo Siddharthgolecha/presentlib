@@ -13,11 +13,16 @@ fn example_assets() -> PathBuf {
 }
 
 fn layout(html: &str, assets: &Path) -> LayoutDeck {
+    layout_at_density(html, assets, None)
+}
+
+fn layout_at_density(html: &str, assets: &Path, image_density: Option<f32>) -> LayoutDeck {
     let deck = parse_deck_str(html, Some(assets)).unwrap();
     layout_deck_with(
         &style_deck(&deck),
         LayoutOptions {
             base_dir: Some(assets),
+            image_density,
             ..Default::default()
         },
     )
@@ -39,10 +44,14 @@ fn picture_art_direction_embeds_only_the_selected_candidate() {
     let image = std::fs::read(example_assets().join("assets/sample.png")).unwrap();
     std::fs::write(assets.path().join("wide.png"), &image).unwrap();
     std::fs::write(assets.path().join("tall.png"), &image).unwrap();
-    for (size, selected) in [("16:9", "wide.png"), ("540x960", "tall.png")] {
+    std::fs::write(assets.path().join("portrait.png"), &image).unwrap();
+    std::fs::write(assets.path().join("portrait-2x.png"), &image).unwrap();
+    for (size, selected) in [("16:9", "wide.png"), ("540x960", "portrait.png")] {
         let html = format!(
             r#"<deck size="{size}"><slide><picture width="200pt" height="100pt">
             <source type="image/avif" srcset="unsupported.avif" />
+            <source media="(orientation: portrait)"
+                    srcset="portrait.png 1x, portrait-2x.png 2x" />
             <source media="(orientation: landscape) and (min-width: 600pt)"
                     srcset="wide.png 1x, missing-density.png 2x" />
             <source media="(min-height: 1500pt)" srcset="missing-tall.png" />
@@ -68,6 +77,47 @@ fn picture_art_direction_embeds_only_the_selected_candidate() {
             presentlib_ir::NodeKind::Image { src, .. } if src == selected
         ));
     }
+}
+
+#[test]
+fn responsive_picture_candidates_use_layout_width_sizes_and_export_density() {
+    let assets = tempfile::tempdir().unwrap();
+    let image = std::fs::read(example_assets().join("assets/sample.png")).unwrap();
+    for path in [
+        "fallback.png",
+        "small.png",
+        "medium.png",
+        "large.png",
+        "standard.png",
+        "retina.png",
+    ] {
+        std::fs::write(assets.path().join(path), &image).unwrap();
+    }
+    let html = r#"<deck><slide>
+        <img src="fallback.png" srcset="large.png 400w, small.png 160w, medium.png 240w"
+             style="width:120pt;height:60pt" />
+        <img src="fallback.png" srcset="small.png 160w, medium.png 240w, large.png 400w"
+             sizes="240pt" style="width:120pt;height:60pt" />
+        <img src="fallback.png" srcset="retina.png 2x, standard.png 1x"
+             style="width:120pt;height:60pt" />
+    </slide></deck>"#;
+    let deck = layout_at_density(html, assets.path(), None);
+    let images: Vec<&str> = deck.slides[0]
+        .root
+        .children
+        .iter()
+        .map(|node| match &node.node.kind {
+            presentlib_ir::NodeKind::Image { src, .. } => src.as_str(),
+            _ => panic!("expected image node"),
+        })
+        .collect();
+    assert_eq!(images, ["small.png", "large.png", "standard.png"]);
+
+    let retina = layout_at_density(html, assets.path(), Some(2.0));
+    assert!(matches!(
+        &retina.slides[0].root.children[2].node.kind,
+        presentlib_ir::NodeKind::Image { src, .. } if src == "retina.png"
+    ));
 }
 
 #[test]

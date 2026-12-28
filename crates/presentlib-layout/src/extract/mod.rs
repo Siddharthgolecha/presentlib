@@ -10,7 +10,7 @@ use taffy::prelude::*;
 
 use crate::diagnostics::{SlideDiagnostics, collect_math_diagnostics};
 use crate::diagram::DiagramProvider;
-use crate::image::ImageDimsCache;
+use crate::image::{ImageDimsCache, select_responsive_image};
 use crate::layout_tree::LayoutTree;
 use crate::measure::LayoutEnv;
 use crate::text::TextMeasurer;
@@ -77,6 +77,24 @@ pub(crate) fn extract_layout_node(
         };
     }
     let rect = resolved_rect(tree, node_id, origin);
+    let mut resolved_styled = None;
+    if matches!(styled.node.kind, NodeKind::Image { .. }) {
+        let mut image = styled.clone();
+        let selection = select_responsive_image(
+            &image.node,
+            Some(rect.width),
+            cx.env.viewport_pt,
+            cx.env.image_density,
+        );
+        for warning in selection.warnings {
+            cx.diag.warn(&image.node, warning);
+        }
+        if let NodeKind::Image { src, .. } = &mut image.node.kind {
+            *src = selection.src;
+        }
+        resolved_styled = Some(image);
+    }
+    let styled = resolved_styled.as_ref().unwrap_or(styled);
 
     let inherited_offslide = cx.allow_offslide;
     cx.allow_offslide |= styled.node.allows_offslide();

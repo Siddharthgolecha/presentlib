@@ -68,7 +68,7 @@ pub(super) fn lower_picture(el: &Element) -> Node {
         DomNode::Element(child) if matches!(child.tag.as_str(), "img" | "image") => Some(child),
         _ => None,
     });
-    let source_src = el.children.iter().find_map(|c| {
+    let selected_source = el.children.iter().find_map(|c| {
         let DomNode::Element(child) = c else {
             return None;
         };
@@ -88,17 +88,28 @@ pub(super) fn lower_picture(el: &Element) -> Node {
         if !supported_mime {
             return None;
         }
-        child
+        let has_candidates = child
             .attrs
             .get("srcset")
-            .or_else(|| child.attrs.get("src"))
-            .and_then(|s| s.split(',').next())
-            .and_then(|entry| entry.split_whitespace().next())
-            .filter(|s| !s.is_empty())
-            .map(ToString::to_string)
+            .is_some_and(|value| !value.trim().is_empty());
+        let has_source = child
+            .attrs
+            .get("src")
+            .is_some_and(|value| !value.trim().is_empty());
+        (has_candidates || has_source).then_some(child)
     });
+    let source_set = selected_source
+        .and_then(|source| source.attrs.get("srcset"))
+        .filter(|value| !value.trim().is_empty());
+    let source_src = selected_source
+        .and_then(|source| source.attrs.get("src"))
+        .filter(|value| !value.trim().is_empty());
+    let fallback_src = fallback_img
+        .and_then(|img| img.attrs.get("src"))
+        .filter(|value| !value.trim().is_empty());
     let src = source_src
-        .or_else(|| fallback_img.and_then(|img| img.attrs.get("src").cloned()))
+        .or(fallback_src)
+        .cloned()
         .or_else(|| el.attrs.get("src").cloned())
         .unwrap_or_default();
     let img_el = fallback_img.unwrap_or(el);
@@ -116,6 +127,18 @@ pub(super) fn lower_picture(el: &Element) -> Node {
         .or_else(|| el.attrs.get("crop"))
         .and_then(|s| parse_crop_rect(s));
     let mut node = build_ir_node(el, "image", NodeKind::Image { src, fit, crop });
+    if let Some(srcset) =
+        source_set.or_else(|| fallback_img.and_then(|img| img.attrs.get("srcset")))
+    {
+        node.attrs.insert("srcset".to_string(), srcset.clone());
+    }
+    if let Some(sizes) = selected_source
+        .and_then(|source| source.attrs.get("sizes"))
+        .filter(|value| !value.trim().is_empty())
+        .or_else(|| fallback_img.and_then(|img| img.attrs.get("sizes")))
+    {
+        node.attrs.insert("sizes".to_string(), sizes.clone());
+    }
     if node.alt_text().is_none()
         && let Some(alt) = fallback_img.and_then(|img| img.attrs.get("alt"))
     {

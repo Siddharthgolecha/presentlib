@@ -24,6 +24,7 @@ pub(crate) fn layout_with_fonts(
     styled: &StyledDeck,
     font_system: &mut FontSystem,
     assets: AssetSource<'_>,
+    image_density: f32,
     font_resolver: Option<&dyn FontResolver>,
     diagram_provider: Option<&dyn diagram::DiagramProvider>,
 ) -> LayoutDeck {
@@ -44,7 +45,12 @@ pub(crate) fn layout_with_fonts(
     let mut pass = LayoutPass {
         styled,
         font_system,
-        env: LayoutEnv { assets, resolver },
+        env: LayoutEnv {
+            assets,
+            resolver,
+            viewport_pt: (styled.width_pt, styled.height_pt),
+            image_density,
+        },
         diagram_provider,
         img_cache: &mut img_cache,
         diagnostics: &mut diagnostics,

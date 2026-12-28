@@ -7,7 +7,7 @@ use presentlib_ir::{
 use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
-use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims};
+use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims, select_responsive_image};
 use crate::text::{BulletMetrics, TextConstraints, TextMeasurer};
 
 /// Intrinsic size of a divider along its non-thickness axis.
@@ -34,6 +34,8 @@ const CODEBLOCK_MIN_WIDTH_PT: f32 = 160.0;
 pub(crate) struct LayoutEnv<'a> {
     pub(crate) assets: AssetSource<'a>,
     pub(crate) resolver: Option<&'a dyn FontResolver>,
+    pub(crate) viewport_pt: (f32, f32),
+    pub(crate) image_density: f32,
 }
 
 #[derive(Clone)]
@@ -149,8 +151,20 @@ impl LeafMeasurer<'_> {
                     height.max(12.0),
                 ))
             }
-            NodeKind::Image { src, crop, .. } => {
-                measure_image(&inputs, src, *crop, self.env.assets, self.img_cache)
+            NodeKind::Image { crop, .. } => {
+                let selected = select_responsive_image(
+                    &ctx.node,
+                    inputs.known.width.or(inputs.max_content_w),
+                    self.env.viewport_pt,
+                    self.env.image_density,
+                );
+                measure_image(
+                    &inputs,
+                    &selected.src,
+                    *crop,
+                    self.env.assets,
+                    self.img_cache,
+                )
             }
             NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
             NodeKind::Icon { .. } => inputs.content_size((24.0, 24.0)),

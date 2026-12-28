@@ -284,6 +284,8 @@ pub struct LayoutOptions<'a> {
     /// family. Build it from the same [`FontSystem`] passed as `font_system`, and pass the same
     /// resolver to the SVG renderer so both use identical families.
     pub font_resolver: Option<&'a dyn FontResolver>,
+    /// Target density for responsive image candidates. Defaults to 1× when `None` or invalid.
+    pub image_density: Option<f32>,
 }
 
 /// Resolve exact `(x, y, width, height)` in points for every node in the deck, and emit layout diagnostics.
@@ -307,16 +309,26 @@ pub fn layout_deck_with_diagram_provider(
         font_system,
         assets,
         font_resolver,
+        image_density,
     } = options;
     let assets = AssetSource::new(base_dir, assets);
+    let image_density = image_density
+        .filter(|density| density.is_finite() && *density > 0.0)
+        .unwrap_or(1.0);
     match font_system {
-        Some(font_system) => {
-            layout_with_fonts(styled, font_system, assets, font_resolver, diagram_provider)
-        }
+        Some(font_system) => layout_with_fonts(
+            styled,
+            font_system,
+            assets,
+            image_density,
+            font_resolver,
+            diagram_provider,
+        ),
         None => layout_with_fonts(
             styled,
             &mut presentlib_fonts::preview_font_system(),
             assets,
+            image_density,
             font_resolver,
             diagram_provider,
         ),
