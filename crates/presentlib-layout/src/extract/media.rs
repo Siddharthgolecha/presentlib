@@ -207,11 +207,23 @@ pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) 
         }
         NodeKind::Image { src, .. } => sources.push(("image", src)),
         NodeKind::Media {
+            kind,
             src,
             poster,
+            caption_placement,
             tracks,
             ..
         } => {
+            if *kind == presentlib_ir::MediaKind::Video
+                && *caption_placement == presentlib_ir::captions::CaptionPlacement::Slide
+                && !tracks.is_empty()
+            {
+                cx.diagnostic(
+                    styled,
+                    DiagnosticLevel::Advisory,
+                    "caption-placement=\"slide\" is preserved in PowerPoint; browser and SVG preview display tracks on the video".into(),
+                );
+            }
             sources.push(("media", src));
             if let Some(poster) = poster {
                 sources.push(("poster image", poster));

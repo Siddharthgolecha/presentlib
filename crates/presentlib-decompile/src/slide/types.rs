@@ -120,6 +120,7 @@ pub enum ElementPayload {
         autoplay: bool,
         loop_playback: bool,
         muted: bool,
+        caption_placement: presentlib_ir::captions::CaptionPlacement,
         tracks: Vec<presentlib_ir::captions::CaptionTrack>,
     },
     Divider {
