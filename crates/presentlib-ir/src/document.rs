@@ -737,6 +737,11 @@ pub enum NodeKind {
         loop_playback: bool,
         #[serde(default)]
         muted: bool,
+        #[serde(
+            default,
+            skip_serializing_if = "crate::captions::CaptionPlacement::is_media"
+        )]
+        caption_placement: crate::captions::CaptionPlacement,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         tracks: Vec<crate::captions::CaptionTrack>,
     },

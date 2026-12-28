@@ -1,8 +1,8 @@
 //! Picture shapes: plain images, SVG pictures with a PNG fallback, and media posters.
 
 use presentlib_ir::captions::{
-    CaptionKind, CaptionTrack, TRACK_INFO_URI, TRACK_NAMESPACE, TRACK_OPTIONS_NAMESPACE,
-    TRACK_OPTIONS_URI,
+    CaptionKind, CaptionPlacement, CaptionTrack, TRACK_INFO_URI, TRACK_NAMESPACE,
+    TRACK_OPTIONS_NAMESPACE, TRACK_OPTIONS_URI,
 };
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
@@ -176,6 +176,7 @@ pub struct MediaPictureInputs<'a> {
     pub media_link_rid: &'a str,
     pub media_embed_rid: &'a str,
     pub is_video: bool,
+    pub caption_placement: CaptionPlacement,
     pub captions: &'a [(&'a CaptionTrack, String)],
 }
 
@@ -253,7 +254,7 @@ fn caption_extensions(slide: usize, inputs: &MediaPictureInputs<'_>) -> El {
         El::new("p:ext").attr("uri", TRACK_INFO_URI).child(
             El::new("p173:tracksInfo")
                 .attr("xmlns:p173", TRACK_NAMESPACE)
-                .attr("displayLoc", "media")
+                .attr("displayLoc", inputs.caption_placement.as_str())
                 .child(list),
         ),
     );

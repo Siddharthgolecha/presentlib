@@ -1,5 +1,6 @@
 use presentlib_ir::captions::{
-    CaptionKind, CaptionTrack, TRACK_INFO_URI, TRACK_OPTIONS_URI, TRACK_RELATIONSHIP,
+    CaptionKind, CaptionPlacement, CaptionTrack, TRACK_INFO_URI, TRACK_OPTIONS_URI,
+    TRACK_RELATIONSHIP,
 };
 use presentlib_ir::{ImageFit, MediaKind, ShapeKind};
 use presentlib_layout::Rect;
@@ -316,9 +317,10 @@ fn parse_media_payload(
         .and_then(|id| scope.media.get(&id))
         .copied()
         .unwrap_or_default();
-    let tracks = native_media.map_or_else(Vec::new, |media| {
-        parse_caption_tracks(media, scope, ctx, name)
-    });
+    let (caption_placement, tracks) = native_media.map_or_else(
+        || (CaptionPlacement::Media, Vec::new()),
+        |media| parse_caption_tracks(media, scope, ctx, name),
+    );
     Some(ElementPayload::Media {
         kind,
         asset_rel_path,
@@ -326,6 +328,7 @@ fn parse_media_payload(
         autoplay: playback.autoplay,
         loop_playback: playback.loop_playback,
         muted: playback.muted,
+        caption_placement,
         tracks,
     })
 }
@@ -335,27 +338,43 @@ fn parse_caption_tracks(
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
     name: Option<&str>,
-) -> Vec<CaptionTrack> {
+) -> (CaptionPlacement, Vec<CaptionTrack>) {
     let Some(ext_list) = media.child("extLst") else {
-        return Vec::new();
+        return (CaptionPlacement::Media, Vec::new());
     };
     let Some(tracks_info) = ext_list
         .children_named("ext")
         .find(|ext| ext.attr("uri") == Some(TRACK_INFO_URI))
         .and_then(|ext| ext.child("tracksInfo"))
     else {
-        return Vec::new();
+        return (CaptionPlacement::Media, Vec::new());
     };
-    if tracks_info.attr("displayLoc") != Some("media") {
-        scope.warn(
-            ctx,
-            name.map(str::to_owned),
-            "p173:tracksInfo",
-            "Unsupported caption placement; rebuilt tracks display on the video".into(),
-        );
-    }
+    let placement = match tracks_info.attr("displayLoc") {
+        Some("media") => CaptionPlacement::Media,
+        Some("slide") => CaptionPlacement::Slide,
+        Some(value) => {
+            scope.warn(
+                ctx,
+                name.map(str::to_owned),
+                "p173:tracksInfo/@displayLoc",
+                format!(
+                    "Unsupported caption placement value `{value}`; expected `media` or `slide`; rebuilt tracks with `displayLoc=\"media\"`"
+                ),
+            );
+            CaptionPlacement::Media
+        }
+        None => {
+            scope.warn(
+                ctx,
+                name.map(str::to_owned),
+                "p173:tracksInfo/@displayLoc",
+                "Missing required caption placement; expected `displayLoc=\"media\"` or `displayLoc=\"slide\"`; rebuilt tracks with `displayLoc=\"media\"`".into(),
+            );
+            CaptionPlacement::Media
+        }
+    };
     let Some(list) = tracks_info.child("trackLst") else {
-        return Vec::new();
+        return (placement, Vec::new());
     };
     let options = ext_list
         .children_named("ext")
@@ -405,7 +424,7 @@ fn parse_caption_tracks(
                 && !tracks.iter().any(|track: &CaptionTrack| track.default),
         });
     }
-    tracks
+    (placement, tracks)
 }
 
 /// Relationship id of the picture, preferring `asvg:svgBlip` so SVG vectors round-trip cleanly
