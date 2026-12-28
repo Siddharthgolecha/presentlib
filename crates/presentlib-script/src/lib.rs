@@ -210,6 +210,72 @@ mod tests {
     }
 
     #[test]
+    fn rejects_module_exports_that_shadow_classic_lexical_bindings() {
+        let nodes = [
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text("const total = 12;".into())],
+            ),
+            el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text("export const total = 34;".into())],
+            ),
+            el("p", &[], vec![RawNode::Text("{{ total }}".into())]),
+        ];
+
+        let error = expand_dom(&nodes, None).unwrap_err().to_string();
+        assert!(
+            error.contains("Duplicate deck module export: total"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn allows_reserved_word_module_export_aliases_through_namespace() {
+        let nodes = [
+            el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text(
+                    "const value = 1; export { value as class };".into(),
+                )],
+            ),
+            el(
+                "p",
+                &[],
+                vec![RawNode::Text("{{ moduleExports.class }}".into())],
+            ),
+        ];
+
+        let expanded = expand_dom(&nodes, None).unwrap();
+        assert!(matches!(
+            expanded.as_slice(),
+            [RawNode::Element(el)] if matches!(el.children.as_slice(), [RawNode::Text(text)] if text == "1")
+        ));
+    }
+
+    #[test]
+    fn rejects_classic_lexicals_that_shadow_prior_module_exports() {
+        let nodes = [
+            el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text("export const total = 34;".into())],
+            ),
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text("const total = 12;".into())],
+            ),
+        ];
+
+        let error = expand_dom(&nodes, None).unwrap_err().to_string();
+        assert!(error.contains("redeclaration of 'total'"), "{error}");
+    }
+
+    #[test]
     fn rejects_nonproject_module_specifiers_with_entry_location() {
         for specifier in ["../outside.js", "package", "https://example.test/script.js"] {
             let nodes = [el(

@@ -88,6 +88,30 @@ pub(crate) fn create_export_publisher<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<F
     )
 }
 
+pub(crate) fn reject_global_binding_exports(
+    ctx: &Ctx<'_>,
+    namespace: &Object<'_>,
+    timed_out: &std::sync::atomic::AtomicBool,
+) -> rquickjs::Result<()> {
+    for name in namespace.keys::<String>() {
+        let name = name?;
+        if name == "default" || !crate::runtime::is_valid_js_ident(&name) {
+            continue;
+        }
+
+        if crate::runtime::has_global_binding(&name, ctx, timed_out)
+            .map_err(|error| Error::new_from_js_message("string", "module", error.to_string()))?
+        {
+            return Err(Error::new_from_js_message(
+                "string",
+                "module",
+                format!("Duplicate deck module export: {name}"),
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub(crate) fn run_module<'js>(
     ctx: &Ctx<'js>,
     source: &ScriptSource,
