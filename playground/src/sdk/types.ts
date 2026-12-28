@@ -24,6 +24,8 @@ export interface CompileRequest {
   entry: string;
   /** UTF-8 text files by project-relative path. */
   files: Record<string, string>;
+  /** Use the isolated QuickJS worker (default), or send source directly to the static compiler. */
+  scriptMode?: "isolated" | "disabled";
   showBoxes?: boolean;
 }
 

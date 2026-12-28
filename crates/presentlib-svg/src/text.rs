@@ -103,12 +103,9 @@ fn line_height(ln: &LayoutNode) -> f32 {
     } else {
         12.0
     };
-    let lh = ln
-        .style
-        .line_height_at(font_size)
-        .max(font_size * MIN_LINE_HEIGHT_FACTOR);
+    let lh = ln.style.line_height_at(font_size);
     if lh.is_finite() {
-        lh.clamp(1.0, 4000.0)
+        lh.clamp(0.01, 4000.0)
     } else {
         font_size * MIN_LINE_HEIGHT_FACTOR
     }

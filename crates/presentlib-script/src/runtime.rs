@@ -292,11 +292,14 @@ pub(crate) fn run_scripts(
                     Some(publisher) => publisher,
                     None => publish.insert(crate::modules::create_export_publisher(&ctx)?),
                 };
-                let namespace = crate::modules::run_module(&ctx, src, index)?;
-                if !published.contains(&namespace) {
-                    crate::modules::reject_global_binding_exports(&ctx, &namespace, timed_out)?;
-                    publisher.call::<_, ()>((namespace.clone(),))?;
-                    published.push(namespace);
+                let exports = crate::modules::run_module(&ctx, src, index)?;
+                if let Some(namespace) = src.namespace.as_deref() {
+                    publisher.call::<_, ()>((exports, namespace))?;
+                } else if !published.contains(&exports) {
+                    crate::modules::reject_global_binding_exports(&ctx, &exports, timed_out)?;
+                    publisher
+                        .call::<_, ()>((exports.clone(), rquickjs::Value::new_null(ctx.clone())))?;
+                    published.push(exports);
                 }
                 Ok(())
             };

@@ -107,9 +107,10 @@ pub fn rich_span_attrs<'a>(span: &'a RichSpan, base: Attrs<'a>, metrics: Metrics
 }
 
 fn span_line_pitch(span: &RichSpan, base: Metrics, size: f32) -> f32 {
-    span.line_height_pt.unwrap_or_else(|| {
-        (base.line_height * size / base.font_size).max(size * MIN_LINE_HEIGHT_RATIO)
-    })
+    span.line_height_pt.map_or_else(
+        || (base.line_height * size / base.font_size).max(size * MIN_LINE_HEIGHT_RATIO),
+        |points| points.max(1.0),
+    )
 }
 
 /// Extents of a visual line, relative to its own baseline.
@@ -374,9 +375,7 @@ impl TextFitBounds<'_> {
 
 fn measured_line_height(style: &ComputedStyle, font_size: f32) -> f32 {
     let font_size = font_size.max(MIN_MEASURE_FONT_PT);
-    style
-        .line_height_at(font_size)
-        .max(font_size * MIN_LINE_HEIGHT_RATIO)
+    style.line_height_at(font_size).max(0.01)
 }
 
 impl TextMeasurer<'_> {

@@ -152,6 +152,7 @@ test.describe("diagnostics and recovery", () => {
     const read = (path: string) => readFileSync(new URL(path, folder), "utf8");
     const request = {
       entry: "deck.html",
+      scriptMode: "isolated" as const,
       files: {
         "deck.html": read("deck.html"),
         "scripts/summary.js": read("scripts/summary.js"),
@@ -164,13 +165,19 @@ test.describe("diagnostics and recovery", () => {
       await client.addAsset("data/metadata.json", new TextEncoder().encode(metadata));
       const outcome = await client.compile(request);
       const pptx = outcome.kind === "ok" ? (await client.exportPptx(request)).bytes : [];
-      return { outcome, pptx: Array.from(pptx) };
+      const disabled = await client.compile({ ...request, scriptMode: "disabled" });
+      return { outcome, disabled, pptx: Array.from(pptx) };
     }, { request, csv: read("data/visits.csv"), metadata: read("data/metadata.json") });
     expect(result.outcome.kind).toBe("ok");
     if (result.outcome.kind === "ok") {
       expect(result.outcome.response.svgs[0]).toContain("2180");
     }
     expect(inspectPptx(Uint8Array.from(result.pptx)).texts.join(" ")).toContain("2180");
+    expect(result.disabled.kind).toBe("ok");
+    if (result.disabled.kind === "ok") {
+      expect(result.disabled.response.ok).toBe(false);
+      expect(result.disabled.response.diagnostics.some(diagnostic => diagnostic.code === "unsupported-script")).toBe(true);
+    }
   });
 
   test("recovers after a deck script exceeds its time limit", async ({ page }) => {

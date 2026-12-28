@@ -84,6 +84,20 @@ pub(crate) fn extract_layout_node(
         checks::check_slide_bounds(cx, styled, rect);
     }
     let mut style = styled.style.clone();
+    if matches!(
+        styled.node.kind,
+        NodeKind::Text { .. } | NodeKind::Table { .. }
+    ) {
+        let requested = style
+            .line_height_pt
+            .unwrap_or(style.font_size * style.line_height);
+        let effective = style.line_height_at(style.font_size);
+        if effective > requested {
+            cx.diagnostic(styled, DiagnosticLevel::Advisory, format!(
+                "line-height `{requested:.2}pt` is below the supported minimum; using {effective:.2}pt"
+            ));
+        }
+    }
     if style.padding_lengths.iter().any(Option::is_some) {
         let p = tree.layout(node_id).padding;
         style.padding = Spacing {

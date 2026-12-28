@@ -1609,6 +1609,49 @@ fn table_fonts_and_empty_paragraphs_agree_in_powerpoint_and_previews() {
 }
 
 #[test]
+fn tight_line_spacing_is_written_for_text_and_tables() {
+    let source = r#"<deck><slide>
+        <p style="font-size: 20pt; line-height: 0.9">Paragraph one<br/>Paragraph two</p>
+        <table style="font-size: 20pt; line-height: 0.9"><tr><td>Cell one<br/>Cell two</td></tr></table>
+        <p style="font-size: 20pt; line-height: 0pt">Minimum</p>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let laid = layout_deck(&style_deck(&deck));
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("below the supported minimum"))
+    );
+    let pptx = render_pptx_bytes(&laid, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    let document = roxmltree::Document::parse(&xml).unwrap();
+    for in_table in [false, true] {
+        assert!(document.descendants().any(|node| {
+            node.has_tag_name("spcPct")
+                && node.attribute("val") == Some("75000")
+                && node.ancestors().any(|ancestor| ancestor.has_tag_name("tc")) == in_table
+        }));
+    }
+    assert!(xml.contains(r#"<a:spcPts val="100"/>"#));
+    let svg = render_deck_svgs(&laid, SvgOptions::default());
+    let document = roxmltree::Document::parse(&svg[0]).unwrap();
+    let baseline = |label| {
+        document
+            .descendants()
+            .find(|node| node.is_text() && node.text() == Some(label))
+            .unwrap()
+            .ancestors()
+            .find_map(|node| node.attribute("y"))
+            .unwrap()
+            .parse::<f32>()
+            .unwrap()
+    };
+    for (first, second) in [("Paragraph one", "Paragraph two"), ("Cell one", "Cell two")] {
+        assert!((baseline(second) - baseline(first) - 18.0).abs() < 0.05);
+    }
+}
+
+#[test]
 fn contained_pictures_use_centered_aspect_preserving_transforms() {
     let source = r#"<deck><slide>
         <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" fit="contain" x="10pt" y="20pt" width="300pt" height="100pt" />
@@ -1626,5 +1669,37 @@ fn contained_pictures_use_centered_aspect_preserving_transforms() {
             h * 12700
         );
         assert!(xml.contains(&transform), "{xml}");
+    }
+}
+
+#[test]
+fn flex_stretched_contain_picture_stays_square_in_svg_and_powerpoint() {
+    let source = r#"<deck><slide>
+        <div style="display:flex; flex-direction:column; align-items:stretch; position:absolute; left:10pt; top:20pt; width:300pt; height:100pt">
+            <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" fit="contain" height="100pt" />
+        </div>
+    </slide></deck>"#;
+    let laid = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let image = &laid.slides[0].root.children[0].children[0];
+    assert_eq!((image.rect.width, image.rect.height), (300.0, 100.0));
+    let pptx = render_pptx_bytes(&laid, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(xml.contains(r#"<a:off x="1397000" y="254000"/><a:ext cx="1270000" cy="1270000"/>"#));
+    let svg = render_deck_svgs(&laid, SvgOptions::default());
+    let document = roxmltree::Document::parse(&svg[0]).unwrap();
+    let image = document
+        .descendants()
+        .find(|node| node.has_tag_name("image"))
+        .unwrap();
+    for (name, value) in [
+        ("x", 110.0),
+        ("y", 20.0),
+        ("width", 100.0),
+        ("height", 100.0),
+    ] {
+        assert_eq!(
+            image.attribute(name).unwrap().parse::<f32>().unwrap(),
+            value
+        );
     }
 }

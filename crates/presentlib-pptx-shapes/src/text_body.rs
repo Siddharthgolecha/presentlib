@@ -764,7 +764,8 @@ pub(crate) fn mixed_line_spacing(
 /// single spacing so lines keep the pitch the layout gave them.
 pub(crate) fn styled_line_spacing(style: &presentlib_style::ComputedStyle) -> El {
     if let Some(points) = style.line_height_pt {
-        return El::new("a:lnSpc").child(El::new("a:spcPts").attr("val", pt_to_hundredths(points)));
+        return El::new("a:lnSpc")
+            .child(El::new("a:spcPts").attr("val", pt_to_hundredths(points.max(1.0))));
     }
     line_spacing(style.line_height)
 }

@@ -55,6 +55,7 @@ pub(crate) struct ScriptSource {
     pub text: String,
     pub origin: String,
     pub module: bool,
+    pub namespace: Option<String>,
     pub path: Option<String>,
 }
 
@@ -78,6 +79,14 @@ pub(crate) fn collect_scripts_and_components(
                 .attrs
                 .get("type")
                 .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("module"));
+            let namespace = el.attrs.get("namespace").cloned();
+            if let Some(name) = &namespace
+                && (!module || !crate::runtime::is_valid_js_ident(name))
+            {
+                return Err(ScriptError::Js(format!(
+                    "{site}: namespace must be a valid identifier on a module script"
+                )));
+            }
             let path = el.attrs.get("src").cloned();
             let text = if module && path.is_some() {
                 // The module loader reads all external modules, including entry points.
@@ -94,6 +103,7 @@ pub(crate) fn collect_scripts_and_components(
                     text,
                     origin,
                     module,
+                    namespace,
                     path,
                 });
             }

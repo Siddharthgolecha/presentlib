@@ -257,7 +257,7 @@ label-color label-interval label-points labels lang language layout left left-la
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
 major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-polygon master max media min
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
-morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
+morph-id multiple muted name namespace no-footer no-header no-master no-return-to-zoom notes numbering
 numbering-start opacity open optimum order orientation output padding paragraph-margin path period
 native-view pitch placeholder plus point points pos position poster pptx preset preview private quick-style radius roll
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode

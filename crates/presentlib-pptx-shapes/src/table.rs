@@ -283,7 +283,12 @@ impl TableRenderCtx<'_> {
                     .child(
                         El::new("a:pPr")
                             .attr("algn", crate::text_body::drawingml_alignment(view.align))
-                            .attr_opt("rtl", rtl.then_some(1)),
+                            .attr_opt("rtl", rtl.then_some(1))
+                            .child(crate::text_body::mixed_line_spacing(
+                                &self.ln.style,
+                                para,
+                                end_style.font_size_pt,
+                            )),
                     )
                     .raw(runs)
                     .child(end_mark)

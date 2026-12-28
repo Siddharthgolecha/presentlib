@@ -210,6 +210,39 @@ mod tests {
     }
 
     #[test]
+    fn namespaced_modules_keep_live_exports_without_claiming_globals() {
+        let nodes = [
+            el("script", &[], vec![RawNode::Text("const total = 99;".into())]),
+            el("script", &[("type", "module"), ("namespace", "sales")], vec![RawNode::Text(
+                "export default 'sales'; export let total = 2; export function next() { return ++total; }".into(),
+            )]),
+            el("script", &[("type", "module"), ("namespace", "costs")], vec![RawNode::Text(
+                "export default 'costs'; export const total = 4;".into(),
+            )]),
+            RawNode::Text("{{ moduleExports.sales.default }} {{ moduleExports.costs.default }} {{ moduleExports.sales.next() }} {{ moduleExports.sales.total }} {{ moduleExports.costs.total }} {{ total }}".into()),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        assert!(
+            matches!(expanded.as_slice(), [RawNode::Text(text)] if text == "sales costs 3 3 4 99")
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_module_namespaces() {
+        let module = el(
+            "script",
+            &[("type", "module"), ("namespace", "sales")],
+            vec![RawNode::Text("export default 'sales';".into())],
+        );
+        let nodes = [module.clone(), module];
+        let error = expand_dom(&nodes, None).unwrap_err().to_string();
+        assert!(
+            error.contains("Duplicate deck module namespace: sales"),
+            "{error}"
+        );
+    }
+
+    #[test]
     fn rejects_module_exports_that_shadow_classic_lexical_bindings() {
         let nodes = [
             el(

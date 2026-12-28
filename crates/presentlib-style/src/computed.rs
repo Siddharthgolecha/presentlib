@@ -534,7 +534,15 @@ fn is_default_caption_side(side: &CaptionSide) -> bool {
 
 impl ComputedStyle {
     pub fn line_height_at(&self, font_size: f32) -> f32 {
-        self.line_height_pt.unwrap_or(font_size * self.line_height)
+        self.line_height_pt.map_or_else(
+            || {
+                font_size
+                    * self
+                        .line_height
+                        .max(presentlib_ir::line_spacing::MIN_LINE_HEIGHT)
+            },
+            |points| points.max(1.0),
+        )
     }
 
     pub fn resolved_borders(&self) -> BorderSides {

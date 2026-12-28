@@ -346,7 +346,6 @@ pub(crate) fn required_table_row_heights(
     let mut heights = vec![20.0_f32; rows.len()];
     let mut spans = Vec::new();
     let mut cell_style = style.clone();
-    cell_style.line_height = style.line_height.max(1.2);
     for (ri, row) in rows.iter().enumerate() {
         for (ci, cell) in row.iter().enumerate() {
             if cell.merged_h || cell.merged_v {

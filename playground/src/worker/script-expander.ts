@@ -32,6 +32,7 @@ export class ScriptExpander {
   }
 
   async expand(request: CompileRequest): Promise<CompileRequest & { expandedMarkup?: unknown[] }> {
+    if (request.scriptMode === "disabled") return request;
     if (!Object.values(request.files).some(source => TEMPLATE_INPUT.test(source))) return request;
     try {
       const files: Record<string, string> = Object.create(null);

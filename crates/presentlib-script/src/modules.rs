@@ -72,7 +72,14 @@ pub(crate) fn create_export_publisher<'js>(ctx: &Ctx<'js>) -> rquickjs::Result<F
           const allExports = Object.create(null);
           const globals = globalThis;
           define(globals, "moduleExports", { value: allExports });
-          return module => {
+          return (module, namespace) => {
+            if (namespace !== null) {
+              if (hasOwn(allExports, namespace)) {
+                throw new SyntaxError("Duplicate deck module namespace: " + namespace);
+              }
+              define(allExports, namespace, { value: module, enumerable: true });
+              return;
+            }
             for (const name of own(module)) {
               if (hasOwn(allExports, name) ||
                   (name !== "default" && hasOwn(globals, name))) {

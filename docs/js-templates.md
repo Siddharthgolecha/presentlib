@@ -62,6 +62,11 @@ directly in deck expressions. `moduleExports` exposes all entry exports,
 including `moduleExports.default`. Export names must be unique among entries.
 A named export that collides with an existing global property is an error.
 
+Use `namespace="sales"` on a module script to access its exports as
+`moduleExports.sales.total` and `moduleExports.sales.default` without adding
+globals. Different namespaces may export the same names. A namespace must be a
+valid identifier and cannot reuse a namespace or unnamespaced export name.
+
 See the [library visits example](../examples/guide/05-data-driven-decks/modules/deck.html).
 
 ## Loading data

@@ -54,6 +54,10 @@ interface CompileRequest {
 Text files travel in each request. Binary assets and fonts are registered once via `addAsset`/`addFont`
 (they persist across compiles; `files` entries shadow assets of the same path).
 
+Browser SDK requests additionally accept `scriptMode: "isolated" | "disabled"`.
+The default is `"isolated"`; `"disabled"` bypasses the script expansion worker.
+This option is not part of the direct WebAssembly API.
+
 `CompileResponse` (always valid JSON, never a trap):
 
 ```ts

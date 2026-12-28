@@ -18,7 +18,7 @@ use crate::units::OOXML_PCT_UNITS;
 /// PowerPoint's single line spacing, as a multiple of the font size.
 pub const SINGLE_SPACING: f32 = 1.2;
 /// Lines are never tighter than this multiple of the font size, in layout, preview or PPTX.
-pub const MIN_LINE_HEIGHT: f32 = 1.05;
+pub const MIN_LINE_HEIGHT: f32 = 0.25;
 /// Space below the last baseline of a text body, as a multiple of the font size.
 pub const LAST_LINE_DESCENT: f32 = 0.23;
 /// First baseline as a fraction of the line pitch, when spacing is wider than single.
@@ -63,7 +63,8 @@ mod tests {
     fn css_line_height_maps_through_powerpoint_single_spacing() {
         assert_eq!(spc_pct_for_line_height(1.2), 100_000);
         assert_eq!(spc_pct_for_line_height(1.35), 112_500);
-        assert_eq!(spc_pct_for_line_height(0.9), 87_500);
+        assert_eq!(spc_pct_for_line_height(0.9), 75_000);
+        assert_eq!(spc_pct_for_line_height(0.0), 20_833);
         assert!((line_height_for_spc_pct(112_500.0) - 1.35).abs() < 1e-6);
         assert!((line_height_for_spc_pct(100_000.0) - 1.2).abs() < 1e-6);
     }
