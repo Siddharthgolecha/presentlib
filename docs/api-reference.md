@@ -191,6 +191,8 @@ Changed animation timelines include a list of per-effect field differences and t
 | `--verify-roundtrip` | off | Recompile the result and report text retention and position drift |
 | `--strict` | off | Fail if any unsupported OOXML warning is reported |
 
+If a picture uses a custom mask that presentlib cannot reproduce, the report flags `a:custGeom` and the image falls back to its bounding rectangle. Use `presentlib decompile input.pptx --report report.json --strict` to catch this loss before rebuilding.
+
 The default mode is a hybrid that infers rows, columns, grids and boxes and keeps overlapping elements absolute. `--exact` and `--exact-overrides` choose the other modes, and `--exact` wins if both are given.
 
 Output: `deck.html`, `styles.css`, `assets/`, and, depending on the flags, `exact-overrides.css`, `data.js` and `slides/`. The command prints the element counts and any warnings. It also prints next-step commands for `dev` and `build`.

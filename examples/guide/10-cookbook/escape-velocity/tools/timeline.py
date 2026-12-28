@@ -72,7 +72,7 @@ def inspect(reference: bool) -> dict:
     reference_file = None
     try:
         if reference:
-            html = path.read_text()
+            html = path.read_text(encoding="utf-8")
             marker = '<script src="film.js"></script>'
             if marker not in html:
                 sys.exit("deck.html no longer loads film.js the way timeline.py expects")
@@ -82,7 +82,7 @@ def inspect(reference: bool) -> dict:
                 path = Path(source.name)
                 source.write(html.replace(marker, "<script>var SOUND_REFERENCE_BUILD = true;</script>\n  " + marker, 1))
         return json.loads(subprocess.run([presentlib_bin(), "inspect", str(path)],
-                                         check=True, capture_output=True, text=True).stdout)
+                                         check=True, capture_output=True, encoding="utf-8").stdout)
     finally:
         if reference_file is not None:
             Path(reference_file.name).unlink(missing_ok=True)

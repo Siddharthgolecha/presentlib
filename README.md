@@ -43,6 +43,16 @@ On macOS (Apple Silicon or Intel), install presentlib with Homebrew.
 brew install siddharthgolecha/presentlib/presentlib
 ```
 
+On Windows x64, download `presentlib-x86_64-pc-windows-gnu.zip` and `SHA256SUMS` from the [same release](https://github.com/Siddharthgolecha/presentlib/releases). In PowerShell, from the download directory:
+
+```powershell
+$zip = 'presentlib-x86_64-pc-windows-gnu.zip'
+$expected = (Select-String -Path SHA256SUMS -SimpleMatch $zip).Line -split '\s+'
+if ($expected.Count -ne 2 -or $expected[1] -cne $zip -or (Get-FileHash $zip -Algorithm SHA256).Hash -ne $expected[0]) { throw 'Checksum mismatch' }
+Expand-Archive $zip -DestinationPath .\presentlib-cli
+.\presentlib-cli\presentlib.exe --version
+```
+
 You can also [build the CLI from source](docs/api-reference.md#command-line) and add `target/release` to your `PATH`.
 
 ### Agent skill

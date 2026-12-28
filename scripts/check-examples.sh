@@ -48,15 +48,20 @@ expected_failure() {
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# Keep generated slide approvals out of the checked-in policy, even on failure.
+chapter=examples/guide/07-templates-and-reuse
+fixture="$work/templates"
+mkdir -p "$fixture"
+cp -R "$chapter"/*.html "$chapter"/*.css "$chapter"/*.js "$chapter/data" "$chapter/template-policy.json" "$fixture/"
 echo "==> Generating the corporate templates"
-"$bin" build examples/guide/07-templates-and-reuse/template-source.html --strict \
-  -o "$work/corporate-source.pptx" --svg examples/guide/07-templates-and-reuse/build/template >/dev/null
+"$bin" build "$fixture/template-source.html" --strict \
+  -o "$work/corporate-source.pptx" --svg "$fixture/build/template" >/dev/null
 for ext in pptx potx; do
-  "$bin" template build examples/guide/07-templates-and-reuse/template-source.html \
-    -o "examples/guide/07-templates-and-reuse/corporate-template.$ext" >/dev/null
+  "$bin" template build "$fixture/template-source.html" \
+    -o "$fixture/corporate-template.$ext" >/dev/null
 done
 # As in the chapter's build.sh, the generated definitions slide is approved for reuse.
-(cd examples/guide/07-templates-and-reuse && "$bin" template approve-slide corporate-template.pptx 1 \
+(cd "$fixture" && "$bin" template approve-slide corporate-template.pptx 1 \
   --purpose "The delivery confidence rating definitions, in the approved wording" >/dev/null)
 PRESENTLIB="$bin" bash examples/guide/10-cookbook/branded-deck/make-template.sh >/dev/null
 
@@ -78,7 +83,7 @@ for dir in examples/guide/10-cookbook/*/; do
 done
 
 echo "==> Checking that the animation catalog matches the preset table"
-python3 -I scripts/gen-animation-catalog.py --check
+"${PYTHON:-python3}" -I scripts/gen-animation-catalog.py --check
 
 decks=()
 while IFS= read -r deck; do
@@ -96,8 +101,12 @@ passed=0
 failed=()
 for deck in "${decks[@]}"; do
   expected=$(expected_failure "$deck")
+  input=$deck
+  if [[ "$deck" == "$chapter/"* ]]; then
+    input="$fixture/${deck#"$chapter/"}"
+  fi
   set +e
-  lint_out=$("$bin" "${budget[@]}" lint "$deck" --strict --accessibility --typography 2>&1)
+  lint_out=$("$bin" "${budget[@]}" lint "$input" --strict --accessibility --typography 2>&1)
   lint_status=$?
   set -e
   if [[ -n "$expected" ]]; then
@@ -117,7 +126,7 @@ for deck in "${decks[@]}"; do
     continue
   fi
   name=$(echo "$deck" | tr '/' '_')
-  if ! build_out=$("$bin" "${budget[@]}" build "$deck" --strict -o "$work/$name.pptx" 2>&1); then
+  if ! build_out=$("$bin" "${budget[@]}" build "$input" --strict -o "$work/$name.pptx" 2>&1); then
     echo "FAIL  $deck: build"
     echo "$build_out" | sed 's/^/        /'
     failed+=("$deck")

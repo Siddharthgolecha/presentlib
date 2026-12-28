@@ -95,6 +95,7 @@ slide.ch-credits  { background: #000000; --soft: #c9ccd6; --ghost: #0c0c0f; }
 .ring.r3 { left: 9pt; top: 82pt; width: 272pt; height: 272pt; opacity: 0.3; }
 .spk-panel { left: 540pt; top: 92pt; width: 380pt; }
 .spk-stats { left: 48pt; top: 370pt; width: 864pt; }
+.spk-stats .stat-l { letter-spacing: 0.7pt; }
 
 .cannon-earth { position: absolute; left: 200pt; top: 192pt; width: 260pt; height: 260pt; }
 .cannon-mountain { position: absolute; left: 292pt; top: 144pt; width: 64pt; height: 40pt; }

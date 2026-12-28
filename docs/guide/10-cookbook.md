@@ -1707,7 +1707,7 @@ Then rebuild and read every slide again.
 .panel.open { flex: 1; padding: 14pt 16pt 12pt; }
 ```
 
-A closed panel keeps 104 pt and the open one takes the rest. Each panel's background shape and name keep their `morph-id`s on every slide, and a closed panel's value and sparkline keep theirs while it stays closed, so Morph moves and resizes them. A closed panel or card also carries a transparent full-size shape inside a link to its slide, so a touch anywhere on it opens it.
+A closed panel keeps 104 pt and the open one takes the rest. Each panel's background shape and name keep their `morph-id`s on every slide, and a closed panel's value and sparkline keep theirs while it stays closed, so Morph moves and resizes them. Each closed panel or card links directly to its slide. Select its background, heading or value to open it.
 
 **Kiosk advance.** The deck turns off click advance, so the tabs and the panels are the only way to move:
 

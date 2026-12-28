@@ -663,6 +663,53 @@ fn emits_native_slide_section_and_summary_zooms_with_fallbacks() {
 }
 
 #[test]
+fn zoom_tiles_are_relative_to_the_frame_but_fallback_pictures_stay_on_the_slide() {
+    let html = r#"<deck>
+      <slide padding="40pt">
+        <zoom target="One" width="200pt" height="110pt"/>
+        <zoom type="section" target="Second" width="200pt" height="110pt"/>
+        <zoom type="summary" width="406pt" height="110pt">
+          <zoom target="section:First"/><zoom target="section:Second"/>
+        </zoom>
+      </slide>
+      <section name="First"><slide name="One"><p>First</p></slide></section>
+      <section name="Second"><slide name="Two"><p>Second</p></slide></section>
+    </deck>"#;
+    let mut archive = render_archive(html);
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let frames: Vec<_> = doc
+        .descendants()
+        .filter(|n| n.has_tag_name("AlternateContent"))
+        .collect();
+    assert_eq!(frames.len(), 3);
+    for frame in frames {
+        let offsets: Vec<_> = frame
+            .descendants()
+            .filter(|n| n.has_tag_name("off"))
+            .map(|n| {
+                (
+                    n.attribute("x").unwrap().parse::<i64>().unwrap(),
+                    n.attribute("y").unwrap().parse::<i64>().unwrap(),
+                )
+            })
+            .collect();
+        let (x, y) = offsets[0];
+        assert!(x > 0 && y > 0);
+        // Frame, native tiles, optional fallback group, fallback pictures.
+        if frame.descendants().any(|n| n.has_tag_name("summaryZm")) {
+            let step = presentlib_ir::units::pt_to_emu(206.0);
+            assert_eq!(
+                offsets,
+                [(x, y), (0, 0), (step, 0), (x, y), (x, y), (x + step, y)]
+            );
+        } else {
+            assert_eq!(offsets, [(x, y), (0, 0), (x, y)]);
+        }
+    }
+}
+
+#[test]
 fn rejects_missing_zoom_targets() {
     let laid = lay_out(r#"<deck><slide><zoom target="Missing"/></slide></deck>"#);
     assert!(matches!(

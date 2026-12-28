@@ -38,7 +38,6 @@ h1 { font-size: 20pt; font-weight: bold; line-height: 1.15; color: text; margin-
 .panel.open { flex: 1; padding: 14pt 16pt 12pt; }
 .panel .bg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 6pt; background: surface; }
 .panel.open .bg { background: background; border: 1pt solid border; }
-.panel .hit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: transparent; }
 
 .name { font-size: 10pt; font-weight: bold; line-height: 1.15; }
 .card .name, .open .name { font-size: 12pt; }

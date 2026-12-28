@@ -29,7 +29,7 @@
     <p class="sub" morph-id="subtitle">{{ view.subtitle }}</p>
 
     <row class="accordion">
-      <column p-for="(p, i) in PANELS"
+      <column p-for="(p, i) in PANELS" href="{{ i + 1 === active ? '' : '#' + p.slug }}" title="Open {{ p.tab }}"
               class="{{ active === 0 ? 'panel card' : (i + 1 === active ? 'panel open' : 'panel') }}">
         <shape class="bg" morph-id="panel-{{ p.id }}" decorative />
         <p class="name" morph-id="name-{{ p.id }}">{{ p.tab }}</p>
@@ -48,7 +48,6 @@
           </chart>
           <p class="finding" morph-id="finding-{{ p.id }}">{{ p.title }}</p>
         </column>
-        <a p-if="i + 1 !== active" href="#{{ p.slug }}" title="Open {{ p.tab }}"><shape class="hit" decorative /></a>
 
         <!-- Open panel: the full record, three facts and the decades -->
         <row p-if="i + 1 === active" class="body">

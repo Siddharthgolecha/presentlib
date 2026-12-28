@@ -1,8 +1,22 @@
 # Examples
 
-Every deck here builds with `presentlib build <deck>.html`, and `scripts/check-examples.sh` builds and
-lints all of them (`lint --strict --accessibility --typography`). Paths inside a deck are relative to
-its folder, so keep an example's data and assets where they are.
+Run `bash scripts/check-examples.sh` from the repository root to generate the templates and check
+all 56 examples. The script builds 51 decks and checks the [five intentional failures](#guide-examples)
+for the expected diagnostics. Keep each deck with its data and assets.
+
+On Windows, start Git Bash with Python 3 on your PATH. Point `PRESENTLIB` at the extracted CLI.
+Use an absolute path because the template helpers change directories.
+
+```bash
+export PYTHON=python
+export PRESENTLIB="/c/path/to/presentlib.exe"
+bash scripts/check-examples.sh
+```
+
+To keep a deck for review in Git Bash, run `"$PRESENTLIB" build examples/hello.html --strict -o hello.pptx`.
+For the animation catalog, the trailer and Escape Velocity, start Slide Show in PowerPoint.
+Static exports can show successive captions, countdown numbers and credits at once. Turn on audio
+to check narration and sound cues.
 
 ## Guide examples
 

@@ -71,7 +71,7 @@ Every declaration, whatever its source, ends in [`apply_declaration`](../crates/
 
 ### Alias for an existing kind
 
-If the new tag should behave like an existing one, add its name to the matching arm of [`lower_node`](../crates/presentlib-parse/src/html/lower.rs). Example: `"box" | "div" | "card" | "section" | "group"` all produce `NodeKind::Box`.
+If the new tag should behave like an existing one, add its name to the matching arm of [`lower_node`](../crates/presentlib-parse/src/html/lower/mod.rs). Example: `"box" | "div" | "card" | "section" | "group"` all produce `NodeKind::Box`.
 
 CSS selectors match the `tag` string passed to `build_ir_node`, not the HTML tag. Some arms normalise it: `col` and `column` both become `"column"`, `img` becomes `"image"`, `hr` becomes `"divider"`. Alias arms such as `box`/`div`/`card` keep the written tag name. Choose deliberately, because it decides which CSS selectors match.
 
@@ -83,7 +83,7 @@ Touch these places in order. The compiler flags most missing `NodeKind` arms, bu
 
 1. **Void tags.** If the element has no closing tag, add it to [`VOID_TAGS`](../crates/presentlib-parse/src/html/tokenizer.rs). `<style>`, `<script>`, `<math>`, `<m>`, `<codeblock>`, `<svg>` and `<diagram>` are read as raw text, in the tag-parsing code of the [same file](../crates/presentlib-parse/src/html/tokenizer.rs). Change that list only if your tag holds text that must not be parsed as HTML.
 2. **IR.** Add a variant to [`NodeKind`](../crates/presentlib-ir/src/document.rs). Put any new enum or struct next to it, or in a new module re-exported from [`presentlib-ir/src/lib.rs`](../crates/presentlib-ir/src/lib.rs). If the variant has children, also add it to `Node::children` and `children_mut` ([`document.rs`](../crates/presentlib-ir/src/document.rs)).
-3. **Parser.** Add an arm to `lower_node`. Read attributes from `el.attrs` (names are lower-cased by the tokenizer). Finish with `build_ir_node(el, tag, kind)` (also in [`lower.rs`](../crates/presentlib-parse/src/html/lower.rs)). It copies `id`, `class`, `style`, `animate*` and `group`, and keeps every other attribute in `node.attrs`.
+3. **Parser.** Add an arm to `lower_node`. Read attributes from `el.attrs` (names are lower-cased by the tokenizer). Finish with `build_ir_node(el, tag, kind)` (also in [`lower.rs`](../crates/presentlib-parse/src/html/lower/mod.rs)). It copies `id`, `class`, `style`, `animate*` and `group`, and keeps every other attribute in `node.attrs`.
 4. **Style defaults.** If the element needs a default `display`, size or colour, add an arm to `apply_kind_defaults`. It ends in `_ => {}`, so the compiler will not tell you if you skip it.
 5. **Layout.** Add the new kind to `measure_leaf` in [`presentlib-layout`](../crates/presentlib-layout/src/measure.rs) so it gets an intrinsic size. Leaf nodes are measured there. Containers get their children from the style tree in `build_taffy_node` ([`taffy_style.rs`](../crates/presentlib-layout/src/taffy_style.rs)).
 6. **SVG.** Add an arm to the node match in [`presentlib-svg`](../crates/presentlib-svg/src/node.rs). Nodes with `display: none` are skipped before this match.
@@ -128,9 +128,9 @@ SmartArt touched every stage, so it is a good template. Look at the files below 
 |-------|-------|--------------|
 | IR types | [`ir/smartart.rs`](../crates/presentlib-ir/src/smartart.rs) | `SmartArtKind` (with `parse` and `from_ooxml_uri`), `SmartArtDirection`, `SmartArtQuickStyle`, `SmartArtColorScheme`, `SmartArtRole`, `SmartArtItem`, `SmartArtSpec` |
 | IR node | [`ir/document.rs`](../crates/presentlib-ir/src/document.rs) | `NodeKind::SmartArt(SmartArtSpec)` |
-| Parse | [`parse/html/lower.rs`](../crates/presentlib-parse/src/html/lower.rs), [`parse/html/smartart.rs`](../crates/presentlib-parse/src/html/smartart.rs) | `<smartart>` element, plus the `smartart="..."` attribute on any element; `parse_smartart_spec` reads the attributes |
+| Parse | [`parse/html/lower/mod.rs`](../crates/presentlib-parse/src/html/lower/mod.rs), [`parse/html/smartart.rs`](../crates/presentlib-parse/src/html/smartart.rs) | `<smartart>` element, plus the `smartart="..."` attribute on any element; `parse_smartart_spec` reads the attributes |
 | Style | [`style/cascade.rs`](../crates/presentlib-style/src/cascade.rs), [`style/smartart.rs`](../crates/presentlib-style/src/smartart.rs) | Three `ComputedStyle` fields (`smartart`, `smartart_style`, `smartart_colors`) with aliases in [`declarations/smartart.rs`](../crates/presentlib-style/src/declarations/smartart.rs); lowers `smartart: <kind>` rules into a `SmartArtSpec` |
-| Layout | [`layout/measure.rs`](../crates/presentlib-layout/src/measure.rs), [`layout/extract.rs`](../crates/presentlib-layout/src/extract.rs) | Intrinsic size from `default_height_pt`, and lint diagnostics from `presentlib_smartart::compute_layout` |
+| Layout | [`layout/measure.rs`](../crates/presentlib-layout/src/measure.rs), [`layout/extract/checks.rs`](../crates/presentlib-layout/src/extract/checks.rs) | Intrinsic size from `default_height_pt`, and lint diagnostics from `presentlib_smartart::compute_layout` |
 | Engine | [`presentlib-smartart`](../crates/presentlib-smartart/src/lib.rs) | Shared geometry (`layout/`), native OOXML parts (`ooxml/`), and SVG preview (`svg.rs`) |
 | PPTX | [`pptx-shapes/lib.rs`](../crates/presentlib-pptx-shapes/src/lib.rs), [`pptx-shapes/smartart.rs`](../crates/presentlib-pptx-shapes/src/smartart.rs) | Builds the diagram parts and embeds the graphic frame |
 | SVG | [`svg/node.rs`](../crates/presentlib-svg/src/node.rs) | `render_smartart_svg_with_params` |
@@ -140,7 +140,7 @@ SmartArt touched every stage, so it is a good template. Look at the files below 
 
 ## Diagnostics
 
-`presentlib lint` and `build --strict` fail on any [`Diagnostic`](../crates/presentlib-ir/src/document.rs): `{ level: Warning | Error, slide, node_id, span, message }`. Only the layout crate creates them, in [`extract_layout_node`](../crates/presentlib-layout/src/extract.rs). It currently reports:
+`presentlib lint` and `build --strict` fail on any [`Diagnostic`](../crates/presentlib-ir/src/document.rs): `{ level: Warning | Error, slide, node_id, span, message }`. Only the layout crate creates them, in [`extract_layout_node`](../crates/presentlib-layout/src/extract/mod.rs). It currently reports:
 
 - an element outside the slide bounds (1pt tolerance);
 - text overflowing its box vertically (2.5pt tolerance, skipped when `autofit` is set);

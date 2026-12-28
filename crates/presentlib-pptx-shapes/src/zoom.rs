@@ -90,7 +90,14 @@ impl ZoomObject<'_> {
             self.id
         };
         let seed = zoom_seed(em.sctx.slide_num, picture_id);
-        let props = zoom_properties(self.names.prefix, rect, &image, self.return_to_zoom, seed);
+        // PowerPoint applies the graphic frame's offset to native Zoom tiles.
+        // Fallback pictures below still need the original slide coordinates.
+        let local = Rect {
+            x: rect.x - self.node.rect.x,
+            y: rect.y - self.node.rect.y,
+            ..rect
+        };
+        let props = zoom_properties(self.names.prefix, local, &image, self.return_to_zoom, seed);
         let object = El::new(format!(
             "{}:{}Obj",
             self.names.prefix, self.names.object_name
