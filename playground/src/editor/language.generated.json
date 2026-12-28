@@ -48019,6 +48019,14 @@
       ]
     },
     {
+      "name": "container-name",
+      "description": "Names an inline-size container for its descendants."
+    },
+    {
+      "name": "container-type",
+      "description": "Opt in to fixed-width `@container` queries."
+    },
+    {
       "name": "direction",
       "description": "Inherited. Sets `a:pPr rtl=\"1\"` and defaults `text-align` to `right` for `rtl`.",
       "values": [

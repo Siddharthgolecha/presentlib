@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Select local responsive image candidates using `srcset` width or density descriptors and `sizes`, after choosing the slide-appropriate `<picture>` source.
 - Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors.
+- Use named or unnamed `@container` width queries on explicitly sized containers. The CLI warns when the final width changes the result.
 - Shorten fixed-width text with `text-overflow: ellipsis` or `line-clamp`, retaining editable visible text and reporting truncation.
 - Add opt-in ES module entry namespaces and a browser SDK switch for the isolated script worker.
 - Add strict, guided, and brand-only template fidelity profiles with separate Theme, Typography, Layout, and Master/Footer results.

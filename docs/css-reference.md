@@ -59,7 +59,9 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 
 `:has()` matches child, descendant, and sibling relationships in the expanded deck. Nested `:has()`, runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
 
-`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file; remote imports, import modifiers, and cycles are not supported. PresentLib reports skipped at-rules such as `@supports`, `@container`, and `@keyframes`.
+`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file; remote imports, import modifiers, and cycles are not supported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
+
+Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card; width: 320pt`. Omit the name to query the nearest eligible ancestor. This subset tests the fixed, explicit content width. It does not rerun the cascade when grid or flex layout changes that width; the CLI warns when this changes a query result.
 
 ## Cascade and inheritance
 
@@ -214,6 +216,8 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
 | `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |
+| `container-type` | `normal`, `inline-size` | Opt in to fixed-width `@container` queries. |
+| `container-name` | identifier list or `none` | Names an inline-size container for its descendants. |
 
 ### Visual
 
@@ -387,7 +391,8 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
 | `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
 | Project-local `@import` and `@layer` | Stylesheet rules | Resolved during compilation | Editable styled objects |
-| `@supports`, `@container`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
+| `@container` with fixed inline size | Stylesheet rules | Resolved against an explicitly sized ancestor | Editable styled objects |
+| `@supports`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
 | Other layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
 | Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |
 

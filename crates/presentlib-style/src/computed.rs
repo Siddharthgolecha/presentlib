@@ -415,6 +415,15 @@ pub struct ComputedStyle {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub layout_math: Option<Box<crate::LayoutMath>>,
     pub width: Length,
+    /// This node can answer the supported `@container` inline-size queries.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub container_inline_size: bool,
+    /// Names assigned by `container-name`; container properties are not inherited.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub container_names: Vec<String>,
+    /// Fixed content inline size used by the first query pass, retained for final-width checks.
+    #[serde(skip)]
+    pub container_query_inline_size: Option<f32>,
     pub height: Length,
     pub min_width: Option<Length>,
     pub max_width: Option<Length>,
@@ -704,6 +713,9 @@ impl ComputedStyle {
             column_gap_percent: Default::default(),
             layout_math: None,
             width: Length::Auto,
+            container_inline_size: false,
+            container_names: Vec::new(),
+            container_query_inline_size: None,
             height: Length::Auto,
             min_width: None,
             max_width: None,

@@ -231,6 +231,39 @@ impl MediaTest {
     }
 }
 
+/// A fixed inline-size test in the supported subset of CSS container queries.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContainerSizeTest {
+    MinWidth(f32),
+    MaxWidth(f32),
+    Width(f32),
+}
+
+impl ContainerSizeTest {
+    pub fn matches(self, width: f32) -> bool {
+        match self {
+            Self::MinWidth(value) => width >= value,
+            Self::MaxWidth(value) => width <= value,
+            Self::Width(value) => width == value,
+        }
+    }
+}
+
+/// One `@container` condition. Multiple tests are combined with AND.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ContainerQuery {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub tests: Vec<ContainerSizeTest>,
+}
+
+impl ContainerQuery {
+    pub fn matches(&self, width: f32) -> bool {
+        self.tests.iter().all(|test| test.matches(width))
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct StyleRuleSource {
     pub span: SourceSpan,
@@ -239,6 +272,9 @@ pub struct StyleRuleSource {
     pub audio_spans: Vec<(usize, SourceSpan)>,
     /// Each nested media query must match. Within a query, any comma-separated branch may match.
     pub media: Vec<Vec<Vec<MediaTest>>>,
+    /// Nested `@container` conditions; every condition must match its nearest eligible ancestor.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub container_queries: Vec<ContainerQuery>,
 }
 
 impl StyleRuleSource {
