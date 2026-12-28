@@ -360,7 +360,8 @@ mod tests {
         </tr></table></slide></deck>"##;
         let deck = parse_deck_str(html, None).unwrap();
         let laid = layout_deck(&style_deck(&deck));
-        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
         assert!(svg.contains("data-overlay=\"data-bar\""));
         assert!(svg.contains("data-overlay=\"data-bar-track\""));
         assert!(svg.contains("data-overlay=\"sparkline\""));
@@ -422,8 +423,8 @@ mod tests {
         let html = r#"
         <deck title="CSS Polish SVG">
           <style>
-            .front { z-index: 5; }
-            .back { z-index: 1; }
+            .front { position: relative; z-index: 5; }
+            .back { position: relative; z-index: 1; }
             .callout { border-left: 4pt solid #0F62FE; }
             .dashed { border: 1.5pt dashed #333333; }
             .kicker { text-transform: uppercase; letter-spacing: 1.5pt; }
@@ -446,6 +447,78 @@ mod tests {
         assert!(svg.contains("stroke-dasharray=\"6 4\""));
         assert!(svg.contains("NOTICE"));
         assert!(svg.contains("letter-spacing=\"1.50\""));
+    }
+
+    #[test]
+    fn nested_z_index_contexts_are_atomic_in_svg_paint_order() {
+        let html = r#"
+        <deck><slide>
+          <box id="outer-low" group style="position:absolute;left:40pt;top:40pt;width:240pt;height:120pt;z-index:2">
+            <box id="inner-high" style="position:absolute;left:20pt;top:20pt;width:100pt;height:40pt;z-index:99"><p>InnerHigh</p></box>
+          </box>
+          <box id="outer-mid" style="position:absolute;left:40pt;top:40pt;width:240pt;height:120pt;z-index:3"><p>OuterMid</p></box>
+        </slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.find("InnerHigh").unwrap() < svg.find("OuterMid").unwrap());
+        assert!(svg.contains("data-stack-context=\"true\""));
+        assert!(svg.contains("data-group=\"true\""));
+    }
+
+    #[test]
+    fn z_index_orders_static_flex_items_in_svg() {
+        let html = r#"
+        <deck><slide><row>
+          <box id="front" style="z-index:5"><p>FlexFront</p></box>
+          <box id="back" style="z-index:1"><p>FlexBack</p></box>
+        </row></slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.find("FlexBack").unwrap() < svg.find("FlexFront").unwrap());
+        assert!(svg.contains("data-stack-context=\"true\""));
+    }
+
+    #[test]
+    fn translated_containers_are_atomic_stacking_contexts_in_svg() {
+        let html = r#"
+        <deck><slide><box style="display:block">
+          <box id="translated" style="transform:translate(5pt,0pt)"><p>Translated</p></box>
+          <p>Flow</p>
+        </box></slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.find("Flow").unwrap() < svg.find("Translated").unwrap());
+        assert!(svg.contains("data-stack-context=\"true\""));
+    }
+
+    #[test]
+    fn uniform_explicit_group_scaling_is_rendered_in_svg() {
+        let html = r#"
+        <deck><slide>
+          <box id="scaled" group width="200pt" height="100pt"
+               style="transform:scale(1.5);transform-origin:0 0">
+            <p>Editable text</p>
+            <shape kind="rect" width="20pt" height="20pt"/>
+            <connector x1="0pt" y1="0pt" x2="40pt" y2="20pt" arrow="none"/>
+          </box>
+        </slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        assert!(svg.contains("scale(1.500000)"), "{svg}");
+        assert!(svg.contains("Editable text"));
+        assert!(svg.contains("<rect"));
+        assert!(svg.contains("<path d=\""));
     }
 
     fn set_route(node: &mut LayoutNode, route: Option<&ConnectorRoute>) {

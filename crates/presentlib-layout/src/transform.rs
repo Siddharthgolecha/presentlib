@@ -87,6 +87,59 @@ fn matrix(op: TransformOp, rect: Rect) -> Matrix {
 
 pub(crate) fn resolve_transforms(root: &mut LayoutNode, diag: &mut SlideDiagnostics<'_>) {
     visit(root, true, (0.0, 0.0), diag);
+    resolve_z_index_contexts(root);
+    diagnose_escaping_contexts(root, false, diag);
+}
+
+fn resolve_z_index_contexts(parent: &mut LayoutNode) {
+    let flex_or_grid = matches!(parent.style.display, Display::Flex | Display::Grid);
+    for child in &mut parent.children {
+        child.z_index_context = child.style.z_index_declared
+            && (flex_or_grid
+                || (child.style.position_declared
+                    && child.style.position != presentlib_style::Position::Static));
+        resolve_z_index_contexts(child);
+    }
+}
+
+fn diagnose_escaping_contexts(
+    node: &LayoutNode,
+    trapped_by_ungrouped_container: bool,
+    diag: &mut SlideDiagnostics<'_>,
+) {
+    for child in &node.children {
+        if child.style.opacity < 0.995 && !child.children.is_empty() {
+            diag.advisory(
+                &child.node,
+                "container opacity is not composited across descendants as a CSS stacking context",
+            );
+        }
+        if child.style.z_index_declared && !child.has_z_index_context() {
+            diag.advisory(
+                &child.node,
+                "z-index has no effect without a positioned element or a flex/grid item",
+            );
+        }
+        let css_stacking_context = child.has_z_index_context() || child.transform_context;
+        if css_stacking_context && trapped_by_ungrouped_container {
+            diag.advisory(
+                &child.node,
+                "nested CSS stacking context crosses an ancestor without CSS stacking isolation; cross-container paint order is unsupported",
+            );
+        }
+        if css_stacking_context && child.placeholder_match.is_some() && !child.children.is_empty() {
+            diag.advisory(
+                &child.node,
+                "a native template placeholder cannot be wrapped in a PowerPoint stacking group; descendant paint order may differ",
+            );
+        }
+        let child_trapped = if css_stacking_context {
+            false
+        } else {
+            trapped_by_ungrouped_container || !child.children.is_empty()
+        };
+        diagnose_escaping_contexts(child, child_trapped, diag);
+    }
 }
 
 fn visit(
@@ -140,8 +193,10 @@ fn apply_css_transforms(
         .all(|op| matches!(op, TransformOp::Translate(..)))
     {
         translate(node, m.x, m.y);
+        node.transform_context = true;
         return Some((m.x, m.y));
-    } else if apply_group_rotation(node, m) || apply_native_transform(node, m) {
+    } else if apply_group_transform(node, m) || apply_native_transform(node, m) {
+        node.transform_context = true;
         return None;
     } else {
         diag.advisory(
@@ -189,7 +244,7 @@ fn supports_native_transform(kind: &NodeKind, scale: bool, flip: bool) -> bool {
     geometry_only || rotation_only
 }
 
-fn apply_group_rotation(node: &mut LayoutNode, m: Matrix) -> bool {
+fn apply_group_transform(node: &mut LayoutNode, m: Matrix) -> bool {
     if !node.node.grouped
         || !matches!(
             node.node.kind,
@@ -200,24 +255,21 @@ fn apply_group_rotation(node: &mut LayoutNode, m: Matrix) -> bool {
                 | NodeKind::Box { .. }
                 | NodeKind::Diagram { .. }
         )
-        || !node
-            .style
-            .transforms
-            .iter()
-            .all(|op| matches!(op, TransformOp::Rotate(_) | TransformOp::Translate(..)))
+        || !node.style.transforms.iter().all(|op| {
+            matches!(
+                op,
+                TransformOp::Rotate(_) | TransformOp::Translate(..) | TransformOp::Scale(..)
+            )
+        })
     {
         return false;
     }
-    let degrees = node
-        .style
-        .transforms
-        .iter()
-        .filter_map(|op| match op {
-            TransformOp::Rotate(angle) => Some(f64::from(*angle)),
-            _ => None,
-        })
-        .sum::<f64>()
-        .rem_euclid(360.0) as f32;
+    let Some((scale_x, scale_y, degrees, flip)) = m.native_axes() else {
+        return false;
+    };
+    if flip || (scale_x - scale_y).abs() > 0.0001 {
+        return false;
+    }
     let [origin_x, origin_y] = node
         .style
         .transform_origin
@@ -237,7 +289,11 @@ fn apply_group_rotation(node: &mut LayoutNode, m: Matrix) -> bool {
     }
     // Child coordinates stay in the original frame. The group shifts its center in the parent
     // coordinate space before rotating, so native and preview use the same pivot.
-    node.group_rotation = Some(GroupRotation { degrees, offset });
+    node.group_rotation = Some(GroupRotation {
+        degrees,
+        offset,
+        scale: scale_x,
+    });
     node.style.rotate_deg = 0.0;
     true
 }

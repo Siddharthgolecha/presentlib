@@ -118,11 +118,21 @@ pub struct TextUsage {
     pub line_sizes: Vec<f32>,
 }
 
-/// An editable group rotation with the translation needed to keep its CSS transform origin.
+/// An editable group transform with the translation needed to keep its CSS transform origin.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 pub struct GroupRotation {
     pub degrees: f32,
     pub offset: (f32, f32),
+    #[serde(default = "unit_scale", skip_serializing_if = "is_unit_scale")]
+    pub scale: f32,
+}
+
+fn unit_scale() -> f32 {
+    1.0
+}
+
+fn is_unit_scale(scale: &f32) -> bool {
+    (*scale - 1.0).abs() < f32::EPSILON
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,6 +143,10 @@ pub struct LayoutNode {
     pub effective_font_size: f32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group_rotation: Option<GroupRotation>,
+    #[serde(default)]
+    pub z_index_context: bool,
+    #[serde(default)]
+    pub transform_context: bool,
     /// Fractional content width used when shaping text before pixel rounding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_content_width: Option<f32>,
@@ -160,6 +174,39 @@ pub struct LayoutNode {
 }
 
 impl LayoutNode {
+    pub fn is_stacking_context(&self) -> bool {
+        self.has_z_index_context()
+            || self.transform_context
+            || self.node.grouped
+            || self.group_rotation.is_some()
+    }
+
+    pub fn has_z_index_context(&self) -> bool {
+        self.z_index_context
+            || (self.style.z_index_declared
+                && self.style.position_declared
+                && self.style.position != presentlib_style::Position::Static)
+    }
+
+    pub fn paint_order(children: &[LayoutNode]) -> Vec<&LayoutNode> {
+        let mut ordered: Vec<_> = children.iter().collect();
+        ordered.sort_by_key(|child| {
+            if child.has_z_index_context() && child.style.z_index < 0 {
+                (0_u8, child.style.z_index)
+            } else if child.has_z_index_context() && child.style.z_index > 0 {
+                (3, child.style.z_index)
+            } else if child.transform_context
+                || (child.style.position_declared
+                    && child.style.position != presentlib_style::Position::Static)
+            {
+                (2, 0)
+            } else {
+                (1, 0)
+            }
+        });
+        ordered
+    }
+
     /// The positioned picture frame, or the node box when image fitting did not resolve one.
     pub fn picture_frame(&self) -> Rect {
         self.image_content_rect.unwrap_or(self.rect)
@@ -181,6 +228,8 @@ impl LayoutNode {
             style,
             effective_font_size,
             group_rotation: None,
+            z_index_context: false,
+            transform_context: false,
             text_content_width: None,
             text_usage: None,
             table_row_heights_pt: Vec::new(),
