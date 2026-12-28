@@ -418,9 +418,7 @@ mod tests {
 
     fn glb(json: &str) -> Vec<u8> {
         let mut json = json.as_bytes().to_vec();
-        while json.len() % 4 != 0 {
-            json.push(b' ');
-        }
+        json.resize(json.len().next_multiple_of(4), b' ');
         let total_len = 12 + 8 + json.len();
         let mut bytes = Vec::with_capacity(total_len);
         bytes.extend_from_slice(b"glTF");
