@@ -8,7 +8,7 @@ use presentlib_style::{
 use taffy::prelude::*;
 use taffy::style::{GridTemplateAreas, GridTemplateRepetition, RepetitionCount};
 
-use crate::layout_tree::LayoutTree;
+use crate::layout_tree::{IntrinsicConstraints, LayoutTree};
 use crate::measure::MeasureCtx;
 
 pub(crate) fn build_taffy_node(
@@ -17,8 +17,14 @@ pub(crate) fn build_taffy_node(
     parent_is_stack: bool,
     parent_areas: Option<&GridAreas>,
     protect_flex_row: bool,
+    parent_flex_direction: Option<FlexDirection>,
 ) -> NodeId {
-    let mut tstyle = to_taffy_style(&styled.node, &styled.style, protect_flex_row);
+    let mut tstyle = to_taffy_style(
+        &styled.node,
+        &styled.style,
+        protect_flex_row,
+        parent_flex_direction,
+    );
     apply_placement(&mut tstyle, &styled.style, parent_areas);
     apply_math_lengths(tree, &mut tstyle, &styled.style);
     if parent_is_stack {
@@ -42,7 +48,12 @@ pub(crate) fn build_taffy_node(
             node: styled.node.clone(),
             style: styled.style.clone(),
         };
-        tree.add(tstyle, Vec::new(), Some(ctx))
+        tree.add(
+            tstyle,
+            Vec::new(),
+            Some(ctx),
+            intrinsic_constraints(&styled.style),
+        )
     } else {
         let is_stack = styled.style.display == Display::Stack;
         let areas = (styled.style.display == Display::Grid).then_some(&styled.style.grid_areas);
@@ -65,10 +76,25 @@ pub(crate) fn build_taffy_node(
                     is_stack,
                     areas,
                     protect_flex_row,
+                    (styled.style.display == Display::Flex).then_some(styled.style.flex_direction),
                 )
             })
             .collect();
-        tree.add(tstyle, child_ids, None)
+        tree.add(
+            tstyle,
+            child_ids,
+            None,
+            intrinsic_constraints(&styled.style),
+        )
+    }
+}
+
+fn intrinsic_constraints(style: &ComputedStyle) -> IntrinsicConstraints {
+    IntrinsicConstraints {
+        min_width: style.min_width_intrinsic,
+        max_width: style.max_width_intrinsic,
+        min_height: style.min_height_intrinsic,
+        max_height: style.max_height_intrinsic,
     }
 }
 
@@ -81,7 +107,12 @@ pub(crate) fn layout_child_order(styled: &StyledNode) -> Vec<usize> {
     indices
 }
 
-fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) -> Style {
+fn to_taffy_style(
+    node: &Node,
+    style: &ComputedStyle,
+    protect_flex_row: bool,
+    parent_flex_direction: Option<FlexDirection>,
+) -> Style {
     let mut ts = Style {
         display: match style.display {
             Display::None => taffy::Display::None,
@@ -144,7 +175,7 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) ->
         };
     }
 
-    apply_sizing(&mut ts, node, style);
+    apply_sizing(&mut ts, node, style, parent_flex_direction);
     apply_box_model(&mut ts, style);
     apply_positioning(&mut ts, style);
     ts
@@ -152,6 +183,10 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) ->
 
 /// Growing items share free space from a zero basis, subject to their minimum size.
 fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle, protect_flex_row: bool) {
+    if style.flex_basis_content {
+        ts.flex_basis = Dimension::max_content();
+        return;
+    }
     if let Some(basis) = style.flex_basis {
         ts.flex_basis = to_dim(basis);
         return;
@@ -380,11 +415,28 @@ fn grid_placement([start, end]: [GridLine; 2]) -> Line<GridPlacement<String>> {
     }
 }
 
-fn apply_sizing(ts: &mut Style, node: &Node, style: &ComputedStyle) {
+fn apply_sizing(
+    ts: &mut Style,
+    node: &Node,
+    style: &ComputedStyle,
+    parent_flex_direction: Option<FlexDirection>,
+) {
     ts.size = Size {
         width: to_dim(style.width),
         height: to_dim(style.height),
     };
+    if style.flex_basis_content && style.position != Position::Absolute {
+        // Content basis replaces the item's authored main size; min/max constraints remain.
+        match parent_flex_direction {
+            Some(FlexDirection::Row | FlexDirection::RowReverse) => {
+                ts.size.width = Dimension::auto();
+            }
+            Some(FlexDirection::Column | FlexDirection::ColumnReverse) => {
+                ts.size.height = Dimension::auto();
+            }
+            None => {}
+        }
+    }
     if matches!(node.kind, NodeKind::Math { .. })
         && matches!(style.width, Length::Auto)
         && ts.align_self.is_none()

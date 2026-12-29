@@ -114,6 +114,14 @@ pub enum GridBreadth {
     Fr(f32),
 }
 
+/// An intrinsic sizing keyword on a min/max width or height declaration.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IntrinsicSize {
+    MinContent,
+    MaxContent,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GridLine {
@@ -372,6 +380,8 @@ pub struct ComputedStyle {
     pub flex_wrap_reverse: bool,
     #[serde(default)]
     pub flex_basis: Option<Length>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flex_basis_content: bool,
     #[serde(default)]
     pub order: i32,
     #[serde(default)]
@@ -429,6 +439,14 @@ pub struct ComputedStyle {
     pub max_width: Option<Length>,
     pub min_height: Option<Length>,
     pub max_height: Option<Length>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_width_intrinsic: Option<IntrinsicSize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width_intrinsic: Option<IntrinsicSize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_height_intrinsic: Option<IntrinsicSize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_height_intrinsic: Option<IntrinsicSize>,
     pub padding: Spacing,
     pub margin: Spacing,
     pub position: Position,
@@ -692,6 +710,7 @@ impl ComputedStyle {
             grid_template_columns_repeat: None,
             flex_wrap_reverse: Default::default(),
             flex_basis: Default::default(),
+            flex_basis_content: false,
             order: Default::default(),
             aspect_ratio: Default::default(),
             content_box: Default::default(),
@@ -721,6 +740,10 @@ impl ComputedStyle {
             max_width: None,
             min_height: None,
             max_height: None,
+            min_width_intrinsic: None,
+            max_width_intrinsic: None,
+            min_height_intrinsic: None,
+            max_height_intrinsic: None,
             padding: Spacing::ZERO,
             margin: Spacing::ZERO,
             position: Position::Relative,

@@ -730,6 +730,91 @@ impl TextMeasurer<'_> {
         (width, height)
     }
 
+    /// Measure at the min-content width: the widest unbreakable text segment.
+    pub(crate) fn measure_min_content(
+        &mut self,
+        paragraphs: &[Vec<RichSpan>],
+        style: &ComputedStyle,
+        constraints: TextConstraints<'_>,
+    ) -> (f32, f32) {
+        if !constraints.wrap {
+            return self.measure_paragraphs(
+                paragraphs,
+                style,
+                TextConstraints {
+                    max_width_pt: None,
+                    ..constraints
+                },
+            );
+        }
+
+        let unwrapped = TextConstraints {
+            max_width_pt: None,
+            wrap: false,
+            ..constraints
+        };
+        let mut min_content_width = 0.0_f32;
+        for paragraph in paragraphs {
+            let mut word = Vec::new();
+            for span in paragraph {
+                if span.display_math {
+                    if !word.is_empty() {
+                        min_content_width = min_content_width
+                            .max(self.measure_paragraphs(&[word.clone()], style, unwrapped).0);
+                        word.clear();
+                    }
+                    min_content_width = min_content_width.max(
+                        self.measure_paragraphs(&[vec![span.clone()]], style, unwrapped)
+                            .0,
+                    );
+                    continue;
+                }
+                if span.math.is_some() {
+                    word.push(span.clone());
+                    continue;
+                }
+                let mut start = 0;
+                for (index, ch) in span.text.char_indices() {
+                    if ch.is_whitespace() {
+                        if start < index {
+                            word.push(RichSpan {
+                                text: span.text[start..index].to_owned(),
+                                ..span.clone()
+                            });
+                        }
+                        if !word.is_empty() {
+                            min_content_width = min_content_width
+                                .max(self.measure_paragraphs(&[word.clone()], style, unwrapped).0);
+                            word.clear();
+                        }
+                        start = index + ch.len_utf8();
+                    }
+                }
+                if start < span.text.len() {
+                    word.push(RichSpan {
+                        text: span.text[start..].to_owned(),
+                        ..span.clone()
+                    });
+                }
+            }
+            if !word.is_empty() {
+                min_content_width =
+                    min_content_width.max(self.measure_paragraphs(&[word], style, unwrapped).0);
+            }
+        }
+
+        let (_, height) = self.measure_paragraphs(
+            paragraphs,
+            style,
+            TextConstraints {
+                max_width_pt: Some(min_content_width.max(1.0)),
+                wrap: true,
+                ..constraints
+            },
+        );
+        (min_content_width, height)
+    }
+
     /// Measure the text and count visual lines at its resolved wrapping width.
     pub(crate) fn measure_text(
         &mut self,

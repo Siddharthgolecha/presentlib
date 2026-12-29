@@ -1,6 +1,8 @@
 //! Connect Taffy's low-level layout algorithms to Presentlib's leaf measurement and CSS math.
 
-use presentlib_style::{LayoutLengthExpression, LayoutMathProperty};
+use std::sync::Arc;
+
+use presentlib_style::{IntrinsicSize, LayoutLengthExpression, LayoutMathProperty};
 use taffy::prelude::*;
 use taffy::{
     BlockContext, Cache, CacheTree, LayoutBlockContainer, LayoutFlexboxContainer,
@@ -15,7 +17,7 @@ use crate::measure::{LeafMeasurer, MeasureCtx};
 #[derive(Default)]
 pub(crate) struct LayoutTree {
     nodes: Vec<LayoutEntry>,
-    expressions: Vec<MathEntry>,
+    expressions: Arc<Vec<MathEntry>>,
     rounded: bool,
 }
 
@@ -23,14 +25,24 @@ struct LayoutEntry {
     style: Style,
     children: Vec<NodeId>,
     measure: Option<MeasureCtx>,
+    intrinsic: IntrinsicConstraints,
     cache: Cache,
     unrounded: Layout,
     rounded: Layout,
 }
 
+#[derive(Clone)]
 struct MathEntry {
     expression: LayoutLengthExpression,
     is_inset: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct IntrinsicConstraints {
+    pub(crate) min_width: Option<IntrinsicSize>,
+    pub(crate) max_width: Option<IntrinsicSize>,
+    pub(crate) min_height: Option<IntrinsicSize>,
+    pub(crate) max_height: Option<IntrinsicSize>,
 }
 
 impl LayoutTree {
@@ -39,12 +51,14 @@ impl LayoutTree {
         style: Style,
         children: Vec<NodeId>,
         measure: Option<MeasureCtx>,
+        intrinsic: IntrinsicConstraints,
     ) -> NodeId {
         let id = NodeId::from(self.nodes.len());
         self.nodes.push(LayoutEntry {
             style,
             children,
             measure,
+            intrinsic,
             cache: Cache::new(),
             unrounded: Layout::new(),
             rounded: Layout::new(),
@@ -57,7 +71,7 @@ impl LayoutTree {
         property: LayoutMathProperty,
         expression: &LayoutLengthExpression,
     ) -> *const () {
-        self.expressions.push(MathEntry {
+        Arc::make_mut(&mut self.expressions).push(MathEntry {
             expression: expression.clone(),
             is_inset: property.is_inset(),
         });
@@ -74,9 +88,11 @@ impl LayoutTree {
         rounded: bool,
     ) {
         self.rounded = rounded;
+        let mut measurer = measurer;
+        self.resolve_intrinsic_constraints(root, &mut measurer);
         let mut view = Solver {
             tree: self,
-            measurer,
+            measurer: &mut measurer,
         };
         compute_root_layout(&mut view, root, space);
         if rounded {
@@ -99,6 +115,123 @@ impl LayoutTree {
 
     pub(crate) fn style(&self, id: NodeId) -> &Style {
         &self.entry(id).style
+    }
+
+    /// Resolve CSS min/max-content bounds before the normal pass. Taffy's min/max fields do not
+    /// accept intrinsic keywords, so each requested bound is measured as an isolated subtree.
+    fn resolve_intrinsic_constraints(&mut self, root: NodeId, measurer: &mut LeafMeasurer<'_>) {
+        let mut postorder = Vec::new();
+        self.collect_postorder(root, &mut postorder);
+        for id in postorder {
+            for (axis, is_min, keyword) in [
+                (Axis::Width, true, self.entry(id).intrinsic.min_width),
+                (Axis::Width, false, self.entry(id).intrinsic.max_width),
+                (Axis::Height, true, self.entry(id).intrinsic.min_height),
+                (Axis::Height, false, self.entry(id).intrinsic.max_height),
+            ] {
+                let Some(keyword) = keyword else {
+                    continue;
+                };
+                let (mut probe, probe_root) = self.clone_subtree(id);
+                probe.entry_mut(probe_root).style.position = Position::Relative;
+                probe.entry_mut(probe_root).style.inset = Rect::auto();
+                match axis {
+                    Axis::Width => probe.entry_mut(probe_root).style.size.width = Dimension::auto(),
+                    Axis::Height => {
+                        probe.entry_mut(probe_root).style.size.height = Dimension::auto()
+                    }
+                }
+                let constraint = match keyword {
+                    IntrinsicSize::MinContent => AvailableSpace::MinContent,
+                    IntrinsicSize::MaxContent => AvailableSpace::MaxContent,
+                };
+                let available = match axis {
+                    Axis::Width => Size {
+                        width: constraint,
+                        height: AvailableSpace::MaxContent,
+                    },
+                    Axis::Height => Size {
+                        width: AvailableSpace::MaxContent,
+                        height: constraint,
+                    },
+                };
+                let mut view = Solver {
+                    tree: &mut probe,
+                    measurer,
+                };
+                compute_root_layout(&mut view, probe_root, available);
+                let measured = {
+                    let layout = view.tree.layout(probe_root);
+                    let style = view.tree.style(probe_root);
+                    let (size, inset) = match axis {
+                        Axis::Width => (
+                            layout.size.width,
+                            layout.padding.left
+                                + layout.padding.right
+                                + layout.border.left
+                                + layout.border.right,
+                        ),
+                        Axis::Height => (
+                            layout.size.height,
+                            layout.padding.top
+                                + layout.padding.bottom
+                                + layout.border.top
+                                + layout.border.bottom,
+                        ),
+                    };
+                    if style.box_sizing == BoxSizing::ContentBox {
+                        size - inset
+                    } else {
+                        size
+                    }
+                };
+                drop(view);
+                let bound = if measured.is_finite() {
+                    measured.max(0.0)
+                } else {
+                    0.0
+                };
+                let entry = self.entry_mut(id);
+                let target = match (axis, is_min) {
+                    (Axis::Width, true) => &mut entry.style.min_size.width,
+                    (Axis::Width, false) => &mut entry.style.max_size.width,
+                    (Axis::Height, true) => &mut entry.style.min_size.height,
+                    (Axis::Height, false) => &mut entry.style.max_size.height,
+                };
+                *target = LengthPercentageAuto::length(bound);
+            }
+        }
+    }
+
+    fn collect_postorder(&self, id: NodeId, result: &mut Vec<NodeId>) {
+        for child in self.children(id) {
+            self.collect_postorder(*child, result);
+        }
+        result.push(id);
+    }
+
+    fn clone_subtree(&self, root: NodeId) -> (LayoutTree, NodeId) {
+        fn copy(source: &LayoutTree, id: NodeId, target: &mut LayoutTree) -> NodeId {
+            let children = source
+                .children(id)
+                .iter()
+                .map(|child| copy(source, *child, target))
+                .collect();
+            let entry = source.entry(id);
+            target.add(
+                entry.style.clone(),
+                children,
+                entry.measure.clone(),
+                IntrinsicConstraints::default(),
+            )
+        }
+
+        let mut subtree = LayoutTree {
+            expressions: Arc::clone(&self.expressions),
+            ..Default::default()
+        };
+        let subtree_root = copy(self, root, &mut subtree);
+        (subtree, subtree_root)
     }
 
     pub(crate) fn children(&self, id: NodeId) -> &[NodeId] {
@@ -127,7 +260,13 @@ impl LayoutTree {
 
 struct Solver<'tree, 'measure> {
     tree: &'tree mut LayoutTree,
-    measurer: LeafMeasurer<'measure>,
+    measurer: &'tree mut LeafMeasurer<'measure>,
+}
+
+#[derive(Clone, Copy)]
+enum Axis {
+    Width,
+    Height,
 }
 
 impl Solver<'_, '_> {

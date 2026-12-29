@@ -331,7 +331,7 @@ impl LayoutPass<'_> {
         (width, height): (f32, f32),
     ) -> (LayoutTree, NodeId) {
         let mut tree = LayoutTree::default();
-        let root_id = build_taffy_node(&mut tree, root, false, None, false);
+        let root_id = build_taffy_node(&mut tree, root, false, None, false, None);
         let avail = Size {
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::Definite(height),
