@@ -91,6 +91,108 @@ fn flex_basis_content_obeys_max_width_after_shrinking_is_disabled() {
 }
 
 #[test]
+fn flex_basis_auto_minimum_respects_authored_max_and_explicit_intrinsic_minimum() {
+    let deck = layout(
+        r#"<deck><style>
+        .row { display:flex; flex-direction:row; width:300pt; height:40pt; }
+        .item { flex-basis:content; flex-shrink:0; }
+        #fixed { width:180pt; max-width:90pt; }
+        #percent { width:180pt; max-width:50%; }
+        #explicit-min { width:180pt; min-width:max-content; max-width:90pt; }
+        </style><slide>
+          <box class="row"><shape id="fixed" class="item">extraordinarilylongunbreakableword</shape></box>
+          <box class="row"><shape id="percent" class="item">extraordinarilylongunbreakableword</shape></box>
+          <box class="row"><shape id="explicit-min" class="item">extraordinarilylongunbreakableword</shape></box>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    assert_eq!(by_id(root, "fixed").rect.width, 90.0);
+    assert_eq!(by_id(root, "percent").rect.width, 150.0);
+    assert!(by_id(root, "explicit-min").rect.width > 90.0);
+}
+
+#[test]
+fn flex_basis_content_with_max_width_shrinks_below_max_to_min_content() {
+    let deck = layout(
+        r#"<deck><style>
+        #row { display:flex; flex-direction:row; width:150pt; height:40pt; }
+        #content { width:180pt; max-width:130pt; flex-basis:content; }
+        #fixed { width:80pt; height:20pt; flex:none; }
+        #natural { display:flex; flex-direction:row; width:300pt; height:40pt; }
+        #natural-content { width:180pt; max-width:130pt; flex-basis:content; flex-shrink:0; }
+        </style><slide>
+          <box id="row">
+            <shape id="content">alpha extraordinarily long label</shape>
+            <shape id="fixed">Fixed</shape>
+          </box>
+          <box id="natural"><shape id="natural-content">alpha extraordinarily long label</shape></box>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    let content = by_id(root, "content");
+    assert!(
+        content.rect.width > 80.0 && content.rect.width < 130.0,
+        "{content:?}"
+    );
+    assert_eq!(by_id(root, "natural-content").rect.width, 130.0);
+}
+
+#[test]
+fn flex_basis_content_caps_minimum_with_percentage_and_calc_max_width() {
+    let deck = layout(
+        r#"<deck><style>
+        .row { display:flex; flex-direction:row; width:150pt; height:40pt; }
+        .content { width:180pt; flex-basis:content; }
+        .fixed { width:80pt; height:20pt; flex:none; }
+        #percent { max-width:80%; }
+        #calc { max-width:calc(70% + 15pt); }
+        </style><slide>
+          <box class="row">
+            <shape id="percent" class="content">alpha extraordinarily long label</shape>
+            <shape class="fixed">Fixed</shape>
+          </box>
+          <box class="row">
+            <shape id="calc" class="content">alpha extraordinarily long label</shape>
+            <shape class="fixed">Fixed</shape>
+          </box>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    for id in ["percent", "calc"] {
+        let item = by_id(root, id);
+        assert!(
+            item.rect.width > 80.0 && item.rect.width < 120.0,
+            "{item:?}"
+        );
+    }
+}
+
+#[test]
+fn flex_basis_content_caps_minimum_to_intrinsic_max_width() {
+    let deck = layout(
+        r#"<deck><style>
+        .row { display:flex; flex-direction:row; width:300pt; height:40pt; }
+        .content { width:180pt; flex-basis:content; flex-shrink:0; }
+        #intrinsic { max-width:min-content; }
+        </style><slide>
+          <box class="row">
+            <shape id="intrinsic" class="content">alpha extraordinarily long label</shape>
+          </box>
+          <box class="row">
+            <shape id="natural" class="content">alpha extraordinarily long label</shape>
+          </box>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    let intrinsic = by_id(root, "intrinsic");
+    assert!(
+        intrinsic.rect.width > 0.0 && intrinsic.rect.width < by_id(root, "natural").rect.width,
+        "intrinsic={intrinsic:?}, natural={:?}",
+        by_id(root, "natural").rect
+    );
+}
+
+#[test]
 fn flex_basis_content_uses_the_column_main_axis_and_shorthand() {
     let deck = layout(
         r#"<deck><style>
@@ -148,6 +250,33 @@ fn intrinsic_limits_measure_nested_layout_and_height() {
     assert_eq!(nested.rect.height, 42.0);
     assert_eq!(by_id(nested, "child").rect.height, 42.0);
     assert_eq!(by_id(&deck.slides[0].root, "min-height").rect.height, 45.0);
+}
+
+#[test]
+fn explicit_intrinsic_probe_uses_min_content_for_copied_descendant_text() {
+    let deck = layout(
+        r#"<deck><style>
+        #probe { display:flex; flex-direction:column; width:360pt; max-width:min-content; }
+        #control { display:flex; flex-direction:column; width:360pt; }
+        p { font-size:12pt; }
+        </style><slide>
+          <box id="probe"><p id="probe-text">Coast to the Moon</p></box>
+          <box id="control"><p id="control-text">Coast to the Moon</p></box>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    let probe = by_id(root, "probe");
+    let control = by_id(root, "control");
+    assert!(
+        probe.rect.width < control.rect.width,
+        "{probe:?} {control:?}"
+    );
+    assert!(
+        by_id(probe, "probe-text").rect.height > by_id(control, "control-text").rect.height,
+        "probe={:?}, control={:?}",
+        by_id(probe, "probe-text").rect,
+        by_id(control, "control-text").rect
+    );
 }
 
 #[test]

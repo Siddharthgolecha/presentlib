@@ -52,7 +52,7 @@ pub(crate) fn build_taffy_node(
             tstyle,
             Vec::new(),
             Some(ctx),
-            intrinsic_constraints(&styled.style),
+            intrinsic_constraints(&styled.style, parent_flex_direction),
         )
     } else {
         let is_stack = styled.style.display == Display::Stack;
@@ -84,17 +84,44 @@ pub(crate) fn build_taffy_node(
             tstyle,
             child_ids,
             None,
-            intrinsic_constraints(&styled.style),
+            intrinsic_constraints(&styled.style, parent_flex_direction),
         )
     }
 }
 
-fn intrinsic_constraints(style: &ComputedStyle) -> IntrinsicConstraints {
+fn intrinsic_constraints(
+    style: &ComputedStyle,
+    parent_flex_direction: Option<FlexDirection>,
+) -> IntrinsicConstraints {
+    let min_width_is_auto = style
+        .min_width
+        .is_none_or(|min| matches!(min, Length::Auto));
+    let min_height_is_auto = style
+        .min_height
+        .is_none_or(|min| matches!(min, Length::Auto));
+    let flex_basis_min_width = style.flex_basis_content
+        && style.position != Position::Absolute
+        && min_width_is_auto
+        && style.min_width_intrinsic.is_none()
+        && matches!(
+            parent_flex_direction,
+            Some(FlexDirection::Row | FlexDirection::RowReverse)
+        );
+    let flex_basis_min_height = style.flex_basis_content
+        && style.position != Position::Absolute
+        && min_height_is_auto
+        && style.min_height_intrinsic.is_none()
+        && matches!(
+            parent_flex_direction,
+            Some(FlexDirection::Column | FlexDirection::ColumnReverse)
+        );
     IntrinsicConstraints {
         min_width: style.min_width_intrinsic,
         max_width: style.max_width_intrinsic,
         min_height: style.min_height_intrinsic,
         max_height: style.max_height_intrinsic,
+        flex_basis_min_width,
+        flex_basis_min_height,
     }
 }
 

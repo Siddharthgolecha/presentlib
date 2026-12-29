@@ -147,6 +147,34 @@ fn typography_flags_cramped_labels_but_not_planned_breaks() {
 }
 
 #[test]
+fn qualified_examples_keep_short_flex_labels_on_one_line() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for (deck, expected_label) in [
+        ("guide/03-content/deck.html", "Coast to the Moon"),
+        (
+            "guide/10-cookbook/transit-ridership/deck.html",
+            "Elizabeth line 7.2%",
+        ),
+    ] {
+        let path = examples.join(deck);
+        let output = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+            .args(["--script-timeout-ms", "5000", "lint"])
+            .arg(&path)
+            .args(["--strict", "--accessibility", "--typography"])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned()
+            + &String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{}: {text}", path.display());
+        assert!(
+            !text.contains("short text wraps"),
+            "{} ({expected_label}): {text}",
+            path.display()
+        );
+    }
+}
+
+#[test]
 fn typography_flags_small_table_runs_and_hyphenated_titles() {
     let source = r#"<deck size="1920x1080"><slide>
       <h1 x="40pt" y="40pt" width="84pt" style="font-size: 20pt">A new room-based system for tracking indoor occupancy</h1>
