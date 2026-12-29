@@ -91,6 +91,27 @@ fn flex_basis_content_obeys_max_width_after_shrinking_is_disabled() {
 }
 
 #[test]
+fn flex_basis_auto_minimum_respects_authored_max_and_explicit_intrinsic_minimum() {
+    let deck = layout(
+        r#"<deck><style>
+        .row { display:flex; flex-direction:row; width:300pt; height:40pt; }
+        .item { flex-basis:content; flex-shrink:0; }
+        #fixed { width:180pt; max-width:90pt; }
+        #percent { width:180pt; max-width:50%; }
+        #explicit-min { width:180pt; min-width:max-content; max-width:90pt; }
+        </style><slide>
+          <box class="row"><shape id="fixed" class="item">extraordinarilylongunbreakableword</shape></box>
+          <box class="row"><shape id="percent" class="item">extraordinarilylongunbreakableword</shape></box>
+          <box class="row"><shape id="explicit-min" class="item">extraordinarilylongunbreakableword</shape></box>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    assert_eq!(by_id(root, "fixed").rect.width, 90.0);
+    assert_eq!(by_id(root, "percent").rect.width, 150.0);
+    assert!(by_id(root, "explicit-min").rect.width > 90.0);
+}
+
+#[test]
 fn flex_basis_content_uses_the_column_main_axis_and_shorthand() {
     let deck = layout(
         r#"<deck><style>

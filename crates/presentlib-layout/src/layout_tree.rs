@@ -46,7 +46,7 @@ pub(crate) struct IntrinsicConstraints {
     pub(crate) max_width: Option<IntrinsicSize>,
     pub(crate) min_height: Option<IntrinsicSize>,
     pub(crate) max_height: Option<IntrinsicSize>,
-    /// Flex-basis:content uses a min-content floor on its parent's main axis when min-size is auto.
+    /// Probe flex-basis:content's min-content floor when min-size is auto and no max is authored.
     pub(crate) flex_basis_min_width: bool,
     pub(crate) flex_basis_min_height: bool,
 }
@@ -151,27 +151,7 @@ impl LayoutTree {
 
         let mut budget_exhausted = false;
         for id in postorder {
-            let intrinsic = self.entry(id).intrinsic;
-            for (axis, is_min, keyword) in [
-                (Axis::Width, true, intrinsic.min_width),
-                (Axis::Width, false, intrinsic.max_width),
-                (Axis::Height, true, intrinsic.min_height),
-                (Axis::Height, false, intrinsic.max_height),
-                (
-                    Axis::Width,
-                    true,
-                    intrinsic
-                        .flex_basis_min_width
-                        .then_some(IntrinsicSize::MinContent),
-                ),
-                (
-                    Axis::Height,
-                    true,
-                    intrinsic
-                        .flex_basis_min_height
-                        .then_some(IntrinsicSize::MinContent),
-                ),
-            ] {
+            for (axis, is_min, keyword) in intrinsic_probe_requests(self.entry(id).intrinsic) {
                 let Some(keyword) = keyword else {
                     continue;
                 };
@@ -327,6 +307,31 @@ struct Solver<'tree, 'measure> {
 enum Axis {
     Width,
     Height,
+}
+
+fn intrinsic_probe_requests(
+    intrinsic: IntrinsicConstraints,
+) -> [(Axis, bool, Option<IntrinsicSize>); 6] {
+    [
+        (Axis::Width, true, intrinsic.min_width),
+        (Axis::Width, false, intrinsic.max_width),
+        (Axis::Height, true, intrinsic.min_height),
+        (Axis::Height, false, intrinsic.max_height),
+        (
+            Axis::Width,
+            true,
+            intrinsic
+                .flex_basis_min_width
+                .then_some(IntrinsicSize::MinContent),
+        ),
+        (
+            Axis::Height,
+            true,
+            intrinsic
+                .flex_basis_min_height
+                .then_some(IntrinsicSize::MinContent),
+        ),
+    ]
 }
 
 impl Solver<'_, '_> {

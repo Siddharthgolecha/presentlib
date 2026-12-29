@@ -99,10 +99,18 @@ fn intrinsic_constraints(
     let min_height_is_auto = style
         .min_height
         .is_none_or(|min| matches!(min, Length::Auto));
+    let max_width_is_auto = style
+        .max_width
+        .is_none_or(|max| matches!(max, Length::Auto));
+    let max_height_is_auto = style
+        .max_height
+        .is_none_or(|max| matches!(max, Length::Auto));
     let flex_basis_min_width = style.flex_basis_content
         && style.position != Position::Absolute
         && min_width_is_auto
         && style.min_width_intrinsic.is_none()
+        && max_width_is_auto
+        && style.max_width_intrinsic.is_none()
         && matches!(
             parent_flex_direction,
             Some(FlexDirection::Row | FlexDirection::RowReverse)
@@ -111,6 +119,8 @@ fn intrinsic_constraints(
         && style.position != Position::Absolute
         && min_height_is_auto
         && style.min_height_intrinsic.is_none()
+        && max_height_is_auto
+        && style.max_height_intrinsic.is_none()
         && matches!(
             parent_flex_direction,
             Some(FlexDirection::Column | FlexDirection::ColumnReverse)
