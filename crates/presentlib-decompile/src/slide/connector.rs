@@ -241,17 +241,35 @@ pub(super) fn resolve_attachments(elements: &mut [ParsedElement]) {
     mark_targets(elements, &targets);
 }
 
-fn collect_shapes(elements: &[ParsedElement], map: &mut HashMap<u32, ShapeKind>) {
+#[derive(Clone, Copy)]
+struct ConnectorShape {
+    kind: ShapeKind,
+    custom_geometry: bool,
+}
+
+fn collect_shapes(elements: &[ParsedElement], map: &mut HashMap<u32, ConnectorShape>) {
     for element in elements {
         match &element.payload {
             ElementPayload::Shape { kind, .. } => {
                 if let Some(id) = element.spid {
-                    map.insert(id, *kind);
+                    map.insert(
+                        id,
+                        ConnectorShape {
+                            kind: *kind,
+                            custom_geometry: element.style.freeform.is_some(),
+                        },
+                    );
                 }
             }
             ElementPayload::Text(_) => {
                 if let Some(id) = element.spid {
-                    map.insert(id, ShapeKind::Rect);
+                    map.insert(
+                        id,
+                        ConnectorShape {
+                            kind: ShapeKind::Rect,
+                            custom_geometry: false,
+                        },
+                    );
                 }
             }
             ElementPayload::Group { children } => collect_shapes(children, map),
@@ -262,7 +280,7 @@ fn collect_shapes(elements: &[ParsedElement], map: &mut HashMap<u32, ShapeKind>)
 
 fn resolve_sites(
     elements: &mut [ParsedElement],
-    shapes: &HashMap<u32, ShapeKind>,
+    shapes: &HashMap<u32, ConnectorShape>,
     targets: &mut std::collections::HashSet<u32>,
 ) {
     for element in elements {
@@ -271,8 +289,11 @@ fn resolve_sites(
                 for end in &mut connector.ends {
                     end.anchor = end.reference.and_then(|id| {
                         let shape = shapes.get(&id)?;
+                        if shape.custom_geometry {
+                            return None;
+                        }
                         let index = end.site?;
-                        match shape {
+                        match shape.kind {
                             ShapeKind::Ellipse | ShapeKind::Circle => {
                                 [(0, "top"), (2, "left"), (4, "bottom"), (6, "right")]
                                     .into_iter()
@@ -287,7 +308,15 @@ fn resolve_sites(
                             _ => None,
                         }
                     });
-                    if let Some(id) = end.reference.filter(|_| end.anchor.is_some()) {
+                    let indexed_custom_site = end.reference.is_some_and(|id| {
+                        shapes
+                            .get(&id)
+                            .is_some_and(|shape| shape.custom_geometry && end.site.is_some())
+                    });
+                    if let Some(id) = end
+                        .reference
+                        .filter(|_| end.anchor.is_some() || indexed_custom_site)
+                    {
                         targets.insert(id);
                     } else {
                         end.reference = None;

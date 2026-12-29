@@ -96,6 +96,14 @@ fn custom_sites_text_bounds_and_quadratic_picture_masks_round_trip() {
     let source = std::fs::read_to_string(&fixture).unwrap();
     let deck = parse_deck_str(&source, Some(base)).unwrap();
     let layout = layout_deck(&style_deck(&deck));
+    assert!(
+        layout
+            .diagnostics
+            .iter()
+            .all(|diagnostic| !diagnostic.message.contains("Invalid native-geometry")),
+        "{:?}",
+        layout.diagnostics
+    );
     let svg = &render_deck_svgs(
         &layout,
         SvgOptions {
@@ -112,15 +120,20 @@ fn custom_sites_text_bounds_and_quadratic_picture_masks_round_trip() {
         "{xml}"
     );
     assert!(
-        xml.contains(r#"<a:cxn ang="cd2"><a:pos x="r" y="vc"/></a:cxn>"#),
+        xml.contains(r#"<a:cxn ang="5400000"><a:pos x="rightInset" y="bottomInset"/></a:cxn>"#),
         "{xml}"
     );
     assert!(
-        xml.contains(r#"<a:rect l="20" t="10" r="r-20" b="b-10"/>"#),
+        xml.contains(r#"<a:rect l="20" t="10" r="rightInset" b="bottomInset"/>"#),
+        "{xml}"
+    );
+    assert!(
+        xml.contains(r#"<a:gd name="rightInset" fmla="+- r 0 20"/>"#)
+            && xml.contains(r#"<a:gd name="bottomInset" fmla="+- b 0 10"/>"#),
         "{xml}"
     );
     assert!(xml.contains("<a:quadBezTo>"), "{xml}");
-    assert!(xml.contains(r#"<a:stCxn id="2" idx="1"/>"#), "{xml}");
+    assert!(xml.contains(r#"<a:stCxn id="2" idx="4"/>"#), "{xml}");
     assert!(xml.contains(r#"<a:endCxn id="2" idx="0"/>"#), "{xml}");
     assert!(
         xml.contains(r#"<a:srcRect l="12000" t="5000" r="23000" b="7000"/>"#),
@@ -138,7 +151,14 @@ fn custom_sites_text_bounds_and_quadratic_picture_masks_round_trip() {
         project.report.warnings
     );
     assert!(project.files.deck_html.contains("connection_sites"));
-    assert!(project.files.deck_html.contains("from-site=\"1\""));
+    let connector = project
+        .files
+        .deck_html
+        .lines()
+        .find(|line| line.contains("<connector"))
+        .unwrap();
+    assert!(connector.contains("from-site=\"4\""), "{connector}");
+    assert!(!connector.contains("from-anchor="), "{connector}");
     assert!(project.files.deck_html.contains("to-site=\"0\""));
     assert!(
         project
@@ -163,12 +183,15 @@ fn custom_sites_text_bounds_and_quadratic_picture_masks_round_trip() {
     let rebuilt_xml = slide_xml(&rebuilt);
     for retained in [
         r#"<a:cxn ang="0"><a:pos x="0" y="vc"/></a:cxn>"#,
-        r#"<a:cxn ang="cd2"><a:pos x="r" y="vc"/></a:cxn>"#,
-        r#"<a:rect l="20" t="10" r="r-20" b="b-10"/>"#,
+        r#"<a:cxn ang="5400000"><a:pos x="rightInset" y="bottomInset"/></a:cxn>"#,
+        r#"<a:rect l="20" t="10" r="rightInset" b="bottomInset"/>"#,
+        r#"<a:gd name="rightInset" fmla="+- r 0 20"/>"#,
+        r#"<a:gd name="bottomInset" fmla="+- b 0 10"/>"#,
         "<a:quadBezTo>",
-        r#"<a:stCxn id="2" idx="1"/>"#,
+        r#"<a:stCxn id="2" idx="4"/>"#,
         r#"<a:endCxn id="2" idx="0"/>"#,
         r#"<a:srcRect l="12000" t="5000" r="23000" b="7000"/>"#,
+        r#"<a:path w="200" h="100">"#,
     ] {
         assert!(
             rebuilt_xml.contains(retained),

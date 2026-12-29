@@ -269,12 +269,24 @@ fn count_slide_signatures(
     for element in doc.descendants().filter(roxmltree::Node::is_element) {
         let local = element.tag_name().name();
         if local == "custGeom" {
+            let is_picture_mask = element
+                .ancestors()
+                .any(|ancestor| ancestor.has_tag_name("pic"));
             if let Some(paths) = element.children().find(|node| node.has_tag_name("pathLst")) {
                 for (path_index, path) in paths
                     .children()
                     .filter(|node| node.has_tag_name("path"))
                     .enumerate()
                 {
+                    if is_picture_mask {
+                        let key = format!(
+                            "custGeom mask path[{path_index}] size={}x{}",
+                            path.attribute("w").unwrap_or(""),
+                            path.attribute("h").unwrap_or("")
+                        );
+                        *counts.entry(key.clone()).or_default() += 1;
+                        *effective.entry(key).or_default() += 1;
+                    }
                     for (command_index, command) in
                         path.children().filter(|n| n.is_element()).enumerate()
                     {
@@ -617,5 +629,21 @@ mod tests {
         let source = signatures("12000");
         assert_ne!(source, signatures("11000"));
         assert!(source.contains_key("srcRect l=12000 t=5000 r=23000 b=7000"));
+    }
+
+    #[test]
+    fn picture_mask_signatures_include_path_dimensions() {
+        let signatures = |width: &str| {
+            let xml = format!(
+                r#"<slide><pic><spPr><custGeom><pathLst><path w="{width}" h="100"/></pathLst></custGeom></spPr></pic></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut result = Counts::new();
+            count_slide_signatures(&doc, &mut result, &mut Counts::new());
+            result
+        };
+        let source = signatures("200");
+        assert_ne!(source, signatures("201"));
+        assert!(source.contains_key("custGeom mask path[0] size=200x100"));
     }
 }
