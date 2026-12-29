@@ -5,8 +5,8 @@ use presentlib_ir::{
     RawNode as DomNode, SlideSize,
 };
 
-use super::super::inline::collect_raw_text;
 use super::super::util::parse_crop_rect;
+use super::super::{Files, inline::collect_raw_text};
 use super::{attr_flag, attr_lowercase, build_ir_node};
 
 pub(super) fn lower_image(el: &Element) -> Node {
@@ -196,6 +196,78 @@ pub(super) fn lower_icon(el: &Element) -> Node {
         .and_then(|s| s.trim().parse::<f32>().ok())
         .unwrap_or(2.0);
     build_ir_node(el, "icon", NodeKind::Icon { name, stroke_width })
+}
+
+pub(in crate::html) fn select_media_sources(
+    nodes: &mut [DomNode],
+    files: &Files<'_>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for node in nodes {
+        let DomNode::Element(element) = node else {
+            continue;
+        };
+        if matches!(element.tag.as_str(), "video" | "audio") && !element.attrs.contains_key("src") {
+            let mut unavailable = 0usize;
+            let mut unsupported = 0usize;
+            let selected = element.children.iter().find_map(|child| {
+                let DomNode::Element(source) = child else {
+                    return None;
+                };
+                if source.tag != "source" {
+                    return None;
+                }
+                let src = source.attrs.get("src").map_or("", |value| value.trim());
+                let mime = source.attrs.get("type").map(String::as_str);
+                if !supported_media_source(&element.tag, src, mime) {
+                    unsupported += 1;
+                    return None;
+                }
+                let resolved = files.available_media_source(src);
+                unavailable += usize::from(resolved.is_none());
+                resolved
+            });
+            if let Some(src) = selected {
+                element.attrs.insert("src".to_owned(), src);
+            } else {
+                diagnostics.push(Diagnostic {
+                    level: DiagnosticLevel::Warning,
+                    slide: None,
+                    node_id: None,
+                    span: Some(element.span),
+                    message: format!(
+                        "missing-asset: <{}> has no usable local <source> ({unavailable} unavailable, {unsupported} unsupported)",
+                        element.tag
+                    ),
+                });
+            }
+        }
+        select_media_sources(&mut element.children, files, diagnostics);
+    }
+}
+
+fn supported_media_source(tag: &str, src: &str, mime: Option<&str>) -> bool {
+    let extension = std::path::Path::new(src)
+        .extension()
+        .and_then(std::ffi::OsStr::to_str)
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let content_types: &[&str] = match (tag, extension.as_str()) {
+        ("video", "mp4") => &["video/mp4"],
+        ("video", "webm") => &["video/webm"],
+        ("video", "mov") => &["video/quicktime"],
+        ("audio", "mp3") => &["audio/mpeg"],
+        ("audio", "wav") => &["audio/wav", "audio/x-wav", "audio/wave"],
+        ("audio", "m4a") => &["audio/mp4", "audio/x-m4a"],
+        ("audio", "ogg") => &["audio/ogg"],
+        _ => return false,
+    };
+    mime.is_none_or(|mime| {
+        let media_type = mime.split(';').next().unwrap_or_default().trim();
+        content_types
+            .iter()
+            .any(|expected| expected.eq_ignore_ascii_case(media_type))
+    })
 }
 
 pub(super) fn lower_media(el: &Element, kind: MediaKind) -> Result<Node, crate::ParseError> {

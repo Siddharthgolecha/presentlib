@@ -5,6 +5,8 @@ use presentlib_ir::SlideAdvance;
 pub mod animation;
 mod audio;
 mod connectors;
+mod container_queries;
+pub use container_queries::{resolve_deck_layout, resolve_deck_layout_with};
 mod corners;
 pub use corners::{RoundedPathStep, rounded_path};
 mod zoom;

@@ -128,6 +128,7 @@ pub(crate) fn lower_deck(
     populate_deck_metadata(&mut deck, deck_el, &roots);
     apply_template(&mut deck, files, options.template, deck_el)?;
     lower::select_picture_sources(&mut roots, deck.size, &mut deck.diagnostics);
+    lower::select_media_sources(&mut roots, files, &mut deck.diagnostics);
 
     let elements_to_scan: &[DomNode] = match find_element_recursive(&roots, "deck") {
         Some(el) => &el.children,
@@ -320,6 +321,42 @@ fn apply_template(
 mod tests {
     use crate::parse_deck_str as parse_deck;
     use presentlib_ir::{NodeKind, TextField};
+
+    #[test]
+    fn selects_local_media_sources_in_order_without_losing_captions() {
+        let markup = r#"<deck><slide>
+          <video poster="poster.png">
+            <source src="missing.mp4" type="video/mp4">
+            <source src="first.mp4" type="audio/mpeg">
+            <source src="https://example.invalid/remote.mp4">
+            <source src="second.webm" type="video/webm; codecs=vp9">
+            <source src="first.mp4">
+            <track src="captions.vtt" label="English" kind="captions">
+          </video>
+          <audio src="explicit.mp3"><source src="alternative.m4a"></audio>
+          <audio><source src="alternative.m4a" type="audio/mp4"></audio>
+          <video><source src="missing.mp4"><source src="first.mp4" type="audio/mpeg"></video>
+        </slide></deck>"#;
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        for asset in ["first.mp4", "second.webm", "alternative.m4a"] {
+            assets.insert(asset, vec![1]).unwrap();
+        }
+        let deck = crate::parse_deck_with_assets(markup, &assets, "deck.html").unwrap();
+        let children = deck.slides[0].root.children();
+        assert!(
+            matches!(&children[0].kind, NodeKind::Media { src, poster, tracks, .. }
+            if src == "second.webm" && poster.as_deref() == Some("poster.png") && tracks.len() == 1)
+        );
+        assert!(matches!(&children[1].kind, NodeKind::Media { src, .. } if src == "explicit.mp3"));
+        assert!(
+            matches!(&children[2].kind, NodeKind::Media { src, .. } if src == "alternative.m4a")
+        );
+        assert!(
+            deck.diagnostics
+                .iter()
+                .any(|item| item.message.contains("1 unavailable, 1 unsupported"))
+        );
+    }
 
     #[test]
     fn picture_sources_follow_the_authored_slide_size() {

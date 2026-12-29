@@ -4,19 +4,18 @@ use std::path::Path;
 
 use presentlib_ir::security::{CompileOptions, SecurityPolicy};
 use presentlib_ir::{Deck, DiagnosticLevel};
-use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with};
+use presentlib_layout::{LayoutDeck, LayoutOptions, resolve_deck_layout};
 use presentlib_parse::{
     native_host_options, parse_deck_file_with_options, parse_deck_str_with_options,
 };
 use presentlib_pptx::{render_pptx_bytes, write_pptx_file};
-use presentlib_style::style_deck;
 use presentlib_svg::{DEFAULT_PREVIEW_BYTE_LIMIT, SvgOptions, render_deck_svgs_bounded};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 fn layout_with_assets(deck: &Deck, base_dir: Option<&Path>) -> LayoutDeck {
-    layout_deck_with(
-        &style_deck(deck),
+    resolve_deck_layout(
+        deck,
         LayoutOptions {
             base_dir,
             ..Default::default()

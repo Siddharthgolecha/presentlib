@@ -132,6 +132,16 @@ pub(crate) fn extract_layout_node(
     // Compare against the same fractional frame Taffy used to measure the text.
     // Rounding an intrinsic width down can add a whole line during the fit check.
     let text_layout = tree.unrounded_layout(node_id);
+    if style.container_query_key.is_some() {
+        style.container_measured_inline_size = Some(
+            (text_layout.size.width
+                - text_layout.padding.left
+                - text_layout.padding.right
+                - text_layout.border.left
+                - text_layout.border.right)
+                .max(0.0),
+        );
+    }
     let text_content_width = matches!(
         styled.node.kind,
         NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }

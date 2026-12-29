@@ -15,7 +15,7 @@ mod table;
 mod text;
 
 pub(super) use containers::parse_grid_columns;
-pub(super) use media::select_picture_sources;
+pub(super) use media::{select_media_sources, select_picture_sources};
 
 use animation::parse_animation;
 use codeblock::lower_codeblock;

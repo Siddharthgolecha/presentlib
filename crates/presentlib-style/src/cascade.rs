@@ -35,6 +35,8 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) generated_bytes: &'a Cell<usize>,
     pub(crate) counters: &'a RefCell<crate::counters::Counters>,
     pub(crate) container_ancestors: &'a RefCell<Vec<ContainerAncestor>>,
+    pub(crate) container_widths: &'a crate::ContainerWidths,
+    pub(crate) container_scope: usize,
     pub(crate) count: bool,
     pub(crate) animation_budget: &'a AnimationBudget,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
@@ -632,7 +634,19 @@ pub(crate) fn style_node(
     next_ancestors.push(AncestorRef { node, pos });
     let container_stack_start = cx.container_ancestors.borrow().len();
     if style.container_inline_size && style.display != Display::None {
-        style.container_query_inline_size = fixed_container_inline_size(&style);
+        let path = ancestors
+            .iter()
+            .skip(2)
+            .map(|ancestor| ancestor.pos.index)
+            .chain((ancestors.len() > 1).then_some(pos.index))
+            .collect();
+        let key = (cx.container_scope, path);
+        style.container_query_inline_size = cx
+            .container_widths
+            .get(&key)
+            .copied()
+            .or_else(|| fixed_container_inline_size(&style));
+        style.container_query_key = Some(key);
         cx.container_ancestors.borrow_mut().push(ContainerAncestor {
             names: style.container_names.clone(),
             inline_size: style.container_query_inline_size,

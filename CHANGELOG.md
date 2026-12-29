@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Recover editable freeform shapes from literal DrawingML line and Bézier paths, including supported guides and adjustment handles. Decompile reports formula-driven path coordinates it cannot preserve.
 - Rotate or uniformly scale explicit groups around `transform-origin` while keeping their PowerPoint children editable and connectors attached.
 - Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors.
-- Use named or unnamed `@container` width queries on explicitly sized containers. The CLI warns when the final layout width changes the result; it does not re-run fluid queries.
+- Use named or unnamed `@container` queries against the laid-out content width, including percentage, Flexbox, and Grid sizes. The compiler warns if query results do not stabilize within four passes.
+- Select local audio and video files from ordered HTML `<source>` children when the parent has no `src`.
 - Shorten fixed-width text with `text-overflow: ellipsis` or `line-clamp`, retaining editable visible text and reporting truncation.
 - Use `calc()`, `min()`, `max()` and `clamp()` to mix absolute lengths and percentages in sizes and offsets. For example, `width: calc(100% - 24pt)` uses the same percentage basis as `width: 100%`.
 - Use `repeat(auto-fit, minmax(160pt, 1fr))` on an explicit Grid axis to collapse empty tracks and give the space to populated tracks. Use `auto-fill` to keep the empty tracks instead.

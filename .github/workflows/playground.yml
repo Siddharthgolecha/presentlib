@@ -204,6 +204,19 @@ jobs:
         with:
           name: playground-dist-${{ matrix.variant }}
           path: playground/dist
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        if: matrix.variant == 'release'
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        if: matrix.variant == 'release'
+      - name: Build native CLI for the scripted parity test
+        if: matrix.variant == 'release'
+        working-directory: .
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang libclang-dev
+          cargo build --locked -p presentlib-cli
+          echo "PRESENTLIB_PARITY_CLI=$PWD/target/debug/presentlib" >> "$GITHUB_ENV"
       - run: npm ci
       - name: Work out the Playwright version
         id: playwright

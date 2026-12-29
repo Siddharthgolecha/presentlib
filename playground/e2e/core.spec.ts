@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { strFromU8, unzipSync } from "fflate";
 import type { PresentlibClient } from "../src/sdk/client";
 import { deck, editorText, exportVia, inspectPptx, isZip, loadExample, openApp, readDownload, setSource, slideCount, waitReady } from "./helpers";
 
@@ -177,6 +181,68 @@ test.describe("diagnostics and recovery", () => {
     if (result.disabled.kind === "ok") {
       expect(result.disabled.response.ok).toBe(false);
       expect(result.disabled.response.diagnostics.some(diagnostic => diagnostic.code === "unsupported-script")).toBe(true);
+    }
+  });
+
+  test("matches the native CLI for a scripted project", async ({ page }) => {
+    const cli = process.env.PRESENTLIB_PARITY_CLI;
+    test.skip(!cli, "Set PRESENTLIB_PARITY_CLI to the native CLI built from this revision");
+    const source = `<deck>
+      <script type="module" namespace="library" src="scripts/summary.js"></script>
+      <slide name="Overview"><h1>{{ moduleExports.library.default }}</h1></slide>
+      <slide name="Detail" p-if="moduleExports.library.total > 2000">
+        <h1>Branch details</h1>
+        <column><shape p-for="row in moduleExports.library.visits" type="rect"
+          width="240pt" height="42pt" fill="#186C83">{{ row.branch }}</shape></column>
+      </slide>
+      <slide name="Skipped" p-if="moduleExports.library.total &lt; 1"><h1>Skipped</h1></slide>
+    </deck>`;
+    const folder = new URL("../../examples/guide/05-data-driven-decks/modules/", import.meta.url);
+    const scripts = Object.fromEntries(["scripts/summary.js", "scripts/visits.js"].map(path =>
+      [path, readFileSync(new URL(path, folder), "utf8")]));
+    const assets = Object.fromEntries(["data/visits.csv", "data/metadata.json"].map(path =>
+      [path, readFileSync(new URL(path, folder), "utf8")]));
+    const request = { entry: "deck.html", scriptMode: "isolated" as const, files: { "deck.html": source, ...scripts } };
+    const root = mkdtempSync(join(tmpdir(), "presentlib-parity-"));
+    const pptxStructure = (bytes: Uint8Array) => {
+      const zip = unzipSync(bytes);
+      return Object.keys(zip).filter(path => /^ppt\/slides\/slide\d+\.xml$/.test(path)).sort().map(path => {
+        const xml = strFromU8(zip[path]!);
+        return {
+          texts: [...xml.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map(match => match[1]),
+          shapes: [...xml.matchAll(/<p:sp>/g)].length,
+          fills: [...xml.matchAll(/<a:solidFill><a:srgbClr val="([A-Fa-f0-9]{6})"/g)].map(match => match[1]?.toUpperCase()),
+        };
+      });
+    };
+    try {
+      for (const [path, text] of Object.entries({ ...request.files, ...assets })) {
+        const dest = join(root, path);
+        const parent = dirname(dest);
+        mkdirSync(parent, { recursive: true });
+        writeFileSync(dest, text);
+      }
+      const output = join(root, "deck.pptx");
+      execFileSync(cli!, ["build", join(root, request.entry), "-o", output], { cwd: root, timeout: 20_000 });
+      const native = pptxStructure(readFileSync(output));
+      expect(native).toHaveLength(2);
+      expect(native[0]!.texts).toContain("Library visits by branch");
+      expect(native[1]!.texts).toContain("Branch details");
+      expect(native[1]!.fills.filter(color => color === "186C83").length).toBeGreaterThan(1);
+
+      await openApp(page);
+      const browser = await page.evaluate(async ({ request, assets }) => {
+        const { client } = (window as unknown as { __presentlib: { client: PresentlibClient } }).__presentlib;
+        for (const [path, text] of Object.entries(assets)) {
+          await client.addAsset(path, new TextEncoder().encode(text));
+        }
+        const compiled = await client.compile(request);
+        if (compiled.kind !== "ok" || !compiled.response.ok) throw new Error(JSON.stringify(compiled));
+        return Array.from((await client.exportPptx(request)).bytes);
+      }, { request, assets });
+      expect(pptxStructure(Uint8Array.from(browser))).toEqual(native);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 

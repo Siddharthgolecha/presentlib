@@ -476,6 +476,8 @@ The editable object and its camera and placement survive decompilation and rebui
 
 The file is embedded in the `.pptx`, so the output can be large. Default size is 320x180 pt (video) and 260x56 pt (audio). The SVG preview shows the poster with a play button.
 
+When `src` is omitted, list local `<source src="…" type="…">` children. Presentlib selects the first available file whose extension and optional MIME type are supported for that element. An explicit parent `src` takes precedence. This is compile-time selection; Presentlib does not test codecs, fetch remote URLs, or transcode the chosen file.
+
 Add a local UTF-8 WebVTT file as a child of `<video>` to make captions selectable in PowerPoint and the Studio and Playground presenters.
 
 PowerPoint caption placement is recorded as `caption-placement="media"` (default) or `"slide"` on `<video>`. Browser playback uses the video element's caption placement; it does not reproduce slide-wide placement.

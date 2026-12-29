@@ -17,10 +17,9 @@ use presentlib_ir::{
     RawNode, SlideSize, normalize_asset_path, unpack_expanded_markup,
 };
 use presentlib_layout::slide_links::{SlideLink, slide_links};
-use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, layout_deck_with};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, resolve_deck_layout};
 use presentlib_parse::{parse_deck_with_assets, parse_expanded_project_markup, scan_markup};
 use presentlib_pptx::{PptxOptions, render_pptx_bytes_with};
-use presentlib_style::style_deck;
 use presentlib_svg::playback::{
     LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
 };
@@ -410,12 +409,9 @@ impl Session {
             return Err(diagnostics);
         }
 
-        let styled = style_deck(&deck);
-        timings.style_ms = self.lap(&mut mark);
-
         let resolver: &dyn FontResolver = &self.catalog;
-        let laid = layout_deck_with(
-            &styled,
+        let laid = resolve_deck_layout(
+            &deck,
             LayoutOptions {
                 font_system: Some(&mut self.fonts),
                 assets: Some(&project),

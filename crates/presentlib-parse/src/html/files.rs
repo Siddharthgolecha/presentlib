@@ -81,6 +81,19 @@ impl<'a> Files<'a> {
         self.project.is_some()
     }
 
+    pub(super) fn available_media_source(&self, src: &str) -> Option<String> {
+        if src.is_empty() || src.starts_with(['/', '\\']) || src.contains([':', '\0']) {
+            return None;
+        }
+        let resolved = resolve_relative(&self.dir, src)?;
+        match self.project {
+            Some(assets) => assets.exists(&resolved).then_some(resolved),
+            None => presentlib_ir::security::read_asset(self.base_dir, Path::new(&resolved))
+                .ok()
+                .map(|_| resolved),
+        }
+    }
+
     pub(super) fn read_project_template(&self, path: &str) -> Result<Vec<u8>, TemplateError> {
         let assets = self.project.ok_or_else(|| TemplateError::Io {
             path: path.to_owned(),

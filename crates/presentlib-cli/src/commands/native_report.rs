@@ -167,9 +167,8 @@ fn rebuild_package(project_dir: &Path) -> CliResult<PackageScan> {
         .without_scripts()
         .without_external_diagrams();
     let deck = options.run(|| presentlib_parse::parse_deck_file(&project_dir.join("deck.html")))?;
-    let styled = presentlib_style::style_deck(&deck);
-    let layout = presentlib_layout::layout_deck_with(
-        &styled,
+    let layout = presentlib_layout::resolve_deck_layout(
+        &deck,
         presentlib_layout::LayoutOptions {
             base_dir: Some(project_dir),
             ..Default::default()

@@ -1,18 +1,14 @@
 //! Shared compile pipeline steps used by several commands.
 
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use clap::ValueEnum;
-use presentlib_ir::{
-    ContainerQuery, Deck, Diagnostic, DiagnosticLevel, SourceSpan, TemplateFidelityProfile,
-};
+use presentlib_ir::{Deck, Diagnostic, DiagnosticLevel, TemplateFidelityProfile};
 use presentlib_layout::diagram::DiagramProvider;
-use presentlib_layout::{LayoutDeck, LayoutOptions, layout_deck_with_diagram_provider};
+use presentlib_layout::{LayoutDeck, LayoutOptions, resolve_deck_layout_with};
 use presentlib_parse::{
     native_host_options, parse_deck_file_with_options, parse_stylesheet_with_imports,
 };
-use presentlib_style::style_deck;
 
 pub(crate) type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -86,190 +82,7 @@ pub(crate) fn compile_layout_with(
     let mut deck =
         parse_deck_file_with_options(source.input, &native_host_options(source.template))?;
     append_extra_css(&mut deck, source.extra_css)?;
-    let styled = style_deck(&deck);
-    let mut laid = layout_deck_with_diagram_provider(&styled, options, provider);
-    warn_container_query_width_changes(&deck, &mut laid);
-    Ok(laid)
-}
-
-#[derive(Clone)]
-struct ContainerWidth {
-    node_id: Option<String>,
-    span: Option<SourceSpan>,
-    names: Vec<String>,
-    fixed_width: Option<f32>,
-    final_width: f32,
-}
-
-type ContainerWarningKey = (usize, Option<String>, usize, usize, Option<String>);
-
-fn warn_container_query_width_changes(deck: &Deck, laid: &mut LayoutDeck) {
-    let mut queries = Vec::new();
-    for sheet in &deck.stylesheets {
-        for rule in &sheet.rules {
-            if let Some(source) = sheet.sources.get(rule.order) {
-                queries.extend(
-                    source
-                        .container_queries
-                        .iter()
-                        .map(|query| (query, source.span)),
-                );
-            }
-        }
-    }
-    if queries.is_empty() {
-        return;
-    }
-
-    let mut warned = HashSet::new();
-    for slide in &laid.slides {
-        let mut ancestors = Vec::new();
-        inspect_container_width_changes(
-            &slide.root,
-            slide.index + 1,
-            &queries,
-            &mut ancestors,
-            &mut warned,
-            &mut laid.diagnostics,
-        );
-    }
-}
-
-fn inspect_container_width_changes<'a>(
-    node: &'a presentlib_layout::LayoutNode,
-    slide: usize,
-    queries: &[(&'a ContainerQuery, SourceSpan)],
-    ancestors: &mut Vec<ContainerWidth>,
-    warned: &mut HashSet<ContainerWarningKey>,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    for (query, query_span) in queries {
-        let Some(container) = ancestors.iter().rev().find(|container| {
-            query
-                .name
-                .as_ref()
-                .is_none_or(|name| container.names.iter().any(|candidate| candidate == name))
-        }) else {
-            continue;
-        };
-        let before = container
-            .fixed_width
-            .is_some_and(|width| query.matches(width));
-        let after = query.matches(container.final_width);
-        if before != after
-            && warned.insert((
-                slide,
-                container.node_id.clone(),
-                query_span.line,
-                query_span.col,
-                query.name.clone(),
-            ))
-        {
-            let initial = container.fixed_width.map_or_else(
-                || "not fixed at style time".to_owned(),
-                |width| format!("{width:.2} pt"),
-            );
-            diagnostics.push(Diagnostic {
-                level: DiagnosticLevel::Warning,
-                slide: Some(slide),
-                node_id: container.node_id.clone(),
-                span: container.span,
-                message: format!(
-                    "final container inline size {:.2} pt changes an @container query result (style-time width: {initial}); query styles were resolved from fixed explicit widths, and fluid/layout-derived widths are not re-evaluated",
-                    container.final_width
-                ),
-            });
-        }
-    }
-
-    let mut pushed_container = false;
-    if node.style.container_inline_size && node.style.display != presentlib_style::Display::None {
-        let edges = node.style.padding.horizontal()
-            + node
-                .style
-                .resolved_borders()
-                .left
-                .map_or(0.0, |side| side.width)
-            + node
-                .style
-                .resolved_borders()
-                .right
-                .map_or(0.0, |side| side.width);
-        let final_width = (node.rect.width - edges).max(0.0);
-        ancestors.push(ContainerWidth {
-            node_id: node.node.id.clone(),
-            span: node.node.span,
-            names: node.style.container_names.clone(),
-            fixed_width: node.style.container_query_inline_size,
-            final_width,
-        });
-        pushed_container = true;
-    }
-
-    for child in &node.children {
-        inspect_container_width_changes(child, slide, queries, ancestors, warned, diagnostics);
-    }
-    if pushed_container {
-        ancestors.pop();
-    }
-}
-
-#[cfg(test)]
-#[allow(clippy::items_after_test_module)]
-mod container_query_tests {
-    use super::*;
-    use presentlib_ir::{Node, NodeKind, Slide};
-
-    #[test]
-    fn warns_when_final_width_flips_fixed_width_query_result() {
-        let css = presentlib_parse::css::parse_stylesheet_at(
-            "@container frame (max-width: 450pt) { .badge { color: red } }\
-             @container fluid (min-width: 300pt) { .fluid-badge { color: blue } }\
-             .frame { width: 400pt; min-width: 500pt; container-type: inline-size; container-name: frame }\
-             .fluid { width: 50%; container-type: inline-size; container-name: fluid }",
-            None,
-            1,
-        );
-        let badge = node_with_class("p", "badge", Vec::new());
-        let frame = node_with_class("div", "frame", vec![badge]);
-        let fluid_badge = node_with_class("p", "fluid-badge", Vec::new());
-        let fluid = node_with_class("div", "fluid", vec![fluid_badge]);
-        let deck = Deck {
-            stylesheets: vec![css],
-            slides: vec![Slide {
-                name: None,
-                notes: None,
-                rich_notes: None,
-                transition: None,
-                advance: Default::default(),
-                layout: None,
-                root: Node::new(
-                    "slide",
-                    NodeKind::Column {
-                        children: vec![frame, fluid],
-                    },
-                ),
-            }],
-            ..Default::default()
-        };
-        let styled = style_deck(&deck);
-        let mut laid = presentlib_layout::layout_deck(&styled);
-
-        warn_container_query_width_changes(&deck, &mut laid);
-
-        assert!(laid.diagnostics.iter().any(|diagnostic| {
-            diagnostic.level == DiagnosticLevel::Warning
-                && diagnostic.message.contains("final container inline size")
-                && diagnostic.message.contains("not re-evaluated")
-                && diagnostic.message.contains("not fixed at style time")
-        }));
-    }
-
-    fn node_with_class(tag: &str, class: &str, children: Vec<Node>) -> Node {
-        let mut node = Node::new(tag, NodeKind::Column { children });
-        node.classes.push(class.into());
-        node
-    }
+    Ok(resolve_deck_layout_with(&deck, options, provider))
 }
 
 /// The project's `template-policy.json`, next to the deck, when there is one.

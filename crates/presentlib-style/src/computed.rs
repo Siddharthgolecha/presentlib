@@ -421,9 +421,13 @@ pub struct ComputedStyle {
     /// Names assigned by `container-name`; container properties are not inherited.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub container_names: Vec<String>,
-    /// Fixed content inline size used by the first query pass, retained for final-width checks.
+    /// Content inline size used to evaluate descendant queries in this pass.
     #[serde(skip)]
     pub container_query_inline_size: Option<f32>,
+    #[serde(skip)]
+    pub container_query_key: Option<(usize, Vec<usize>)>,
+    #[serde(skip)]
+    pub container_measured_inline_size: Option<f32>,
     pub height: Length,
     pub min_width: Option<Length>,
     pub max_width: Option<Length>,
@@ -716,6 +720,8 @@ impl ComputedStyle {
             container_inline_size: false,
             container_names: Vec::new(),
             container_query_inline_size: None,
+            container_query_key: None,
+            container_measured_inline_size: None,
             height: Length::Auto,
             min_width: None,
             max_width: None,

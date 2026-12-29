@@ -85,6 +85,13 @@ pub struct StyledDeck {
 
 /// Resolve CSS stylesheets, theme tokens, inline styles, and HTML attributes across an entire deck.
 pub fn style_deck(deck: &Deck) -> StyledDeck {
+    style_deck_with_container_widths(deck, &ContainerWidths::new())
+}
+
+pub type ContainerWidths = HashMap<(usize, Vec<usize>), f32>;
+
+/// Re-evaluate container conditions with content widths from a previous layout pass.
+pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -> StyledDeck {
     let mut theme = Theme::by_name(&deck.theme);
     if !deck.theme_explicit
         && let Some(tpl) = &deck.template_pkg
@@ -125,6 +132,8 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         generated_bytes: &generated_bytes,
         counters: &counters,
         container_ancestors: &container_ancestors,
+        container_widths: widths,
+        container_scope: 0,
         count: has_generated,
         animation_budget: &animation_budget,
         source_nodes: &source_nodes,
@@ -164,10 +173,12 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let layouts = deck
         .layouts
         .iter()
-        .map(|lo| {
+        .enumerate()
+        .map(|(index, lo)| {
             let counters = RefCell::new(crate::counters::Counters::default());
             let cx = StyleCtx {
                 counters: &counters,
+                container_scope: deck.slides.len() + index,
                 ..cx
             };
             cx.initialize_deck_counters(&root_default);
@@ -350,6 +361,7 @@ fn style_slide(
         .and_then(|layout| with_template_chrome(bound_root, layout, number));
     let cx = StyleCtx {
         template: tpl.map(|tpl| (tpl, s.layout.as_deref())),
+        container_scope: number - 1,
         ..cx
     };
     let mut root = style_root(

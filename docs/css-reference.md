@@ -61,7 +61,7 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 
 `@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file; remote imports, import modifiers, and cycles are not supported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
 
-Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card; width: 320pt`. Omit the name to query the nearest eligible ancestor. This subset tests the fixed, explicit content width. It does not rerun the cascade when grid or flex layout changes that width; the CLI warns when this changes a query result.
+Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Omit the name to query the nearest eligible ancestor. The compiler tests the laid-out content width, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. This is a width-query subset, not general CSS containment.
 
 ## Cascade and inheritance
 
@@ -216,7 +216,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
 | `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |
-| `container-type` | `normal`, `inline-size` | Opt in to fixed-width `@container` queries. |
+| `container-type` | `normal`, `inline-size` | Opt in to content-width `@container` queries. |
 | `container-name` | identifier list or `none` | Names an inline-size container for its descendants. |
 
 ### Visual
