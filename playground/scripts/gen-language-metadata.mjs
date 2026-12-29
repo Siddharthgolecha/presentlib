@@ -283,6 +283,12 @@ function extractRustCssProperties() {
     for (const side of ["top", "right", "bottom", "left"]) {
       props.add(`${match[1]}-${side}`);
     }
+    if (boxModel.includes('matches!(axis, "inline" | "block")')) {
+      for (const axis of ["inline", "block"]) {
+        props.add(`${match[1]}-${axis}`);
+        for (const edge of ["start", "end"]) props.add(`${match[1]}-${axis}-${edge}`);
+      }
+    }
   }
 
   for (const property of extractNameMatchArms(

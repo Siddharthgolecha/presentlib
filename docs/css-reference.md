@@ -184,7 +184,8 @@ Declare variables in a `:root` rule:
 | `flex-flow` | Direction and wrapping | Shorthand for `flex-direction` and `flex-wrap`. |
 | `flex-wrap` | `nowrap`, `wrap`, `wrap-reverse` | |
 | `flex` | Grow, shrink, basis; `auto`, `none`, `initial` | A bare number retains PresentLib's legacy grow shorthand. |
-| `flex-grow`, `flex-shrink`, `flex-basis` | Nonnegative numbers for grow/shrink; length, percentage, `auto`, or `content` for basis | `content` measures the item before flex grow or shrink, rather than using its authored main-axis size. |
+| `flex-grow`, `flex-shrink` | Nonnegative numbers | |
+| `flex-basis` | Length, percentage, `auto`, or `content` | `content` measures the item before flex grow or shrink, rather than using its authored main-axis size. |
 | `order` | Integer | Flex/Grid placement. Source order breaks ties and remains the default PowerPoint object order. |
 | `align-items` | `start` (`flex-start`), `center`, `end` (`flex-end`), `stretch`, `baseline` | Cross axis. |
 | `align-self` | same as `align-items` | |
@@ -214,6 +215,8 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | Length or percentage | |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | Length, percentage, or `auto` | |
 | `margin-inline`, `margin-block`, `padding-inline`, `padding-block` | One value for both sides or two for start and end; also available as `*-start` and `*-end` longhands | In horizontal writing, inline sides follow the computed text direction. Logical and physical declarations obey the same cascade order. |
+| `margin-inline-start`, `margin-inline-end`, `margin-block-start`, `margin-block-end` | Length, percentage, or `auto` | A single logical margin. |
+| `padding-inline-start`, `padding-inline-end`, `padding-block-start`, `padding-block-end` | Length or percentage | A single logical padding. |
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
 | `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |

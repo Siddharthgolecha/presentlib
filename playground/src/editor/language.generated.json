@@ -48024,7 +48024,7 @@
     },
     {
       "name": "container-type",
-      "description": "Opt in to fixed-width `@container` queries."
+      "description": "Opt in to content-width `@container` queries."
     },
     {
       "name": "direction",
@@ -48051,7 +48051,7 @@
     },
     {
       "name": "flex-basis",
-      "description": "CSS property flex-basis"
+      "description": "`content` measures the item before flex grow or shrink, rather than using its authored main-axis size."
     },
     {
       "name": "flex-direction",
@@ -48322,6 +48322,18 @@
       ]
     },
     {
+      "name": "margin-block",
+      "description": "In horizontal writing, inline sides follow the computed text direction. Logical and physical declarations obey the same cascade order."
+    },
+    {
+      "name": "margin-block-end",
+      "description": "A single logical margin."
+    },
+    {
+      "name": "margin-block-start",
+      "description": "A single logical margin."
+    },
+    {
       "name": "margin-bottom",
       "description": "CSS property margin-bottom",
       "units": [
@@ -48331,6 +48343,18 @@
         "pt",
         "px"
       ]
+    },
+    {
+      "name": "margin-inline",
+      "description": "In horizontal writing, inline sides follow the computed text direction. Logical and physical declarations obey the same cascade order."
+    },
+    {
+      "name": "margin-inline-end",
+      "description": "A single logical margin."
+    },
+    {
+      "name": "margin-inline-start",
+      "description": "A single logical margin."
     },
     {
       "name": "margin-left",
@@ -48367,7 +48391,7 @@
     },
     {
       "name": "max-height",
-      "description": "CSS property max-height",
+      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
       "units": [
         "%",
         "cm",
@@ -48379,7 +48403,7 @@
     },
     {
       "name": "max-width",
-      "description": "CSS property max-width",
+      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
       "units": [
         "%",
         "cm",
@@ -48391,7 +48415,7 @@
     },
     {
       "name": "min-height",
-      "description": "CSS property min-height",
+      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
       "units": [
         "%",
         "cm",
@@ -48403,7 +48427,7 @@
     },
     {
       "name": "min-width",
-      "description": "CSS property min-width",
+      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
       "units": [
         "%",
         "cm",
@@ -48458,6 +48482,18 @@
       ]
     },
     {
+      "name": "padding-block",
+      "description": "In horizontal writing, inline sides follow the computed text direction. Logical and physical declarations obey the same cascade order."
+    },
+    {
+      "name": "padding-block-end",
+      "description": "A single logical padding."
+    },
+    {
+      "name": "padding-block-start",
+      "description": "A single logical padding."
+    },
+    {
       "name": "padding-bottom",
       "description": "CSS property padding-bottom",
       "units": [
@@ -48467,6 +48503,18 @@
         "pt",
         "px"
       ]
+    },
+    {
+      "name": "padding-inline",
+      "description": "In horizontal writing, inline sides follow the computed text direction. Logical and physical declarations obey the same cascade order."
+    },
+    {
+      "name": "padding-inline-end",
+      "description": "A single logical padding."
+    },
+    {
+      "name": "padding-inline-start",
+      "description": "A single logical padding."
     },
     {
       "name": "padding-left",
