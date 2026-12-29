@@ -18,6 +18,8 @@ pub(super) struct PackageScan {
     pub(super) playback: BTreeMap<usize, (Option<Transition>, SlideAdvance)>,
     pub(super) animations: BTreeMap<usize, super::animation::SlideAnimations>,
     pub(super) audio: BTreeMap<usize, Vec<AudioEvent>>,
+    pub(super) hidden_slides: Vec<usize>,
+    pub(super) start_slide_number: Option<i32>,
 }
 
 pub(super) fn read_part(
@@ -92,7 +94,17 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
     let mut scan = PackageScan::default();
     let mut media = audio::MediaCache::default();
     let mut models = HashMap::new();
-    let zoom = super::zoom::PresentationTargets::read(&mut archive, &mut remaining)?;
+    let presentation = read_part(&mut archive, "ppt/presentation.xml", &mut remaining)?;
+    let presentation = presentation.as_deref().map(parse_part).transpose()?;
+    let zoom = presentation
+        .as_ref()
+        .map(super::zoom::PresentationTargets::from_presentation)
+        .unwrap_or_default();
+    scan.start_slide_number = presentation
+        .as_ref()
+        .and_then(|doc| doc.root_element().attribute("firstSlideNum"))
+        .map(str::parse)
+        .transpose()?;
     for index in 0..archive.len() {
         let part = archive.by_index(index)?;
         let name = part.name()?.into_owned();
@@ -107,6 +119,9 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
         let xml = read_zip_part(part, size, &mut remaining)
             .map_err(|error| format!("{name}: {error}"))?;
         let doc = parse_part(&xml)?;
+        if matches!(doc.root_element().attribute("show"), Some("0" | "false")) {
+            scan.hidden_slides.push(slide);
+        }
         let counts = scan.slides.entry(slide).or_default();
         let effective_counts = scan.effective_slides.entry(slide).or_default();
         count_slide_signatures(&doc, counts, effective_counts);
@@ -167,6 +182,7 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
             *scan.combined.entry(key.clone()).or_default() += count;
         }
     }
+    scan.hidden_slides.sort_unstable();
     Ok(scan)
 }
 

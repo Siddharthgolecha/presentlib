@@ -24,12 +24,13 @@ fn hidden_slides_keep_physical_links_and_start_number_round_trips() {
         <zoom target="Appendix" width="220pt" height="100pt" />
       </slide>
       <slide hidden name="Appendix"><p><slide-number /></p></slide>
-      <slide><p><slide-number /></p></slide>
+      <slide hidden="FaLsE"><p><slide-number /></p></slide>
     </deck>"##;
     let parsed = parse_deck_str(source, None).unwrap();
     assert_eq!(parsed.metadata.start_slide_number, Some(17));
     assert!(!parsed.slides[0].hidden);
     assert!(parsed.slides[1].hidden);
+    assert!(!parsed.slides[2].hidden);
 
     let layout = layout_deck(&style_deck(&parsed));
     assert!(layout.slides[1].hidden);
@@ -46,6 +47,7 @@ fn hidden_slides_keep_physical_links_and_start_number_round_trips() {
     let hidden = read_zip_entry(&pptx, "ppt/slides/slide2.xml");
     assert!(!visible.contains(" show=\"0\""));
     assert!(hidden.contains(" show=\"0\""));
+    assert!(!read_zip_entry(&pptx, "ppt/slides/slide3.xml").contains(" show=\"0\""));
     assert!(visible.contains("<a:fld") && visible.contains("<a:t>17</a:t>"));
     assert!(hidden.contains("<a:fld") && hidden.contains("<a:t>18</a:t>"));
     assert!(visible.contains("sldId=\"257\""), "{visible}");
@@ -69,6 +71,37 @@ fn hidden_slides_keep_physical_links_and_start_number_round_trips() {
             .contains("<slide class=\"slide-2\" hidden")
     );
     assert!(decompiled.files.deck_html.contains("<zoom target=\"2\""));
+}
+
+#[test]
+fn native_verify_reports_hidden_slides_and_start_number() {
+    let work = tempfile::tempdir().unwrap();
+    let source = work.path().join("deck.html");
+    std::fs::write(
+        &source,
+        r#"<deck start-slide-number="0">
+        <slide hidden="false"><p>Visible</p></slide>
+        <slide hidden><p>Hidden</p></slide>
+        </deck>"#,
+    )
+    .unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--fail-on-loss", "--json"])
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        report["slide_settings"],
+        serde_json::json!({
+            "start_slide_number": 0,
+            "hidden_slides": [2],
+            "rebuilt_start_slide_number": 0,
+            "rebuilt_hidden_slides": [2],
+            "preserved": true,
+        })
+    );
 }
 
 #[test]

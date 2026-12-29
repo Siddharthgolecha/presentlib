@@ -61,6 +61,8 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 
 `@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file; remote imports, import modifiers, and cycles are not supported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
 
+Top-level `@import` rules must come before style rules and `@layer` blocks. An order statement such as `@layer base, theme;` can come before the first import and sets layer precedence even if the imported file declares those layers in another order. Do not place layer statements between imports.
+
 Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Omit the name to query the nearest eligible ancestor. The compiler tests the laid-out content width, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. This is a width-query subset, not general CSS containment.
 
 ## Cascade and inheritance

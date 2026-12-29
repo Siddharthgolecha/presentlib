@@ -326,7 +326,15 @@ fn load_stylesheet_tree(
     };
     let imports = std::mem::take(&mut sheet.imports);
     let mut resolved = Vec::new();
+    let mut preceding_layers = 0;
     for import in imports {
+        if import.preceding_layers > preceding_layers {
+            resolved.push(Stylesheet {
+                layer_order: sheet.layer_order[preceding_layers..import.preceding_layers].to_vec(),
+                ..Default::default()
+            });
+            preceding_layers = import.preceding_layers;
+        }
         if *import_count >= MAX_IMPORTED_STYLESHEETS {
             push_import_diagnostic(
                 &mut sheet,
@@ -360,6 +368,7 @@ fn load_stylesheet_tree(
         resolved.extend(load_stylesheet_tree(imported, import_stack, import_count));
         import_stack.pop();
     }
+    sheet.layer_order.drain(..preceding_layers);
     resolved.push(sheet);
     resolved
 }
@@ -538,9 +547,8 @@ pub(super) fn lower_slide(
     let (notes, rich_notes) = resolve_slide_notes(el);
     let children = lower_slide_children(el, deck_header, deck_footer)?;
     let (slide_layout, kind) = resolve_slide_layout_and_kind(el, children);
-    let hidden = el.attrs.contains_key("hidden");
     let mut root = build_ir_node(el, "slide", kind);
-    root.hidden = false;
+    let hidden = std::mem::take(&mut root.hidden);
     root.attrs.remove("hidden");
 
     Ok(Slide {
@@ -680,10 +688,10 @@ fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
             children: Vec::new(),
         },
     );
-    root.hidden = false;
+    let hidden = std::mem::take(&mut root.hidden);
     root.attrs.remove("hidden");
     Ok(Slide {
-        hidden: el.attrs.contains_key("hidden"),
+        hidden,
         name: el.attrs.get("name").cloned(),
         notes: None,
         rich_notes: None,

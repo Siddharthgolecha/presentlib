@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.11.0-rc.1] - 2026-12-29
+## [0.11.0] - 2026-12-29
 
 ### Added
 
@@ -15,9 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add local WebVTT captions and subtitles with `<video><track src="…" kind="captions" srclang="en" label="English" /></video>`. PowerPoint round trips retain supported media or slide caption placement. Browser playback uses `default` to select the initial track and displays captions on the video; PowerPoint uses its own caption selection setting. Try the [media deck](examples/guide/03-content/media/deck.html).
 - Recover editable freeform shapes from literal DrawingML line and Bézier paths, including supported guides and adjustment handles. Decompile reports formula-driven path coordinates it cannot preserve.
 - Preserve supported custom freeform connection sites and text bounds, and quadratic picture masks with their native crop.
-- Skip `<slide hidden>` in sequential presentations without changing link targets. Set the first displayed slide number with `<deck start-slide-number="…">`; both settings survive native round trips.
+- Skip `<slide hidden>` in sequential presentations without changing link targets; `hidden="false"` keeps a slide in the show. Set the first displayed slide number with `<deck start-slide-number="…">`. Both settings survive native round trips, and `verify --native` compares them, including with `--fail-on-loss`.
 - Rotate or uniformly scale explicit groups around `transform-origin` while keeping their PowerPoint children editable and connectors attached.
-- Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors.
+- Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors. A `@layer` order statement can come before the imports and sets layer precedence across the imported files.
 - Use named or unnamed `@container` queries against the laid-out content width, including percentage, Flexbox, and Grid sizes. The compiler warns if query results do not stabilize within four passes.
 - Select local audio and video files from ordered HTML `<source>` children when the parent has no `src`.
 - Shorten fixed-width text with `text-overflow: ellipsis` or `line-clamp`, retaining editable visible text and reporting truncation.
@@ -31,7 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Choose a `<picture>` source using the slide’s width, height or orientation, then select a local `srcset` candidate using width or density descriptors and `sizes`. The child `<img src>` is the fallback.
 - Add `--fail-on-unsupported` to `build` and `lint`. It makes skipped HTML tags and unsupported CSS selectors, declarations and values fail the command with source locations. `--strict` keeps its existing behavior.
 - Load project-local ES modules with `<script type="module">`. Relative imports resolve from the importing file. Entry exports are available to deck expressions; add `namespace="name"` to expose them under `moduleExports.name` without adding globals. Classic scripts still work as before.
-- Run scripted decks in the Playground, including components, loops, conditions and interpolations with uploaded project data. The isolated QuickJS worker restarts after a timeout, and browser SDK callers can opt out of script expansion. Try the [library visits deck](examples/guide/05-data-driven-decks/modules/deck.html).
+- Run scripted decks in the Playground, including components, loops, conditions and interpolations with uploaded project data. The isolated QuickJS worker restarts after a timeout, and browser SDK callers can opt out of script expansion. The static compiler's `unsupported-script` diagnostics now point to the script worker instead of the CLI. Try the [library visits deck](examples/guide/05-data-driven-decks/modules/deck.html).
 - Iterate plain objects with `p-for`, pass typed component props with `bind:prop`, and bind data to CSS custom properties with `p-style-vars` in both native and browser builds.
 - Upload a `.potx` or `.pptx` in the Playground and reference it with `<deck template="…">`. Export inherits the master, layout and theme and keeps editable placeholders, whether bound explicitly or with `bind="auto"`. Use `footers="template"` for inherited footers. [Template administration stays in the CLI](docs/playground.md#using-a-powerpoint-template).
 - Use `--fidelity=strict|guided|brand-only` to separate template adherence from layout correctness. Reports show Theme, Typography, Layout, and Master/Footer outcomes and count exceptions separately.
@@ -523,8 +523,8 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.11.0-rc.1...HEAD
-[0.11.0-rc.1]: https://github.com/siddharthgolecha/presentlib/compare/v0.10.0...v0.11.0-rc.1
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...v0.8.0

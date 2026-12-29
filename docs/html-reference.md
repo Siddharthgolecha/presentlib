@@ -102,7 +102,7 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | Attribute | Meaning |
 |---|---|
 | `name` | Slide name. |
-| `hidden` | Omit this slide from sequential presentation. It remains in the editable deck and can still be selected or linked to directly. |
+| `hidden` | Omit this slide from sequential presentation. It remains in the editable deck and can still be selected or linked to directly. `hidden="false"` keeps it visible. |
 | `notes` | Speaker notes. A `<notes>` child overrides it. |
 | `layout` | `column` (default), `row`, `grid`, `stack`. |
 | `columns` | Grid track definition when `layout="grid"`. See [`<grid>`](#layout-containers). |

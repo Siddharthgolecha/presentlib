@@ -91,12 +91,13 @@ impl SheetParser<'_> {
                     .get(..7)
                     .is_some_and(|keyword| keyword.eq_ignore_ascii_case("@import"))
                 {
-                    if media.is_empty() && layers.is_empty() && !self.saw_non_import_rule {
+                    if !self.saw_non_import_rule {
                         if let Some(path) = parse_import(prelude[7..].trim()) {
                             if self.sheet.imports.len() < 64 {
                                 self.sheet.imports.push(CssImport {
                                     path,
                                     span: self.span(input),
+                                    preceding_layers: self.sheet.layer_order.len(),
                                 });
                             } else {
                                 self.notice(input, "CSS stylesheet exceeds the import limit");
@@ -105,14 +106,15 @@ impl SheetParser<'_> {
                             self.notice(input, format_args!("unsupported CSS @import `{prelude}`"));
                         }
                     } else {
-                        self.notice(input, "CSS @import must precede all rules at the top level");
+                        self.notice(input, "CSS @import must precede other rules at the top level; @layer order statements may precede the first import");
                     }
                 } else if prelude
                     .get(..6)
                     .is_some_and(|keyword| keyword.eq_ignore_ascii_case("@layer"))
                 {
-                    self.saw_non_import_rule = true;
+                    self.saw_non_import_rule |= !self.sheet.imports.is_empty();
                     if !self.parse_layer_order(prelude[6..].trim(), layers) {
+                        self.saw_non_import_rule = true;
                         self.notice(input, format_args!("invalid CSS layer order `{prelude}`"));
                     }
                 } else {
@@ -1274,6 +1276,19 @@ mod tests {
         assert!(sheet.imports.is_empty());
         assert_eq!(sheet.diagnostics.len(), 1);
         assert!(sheet.diagnostics[0].message.contains("must precede"));
+        for css in [
+            "@layer theme {} @import 'theme.css';",
+            "@container (width: 100pt) { @import 'theme.css'; }",
+            "@import 'https://example.test/a.css';",
+        ] {
+            let sheet = parse_stylesheet(css);
+            assert!(sheet.imports.is_empty(), "{css}");
+            assert_eq!(sheet.diagnostics.len(), 1, "{css}");
+        }
+        let sheet = parse_stylesheet("@import 'base.css'; @layer theme; @import 'theme.css';");
+        assert_eq!(sheet.imports.len(), 1);
+        assert_eq!(sheet.imports[0].path, "base.css");
+        assert_eq!(sheet.diagnostics.len(), 1);
     }
 
     #[test]

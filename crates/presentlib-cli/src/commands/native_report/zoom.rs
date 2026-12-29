@@ -1,10 +1,6 @@
 use std::collections::BTreeMap;
-use std::io::{Read, Seek};
 
 use roxmltree::Document;
-
-use super::package::{parse_part, read_part};
-use crate::pipeline::CliResult;
 
 #[derive(Default)]
 pub(super) struct PresentationTargets {
@@ -13,14 +9,7 @@ pub(super) struct PresentationTargets {
 }
 
 impl PresentationTargets {
-    pub(super) fn read(
-        archive: &mut zip::ZipArchive<impl Read + Seek>,
-        remaining: &mut u64,
-    ) -> CliResult<Self> {
-        let Some(bytes) = read_part(archive, "ppt/presentation.xml", remaining)? else {
-            return Ok(Self::default());
-        };
-        let doc = parse_part(&bytes)?;
+    pub(super) fn from_presentation(doc: &Document<'_>) -> Self {
         let root = doc.root_element();
         let slides = root
             .children()
@@ -42,7 +31,7 @@ impl PresentationTargets {
                 ))
             })
             .collect();
-        Ok(Self { slides, sections })
+        Self { slides, sections }
     }
 
     pub(super) fn signatures(&self, doc: &Document<'_>) -> Vec<String> {

@@ -311,4 +311,10 @@ pub struct Stylesheet {
 pub struct CssImport {
     pub path: String,
     pub span: SourceSpan,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub preceding_layers: usize,
+}
+
+fn is_zero(value: &usize) -> bool {
+    *value == 0
 }

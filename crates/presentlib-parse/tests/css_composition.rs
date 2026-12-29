@@ -54,6 +54,31 @@ fn loads_imports_relative_to_the_importing_stylesheet_before_its_rules() {
 }
 
 #[test]
+fn layer_statements_and_imports_register_layers_in_source_order() {
+    let (assets, html) = project_with_stylesheet(
+        "@layer reset, theme; @import 'theme.css'; @import 'tokens.css'; @layer local; @layer final;",
+        &[
+            ("styles/theme.css", "@layer theme, reset, imported;"),
+            ("styles/tokens.css", "@layer tokens;"),
+        ],
+    );
+    let deck = parse_deck_with_assets(&html, &assets, "index.html").unwrap();
+    let mut layers = Vec::new();
+    for sheet in &deck.stylesheets {
+        assert!(sheet.diagnostics.is_empty(), "{:?}", sheet.diagnostics);
+        for layer in &sheet.layer_order {
+            if !layers.contains(&layer.as_str()) {
+                layers.push(layer.as_str());
+            }
+        }
+    }
+    assert_eq!(
+        layers,
+        ["reset", "theme", "imported", "tokens", "local", "final"]
+    );
+}
+
+#[test]
 fn reports_missing_imports_cycles_and_project_escape_paths() {
     let (assets, html) = project_with_stylesheet(
         "@import 'missing.css'; @import '../../outside.css'; @import 'theme.css';",

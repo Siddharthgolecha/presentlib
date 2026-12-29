@@ -330,7 +330,7 @@ impl Session {
                     Diagnostic::error(
                         "unsupported-script",
                         format!(
-                            "<{}> needs the script engine, which is not available in the browser build; use the native CLI for scripted decks (see docs/playground.md)",
+                            "<{}> requires script expansion, which this static compiler does not perform. Use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK.",
                             element.tag
                         ),
                     )
@@ -345,7 +345,7 @@ impl Session {
                     Diagnostic::error(
                         "unsupported-script",
                         format!(
-                            "'{name}' needs the script engine, which is not available in the browser build; write the markup out literally or use the native CLI"
+                            "'{name}' requires script expansion, which this static compiler does not perform. Use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK."
                         ),
                     )
                     .at(entry, element.line, element.col),
@@ -357,7 +357,7 @@ impl Session {
                 out.push(
                     Diagnostic::warning(
                         "unsupported-script",
-                        "'{{ }}' expressions are not evaluated in the browser build and are printed literally",
+                        "'{{ }}' expressions are printed literally in static mode. To evaluate them, use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK.",
                     )
                     .at(entry, text.line, text.col),
                 );

@@ -115,6 +115,7 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
         script.diagnostics
     );
     assert!(script.diagnostics[0].line.is_some());
+    assert!(script.diagnostics[0].message.contains("scriptMode"));
 
     let extension = session.compile(&request(
         r#"<deck><slide><team-card p-extension /></slide></deck>"#,
@@ -127,6 +128,7 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
     ));
     assert!(!pfor.ok);
     assert!(codes(&pfor).contains(&"unsupported-script"));
+    assert!(pfor.diagnostics[0].message.contains("\"isolated\""));
 
     let braces = session.compile(&request("<deck><slide><p>{{ n }}</p></slide></deck>"));
     assert!(braces.ok, "{:?}", braces.diagnostics);
@@ -134,7 +136,9 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
         braces
             .diagnostics
             .iter()
-            .any(|d| d.code == "unsupported-script" && d.severity == Severity::Warning)
+            .any(|d| d.code == "unsupported-script"
+                && d.severity == Severity::Warning
+                && d.message.contains("static mode"))
     );
 }
 
