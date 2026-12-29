@@ -1275,7 +1275,7 @@ function main() {
       console.error(`❌ Generated metadata file missing: ${outputPath}`);
       process.exit(1);
     }
-    const existing = readFileSync(outputPath, "utf-8");
+    const existing = readFileSync(outputPath, "utf-8").replace(/\r\n/g, "\n");
     if (existing !== formattedJson) {
       console.error(`❌ Generated metadata file is out of date: ${outputPath}`);
       console.error("Run 'node scripts/gen-language-metadata.mjs' to update.");

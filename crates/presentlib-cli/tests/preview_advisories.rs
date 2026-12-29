@@ -141,10 +141,13 @@ fn missing_video_and_image_report_filesystem_error() {
         String::from_utf8_lossy(&output.stdout)
     );
     assert!(!output.status.success());
+    let missing_file = fs::read(dir.path().join("missing-file-for-error"))
+        .unwrap_err()
+        .to_string();
     for file in ["nope.mp4", "nope.png"] {
         assert!(
             log.lines()
-                .any(|line| line.contains(file) && line.contains("No such file or directory")),
+                .any(|line| line.contains(file) && line.contains(&missing_file)),
             "{log}"
         );
     }
