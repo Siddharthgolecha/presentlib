@@ -6,18 +6,23 @@ use crate::values::VarScope;
 use crate::values::expand_vars;
 use crate::{ComputedStyle, Position};
 
-/// Which half of the two-pass cascade is being applied. `font-size` goes first so `em`
-/// lengths in the second pass resolve against the node's own font size.
+/// Which pass of the cascade is being applied. `direction` is resolved before logical
+/// sides map to physical edges, and `font-size` precedes values using `em` lengths.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum CascadePass {
+    Direction,
     FontSize,
     Remaining,
 }
 
 impl CascadePass {
-    /// Whether a property belongs to this pass, given whether it is the `font-size` property.
-    pub(crate) fn includes(self, is_font_size: bool) -> bool {
-        (self == Self::FontSize) == is_font_size
+    /// Whether a property belongs to this pass.
+    pub(crate) fn includes(self, name: &str) -> bool {
+        match self {
+            Self::Direction => name == "direction",
+            Self::FontSize => name == "font-size" || name == "size",
+            Self::Remaining => name != "direction" && name != "font-size" && name != "size",
+        }
     }
 }
 
@@ -32,18 +37,23 @@ pub(crate) struct AttrContext<'a> {
 pub(crate) fn apply_html_attrs(
     node: &Node,
     style: &mut ComputedStyle,
+    unset: &ComputedStyle,
     cx: AttrContext<'_>,
     pass: CascadePass,
     mut on_declaration: impl FnMut(&str),
     mut on_invalid_audio: impl FnMut(&str, &str),
 ) {
     for (name, raw_value) in &node.attrs {
-        if (node.tag == "slide" && name == "size")
-            || !pass.includes(matches!(name.as_str(), "size" | "font-size"))
-        {
+        if (node.tag == "slide" && name == "size") || !pass.includes(name) {
             continue;
         }
         let Some(value) = expand_vars(raw_value, cx.vars) else {
+            if crate::values::contains_var(raw_value)
+                && let Some(property) = css_property(name)
+                && super::apply_unset_declaration(property, style, unset)
+            {
+                on_declaration(name);
+            }
             continue;
         };
         let layout_prop = match name.as_str() {
@@ -64,6 +74,12 @@ pub(crate) fn apply_html_attrs(
         }
         let value = if takes_lengths(name) {
             let Some(resolved) = resolve_lengths(&value, cx.env) else {
+                if crate::values::contains_var(raw_value)
+                    && let Some(property) = css_property(name)
+                    && super::apply_unset_declaration(property, style, unset)
+                {
+                    on_declaration(name);
+                }
                 continue;
             };
             resolved
@@ -137,6 +153,9 @@ fn apply_attr(attr: &str, value: String, style: &mut ComputedStyle, cx: AttrCont
 /// The CSS property a plain presentational attribute maps onto.
 fn css_property(attr: &str) -> Option<&'static str> {
     Some(match attr {
+        "size" => "font-size",
+        "x" => "left",
+        "y" => "top",
         "width" => "width",
         "height" => "height",
         "flex" => "flex",

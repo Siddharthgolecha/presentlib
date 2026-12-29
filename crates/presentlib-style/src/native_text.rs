@@ -184,6 +184,7 @@ fn style_synthetic_child_text(
             pos,
         },
         &mut style,
+        base,
         base.font_size,
         |name| {
             set.record(name);
@@ -275,6 +276,7 @@ fn visit_path<'a, Output>(
             pos,
         },
         &mut style,
+        base,
         base.font_size,
         |name| {
             own_fill |= matches!(name, "background" | "background-color");
@@ -515,7 +517,7 @@ pub(crate) fn insert_generated_text(
         ..cx
     };
     let mut style = ComputedStyle::inherit_from(base);
-    gen_cx.cascade(site, &mut style, base.font_size, |_| {});
+    gen_cx.cascade(site, &mut style, base, base.font_size, |_| {});
     let Some(content) = style
         .generated_content
         .take()

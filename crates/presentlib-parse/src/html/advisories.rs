@@ -268,11 +268,13 @@ highlight-lines hole href id image img indent item-gap justify justify-content k
 label-color label-interval label-points labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
 major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-path mask-polygon master max media min
+margin-block margin-block-end margin-block-start margin-inline margin-inline-end margin-inline-start
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name namespace no-footer no-header no-master no-return-to-zoom notes numbering
 native-geometry numbering-start opacity open optimum order orientation output padding paragraph-margin path period
 native-view pitch placeholder plus point points pos position poster pptx preset preview private quick-style radius roll
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
+padding-block padding-block-end padding-block-start padding-inline padding-inline-end padding-inline-start
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
 stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
@@ -282,6 +284,38 @@ transition-duration transition-option transition-sound transition-speed type val
 variant vertical vertical-align viewbox visible w weight width wrap x x-axis x-axis-labels
 x-values x1 x2 xmlns y y-axis y-axis-labels y1 y2 zebra
 ";
+
+const CSS_PROPERTIES_NOT_HTML_ATTRIBUTES: &[&str] = &[
+    "box-shadow",
+    "min-width",
+    "max-width",
+    "min-height",
+    "max-height",
+    "border-top",
+    "border-right",
+    "border-bottom",
+    "border-left",
+    "padding-top",
+    "padding-right",
+    "padding-bottom",
+    "padding-left",
+    "padding-inline",
+    "padding-inline-start",
+    "padding-inline-end",
+    "padding-block",
+    "padding-block-start",
+    "padding-block-end",
+    "margin-right",
+    "margin-left",
+    "margin-inline",
+    "margin-inline-start",
+    "margin-inline-end",
+    "margin-block",
+    "margin-block-start",
+    "margin-block-end",
+    "grid-template-columns",
+    "grid-template-rows",
+];
 
 fn unknown_attribute(tag: &str, name: &str) -> Option<Option<&'static str>> {
     match (tag, name) {
@@ -337,26 +371,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
             ("box", "layout") => report(
                 "'layout' on <box> is ignored. Use a container such as <row> or <column>.".into(),
             ),
-            (
-                _,
-                "box-shadow"
-                | "min-width"
-                | "max-width"
-                | "min-height"
-                | "max-height"
-                | "border-top"
-                | "border-right"
-                | "border-bottom"
-                | "border-left"
-                | "padding-top"
-                | "padding-right"
-                | "padding-bottom"
-                | "padding-left"
-                | "margin-right"
-                | "margin-left"
-                | "grid-template-columns"
-                | "grid-template-rows",
-            ) => report(format!(
+            (_, name) if CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name) => report(format!(
                 "CSS property '{name}' on <{tag}> is ignored as an attribute. Use a stylesheet or style=\"…\"."
             )),
             ("chart", "labels") if el.attrs.get(name).is_some_and(|value| {
@@ -369,6 +384,37 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CSS_PROPERTIES_NOT_HTML_ATTRIBUTES, KNOWN_ATTRIBUTES, unknown_attribute};
+
+    #[test]
+    fn logical_spacing_names_are_css_properties_not_html_attributes() {
+        for name in [
+            "margin-inline",
+            "margin-inline-start",
+            "margin-inline-end",
+            "margin-block",
+            "margin-block-start",
+            "margin-block-end",
+            "padding-inline",
+            "padding-inline-start",
+            "padding-inline-end",
+            "padding-block",
+            "padding-block-start",
+            "padding-block-end",
+        ] {
+            assert!(
+                KNOWN_ATTRIBUTES
+                    .split_ascii_whitespace()
+                    .any(|known| known == name)
+            );
+            assert!(CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name));
+            assert_eq!(unknown_attribute("box", name), None);
         }
     }
 }

@@ -70,6 +70,7 @@ fn style_smartart_items(
                 pos,
             },
             &mut item_style,
+            parent_style,
             parent_style.font_size,
             |name| {
                 if name.eq_ignore_ascii_case("color") {

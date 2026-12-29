@@ -21,9 +21,10 @@ pub(super) fn apply_text_declaration(
 fn apply_font_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
     match name {
         "color" => {
-            if let Some(c) = theme.resolve_color(v) {
-                style.color = c;
-            }
+            let Some(color) = theme.resolve_color(v) else {
+                return false;
+            };
+            style.color = color;
         }
         "font-family" | "font" => {
             let Some(families) = parse_font_family_list(v) else {
@@ -48,12 +49,19 @@ fn apply_font_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme:
         }
         "font-size" => return apply_font_size(v, style),
         "font-weight" => {
-            if let Some(w) = Weight::parse(v) {
-                style.font_weight = w;
-            }
+            let Some(weight) = Weight::parse(v) else {
+                return false;
+            };
+            style.font_weight = weight;
         }
         "font-style" => {
-            style.italic = v.eq_ignore_ascii_case("italic");
+            if v.eq_ignore_ascii_case("italic") {
+                style.italic = true;
+            } else if v.eq_ignore_ascii_case("normal") {
+                style.italic = false;
+            } else {
+                return false;
+            }
         }
         "line-height" => return apply_line_height(v, style),
         _ => return false,
@@ -158,7 +166,7 @@ fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -
             "top" => style.vertical_align = VAlign::Top,
             "middle" | "center" => style.vertical_align = VAlign::Middle,
             "bottom" => style.vertical_align = VAlign::Bottom,
-            _ => {}
+            _ => return false,
         },
         "direction" => {
             style.dir = match v.to_ascii_lowercase().as_str() {
@@ -213,6 +221,8 @@ fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle)
                 && pt.is_finite()
             {
                 style.letter_spacing = pt.clamp(-1_000.0, 1_000.0);
+            } else {
+                return false;
             }
         }
         "text-transform" => match v.to_ascii_lowercase().as_str() {
@@ -220,13 +230,13 @@ fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle)
             "uppercase" => style.text_transform = TextTransform::Uppercase,
             "lowercase" => style.text_transform = TextTransform::Lowercase,
             "capitalize" => style.text_transform = TextTransform::Capitalize,
-            _ => {}
+            _ => return false,
         },
         "text-decoration" => match v.to_ascii_lowercase().as_str() {
             "none" => style.text_decoration = TextDecoration::None,
             "underline" => style.text_decoration = TextDecoration::Underline,
             "line-through" => style.text_decoration = TextDecoration::LineThrough,
-            _ => {}
+            _ => return false,
         },
         "list-style-type" | "list-style" => return apply_list_style(v, style),
         _ => return false,
