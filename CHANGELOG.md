@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-29
+## [0.11.0-rc.1] - 2026-12-29
 
 ### Added
 
@@ -523,8 +523,8 @@ Development snapshot included in the public v0.3.0 release.
 - `<connector>`, `<layout>`, merged table cells (`colspan`/`rowspan`), image `crop`, `dev` live-reloading Studio, `decompile` `.pptx` reverse-compiler, `lint`, `inspect`, and `verify` CLI commands, plus Python (`presentlib_rs`) and WebAssembly bindings.
 - Versioned mdBook + `cargo doc` documentation workflow.
 
-[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.11.0...HEAD
-[0.11.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.10.0...v0.11.0
+[Unreleased]: https://github.com/siddharthgolecha/presentlib/compare/v0.11.0-rc.1...HEAD
+[0.11.0-rc.1]: https://github.com/siddharthgolecha/presentlib/compare/v0.10.0...v0.11.0-rc.1
 [0.10.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...v0.8.0
