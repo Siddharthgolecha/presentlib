@@ -667,6 +667,10 @@ pub enum NodeKind {
         to: Option<String>,
         from_anchor: Option<String>,
         to_anchor: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from_site: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_site: Option<u8>,
         x1: Option<f32>,
         y1: Option<f32>,
         x2: Option<f32>,

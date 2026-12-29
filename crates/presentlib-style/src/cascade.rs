@@ -17,7 +17,7 @@ use crate::declarations::{
 use crate::layers::ordered_layers;
 use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
-use crate::values::{VarScope, expand_vars, resolve_custom_properties};
+use crate::values::{VarScope, contains_var, expand_vars, resolve_custom_properties};
 use crate::{ComputedStyle, Display, StyledNode};
 
 /// Read-only inputs shared by every node of one styling pass.
@@ -181,6 +181,7 @@ impl StyleCtx<'_> {
         entry: DeclarationSource<'_>,
         node: &Node,
         style: &mut ComputedStyle,
+        unset: &ComputedStyle,
         cx: AttrContext<'_>,
         animations: &mut AnimationDeclarations,
     ) -> bool {
@@ -191,6 +192,20 @@ impl StyleCtx<'_> {
         }
         let env = cx.env;
         let mut value = expand_vars(&decl.value, cx.vars);
+        let has_vars = contains_var(&decl.value);
+        if value.is_none() && contains_var(&decl.value) {
+            let reset = if animation {
+                animations.unset(&decl.name);
+                true
+            } else {
+                crate::declarations::apply_unset_declaration(&decl.name, style, unset)
+            };
+            self.notice(
+                entry,
+                format!("unresolved CSS variable in `{}`: {}", decl.name, decl.value),
+            );
+            return reset;
+        }
         if let Some(value) = &value
             && let Some(applied) =
                 crate::layout_math::apply_layout_math(&decl.name, value, env, style, cx.theme)
@@ -204,7 +219,11 @@ impl StyleCtx<'_> {
                     ),
                 );
             }
-            return applied;
+            return if !applied && has_vars {
+                crate::declarations::apply_unset_declaration(&decl.name, style, unset)
+            } else {
+                applied
+            };
         }
         if takes_lengths(&decl.name) {
             value = value.and_then(|v| resolve_lengths(&v, env));
@@ -217,7 +236,8 @@ impl StyleCtx<'_> {
                     decl.name, decl.value
                 ),
             );
-            return false;
+            return has_vars
+                && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         };
         if decl.name == "font-size" {
             value = env.resolve_font_percentage(value);
@@ -250,7 +270,8 @@ impl StyleCtx<'_> {
         }
         if decl.name == "clip-path" && !matches!(node.kind, NodeKind::Image { .. }) {
             self.notice(entry, "CSS clip-path is supported only on images".into());
-            return false;
+            return has_vars
+                && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         }
         if node.tag == "slide"
             && let Some(valid) =
@@ -268,6 +289,10 @@ impl StyleCtx<'_> {
         if let Some(result) = animations.apply(&decl.name, &value) {
             if let Err(message) = result {
                 self.notice(entry, message);
+                if has_vars {
+                    animations.unset(&decl.name);
+                    return true;
+                }
                 return false;
             }
             if matches!(
@@ -293,7 +318,7 @@ impl StyleCtx<'_> {
                 decl.name, decl.value
             ),
         );
-        false
+        has_vars && crate::declarations::apply_unset_declaration(&decl.name, style, unset)
     }
 
     fn notice(&self, entry: DeclarationSource<'_>, message: String) {
@@ -364,13 +389,14 @@ impl StyleCtx<'_> {
         (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local))
     }
 
-    /// Apply `ordered` in two passes: `font-size` first, so `em` lengths in the second pass
-    /// resolve against the node's own font size.
+    /// Resolve direction before logical sides and font size before `em` lengths, then apply
+    /// remaining declarations in cascade order.
     fn apply_ordered(
         &self,
         ordered: &[Option<DeclarationSource<'_>>],
         input: CascadeInput<'_>,
         style: &mut ComputedStyle,
+        unset: &ComputedStyle,
         mut on_declaration: impl FnMut(&str),
     ) {
         let mut animations = AnimationDeclarations::default();
@@ -379,7 +405,11 @@ impl StyleCtx<'_> {
             root_font: self.root_font,
             viewport: self.viewport,
         };
-        for pass in [CascadePass::FontSize, CascadePass::Remaining] {
+        for pass in [
+            CascadePass::Direction,
+            CascadePass::FontSize,
+            CascadePass::Remaining,
+        ] {
             let attr_cx = AttrContext {
                 vars: input.vars,
                 theme: self.theme,
@@ -389,8 +419,8 @@ impl StyleCtx<'_> {
                 if let Some(entry) = *item {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
-                        && pass.includes(name == "font-size")
-                        && self.apply(entry, input.node, style, attr_cx, &mut animations)
+                        && pass.includes(name)
+                        && self.apply(entry, input.node, style, unset, attr_cx, &mut animations)
                     {
                         on_declaration(name);
                     }
@@ -398,6 +428,7 @@ impl StyleCtx<'_> {
                     apply_html_attrs(
                         input.node,
                         style,
+                        unset,
                         attr_cx,
                         pass,
                         &mut on_declaration,
@@ -443,6 +474,7 @@ impl StyleCtx<'_> {
         &'a self,
         site: NodeSite<'_>,
         style: &mut ComputedStyle,
+        inherited_style: &ComputedStyle,
         inherited_font: f32,
         on_declaration: impl FnMut(&str),
     ) -> Option<VarScope<'a>> {
@@ -454,7 +486,8 @@ impl StyleCtx<'_> {
             vars: scoped.as_ref().unwrap_or(self.vars),
             inherited_font,
         };
-        self.apply_ordered(&ordered, input, style, on_declaration);
+        let unset = ComputedStyle::inherit_from(inherited_style);
+        self.apply_ordered(&ordered, input, style, &unset, on_declaration);
         scoped
     }
 
@@ -483,6 +516,7 @@ impl StyleCtx<'_> {
             .map(|entry| Some(entry.source()))
             .collect();
         let mut style = ComputedStyle::inherit_from(base);
+        let unset = ComputedStyle::inherit_from(base);
         self.apply_ordered(
             &ordered,
             CascadeInput {
@@ -491,6 +525,7 @@ impl StyleCtx<'_> {
                 inherited_font: base.font_size,
             },
             &mut style,
+            &unset,
             |_| {},
         );
         let mut counters = self.counters.borrow_mut();
@@ -586,11 +621,18 @@ pub(crate) fn style_node(
     let mut typography = cx.typography;
     let mut flex_size_authored = false;
     let mut authored_text = crate::AuthoredText::default();
-    let scoped = cx.cascade(site, &mut style, parent_style.font_size, |name| {
-        typography.record(name);
-        authored_text.record(name);
-        flex_size_authored |= matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
-    });
+    let scoped = cx.cascade(
+        site,
+        &mut style,
+        parent_style,
+        parent_style.font_size,
+        |name| {
+            typography.record(name);
+            authored_text.record(name);
+            flex_size_authored |=
+                matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
+        },
+    );
     style.authored_text = authored_text;
     // Nested items of a list bound to a placeholder take the layout's deeper paragraph levels,
     // unless the list sets its own size.
@@ -847,6 +889,7 @@ fn style_chart_typography(
             let matched = cx.matching_declarations(site);
             let ordered = cx.ordered_declarations(&node, &matched);
             let scoped = cx.scoped_vars(&ordered);
+            let unset = ComputedStyle::inherit_from(style);
             let font_only: Vec<_> = ordered
                 .into_iter()
                 .filter(|entry| entry.is_none_or(|entry| entry.decl.name == "font-size"))
@@ -859,6 +902,7 @@ fn style_chart_typography(
                     inherited_font: style.font_size,
                 },
                 &mut child,
+                &unset,
                 |name| authored.record(name),
             );
             authored

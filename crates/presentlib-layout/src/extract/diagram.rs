@@ -351,6 +351,8 @@ fn diagram_connector_node(
             to: None,
             from_anchor: None,
             to_anchor: None,
+            from_site: None,
+            to_site: None,
             x1: None,
             y1: None,
             x2: None,

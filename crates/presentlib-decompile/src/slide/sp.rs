@@ -148,7 +148,7 @@ fn recover_freeform(
                     name.map(str::to_owned),
                     "a:custGeom",
                     format!(
-                        "Custom shape guides or adjustment handles were not preserved: {reason}"
+                        "Custom shape optional metadata was not preserved: {reason}; its valid path geometry was retained"
                     ),
                 );
                 None
@@ -223,6 +223,18 @@ pub(super) fn parse_sp(
     if is_custom_geom {
         (style.freeform, style.native_geometry) =
             recover_freeform(sp_pr, rect, name.as_deref(), scope, ctx);
+    } else if let Some(custom) = sp_pr.and_then(|properties| properties.child("custGeom")) {
+        match super::freeform::parse_native_geometry(custom) {
+            Ok(metadata) => style.native_geometry = metadata.map(Box::new),
+            Err(reason) => scope.warn(
+                ctx,
+                name.clone(),
+                "a:custGeom",
+                format!(
+                    "Custom shape optional metadata was not preserved: {reason}; its valid path geometry was retained"
+                ),
+            ),
+        }
     }
 
     let parsed_tx = sp

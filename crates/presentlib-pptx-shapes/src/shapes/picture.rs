@@ -52,6 +52,13 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
                     PictureMaskCommand::LineTo((x, y)) => path.child(
                         El::new("a:lnTo").child(El::new("a:pt").attr("x", *x).attr("y", *y)),
                     ),
+                    PictureMaskCommand::QuadraticTo {
+                        control: (cx, cy),
+                        to: (x, y),
+                    } => path.child(El::new("a:quadBezTo").children([
+                        El::new("a:pt").attr("x", *cx).attr("y", *cy),
+                        El::new("a:pt").attr("x", *x).attr("y", *y),
+                    ])),
                     PictureMaskCommand::CubicTo {
                         control_1: (x1, y1),
                         control_2: (x2, y2),

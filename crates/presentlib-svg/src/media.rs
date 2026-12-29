@@ -99,6 +99,11 @@ impl SvgRenderer<'_> {
                             let (x, y) = to_svg(*point);
                             path.push_str(&format!("L {x} {y} "));
                         }
+                        PictureMaskCommand::QuadraticTo { control, to } => {
+                            let (cx, cy) = to_svg(*control);
+                            let (x, y) = to_svg(*to);
+                            path.push_str(&format!("Q {cx} {cy} {x} {y} "));
+                        }
                         PictureMaskCommand::CubicTo {
                             control_1,
                             control_2,

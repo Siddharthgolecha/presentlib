@@ -134,24 +134,37 @@ fn apply_flex_flow(v: &str, style: &mut ComputedStyle) -> bool {
 fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "align-items" => {
-            if let Some(a) = parse_align(v) {
-                style.align_items = a;
-            }
+            let Some(align) = parse_align(v) else {
+                return false;
+            };
+            style.align_items = align;
         }
         "align-self" => {
-            set_alignment(v, &mut style.align_self);
-        }
-        "justify-items" => set_alignment(v, &mut style.justify_items),
-        "justify-self" => set_alignment(v, &mut style.justify_self),
-        "align-content" => {
-            if let Some(align) = parse_justify(v) {
-                style.align_content = Some(align);
+            if !set_alignment(v, &mut style.align_self) {
+                return false;
             }
+        }
+        "justify-items" => {
+            if !set_alignment(v, &mut style.justify_items) {
+                return false;
+            }
+        }
+        "justify-self" => {
+            if !set_alignment(v, &mut style.justify_self) {
+                return false;
+            }
+        }
+        "align-content" => {
+            let Some(align) = parse_justify(v) else {
+                return false;
+            };
+            style.align_content = Some(align);
         }
         "justify-content" => {
-            if let Some(j) = parse_justify(v) {
-                style.justify_content = j;
-            }
+            let Some(justify) = parse_justify(v) else {
+                return false;
+            };
+            style.justify_content = justify;
         }
         _ => return false,
     }
@@ -195,12 +208,15 @@ fn flex_wrap(value: &str) -> Option<FlexWrap> {
     })
 }
 
-fn set_alignment(value: &str, target: &mut Option<presentlib_ir::Align>) {
+fn set_alignment(value: &str, target: &mut Option<presentlib_ir::Align>) -> bool {
     if value.eq_ignore_ascii_case("auto") {
         *target = None;
     } else if let Some(align) = parse_align(value) {
         *target = Some(align);
+    } else {
+        return false;
     }
+    true
 }
 
 fn nonnegative_number(value: &str) -> Option<f32> {
@@ -276,20 +292,23 @@ fn apply_gap_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool
                 [row, column] => gap(row).zip(gap(column)),
                 _ => None,
             };
-            if let Some((row, column)) = parsed {
-                (style.row_gap, style.row_gap_percent) = row;
-                (style.column_gap, style.column_gap_percent) = column;
-            }
+            let Some((row, column)) = parsed else {
+                return false;
+            };
+            (style.row_gap, style.row_gap_percent) = row;
+            (style.column_gap, style.column_gap_percent) = column;
         }
         "row-gap" => {
-            if let Some(row) = gap(v) {
-                (style.row_gap, style.row_gap_percent) = row;
-            }
+            let Some(row) = gap(v) else {
+                return false;
+            };
+            (style.row_gap, style.row_gap_percent) = row;
         }
         "column-gap" => {
-            if let Some(column) = gap(v) {
-                (style.column_gap, style.column_gap_percent) = column;
-            }
+            let Some(column) = gap(v) else {
+                return false;
+            };
+            (style.column_gap, style.column_gap_percent) = column;
         }
         _ => return false,
     }

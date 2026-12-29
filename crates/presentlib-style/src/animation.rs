@@ -58,6 +58,15 @@ impl AnimationDeclarations {
             || PROPERTIES.contains(&name.strip_prefix("-presentlib-").unwrap_or(name))
     }
 
+    pub(crate) fn unset(&mut self, name: &str) {
+        if name == "animation" {
+            self.0.clear();
+        } else {
+            let property = name.strip_prefix("-presentlib-").unwrap_or(name);
+            self.0.remove(property);
+        }
+    }
+
     /// Expand each shorthand atomically, at the same cascade position as the declaration.
     pub(crate) fn apply(&mut self, name: &str, value: &str) -> Option<Result<(), String>> {
         if Self::handles(name) && value.len() > MAX_ANIMATION_VALUE_BYTES {

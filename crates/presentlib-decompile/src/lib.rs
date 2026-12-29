@@ -834,6 +834,54 @@ mod tests {
     }
 
     #[test]
+    fn unsupported_optional_custom_geometry_metadata_warns_but_keeps_the_path() {
+        let source = r##"<deck><slide>
+            <shape id="path" width="120pt" height="80pt" bg="#123456"
+              freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[0,0]},{"quadratic":[[100,0],[200,100]]},"close"]}]}' />
+        </slide></deck>"##;
+        let original = compile_source(source);
+        let modified = edit_slide_xml(&original, |xml| {
+            xml.replace(
+                "<a:rect",
+                "<a:cxnLst><a:cxn unsupported=\"true\"><a:pos x=\"0\" y=\"0\"/></a:cxn></a:cxnLst><a:rect",
+            )
+        });
+        let project = decompile_pptx_bytes(&modified, &DecompileOptions::default()).unwrap();
+        let warning = project
+            .report
+            .warnings
+            .iter()
+            .find(|warning| warning.ooxml_tag == "a:custGeom")
+            .expect("unsupported optional geometry metadata is diagnosed");
+        assert!(warning.message.contains("valid path geometry was retained"));
+        assert!(project.files.deck_html.contains("freeform-geometry="));
+        let rebuilt = rebuild(&project);
+        assert!(slide_xml(&rebuilt, 1).contains("<a:quadBezTo>"));
+    }
+
+    fn edit_slide_xml(pptx: &[u8], edit: impl FnOnce(String) -> String) -> Vec<u8> {
+        use std::io::{Read, Write};
+
+        let mut source = zip::ZipArchive::new(std::io::Cursor::new(pptx)).unwrap();
+        let mut output = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let mut edit = Some(edit);
+        for index in 0..source.len() {
+            let mut entry = source.by_index(index).unwrap();
+            let name = entry.name().unwrap().into_owned();
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).unwrap();
+            if name == "ppt/slides/slide1.xml" {
+                bytes = edit.take().unwrap()(String::from_utf8(bytes).unwrap()).into_bytes();
+            }
+            output
+                .start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            output.write_all(&bytes).unwrap();
+        }
+        output.finish().unwrap().into_inner()
+    }
+
+    #[test]
     fn custom_geometry_guides_and_adjustment_handles_survive_roundtrip() {
         let source = r##"<deck><slide>
             <shape id="guided" width="180pt" height="100pt"

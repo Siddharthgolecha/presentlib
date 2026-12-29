@@ -262,26 +262,60 @@ bullet-char caption-placement categories cellpadding cellspacing chart-type chec
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
 crop dashed datetime decorative default description dir direction disabled display-eq display-r2 download
 dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers
-font-weight for format freeform-geometry from from-anchor gap gap-width gridline-color gridline-dash gridline-width
+font-weight for format freeform-geometry from from-anchor from-site gap gap-width gridline-color gridline-dash gridline-width
 gridlines group h guidance-from hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
 label-color label-interval label-points labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
 major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-path mask-polygon master max media min
+margin-block margin-block-end margin-block-start margin-inline margin-inline-end margin-inline-start
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name namespace no-footer no-header no-master no-return-to-zoom notes numbering
 native-geometry numbering-start opacity open optimum order orientation output padding paragraph-margin path period
 native-view pitch placeholder plus point points pos position poster pptx preset preview private quick-style radius roll
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
+padding-block padding-block-end padding-block-start padding-inline padding-inline-end padding-inline-start
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
 stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
 text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
-title to to-anchor top top-label total track transition transition-dir transition-direction
+title to to-anchor to-site top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values
 variant vertical vertical-align viewbox visible w weight width wrap x x-axis x-axis-labels
 x-values x1 x2 xmlns y y-axis y-axis-labels y1 y2 zebra
 ";
+
+const CSS_PROPERTIES_NOT_HTML_ATTRIBUTES: &[&str] = &[
+    "box-shadow",
+    "min-width",
+    "max-width",
+    "min-height",
+    "max-height",
+    "border-top",
+    "border-right",
+    "border-bottom",
+    "border-left",
+    "padding-top",
+    "padding-right",
+    "padding-bottom",
+    "padding-left",
+    "padding-inline",
+    "padding-inline-start",
+    "padding-inline-end",
+    "padding-block",
+    "padding-block-start",
+    "padding-block-end",
+    "margin-right",
+    "margin-left",
+    "margin-inline",
+    "margin-inline-start",
+    "margin-inline-end",
+    "margin-block",
+    "margin-block-start",
+    "margin-block-end",
+    "grid-template-columns",
+    "grid-template-rows",
+];
 
 fn unknown_attribute(tag: &str, name: &str) -> Option<Option<&'static str>> {
     match (tag, name) {
@@ -324,7 +358,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
             ("img" | "image" | "picture", "mask-path")
                 if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value).is_none()) =>
             {
-                report("Invalid mask-path on picture; expected closed M/L/C paths separated by '|', with integer coordinates inside the declared bounds.".into());
+                report("Invalid mask-path on picture; expected closed M/L/Q/C paths separated by '|', with integer coordinates inside the declared bounds.".into());
             }
             ("img" | "image" | "picture", "mask-path")
                 if el.attrs.get(name).and_then(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value)).is_some_and(|mask| mask.paths.len() > 1) =>
@@ -337,26 +371,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
             ("box", "layout") => report(
                 "'layout' on <box> is ignored. Use a container such as <row> or <column>.".into(),
             ),
-            (
-                _,
-                "box-shadow"
-                | "min-width"
-                | "max-width"
-                | "min-height"
-                | "max-height"
-                | "border-top"
-                | "border-right"
-                | "border-bottom"
-                | "border-left"
-                | "padding-top"
-                | "padding-right"
-                | "padding-bottom"
-                | "padding-left"
-                | "margin-right"
-                | "margin-left"
-                | "grid-template-columns"
-                | "grid-template-rows",
-            ) => report(format!(
+            (_, name) if CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name) => report(format!(
                 "CSS property '{name}' on <{tag}> is ignored as an attribute. Use a stylesheet or style=\"…\"."
             )),
             ("chart", "labels") if el.attrs.get(name).is_some_and(|value| {
@@ -369,6 +384,37 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CSS_PROPERTIES_NOT_HTML_ATTRIBUTES, KNOWN_ATTRIBUTES, unknown_attribute};
+
+    #[test]
+    fn logical_spacing_names_are_css_properties_not_html_attributes() {
+        for name in [
+            "margin-inline",
+            "margin-inline-start",
+            "margin-inline-end",
+            "margin-block",
+            "margin-block-start",
+            "margin-block-end",
+            "padding-inline",
+            "padding-inline-start",
+            "padding-inline-end",
+            "padding-block",
+            "padding-block-start",
+            "padding-block-end",
+        ] {
+            assert!(
+                KNOWN_ATTRIBUTES
+                    .split_ascii_whitespace()
+                    .any(|known| known == name)
+            );
+            assert!(CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name));
+            assert_eq!(unknown_attribute("box", name), None);
         }
     }
 }

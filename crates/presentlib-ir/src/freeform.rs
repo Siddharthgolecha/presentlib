@@ -38,6 +38,27 @@ pub struct NativeGeometryMetadata {
     pub guides: Vec<GeometryGuide>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub handles: Vec<AdjustmentHandle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connection_sites: Vec<ConnectionSite>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_rectangle: Option<TextRectangle>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConnectionSite {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub angle: Option<String>,
+    pub position: GuidePoint,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextRectangle {
+    pub left: String,
+    pub top: String,
+    pub right: String,
+    pub bottom: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,10 +120,23 @@ impl NativeGeometryMetadata {
             .iter()
             .map(AdjustmentHandle::encoded_len)
             .sum::<usize>();
-        guide_bytes + handle_bytes <= 512 * 1024
+        let site_bytes = self
+            .connection_sites
+            .iter()
+            .map(|site| {
+                site.angle.as_deref().map_or(0, str::len)
+                    + site.position.x.len()
+                    + site.position.y.len()
+            })
+            .sum::<usize>();
+        let text_rectangle_bytes = self.text_rectangle.as_ref().map_or(0, |rect| {
+            rect.left.len() + rect.top.len() + rect.right.len() + rect.bottom.len()
+        });
+        guide_bytes + handle_bytes + site_bytes + text_rectangle_bytes <= 512 * 1024
             && self.adjustments.len() <= 2048
             && self.guides.len() <= 2048
             && self.handles.len() <= 256
+            && self.connection_sites.len() <= 256
             && self
                 .adjustments
                 .iter()
@@ -147,6 +181,20 @@ impl NativeGeometryMetadata {
                             .all(|value| valid_coordinate_or_guide(value))
                         && position.is_valid()
                 }
+            })
+            && self.connection_sites.iter().all(|site| {
+                site.angle.as_deref().is_none_or(valid_coordinate_or_guide)
+                    && site.position.is_valid()
+            })
+            && self.text_rectangle.as_ref().is_none_or(|rect| {
+                [
+                    rect.left.as_str(),
+                    rect.top.as_str(),
+                    rect.right.as_str(),
+                    rect.bottom.as_str(),
+                ]
+                .into_iter()
+                .all(valid_coordinate_or_guide)
             })
     }
 }
@@ -221,7 +269,7 @@ fn valid_xml_text(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::NativeGeometryMetadata;
+    use super::{ConnectionSite, GuidePoint, NativeGeometryMetadata, TextRectangle};
 
     #[test]
     fn native_geometry_metadata_accepts_formula_references_and_rejects_invalid_coordinates() {
@@ -237,6 +285,27 @@ mod tests {
         );
         let complete = r#"{"adjustments":[{"name":"adj1","formula":"val 50000"}],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","min_x":"0","max_x":"100000","gd_ref_y":"adj1","position":{"x":"x1","y":"50"}},{"kind":"polar","gd_ref_r":"adj1","min_r":"0","max_r":"200","gd_ref_ang":"adj1","min_ang":"0","max_ang":"21600000","position":{"x":"100","y":"50"}}]}"#;
         assert!(NativeGeometryMetadata::parse(complete).is_some());
+        let geometry = NativeGeometryMetadata {
+            adjustments: Vec::new(),
+            guides: Vec::new(),
+            handles: Vec::new(),
+            connection_sites: vec![ConnectionSite {
+                angle: Some("cd4".into()),
+                position: GuidePoint {
+                    x: "l".into(),
+                    y: "vc".into(),
+                },
+            }],
+            text_rectangle: Some(TextRectangle {
+                left: "l".into(),
+                top: "20".into(),
+                right: "r".into(),
+                bottom: "b".into(),
+            }),
+        };
+        assert!(geometry.is_valid());
+        let json = serde_json::to_string(&geometry).unwrap();
+        assert_eq!(NativeGeometryMetadata::parse(&json), Some(geometry));
     }
 }
 

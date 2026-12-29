@@ -71,11 +71,13 @@ fn apply_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle, them
     match name {
         "box-shadow" => return apply_box_shadow(v, style, theme),
         "opacity" => {
-            if let Ok(op) = v.parse::<f32>()
-                && op.is_finite()
-            {
-                style.opacity = op.clamp(0.0, 1.0);
+            let Ok(opacity) = v.parse::<f32>() else {
+                return false;
+            };
+            if !opacity.is_finite() {
+                return false;
             }
+            style.opacity = opacity.clamp(0.0, 1.0);
         }
         "clip-path" => return apply_clip_path(v, style),
         _ => return false,

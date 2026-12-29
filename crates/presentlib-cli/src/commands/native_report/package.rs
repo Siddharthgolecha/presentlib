@@ -268,6 +268,76 @@ fn count_slide_signatures(
 ) {
     for element in doc.descendants().filter(roxmltree::Node::is_element) {
         let local = element.tag_name().name();
+        if local == "custGeom" {
+            let is_picture_mask = element
+                .ancestors()
+                .any(|ancestor| ancestor.has_tag_name("pic"));
+            if let Some(paths) = element.children().find(|node| node.has_tag_name("pathLst")) {
+                for (path_index, path) in paths
+                    .children()
+                    .filter(|node| node.has_tag_name("path"))
+                    .enumerate()
+                {
+                    if is_picture_mask {
+                        let key = format!(
+                            "custGeom mask path[{path_index}] size={}x{}",
+                            path.attribute("w").unwrap_or(""),
+                            path.attribute("h").unwrap_or("")
+                        );
+                        *counts.entry(key.clone()).or_default() += 1;
+                        *effective.entry(key).or_default() += 1;
+                    }
+                    for (command_index, command) in
+                        path.children().filter(|n| n.is_element()).enumerate()
+                    {
+                        let points = command
+                            .children()
+                            .filter(|point| point.has_tag_name("pt"))
+                            .map(|point| {
+                                format!(
+                                    "{},{}",
+                                    point.attribute("x").unwrap_or(""),
+                                    point.attribute("y").unwrap_or("")
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(";");
+                        let key = format!(
+                            "custGeom path[{path_index}] command[{command_index}] {} {points}",
+                            command.tag_name().name()
+                        );
+                        *counts.entry(key.clone()).or_default() += 1;
+                        *effective.entry(key).or_default() += 1;
+                    }
+                }
+            }
+            if let Some(sites) = element.children().find(|node| node.has_tag_name("cxnLst")) {
+                for (index, site) in sites
+                    .children()
+                    .filter(|node| node.has_tag_name("cxn"))
+                    .enumerate()
+                {
+                    let position = site.children().find(|node| node.has_tag_name("pos"));
+                    let angle = site.attribute("ang").unwrap_or("");
+                    let x = position.and_then(|node| node.attribute("x")).unwrap_or("");
+                    let y = position.and_then(|node| node.attribute("y")).unwrap_or("");
+                    let key = format!("custGeom site[{index}] ang={angle} x={x} y={y}");
+                    *counts.entry(key.clone()).or_default() += 1;
+                    *effective.entry(key).or_default() += 1;
+                }
+            }
+            if let Some(rect) = element.children().find(|node| node.has_tag_name("rect")) {
+                let bounds = ["l", "t", "r", "b"].map(|name| rect.attribute(name).unwrap_or(""));
+                if bounds != ["l", "t", "r", "b"] {
+                    let key = format!(
+                        "custGeom text-rect l={} t={} r={} b={}",
+                        bounds[0], bounds[1], bounds[2], bounds[3]
+                    );
+                    *counts.entry(key.clone()).or_default() += 1;
+                    *effective.entry(key).or_default() += 1;
+                }
+            }
+        }
         for name in match local {
             "bodyPr" => &["numCol", "spcCol", "vert"][..],
             "pPr" => &["marL", "indent"],
@@ -351,6 +421,8 @@ fn signature_fields(
         "gd" => Some(&["name", "fmla"]),
         "animEffect" => Some(&["transition", "filter"]),
         "headEnd" | "tailEnd" => Some(&["type", "w", "len"]),
+        "stCxn" | "endCxn" => Some(&["id", "idx"]),
+        "srcRect" => Some(&["l", "t", "r", "b"]),
         "ph" => Some(&["type", "idx"]),
         "blipFill"
             if element
@@ -493,5 +565,85 @@ mod tests {
                 ),
             ])
         );
+    }
+
+    #[test]
+    fn custom_geometry_signatures_detect_site_reordering_and_text_bound_changes() {
+        let count = |sites: &str, rectangle: &str| {
+            let xml = format!(
+                r#"<slide><custGeom><cxnLst>{sites}</cxnLst><rect {rectangle}/></custGeom></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut signatures = Counts::new();
+            count_slide_signatures(&doc, &mut signatures, &mut Counts::new());
+            signatures
+        };
+        let sites =
+            r#"<cxn ang="0"><pos x="0" y="vc"/></cxn><cxn ang="cd2"><pos x="r" y="vc"/></cxn>"#;
+        let source = count(sites, r#"l="20" t="10" r="r-20" b="b-10""#);
+        let reordered = count(
+            r#"<cxn ang="cd2"><pos x="r" y="vc"/></cxn><cxn ang="0"><pos x="0" y="vc"/></cxn>"#,
+            r#"l="20" t="10" r="r-20" b="b-10""#,
+        );
+        let changed = count(sites, r#"l="20" t="12" r="r-20" b="b-10""#);
+        assert_ne!(source, reordered);
+        assert_ne!(source, changed);
+        assert!(source.contains_key("custGeom site[0] ang=0 x=0 y=vc"));
+        assert!(source.contains_key("custGeom text-rect l=20 t=10 r=r-20 b=b-10"));
+    }
+
+    #[test]
+    fn custom_geometry_signatures_detect_quadratic_command_and_control_point_loss() {
+        let signatures = |command: &str| {
+            let xml = format!(
+                r#"<slide><custGeom><pathLst><path w="200" h="100"><moveTo><pt x="0" y="0"/></moveTo>{command}<close/></path></pathLst></custGeom></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut result = Counts::new();
+            count_slide_signatures(&doc, &mut result, &mut Counts::new());
+            result
+        };
+        let quadratic =
+            signatures(r#"<quadBezTo><pt x="100" y="20"/><pt x="200" y="100"/></quadBezTo>"#);
+        let changed =
+            signatures(r#"<quadBezTo><pt x="100" y="21"/><pt x="200" y="100"/></quadBezTo>"#);
+        let cubic = signatures(
+            r#"<cubicBezTo><pt x="50" y="20"/><pt x="150" y="80"/><pt x="200" y="100"/></cubicBezTo>"#,
+        );
+        assert_ne!(quadratic, changed);
+        assert_ne!(quadratic, cubic);
+        assert!(quadratic.contains_key("custGeom path[0] command[1] quadBezTo 100,20;200,100"));
+    }
+
+    #[test]
+    fn picture_crop_signatures_detect_a_changed_source_rectangle() {
+        let signatures = |left: &str| {
+            let xml = format!(
+                r#"<slide><blipFill><srcRect l="{left}" t="5000" r="23000" b="7000"/></blipFill></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut result = Counts::new();
+            count_slide_signatures(&doc, &mut result, &mut Counts::new());
+            result
+        };
+        let source = signatures("12000");
+        assert_ne!(source, signatures("11000"));
+        assert!(source.contains_key("srcRect l=12000 t=5000 r=23000 b=7000"));
+    }
+
+    #[test]
+    fn picture_mask_signatures_include_path_dimensions() {
+        let signatures = |width: &str| {
+            let xml = format!(
+                r#"<slide><pic><spPr><custGeom><pathLst><path w="{width}" h="100"/></pathLst></custGeom></spPr></pic></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut result = Counts::new();
+            count_slide_signatures(&doc, &mut result, &mut Counts::new());
+            result
+        };
+        let source = signatures("200");
+        assert_ne!(source, signatures("201"));
+        assert!(source.contains_key("custGeom mask path[0] size=200x100"));
     }
 }

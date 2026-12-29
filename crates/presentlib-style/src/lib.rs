@@ -24,7 +24,7 @@ mod tests {
     use super::*;
     use presentlib_ir::{
         Color, ComplexSelector, CompoundSelector, ContainerQuery, ContainerSizeTest, Deck,
-        Declaration, Node, NodeKind, Slide, StyleRule, StyleRuleSource, Stylesheet,
+        Declaration, Length, Node, NodeKind, Slide, StyleRule, StyleRuleSource, Stylesheet,
     };
 
     #[test]
@@ -230,6 +230,191 @@ mod tests {
             styled.slides[0].root.children[0].children[0].style.color,
             Color::rgb(255, 0, 0)
         );
+    }
+
+    #[test]
+    fn unresolved_winning_variables_apply_unset_and_keep_fallbacks() {
+        let mut sheet = Stylesheet::default();
+        sheet
+            .root_vars
+            .insert("--cycle-a".into(), "var(--cycle-b)".into());
+        sheet
+            .root_vars
+            .insert("--cycle-b".into(), "var(--cycle-a)".into());
+        sheet.rules.push(class_rule(
+            "parent",
+            vec![decl("color", "#FF0000"), decl("--tone", "#FF0000")],
+            0,
+        ));
+        sheet.rules.push(class_rule(
+            "invalid",
+            vec![
+                decl("color", "#0000FF"),
+                decl("color", "var(--missing)"),
+                decl("background", "#00FF00"),
+                decl("background", "var(--missing)"),
+                decl("width", "88pt"),
+                decl("width", "var(--cycle-a)"),
+            ],
+            1,
+        ));
+        sheet.rules.push(class_rule(
+            "fallback",
+            vec![
+                decl("color", "var(--cycle-a, #00AA00)"),
+                decl("background", "var(--missing, #0000FF)"),
+            ],
+            2,
+        ));
+        sheet.rules.push(class_rule(
+            "invalid-fallback",
+            vec![
+                decl("color", "#0000FF"),
+                decl("color", "var(--missing, not-a-color)"),
+            ],
+            3,
+        ));
+        sheet.rules.push(class_rule(
+            "invalid-custom",
+            vec![
+                decl("--tone", "var(--absent)"),
+                decl("color", "var(--tone, #0000FF)"),
+            ],
+            4,
+        ));
+
+        let parent = node_with_class(
+            "div",
+            "parent",
+            vec![
+                class_node("p", "invalid"),
+                class_node("p", "invalid-fallback"),
+                class_node("p", "invalid-custom"),
+            ],
+        );
+        let root = node_with_class("div", "root", vec![parent, class_node("p", "fallback")]);
+        let styled = style_deck(&deck_with_sheet(sheet, root));
+        let invalid = &styled.slides[0].root.children[0].children[0].children[0].style;
+        assert_eq!(invalid.color, Color::rgb(255, 0, 0));
+        assert_eq!(invalid.background, None);
+        assert_eq!(invalid.width, Length::Auto);
+        let invalid_fallback = &styled.slides[0].root.children[0].children[0].children[1].style;
+        assert_eq!(invalid_fallback.color, Color::rgb(255, 0, 0));
+        let invalid_custom = &styled.slides[0].root.children[0].children[0].children[2].style;
+        assert_eq!(invalid_custom.color, Color::rgb(255, 0, 0));
+
+        let fallback = &styled.slides[0].root.children[0].children[1].style;
+        assert_eq!(fallback.color, Color::rgb(0, 170, 0));
+        assert_eq!(
+            fallback.background,
+            Some(Background::Solid(Color::rgb(0, 0, 255)))
+        );
+    }
+
+    #[test]
+    fn unresolved_box_values_reset_at_their_cascade_position() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "longhand",
+            vec![decl("margin", "8pt"), decl("margin-left", "var(--missing)")],
+            0,
+        ));
+        sheet.rules.push(class_rule(
+            "shorthand",
+            vec![decl("margin-left", "9pt"), decl("margin", "var(--missing)")],
+            1,
+        ));
+        let root = node_with_class(
+            "div",
+            "root",
+            vec![
+                class_node("box", "longhand"),
+                class_node("box", "shorthand"),
+            ],
+        );
+        let styled = style_deck(&deck_with_sheet(sheet, root));
+        let longhand = &styled.slides[0].root.children[0].children[0].style.margin;
+        assert_eq!(
+            [longhand.top, longhand.right, longhand.bottom, longhand.left],
+            [8.0, 8.0, 8.0, 0.0]
+        );
+        let shorthand = &styled.slides[0].root.children[0].children[1].style.margin;
+        assert_eq!(
+            [
+                shorthand.top,
+                shorthand.right,
+                shorthand.bottom,
+                shorthand.left
+            ],
+            [0.0; 4]
+        );
+    }
+
+    #[test]
+    fn unresolved_grid_area_resets_a_prior_grid_column_span() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "grid-reset",
+            vec![
+                decl("grid-column", "span 3"),
+                decl("grid-area", "var(--missing)"),
+            ],
+            0,
+        ));
+        let root = node_with_class("div", "root", vec![class_node("box", "grid-reset")]);
+        let styled = style_deck(&deck_with_sheet(sheet, root));
+        let style = &styled.slides[0].root.children[0].children[0].style;
+        assert_eq!(style.grid_span, 1);
+        assert_eq!(style.grid_column, None);
+        assert_eq!(style.grid_area, None);
+        assert_eq!(style.grid_row, None);
+    }
+
+    #[test]
+    fn logical_spacing_maps_after_direction_and_respects_physical_order() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "rtl",
+            vec![
+                decl("margin-inline-start", "7pt"),
+                decl("margin-left", "3pt"),
+                decl("padding-inline-end", "6pt"),
+                decl("direction", "rtl"),
+            ],
+            0,
+        ));
+        sheet.rules.push(class_rule(
+            "mixed",
+            vec![
+                decl("margin-inline", "2pt 5pt"),
+                decl("margin-block", "4pt 9pt"),
+                decl("padding-inline", "1pt 3pt"),
+                decl("padding-block-start", "8pt"),
+                decl("margin-left", "12pt"),
+            ],
+            1,
+        ));
+        let root = node_with_class(
+            "div",
+            "root",
+            vec![class_node("box", "rtl"), class_node("box", "mixed")],
+        );
+        let styled = style_deck(&deck_with_sheet(sheet, root));
+
+        let rtl = &styled.slides[0].root.children[0].children[0].style;
+        assert_eq!(rtl.dir, presentlib_ir::TextDir::Rtl);
+        assert_eq!(rtl.margin.left, 3.0);
+        assert_eq!(rtl.margin.right, 7.0);
+        assert_eq!(rtl.padding.left, 6.0);
+
+        let mixed = &styled.slides[0].root.children[0].children[1].style;
+        assert_eq!(mixed.margin.left, 12.0);
+        assert_eq!(mixed.margin.right, 5.0);
+        assert_eq!(mixed.margin.top, 4.0);
+        assert_eq!(mixed.margin.bottom, 9.0);
+        assert_eq!(mixed.padding.left, 1.0);
+        assert_eq!(mixed.padding.right, 3.0);
+        assert_eq!(mixed.padding.top, 8.0);
     }
 
     fn class_node(tag: &str, class: &str) -> Node {
