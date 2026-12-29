@@ -395,37 +395,6 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{CSS_PROPERTIES_NOT_HTML_ATTRIBUTES, KNOWN_ATTRIBUTES, unknown_attribute};
-
-    #[test]
-    fn logical_spacing_names_are_css_properties_not_html_attributes() {
-        for name in [
-            "margin-inline",
-            "margin-inline-start",
-            "margin-inline-end",
-            "margin-block",
-            "margin-block-start",
-            "margin-block-end",
-            "padding-inline",
-            "padding-inline-start",
-            "padding-inline-end",
-            "padding-block",
-            "padding-block-start",
-            "padding-block-end",
-        ] {
-            assert!(
-                KNOWN_ATTRIBUTES
-                    .split_ascii_whitespace()
-                    .any(|known| known == name)
-            );
-            assert!(CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name));
-            assert_eq!(unknown_attribute("box", name), None);
-        }
-    }
-}
-
 fn adjacent_swap(name: &str, correct: &str) -> bool {
     let name = name.as_bytes();
     let correct = correct.as_bytes();
@@ -665,5 +634,36 @@ pub(super) fn collect_native_advisories(
     }
     for child in node.children() {
         collect_native_advisories(child, slide, out);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CSS_PROPERTIES_NOT_HTML_ATTRIBUTES, KNOWN_ATTRIBUTES, unknown_attribute};
+
+    #[test]
+    fn logical_spacing_names_are_css_properties_not_html_attributes() {
+        for name in [
+            "margin-inline",
+            "margin-inline-start",
+            "margin-inline-end",
+            "margin-block",
+            "margin-block-start",
+            "margin-block-end",
+            "padding-inline",
+            "padding-inline-start",
+            "padding-inline-end",
+            "padding-block",
+            "padding-block-start",
+            "padding-block-end",
+        ] {
+            assert!(
+                KNOWN_ATTRIBUTES
+                    .split_ascii_whitespace()
+                    .any(|known| known == name)
+            );
+            assert!(CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name));
+            assert_eq!(unknown_attribute("box", name), None);
+        }
     }
 }

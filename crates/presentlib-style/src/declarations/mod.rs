@@ -40,6 +40,12 @@ pub(crate) fn apply_unset_declaration(
         return true;
     }
     style.clear_layout_math_property(name);
+    reset_text_unset(name, style, unset)
+        || reset_layout_unset(name, style, unset)
+        || reset_decoration_unset(name, style, unset)
+}
+
+fn reset_text_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle) -> bool {
     match name {
         "color" => style.color = unset.color,
         "font" | "font-family" => {
@@ -73,6 +79,13 @@ pub(crate) fn apply_unset_declaration(
         "text-transform" => style.text_transform = unset.text_transform,
         "text-decoration" => style.text_decoration = unset.text_decoration,
         "list-style" | "list-style-type" => style.list_style_type = unset.list_style_type,
+        _ => return false,
+    }
+    true
+}
+
+fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle) -> bool {
+    match name {
         "display" => {
             style.display = unset.display;
             style.explicit_block = unset.explicit_block;
@@ -156,21 +169,6 @@ pub(crate) fn apply_unset_declaration(
             style.grid_column.get_or_insert([crate::GridLine::Auto; 2])[index] =
                 crate::GridLine::Auto;
         }
-        "background" => {
-            style.background = unset.background.clone();
-            style.background_image = unset.background_image.clone();
-        }
-        "background-color" => style.background = unset.background.clone(),
-        "background-image" => style.background_image = unset.background_image.clone(),
-        "background-size" => {
-            if let Some(current) = &mut style.background_image {
-                current.fit = unset
-                    .background_image
-                    .as_ref()
-                    .map_or(presentlib_ir::ImageFit::Cover, |base| base.fit);
-            }
-        }
-        "opacity" => style.opacity = unset.opacity,
         "position" => {
             style.position = unset.position;
             style.position_declared = unset.position_declared;
@@ -195,6 +193,28 @@ pub(crate) fn apply_unset_declaration(
         }
         "container-type" => style.container_inline_size = unset.container_inline_size,
         "container-name" => style.container_names.clone_from(&unset.container_names),
+        _ => return false,
+    }
+    true
+}
+
+fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle) -> bool {
+    match name {
+        "background" => {
+            style.background = unset.background.clone();
+            style.background_image = unset.background_image.clone();
+        }
+        "background-color" => style.background = unset.background.clone(),
+        "background-image" => style.background_image = unset.background_image.clone(),
+        "background-size" => {
+            if let Some(current) = &mut style.background_image {
+                current.fit = unset
+                    .background_image
+                    .as_ref()
+                    .map_or(presentlib_ir::ImageFit::Cover, |base| base.fit);
+            }
+        }
+        "opacity" => style.opacity = unset.opacity,
         "border-radius" => {
             style.border_radius = unset.border_radius;
             style.corner_radii = unset.corner_radii;
@@ -212,7 +232,7 @@ pub(crate) fn apply_unset_declaration(
             style.border_style = unset.border_style;
             style.border_sides = unset.border_sides;
         }
-        "box-shadow" => style.box_shadow = unset.box_shadow.clone(),
+        "box-shadow" => style.box_shadow = unset.box_shadow,
         "clip-path" => {
             style.clip_inset = unset.clip_inset;
             style.clip_polygon.clone_from(&unset.clip_polygon);
@@ -226,13 +246,13 @@ pub(crate) fn apply_unset_declaration(
         "caption-side" => style.caption_side = unset.caption_side,
         "accent-color" => style.accent_color = unset.accent_color,
         "smartart" | "-presentlib-smartart" | "smartart-layout" => {
-            style.smartart = unset.smartart.clone()
+            style.smartart = unset.smartart.clone();
         }
         "smartart-style" | "-presentlib-smartart-style" | "smartart-quick-style" => {
-            style.smartart_style = unset.smartart_style.clone()
+            style.smartart_style = unset.smartart_style.clone();
         }
         "smartart-colors" | "-presentlib-smartart-colors" | "smartart-color-scheme" => {
-            style.smartart_colors = unset.smartart_colors.clone()
+            style.smartart_colors = unset.smartart_colors.clone();
         }
         _ => return false,
     }
