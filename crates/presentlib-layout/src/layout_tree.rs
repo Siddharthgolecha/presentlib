@@ -14,6 +14,9 @@ use taffy::{
 
 use crate::measure::{LeafMeasurer, MeasureCtx};
 
+/// Maximum aggregate number of nodes copied into intrinsic-size probe trees per slide/layout.
+const MAX_INTRINSIC_PROBE_NODE_WORK: usize = 2_048;
+
 #[derive(Default)]
 pub(crate) struct LayoutTree {
     nodes: Vec<LayoutEntry>,
@@ -86,10 +89,11 @@ impl LayoutTree {
         space: Size<AvailableSpace>,
         measurer: LeafMeasurer<'_>,
         rounded: bool,
-    ) {
+    ) -> bool {
         self.rounded = rounded;
         let mut measurer = measurer;
-        self.resolve_intrinsic_constraints(root, &mut measurer);
+        let probe_budget_exhausted =
+            self.resolve_intrinsic_constraints(root, &mut measurer, MAX_INTRINSIC_PROBE_NODE_WORK);
         let mut view = Solver {
             tree: self,
             measurer: &mut measurer,
@@ -98,6 +102,7 @@ impl LayoutTree {
         if rounded {
             round_layout(&mut view, root);
         }
+        probe_budget_exhausted
     }
 
     pub(crate) fn layout(&self, id: NodeId) -> &Layout {
@@ -119,9 +124,28 @@ impl LayoutTree {
 
     /// Resolve CSS min/max-content bounds before the normal pass. Taffy's min/max fields do not
     /// accept intrinsic keywords, so each requested bound is measured as an isolated subtree.
-    fn resolve_intrinsic_constraints(&mut self, root: NodeId, measurer: &mut LeafMeasurer<'_>) {
+    fn resolve_intrinsic_constraints(
+        &mut self,
+        root: NodeId,
+        measurer: &mut LeafMeasurer<'_>,
+        mut remaining_work: usize,
+    ) -> bool {
         let mut postorder = Vec::new();
         self.collect_postorder(root, &mut postorder);
+        // A probe copies and lays out its complete subtree. Charging each requested bound by
+        // that subtree's size also bounds the quadratic cost of many nested intrinsic bounds.
+        let mut subtree_work = vec![1usize; self.nodes.len()];
+        for id in &postorder {
+            let work = self
+                .children(*id)
+                .iter()
+                .map(|child| subtree_work[usize::from(*child)])
+                .sum::<usize>()
+                .saturating_add(1);
+            subtree_work[usize::from(*id)] = work;
+        }
+
+        let mut budget_exhausted = false;
         for id in postorder {
             for (axis, is_min, keyword) in [
                 (Axis::Width, true, self.entry(id).intrinsic.min_width),
@@ -132,13 +156,27 @@ impl LayoutTree {
                 let Some(keyword) = keyword else {
                     continue;
                 };
+                let work = subtree_work[usize::from(id)];
+                if work > remaining_work {
+                    budget_exhausted = true;
+                    continue;
+                }
+                remaining_work -= work;
                 let (mut probe, probe_root) = self.clone_subtree(id);
                 probe.entry_mut(probe_root).style.position = Position::Relative;
                 probe.entry_mut(probe_root).style.inset = Rect::auto();
                 match axis {
-                    Axis::Width => probe.entry_mut(probe_root).style.size.width = Dimension::auto(),
+                    Axis::Width => {
+                        let style = &mut probe.entry_mut(probe_root).style;
+                        style.size.width = Dimension::auto();
+                        style.min_size.width = LengthPercentageAuto::auto();
+                        style.max_size.width = LengthPercentageAuto::auto();
+                    }
                     Axis::Height => {
-                        probe.entry_mut(probe_root).style.size.height = Dimension::auto()
+                        let style = &mut probe.entry_mut(probe_root).style;
+                        style.size.height = Dimension::auto();
+                        style.min_size.height = LengthPercentageAuto::auto();
+                        style.max_size.height = LengthPercentageAuto::auto();
                     }
                 }
                 let constraint = match keyword {
@@ -155,12 +193,12 @@ impl LayoutTree {
                         height: constraint,
                     },
                 };
-                let mut view = Solver {
-                    tree: &mut probe,
-                    measurer,
-                };
-                compute_root_layout(&mut view, probe_root, available);
                 let measured = {
+                    let mut view = Solver {
+                        tree: &mut probe,
+                        measurer,
+                    };
+                    compute_root_layout(&mut view, probe_root, available);
                     let layout = view.tree.layout(probe_root);
                     let style = view.tree.style(probe_root);
                     let (size, inset) = match axis {
@@ -185,7 +223,6 @@ impl LayoutTree {
                         size
                     }
                 };
-                drop(view);
                 let bound = if measured.is_finite() {
                     measured.max(0.0)
                 } else {
@@ -201,6 +238,7 @@ impl LayoutTree {
                 *target = LengthPercentageAuto::length(bound);
             }
         }
+        budget_exhausted
     }
 
     fn collect_postorder(&self, id: NodeId, result: &mut Vec<NodeId>) {

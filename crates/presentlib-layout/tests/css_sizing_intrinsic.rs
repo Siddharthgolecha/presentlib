@@ -151,6 +151,78 @@ fn intrinsic_limits_measure_nested_layout_and_height() {
 }
 
 #[test]
+fn intrinsic_width_probe_ignores_opposing_width_bounds_and_minimum_wins_conflicts() {
+    let deck = layout(
+        r#"<deck><style>
+        #max-floor { width:10pt; min-width:max-content; max-width:100pt; }
+        #min-floor { width:180pt; min-width:100pt; max-width:min-content; }
+        </style><slide>
+          <shape id="max-floor">A very long unbreakable word, extraordinarilylong</shape>
+          <shape id="min-floor">brief</shape>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    let max_floor = by_id(root, "max-floor");
+    assert!(max_floor.rect.width > 100.0, "{:?}", max_floor.rect);
+    assert_eq!(by_id(root, "min-floor").rect.width, 100.0);
+}
+
+#[test]
+fn intrinsic_height_probe_ignores_opposing_height_bounds_and_minimum_wins_conflicts() {
+    let deck = layout(
+        r#"<deck><style>
+        #max-floor { width:120pt; height:10pt; min-height:max-content; max-height:100pt; }
+        #min-floor { width:120pt; height:180pt; min-height:100pt; max-height:min-content; }
+        </style><slide>
+          <box id="max-floor"><shape height="140pt">Tall content</shape></box>
+          <shape id="min-floor">Short content</shape>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    assert_eq!(by_id(root, "max-floor").rect.height, 140.0);
+    assert_eq!(by_id(root, "min-floor").rect.height, 100.0);
+}
+
+#[test]
+fn intrinsic_probe_budget_warns_and_keeps_layout_usable() {
+    let mut html = String::from(
+        r#"<deck><style>
+        .probe { width:200pt; height:10pt; min-width:max-content; }
+        .wide { width:300pt; }
+        </style><slide>"#,
+    );
+    for group in 0..21 {
+        html.push_str(&format!(r#"<box id="probe-{group}" class="probe">"#));
+        for child in 0..49 {
+            if matches!(group, 0 | 20) && child == 0 {
+                html.push_str(r#"<shape class="probe wide"></shape>"#);
+            } else {
+                html.push_str(r#"<shape class="probe"></shape>"#);
+            }
+        }
+        html.push_str("</box>");
+    }
+    html.push_str("</slide></deck>");
+
+    let deck = layout(&html);
+    assert!(by_id(&deck.slides[0].root, "probe-0").rect.width > 200.0);
+    let fallback = by_id(&deck.slides[0].root, "probe-20");
+    assert_eq!(fallback.rect.width, 200.0);
+    assert!(fallback.rect.height > 0.0);
+    let warnings: Vec<_> = deck
+        .diagnostics
+        .iter()
+        .filter(|diagnostic| {
+            diagnostic
+                .message
+                .contains("intrinsic-size probe work budget exceeded")
+        })
+        .collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(warnings[0].slide, Some(1));
+}
+
+#[test]
 fn fit_content_remains_unsupported_for_size_limits() {
     let deck = layout(
         r#"<deck><slide><shape id="unsupported" style="width:140pt;min-width:fit-content">Text</shape></slide></deck>"#,
