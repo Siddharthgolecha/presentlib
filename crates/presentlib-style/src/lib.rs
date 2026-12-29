@@ -351,6 +351,26 @@ mod tests {
     }
 
     #[test]
+    fn unresolved_grid_area_resets_a_prior_grid_column_span() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "grid-reset",
+            vec![
+                decl("grid-column", "span 3"),
+                decl("grid-area", "var(--missing)"),
+            ],
+            0,
+        ));
+        let root = node_with_class("div", "root", vec![class_node("box", "grid-reset")]);
+        let styled = style_deck(&deck_with_sheet(sheet, root));
+        let style = &styled.slides[0].root.children[0].children[0].style;
+        assert_eq!(style.grid_span, 1);
+        assert_eq!(style.grid_column, None);
+        assert_eq!(style.grid_area, None);
+        assert_eq!(style.grid_row, None);
+    }
+
+    #[test]
     fn logical_spacing_maps_after_direction_and_respects_physical_order() {
         let mut sheet = Stylesheet::default();
         sheet.rules.push(class_rule(

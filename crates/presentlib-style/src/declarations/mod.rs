@@ -140,6 +140,7 @@ pub(crate) fn apply_unset_declaration(
             style.grid_area = unset.grid_area.clone();
             style.grid_row = unset.grid_row;
             style.grid_column = unset.grid_column;
+            style.grid_span = unset.grid_span;
         }
         "grid-row" => style.grid_row = unset.grid_row,
         "grid-column" => {
