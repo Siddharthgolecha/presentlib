@@ -398,8 +398,10 @@ path. Its value is JSON with a `paths` array. Each path has a positive integer
 literal integers. Set `no_fill` or `no_stroke` to `true` to disable that paint
 on an individual path. The shape's fill and outline apply to the other paths.
 When its paths use literal coordinates, decompile can also retain supported
-DrawingML guides, adjustment values, and handles in `native-geometry`.
-Formula-driven path coordinates still produce a round-trip warning.
+DrawingML guides, adjustment values, handles, connection sites, and custom text
+bounds in `native-geometry`. A connector can preserve a native, zero-based site
+index with `from-site` or `to-site`. Formula-driven path coordinates still
+produce a round-trip warning.
 
 ### `<img>` / `<image>`
 
@@ -410,6 +412,9 @@ Formula-driven path coordinates still produce a round-trip warning.
 | `crop` | `top, right, bottom, left` percentages/fractions | none |
 
 A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#vector-graphics-icons-and-media)). CSS `border-radius` clips the picture to a rounded rectangle, or to an ellipse/circle when the radius is at least half the shorter side (`border-radius: 999pt` makes a circular avatar).
+
+Decompilation retains supported native picture masks as `mask-path`, including
+quadratic Bézier segments, without flattening the picture or discarding its crop.
 
 ### `<picture>` and `<source>`
 
