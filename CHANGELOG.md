@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add `<model3d src="model.glb" poster="model.png">` for self-contained glTF 2.0 models. Set `yaw`, `pitch` and `roll` to choose the initial view. The Playground can render supported models at that view, with the PNG as a fallback. Static SVG exports use the poster, and browser model animation is not supported. `inspect --native` reports model identity, asset size and view; `verify --native` compares them after a round trip. Try [`examples/model3d`](examples/model3d/README.md).
 - Add local WebVTT captions and subtitles with `<video><track src="…" kind="captions" srclang="en" label="English" /></video>`. PowerPoint round trips retain supported media or slide caption placement. Browser playback uses `default` to select the initial track and displays captions on the video; PowerPoint uses its own caption selection setting. Try the [media deck](examples/guide/03-content/media/deck.html).
 - Recover editable freeform shapes from literal DrawingML line and Bézier paths, including supported guides and adjustment handles. Decompile reports formula-driven path coordinates it cannot preserve.
+- Preserve supported custom freeform connection sites and text bounds, and quadratic picture masks with their native crop.
+- Skip `<slide hidden>` in sequential presentations without changing link targets. Set the first displayed slide number with `<deck start-slide-number="…">`; both settings survive native round trips.
 - Rotate or uniformly scale explicit groups around `transform-origin` while keeping their PowerPoint children editable and connectors attached.
 - Compose stylesheets with project-local `@import`, cascade layers, and `:has()` selectors.
 - Use named or unnamed `@container` queries against the laid-out content width, including percentage, Flexbox, and Grid sizes. The compiler warns if query results do not stabilize within four passes.
@@ -21,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shorten fixed-width text with `text-overflow: ellipsis` or `line-clamp`, retaining editable visible text and reporting truncation.
 - Use `calc()`, `min()`, `max()` and `clamp()` to mix absolute lengths and percentages in sizes and offsets. For example, `width: calc(100% - 24pt)` uses the same percentage basis as `width: 100%`.
 - Use `repeat(auto-fit, minmax(160pt, 1fr))` on an explicit Grid axis to collapse empty tracks and give the space to populated tracks. Use `auto-fill` to keep the empty tracks instead.
+- Use logical margin and padding properties, `flex-basis: content`, and `min-content`/`max-content` in min/max size properties.
 - List fallback faces in `font-family`. If the first available face lacks a glyph, Presentlib tries the next face. Measurement, SVG previews and editable PowerPoint text runs use the resolved faces, and runs that use a theme face keep their native theme reference.
 - Number figures or sections with `counter-reset`, `counter-increment` and `counter()` in generated text. Counters follow document order across slides, and the numbers export as editable text.
 - Clip a picture with one simple `clip-path: polygon(...)` using percentages or lengths. Presentlib intersects the polygon with the existing crop and exports an editable picture mask.
@@ -37,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
 
 ### Fixed
+
+- Reset a winning declaration with an unresolved `var()` to its unset value instead of keeping an earlier declaration.
 
 - Preserve Flexbox gaps when automatic margins absorb the remaining space, including in reversed and right-to-left layouts.
 - Center contained pictures at their natural aspect ratio in PowerPoint, including images stretched by flex layouts.

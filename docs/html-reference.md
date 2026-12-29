@@ -90,6 +90,7 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `title` | text. Falls back to `<title>` in `<head>`. | none |
 | `theme` | `default`, `plex`, `dark`. Unknown names use `default`. | `default` |
 | `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. With `template`, the template's slide size is used unless `size` is set. | `16:9` |
+| `start-slide-number` | First displayed slide number for `<slide-number />` and native slide-number fields. Hyperlinks and Zoom targets still use physical slide order. | `1` |
 | `author`, `subject`, `company`, `description`, `keywords` | Document properties written to `docProps/core.xml` and `docProps/app.xml`. | none |
 | `template` | Path to a corporate `.pptx` or `.potx`. Its theme colours and fonts become the deck theme (unless `theme` is set), and its slide masters, layouts and media are copied into the output. See [Templates](#templates). | none |
 | `footers` | `template`: every slide whose template layout has a footer or slide-number placeholder, and that binds neither itself, gets one, with the footer text the layout holds (such as the company name) and a live slide number. A slide marked `no-footer` or `no-master` is left out. `none` adds nothing. | `none` |
@@ -101,6 +102,7 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | Attribute | Meaning |
 |---|---|
 | `name` | Slide name. |
+| `hidden` | Omit this slide from sequential presentation. It remains in the editable deck and can still be selected or linked to directly. |
 | `notes` | Speaker notes. A `<notes>` child overrides it. |
 | `layout` | `column` (default), `row`, `grid`, `stack`. |
 | `columns` | Grid track definition when `layout="grid"`. See [`<grid>`](#layout-containers). |
@@ -193,7 +195,7 @@ These work on any element that becomes a slide node.
 |---|---|
 | `id`, `class` | Targets for CSS selectors. `class` accepts several space-separated names. |
 | `style` | Inline CSS declarations. |
-| `hidden` | Bare or `true`: removes the element from layout, SVG, and PPTX output. |
+| `hidden` | Bare or `true`: removes an element from layout, SVG, and PPTX output. On `<slide>`, this instead skips the slide in sequential presentation. |
 | `lang` | Language tag (e.g. `en-GB`, `ar-SA`), inherited by descendants and emitted as OOXML `<a:rPr lang="...">`. |
 | `dir` | Text direction (`ltr` or `rtl`), inherited by descendants and emitted as OOXML `<a:pPr rtl="1">` when `rtl`. |
 | `title` | Tooltip text attached to links (`a:hlinkClick`) and `<abbr>` spans. |

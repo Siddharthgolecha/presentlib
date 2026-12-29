@@ -184,7 +184,7 @@ Declare variables in a `:root` rule:
 | `flex-flow` | Direction and wrapping | Shorthand for `flex-direction` and `flex-wrap`. |
 | `flex-wrap` | `nowrap`, `wrap`, `wrap-reverse` | |
 | `flex` | Grow, shrink, basis; `auto`, `none`, `initial` | A bare number retains PresentLib's legacy grow shorthand. |
-| `flex-grow`, `flex-shrink`, `flex-basis` | Nonnegative numbers for grow/shrink; length, percentage, or `auto` for basis | |
+| `flex-grow`, `flex-shrink`, `flex-basis` | Nonnegative numbers for grow/shrink; length, percentage, `auto`, or `content` for basis | `content` measures the item before flex grow or shrink, rather than using its authored main-axis size. |
 | `order` | Integer | Flex/Grid placement. Source order breaks ties and remains the default PowerPoint object order. |
 | `align-items` | `start` (`flex-start`), `center`, `end` (`flex-end`), `stretch`, `baseline` | Cross axis. |
 | `align-self` | same as `align-items` | |
@@ -207,12 +207,13 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | Property | Values | Notes |
 |---|---|---|
 | `width`, `height` | length, `%`, `auto` | |
-| `min-width`, `max-width`, `min-height`, `max-height` | length, `%` | |
+| `min-width`, `max-width`, `min-height`, `max-height` | length, `%`, `min-content`, `max-content` | Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here. |
 | `padding`, `margin` | 1 to 4 lengths or percentages | `margin` also accepts `auto`. |
 | `aspect-ratio` | Positive ratio, such as `16 / 9` | Used during layout. |
 | `box-sizing` | `border-box`, `content-box` | Applies to layout padding. PresentLib's decorative strokes are drawn over the box edge. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | Length or percentage | |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | Length, percentage, or `auto` | |
+| `margin-inline`, `margin-block`, `padding-inline`, `padding-block` | One value for both sides or two for start and end; also available as `*-start` and `*-end` longhands | In horizontal writing, inline sides follow the computed text direction. Logical and physical declarations obey the same cascade order. |
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
 | `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |
