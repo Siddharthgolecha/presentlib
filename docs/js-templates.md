@@ -106,7 +106,15 @@ United States,303.75,388.82,4519.79,purple
 - There is no separate `${{ }}` syntax. In `${{ r.revenue }}M` the `$` is plain text, so it prints `$4.8M`.
 - An unclosed `{{` is left as written.
 - To show a literal `{{`, write one of its two braces as a character reference: `&#123;{ name }}` (or `&lbrace;`) prints `{{ name }}` and is not evaluated. `presentlib decompile` writes literal braces this way.
-- The contents of `<style>` are never interpolated. To use data in CSS, set the value in an attribute or inline `style`.
+- The contents of `<style>` are never interpolated. Use `p-style-vars` on an element to supply custom properties to stylesheet rules without repeating inline values:
+
+  ```html
+  <box class="card" p-style-vars="{{ { '--series-color': row.color } }}">
+    <p>Selected series</p>
+  </box>
+  ```
+
+  A rule such as `.card { color: var(--series-color); }` can use the bound value. The expression must return a plain object with custom property names and scalar values (strings, finite numbers, or booleans). Do not also set the same name in that element's inline `style`.
 - In `<codeblock>` and `<pre>`, write `{{` literally in the code. The block's attributes still support interpolation.
 
 ## Loops and conditions
@@ -118,18 +126,19 @@ Repeats the element it is on, once per item.
 ```html
 <li p-for="item in items">{{ item }}</li>
 <box p-for="(row, i) in rows">{{ i + 1 }}. {{ row.region }}</box>
+<p p-for="(count, region) in byRegion">{{ region }}: {{ count }}</p>
 <p p-for="n in 3">Row {{ n }}</p>
 ```
 
 | Form | Meaning |
 |---|---|
-| `item in expr` | `expr` is an array. |
-| `(item, i) in expr` | Also gives a zero-based index. |
+| `item in expr` | `expr` is an array or plain object; binds each value. |
+| `(item, i) in expr` | Also gives the zero-based array index or the object's string key, in JavaScript own enumerable key order. |
 | `n in 5` | A number repeats `0..4` (limit 5,000 by default). |
 
 Loop bindings retain the JavaScript value and its identity. You can call an item method such as `item.label()` or compare an item to a saved object with `===`.
 
-Any other value, such as `null` or an object, produces no output. Invalid syntax is an error: `Invalid p-for syntax '...' (expected 'item in expr' or '(item, i) in expr')`.
+Unsupported values such as `null` produce an error, not an empty loop. Invalid syntax is also an error.
 
 ### `p-if`
 
@@ -168,6 +177,7 @@ A component is a reusable fragment, defined once and used as a custom tag.
 - `name` is lowercased. Use it as the tag name. It can contain hyphens.
 - Attributes on the use site become **props**. Use `props.label` to access a prop explicitly. The bare variable `label` works when the name is a JavaScript identifier and is free in the enclosing script or template scope. Hyphens in attribute names become underscores: `value-color="red"` is `value_color` and `props.value_color`.
 - Attribute values that look like numbers become numbers. Others are strings. Attribute values can themselves contain `{{ }}` and are evaluated first, in the caller's scope.
+- To keep the JavaScript type, use `bind:prop="{{ expression }}"` on a component call. For example, `bind:below="{{ row.gap < 0 }}"` passes a boolean; ordinary `below="{{ row.gap < 0 }}"` passes text. Supply each prop only once.
 - `<slot />` is replaced by the default (unnamed) children of the use site, and `<slot name="...">` matches children with a matching `slot="..."` attribute. Any children inside `<slot>...</slot>` act as fallback content when no matching children are provided.
 - Components can use `p-for`, `p-if` and other components. A use site can have `p-for` and `p-if` too.
 - Static components and `<template>` definitions (those without JS expressions, `p-for`, or `p-if`) are expanded even without QuickJS, including in `presentlib-wasm`.

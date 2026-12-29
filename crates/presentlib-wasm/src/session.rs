@@ -17,7 +17,7 @@ use presentlib_ir::{
     RawNode, SlideSize, normalize_asset_path, unpack_expanded_markup,
 };
 use presentlib_layout::slide_links::{SlideLink, slide_links};
-use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, resolve_deck_layout};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, resolve_deck_layout_observed};
 use presentlib_parse::{parse_deck_with_assets, parse_expanded_project_markup, scan_markup};
 use presentlib_pptx::{PptxOptions, render_pptx_bytes_with};
 use presentlib_svg::playback::{
@@ -410,7 +410,8 @@ impl Session {
         }
 
         let resolver: &dyn FontResolver = &self.catalog;
-        let laid = resolve_deck_layout(
+        let clock = self.clock;
+        let laid = resolve_deck_layout_observed(
             &deck,
             LayoutOptions {
                 font_system: Some(&mut self.fonts),
@@ -418,8 +419,20 @@ impl Session {
                 font_resolver: Some(resolver),
                 ..LayoutOptions::default()
             },
+            None,
+            |styling| {
+                if let Some(now) = clock.map(|clock| clock()) {
+                    let timing = if styling {
+                        &mut timings.style_ms
+                    } else {
+                        &mut timings.layout_ms
+                    };
+                    if let Some(start) = mark.replace(now) {
+                        *timing = Some(timing.unwrap_or_default() + now - start);
+                    }
+                }
+            },
         );
-        timings.layout_ms = self.lap(&mut mark);
         diagnostics.extend(laid.diagnostics.iter().map(|d| diag::from_core(d, &entry)));
 
         Ok(LaidOut {

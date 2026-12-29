@@ -16,8 +16,18 @@ pub fn resolve_deck_layout(deck: &Deck, options: LayoutOptions<'_>) -> LayoutDec
 /// Resolve authored styles and layout with an optional external diagram provider.
 pub fn resolve_deck_layout_with(
     deck: &Deck,
+    options: LayoutOptions<'_>,
+    diagram_provider: Option<&dyn DiagramProvider>,
+) -> LayoutDeck {
+    resolve_deck_layout_observed(deck, options, diagram_provider, |_| {})
+}
+
+/// Resolve layout, reporting when each styling (`true`) or layout (`false`) phase completes.
+pub fn resolve_deck_layout_observed(
+    deck: &Deck,
     mut options: LayoutOptions<'_>,
     diagram_provider: Option<&dyn DiagramProvider>,
+    mut phase_complete: impl FnMut(bool),
 ) -> LayoutDeck {
     let queries: Vec<_> = deck
         .stylesheets
@@ -29,6 +39,7 @@ pub fn resolve_deck_layout_with(
     let mut history = Vec::new();
     for pass in 1..=MAX_PASSES {
         let styled = style_deck_with_container_widths(deck, &widths);
+        phase_complete(true);
         let mut layout = layout_deck_with_diagram_provider(
             &styled,
             LayoutOptions {
@@ -40,6 +51,7 @@ pub fn resolve_deck_layout_with(
             },
             diagram_provider,
         );
+        phase_complete(false);
         if queries.is_empty() {
             return layout;
         }

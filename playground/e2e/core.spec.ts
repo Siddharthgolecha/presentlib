@@ -188,12 +188,16 @@ test.describe("diagnostics and recovery", () => {
     const cli = process.env.PRESENTLIB_PARITY_CLI;
     test.skip(!cli, "Set PRESENTLIB_PARITY_CLI to the native CLI built from this revision");
     const source = `<deck>
+      <style>.branch { background: var(--branch-fill); }</style>
       <script type="module" namespace="library" src="scripts/summary.js"></script>
+      <script>const branches = () => Object.fromEntries(moduleExports.library.visits.map(row => [row.branch, row.visits]));</script>
+      <component name="branch-card"><shape class="branch" type="rect" width="240pt" height="42pt"
+        p-style-vars="{{ { '--branch-fill': active ? '#186C83' : '#9C4422' } }}">{{ label }}</shape></component>
       <slide name="Overview"><h1>{{ moduleExports.library.default }}</h1></slide>
       <slide name="Detail" p-if="moduleExports.library.total > 2000">
         <h1>Branch details</h1>
-        <column><shape p-for="row in moduleExports.library.visits" type="rect"
-          width="240pt" height="42pt" fill="#186C83">{{ row.branch }}</shape></column>
+        <column><branch-card p-for="(visits, branch) in branches()" label="{{ branch }}"
+          bind:active="{{ visits > 1000 }}" /></column>
       </slide>
       <slide name="Skipped" p-if="moduleExports.library.total &lt; 1"><h1>Skipped</h1></slide>
     </deck>`;
@@ -228,7 +232,8 @@ test.describe("diagnostics and recovery", () => {
       expect(native).toHaveLength(2);
       expect(native[0]!.texts).toContain("Library visits by branch");
       expect(native[1]!.texts).toContain("Branch details");
-      expect(native[1]!.fills.filter(color => color === "186C83").length).toBeGreaterThan(1);
+      expect(native[1]!.texts).toEqual(expect.arrayContaining(["Central", "Riverside"]));
+      expect(native[1]!.fills).toEqual(expect.arrayContaining(["186C83", "9C4422"]));
 
       await openApp(page);
       const browser = await page.evaluate(async ({ request, assets }) => {
