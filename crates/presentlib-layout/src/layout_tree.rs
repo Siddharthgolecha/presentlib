@@ -46,6 +46,9 @@ pub(crate) struct IntrinsicConstraints {
     pub(crate) max_width: Option<IntrinsicSize>,
     pub(crate) min_height: Option<IntrinsicSize>,
     pub(crate) max_height: Option<IntrinsicSize>,
+    /// Flex-basis:content uses a min-content floor on its parent's main axis when min-size is auto.
+    pub(crate) flex_basis_min_width: bool,
+    pub(crate) flex_basis_min_height: bool,
 }
 
 impl LayoutTree {
@@ -97,6 +100,7 @@ impl LayoutTree {
         let mut view = Solver {
             tree: self,
             measurer: &mut measurer,
+            intrinsic_probe: false,
         };
         compute_root_layout(&mut view, root, space);
         if rounded {
@@ -147,11 +151,26 @@ impl LayoutTree {
 
         let mut budget_exhausted = false;
         for id in postorder {
+            let intrinsic = self.entry(id).intrinsic;
             for (axis, is_min, keyword) in [
-                (Axis::Width, true, self.entry(id).intrinsic.min_width),
-                (Axis::Width, false, self.entry(id).intrinsic.max_width),
-                (Axis::Height, true, self.entry(id).intrinsic.min_height),
-                (Axis::Height, false, self.entry(id).intrinsic.max_height),
+                (Axis::Width, true, intrinsic.min_width),
+                (Axis::Width, false, intrinsic.max_width),
+                (Axis::Height, true, intrinsic.min_height),
+                (Axis::Height, false, intrinsic.max_height),
+                (
+                    Axis::Width,
+                    true,
+                    intrinsic
+                        .flex_basis_min_width
+                        .then_some(IntrinsicSize::MinContent),
+                ),
+                (
+                    Axis::Height,
+                    true,
+                    intrinsic
+                        .flex_basis_min_height
+                        .then_some(IntrinsicSize::MinContent),
+                ),
             ] {
                 let Some(keyword) = keyword else {
                     continue;
@@ -197,6 +216,7 @@ impl LayoutTree {
                     let mut view = Solver {
                         tree: &mut probe,
                         measurer,
+                        intrinsic_probe: true,
                     };
                     compute_root_layout(&mut view, probe_root, available);
                     let layout = view.tree.layout(probe_root);
@@ -299,6 +319,8 @@ impl LayoutTree {
 struct Solver<'tree, 'measure> {
     tree: &'tree mut LayoutTree,
     measurer: &'tree mut LeafMeasurer<'measure>,
+    /// Enable explicit min-content leaf measurement only in isolated CSS size probes.
+    intrinsic_probe: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -319,6 +341,7 @@ impl Solver<'_, '_> {
         }
         compute_cached_layout(self, id, inputs, |solver, id, inputs| {
             let node = solver.tree.entry(id);
+            let intrinsic_probe = solver.intrinsic_probe;
             match (node.style.display, !node.children.is_empty()) {
                 (Display::None, _) => compute_hidden_layout(solver, id),
                 (Display::Flex, true) => compute_flexbox_layout(solver, id, inputs),
@@ -333,7 +356,7 @@ impl Solver<'_, '_> {
                         |handle, basis| tree.resolve(handle, basis),
                         |known, avail| {
                             node.measure.as_ref().map_or(Size::ZERO, |ctx| {
-                                solver.measurer.measure(ctx, known, avail)
+                                solver.measurer.measure(ctx, known, avail, intrinsic_probe)
                             })
                         },
                     )

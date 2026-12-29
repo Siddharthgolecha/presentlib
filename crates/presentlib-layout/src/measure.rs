@@ -52,7 +52,11 @@ struct LeafInputs {
 }
 
 impl LeafInputs {
-    fn new(known: Size<Option<f32>>, available: Size<AvailableSpace>) -> Self {
+    fn new(
+        known: Size<Option<f32>>,
+        available: Size<AvailableSpace>,
+        intrinsic_probe: bool,
+    ) -> Self {
         fn definite(space: AvailableSpace) -> Option<f32> {
             match space {
                 AvailableSpace::Definite(size) => Some(size.max(0.0)),
@@ -69,7 +73,7 @@ impl LeafInputs {
                 height: known.height.and(definite(available.height)),
             },
             max_content_w,
-            min_content_w: available.width == AvailableSpace::MinContent,
+            min_content_w: intrinsic_probe && available.width == AvailableSpace::MinContent,
         }
     }
 
@@ -96,8 +100,9 @@ impl LeafMeasurer<'_> {
         ctx: &MeasureCtx,
         known_dims: Size<Option<f32>>,
         available_space: Size<AvailableSpace>,
+        intrinsic_probe: bool,
     ) -> Size<f32> {
-        let inputs = LeafInputs::new(known_dims, available_space);
+        let inputs = LeafInputs::new(known_dims, available_space, intrinsic_probe);
         let max_content_w = inputs.max_content_w;
         let style = &ctx.style;
 

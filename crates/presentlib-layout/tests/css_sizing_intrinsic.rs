@@ -151,6 +151,33 @@ fn intrinsic_limits_measure_nested_layout_and_height() {
 }
 
 #[test]
+fn explicit_intrinsic_probe_uses_min_content_for_copied_descendant_text() {
+    let deck = layout(
+        r#"<deck><style>
+        #probe { display:flex; flex-direction:column; width:360pt; max-width:min-content; }
+        #control { display:flex; flex-direction:column; width:360pt; }
+        p { font-size:12pt; }
+        </style><slide>
+          <box id="probe"><p id="probe-text">Coast to the Moon</p></box>
+          <box id="control"><p id="control-text">Coast to the Moon</p></box>
+        </slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    let probe = by_id(root, "probe");
+    let control = by_id(root, "control");
+    assert!(
+        probe.rect.width < control.rect.width,
+        "{probe:?} {control:?}"
+    );
+    assert!(
+        by_id(probe, "probe-text").rect.height > by_id(control, "control-text").rect.height,
+        "probe={:?}, control={:?}",
+        by_id(probe, "probe-text").rect,
+        by_id(control, "control-text").rect
+    );
+}
+
+#[test]
 fn intrinsic_width_probe_ignores_opposing_width_bounds_and_minimum_wins_conflicts() {
     let deck = layout(
         r#"<deck><style>
