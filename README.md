@@ -111,13 +111,13 @@ See the [CLI reference](docs/api-reference.md#command-line) for command options.
 ## What can you do today?
 
 - Compose reusable slide components and themes using supported HTML/CSS, Flexbox and Grid.
-- Connect CSV and JSON data and use build-time JavaScript (CLI and Python).
+- Connect CSV and JSON data and use build-time JavaScript (CLI, Python and the Playground).
 - Generate editable PowerPoint charts, tables, shapes, equations and SmartArt where supported.
 - Author editable slide transitions and object animations, then rehearse in Studio Presenter or Playground fullscreen. [Try the shuttle rehearsal](docs/guide/06-structure-and-presentation.md#rehearse-animations-and-transitions).
 - Preview with live reload, inspect layout geometry and lint in strict mode.
 - Compile PPTX and export SVG, PNG and PDF directly through the CLI; optional independent verification uses LibreOffice.
 - Decompile PPTX into source-like HTML, CSS and assets; fidelity varies.
-- Integrate via Rust crates, Python bindings and WebAssembly (a limited subset, without the script engine; see [WASM limitations](docs/api-reference.md#webassembly)).
+- Integrate via Rust crates, Python bindings and WebAssembly. The direct WebAssembly exports compile static decks; the Playground SDK adds an isolated script worker (see [WASM limitations](docs/api-reference.md#webassembly)).
 
 ## Why I created presentlib
 

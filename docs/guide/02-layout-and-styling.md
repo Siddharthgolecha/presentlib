@@ -606,17 +606,105 @@ A single side makes a rule between table rows:
 }
 ```
 
-Rotation applies to leaf objects: text and shapes. The tag is a `<text>` element, and `align-self="start"` keeps it as wide as its words instead of stretching it across the card:
+Rotation applies to text, shapes and pictures, and to an explicit `<group>` as a whole (see [Modern CSS](#modern-css)). The tag is a `<text>` element, and `align-self="start"` keeps it as wide as its words instead of stretching it across the card:
 
 ```html
 <text class="rotated-tag" align-self="start">Sub-Saharan Africa</text>
 ```
 
 - `box-shadow` uses the format `[inset] x y [blur] [colour]`. The blur defaults to `8pt` and color to `rgba(0,0,0,0.15)` when omitted. A comma-separated list can hold one outer and one `inset` shadow. A spread value must be `0`.
-- `transform: rotate(<n>deg)` rotates shapes and text containers in degrees. `translate()`, `scale()` and flips are also supported; [CSS reference: visual](../css-reference.md#visual) lists which objects each applies to.
+- `transform: rotate(<n>deg)` rotates shapes, pictures and text containers in degrees. On an explicit `<group>`, `rotate()` and a uniform `scale()` turn the whole group around its `transform-origin`, and its children stay editable. `translate()`, `scale()` and flips are also supported; [CSS reference: visual](../css-reference.md#visual) lists which objects each applies to.
 
 ![Slide 6 of the layout deck: a navy-to-blue linear gradient card with 657 million people without electricity, a teal-to-navy radial gradient card with 73.6% internet use, a white card with a drop shadow and a rotated orange tag reading Sub-Saharan Africa, and four border samples below](../images/guide/02-layout-and-styling/visual-styling.png)
 *Slide 6: gradients, a shadow, a rotated tag and four border styles. Each one is a native PowerPoint fill, outline or rotation.*
+
+---
+
+## Modern CSS
+
+A second deck, [`modern-css.html`](../../examples/guide/02-layout-and-styling/modern-css.html), shows the same World Bank figures styled with newer CSS: imported stylesheets, cascade layers, `:has()`, container queries, auto-fit grids, logical spacing, CSS counters, a polygon clip, a gradient over a photo and a rotated group. Its stylesheet is [`modern-css/styles.css`](../../examples/guide/02-layout-and-styling/modern-css/styles.css):
+
+```bash
+presentlib lint examples/guide/02-layout-and-styling/modern-css.html --strict --accessibility --typography --fail-on-unsupported
+presentlib build examples/guide/02-layout-and-styling/modern-css.html --strict -o modern-css.pptx --svg modern-css-preview
+```
+
+### Imports and cascade layers
+
+```css
+/* The layer order comes first, so it holds for the imported files too. Imports come next. */
+@layer base, components;
+
+@import "tokens.css";
+@import "base.css";
+```
+
+- `@import` works in a linked stylesheet (`<link rel="stylesheet">` or `--css`), not in an inline `<style>`. The path resolves from the importing file. Imports must come before every other rule. Only a `@layer` order statement may precede them, and it sets the precedence of the layers the imported files use.
+- [`base.css`](../../examples/guide/02-layout-and-styling/modern-css/base.css) wraps its rules in `@layer base`, and the deck's own rules sit in `@layer components`. A later layer wins over an earlier one whatever the specificity, and rules outside any layer win over both.
+- [`tokens.css`](../../examples/guide/02-layout-and-styling/modern-css/tokens.css) declares the theme tokens and `counter-reset: figure` on `:root`.
+
+### Relational selectors and container queries
+
+```css
+/* Unlayered rules beat every layer: the narrow-card size wins over .value above. */
+@container card (max-width: 180pt) {
+  .value { font-size: 20pt; }
+}
+
+/* A card that holds a flag is the one the slide is about. */
+.card:has(.flag) { background: white; border: 1.5pt solid focus; }
+```
+
+- Every `.card` is a container (`container-type: inline-size; container-name: card`). The three World cards on slide 1 are wider than 180 pt and keep 28 pt figures. The seven region cards are narrower and drop to 20 pt. The query tests the card's laid-out width, after Grid has sized it.
+- Only the Sub-Saharan Africa card contains a `<p class="flag">`, so `:has(.flag)` outlines it without a second class in the markup.
+
+### Auto-fit tracks, logical spacing and intrinsic sizes
+
+```css
+.regions { display: grid; grid-template-columns: repeat(auto-fit, minmax(160pt, 1fr)); gap: var(--gap); }
+```
+
+```css
+.chip { flex-basis: content; flex-grow: 1; min-width: min-content; padding-block: 6pt; padding-inline: 10pt;
+        background: surface; border-radius: var(--radius); gap: 1pt; }
+```
+
+- The same `.regions` rule makes five columns for seven region cards and three for the three World cards. `auto-fit` collapses the tracks no card uses and gives their space to the cards; `auto-fill` would keep the empty tracks.
+- Each gap chip on slide 2 starts at the width of its own text (`flex-basis: content`) and grows into the space left over. `min-width: min-content` stops it shrinking below its longest word.
+- `padding-inline`, `padding-block`, `margin-inline-end` and `padding-inline-start` follow the text direction, so the same rules mirror in a right-to-left deck.
+- `width: calc(50% - 6pt)` mixes a percentage and a length. The percentage resolves against the same width as `width: 50%`.
+
+### Counters, fallback faces and pictures
+
+```css
+.figure { counter-increment: figure; gap: 6pt; }
+.figure-title::before { content: "Figure " counter(figure) ". "; font-weight: bold; }
+```
+
+```css
+.hero {
+  background-image: linear-gradient(180deg, rgba(0, 0, 47, 0.1) 0%, navy 100%), url("../assets/iss-sunrise-limb.jpg");
+  background-size: cover;
+  border-radius: var(--radius);
+  padding: 16pt;
+  gap: 4pt;
+}
+```
+
+```css
+.earth { clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+/* An explicit group turns as one editable PowerPoint group, connector included. */
+.change { flex-direction: row; transform: rotate(-4deg); transform-origin: 50% 50%; gap: 24pt; align-items: center; }
+```
+
+- The figure titles number themselves 1 to 6 across the three slides, in document order, and export as editable text. `counter()` prints decimal numbers.
+- `.serif` lists `"Iowan Old Style", Georgia, "Times New Roman", serif`. Presentlib uses the first face that is installed and has the glyphs, in measurement, previews and the PowerPoint runs.
+- The hero box paints the photograph, then the gradient on top. In PowerPoint the two stay separate editable layers, grouped with the box. A `url()` in a stylesheet resolves from the stylesheet's folder.
+- `clip-path: polygon()` cuts the Earth photo to a hexagon. PowerPoint keeps it as a picture with an editable mask.
+- `.change` is a `<group>`, so `rotate(-4deg)` turns the two shapes and the connector between them as one native group, and the connector stays attached. Lint prints an advisory that the rotated group's stacking order is not isolated from the column around it; it does not change the slide.
+- Text shortening with `text-overflow: ellipsis` or `line-clamp` is not in the deck: shortening text is a warning, so a deck that uses it fails `--strict`. See [Typography](../css-reference.md#typography).
+
+`verify --native --fail-on-loss` on this deck reports no losses.
 
 ---
 
@@ -630,6 +718,7 @@ These are supported but not covered in detail in this chapter:
 | `inset` | Sets `top`, `right`, `bottom` and `left` of a positioned element in one declaration. | [Box model and position](../css-reference.md#box-model-and-position) |
 | `object-fit`, `object-position` | Fits or crops an `<img>` using the native picture crop. | [Visual](../css-reference.md#visual) |
 | `allow-offslide` attribute | Lets an object extend past the slide edge without a bounds warning. | [HTML reference](../html-reference.md#shapes-images-dividers-math) |
+| `text-overflow: ellipsis`, `line-clamp` | Shortens fixed-width text to one or N lines, keeping the visible text editable. Shortening is reported as a warning. | [Typography](../css-reference.md#typography) |
 
 ---
 
@@ -733,12 +822,13 @@ Slide 8 combines the chapter: the `.together` grid with named areas and its `@me
 | Attribute | `[data-kind]`, `[data-kind="callout"]` | Matches attribute presence or value. |
 | Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)` | `nth-child` takes an integer, `An+B`, `odd` or `even`, counting from 1. |
 | Selector functions | `:not(.skip)`, `:is(h1, h2)`, `:where(...)` | `:where()` adds no specificity. |
+| Relational | `.card:has(> img)`, `h2:has(+ p)` | Matches an element with a matching descendant, child or later sibling. |
 | Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)` or `none`. |
 | Descendant | `slide .card p` | Matches any descendant child. |
 | Child | `row > .card` | Matches direct child element. |
 | Sibling | `.label + p`, `.label ~ p` | Matches the next sibling, or any later sibling, in source order. |
 | Selector list | `h1, h2, h3` | Applies rule to multiple selectors. |
-| `:root` | `:root { ... }` | Evaluates custom properties only. Other properties are discarded. |
+| `:root` | `:root { ... }` | Keeps custom properties and `counter-reset`/`counter-increment`. Other properties are discarded. |
 
 The [CSS reference](../css-reference.md#selectors) lists the remaining pseudo-classes and attribute operators.
 
@@ -761,23 +851,23 @@ These tag selectors accept both names:
 Specificity is calculated as a three-part tuple `(IDs, Classes + Pseudo-classes, Tags)`. Declarations apply in order:
 
 1. Built-in defaults for the element type.
-2. Stylesheet rules without `!important` (sorted by specificity, stylesheet order, rule order).
+2. Stylesheet rules without `!important` (sorted by cascade layer, then specificity, stylesheet order, rule order). Layers apply in the order `@layer` declares them, and rules outside any layer come last, so they win.
 3. HTML presentational attributes.
 4. Inline `style="..."` attributes.
-5. Stylesheet rules with `!important`.
+5. Stylesheet rules with `!important`. Here the layer order reverses: the first layer wins, and unlayered rules lose.
 6. Inline `style` declarations with `!important`.
 
 ---
 
 ## Ignored CSS properties and rules
 
-presentlib implements a CSS subset designed for presentation slides. Unsupported CSS is skipped, and `lint` and `build` report most of it as an `advisory` line. Advisories do not fail `--strict`, so read them. The [CSS reference](../css-reference.md) lists what is supported, and its [compatibility table](../css-reference.md#compatibility-and-editability) shows how each feature maps to PowerPoint.
+presentlib implements a CSS subset designed for presentation slides. Unsupported CSS is skipped, and `lint` and `build` report most of it as an `advisory` line. Advisories do not fail `--strict`, so read them, or add `--fail-on-unsupported` to make them fail. The [CSS reference](../css-reference.md) lists what is supported, and its [compatibility table](../css-reference.md#compatibility-and-editability) shows how each feature maps to PowerPoint.
 
 | Unsupported feature | Example | What happens / Alternative |
 |---|---|---|
-| Skipped at-rules | `@import`, `@layer`, `@supports`, `@container`, `@keyframes` | Advisory. Use `<link rel="stylesheet">` or `--css` instead of `@import`, and [PowerPoint animation presets](../animations.md) instead of `@keyframes`. |
+| Skipped at-rules | `@supports`, `@keyframes` | Advisory. Use [PowerPoint animation presets](../animations.md) instead of `@keyframes`. `@import`, `@layer` and `@container` are supported; see [Modern CSS](#modern-css). |
 | Non-slide media queries | `@media print` | Advisory. `@media` on slide width, height or orientation is supported. |
-| Browser states and `:has()` | `:hover`, `:focus`, `p:has(b)` | Advisory; the rule is skipped. |
+| Browser states | `:hover`, `:focus` | Advisory; the rule is skipped. `:has()` is supported. |
 | Other pseudo-elements | `::first-line` | Advisory; only `::before` and `::after` are supported. |
 | Mixed-unit CSS math outside sizes and offsets | `padding: calc(10% + 5pt)` | Advisory. Use a single unit for padding or move the calculation into a supported size or offset. |
 | Matrix and skew transforms | `matrix()`, `skew()` | Advisory. `translate()`, `rotate()` and `scale()` are supported. |

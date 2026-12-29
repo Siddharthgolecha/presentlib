@@ -81,8 +81,8 @@
       [0, 1].forEach(i => between(world[key][i], regions.map(r => r[key][i]), `${key} in ${profile.years[i]}`));
     }
 
-    // Highlights, derived rather than typed. A loop hands each item to the template as a copy,
-    // so the highlights are stored as flags on the items instead of compared with ===.
+    // Highlights, derived rather than typed. Each one is stored as a flag on its item, so the
+    // template reads it directly instead of repeating the comparison.
     export const ranked = regions.slice().sort((a, b) => b.latest - a.latest);
     const leader = ranked[0];
     export const laggard = ranked[ranked.length - 1];

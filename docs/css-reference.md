@@ -37,12 +37,13 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | Attribute | `[data-kind]`, `[data-kind="callout" i]` | Presence; operators `=`, `~=`, `\|=`, `^=`, `$=`, and `*=`. Supports `i` and `s` flags. |
 | Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)`, `:checked`, `:link`, `:dir(rtl)`, `:lang(en)` | Structural selectors count source elements from 1. `:checked` matches checked checkboxes, `:link` matches elements with `href`, `:dir()` matches inherited/authored `dir`, and `:lang()` matches BCP-47 prefixes. |
 | Selector functions | `:is(...)`, `:not(...)`, `:where(...)` | Nested selector lists; `:where()` contributes no specificity. |
+| Relational | `.card:has(> img)`, `h2:has(+ p)`, `li:has(~ li)` | Relative selectors with a descendant, `>`, `+` or `~` combinator. Specificity is that of its most specific argument. |
 | Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)`, `counter(name)`, or `none`. Generates runs for text elements or text boxes for layout containers. |
 | Descendant | `slide .card p` | |
 | Child | `row > .card` | |
 | Adjacent / general sibling | `.label + p`, `.label ~ p` | Uses source order, including where Grid and Flexbox place items in a different order. |
 | List | `h1, h2` | |
-| `:root` | `:root { --accent: #0F62FE; }` | Only its `--custom` properties are used. Other declarations in a `:root` rule are discarded. |
+| `:root` | `:root { --accent: #0F62FE; }` | Its `--custom` properties and its `counter-reset` and `counter-increment` are used. Other declarations in a `:root` rule are discarded. |
 
 **Tag selectors accept these aliases:**
 
@@ -57,17 +58,18 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | the root of a deck `<layout>` | `layout` |
 | a `<slot />` inside a `<layout>` | `slot` |
 
-`:has()` matches child, descendant, and sibling relationships in the expanded deck. Nested `:has()`, runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
+`:has()` matches child, descendant, and sibling relationships in the expanded deck, with up to 32 comma-separated arguments. It cannot appear inside another `:has()`, `:is()`, `:not()` or `:where()`, and one unsupported argument invalidates the whole selector. Runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
 
-`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file; remote imports, import modifiers, and cycles are not supported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
+`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file, which must be a linked or `--css` stylesheet; an `@import` inside an inline `<style>` is not resolved. Every `@import` must come before all style rules and `@layer` blocks; only a `@layer base, theme;` order statement may come before the first import, where it sets layer precedence across the imported files. Do not put layer statements between imports. A stylesheet can import at most 64 files. Remote and absolute paths, import modifiers such as `layer()` or media lists, and cycles are not supported and are reported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
 
-Top-level `@import` rules must come before style rules and `@layer` blocks. An order statement such as `@layer base, theme;` can come before the first import and sets layer precedence even if the imported file declares those layers in another order. Do not place layer statements between imports.
+Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Omit the name to query the nearest eligible ancestor. The compiler tests the laid-out content width, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. Conditions test `width`, `min-width`, `max-width` or the `inline-size` spellings in absolute units, joined with `and`; comma-separated alternatives and height or orientation tests are not supported. This is a width-query subset, not general CSS containment.
 
-Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Omit the name to query the nearest eligible ancestor. The compiler tests the laid-out content width, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. This is a width-query subset, not general CSS containment.
+### Counters
+
+Use `counter-reset: figure` to start a decimal counter at zero, `counter-increment: figure` to advance it, and `content: "Figure " counter(figure)` in a generated label. Both counter properties accept an optional integer after each name. Reset on `:root` to carry numbering across slides, or on a slide or container to restart it in that scope. `counter()` prints decimal numbers only; `counters()` and list-style arguments are not supported. The numbers export as editable text.
 
 ## Cascade and inheritance
 
-Use `counter-reset: figure` to start a decimal counter at zero, `counter-increment: figure` to advance it, and `content: "Figure " counter(figure)` in a generated label. Both counter properties accept an optional integer after each name. Reset on `:root` to carry numbering across slides, or on a slide or container to restart it in that scope.
 
 ```mermaid
 flowchart TD
@@ -83,10 +85,10 @@ flowchart TD
 Declarations are applied in this order, and later steps win:
 
 1. Built-in defaults for the element kind (for example, rows are horizontal flex containers and `spacer` has `flex-grow: 1`).
-2. Stylesheet rules without `!important`, ordered by specificity, then stylesheet order, then rule order.
+2. Stylesheet rules without `!important`, ordered by cascade layer, then specificity, then stylesheet order, then rule order. Layers apply in the order they are first declared, and rules outside any `@layer` come after every layer, so they win.
 3. HTML presentational attributes.
 4. Inline `style`.
-5. Stylesheet rules with `!important`.
+5. Stylesheet rules with `!important`. For these the layer order is reversed: the first declared layer wins, and unlayered rules lose.
 6. Inline declarations with `!important`.
 
 Specificity is `(ids, classes plus pseudo-classes, tags)` summed over the whole selector and compared in that order.
@@ -241,7 +243,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `box-shadow` | One outer shadow and optionally one `inset` shadow | Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
 | `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped. |
-| `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon with percentage or length coordinates becomes an editable picture mask. |
+| `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon of 3 to 1024 points with percentage or length coordinates becomes an editable picture mask, intersected with any crop. `evenodd` fill is not supported, and on other elements `clip-path` is skipped with an advisory. |
 | `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
 **Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
@@ -281,8 +283,8 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `font-weight` | `light` (300), `normal`/`regular` (400), `medium` (500), `semibold` (600), `bold` (700, 800, 900) | Inherited. |
 | `font-style` | `italic` | Anything else clears italic. Inherited. |
 | `line-height` | Multiplier, length, percentage, or `normal` | Multipliers become proportional PowerPoint spacing (for example, `0.9` becomes 75% of single spacing). Lengths and percentages resolve to exact points. Presentlib reports when it raises spacing to its minimum of `0.25` or `1pt` respectively. Inherited by text and tables. |
-| `text-overflow` | `clip`, `ellipsis` | Use `overflow: hidden; white-space: nowrap; text-overflow: ellipsis` to shorten fixed-width text to one line. |
-| `line-clamp` | Positive line count or `none` | Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text. |
+| `text-overflow` | `clip`, `ellipsis` | `ellipsis` shortens fixed-width text to one line, even with `line-clamp` set; `overflow` and `white-space: nowrap` are not needed. Not inherited. |
+| `line-clamp` | Positive line count or `none` | Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text. `-webkit-line-clamp` is not accepted. Clamping works on single-column, unrotated text and warns elsewhere. Text that is actually shortened produces a warning, so `--strict` fails: clamp only where losing the end of the text is acceptable. Not inherited. |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
 | `text-align` | `left`, `center`, `right`, `start`, `end`, `justify` | Inherited. `start` and `end` follow the text direction. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |
@@ -374,7 +376,7 @@ Apply these properties to a `slide` selector or a slide’s inline style. See th
 
 ## Compatibility and editability
 
-PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories by default. Use `build --fail-on-unsupported` or `lint --fail-on-unsupported` to reject skipped HTML and CSS. `--strict` checks layout warnings and errors.
+PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories by default. Use `build --fail-on-unsupported` or `lint --fail-on-unsupported` to turn the advisories for unsupported or lowered HTML tags, CSS selectors, declarations, values, at-rules and `<source>` media queries, undefined components and invalid masks into errors with source locations. Notices about `@import` order, missing imported files, cycles and the import limit stay advisories. `--strict` checks layout warnings and errors.
 
 | CSS feature | Applies to | SVG preview | PowerPoint and editability |
 |---|---|---|---|
@@ -384,7 +386,8 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | `@font-face` with local fonts | Text | Embedded font when readable | Editable text, with embedding subject to font permissions |
 | Flexbox, `order`, Grid tracks, named areas and auto-flow | Containers and layout items | Resolved positions | Native objects at fixed positions. Overlapping items with a CSS `order` override keep authored paint order unless `z-index` changes it. |
 | Sizing, spacing, `aspect-ratio`, `position`, and `z-index` | Layout boxes | Resolved geometry and paint order | Native positions and paint order |
-| `::before` / `::after` with strings or `attr()` | Text and layout containers | Text spans or text boxes | Editable runs or text boxes |
+| `::before` / `::after` with strings, `attr()` or `counter()` | Text and layout containers | Text spans or text boxes | Editable runs or text boxes |
+| `text-overflow: ellipsis`, `line-clamp` | Fixed-width, single-column text boxes | Shortened text | Editable visible text; truncation is reported as a warning |
 | `white-space`, `line-height`, and inline typography | Text runs and paragraphs | Text spans and spacing | Editable text and paragraph spacing. Font substitution and later edits can change wrapping. |
 | Cell fills, text formatting, and structural selectors | Native tables and cells | Cell fills and formatted text | Editable cells and retained merges |
 | Item fills, borders, and text colour | Explicit SmartArt items | Styled items | Native SmartArt item styling |
@@ -397,7 +400,7 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
 | `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
 | Project-local `@import` and `@layer` | Stylesheet rules | Resolved during compilation | Editable styled objects |
-| `@container` with fixed inline size | Stylesheet rules | Resolved against an explicitly sized ancestor | Editable styled objects |
+| `@container` width queries | Stylesheet rules | Resolved against the container's laid-out content width, including percentage, Flexbox and Grid sizes | Editable styled objects |
 | `@supports`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
 | Other layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
 | Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |

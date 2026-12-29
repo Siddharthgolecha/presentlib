@@ -59,7 +59,7 @@ Deck scripts can build these arrays with [`presentlib.motion`](js-templates.md#m
 </deck>
 ```
 
-Deck scripts run during compilation in CLI, Studio and Python. In Playground, pass the array as literal JSON.
+Deck scripts run during compilation in the CLI, Studio, Python and the Playground, which expands them in a separate script worker. With the direct WebAssembly exports, pass the array as literal JSON.
 
 ```html
 <deck title="Route order">

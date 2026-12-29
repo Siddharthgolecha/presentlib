@@ -94,7 +94,7 @@ Both exit with `1` even without `--strict`. Warnings print as `warning [slide N 
 error [slide 2 (47:5)]: <diagram engine="steps">: external diagram providers require a configured CLI or Studio host
 ```
 
-Advisories print as `advisory [line:col]: <message>`, with a slide number as well when they belong to an element. They report input that presentlib skipped or replaced: CSS it cannot apply, a `var()` that is never declared, an unknown value such as `theme="nonesuch"`, a deck setting or `<style>` block placed on a slide, a CSS property written as an attribute, a misspelt attribute, or an unrecognised HTML tag. `lint` and `build` print them, but `--strict` does not count them, so a deck with only advisories passes `lint --strict` and `build --strict`. Read them anyway: each one is something in your source that has no effect, or not the effect you wrote.
+Advisories print as `advisory [line:col]: <message>`, with a slide number as well when they belong to an element. They report input that presentlib skipped or replaced: CSS it cannot apply, a `var()` that is never declared, an unknown value such as `theme="nonesuch"`, a deck setting or `<style>` block placed on a slide, a CSS property written as an attribute, a misspelt attribute, or an unrecognised HTML tag. `lint` and `build` print them, but `--strict` does not count them, so a deck with only advisories passes `lint --strict` and `build --strict`. Read them anyway: each one is something in your source that has no effect, or not the effect you wrote. To make the advisories for unsupported HTML tags and CSS selectors, declarations and values fail the command, add `--fail-on-unsupported` to `lint` or `build`.
 
 ## A broken deck and its fix
 
@@ -197,7 +197,7 @@ A wrapped label still fits inside the card, so plain lint has nothing to report.
 ```
 
 ```css
-/* 1. A row already fills the slide's content box. */
+/* 1. calc() in one unit, or no width at all: a row already fills the slide's content box. */
 .cards { gap: 16pt; }
 ```
 
@@ -220,7 +220,7 @@ A wrapped label still fits inside the card, so plain lint has nothing to report.
 
 `size` and `theme` on a `<slide>` print `'size' on <slide> is ignored. Set it on <deck>.` and the same for `theme`. `align` on a heading prints nothing, because it is a valid attribute that positions children. The heading text stays where it was.
 
-Advisories do not fail `--strict`. A selector that matches no elements still produces no diagnostic.
+Advisories do not fail `--strict`; add `--fail-on-unsupported` to make the ones for unsupported HTML and CSS fail. A selector that matches no elements still produces no diagnostic.
 
 ## Looking at the layout
 
@@ -503,16 +503,17 @@ These inputs build in strict mode. Check the advisory lines for skipped declarat
 
 | You write | What happens | Do this instead |
 |---|---|---|
-| `@import`, `@keyframes` (also `@layer`, `@supports`, `@container`) | The rule is skipped: `unsupported CSS rule` for `@import`, `unsupported CSS at-rule` for the others. Nothing is imported, and the next rule still applies. | `<link rel="stylesheet">`, [PowerPoint animation presets](../animations.md) |
-| `:hover`, `:has()` and other browser states | The whole rule is skipped: `unsupported or invalid CSS selector`. | A plain class |
+| `@keyframes`, `@supports` | The rule is skipped: `unsupported CSS at-rule`. The next rule still applies. | [PowerPoint animation presets](../animations.md) |
+| `@import` in an inline `<style>`, or after another rule | Nothing is imported: `CSS @import … cannot be resolved from an embedded stylesheet` or `CSS @import must precede all rules at the top level`. Only a `@layer` order statement may come before the imports. | Put the `@import` lines at the top of a linked stylesheet (`<link rel="stylesheet">` or `--css`) |
+| `:hover` and other browser states, or `:has()` inside `:is()`, `:not()` or `:where()` | The whole rule is skipped: `unsupported or invalid CSS selector`. | A plain class, or `:has()` at the top level of the selector |
 | `outline`, `filter` | The declaration is skipped: `unsupported CSS declaration`. | `border` |
 | A supported property with an invalid value (`padding: banana`) | The declaration is skipped: `unsupported CSS declaration`. The previous value stays. | Check the value in the [CSS reference](../css-reference.md) |
 | `calc()` that multiplies two dimensions (`calc(100% * 40pt)`) | The declaration is skipped. The previous value stays. | Multiply a dimension by a unitless number, such as `calc(100% * 0.4)`. |
-| `var(--name)` that is never declared, such as `var(--primary)` | The declaration is skipped with an `unresolved or unsupported CSS value for` advisory. | Declare `--name`, or write the bare token (`primary`) |
+| `var(--name)` that is never declared, such as `var(--primary)` | An `unresolved or unsupported CSS value for` advisory, and the property is reset to its initial or inherited value, as in CSS, rather than keeping an earlier declaration. | Declare `--name`, add a fallback (`var(--name, primary)`), or write the bare token (`primary`) |
 | `transform: scale(2)` on text | Not applied: `CSS transform cannot be expressed for this editable element`. | A larger `font-size`, `width` and `height` |
 | `grid-template-columns: repeat(auto-fit, 1fr)` | The declaration is skipped because auto-repeat needs a definite length or percentage for each track. | Use `repeat(auto-fit, minmax(160pt, 1fr))` to fit columns with a minimum width. |
 
-These work as in a browser and need no workaround: `calc()`, `min()`, `max()` and `clamp()` in compatible units; `em`, `rem`, `vw`, `vh`, `vmin` and `vmax`; `@media` on the slide size and orientation; attribute selectors; the `+` and `~` combinators; `:not()`, `:is()` and `:where()`; `::before` and `::after` with `content`; `white-space`; `transform: scale()` on shapes and pictures; and custom properties declared on any selector, not only `:root`. The [CSS reference](../css-reference.md) lists the accepted values, and its [compatibility table](../css-reference.md#compatibility-and-editability) lists what is skipped.
+These work as in a browser and need no workaround: `calc()`, `min()`, `max()` and `clamp()`, including percentages mixed with lengths in sizes and offsets; project-local `@import`, `@layer` and `:has()`; `@container` width queries; `repeat(auto-fit, minmax(…))`; logical margins and padding; `font-family` fallback lists; CSS counters; `em`, `rem`, `vw`, `vh`, `vmin` and `vmax`; `@media` on the slide size and orientation; attribute selectors; the `+` and `~` combinators; `:not()`, `:is()` and `:where()`; `::before` and `::after` with `content`; `white-space`; `transform: scale()` on shapes and pictures; and custom properties declared on any selector, not only `:root`. The [CSS reference](../css-reference.md) lists the accepted values, and its [compatibility table](../css-reference.md#compatibility-and-editability) lists what is skipped.
 
 ### Misplaced attributes and elements
 

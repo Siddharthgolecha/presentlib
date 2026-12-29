@@ -191,9 +191,10 @@ Everything below is a plan. None of it exists yet, and the order is not a commit
 ### Virtual file system
 
 Today a project is a flat map of text files plus registered binary assets, passed or registered by
-path. A virtual file system would give the compiler a real, in-memory directory tree with a base
-directory, so `<include>`, `<slide src>`, `<link href>`, templates and `@font-face` could resolve
-like they do for the CLI. It needs a file-access abstraction in the Rust core (the core currently reads
+path. `<include>`, `<slide src>`, `<link href>`, `@import`, `<deck template>`, `@font-face` and
+script imports already resolve against that map by project-relative path (see
+[Playground: supported subset](playground.md#supported-subset)). A virtual file system would replace
+the map with a real, in-memory directory tree with a base directory and the CLI's file semantics. It needs a file-access abstraction in the Rust core (the core currently reads
 the host file system directly), a path-normalisation and escape-prevention policy, and a way to
 sync the tree between the UI, the SDK and the worker. This is the prerequisite for most of the items
 below.

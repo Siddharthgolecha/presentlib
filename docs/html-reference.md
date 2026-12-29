@@ -90,7 +90,7 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `title` | text. Falls back to `<title>` in `<head>`. | none |
 | `theme` | `default`, `plex`, `dark`. Unknown names use `default`. | `default` |
 | `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. With `template`, the template's slide size is used unless `size` is set. | `16:9` |
-| `start-slide-number` | First displayed slide number for `<slide-number />` and native slide-number fields. Hyperlinks and Zoom targets still use physical slide order. | `1` |
+| `start-slide-number` | First displayed slide number for `<slide-number />` and native slide-number fields, an integer from 0 to 32767. Other values are ignored without a warning. Hyperlinks and Zoom targets still use physical slide order. Decompile keeps it, and `verify --native` compares it. | `1` |
 | `author`, `subject`, `company`, `description`, `keywords` | Document properties written to `docProps/core.xml` and `docProps/app.xml`. | none |
 | `template` | Path to a corporate `.pptx` or `.potx`. Its theme colours and fonts become the deck theme (unless `theme` is set), and its slide masters, layouts and media are copied into the output. See [Templates](#templates). | none |
 | `footers` | `template`: every slide whose template layout has a footer or slide-number placeholder, and that binds neither itself, gets one, with the footer text the layout holds (such as the company name) and a live slide number. A slide marked `no-footer` or `no-master` is left out. `none` adds nothing. | `none` |
@@ -102,7 +102,7 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | Attribute | Meaning |
 |---|---|
 | `name` | Slide name. |
-| `hidden` | Omit this slide from sequential presentation. It remains in the editable deck and can still be selected or linked to directly. `hidden="false"` keeps it visible. |
+| `hidden` | Omit this slide from sequential presentation. It remains in the editable deck and can still be selected or linked to directly. `hidden="false"` keeps it visible. Decompile keeps it, and `verify --native` compares it. |
 | `notes` | Speaker notes. A `<notes>` child overrides it. |
 | `layout` | `column` (default), `row`, `grid`, `stack`. |
 | `columns` | Grid track definition when `layout="grid"`. See [`<grid>`](#layout-containers). |
@@ -166,7 +166,7 @@ JPEG, and WebP previews are supported.
 - `lint --strict` and `build --strict` check the deck against its template. `template-exception="rule: reason"` on an element, a container or a slide accepts a finding of that rule there. Separate several with `;`. See [Conformance](guide/07-templates-and-reuse.md#conformance).
 - Inside a `<layout name="..." type="obj" master="Dark">`, an element with `placeholder=` declares a placeholder. `presentlib template build` writes such layouts into a copy of a template. See [Extending a template](guide/07-templates-and-reuse.md#extending-a-template).
 
-Templates are read from disk, so they are not available in the WebAssembly build.
+The CLI and Python read templates from disk. The [Playground](playground.md#using-a-powerpoint-template) and the browser SDK read an uploaded `.potx` or `.pptx` from the project, so `template`, `bind` and `footers="template"` work there too. Reusing a slide with `<slide pptx=...>`, the `template` commands, and conformance checks need the CLI.
 
 `<layout name="section">` on `<deck>` defines a reusable slide layout referenced via `<slide layout="section">`. `<slot />` marks where slide content sits: the slide is laid out inside the slot's rectangle, so slide padding, gap and alignment apply there. A slot grows to fill free space (`flex="1"`) unless it has a `flex`, `width` or `height`. Only the first `<slot />` in a layout is used. A layout without a slot is a backdrop drawn behind a full-page slide. The layout root is matched by the `layout` CSS selector, not `slide`. Use corporate layouts for PPTX export when a corporate template is active.
 
@@ -174,6 +174,7 @@ Templates are read from disk, so they are not available in the WebAssembly build
 
 - `<style>` and `<link rel="stylesheet" href="x.css">` are collected at the deck level, in document order. A `<style>` placed inside a `<slide>` is ignored.
 - Stylesheets passed with the CLI `--css` flag are applied after those in the file.
+- `@import "file.css"` works in linked and `--css` stylesheets, resolved from the importing file inside the project. It is not resolved from an inline `<style>`. See [CSS reference: at-rules](css-reference.md#selectors).
 - A `<link>` with no `rel` is treated as a stylesheet.
 
 ## Composing files
@@ -184,6 +185,7 @@ Templates are read from disk, so they are not available in the WebAssembly build
 | `<slide src="slides/02.html" name="X" transition="fade" />` | Loads the file as the slide body. If the file contains its own `<slide>`, the attributes of the referencing tag are merged in without overriding. |
 | `<link rel="component" href="components.html" />` | Loads `<component>` definitions (see [JS and Templates](js-templates.md)). |
 | `<script src="scripts/data.js"></script>` | Loads a script (see [JS and Templates](js-templates.md)). |
+| `<script type="module" src="scripts/main.js" namespace="report"></script>` | Loads an ES module. Relative `import`s resolve from the importing file; the entry's exports are available to deck expressions, or under `moduleExports.report` with `namespace`. See [ES modules](js-templates.md#es-modules). |
 
 Paths are relative to the file that contains the reference, except script and data-file paths, which are relative to the main deck (see [JS and Templates](js-templates.md#sandbox)). Includes are resolved before scripts and templates run. Example: [`examples/guide/08-integration/multifile/`](../examples/guide/08-integration/multifile/deck.html).
 
@@ -195,13 +197,13 @@ These work on any element that becomes a slide node.
 |---|---|
 | `id`, `class` | Targets for CSS selectors. `class` accepts several space-separated names. |
 | `style` | Inline CSS declarations. |
-| `hidden` | Bare or `true`: removes an element from layout, SVG, and PPTX output. On `<slide>`, this instead skips the slide in sequential presentation. |
+| `hidden` | Bare or `true`: removes an element from layout, SVG, and PPTX output. `hidden="false"` keeps it. On `<slide>`, `hidden` instead skips the slide in sequential presentation. |
 | `lang` | Language tag (e.g. `en-GB`, `ar-SA`), inherited by descendants and emitted as OOXML `<a:rPr lang="...">`. |
 | `dir` | Text direction (`ltr` or `rtl`), inherited by descendants and emitted as OOXML `<a:pPr rtl="1">` when `rtl`. |
 | `title` | Tooltip text attached to links (`a:hlinkClick`) and `<abbr>` spans. |
 | `aria-label`, `aria-hidden` | Accessibility parity with `alt` and `decorative`. |
 | `morph-id` | Match an editable object or explicit group to the object with the same name on an adjacent slide. |
-| `group` | Emit the element's children as one PowerPoint group. `group="false"` turns it off. The `<group>` tag does the same. |
+| `group` | Emit the element's children as one PowerPoint group. `group="false"` turns it off. The `<group>` tag does the same. A CSS `rotate()` or uniform `scale()` on a group turns the whole group around its `transform-origin`, with its children and connectors still editable; a flip or non-uniform scale on a group is skipped with an advisory. |
 | `animate` | `appear`, `fade`, `fly-in` (`fly_in`, `fly`), `wipe`, `zoom`, `float-in`, `split`, `fade-out`, `disappear`, `pulse`, `grow`. |
 | `animate-trigger` | `on-click` (default), `with-previous`, `after-previous` (aliases `click`, `with`, `after`). |
 | `animate-delay` | Delay in milliseconds (optional `ms` suffix). Default `0`. |
@@ -213,7 +215,7 @@ Presentational attributes are shortcuts for CSS properties. They override styles
 
 | Attribute | CSS property |
 |---|---|
-| `width`, `height`, `flex`, `gap`, `padding`, `margin`, `opacity`, `border` | same name |
+| `width`, `height`, `flex`, `gap`, `padding`, `margin`, `margin-top`, `margin-bottom`, `line-height`, `opacity`, `border` | same name |
 | `row-gap`, `column-gap` (also with `_`) | same name |
 | `align` | `align-items` (cross axis, not text alignment) |
 | `justify` | `justify-content` |
@@ -400,8 +402,12 @@ on an individual path. The shape's fill and outline apply to the other paths.
 When its paths use literal coordinates, decompile can also retain supported
 DrawingML guides, adjustment values, handles, connection sites, and custom text
 bounds in `native-geometry`. A connector can preserve a native, zero-based site
-index with `from-site` or `to-site`. Formula-driven path coordinates still
-produce a round-trip warning.
+index with `from-site` or `to-site`. A native path whose points are formulas
+rather than literal numbers, or that uses `arcTo`, cannot be recovered: decompile
+replaces the whole shape with its bounding rectangle and warns `Custom vector path
+(<a:custGeom>) approximated as bounding rectangle`. When only the optional guides,
+handles, sites or text bounds are unsupported, decompile keeps the path and warns
+about the metadata it dropped.
 
 ### `<img>` / `<image>`
 
@@ -410,11 +416,15 @@ produce a round-trip warning.
 | `src` | path relative to the deck | empty |
 | `fit` | `contain`, `cover`, `stretch` | `contain` |
 | `crop` | `top, right, bottom, left` percentages/fractions | none |
+| `mask-polygon`, `mask-path` | Written by decompile to keep a native picture mask: `mask-polygon` for straight-edged masks, `mask-path` for curved or compound ones. To clip a picture yourself, use CSS [`clip-path: polygon(...)`](css-reference.md#visual). | none |
 
 A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#vector-graphics-icons-and-media)). CSS `border-radius` clips the picture to a rounded rectangle, or to an ellipse/circle when the radius is at least half the shorter side (`border-radius: 999pt` makes a circular avatar).
 
-Decompilation retains supported native picture masks as `mask-path`, including
-quadratic Bézier segments, without flattening the picture or discarding its crop.
+Decompilation retains supported native picture masks as `mask-polygon` or
+`mask-path`, including quadratic Bézier segments, without flattening the picture or
+discarding its crop. A compound mask keeps its holes in the SVG preview; where
+PowerPoint's knockout would differ, decompile reports it. A mask it cannot read
+becomes the picture's bounding rectangle with a warning, which `--strict` rejects.
 
 ### `<picture>` and `<source>`
 
@@ -467,6 +477,8 @@ Embed a local, self-contained binary glTF 2.0 file as an editable PowerPoint 3D 
 
 `poster` points to a local PNG. It supplies the static SVG preview and the PowerPoint fallback. The Playground editor can render the GLB at its initial view; it keeps the poster if rendering is unavailable. Prepare the poster to match the initial view. `pitch`, `yaw`, and `roll` rotate about X, Y, and Z in degrees between -360 and 360. The default angle is zero on each axis.
 
+Browser model animation is not supported, and static SVG exports always use the poster. `presentlib inspect --native deck.html` lists each model's identity, asset size and view, and `presentlib verify --native` compares them after a round trip.
+
 The editable object and its camera and placement survive decompilation and rebuild. Decompilation writes an optional `native-view` with the recovered PowerPoint view values. The decompiler reports view features it cannot preserve, such as custom lighting and model-specific animations.
 
 [Runnable cube example](../examples/model3d/deck.html)
@@ -475,7 +487,8 @@ The editable object and its camera and placement survive decompilation and rebui
 
 | Attribute | Meaning |
 |---|---|
-| `src` | Media file (`mp4`, `webm`, `mov`, `mp3`, `wav`, `m4a`, `ogg`) relative to the deck |
+| `src` | Media file relative to the deck: `mp4`, `webm` or `mov` for `<video>`; `mp3`, `wav`, `m4a` or `ogg` for `<audio>` |
+| `caption-placement` | `<video>` only: `media` (default) or `slide`, where PowerPoint draws the captions of a `<track>` |
 | `poster` | Image shown before playback. A dark play-button card is generated when absent. |
 | `autoplay` | Start automatically when the slide appears |
 | `loop` | Repeat playback |
@@ -503,7 +516,7 @@ PowerPoint caption placement is recorded as `caption-placement="media"` (default
 </video>
 ```
 
-PowerPoint uses its own caption setting. Decompile preserves embedded WebVTT bytes, labels, and languages, and keeps the `kind` and `default` authored in Presentlib. [PowerPoint Track Part](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/dc11428a-4c7e-4e40-a94d-e78631c54bd5)
+A track file that does not start with a `WEBVTT` header warns, so `--strict` fails. PowerPoint uses its own caption setting. Decompile preserves embedded WebVTT bytes, labels, and languages, and keeps the `kind` and `default` authored in Presentlib. [PowerPoint Track Part](https://learn.microsoft.com/en-us/openspecs/office_standards/ms-pptx/dc11428a-4c7e-4e40-a94d-e78631c54bd5)
 
 ## Diagrams
 
@@ -577,6 +590,8 @@ Block LaTeX. The element text is the formula.
 ```html
 <math>E = mc^2</math>
 ```
+
+Keep the rows of a derivation in one `\begin{aligned} … \end{aligned}` block, with an alignment tab written as `&amp;` before each equals sign. Rows of unequal length line up in PowerPoint, in the SVG preview and in width checks, and decompile keeps the tabs. In a template text slot, `margin-top` and `margin-bottom` on a display `<math>` set the space above and below it; both default to zero. See [Display equations in a template text slot](guide/03-content.md#display-equations-in-a-template-text-slot).
 
 ## Code blocks
 
@@ -896,6 +911,6 @@ Inspect the native PowerPoint slideshow for timing, editing, and text flow.
 
 Keep the authored deck when you need to regenerate these controls. A decompile
 and rebuild keeps text columns, writing modes, paragraph indents, tab stops,
-list numbering, preset shape adjustments and paragraph animations, but it
-flattens a nested list to one level and loses its markers. Run native
+list numbering, nested lists with their markers, preset shape adjustments and
+paragraph animations. Run native
 verification on your deck to see which signatures survive. [Extension example](../examples/guide/08-integration/extensions/README.md)

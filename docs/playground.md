@@ -75,7 +75,7 @@ The playground is the WebAssembly build of the compiler, so it supports a subset
 | --- | --- |
 | HTML and CSS | The same parser, cascade and layout as the CLI, including Flexbox, Grid, tables, charts, shapes, equations and diagrams that need no external tool |
 | Scripting | A separate QuickJS worker expands scripts and templates at build time. Add local JS, CSV, and JSON as project files. See [JavaScript and templates](js-templates.md) and the [library visits example](../examples/guide/05-data-driven-decks/modules/deck.html). |
-| Playback | Fullscreen plays [transitions](transitions.md) and [object animations](animations.md), including sounds and music from imported project assets. Pass literal JSON to `animate-sequence`. |
+| Playback | Fullscreen plays [transitions](transitions.md) and [object animations](animations.md), including sounds and music from imported project assets. `animate-sequence` takes literal JSON or a script expression such as `{{ steps }}`. |
 | Project files | `<include>`, `<slide src>`, `<link href>` and `<deck template>` resolve against the uploaded project files and assets. |
 | Corporate templates | Upload a `.potx` or `.pptx` for its slide masters, layouts, and themes. The exported deck retains its native placeholders. |
 | Fonts | Only the **bundled** fonts, plus fonts you add. Operating-system fonts are never used |
@@ -100,7 +100,7 @@ and use a layout name from the file. For example, upload
 
 The preview uses inherited slide size, backgrounds, theme colors, and placeholder positions and
 formatting. PowerPoint displays the full inherited slide master and layout artwork after export.
-Template inspection and migration commands run in the native CLI.
+Template inspection and migration commands, `<slide pptx=...>` slide reuse, and the template conformance and `--fidelity` checks of `lint --strict` and `build --strict` run in the native CLI.
 
 ## Browser preview versus PowerPoint
 
@@ -156,6 +156,9 @@ the tab:
 | Slides | 200 |
 | Assets (per file / total / count) | 16 MiB / 64 MiB / 512 |
 | Layout nodes | 100 000 |
+| Script time | 500 ms per compile, with a 4-second watchdog that restarts the script worker |
+| Loop iterations | 500 per `p-for` |
+| JavaScript, CSV and JSON project files read by scripts | 8 MiB together |
 
 A compile that runs longer than 10 seconds is stopped: the worker is restarted, your assets and fonts
 are re-registered, and a `compile-timeout` diagnostic is shown. A WebAssembly trap is handled the
@@ -207,7 +210,8 @@ Editor shortcuts:
 | `internal-panic` | A compiler bug. The page recovered by restarting the worker. Please [report it](https://github.com/Siddharthgolecha/presentlib/issues) with the deck. |
 | `limit-exceeded` | One of the [limits](#limits) was reached. |
 | `script-expansion` | Deck JavaScript or template expansion failed. The diagnostic gives the script or element location when available. |
-| `script-timeout` | The script exceeded its time budget. Correct the script and compile again. |
+| `script-timeout` | The script exceeded its time budget. Correct the script and compile again. A script that stops responding is ended after 4 seconds and the next compile starts a fresh script worker. |
+| `unsupported-script` | The request was compiled without script expansion, for example by an SDK caller with `scriptMode: "disabled"` or through the direct WebAssembly exports. Compile through the Playground or `PresentlibClient` with the default `scriptMode: "isolated"`. |
 | `invalid-template` | The uploaded PowerPoint file cannot be used as a template. Check the file format and the named package part in the diagnostic. |
 | `missing-asset` or `missing-font` | The file is not in the project. Add the file through the editor and reference it by its project path. |
 | Text looks different in PowerPoint | See [Browser preview versus PowerPoint](#browser-preview-versus-powerpoint). |

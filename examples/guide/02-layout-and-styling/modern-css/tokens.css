@@ -1,0 +1,10 @@
+/* Theme tokens and the figure counter. :root keeps custom properties and counter-reset. */
+:root {
+  --gap: 12pt;
+  --radius: 6pt;
+  --focus: orange;   /* Sub-Saharan Africa, wherever it appears */
+  --others: subtle;  /* every other region */
+  --font-heading: "Helvetica Neue";
+  --font-body: "Helvetica Neue";
+  counter-reset: figure;
+}

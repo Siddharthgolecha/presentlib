@@ -134,8 +134,8 @@ for (const key of ["electricity", "gdpPerCapita"]) {
   [0, 1].forEach(i => between(world[key][i], regions.map(r => r[key][i]), `${key} in ${profile.years[i]}`));
 }
 
-// Highlights, derived rather than typed. A loop hands each item to the template as a copy,
-// so the highlights are stored as flags on the items instead of compared with ===.
+// Highlights, derived rather than typed. Each one is stored as a flag on its item, so the
+// template reads it directly instead of repeating the comparison.
 export const ranked = regions.slice().sort((a, b) => b.latest - a.latest);
 const leader = ranked[0];
 export const laggard = ranked[ranked.length - 1];
@@ -221,11 +221,11 @@ The `p-for` attribute repeats its host element once per collection item. The ove
 
 | Directive form | Behavior |
 |---|---|
-| `p-for="item in expr"` | Iterates over each element in an array expression. |
-| `p-for="(item, i) in expr"` | Provides both the current item and a zero-based index `i`. |
+| `p-for="item in expr"` | Iterates over each element of an array, or each value of a plain object. |
+| `p-for="(item, i) in expr"` | Also provides the zero-based array index, or the object's key, as `i`. |
 | `p-for="n in 5"` | Iterates numeric indices `0..4`. |
 
-If the expression evaluates to `null`, `undefined`, or an object, no elements are rendered. Invalid loop syntax raises a build error: `Invalid p-for syntax`. Each `p-for` runs at most 5,000 times by default, over an array or a number. A longer loop stops the build with `template expansion limit exceeded`. Set `--template-iterations` on `build`, `lint`, `inspect`, `dev` or `verify` to change the limit.
+If the expression evaluates to `null`, `undefined`, a string or anything else that is not an array, plain object or number, the build stops with `Unsupported p-for input type`. Invalid loop syntax raises a build error: `Invalid p-for syntax`. Each `p-for` runs at most 5,000 times by default (500 in the Playground), over an array, an object or a number. A longer loop stops the build with `template expansion limit exceeded`. Set `--template-iterations` on `build`, `lint`, `inspect`, `dev` or `verify` to change the limit.
 
 **Loop bindings keep their JavaScript identity.** A template can call an item method or compare an item to a saved object using `===`. This example computes the highlight flag in the deck script alongside the rest of the derived data.
 
@@ -345,6 +345,61 @@ The example's source line is a template. It is defined once, and every English s
 
 It contains no expressions, so it also expands in WebAssembly builds.
 
+## Modules, typed props and style variables
+
+[`modules/deck.html`](../../examples/guide/05-data-driven-decks/modules/deck.html) is a two-slide deck that loads its data through an ES module and draws one bar per branch.
+
+### ES modules
+
+```html
+<script type="module" namespace="library" src="scripts/summary.js"></script>
+```
+
+[`scripts/summary.js`](../../examples/guide/05-data-driven-decks/modules/scripts/summary.js) imports its rows from a second module, with a path relative to itself:
+
+```js
+import rows from "./visits.js";
+
+export default loadJSON("data/metadata.json").title;
+export const visits = rows;
+export const total = rows.reduce((sum, row) => sum + row.visits, 0);
+```
+
+- `type="module"` runs the file as an ES module, so `import` and `export default` work. Relative imports resolve from the importing file. `loadJSON` and `loadCSV` paths still resolve from the main deck.
+- `namespace="library"` keeps the exports out of the global scope. Templates read them as `moduleExports.library.total` and `moduleExports.library.default`. Without `namespace`, named exports are deck variables, like those of a classic script.
+- See [ES modules](../js-templates.md#es-modules) for the naming rules.
+
+### Typed props, object loops and style variables
+
+The second slide builds a plain object keyed by branch in a classic script, then loops over it:
+
+```html
+<script>
+  // Scripts run in document order, so the module above has already run.
+  const byBranch = Object.fromEntries(moduleExports.library.visits.map(row => [row.branch, row.visits]));
+  const most = Math.max(...Object.values(byBranch));
+</script>
+```
+
+```html
+<component name="branch-bar">
+  <row class="branch" p-style-vars="{{ { '--branch-fill': busiest ? 'primary' : 'muted' } }}">
+    <p flex="1">{{ label }}</p>
+    <p>{{ visits }} visits</p>
+  </row>
+</component>
+```
+
+```html
+<branch-bar p-for="(visits, branch) in byBranch" label="{{ branch }}" visits="{{ visits }}"
+            bind:busiest="{{ visits === most }}" />
+```
+
+- **Object loops.** `(visits, branch) in byBranch` iterates a plain object: the first name takes each value, the second its key, in JavaScript key order.
+- **Typed props.** `bind:busiest` passes the boolean itself. Written as `busiest="{{ … }}"`, the prop would be the string `"false"`, which is truthy. A `bind:` value must be exactly one `{{ expression }}`, and only a component call accepts it.
+- **Style variables.** `p-style-vars` sets the custom property `--branch-fill` on the row, and the deck's `.branch { background: var(--branch-fill); }` rule paints it. The stylesheet itself is never interpolated. Only names that start with `--` are kept.
+- Scripts run in document order. The classic script comes after the module, so it can read `moduleExports`; before it, `moduleExports is not defined`.
+
 ## Built-in components
 
 presentlib provides four built-in components available without prior declaration:
@@ -445,9 +500,9 @@ JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds
 
 ## Edge cases and considerations
 
-- **Component props evaluate as strings:** Passing a boolean expression like `below="{{ r.gap < 0 }}"` passes the string `"true"` or `"false"`. In JavaScript, non-empty strings are truthy, so `"false"` evaluates as true. Pass numbers (`below="{{ r.gap < 0 ? 1 : 0 }}"`) or compare string values explicitly (`below === 'true'`).
+- **Component props evaluate as strings:** Passing a boolean expression like `below="{{ r.gap < 0 }}"` passes the string `"true"` or `"false"`. In JavaScript, non-empty strings are truthy, so `"false"` evaluates as true. Use `bind:below="{{ r.gap < 0 }}"` to pass the boolean itself; see [Typed props, object loops and style variables](#typed-props-object-loops-and-style-variables).
 - **A leading `+` is lost.** A prop that parses as a number arrives as a number, so `value="+60.7"` becomes `60.7`. The example appends a unit (`value="{{ pts(r.gain) }} pts"`), which keeps the value a string. A value that starts with the minus sign `−` (U+2212) is not a number, so it stays as written.
-- **Loop items are copies.** Compare items by a key, or store flags on them in the script ([`p-for`](#p-for)).
+- **Loop items keep their identity.** `item === leader` works inside a loop, and so do item methods ([`p-for`](#p-for)).
 - **Component prop scope.** Use `props.class` for a reserved name and `props.label` when a script variable named `label` already exists.
 - **A misspelt component tag builds as a box.** `<fact-crad>` prints `Undefined component <fact-crad> was lowered as a generic box` and does not fail `--strict`, so read the advisories.
 - **`<script>` belongs on the deck.** A `<script>` inside a `<slide>` still runs, in the same global scope as the others, and prints `<script> inside <slide> has no slide scope. Move it to deck level.`
@@ -455,7 +510,7 @@ JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds
 - **`{{ }}` in `<style>` blocks:** Stylesheets are parsed as static CSS before template evaluation. Interpolation expressions inside `<style>` are not evaluated. Pass dynamic colors or sizes via element attributes or inline `style="..."`.
 - **Empty CSV values:** Missing or empty cells in CSV rows parse as empty strings `""` rather than `null` or `0`. Use `Number(r.val) || 0` when performing arithmetic on optional columns.
 - **Loop limit:** A `p-for` over more than 5,000 items, or a number above 5,000, stops the build. Raise the limit with `--template-iterations`, or aggregate the data in the script.
-- **WebAssembly limitations:** In WebAssembly environments (`presentlib-wasm`), `<script>` blocks are dropped and template expressions remain unexpanded. Static components and templates still expand. Compile data-driven decks using the CLI or Python library before distribution.
+- **WebAssembly limitations:** The [Playground](../playground.md) and its SDK expand scripts in an isolated worker, with the Playground's tighter limits. The direct `presentlib-wasm` exports do not: `<script>`, `<component>` and `p-*` attributes are `unsupported-script` errors, and `{{ }}` is printed literally with a warning. Static `<template id>` definitions still expand there. Use the CLI, Python or the Playground SDK for data-driven decks.
 
 ## Debugging with inspect
 

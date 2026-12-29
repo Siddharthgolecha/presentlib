@@ -199,7 +199,7 @@ A path that does not exist warns `missing-asset: image 'missing.png' could not b
 | Review diffs mix every slide | One file per slide |
 | Works with every interface | Needs a file system, or every file passed to WebAssembly as an asset |
 
-The last row is the main trade-off. A split deck that uses scripts, such as this one, needs the CLI, Python or Rust. For WebAssembly, expand the scripts first and pass the remaining files as assets (see [WebAssembly](#webassembly)).
+The last row is the main trade-off. A split deck that uses scripts, such as this one, needs the CLI, Python, Rust or the Playground SDK's script worker. For the direct WebAssembly exports, expand the scripts first and pass the remaining files as assets (see [WebAssembly](#webassembly)).
 
 ## Python
 
@@ -359,7 +359,7 @@ Registered callbacks run in the compiler process with the host's authority. WebA
 
 ## WebAssembly
 
-Use WebAssembly when a browser or Node process owns the input and the output and the deck needs no scripts or templates.
+Use the direct WebAssembly exports when a browser or Node process owns the input and the output and the deck needs no scripts or templates. For scripted decks in a browser, use the Playground SDK's `PresentlibClient`, which expands scripts in an isolated QuickJS worker (`scriptMode: "isolated"`, the default) before it compiles.
 
 ### Minimal example
 
@@ -429,7 +429,7 @@ Compilation errors are thrown as strings. Run `lint_html` before compiling and s
 
 ### Alternative: expand with the CLI, compile in the browser
 
-If you need scripts but want to compile in a browser, expand the deck on a server first and send only the expanded result, with its files as assets. The alternative is to build the whole deck on the server with the CLI or Python and send the `.pptx` instead. Choose WebAssembly only when sending the deck to a server is not an option.
+If you need scripts in a browser without the Playground SDK, expand the deck on a server first and send only the expanded result, with its files as assets. The alternative is to build the whole deck on the server with the CLI or Python and send the `.pptx` instead. Choose WebAssembly only when sending the deck to a server is not an option.
 
 ## Diagram providers
 

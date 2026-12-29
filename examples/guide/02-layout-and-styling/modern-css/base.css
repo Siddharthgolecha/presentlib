@@ -1,0 +1,9 @@
+/* The base layer is declared first, so every later layer and unlayered rule overrides it. */
+@layer base {
+  slide { padding: 28pt 44pt; gap: 12pt; }
+  h1 { font-size: 24pt; }
+  p { font-size: 12pt; }
+  .note { font-size: 12pt; color: muted; }
+  .source { font-size: 9.5pt; color: muted; }
+  .card { background: surface; border-radius: var(--radius); padding: 10pt 12pt; gap: 4pt; }
+}
