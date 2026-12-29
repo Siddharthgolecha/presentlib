@@ -223,7 +223,7 @@ pub(in crate::html) fn select_media_sources(
                     unsupported += 1;
                     return None;
                 }
-                let resolved = files.available_media_source(src);
+                let resolved = files.available_media_source(src, source.source_file.as_deref());
                 unavailable += usize::from(resolved.is_none());
                 resolved
             });

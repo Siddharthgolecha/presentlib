@@ -359,6 +359,24 @@ mod tests {
     }
 
     #[test]
+    fn resolves_media_sources_from_included_markup() {
+        let markup = r#"<deck><slide src="slides/clip.html"></slide></deck>"#;
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert(
+                "slides/clip.html",
+                b"<video><source src='clip.mp4'></video>".to_vec(),
+            )
+            .unwrap();
+        assets.insert("slides/clip.mp4", vec![1]).unwrap();
+        let deck = crate::parse_deck_with_assets(markup, &assets, "deck.html").unwrap();
+        assert!(
+            matches!(&deck.slides[0].root.children()[0].kind, NodeKind::Media { src, .. }
+            if src == "slides/clip.mp4")
+        );
+    }
+
+    #[test]
     fn picture_sources_follow_the_authored_slide_size() {
         let markup = r#"<deck size="SIZE"><slide><box>
             <picture><source media="(resolution: 2dppx)" src="invalid.png" />

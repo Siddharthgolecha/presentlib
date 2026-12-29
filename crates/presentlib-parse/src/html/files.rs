@@ -81,11 +81,28 @@ impl<'a> Files<'a> {
         self.project.is_some()
     }
 
-    pub(super) fn available_media_source(&self, src: &str) -> Option<String> {
+    pub(super) fn available_media_source(
+        &self,
+        src: &str,
+        source_file: Option<&Path>,
+    ) -> Option<String> {
         if src.is_empty() || src.starts_with(['/', '\\']) || src.contains([':', '\0']) {
             return None;
         }
-        let resolved = resolve_relative(&self.dir, src)?;
+        let directory = match (self.project, source_file) {
+            (Some(_), Some(path)) => parent_dir(path.to_str()?),
+            (Some(_), None) => self.dir.clone(),
+            (None, Some(path)) if path.is_absolute() => {
+                let root = std::path::absolute(self.base_dir?).ok()?;
+                path.parent()?
+                    .strip_prefix(&root)
+                    .ok()?
+                    .to_str()?
+                    .to_owned()
+            }
+            (None, _) => String::new(),
+        };
+        let resolved = resolve_relative(&directory, src)?;
         match self.project {
             Some(assets) => assets.exists(&resolved).then_some(resolved),
             None => presentlib_ir::security::read_asset(self.base_dir, Path::new(&resolved))
