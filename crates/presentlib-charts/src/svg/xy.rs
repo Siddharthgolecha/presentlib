@@ -137,7 +137,7 @@ fn scatter_label(
         .and_then(|value| text.theme.resolve_color(value))
         .unwrap_or(Color::DEFAULT_TEXT);
     let format = super::common::label_format(spec, series);
-    match spec.line_label_position {
+    match series.point_label_position(spec) {
         None | Some(presentlib_ir::LineLabelPosition::Above) => {
             super::common::value_label(
                 Point::new(point.x, (point.y - 7.0).max(plot_top + 4.0)),

@@ -256,6 +256,9 @@ fn push_series_open_tag(ser: &ChartSeries, pad: &str, out: &mut String) {
     if let Some(color) = &ser.label_color {
         put!(out, " label-color=\"{}\"", html_attr_escape(color));
     }
+    if let Some(position) = ser.label_position {
+        put!(out, " label-position=\"{}\"", position.html());
+    }
     if !ser.label_points.is_empty() {
         let indices = ser
             .label_points

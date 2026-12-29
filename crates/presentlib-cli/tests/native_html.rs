@@ -1601,6 +1601,79 @@ fn equation_prose_inherits_the_face_and_native_spaces_round_trip() {
 }
 
 #[test]
+fn per_series_label_positions_and_selected_point_formats_rebuild() {
+    let source = r#"<deck><slide><chart kind="line" width="420pt" height="220pt" categories="A,B,C">
+      <data-labels position="below" visible="false"/>
+      <series values="7,8,9" label-points="1" format='"L"00' label-position="above"/>
+      <series values="2,3,4" label-points="1" format='"M"00'/>
+    </chart></slide></deck>"#;
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let preview = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    for expected in [">L08</text>", ">M03</text>"] {
+        assert!(preview.contains(expected), "{expected}: {preview}");
+    }
+    assert!(!preview.contains(">L07</text>"));
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+    let html = &project.files.deck_html;
+    for expected in ["label-position=\"above\"", "label-position=\"below\""] {
+        assert!(html.contains(expected), "{html}");
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("deck.html");
+    std::fs::write(&path, source).unwrap();
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--fail-on-loss", "-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stdout)
+    );
+}
+
+#[test]
+fn borderless_codeblock_has_no_card_or_title_stroke() {
+    let source = r#"<deck><slide><codeblock title="Code" style="border: none">answer = 42</codeblock></slide></deck>"#;
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let preview = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert_eq!(
+        preview
+            .matches("stroke=\"none\" stroke-width=\"0.00\"")
+            .count(),
+        2,
+        "{preview}"
+    );
+    let xml = read_zip_entry(
+        &render_pptx_bytes(&layout, None).unwrap(),
+        "ppt/slides/slide1.xml",
+    );
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    for name in ["codeblock", "codeblock-title"] {
+        let properties = doc
+            .descendants()
+            .find(|node| node.has_tag_name("cNvPr") && node.attribute("name") == Some(name))
+            .unwrap();
+        let shape = properties
+            .parent_element()
+            .unwrap()
+            .parent_element()
+            .unwrap();
+        assert!(
+            shape
+                .children()
+                .find(|node| node.has_tag_name("spPr"))
+                .and_then(|props| props.children().find(|node| node.has_tag_name("ln")))
+                .is_some_and(|line| line.children().any(|node| node.has_tag_name("noFill"))),
+            "{name}: {xml}"
+        );
+    }
+}
+
+#[test]
 fn chart_categories_and_label_controls_survive_native_export() {
     let source = r#"<deck><slide><chart kind="line" categories="Jan,,Mar,Apr" show-values="true">
        <series values="1,2,3,4"/>

@@ -264,7 +264,7 @@ fn draw_line_series(
                 super::line_area::draw_point_label(
                     &fmt_label(v, label_format(spec, s)),
                     Point::new(cx, cy),
-                    spec.line_label_position,
+                    s.point_label_position(spec),
                     scale.frame,
                     color,
                     text,

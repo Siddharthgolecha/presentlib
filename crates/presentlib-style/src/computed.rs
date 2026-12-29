@@ -475,6 +475,8 @@ pub struct ComputedStyle {
     #[serde(default)]
     pub background_image: Option<BackgroundImage>,
     pub border_width: f32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub border_authored: bool,
     pub border_color: Option<Color>,
     #[serde(default)]
     pub border_style: BorderStyle,
@@ -766,6 +768,7 @@ impl ComputedStyle {
             background: None,
             background_image: None,
             border_width: 0.0,
+            border_authored: false,
             border_color: None,
             border_style: BorderStyle::Solid,
             border_sides: BorderSides::default(),

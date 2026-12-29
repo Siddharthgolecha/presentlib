@@ -447,7 +447,7 @@ pub(super) fn build_scatter_plot(
                             s.format.as_deref().or(spec.data_labels.format.as_deref()),
                             &s.label_points,
                             Some(
-                                spec.line_label_position
+                                s.point_label_position(spec)
                                     .unwrap_or(presentlib_ir::LineLabelPosition::Above),
                             ),
                             None,
@@ -536,7 +536,7 @@ pub(super) fn build_bubble_plot(
                             crate::svg::common::series_label_color(spec, s, theme),
                             s.format.as_deref().or(spec.data_labels.format.as_deref()),
                             &s.label_points,
-                            None,
+                            s.point_label_position(spec),
                             None,
                         )
                     }),

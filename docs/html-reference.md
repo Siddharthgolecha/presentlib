@@ -722,6 +722,7 @@ For labels containing commas, use `categories='"Paris, France", London'` or `<ca
 Standard chart text inherits `lang`, `dir`, and CSS `font-family`. On horizontal category axes, `dir="rtl"` puts the first category on the right. Use `<axis pos="right" />` to put a single vertical value axis on the right.
 
 - Use `<series connect-points marker="diamond" … />` to draw both a line and markers in one scatter series. Without `connect-points`, scatter draws markers only, except `marker="none"` retains the line-only behavior. Use `smooth` to curve the line.
+- Use `<series label-position="above" … />` to override the chart-wide label position on line (including combo-line), scatter, bubble, or radar series. Positions are `above`, `below`, `left`, and `right`. `label-points` selects which points show labels; `format` controls how their values are displayed.
 - Use `<axis scale="log" format="0E+0" … />` to show a tick like `1E-6` without transforming the series values. Standard value axes also accept formats such as `0.000000` or `0%`. Native charts store the Excel number format; SVG previews support the numeric formats used by data labels, including simple scientific notation.
 - Set `<ref-line label="Target" label-size="14pt" … />` to size its label independently of the axis tick labels.
 - Standard chart data-label colours resolve to RGB when the deck builds. This preserves the displayed colour across native round trips, even when the rebuilt deck does not carry the original master.

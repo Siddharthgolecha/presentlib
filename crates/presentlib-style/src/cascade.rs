@@ -635,6 +635,7 @@ pub(crate) fn style_node(
     let mut typography = cx.typography;
     let mut flex_size_authored = false;
     let mut authored_text = crate::AuthoredText::default();
+    let mut border_authored = false;
     let scoped = cx.cascade(
         site,
         &mut style,
@@ -643,11 +644,17 @@ pub(crate) fn style_node(
         |name| {
             typography.record(name);
             authored_text.record(name);
+            border_authored |= matches!(node.kind, NodeKind::CodeBlock { .. })
+                && matches!(
+                    name,
+                    "border" | "border-width" | "border-color" | "border-style"
+                );
             flex_size_authored |=
                 matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
         },
     );
     style.authored_text = authored_text;
+    style.border_authored = border_authored;
     // Nested items of a list bound to a placeholder take the layout's deeper paragraph levels,
     // unless the list sets its own size.
     if matches!(node.kind, NodeKind::Bullets { .. })

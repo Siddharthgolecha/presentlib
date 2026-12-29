@@ -888,6 +888,17 @@ pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
     if grouping {
         digits = group_thousands(&digits);
     }
+    let required_integer = int_part.bytes().filter(|&digit| digit == b'0').count();
+    let integer_width = digits
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .count();
+    if required_integer > integer_width {
+        digits.insert_str(0, &"0".repeat(required_integer - integer_width));
+    }
     let sign =
         if value < 0.0 && negative.is_none() && digits.chars().any(|c| matches!(c, '1'..='9')) {
             "-"

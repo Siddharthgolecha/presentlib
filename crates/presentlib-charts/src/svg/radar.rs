@@ -58,9 +58,10 @@ pub(super) fn render_radar(
     spec: &ChartSpec,
     mut frame: Frame,
     outer: Frame,
-    theme: &Theme,
+    text: &mut super::text::ChartText<'_>,
     out: &mut String,
 ) {
+    let theme = text.theme;
     if let Some((x, y, width, height)) = super::common::authored_plot_rect(outer, spec) {
         frame = Frame {
             x,
@@ -77,6 +78,27 @@ pub(super) fn render_radar(
     }
     draw_spokes_and_labels(spec, &web, theme, out);
     draw_series(spec, &web, axis, theme, out, frame.addressable);
+    for (series_index, series) in spec.series.iter().enumerate() {
+        let color = super::common::series_label_color(spec, series, theme)
+            .or_else(|| theme.resolve_color("text"))
+            .unwrap_or(Color::DEFAULT_TEXT);
+        for (index, &value) in series.values.iter().take(web.spokes).enumerate() {
+            if value.is_finite() && super::common::label_visible(spec, series, index) {
+                let (x, y) = web.point(index, axis.ratio(value) * web.radius);
+                super::common::open_mark(out, frame.addressable, series_index, Some(index));
+                super::line_area::draw_point_label(
+                    &super::common::fmt_label(value, super::common::label_format(spec, series)),
+                    super::common::Point::new(x, y),
+                    series.point_label_position(spec),
+                    outer,
+                    color,
+                    text,
+                    out,
+                );
+                super::common::close_mark(out, frame.addressable);
+            }
+        }
+    }
 }
 
 fn draw_rings(web: &RadarWeb, axis: ValueAxis, theme: &Theme, out: &mut String) {

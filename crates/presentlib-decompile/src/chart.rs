@@ -139,22 +139,6 @@ pub fn parse_chart_space(
             })
         })
     });
-    spec.line_label_position = plots
-        .iter()
-        .filter(|(kind, _)| matches!(kind, ChartKind::Line | ChartKind::Scatter))
-        .find_map(|(_, plot)| {
-            plot.children_named("ser")
-                .filter(|series| !is_reference_series(series))
-                .find_map(|series| {
-                    let labels = series.child("dLbls")?;
-                    labels
-                        .child("dLblPos")
-                        .or_else(|| labels.child("dLbl")?.child("dLblPos"))
-                        .and_then(|position| {
-                            presentlib_ir::LineLabelPosition::parse(position.attr("val")?)
-                        })
-                })
-        });
     let axes = AxisLayout {
         is_combo,
         right_ax_ids: &right_ax_ids,
@@ -690,6 +674,13 @@ fn build_series(
         sizes: numbers("bubbleSize"),
         show_values: visibility.filter(|&visible| visible || spec.data_labels.visible),
         label_color: labels.and_then(|labels| label_color(labels, scope)),
+        label_position: labels
+            .and_then(|labels| {
+                labels
+                    .child("dLblPos")
+                    .or_else(|| labels.child("dLbl")?.child("dLblPos"))
+            })
+            .and_then(|position| presentlib_ir::LineLabelPosition::parse(position.attr("val")?)),
         format: labels
             .and_then(|labels| labels.child("numFmt"))
             .and_then(|format| format.attr("formatCode"))

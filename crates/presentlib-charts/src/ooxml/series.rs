@@ -312,8 +312,8 @@ pub(super) fn build_one_category_series(
         lbl_clr,
         s.format.as_deref().or(spec.data_labels.format.as_deref()),
         &s.label_points,
-        if is_line {
-            spec.line_label_position
+        if is_line || radar {
+            s.point_label_position(spec)
         } else {
             None
         },

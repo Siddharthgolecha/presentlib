@@ -40,9 +40,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
 - Connect scatter points without sacrificing markers (`connect-points`), format native value-axis ticks (`format`), set reference-line label sizes (`label-size`), and control error-bar stroke colours (`color`).
 - Set `--font-math` to choose the equation face for previews and editable PowerPoint math runs. Support unbraced fractions such as `\tfrac12`, as well as `\bar`, `\overset`, and `\xrightarrow`.
+- Set `label-position` per line, scatter, bubble, or radar series to override the chart-wide data-label position.
 
 ### Fixed
 
+- Format selected chart labels in previews, including zero-padded integers and radar values.
+- Honor `border: none` on code blocks in previews and PPTX, including the title bar.
+- Match grouped animation targets in `verify --native` when rebuilding reorders text objects or changes the Office Math fallback markup.
+- Explain strict build failures and identify the destination whose previous PPTX was left untouched.
 - Resolve CSS `@font-face` aliases in PNG previews. On templates, use the theme text colour at 62% opacity for `subtle`, without remapping `muted`.
 - Warn about ignored table-row reveal attributes and display equations wider than their layout allows.
 - Preserve chart data-label colours across native round trips, including bubble series, ChartEx charts, and colours resolved from a template. Use the theme font for chart data labels.

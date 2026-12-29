@@ -387,6 +387,23 @@ mod tests {
     use super::*;
 
     #[test]
+    fn grouped_math_targets_ignore_fallback_text_and_child_order() {
+        let equation = r#"<sp><txBody><AlternateContent><Choice><t>x</t></Choice><Fallback><t>x</t></Fallback></AlternateContent></txBody></sp>"#;
+        let prose = r#"<sp><txBody><t>caption</t></txBody></sp>"#;
+        let scan_group = |children: &str| {
+            let xml = format!(
+                r#"<sld><grpSp><nvGrpSpPr><cNvPr id="4" name="shape-4"/></nvGrpSpPr><grpSpPr><xfrm/></grpSpPr>{children}</grpSp><cTn presetID="10"><spTgt spid="4"/></cTn></sld>"#
+            );
+            scan(&Document::parse(&xml).unwrap()).unwrap()
+        };
+        let original = scan_group(&format!("{equation}{prose}<sp><txBody/></sp>"));
+        let reordered = scan_group(&format!(r#"{prose}<sp><txBody><t>x</t></txBody></sp>"#));
+        assert!(effect_differences(&original, &reordered).is_empty());
+        let changed = scan_group(&format!(r#"{prose}<sp><txBody><t>y</t></txBody></sp>"#));
+        assert!(!effect_differences(&original, &changed).is_empty());
+    }
+
+    #[test]
     fn animation_targets_compare_by_slide_bounds_and_reject_redirection() {
         fn slide(ids: [&str; 2], target_id: &str, grouped: bool) -> SlideAnimations {
             let shape = |id: &str, x: i32| {

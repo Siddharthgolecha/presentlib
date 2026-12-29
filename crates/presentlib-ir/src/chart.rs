@@ -397,6 +397,8 @@ pub struct ChartSeries {
     /// Optional per-series override for data labels.
     pub show_values: Option<bool>,
     pub label_color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_position: Option<LineLabelPosition>,
     pub format: Option<String>,
     /// Optional 0-based point indices to selectively show data labels for.
     #[serde(default)]
@@ -427,6 +429,9 @@ pub struct ChartSeries {
 }
 
 impl ChartSeries {
+    pub fn point_label_position(&self, chart: &ChartSpec) -> Option<LineLabelPosition> {
+        self.label_position.or(chart.line_label_position)
+    }
     pub fn scatter_connects_points(&self) -> bool {
         self.connect_points
             .unwrap_or(self.marker == Some(MarkerStyle::None))

@@ -127,7 +127,9 @@ fn emit_card(em: &mut SlideEmitter<'_>, ln: &LayoutNode, palette: &CodePalette) 
         .as_ref()
         .map(|bg| fill_xml(bg, ln.style.opacity))
         .unwrap_or_else(|| fill_xml(&Background::Solid(palette.bg), ln.style.opacity));
-    let card_line = if ln.style.border_width > 0.0 && ln.style.border_color.is_some() {
+    let card_line = if ln.style.border_authored
+        || (ln.style.border_width > 0.0 && ln.style.border_color.is_some())
+    {
         line_xml(&ln.style)
     } else {
         solid_line_xml(0.75, palette.border, ln.style.opacity)
@@ -172,7 +174,11 @@ fn emit_title_bar(
     let tid = em.alloc_id();
     let h = TITLE_BAR_HEIGHT_PT.min(r.height);
     let t_fill = fill_xml(&Background::Solid(palette.title_bg), ln.style.opacity);
-    let t_line = solid_line_xml(0.75, palette.border, ln.style.opacity);
+    let t_line = if ln.style.border_authored {
+        El::new("a:ln").child(El::new("a:noFill")).to_xml()
+    } else {
+        solid_line_xml(0.75, palette.border, ln.style.opacity)
+    };
     let t_sp_pr = format!(
         "{xfrm}{RECT_GEOM}{t_fill}{t_line}",
         xfrm = rect_xfrm_xml(r.x, r.y, r.width, h),

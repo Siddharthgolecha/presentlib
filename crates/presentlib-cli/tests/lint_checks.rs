@@ -52,6 +52,36 @@ fn slide_xml(pptx: &Path, slide: usize) -> String {
 }
 
 #[test]
+fn strict_build_marks_existing_output_as_stale_without_overwriting_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let deck = dir.path().join("deck.html");
+    let pptx = dir.path().join("published.pptx");
+    std::fs::write(
+        &deck,
+        r#"<deck><slide><p x="4000pt" width="100pt">Off slide</p></slide></deck>"#,
+    )
+    .unwrap();
+    std::fs::write(&pptx, b"previous output").unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .arg("build")
+        .arg("--strict")
+        .arg(&deck)
+        .arg("-o")
+        .arg(&pptx)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(result.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("--strict rejected warnings")
+            && stderr.contains("Any existing file there is from a previous build")
+            && stderr.contains("published.pptx"),
+        "{stderr}"
+    );
+    assert_eq!(std::fs::read(&pptx).unwrap(), b"previous output");
+}
+
+#[test]
 fn lint_reports_row_reveal_and_display_math_that_does_not_fit() {
     let (_, result) = lint(
         r#"<deck><slide>

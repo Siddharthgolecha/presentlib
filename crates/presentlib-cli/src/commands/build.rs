@@ -107,10 +107,22 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     }
     let profile_failed = conformance.as_ref().is_some_and(|result| result.failed)
         && selected.is_some_and(|(_, _, gate)| gate);
-    if has_errors(&laid.diagnostics)
-        || profile_failed
-        || (args.strict && has_strict_diagnostics(&laid.diagnostics))
-    {
+    let out_path = args
+        .output
+        .unwrap_or_else(|| args.input.with_extension("pptx"));
+    let strict_failed = args.strict && has_strict_diagnostics(&laid.diagnostics);
+    if has_errors(&laid.diagnostics) || profile_failed || strict_failed {
+        let reason = if has_errors(&laid.diagnostics) {
+            "errors"
+        } else if profile_failed {
+            "template conformance failed"
+        } else {
+            "--strict rejected warnings"
+        };
+        eprintln!(
+            "error: build stopped ({reason}); no new PPTX was written to {}. Any existing file there is from a previous build.",
+            out_path.display()
+        );
         return Ok(ExitCode::FAILURE);
     }
 
@@ -119,9 +131,6 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         check_reused_previews(&laid, args.input.parent())?;
     }
 
-    let out_path = args
-        .output
-        .unwrap_or_else(|| args.input.with_extension("pptx"));
     write_pptx_file(&laid, &out_path, args.input.parent())?;
     println!(
         "wrote {} ({} slides in {:.1}ms)",

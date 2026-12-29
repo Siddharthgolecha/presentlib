@@ -270,6 +270,9 @@ fn push_number(out: &mut Vec<String>, key: &str, value: Option<&str>) {
 }
 
 fn data_labels(labels: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
+    if let Some(position) = val(labels, "dLblPos") {
+        out.push(format!("{prefix} data label position={position}"));
+    }
     for flag in ["showVal", "showPercent", "delete"] {
         if matches!(val(labels, flag), Some("1" | "true")) {
             out.push(format!("{prefix} data labels {flag}=true"));

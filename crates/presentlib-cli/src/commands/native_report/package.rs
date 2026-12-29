@@ -244,11 +244,7 @@ pub(super) fn animation_targets<'a>(
                 .attribute("name")
                 .filter(|name| name.starts_with("!!"))
                 .unwrap_or("");
-            let text: String = shape
-                .descendants()
-                .filter(|node| node.has_tag_name("t"))
-                .filter_map(|node| node.text())
-                .collect();
+            let text = animation_target_text(shape);
             let desc = props.attribute("descr").unwrap_or("");
             let preset = props_frame.and_then(|frame| {
                 frame
@@ -275,6 +271,29 @@ pub(super) fn animation_targets<'a>(
             (id, target)
         })
         .collect()
+}
+
+fn animation_target_text(shape: roxmltree::Node<'_, '_>) -> String {
+    let mut bodies: Vec<String> = shape
+        .descendants()
+        .filter(|node| node.has_tag_name("txBody"))
+        .map(|body| {
+            body.descendants()
+                .filter(|node| node.has_tag_name("t"))
+                .filter(|node| {
+                    !node
+                        .ancestors()
+                        .any(|parent| parent.has_tag_name("Fallback"))
+                })
+                .filter_map(|node| node.text())
+                .collect()
+        })
+        .filter(|body: &String| !body.trim().is_empty())
+        .collect();
+    if shape.has_tag_name("grpSp") {
+        bodies.sort_unstable();
+    }
+    bodies.join("\u{1f}")
 }
 
 fn count_slide_signatures(

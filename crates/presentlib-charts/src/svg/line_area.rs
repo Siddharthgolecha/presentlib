@@ -219,17 +219,17 @@ fn draw_series(
                     out,
                 );
             } else {
-                let label_origin =
-                    if scale.rtl && spec.line_label_position == Some(LineLabelPosition::Above) {
-                        // PowerPoint leaves extra clearance above RTL line points.
-                        Point::new(at.x, at.y - 9.0)
-                    } else {
-                        at
-                    };
+                let position = s.point_label_position(spec);
+                let label_origin = if scale.rtl && position == Some(LineLabelPosition::Above) {
+                    // PowerPoint leaves extra clearance above RTL line points.
+                    Point::new(at.x, at.y - 9.0)
+                } else {
+                    at
+                };
                 draw_point_label(
                     &fmt_label(v, label_format(spec, s)),
                     label_origin,
-                    spec.line_label_position,
+                    position,
                     scale.frame,
                     text_clr,
                     text,

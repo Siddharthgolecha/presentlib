@@ -614,7 +614,7 @@ The repository runs the same idea over every example: [`scripts/check-examples.s
 
 ## Edge cases
 
-- **`--strict` writes nothing.** On a warning, `build --strict` exits `1` and produces no `.pptx`, as the broken deck shows. Advisories alone do not stop it.
+- **`--strict` writes nothing on failure.** On a warning, `build --strict` exits `1` and reports that it did not write a new `.pptx`. If the output path already contains a file, that file remains unchanged. Check the exit code before publishing it. Advisories alone do not stop the build.
 - **Errors always fail.** Both `lint` and `build` exit `1` on errors, including a diagram provider failure. Warnings cause a failure with `--strict`. Advisories allow the command to complete.
 - **`autofit` hides overflow from lint.** Review autofit text on screen.
 - **`--accessibility` is opt-in for missing descriptions.** The conflict check (`decorative` plus `alt`) runs on every `lint`.

@@ -403,6 +403,10 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) -> Result<(), crate::ParseEr
         sizes: parse_series_points(attr_str(ce, "sizes")),
         show_values: attr_not_false(ce, "show-values"),
         label_color: ce.attrs.get("label-color").cloned(),
+        label_position: ce
+            .attrs
+            .get("label-position")
+            .and_then(|position| presentlib_ir::LineLabelPosition::parse(position)),
         format: ce.attrs.get("format").cloned(),
         label_points,
         kind,
