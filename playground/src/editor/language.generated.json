@@ -48001,7 +48001,7 @@
     },
     {
       "name": "clip-path",
-      "description": "Rectangular insets use the native picture crop. A simple polygon with percentage or length coordinates becomes an editable picture mask."
+      "description": "Rectangular insets use the native picture crop. A simple polygon of 3 to 1024 points with percentage or length coordinates becomes an editable picture mask, intersected with any crop. `evenodd` fill is not supported, and on other elements `clip-path` is skipped with an advisory."
     },
     {
       "name": "color",
@@ -48276,7 +48276,7 @@
     },
     {
       "name": "line-clamp",
-      "description": "Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text."
+      "description": "Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text. `-webkit-line-clamp` is not accepted. Clamping works on single-column, unrotated text and warns elsewhere. Text that is actually shortened produces a warning, so `--strict` fails: clamp only where losing the end of the text is acceptable. Not inherited."
     },
     {
       "name": "line-height",
@@ -48705,7 +48705,7 @@
     },
     {
       "name": "text-overflow",
-      "description": "Use `overflow: hidden; white-space: nowrap; text-overflow: ellipsis` to shorten fixed-width text to one line."
+      "description": "`ellipsis` shortens fixed-width text to one line, even with `line-clamp` set; `overflow` and `white-space: nowrap` are not needed. Not inherited."
     },
     {
       "name": "text-transform",

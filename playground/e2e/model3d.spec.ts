@@ -12,17 +12,21 @@ async function openCubePreview(
   { source = `<deck><slide>${modelMarkup}${neighborMarkup}</slide></deck>`, hidePreview = false } = {},
 ): Promise<{ externalRequests: string[]; hiddenStyle: Awaited<ReturnType<Page["addStyleTag"]>> | null }> {
   const externalRequests: string[] = [];
+  const appOrigin = new URL(`http://127.0.0.1:${process.env.PORT || 4173}`).origin;
+  const configuredBase = new URL(process.env.PLAYGROUND_BASE || "/", appOrigin).pathname;
+  const appBase = configuredBase.endsWith("/") ? configuredBase : `${configuredBase}/`;
   page.on("request", (request) => {
-    const path = new URL(request.url()).pathname;
-    const appAsset = path === "/"
-      || path === "/index.html"
-      || path === "/build-info.json"
-      || path === "/favicon.ico"
-      || path === "/logo.svg"
-      || path === "/logo-dark.svg"
-      || path.startsWith("/assets/") && /\.(?:js|css|wasm)$/i.test(path)
-      || path.startsWith("/fonts/") && /\.(?:woff2?|ttf|otf)$/i.test(path);
-    if (!request.url().startsWith("http://127.0.0.1") || !appAsset) {
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const appAsset = path === appBase
+      || path === `${appBase}index.html`
+      || path === `${appBase}build-info.json`
+      || path === `${appBase}favicon.ico`
+      || path === `${appBase}logo.svg`
+      || path === `${appBase}logo-dark.svg`
+      || path.startsWith(`${appBase}assets/`) && /\.(?:js|css|wasm)$/i.test(path)
+      || path.startsWith(`${appBase}fonts/`) && /\.(?:woff2?|ttf|otf)$/i.test(path);
+    if (url.origin !== appOrigin || !appAsset) {
       externalRequests.push(request.url());
     }
   });
