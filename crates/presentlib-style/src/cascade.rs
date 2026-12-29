@@ -284,27 +284,10 @@ impl StyleCtx<'_> {
             }
             return valid;
         }
-        if let Some(result) = animations.apply(&decl.name, &value) {
-            if let Err(message) = result {
-                self.notice(entry, message);
-                if has_vars {
-                    animations.unset(&decl.name);
-                    return true;
-                }
-                return false;
-            }
-            if matches!(
-                decl.name.as_str(),
-                "animation-sound" | "-presentlib-animation-sound"
-            ) && !node.attrs.contains_key("animate-sequence")
-            {
-                crate::declarations::audio::set_source(
-                    style,
-                    "animation-sound",
-                    entry.audio_source(),
-                );
-            }
-            return true;
+        if let Some(applied) =
+            self.apply_animation_declaration(entry, node, style, &value, has_vars, animations)
+        {
+            return applied;
         }
         if apply_declaration(&decl.name, &value, style, cx.theme) {
             return true;
@@ -317,6 +300,34 @@ impl StyleCtx<'_> {
             ),
         );
         has_vars && crate::declarations::apply_unset_declaration(&decl.name, style, unset)
+    }
+
+    fn apply_animation_declaration(
+        &self,
+        entry: DeclarationSource<'_>,
+        node: &Node,
+        style: &mut ComputedStyle,
+        value: &str,
+        has_vars: bool,
+        animations: &mut AnimationDeclarations,
+    ) -> Option<bool> {
+        let result = animations.apply(&entry.decl.name, value)?;
+        if let Err(message) = result {
+            self.notice(entry, message);
+            if has_vars {
+                animations.unset(&entry.decl.name);
+                return Some(true);
+            }
+            return Some(false);
+        }
+        if matches!(
+            entry.decl.name.as_str(),
+            "animation-sound" | "-presentlib-animation-sound"
+        ) && !node.attrs.contains_key("animate-sequence")
+        {
+            crate::declarations::audio::set_source(style, "animation-sound", entry.audio_source());
+        }
+        Some(true)
     }
 
     fn notice(&self, entry: DeclarationSource<'_>, message: String) {
@@ -643,19 +654,7 @@ pub(crate) fn style_node(
             .map(|level| level.font_size_pt.unwrap_or(style.font_size))
             .collect();
     }
-    if style.dir != parent_style.dir
-        && !typography.contains("text-align")
-        && matches!(
-            style.text_align,
-            presentlib_ir::HAlign::Left | presentlib_ir::HAlign::Right
-        )
-    {
-        style.text_align = if style.dir == presentlib_ir::TextDir::Rtl {
-            presentlib_ir::HAlign::Right
-        } else {
-            presentlib_ir::HAlign::Left
-        };
-    }
+    resolve_text_alignment(&mut style, parent_style, typography);
     if matches!(node.kind, NodeKind::Spacer)
         && (style.width != Length::Auto || style.height != Length::Auto)
         && !flex_size_authored
@@ -737,6 +736,26 @@ pub(crate) fn style_node(
         node: out_node,
         style,
         children: styled_children,
+    }
+}
+
+fn resolve_text_alignment(
+    style: &mut ComputedStyle,
+    parent_style: &ComputedStyle,
+    typography: TypographyOverrides,
+) {
+    if style.dir != parent_style.dir
+        && !typography.contains("text-align")
+        && matches!(
+            style.text_align,
+            presentlib_ir::HAlign::Left | presentlib_ir::HAlign::Right
+        )
+    {
+        style.text_align = if style.dir == presentlib_ir::TextDir::Rtl {
+            presentlib_ir::HAlign::Right
+        } else {
+            presentlib_ir::HAlign::Left
+        };
     }
 }
 
