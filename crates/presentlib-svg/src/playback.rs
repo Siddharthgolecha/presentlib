@@ -255,19 +255,7 @@ pub fn prepare_playback_slide(
         ..Default::default()
     };
     crate::zoom::share_fonts(fonts, outline_options.fontdb_mut());
-    let aliases: Vec<_> = deck
-        .loaded_fonts
-        .iter()
-        .map(|f| {
-            (
-                f.family.as_str(),
-                f.weight.numeric(),
-                f.italic,
-                f.bytes.as_slice(),
-            )
-        })
-        .collect();
-    install_font_aliases(&mut outline_options, aliases);
+    crate::install_font_aliases(&mut outline_options, &deck.loaded_fonts);
     let mut remaining = MAX_ARTWORK_BYTES;
     let mut standalone = |svg: &str| -> Result<String, String> {
         if svg.len() > MAX_ARTWORK_BYTES {
@@ -610,44 +598,4 @@ fn add_morph_artwork(
     base.push_str(&layers.body[offset..]);
     output.background = Some(outline(&layers.svg(&base))?);
     Ok(())
-}
-
-fn install_font_aliases<'a>(
-    opts: &mut usvg::Options<'a>,
-    aliases: Vec<(&'a str, u16, bool, &'a [u8])>,
-) {
-    if aliases.is_empty() {
-        return;
-    }
-    let ids: Vec<_> = aliases
-        .into_iter()
-        .flat_map(|(alias, weight, italic, bytes)| {
-            let db = opts.fontdb_mut();
-            db.load_font_source(usvg::fontdb::Source::Binary(std::sync::Arc::new(
-                bytes.to_vec(),
-            )))
-            .into_iter()
-            .map(move |id| (alias, weight, italic, id))
-        })
-        .collect();
-    let default_select = usvg::FontResolver::default_font_selector();
-    opts.font_resolver.select_font = Box::new(move |font, db| {
-        for family in font.families() {
-            let best = ids
-                .iter()
-                .filter(|(alias, _, _, _)| family.to_string().eq_ignore_ascii_case(alias))
-                .min_by_key(|(_, weight, italic, _)| {
-                    u32::from(weight.abs_diff(font.weight()))
-                        + if *italic == (font.style() != usvg::FontStyle::Normal) {
-                            0
-                        } else {
-                            1000
-                        }
-                });
-            if let Some((_, _, _, id)) = best {
-                return Some(*id);
-            }
-        }
-        default_select(font, db)
-    });
 }

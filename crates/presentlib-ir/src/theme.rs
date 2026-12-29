@@ -546,6 +546,19 @@ impl Theme {
                 self.background = v;
             }
         }
+        if let Some(text) = colors
+            .get("text")
+            .copied()
+            .filter(|color| color.theme.is_some())
+        {
+            self.colors.insert(
+                "subtle".to_owned(),
+                Color {
+                    a: text.a * 0.62,
+                    ..text
+                },
+            );
+        }
         self.rebuild_text_styles();
     }
 

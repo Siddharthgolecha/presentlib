@@ -8,6 +8,8 @@ mod media;
 mod node;
 mod paint;
 pub mod playback;
+mod raster_fonts;
+pub use raster_fonts::install_font_aliases;
 mod renderer;
 mod shapes;
 mod table;

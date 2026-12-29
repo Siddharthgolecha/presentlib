@@ -1619,6 +1619,69 @@ fn native_smartart_round_trip_reports_layout_styles_and_palette() {
 }
 
 #[test]
+fn chart_presentation_controls_survive_native_verification() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = r##"<deck><style>:root { --font-body: Liberation Serif; }</style>
+      <slide><chart kind="scatter" width="450pt" height="230pt">
+        <series name="Connected" color="#087654" marker="diamond" connect-points values="0.000001,0.001" x="1,2" show-values label-color="#321654" />
+        <axis pos="left" scale="log" format="0E+0" />
+        <ref-line value="0.0001" label="Target" label-size="16pt" />
+      </chart></slide>
+      <slide><chart categories="A,B" show-values width="450pt" height="230pt">
+        <series name="Estimate" values="5,7"><error-bars value="2" color="#4161A1" /></series>
+      </chart></slide>
+      <slide><chart kind="bubble" width="450pt" height="230pt" show-values>
+        <series name="Bubble" values="2,7" x="1,2" sizes="5,6" label-color="#921654" />
+      </chart></slide>
+    </deck>"##;
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let previews = render_deck_svgs(&layout, SvgOptions::default());
+    assert!(previews[0].contains(">1E-6<"));
+    assert!(previews[0].contains("stroke-width=\"1.5\""));
+    assert!(previews[0].contains("font-size=\"16\""));
+    assert!(
+        previews[1].contains("stroke=\"#4161A1\"") || previews[1].contains("stroke=\"#4161a1\"")
+    );
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let column = read_zip_entry(&bytes, "ppt/charts/chart2.xml");
+    assert!(column.contains("<c:dLblPos val=\"inBase\"/>"));
+    assert!(column.contains("typeface=\"Liberation Serif\""));
+    let project = decompile_pptx_bytes(&bytes, &DecompileOptions::default()).unwrap();
+    assert!(
+        project.files.deck_html.contains("label-size=\"16pt\""),
+        "{}",
+        project.files.deck_html
+    );
+    let path = dir.path().join("deck.html");
+    std::fs::write(&path, source).unwrap();
+    let report = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        report.status.success(),
+        "{}",
+        String::from_utf8_lossy(&report.stderr)
+    );
+    let text = String::from_utf8_lossy(&report.stdout);
+    for setting in [
+        "scatter connects points=true",
+        "axis l format=\"0E+0\"",
+        "error bars axis=? direction=both type=fixedVal color=4161A1",
+        "data label color=921654",
+        "data label color=321654",
+    ] {
+        assert!(
+            text.lines()
+                .any(|line| line.contains(setting) && line.ends_with("1 / 1 / 0")),
+            "{setting}: {text}"
+        );
+    }
+}
+
+#[test]
 fn native_chart_report_tracks_labels_gap_and_exact_axis_units() {
     let dir = tempfile::tempdir().unwrap();
     let deck = dir.path().join("deck.html");

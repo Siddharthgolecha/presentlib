@@ -411,6 +411,7 @@ fn apply_series(spec: &mut ChartSpec, ce: &Element) -> Result<(), crate::ParseEr
         error_bars,
         x_error_bars,
         marker: ce.attrs.get("marker").and_then(|m| MarkerStyle::parse(m)),
+        connect_points: attr_true(ce, "connect-points"),
         smooth: attr_true(ce, "smooth").unwrap_or(false),
     });
     Ok(())
@@ -459,6 +460,7 @@ fn parse_error_bars(el: &Element) -> Option<ErrorBars> {
     };
     Some(ErrorBars {
         kind,
+        color: el.attrs.get("color").cloned(),
         direction: ErrorBarDirection::parse(
             attr_lowercase(el, "direction").as_deref().unwrap_or("both"),
         )?,
@@ -559,6 +561,7 @@ fn parse_axis(ce: &Element) -> ChartAxis {
         max: ce.attrs.get("max").and_then(|v| v.trim().parse().ok()),
         scale,
         log_base: attr_f32(ce, "log-base"),
+        format: ce.attrs.get("format").cloned(),
         major_unit,
         label_interval: ce
             .attrs
@@ -675,6 +678,14 @@ fn parse_reference_line(ce: &Element, kind: ChartKind) -> Option<ReferenceLine> 
         axis,
         value,
         label: ce.attrs.get("label").cloned(),
+        label_size_pt: ce.attrs.get("label-size").and_then(|size| {
+            size.trim()
+                .trim_end_matches("pt")
+                .trim()
+                .parse::<f32>()
+                .ok()
+                .filter(|size| size.is_finite() && (1.0..=400.0).contains(size))
+        }),
         color: ce.attrs.get("color").cloned(),
         dashed: attr_not_false(ce, "dashed").unwrap_or(true),
     })

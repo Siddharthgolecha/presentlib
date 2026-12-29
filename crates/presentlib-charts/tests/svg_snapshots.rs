@@ -88,6 +88,7 @@ fn axes_and_ref_line(kind: ChartKind) -> ChartSpec {
         axis: AxisPos::Left,
         value: 20.0,
         label: Some("Target".into()),
+        label_size_pt: None,
         color: Some("red".into()),
         dashed: true,
     }];

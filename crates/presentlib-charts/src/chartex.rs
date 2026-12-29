@@ -154,7 +154,8 @@ pub fn build_themed_chartex(
         .chart_ex
         .as_ref()
         .ok_or_else(|| ChartError::InvalidChartEx("missing ChartEx data".into()))?;
-    build_chartex(cx, idx, spec.title.as_deref(), spec.into(), theme)
+    let theme = crate::chart_theme(spec, theme);
+    build_chartex(cx, idx, spec.title.as_deref(), spec.into(), &theme)
 }
 
 /// Build ChartEx using the MS-ODRAWXML CT_ChartSpace sequence and ChartEx part relationship.
@@ -660,21 +661,27 @@ fn inline_cell(col: usize, row: usize, value: &str) -> String {
 
 /// Build the chart and palette parts desktop PowerPoint expects beside a ChartEx part.
 pub fn build_chartex_styles() -> (String, String) {
-    chartex_styles(None, None)
+    chartex_styles(None, None, None)
 }
 
 pub fn build_themed_chartex_styles(spec: &ChartSpec, theme: &Theme) -> (String, String) {
+    let effective_theme = crate::chart_theme(spec, theme);
     let waterfall_theme = spec
         .chart_ex
         .as_ref()
         .filter(|chart| chart.kind == ChartExKind::Waterfall)
         .map(|_| theme);
-    chartex_styles(waterfall_theme, Some(&spec.typography))
+    chartex_styles(
+        waterfall_theme,
+        Some(&spec.typography),
+        Some(effective_theme.as_ref()),
+    )
 }
 
 fn chartex_styles(
     waterfall_theme: Option<&Theme>,
     typography: Option<&ChartTypography>,
+    font_theme: Option<&Theme>,
 ) -> (String, String) {
     const CS: &str = "http://schemas.microsoft.com/office/drawing/2012/chartStyle";
     const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -718,7 +725,7 @@ fn chartex_styles(
         .children(
             entries
                 .into_iter()
-                .map(|name| chartex_style_entry(name, waterfall_theme, typography)),
+                .map(|name| chartex_style_entry(name, waterfall_theme, typography, font_theme)),
         );
     let colors = El::new("cs:colorStyle")
         .attr("xmlns:cs", CS)
@@ -734,6 +741,7 @@ fn chartex_style_entry(
     name: &str,
     waterfall_theme: Option<&Theme>,
     typography: Option<&ChartTypography>,
+    font_theme: Option<&Theme>,
 ) -> El {
     let element = El::new(format!("cs:{name}"));
     if name == "dataPointMarkerLayout" {
@@ -816,6 +824,11 @@ fn chartex_style_entry(
                 .child_opt(text_override.map(|color| {
                     El::new("a:solidFill")
                         .child(El::new("a:srgbClr").attr("val", color.to_ooxml_hex()))
+                }))
+                .children(font_theme.into_iter().flat_map(|theme| {
+                    let [latin, east_asian, complex] = crate::ooxml::body_typefaces(theme);
+                    [("a:latin", latin), ("a:ea", east_asian), ("a:cs", complex)]
+                        .map(|(tag, face)| El::new(tag).attr("typeface", face))
                 }))
         }))
 }

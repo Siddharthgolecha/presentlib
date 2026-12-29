@@ -34,6 +34,67 @@ fn part(pptx: &[u8], name: &str) -> String {
     xml
 }
 
+#[test]
+fn charts_and_subtle_text_follow_the_selected_template_theme() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("probe.html");
+    std::fs::write(&path, r#"<deck><slide>
+      <p style="color: subtle">Less emphasis</p>
+      <chart kind="column" categories="A,B" title="Native chart" show-values width="300pt" height="200pt">
+        <series values="3,5" label-color="text" />
+      </chart>
+      <chart kind="waterfall" title="Native waterfall" width="300pt" height="200pt"><item label="A" value="3" /></chart>
+    </slide></deck>"#).unwrap();
+    let deck = parse_deck_file_with_template(&path, Some(&fixture_dir().join("fixture-rev1.potx")))
+        .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let slide = part(&bytes, "ppt/slides/slide1.xml");
+    let document = roxmltree::Document::parse(&slide).unwrap();
+    let run = document
+        .descendants()
+        .find(|node| node.has_tag_name("t") && node.text() == Some("Less emphasis"))
+        .unwrap()
+        .parent()
+        .unwrap();
+    assert!(
+        run.descendants().any(|node| node.has_tag_name("schemeClr")
+            && node.attribute("val") == Some("tx1")
+            && node.children().any(
+                |alpha| alpha.has_tag_name("alpha") && alpha.attribute("val") == Some("62000")
+            )),
+        "{slide}"
+    );
+    let chart = part(&bytes, "ppt/charts/chart1.xml");
+    let document = roxmltree::Document::parse(&chart).unwrap();
+    let labels = document
+        .descendants()
+        .find(|node| node.has_tag_name("dLbls"))
+        .unwrap();
+    assert!(
+        labels
+            .descendants()
+            .any(|node| node.has_tag_name("latin") && node.attribute("typeface") == Some("+mn-lt")),
+        "{chart}"
+    );
+    assert!(part(&bytes, "ppt/charts/style2.xml").contains("typeface=\"+mn-lt\""));
+    let report = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--template"])
+        .arg(fixture_dir().join("fixture-rev1.potx"))
+        .args(["-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&report.stdout);
+    assert!(
+        report
+            .lines()
+            .any(|line| line.contains("data label color=") && line.ends_with("1 / 1 / 0")),
+        "{report}"
+    );
+}
+
 /// Every `id="…"` of the given element name in `xml`.
 fn ids_of(xml: &str, element: &str) -> Vec<u64> {
     xml.split(&format!("<{element} "))

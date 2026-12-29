@@ -60,6 +60,39 @@ pub(super) fn check_parent_height(
             ),
         );
     }
+    if matches!(child.node.kind, NodeKind::Math { .. }) {
+        let right =
+            parent_layout.size.width - parent_layout.padding.right - parent_layout.border.right;
+        let excess = child_layout.location.x + child_layout.size.width - right;
+        if excess > TEXT_OVERFLOW_TOLERANCE_PT {
+            cx.warn(
+                child,
+                format!(
+                    "<math> extends {excess:.1}pt past the right edge of the <{}> content area",
+                    parent.node.tag
+                ),
+            );
+        }
+    }
+}
+
+pub(super) fn check_math_fit(
+    cx: &mut ExtractCtx<'_>,
+    styled: &StyledNode,
+    layout: &Layout,
+    latex: &str,
+    font_size: f32,
+) {
+    let (needed_width, _) =
+        presentlib_math::measure_math_with_text_font(latex, font_size, &styled.style.font_family);
+    let width = layout.size.width
+        - layout.padding.left
+        - layout.padding.right
+        - layout.border.left
+        - layout.border.right;
+    if needed_width - width > TEXT_OVERFLOW_TOLERANCE_PT {
+        cx.warn(styled, format!("<math> overflows its box horizontally (needs {needed_width:.1}pt, has {width:.1}pt)"));
+    }
 }
 
 /// Measure native table row minima using the actual resolved frame width.

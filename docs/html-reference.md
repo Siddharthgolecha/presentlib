@@ -161,6 +161,7 @@ JPEG, and WebP previews are supported.
 - `<slide layout="Title Slide">` selects a template layout by name (case-insensitive), or `Master/Layout` when more than one master has the name. When omitted, the deck uses `Title and Content` if available, or the first template layout.
 - `placeholder="title"`, `subTitle`, `body`, `pic`, `tbl`, or `idx:N` on any element places it at that layout placeholder's position and size and marks it as a native PowerPoint placeholder. `placeholder="none"` keeps an element out of `bind="auto"`. Other elements lay out normally.
 - Theme tokens (`accent1` to `accent6`, `text`, `background`, `muted`, `surface`) are written as references to the template's theme, and text with no `font-family`, or `heading`/`body`, as its theme fonts. Hex colours and named faces stay literal.
+- `muted` is the template's secondary dark colour, which can be black. Use `subtle` for lower-emphasis text: on a template it uses the theme's text colour at 62% opacity without changing the template palette.
 - Text in a placeholder starts from the layout's text style, not the HTML defaults of its tag: the size, weight, slant, font, colour, alignment, vertical anchor, line spacing and insets the layout, master and theme give it. An `<h1 placeholder="title">` is not bold at 2em; it is whatever the layout's title is. CSS that targets the element still wins. Only the properties the CSS sets are written to the slide XML, even when they equal the layout's, and the frame is left out when the element sits where the layout puts it, so PowerPoint keeps inheriting the rest from the layout.
 - `<deck footers="template">` adds each layout's footer and slide-number placeholders to the slides that do not bind them.
 - `lint --strict` and `build --strict` check the deck against its template. `template-exception="rule: reason"` on an element, a container or a slide accepts a finding of that rule there. Separate several with `;`. See [Conformance](guide/07-templates-and-reuse.md#conformance).
@@ -716,6 +717,11 @@ For labels containing commas, use `categories='"Paris, France", London'` or `<ca
 
 Standard chart text inherits `lang`, `dir`, and CSS `font-family`. On horizontal category axes, `dir="rtl"` puts the first category on the right. Use `<axis pos="right" />` to put a single vertical value axis on the right.
 
+- Use `<series connect-points marker="diamond" … />` to draw both a line and markers in one scatter series. Without `connect-points`, scatter draws markers only, except `marker="none"` retains the line-only behavior. Use `smooth` to curve the line.
+- Use `<axis scale="log" format="0E+0" … />` to show a tick like `1E-6` without transforming the series values. Standard value axes also accept formats such as `0.000000` or `0%`. Native charts store the Excel number format; SVG previews support the numeric formats used by data labels, including simple scientific notation.
+- Set `<ref-line label="Target" label-size="14pt" … />` to size its label independently of the axis tick labels.
+- Standard chart data-label colours resolve to RGB when the deck builds. This preserves the displayed colour across native round trips, even when the rebuilt deck does not carry the original master.
+
 For a locked value axis, presentlib records which bounds and intervals it computed. Decompile can then leave those settings implicit in the rebuilt source. Older PPTX files without this information retain the values stored in the package.
 
 Charts are native OOXML charts. [`examples/charts_gallery.html`](../examples/charts_gallery.html) draws one chart of each kind, and [`examples/data_driven.html`](../examples/data_driven.html) fills a column chart from a CSV file when the deck builds.
@@ -726,7 +732,7 @@ Inside a series, add `<error-bars type="fixed" value="2" />`,
 `<error-bars type="percentage" value="10" />`, or
 `<error-bars type="custom" plus="1,2" minus="0.5,1" />`.
 A scatter series can declare one set per axis using `axis="x"` and `axis="y"`. The default uses the value axis. Use `direction="plus|minus|both"` to choose the sides, with `both` as the default.
-Custom ranges have one slot per series point. Leave a slot blank for a missing point. A one-sided declaration can omit the unused range.
+Custom ranges have one slot per series point. Leave a slot blank for a missing point. A one-sided declaration can omit the unused range. Use `color` to set the stroke; clustered columns default to a darker shade of the series colour and put value labels at the base of the column, away from the uncertainty cap.
 Previews draw error bars on scatter, column, bar, line, area and combo charts, including stacked category charts. Custom amounts are editable workbook columns in PowerPoint's Edit Data.
 
 Add `<data-table />` to a category bar, column,

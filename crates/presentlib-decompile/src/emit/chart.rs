@@ -118,6 +118,9 @@ pub(super) fn emit_chart(spec: &ChartSpec, parts: &LeafParts, out: &mut String) 
         if let Some(label) = &line.label {
             put!(out, " label=\"{}\"", html_attr_escape(label));
         }
+        if let Some(size) = line.label_size_pt {
+            put!(out, " label-size=\"{size}pt\"");
+        }
         if let Some(color) = &line.color {
             put!(out, " color=\"{}\"", html_attr_escape(color));
         }
@@ -228,6 +231,9 @@ fn push_series_open_tag(ser: &ChartSeries, pad: &str, out: &mut String) {
     );
     if ser.smooth {
         out.push_str(r#" smooth="true""#);
+    }
+    if let Some(connect) = ser.connect_points {
+        put!(out, " connect-points=\"{connect}\"");
     }
     if let Some(marker) = ser.marker.filter(|&marker| marker != MarkerStyle::Circle) {
         put!(out, r#" marker="{}""#, marker.ooxml_val());
@@ -372,6 +378,9 @@ fn push_error_bars(bars: &presentlib_ir::ErrorBars, x_axis: bool, pad: &str, out
     if bars.direction != ErrorBarDirection::Both {
         put!(out, " direction=\"{}\"", bars.direction.as_str());
     }
+    if let Some(color) = &bars.color {
+        put!(out, " color=\"{}\"", html_attr_escape(color));
+    }
     putln!(out, " />");
 }
 
@@ -385,6 +394,9 @@ fn push_axis(ax: &ChartAxis, pad: &str, out: &mut String) {
     );
     if let Some(t) = &ax.title {
         put!(out, " title=\"{}\"", html_attr_escape(t));
+    }
+    if let Some(format) = &ax.format {
+        put!(out, " format=\"{}\"", html_attr_escape(format));
     }
     if ax.scale == presentlib_ir::AxisScale::Log {
         put!(out, " scale=\"log\"");

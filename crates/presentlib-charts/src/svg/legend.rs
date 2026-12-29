@@ -78,6 +78,7 @@ fn entries(spec: &ChartSpec, theme: &Theme) -> Vec<Entry> {
             effective_series_kind(spec, s) == SeriesKind::Line
         } else {
             spec.kind == ChartKind::Line
+                || (spec.kind == ChartKind::Scatter && s.connect_points == Some(true))
         };
         let key = if line {
             Key::Line {

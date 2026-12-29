@@ -67,9 +67,9 @@ pub(super) fn render_combo(
     let scale = ComboScale::new(spec, frame, outer, theme);
     let plot = scale.plot;
 
-    draw_value_axis(plot, scale.axes[0], TickSide::Left, theme, out);
+    draw_value_axis(spec, plot, scale.axes[0], TickSide::Left, theme, out);
     if scale.has_secondary {
-        draw_value_axis(plot, scale.axes[1], TickSide::Right, theme, out);
+        draw_value_axis(spec, plot, scale.axes[1], TickSide::Right, theme, out);
     }
     let show_categories = category_axis_visible(spec, AxisPos::Bottom);
     if show_categories {
@@ -98,7 +98,7 @@ fn draw_columns(
     scale: &ComboScale,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
     let theme = text.theme;
     let col_indices: Vec<usize> = spec
@@ -134,6 +134,7 @@ fn draw_columns(
             let top = py + (1.0 - end.max(start)) * ph;
             let clr = series_color(spec, theme, s, s_idx);
             let rect_x = gx + slot as f32 * bw;
+            errors.set_column_color(Some(clr));
             errors.point((s_idx, s), c_idx, rect_x + bw * 0.5, v, 1.0, |v| {
                 scale.scaled_y(v, s)
             });
@@ -142,8 +143,8 @@ fn draw_columns(
                 clr.to_css()
             ));
             if label_visible(spec, s, c_idx) {
-                let color = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
-                let ly = super::common::clustered_column_label_y(top, bh, py, v);
+                let (ly, color) =
+                    super::common::clustered_column_label(spec, s, theme, clr, (top, bh), py, v);
                 value_label(
                     Point::new(rect_x + bw * 0.5, ly),
                     v,
@@ -165,8 +166,9 @@ fn draw_areas_and_lines(
     scale: &ComboScale,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
+    errors.set_column_color(None);
     for pass_kind in [SeriesKind::Area, SeriesKind::Line] {
         for (s_idx, s) in spec.series.iter().enumerate() {
             if effective_series_kind(spec, s) == pass_kind {
@@ -183,7 +185,7 @@ fn draw_line_series(
     scale: &ComboScale,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
     let s = &spec.series[s_idx];
     let theme = text.theme;
@@ -226,7 +228,9 @@ fn draw_line_series(
         }
     }
     super::common::close_mark(out, scale.frame.addressable);
-    let color = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
+    let color = super::common::series_label_color(spec, s, theme)
+        .or_else(|| theme.resolve_color("text"))
+        .unwrap_or(Color::DEFAULT_TEXT);
     for (i, &v) in s
         .values
         .iter()

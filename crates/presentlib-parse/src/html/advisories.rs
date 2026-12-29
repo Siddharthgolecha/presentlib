@@ -272,7 +272,7 @@ dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-fa
 font-weight for format freeform-geometry from from-anchor from-site gap gap-width gridline-color gridline-dash gridline-width
 gridlines group h guidance-from hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
-label-color label-interval label-points labels lang language layout left left-label line line-cap
+connect-points label-color label-interval label-points label-size labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
 major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-path mask-polygon master max media min
 margin-block margin-block-end margin-block-start margin-inline margin-inline-end margin-inline-start
@@ -357,6 +357,9 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
     names.sort_unstable();
     for name in names {
         match (tag, name) {
+            ("tr", name) if name.starts_with("reveal-") || name.starts_with("animate-") || name == "animate" => {
+                report(format!("'{name}' on <tr> is ignored. Animate the <table> or use separate objects to reveal rows."));
+            }
             ("img" | "image" | "picture", "mask-polygon")
                 if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse(value).is_none()) =>
             {

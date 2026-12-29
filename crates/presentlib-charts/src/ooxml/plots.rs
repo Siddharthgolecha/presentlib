@@ -178,7 +178,12 @@ fn ref_line_series(spec: &ChartSpec, theme: &Theme, r_idx: usize, n_cats: usize)
         let endpoint = if spec.rtl { 0 } else { n_cats - 1 };
         let paragraph = El::new("a:p").child(
             El::new("a:r")
-                .child(El::new("a:rPr").attr("sz", 850).child(solid_fill(color)))
+                .child(super::elements::label_run(
+                    "a:rPr",
+                    crate::font_sz(rl.label_size()),
+                    color,
+                    theme,
+                ))
                 .child(El::new("a:t").text(label)),
         );
         El::new("c:dLbls")
@@ -315,7 +320,7 @@ pub(super) fn radial_data_labels(
     let selected = series.map(|sr| sr.label_points.as_slice()).unwrap_or(&[]);
     if color.is_some() || (!show.value && !show.percent && selected.is_empty()) {
         return dlbls_el(
-            crate::font_sz(spec.typography.label_size()),
+            (crate::font_sz(spec.typography.label_size()), theme),
             show,
             color,
             format,
@@ -338,7 +343,7 @@ pub(super) fn radial_data_labels(
             (index, flags, Some(crate::contrasting_text(fill)), None)
         });
     build_data_labels(
-        crate::font_sz(spec.typography.label_size()),
+        (crate::font_sz(spec.typography.label_size()), theme),
         if selected.is_empty() {
             show
         } else {
@@ -419,7 +424,7 @@ pub(super) fn build_scatter_plot(
             }
             series_header(s_idx)
                 .child(series_tx_ref(base_col + 1, &series_name(s, s_idx)))
-                .child(El::new("c:spPr").child(if symbol == "none" {
+                .child(El::new("c:spPr").child(if s.scatter_connects_points() {
                     El::new("a:ln").child(solid_fill(color))
                 } else {
                     no_fill_line()
@@ -430,7 +435,7 @@ pub(super) fn build_scatter_plot(
                         || !s.label_points.is_empty())
                     .then(|| {
                         dlbls_el(
-                            crate::font_sz(spec.typography.label_size()),
+                            (crate::font_sz(spec.typography.label_size()), theme),
                             ShowFlags {
                                 value: s.show_values.unwrap_or(spec.data_labels.visible),
                                 percent: false,
@@ -454,14 +459,18 @@ pub(super) fn build_scatter_plot(
                     [(true, "x", &s.x_error_bars), (false, "y", &s.error_bars)]
                         .into_iter()
                         .filter_map(|(horizontal, axis, bars)| {
+                            let bars = bars.as_ref()?;
                             Some(super::series::error_bars_el(
-                                bars.as_ref()?,
+                                bars,
                                 Some(axis),
                                 crate::xlsx::scatter_error_column(
                                     spec.series.len(),
                                     s_idx,
                                     horizontal,
                                 ),
+                                bars.color
+                                    .as_deref()
+                                    .and_then(|value| theme.resolve_color(value)),
                             ))
                         }),
                 )
@@ -514,6 +523,24 @@ pub(super) fn build_bubble_plot(
             series_header(s_idx)
                 .child(series_tx_ref(base_col + 1, &series_name(s, s_idx)))
                 .child(sp_pr)
+                .child_opt(
+                    (s.show_values.unwrap_or(spec.data_labels.visible)
+                        || !s.label_points.is_empty())
+                    .then(|| {
+                        dlbls_el(
+                            (crate::font_sz(spec.typography.label_size()), theme),
+                            ShowFlags {
+                                value: s.show_values.unwrap_or(spec.data_labels.visible),
+                                percent: false,
+                            },
+                            crate::svg::common::series_label_color(spec, s, theme),
+                            s.format.as_deref().or(spec.data_labels.format.as_deref()),
+                            &s.label_points,
+                            None,
+                            None,
+                        )
+                    }),
+                )
                 .children(trendlines_els(s, color, theme, layouts.get(s_idx)))
                 .child(num_ref_el("c:xVal", base_col, &xy_series_x(s)))
                 .child(num_ref_el("c:yVal", base_col + 1, &s.values))

@@ -207,6 +207,57 @@ mod tests {
     use tempfile::tempdir;
 
     #[test]
+    fn png_export_resolves_css_face_aliases() {
+        let temp = tempdir().unwrap();
+        let fonts = presentlib_fonts::bundled_database();
+        let face = fonts
+            .faces()
+            .find(|face| {
+                face.families
+                    .iter()
+                    .any(|(name, _)| name == "Liberation Mono")
+                    && face.weight.0 == 400
+                    && face.style == cosmic_text::fontdb::Style::Normal
+            })
+            .unwrap();
+        let font = presentlib_layout::LoadedFont {
+            family: "Presentlib PNG Alias".into(),
+            weight: presentlib_ir::Weight::Regular,
+            italic: false,
+            embed: false,
+            ext: "ttf".into(),
+            bytes: fonts
+                .with_face_data(face.id, |bytes, _| bytes.to_vec())
+                .unwrap(),
+        };
+        let svg = |name: &str| {
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="60"><text x="5" y="40" font-size="28" font-family="{name}">iiiiMMMM</text></svg>"#
+            )
+        };
+        let render = |path: &str, name: &str, loaded_fonts: &[presentlib_layout::LoadedFont]| {
+            let path = temp.path().join(path);
+            write_pngs(
+                &[svg(name)],
+                &path,
+                PngExport {
+                    scale: 1.0,
+                    asset_dir: None,
+                    loaded_fonts,
+                },
+            )
+            .unwrap();
+            std::fs::read(path.join("slide-1.png")).unwrap()
+        };
+        let alias = render("alias", &font.family, std::slice::from_ref(&font));
+        assert_eq!(
+            alias,
+            render("canonical", "Liberation Mono", std::slice::from_ref(&font))
+        );
+        assert_ne!(alias, render("fallback", &font.family, &[]));
+    }
+
+    #[test]
     fn direct_png_and_pdf_exports_preserve_contract_assets_and_vectors() {
         let temp = tempdir().unwrap();
         let asset_dir = temp.path().join("assets");

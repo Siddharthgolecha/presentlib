@@ -52,6 +52,27 @@ fn slide_xml(pptx: &Path, slide: usize) -> String {
 }
 
 #[test]
+fn lint_reports_row_reveal_and_display_math_that_does_not_fit() {
+    let (_, result) = lint(
+        r#"<deck><slide>
+      <table><tr reveal-on="click"><td>Row</td></tr></table>
+      <column width="85pt"><math style="width: 70pt; font-size: 20pt">a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p</math></column>
+      <math width="150pt">x</math>
+    </slide></deck>"#,
+        &[],
+    );
+    assert!(
+        result.contains("'reveal-on' on <tr> is ignored"),
+        "{result}"
+    );
+    assert_eq!(
+        result.matches("<math> overflows its box").count(),
+        1,
+        "{result}"
+    );
+}
+
+#[test]
 fn automatic_end_counts_every_part_of_a_chart_build() {
     // Four categories of 300 ms each, from 200 ms: the last bar finishes at 1400 ms.
     let deck = layout(

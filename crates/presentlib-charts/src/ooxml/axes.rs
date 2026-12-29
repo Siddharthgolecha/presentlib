@@ -175,11 +175,14 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
             axis.minor_grid_dash,
         ))
     });
-    let percent_format = axis.percent.then(|| {
-        El::new("c:numFmt")
-            .attr("formatCode", "0%")
-            .attr("sourceLinked", 0)
-    });
+    let number_format = find_axis(&spec.axes, pos)
+        .and_then(|axis| axis.format.as_deref())
+        .or_else(|| axis.percent.then_some("0%"))
+        .map(|format| {
+            El::new("c:numFmt")
+                .attr("formatCode", format)
+                .attr("sourceLinked", 0)
+        });
     let title = axis_title_el(
         find_axis(&spec.axes, pos),
         axis_title_size(spec, pos),
@@ -193,7 +196,7 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
         .child_opt(grid)
         .child_opt(minor_grid)
         .child_opt(title)
-        .child_opt(percent_format)
+        .child_opt(number_format)
         .child(val_el(
             "c:majorTickMark",
             if spec.kind == ChartKind::Radar {

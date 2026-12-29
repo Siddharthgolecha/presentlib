@@ -63,7 +63,7 @@ pub(super) fn render_line_area(
         frame,
         axis,
     };
-    draw_value_axis(plot, axis, TickSide::vertical(axis_pos), theme, out);
+    draw_value_axis(spec, plot, axis, TickSide::vertical(axis_pos), theme, out);
     let show_categories = category_axis_visible(spec, AxisPos::Bottom);
     if show_categories {
         draw_category_axis(plot, AxisPos::Bottom, axis, theme, out);
@@ -95,7 +95,7 @@ fn draw_stacked_areas(
     scale: &LineScale,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
     use std::fmt::Write;
 
@@ -143,7 +143,8 @@ fn draw_stacked_areas(
                     Point::new(x, (base + top) * 0.5),
                     value,
                     label_format(spec, series),
-                    contrasting_text(color),
+                    super::common::series_label_color(spec, series, text.theme)
+                        .unwrap_or_else(|| contrasting_text(color)),
                     scale.frame,
                     text,
                     out,
@@ -161,7 +162,7 @@ fn draw_series(
     s_idx: usize,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
     let s = &spec.series[s_idx];
     let clr = series_color(spec, text.theme, s, s_idx);
@@ -195,9 +196,8 @@ fn draw_series(
         }
     }
     super::common::close_mark(out, scale.frame.addressable);
-    let text_clr = text
-        .theme
-        .resolve_color("text")
+    let text_clr = super::common::series_label_color(spec, s, text.theme)
+        .or_else(|| text.theme.resolve_color("text"))
         .unwrap_or(Color::DEFAULT_TEXT);
     let marker = s.marker.unwrap_or(MarkerStyle::Circle);
     for (i, &v) in s.values.iter().enumerate().filter(|(_, v)| v.is_finite()) {

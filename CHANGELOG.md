@@ -38,9 +38,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Align unequal rows in native PowerPoint `aligned` equations, SVG previews and width checks. Decompile preserves the alignment tabs.
 - Set space above and below display equations in text slots with `margin-top` and `margin-bottom`. Both default to zero.
 - Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
+- Connect scatter points without sacrificing markers (`connect-points`), format native value-axis ticks (`format`), set reference-line label sizes (`label-size`), and control error-bar stroke colours (`color`).
 
 ### Fixed
 
+- Resolve CSS `@font-face` aliases in PNG previews. On templates, use the theme text colour at 62% opacity for `subtle`, without remapping `muted`.
+- Warn about ignored table-row reveal attributes and display equations wider than their layout allows.
+- Preserve chart data-label colours across native round trips, including bubble series and colours resolved from a template. Use the theme font for chart data labels.
+- Default clustered-column error bars to a shade of the series colour and place value labels at the base of the column, away from the caps.
 - Reset a winning declaration with an unresolved `var()` to its unset value instead of keeping an earlier declaration.
 
 - Preserve Flexbox gaps when automatic margins absorb the remaining space, including in reversed and right-to-left layouts.

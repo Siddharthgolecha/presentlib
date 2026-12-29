@@ -41,18 +41,18 @@ impl ShowFlags {
 }
 
 pub(super) fn dlbls_el(
-    size: u32,
+    text_style: (u32, &Theme),
     show: ShowFlags,
     color: Option<Color>,
     fmt: Option<&str>,
     label_points: &[usize],
     position: Option<presentlib_ir::LineLabelPosition>,
-    column_values: Option<&[f64]>,
+    column: Option<(&[f64], bool)>,
 ) -> El {
     let point_position = |index: usize| {
-        column_values
-            .and_then(|values| values.get(index))
-            .is_some_and(|&value| value < 0.0 && value.is_finite())
+        column
+            .and_then(|(values, has_errors)| values.get(index).map(|value| (*value, has_errors)))
+            .is_some_and(|(value, has_errors)| (has_errors || value < 0.0) && value.is_finite())
             .then_some("inBase")
     };
     let selected = label_points.iter().map(|&index| {
@@ -66,9 +66,9 @@ pub(super) fn dlbls_el(
             point_position(index),
         )
     });
-    let negative_overrides = column_values
+    let position_overrides = column
         .into_iter()
-        .flat_map(|values| 0..values.len())
+        .flat_map(|(values, _)| 0..values.len())
         .filter(|&index| {
             label_points.is_empty()
                 && (show.value || show.percent)
@@ -76,7 +76,7 @@ pub(super) fn dlbls_el(
         })
         .map(|index| (index, show, color, point_position(index)));
     build_data_labels(
-        size,
+        text_style,
         if label_points.is_empty() {
             show
         } else {
@@ -85,11 +85,12 @@ pub(super) fn dlbls_el(
         color,
         fmt,
         position,
-        selected.chain(negative_overrides),
+        selected.chain(position_overrides),
     )
 }
 
-fn data_label_text(color: Option<Color>, size: u32) -> El {
+fn data_label_text(color: Option<Color>, (size, theme): (u32, &Theme)) -> El {
+    let [latin, east_asian, complex] = super::elements::body_typefaces(theme);
     El::new("c:txPr")
         .child(El::new("a:bodyPr"))
         .child(El::new("a:lstStyle"))
@@ -99,7 +100,15 @@ fn data_label_text(color: Option<Color>, size: u32) -> El {
                     El::new("a:pPr").child(
                         El::new("a:defRPr")
                             .attr("sz", size)
-                            .child_opt(color.map(solid_fill)),
+                            .child_opt(color.map(|color| {
+                                solid_fill(Color {
+                                    theme: None,
+                                    ..color
+                                })
+                            }))
+                            .child(El::new("a:latin").attr("typeface", latin))
+                            .child(El::new("a:ea").attr("typeface", east_asian))
+                            .child(El::new("a:cs").attr("typeface", complex)),
                     ),
                 )
                 .child(El::new("a:endParaRPr").attr("lang", "en-US")),
@@ -107,14 +116,14 @@ fn data_label_text(color: Option<Color>, size: u32) -> El {
 }
 
 pub(super) fn build_data_labels(
-    size: u32,
+    text_style: (u32, &Theme),
     show: ShowFlags,
     color: Option<Color>,
     fmt: Option<&str>,
     position: Option<presentlib_ir::LineLabelPosition>,
     points: impl IntoIterator<Item = (usize, ShowFlags, Option<Color>, Option<&'static str>)>,
 ) -> El {
-    let tx_pr = data_label_text(color, size);
+    let tx_pr = data_label_text(color, text_style);
     let num_fmt = fmt.map(|f| {
         El::new("c:numFmt")
             .attr("formatCode", f)
@@ -130,7 +139,7 @@ pub(super) fn build_data_labels(
                     El::new("c:dLbl")
                         .child(val_el("c:idx", index))
                         .child_opt(num_fmt.clone())
-                        .child(data_label_text(color, size))
+                        .child(data_label_text(color, text_style))
                         .child_opt(
                             point_position
                                 .map(|value| val_el("c:dLblPos", value))
@@ -295,7 +304,7 @@ pub(super) fn build_one_category_series(
         .or(spec.data_labels.color.as_deref())
         .and_then(|c| theme.resolve_color(c));
     let dlbls = dlbls_el(
-        crate::font_sz(spec.typography.label_size()),
+        (crate::font_sz(spec.typography.label_size()), theme),
         ShowFlags {
             value: s.show_values.unwrap_or(spec.data_labels.visible),
             percent: spec.data_labels.show_percent,
@@ -308,7 +317,8 @@ pub(super) fn build_one_category_series(
         } else {
             None
         },
-        crate::is_clustered_column(spec, s).then_some(s.values.as_slice()),
+        crate::is_clustered_column(spec, s)
+            .then_some((s.values.as_slice(), s.error_bars.is_some())),
     );
     let marker_el = is_line.then(|| {
         let sym = s
@@ -353,6 +363,13 @@ pub(super) fn build_one_category_series(
                 bars,
                 (kind != SeriesKind::Column).then_some("y"),
                 custom_error_column(spec.series.len(), s_idx),
+                bars.color
+                    .as_deref()
+                    .and_then(|value| theme.resolve_color(value))
+                    .or_else(|| {
+                        crate::is_clustered_column(spec, s)
+                            .then(|| crate::column_error_color(theme, color))
+                    }),
             )
         }))
         .child(cat_ref_el(&spec.categories, s.values.len()))
@@ -360,7 +377,12 @@ pub(super) fn build_one_category_series(
         .child_opt(is_line.then(|| val_el("c:smooth", u8::from(s.smooth))))
 }
 
-pub(super) fn error_bars_el(eb: &ErrorBars, axis: Option<&str>, custom_col: usize) -> El {
+pub(super) fn error_bars_el(
+    eb: &ErrorBars,
+    axis: Option<&str>,
+    custom_col: usize,
+    color: Option<Color>,
+) -> El {
     let (kind, value) = match &eb.kind {
         ErrorBarKind::Fixed { value } => ("fixedVal", Some(*value)),
         ErrorBarKind::Percentage { value } => ("percentage", Some(*value)),
@@ -381,7 +403,9 @@ pub(super) fn error_bars_el(eb: &ErrorBars, axis: Option<&str>, custom_col: usiz
     if let Some(value) = value {
         el = el.child(val_el("c:val", value));
     }
-    el
+    el.child_opt(color.map(|color| {
+        El::new("c:spPr").child(El::new("a:ln").attr("w", 12700).child(solid_fill(color)))
+    }))
 }
 
 pub(super) fn build_category_series(

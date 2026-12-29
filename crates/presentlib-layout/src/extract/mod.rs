@@ -149,6 +149,9 @@ pub(crate) fn extract_layout_node(
     .then(|| text_layout.size.width - text_layout.padding.left - text_layout.padding.right);
     let (effective_font_size, text_usage, visible_text) =
         checks::check_text_fit(cx, styled, text_layout);
+    if let NodeKind::Math { latex } = &styled.node.kind {
+        checks::check_math_fit(cx, styled, text_layout, latex, effective_font_size);
+    }
     checks::check_smartart(cx, styled, rect);
     checks::check_line_categories(cx, styled, rect);
     media::warn_missing_assets(cx, styled);

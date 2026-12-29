@@ -211,6 +211,8 @@ pub struct ChartAxis {
     pub scale: AxisScale,
     pub log_base: Option<f32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub major_unit: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label_interval: Option<u32>,
@@ -245,6 +247,7 @@ impl Default for ChartAxis {
             max: None,
             scale: AxisScale::Linear,
             log_base: None,
+            format: None,
             major_unit: None,
             label_interval: None,
             minor_unit: None,
@@ -265,9 +268,17 @@ pub struct ReferenceLine {
     pub axis: AxisPos,
     pub value: f64,
     pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_size_pt: Option<f32>,
     pub color: Option<String>,
     #[serde(default = "default_true")]
     pub dashed: bool,
+}
+
+impl ReferenceLine {
+    pub fn label_size(&self) -> f32 {
+        self.label_size_pt.unwrap_or(8.5)
+    }
 }
 
 fn default_true() -> bool {
@@ -408,9 +419,18 @@ pub struct ChartSeries {
     /// Optional marker symbol override for line/scatter/combo series.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub marker: Option<MarkerStyle>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connect_points: Option<bool>,
     /// Curve the stroke joining points in a line or scatter series.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub smooth: bool,
+}
+
+impl ChartSeries {
+    pub fn scatter_connects_points(&self) -> bool {
+        self.connect_points
+            .unwrap_or(self.marker == Some(MarkerStyle::None))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -433,6 +453,8 @@ pub enum ErrorBarKind {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ErrorBars {
     pub kind: ErrorBarKind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
     #[serde(
         default,
         alias = "both_directions",

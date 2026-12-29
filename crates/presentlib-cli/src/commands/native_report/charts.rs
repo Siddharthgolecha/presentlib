@@ -88,6 +88,11 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
         }
         if name == "valAx" || name == "dateAx" {
             let pos = val(node, "axPos").unwrap_or("?");
+            if let Some(format) =
+                child(node, "numFmt").and_then(|format| format.attribute("formatCode"))
+            {
+                out.push(format!("chart {ordinal} axis {pos} format={format:?}"));
+            }
             for unit in ["majorUnit", "minorUnit"] {
                 push_number(
                     out,
@@ -135,8 +140,20 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
                     out.push(format!("{prefix} smooth={mode}"));
                 }
                 if name == "scatterChart" {
-                    push_scatter_error_bars(s, &prefix, out);
+                    let connect = child(s, "spPr")
+                        .and_then(|props| props.children().find(|node| node.has_tag_name("ln")))
+                        .map_or_else(
+                            || {
+                                matches!(
+                                    val(node, "scatterStyle"),
+                                    Some("line" | "lineMarker" | "smooth" | "smoothMarker")
+                                )
+                            },
+                            |line| !line.children().any(|child| child.has_tag_name("noFill")),
+                        );
+                    out.push(format!("{prefix} scatter connects points={connect}"));
                 }
+                push_error_bars(s, &prefix, out);
                 if let Some(labels) = child(s, "dLbls").or(plot_labels) {
                     data_labels(labels, &prefix, out);
                     for point in labels
@@ -152,7 +169,7 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
     }
 }
 
-fn push_scatter_error_bars(series: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
+fn push_error_bars(series: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
     for bars in series
         .children()
         .filter(|node| node.has_tag_name((CHART, "errBars")))
@@ -162,6 +179,16 @@ fn push_scatter_error_bars(series: Node<'_, '_>, prefix: &str, out: &mut Vec<Str
         let kind = val(bars, "errValType").unwrap_or("?");
         let name = format!("{prefix} error bars axis={axis} direction={direction} type={kind}");
         out.push(name.clone());
+        if let Some(color) = child(bars, "spPr")
+            .and_then(|props| {
+                props
+                    .descendants()
+                    .find(|node| node.has_tag_name("srgbClr"))
+            })
+            .and_then(|node| node.attribute("val"))
+        {
+            out.push(format!("{name} color={color}"));
+        }
         push_number(out, &format!("{name} value"), val(bars, "val"));
         if kind == "cust" {
             for side in ["plus", "minus"] {
