@@ -86,6 +86,43 @@ fn slide_numbering_defaults_to_one_in_preview_and_presentation() {
 }
 
 #[test]
+fn zero_start_slide_number_round_trips_without_shifting_physical_links() {
+    let deck = parse_deck_str(
+        r##"<deck start-slide-number="0">
+          <slide><p><slide-number /></p><a href="#slide-2">Next</a></slide>
+          <slide><p><slide-number /></p></slide>
+        </deck>"##,
+        None,
+    )
+    .unwrap();
+    assert_eq!(deck.metadata.start_slide_number, Some(0));
+
+    let layout = layout_deck(&style_deck(&deck));
+    assert_eq!(layout.slides[0].slide_number, 0);
+    assert_eq!(layout.slides[1].slide_number, 1);
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    assert!(svgs[0].contains(">0<"), "{}", svgs[0]);
+    assert!(svgs[1].contains(">1<"), "{}", svgs[1]);
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let presentation = read_zip_entry(&pptx, "ppt/presentation.xml");
+    assert!(presentation.contains("firstSlideNum=\"0\""));
+    let first_slide = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(first_slide.contains("<a:t>0</a:t>"));
+    let rels = read_zip_entry(&pptx, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("Target=\"slide2.xml\""), "{rels}");
+
+    let decompiled = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+    assert!(
+        decompiled
+            .files
+            .deck_html
+            .contains("start-slide-number=\"0\"")
+    );
+    assert!(decompiled.files.deck_html.contains("href=\"#slide-2\""));
+}
+
+#[test]
 fn dark_theme_marks_fall_back_to_the_same_highlight_in_svg_and_powerpoint() {
     let deck = parse_deck_str(
         r#"<deck theme="dark"><slide>
