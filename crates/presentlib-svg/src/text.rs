@@ -340,10 +340,13 @@ fn build_line_tspans(
             && lo == *s_start
             && hi == *s_end
         {
-            let math_markup = presentlib_math::latex_to_inline_svg_tspans_with_text_font(
+            let math_markup = presentlib_math::latex_to_inline_svg_tspans_with_fonts(
                 latex,
                 span.font_size.unwrap_or(ln.effective_font_size),
-                span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                (
+                    span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                    &presentlib_math::svg_math_font(theme.math_font.as_deref()),
+                ),
             );
             out.push_str(&wrap_in_tspan(&attrs, &math_markup));
             continue;
@@ -619,15 +622,18 @@ fn split_positioned_runs(
                 let corrected_width = adjust_position(original_width, &advance_adjustments);
                 (width - corrected_width + shaped_advance).max(shaped_advance.min(width))
             });
-            let advance = presentlib_math::render_inline_math_svg_with_text_font(
+            let advance = presentlib_math::render_inline_math_svg_with_fonts(
                 latex,
                 (0.0, 0.0),
                 available,
                 span.font_size.unwrap_or(style.ln.effective_font_size),
                 &color.to_css(),
-                span.font_family
-                    .as_deref()
-                    .unwrap_or(&style.ln.style.font_family),
+                (
+                    span.font_family
+                        .as_deref()
+                        .unwrap_or(&style.ln.style.font_family),
+                    &presentlib_math::svg_math_font(style.theme.math_font.as_deref()),
+                ),
                 &mut markup,
             );
             if link.is_some() {
@@ -1266,7 +1272,7 @@ impl SvgRenderer<'_> {
                 && let Some(latex) = &span.math
                 && let Some(metrics) = line.line_box
             {
-                presentlib_math::render_math_svg_with_text_font(
+                presentlib_math::render_math_svg_with_fonts(
                     &presentlib_math::MathSvgParams {
                         latex,
                         x: inner_x + dx,
@@ -1279,7 +1285,10 @@ impl SvgRenderer<'_> {
                         color_css: &ln.style.color.to_css(),
                     },
                     ln.style.text_align,
-                    span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                    (
+                        span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                        &presentlib_math::svg_math_font(self.theme.math_font.as_deref()),
+                    ),
                     &mut self.out,
                 );
                 continue;

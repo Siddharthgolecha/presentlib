@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-29
+## [0.11.0] - 2026-12-30
 
 ### Added
 
@@ -39,13 +39,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Set space above and below display equations in text slots with `margin-top` and `margin-bottom`. Both default to zero.
 - Add an optional LibreOffice visual round-trip report with paired previews, highlighted differences, font checks, and a JSON summary.
 - Connect scatter points without sacrificing markers (`connect-points`), format native value-axis ticks (`format`), set reference-line label sizes (`label-size`), and control error-bar stroke colours (`color`).
+- Set `--font-math` to choose the equation face for previews and editable PowerPoint math runs. Support unbraced fractions such as `\tfrac12`, as well as `\bar`, `\overset`, and `\xrightarrow`.
 
 ### Fixed
 
 - Resolve CSS `@font-face` aliases in PNG previews. On templates, use the theme text colour at 62% opacity for `subtle`, without remapping `muted`.
 - Warn about ignored table-row reveal attributes and display equations wider than their layout allows.
-- Preserve chart data-label colours across native round trips, including bubble series and colours resolved from a template. Use the theme font for chart data labels.
+- Preserve chart data-label colours across native round trips, including bubble series, ChartEx charts, and colours resolved from a template. Use the theme font for chart data labels.
 - Default clustered-column error bars to a shade of the series colour and place value labels at the base of the column, away from the caps.
+- Fall back to Liberation Serif instead of Georgia for preview math, so digits line up on the baseline. Let display equations honor `text-align` in stretching columns instead of forcing shrink-to-fit centering.
+- Preserve signed picture crop rectangles in previews, editable PowerPoint images, and `template extract-slide`. Negative values extend the source rectangle past the image edge.
+- Preserve fractional vertices in polyline connector paths during `verify --native`, including circuit measurement glyphs.
+- Render quoted, text-only chart number formats without a minus sign on negative values, even when the format has only one section.
 - Reset a winning declaration with an unresolved `var()` to its unset value instead of keeping an earlier declaration.
 
 - Preserve Flexbox gaps when automatic margins absorb the remaining space, including in reversed and right-to-left layouts.

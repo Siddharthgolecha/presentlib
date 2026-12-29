@@ -20,6 +20,14 @@ fn font_sz(points: f32) -> u32 {
     (points.clamp(1.0, 4000.0) * 100.0).round() as u32
 }
 
+fn native_number_format(format: &str) -> Cow<'_, str> {
+    if svg::common::literal_number_format(format).is_some() {
+        Cow::Owned(format!("{format};{format}"))
+    } else {
+        Cow::Borrowed(format)
+    }
+}
+
 pub use chartex::{
     build_chartex_styles, build_configured_chartex, build_ooxml_chartex, build_themed_chartex,
     build_themed_chartex_styles, render_chartex_svg,

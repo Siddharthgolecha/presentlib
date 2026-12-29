@@ -126,7 +126,7 @@ pub(super) fn build_data_labels(
     let tx_pr = data_label_text(color, text_style);
     let num_fmt = fmt.map(|f| {
         El::new("c:numFmt")
-            .attr("formatCode", f)
+            .attr("formatCode", crate::native_number_format(f))
             .attr("sourceLinked", 0)
     });
 

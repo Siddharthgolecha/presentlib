@@ -417,6 +417,8 @@ about the metadata it dropped.
 | `src` | path relative to the deck | empty |
 | `fit` | `contain`, `cover`, `stretch` | `contain` |
 | `crop` | `top, right, bottom, left` percentages/fractions | none |
+
+Positive crop values trim the source; negative values extend the source rectangle past the image edge. Use `fit="stretch"` to apply exactly the stated rectangle, or `fit="cover"` to allow additional aspect-ratio cropping.
 | `mask-polygon`, `mask-path` | Written by decompile to keep a native picture mask: `mask-polygon` for straight-edged masks, `mask-path` for curved or compound ones. To clip a picture yourself, use CSS [`clip-path: polygon(...)`](css-reference.md#visual). | none |
 
 A `src` ending in `.svg` is embedded as a native vector (see [Vector graphics](#vector-graphics-icons-and-media)). CSS `border-radius` clips the picture to a rounded rectangle, or to an ellipse/circle when the radius is at least half the shorter side (`border-radius: 999pt` makes a circular avatar).
@@ -591,6 +593,8 @@ Block LaTeX. The element text is the formula.
 ```html
 <math>E = mc^2</math>
 ```
+
+Set `:root { --font-math: "IBM Plex Math"; }` to choose the equation font. The face must be available to the renderer or provided as a local `@font-face`. This does not change the surrounding text or `\text{…}` inside equations. Without an override, PowerPoint runs use Cambria Math; previews fall back to Liberation Serif when Cambria Math is not available. Display math in a stretching column uses the column width, so `text-align: left` or `right` moves the equation to that edge. Supported forms include `\tfrac12`, `\bar{x}`, `\overset{n}{x}`, and `\xrightarrow{f}`.
 
 Keep the rows of a derivation in one `\begin{aligned} … \end{aligned}` block, with an alignment tab written as `&amp;` before each equals sign. Rows of unequal length line up in PowerPoint, in the SVG preview and in width checks, and decompile keeps the tabs. In a template text slot, `margin-top` and `margin-bottom` on a display `<math>` set the space above and below it; both default to zero. See [Display equations in a template text slot](guide/03-content.md#display-equations-in-a-template-text-slot).
 

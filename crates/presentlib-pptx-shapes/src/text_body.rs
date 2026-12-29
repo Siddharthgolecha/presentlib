@@ -463,18 +463,21 @@ pub(crate) fn build_rich_run_xml(
 
     if let Some(latex) = &span.math {
         let render = if span.display_math {
-            presentlib_math::latex_to_omml_display_with_text_font
+            presentlib_math::latex_to_omml_display_with_fonts
         } else {
-            presentlib_math::latex_to_omml_inline_with_text_font
+            presentlib_math::latex_to_omml_inline_with_fonts
         };
         return render(
             latex,
             span.font_size.unwrap_or(style.font_size_pt),
             &color.to_ooxml_hex(),
             style.align,
-            span.font_theme.map_or_else(
-                || math_text_typeface(style, theme, span.font_family.as_deref()),
-                |role| role.typefaces()[0],
+            (
+                span.font_theme.map_or_else(
+                    || math_text_typeface(style, theme, span.font_family.as_deref()),
+                    |role| role.typefaces()[0],
+                ),
+                theme.math_font.as_deref().unwrap_or("Cambria Math"),
             ),
         );
     }

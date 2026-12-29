@@ -18,6 +18,33 @@ fn slide_xml(pptx: &[u8]) -> String {
 }
 
 #[test]
+fn native_verify_keeps_fractional_connector_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("deck.html");
+    std::fs::write(&source, r#"<deck><slide><group x="100.17pt" y="40.37pt" width="50pt" height="50pt"><connector points="1.23,15.92 2.07,11.12 4.31,7.28 8.54,4.61 12.39,3.81 16.29,4.61 20.85,7.28 22.86,11.12 23.45,15.92" arrow="none" line="text" /></group></slide></deck>"#).unwrap();
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--fail-on-loss", "-o"])
+        .arg(dir.path().join("verify"))
+        .arg(source)
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&result.stdout);
+    assert!(
+        result.status.success(),
+        "{report}\n{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert_eq!(
+        report
+            .lines()
+            .filter(|line| line.contains("custGeom path[") && line.ends_with("1 / 1 / 0"))
+            .count(),
+        9,
+        "{report}"
+    );
+}
+
+#[test]
 fn native_group_rotation_rebases_its_origin_and_preserves_children() {
     let html = r#"<deck><slide>
       <group x="240pt" y="100pt" width="200pt" height="100pt" bg="primary"

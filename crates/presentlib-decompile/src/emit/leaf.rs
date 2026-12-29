@@ -256,7 +256,7 @@ fn emit_connector(
         let points = connector
             .points
             .iter()
-            .map(|&(x, y)| format!("{},{}", fmt_f(x - ox), fmt_f(y - oy)))
+            .map(|&(x, y)| format!("{},{}", x - ox, y - oy))
             .collect::<Vec<_>>()
             .join(" ");
         put!(attrs, " points=\"{points}\"");

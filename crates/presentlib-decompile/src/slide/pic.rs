@@ -104,7 +104,7 @@ pub(super) fn parse_pic(
     }
     let animate = scope.animation_for(spid, ctx);
     ctx.stats.images += 1;
-    let fit = if style.picture_mask.is_some() {
+    let fit = if style.picture_mask.is_some() || style.picture_crop.is_some() {
         ImageFit::Stretch
     } else {
         image_fit(blip_fill)
@@ -216,7 +216,7 @@ fn picture_mask(
 fn picture_crop(rect: &XmlNode) -> Option<[f32; 4]> {
     let read = |name| -> Option<f32> {
         let value = rect.attr(name).unwrap_or("0").parse::<i32>().ok()?;
-        (0..=95_000)
+        (-100_000..100_000)
             .contains(&value)
             .then_some(value as f32 / 100_000.0)
     };
@@ -561,7 +561,7 @@ mod tests {
                 .unwrap();
         assert_eq!(picture_crop(&rect), Some([0.05, 0.23, 0.07, 0.12]));
         let negative = crate::xml_util::parse_xml(r#"<a:srcRect l="-1000"/>"#).unwrap();
-        assert!(picture_crop(&negative).is_none());
+        assert_eq!(picture_crop(&negative), Some([0.0, 0.0, 0.0, -0.01]));
         let excessive = crate::xml_util::parse_xml(r#"<a:srcRect l="60000" r="50000"/>"#).unwrap();
         assert!(picture_crop(&excessive).is_none());
     }

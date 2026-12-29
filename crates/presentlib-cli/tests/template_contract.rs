@@ -1078,6 +1078,53 @@ fn extract_slide_normalizes_a_sample_against_its_layout() {
 }
 
 #[test]
+fn extract_slide_keeps_the_signed_picture_crop() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("deck.html");
+    let pptx = dir.path().join("source.pptx");
+    let out = dir.path().join("samples");
+    image::RgbaImage::new(32, 32)
+        .save(dir.path().join("square.png"))
+        .unwrap();
+    std::fs::write(&source, r#"<deck><slide><img src="square.png" width="90pt" height="60pt" fit="stretch" crop="-10%, 15%, 0%, 5%" /></slide></deck>"#).unwrap();
+    let built = presentlib(&[
+        "build".as_ref(),
+        source.as_os_str(),
+        "-o".as_ref(),
+        pptx.as_os_str(),
+    ]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let original = std::fs::read(&pptx).unwrap();
+    assert!(
+        part(&original, "ppt/slides/slide1.xml")
+            .contains(r#"<a:srcRect l="5000" t="-10000" r="15000" b="0"/>"#)
+    );
+    let result = presentlib(&[
+        "template".as_ref(),
+        "extract-slide".as_ref(),
+        pptx.as_os_str(),
+        "1".as_ref(),
+        "--no-preview".as_ref(),
+        "-o".as_ref(),
+        out.as_os_str(),
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(out.join("slide-01.html")).unwrap();
+    assert!(
+        html.contains(r#"fit="stretch" crop="-0.1 0.15 0 0.05""#),
+        "{html}"
+    );
+}
+
+#[test]
 fn verbatim_reuse_needs_an_approval_tied_to_the_slide_content() {
     let dir = tempfile::tempdir().expect("tempdir");
     let project = dir.path();

@@ -1439,6 +1439,64 @@ fn horizontal_bar_reference_is_a_chart_drawing_and_survives_decompile() {
 }
 
 #[test]
+fn math_font_and_align_apply_to_editable_and_preview_equations() {
+    let layout = layout_deck(&style_deck(&parse_deck_str(r#"<deck><style>:root { --font-math: 'IBM Plex Math'; }</style><slide>
+      <col x="40pt" y="30pt" width="280pt"><math style="text-align: right">\tfrac12+\bar{x}\xrightarrow{f}\overset{n}{y}</math></col>
+      <p>Inline <m>\frac12</m></p>
+    </slide></deck>"#, None).unwrap()));
+    let math = &layout.slides[0].root.children[0].children[0];
+    assert_eq!(math.rect.width, 280.0);
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(svg.contains("IBM Plex Math"));
+    assert!(!svg.contains("Georgia"));
+    let xml = read_zip_entry(
+        &render_pptx_bytes(&layout, None).unwrap(),
+        "ppt/slides/slide1.xml",
+    );
+    for expected in [
+        "<m:f>",
+        "<m:limUpp>",
+        "<m:bar>",
+        "⟶",
+        "typeface=\"IBM Plex Math\"",
+        "<m:jc m:val=\"right\"/>",
+    ] {
+        assert!(xml.contains(expected), "{expected}: {xml}");
+    }
+}
+
+#[test]
+fn chartex_round_trip_keeps_literal_formats_and_label_color() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("deck.html");
+    let source = r##"<deck><slide><chart kind="waterfall" label-color="#2468AC" format='"Done"' width="420pt" height="220pt"><item label="Loss" value="-4" /></chart></slide></deck>"##;
+    std::fs::write(&path, source).unwrap();
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(
+        svg.lines()
+            .any(|line| line.contains(">Done</text>") && line.contains("#2468ac")),
+        "{svg}"
+    );
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--fail-on-loss", "-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&result.stdout);
+    assert!(
+        result.status.success(),
+        "{report}\n{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(
+        report.contains("ChartEx data label color=2468AC: 1 / 1 / 0"),
+        "{report}"
+    );
+}
+
+#[test]
 fn math_alignment_and_group_connector_offsets_match_in_preview_and_pptx() {
     let source = r#"<deck><slide>
         <math x="40pt" y="40pt" width="300pt" height="40pt" text-align="left" morph-id="equation">E=mc^2</math>

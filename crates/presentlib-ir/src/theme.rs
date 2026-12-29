@@ -318,6 +318,8 @@ pub struct Theme {
     pub heading_font: String,
     pub body_font: String,
     pub mono_font: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub math_font: Option<String>,
     pub background: Color,
     pub colors: HashMap<String, Color>,
     pub text_styles: HashMap<String, TextStyle>,
@@ -486,6 +488,7 @@ impl Theme {
                 "--font-heading" | "--heading-font" => self.heading_font = clean.to_string(),
                 "--font-body" | "--body-font" | "--font-sans" => self.body_font = clean.to_string(),
                 "--font-mono" | "--mono-font" => self.mono_font = clean.to_string(),
+                "--font-math" => self.math_font = Some(clean.to_string()),
                 _ => {}
             }
         }
@@ -663,6 +666,7 @@ impl Theme {
             colors,
             text_styles: Self::standard_text_styles(heading, body, palette.text, palette.muted),
             template_fonts: None,
+            math_font: None,
         }
     }
 

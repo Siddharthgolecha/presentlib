@@ -180,7 +180,7 @@ fn value_axis(spec: &ChartSpec, theme: &Theme, pos: AxisPos, id: u32, cross_id: 
         .or_else(|| axis.percent.then_some("0%"))
         .map(|format| {
             El::new("c:numFmt")
-                .attr("formatCode", format)
+                .attr("formatCode", crate::native_number_format(format))
                 .attr("sourceLinked", 0)
         });
     let title = axis_title_el(

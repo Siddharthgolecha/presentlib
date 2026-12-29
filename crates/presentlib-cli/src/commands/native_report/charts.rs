@@ -241,6 +241,13 @@ fn push_chartex_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Str
             )),
             "dataLabels" => {
                 out.push(format!("chart {ordinal} ChartEx data labels"));
+                if let Some(color) = node
+                    .children()
+                    .find(|child| child.has_tag_name((CHARTEX, "txPr")))
+                    .and_then(text_fill_color)
+                {
+                    out.push(format!("chart {ordinal} ChartEx data label color={color}"));
+                }
                 if let Some(format) = node
                     .children()
                     .find(|child| child.has_tag_name((CHARTEX, "numFmt")))
@@ -271,15 +278,16 @@ fn data_labels(labels: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
     if let Some(format) = child(labels, "numFmt").and_then(|node| node.attribute("formatCode")) {
         out.push(format!("{prefix} data label format={format:?}"));
     }
-    if let Some(color) = child(labels, "txPr")
-        .and_then(|props| {
-            props
-                .descendants()
-                .find(|node| node.has_tag_name("solidFill"))
-        })
-        .and_then(|fill| fill.children().find(Node::is_element))
-        .and_then(|node| node.attribute("val"))
-    {
+    if let Some(color) = child(labels, "txPr").and_then(text_fill_color) {
         out.push(format!("{prefix} data label color={color}"));
     }
+}
+
+fn text_fill_color<'doc>(props: Node<'doc, '_>) -> Option<&'doc str> {
+    props
+        .descendants()
+        .find(|node| node.has_tag_name("solidFill"))?
+        .children()
+        .find(Node::is_element)?
+        .attribute("val")
 }

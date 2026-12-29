@@ -9,7 +9,7 @@ use super::measure::{
 use super::{AXIS_DEPTH_RATIO, SCRIPT_SCALE};
 use crate::{parser::MathNode, spacing};
 
-pub(super) const FONT_FAMILY: &str = "'Cambria Math', Georgia, serif";
+pub(crate) const FONT_FAMILY: &str = "'Cambria Math', 'Liberation Serif', serif";
 const NORMAL_WEIGHT: &str = "400";
 const BOLD_WEIGHT: &str = "700";
 const FRAC_CONTENT_SCALE: f32 = 0.85;
@@ -57,6 +57,7 @@ const MATRIX_STROKE_PT: f32 = 1.2;
 struct Paint<'a> {
     color: &'a str,
     text_font: &'a str,
+    math_font: &'a str,
     bold: bool,
     upright: bool,
 }
@@ -117,6 +118,7 @@ pub struct MathBoxParams<'a> {
     pub fs: f32,
     pub color_css: &'a str,
     pub text_font: &'a str,
+    pub math_font: &'a str,
 }
 
 /// Render a `MathNode` centered inside `(x, y, width, height)` into SVG elements.
@@ -134,6 +136,7 @@ pub fn render_svg_box(params: &MathBoxParams<'_>, align: presentlib_ir::HAlign, 
     let paint = Paint {
         color: params.color_css,
         text_font: params.text_font,
+        math_font: params.math_font,
         bold: false,
         upright: false,
     };
@@ -152,7 +155,7 @@ pub(crate) fn render_inline(
     advance: f32,
     fs: f32,
     color: &str,
-    text_font: &str,
+    (text_font, math_font): (&str, &str),
     out: &mut String,
 ) -> f32 {
     use std::fmt::Write;
@@ -174,6 +177,7 @@ pub(crate) fn render_inline(
             paint: Paint {
                 color,
                 text_font,
+                math_font,
                 bold: false,
                 upright: false,
             },
@@ -239,13 +243,14 @@ fn emit_svg(node: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
             emit_nary(NaryNodes { op, sub, sup, body }, cur, out);
         }
         MathNode::GroupChr {
+            chr,
             pos_bottom,
             expr,
             label,
-            ..
         } => emit_group(
             GroupNode {
                 node,
+                chr: *chr,
                 pos_bottom: *pos_bottom,
                 expr,
                 label: label.as_deref(),
@@ -279,13 +284,13 @@ fn emit_ident(text: &str, cur: DrawCursor<'_>, out: &mut String) {
     out.push_str(&text_el(
         (cur.x, cur.baseline_y),
         cur.fs,
-        (FONT_FAMILY, &attrs),
+        (cur.paint.math_font, &attrs),
         (cur.paint.color, text),
     ));
 }
 
 fn emit_plain_text(text: &str, cur: DrawCursor<'_>, out: &mut String) {
-    emit_run(text, FONT_FAMILY, cur, out);
+    emit_run(text, cur.paint.math_font, cur, out);
 }
 
 fn emit_run(text: &str, family: &str, cur: DrawCursor<'_>, out: &mut String) {
@@ -410,8 +415,9 @@ fn emit_nary(nary: NaryNodes<'_>, cur: DrawCursor<'_>, out: &mut String) {
     let core_w = nary_core_width(sub, sup, cur.fs, cur.paint.text_font);
     let cx = cur.x + core_w * 0.5;
     out.push_str(&format!(
-        "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{FONT_FAMILY}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
+        "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
         cur.baseline_y + cur.fs * NARY_GLYPH_DROP_RATIO,
+        xml_escape(cur.paint.math_font),
         cur.fs * NARY_GLYPH_SCALE,
         xml_escape(cur.paint.color),
         xml_escape(op)
@@ -457,6 +463,7 @@ impl BraceSide {
 
 struct GroupNode<'a> {
     node: &'a MathNode,
+    chr: char,
     pos_bottom: bool,
     expr: &'a MathNode,
     label: Option<&'a MathNode>,
@@ -465,6 +472,7 @@ struct GroupNode<'a> {
 fn emit_group(grp: GroupNode<'_>, cur: DrawCursor<'_>, out: &mut String) {
     let GroupNode {
         node,
+        chr,
         pos_bottom,
         expr,
         label,
@@ -488,8 +496,13 @@ fn emit_group(grp: GroupNode<'_>, cur: DrawCursor<'_>, out: &mut String) {
         BraceSide::Above => cur.baseline_y - eb.ascent - GROUP_GAP_PT,
     };
     let tip_y = by + dir * cur.fs * GROUP_BRACE_HEIGHT_RATIO;
+    if chr == '¯' {
+        out.push_str(&format!("  <path d=\"M {ex:.2} {by:.2} h {:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{GROUP_STROKE_PT}\"/>\n", eb.width, xml_escape(cur.paint.color)));
+        return;
+    }
     let corner = GROUP_BRACE_CORNER_PT;
-    out.push_str(&format!(
+    if chr != '\0' {
+        out.push_str(&format!(
         "  <path d=\"M {brace_x1:.2} {by:.2} Q {brace_x1:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_mx:.2} {tip_y:.2} {brace_mx:.2} {:.2} Q {brace_mx:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_x2:.2} {tip_y:.2} {brace_x2:.2} {by:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{GROUP_STROKE_PT}\"/>\n",
         brace_x1 + corner,
         brace_mx - corner,
@@ -498,13 +511,15 @@ fn emit_group(grp: GroupNode<'_>, cur: DrawCursor<'_>, out: &mut String) {
         brace_x2 - corner,
         xml_escape(cur.paint.color),
     ));
+    }
 
     if let Some(lbl) = label {
         let label_fs = cur.fs * GROUP_LABEL_SCALE;
         let lb = measure_node(lbl, label_fs, cur.paint.text_font);
+        let edge = if chr == '\0' { by } else { tip_y };
         let label_y = match side {
-            BraceSide::Below => tip_y + lb.ascent + GROUP_LABEL_GAP_PT,
-            BraceSide::Above => tip_y - lb.descent - GROUP_LABEL_GAP_PT,
+            BraceSide::Below => edge + lb.ascent + GROUP_LABEL_GAP_PT,
+            BraceSide::Above => edge - lb.descent - GROUP_LABEL_GAP_PT,
         };
         let label_cur = cur.at(brace_mx - lb.width * 0.5, label_y).with_fs(label_fs);
         emit_svg(lbl, label_cur, out);
@@ -524,7 +539,7 @@ fn emit_delim(
         out.push_str(&text_el(
             (cx, cur.baseline_y),
             glyph_fs,
-            (FONT_FAMILY, ""),
+            (cur.paint.math_font, ""),
             (cur.paint.color, left),
         ));
         cx += cur.fs * DELIM_ADVANCE_RATIO;
@@ -535,7 +550,7 @@ fn emit_delim(
         out.push_str(&text_el(
             (cx, cur.baseline_y),
             glyph_fs,
-            (FONT_FAMILY, ""),
+            (cur.paint.math_font, ""),
             (cur.paint.color, right),
         ));
     }
@@ -650,6 +665,7 @@ mod tests {
                 fs: SIZE,
                 color_css: "#000000",
                 text_font: "Arial",
+                math_font: FONT_FAMILY,
             },
             presentlib_ir::HAlign::Left,
             &mut svg,

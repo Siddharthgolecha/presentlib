@@ -74,7 +74,7 @@ pub fn parse_chart_space(
     clr_map_ovr: Option<&HashMap<String, String>>,
 ) -> Option<ChartSpec> {
     if root.child("chartData").is_some() {
-        return parse_chartex_space(root);
+        return parse_chartex_space(root, ColorScope { theme, clr_map_ovr });
     }
     let chart = root.child("chart")?;
     let plot_area = chart.child("plotArea")?;
@@ -404,7 +404,7 @@ fn parse_error_bars(
 }
 
 /// Parse native MS-ODRAWXML ChartEx cached dimensions and waterfall subtotal indices.
-fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
+fn parse_chartex_space(root: &XmlNode, scope: ColorScope<'_>) -> Option<ChartSpec> {
     let data = root.child("chartData")?.children_named("data").next()?;
     let labels = chartex_label_levels(data.child("strDim")?)?;
     let numeric = data.child("numDim")?.child("lvl")?;
@@ -452,6 +452,7 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
                 .and_then(|labels| labels.child("visibility"))
                 .is_some_and(|visible| matches!(visible.attr("value"), Some("1" | "true"))),
             format,
+            color: data_labels.and_then(|labels| label_color(labels, scope)),
             ..Default::default()
         },
         chart_ex: Some(ChartExSpec { kind, entries }),

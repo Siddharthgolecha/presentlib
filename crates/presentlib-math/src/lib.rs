@@ -102,8 +102,24 @@ pub fn latex_to_omml_display_with_text_font(
     align: presentlib_ir::HAlign,
     text_font: &str,
 ) -> String {
+    latex_to_omml_display_with_fonts(
+        latex,
+        font_size_pt,
+        color_hex,
+        align,
+        (text_font, "Cambria Math"),
+    )
+}
+
+pub fn latex_to_omml_display_with_fonts(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+    fonts: (&str, &str),
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_display(&ast, font_size_pt, color_hex, align, text_font)
+    omml::to_omml_display(&ast, font_size_pt, color_hex, align, fonts)
 }
 
 /// Compile LaTeX to native inline PowerPoint OMML (`<a14:m><m:oMath>...</m:oMath></a14:m>`).
@@ -129,8 +145,24 @@ pub fn latex_to_omml_inline_with_text_font(
     align: presentlib_ir::HAlign,
     text_font: &str,
 ) -> String {
+    latex_to_omml_inline_with_fonts(
+        latex,
+        font_size_pt,
+        color_hex,
+        align,
+        (text_font, "Cambria Math"),
+    )
+}
+
+pub fn latex_to_omml_inline_with_fonts(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+    fonts: (&str, &str),
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_inline(&ast, font_size_pt, color_hex, align, text_font)
+    omml::to_omml_inline(&ast, font_size_pt, color_hex, align, fonts)
 }
 
 /// Parameters for rendering a LaTeX math expression into vector SVG.
@@ -165,6 +197,21 @@ pub fn render_math_svg_with_text_font(
     text_font: &str,
     out: &mut String,
 ) {
+    render_math_svg_with_fonts(params, align, (text_font, svg::FONT_FAMILY), out);
+}
+
+pub fn svg_math_font(family: Option<&str>) -> std::borrow::Cow<'_, str> {
+    family.map_or(std::borrow::Cow::Borrowed(svg::FONT_FAMILY), |family| {
+        std::borrow::Cow::Owned(format!("'{family}', {}", svg::FONT_FAMILY))
+    })
+}
+
+pub fn render_math_svg_with_fonts(
+    params: &MathSvgParams<'_>,
+    align: presentlib_ir::HAlign,
+    (text_font, math_font): (&str, &str),
+    out: &mut String,
+) {
     let ast = parse_latex(params.latex);
     svg::render_svg_box(
         &svg::MathBoxParams {
@@ -176,6 +223,7 @@ pub fn render_math_svg_with_text_font(
             fs: params.font_size_pt,
             color_css: params.color_css,
             text_font,
+            math_font,
         },
         align,
         out,
@@ -222,13 +270,33 @@ pub fn render_inline_math_svg_with_text_font(
     text_font: &str,
     out: &mut String,
 ) -> f32 {
+    render_inline_math_svg_with_fonts(
+        latex,
+        origin,
+        advance,
+        font_size,
+        color,
+        (text_font, svg::FONT_FAMILY),
+        out,
+    )
+}
+
+pub fn render_inline_math_svg_with_fonts(
+    latex: &str,
+    origin: (f32, f32),
+    advance: f32,
+    font_size: f32,
+    color: &str,
+    fonts: (&str, &str),
+    out: &mut String,
+) -> f32 {
     svg::render_inline(
         &parse_latex(latex),
         origin,
         advance,
         font_size,
         color,
-        text_font,
+        fonts,
         out,
     )
 }
@@ -244,8 +312,16 @@ pub fn latex_to_inline_svg_tspans_with_text_font(
     font_size_pt: f32,
     text_font: &str,
 ) -> String {
+    latex_to_inline_svg_tspans_with_fonts(latex, font_size_pt, (text_font, svg::FONT_FAMILY))
+}
+
+pub fn latex_to_inline_svg_tspans_with_fonts(
+    latex: &str,
+    font_size_pt: f32,
+    fonts: (&str, &str),
+) -> String {
     let ast = parse_latex(latex);
-    svg::to_inline_svg_tspans(&ast, font_size_pt, text_font)
+    svg::to_inline_svg_tspans(&ast, font_size_pt, fonts)
 }
 
 #[cfg(test)]

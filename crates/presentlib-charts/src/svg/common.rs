@@ -847,7 +847,7 @@ pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
         }
     }
     if !pattern.contains(['0', '#', '?']) {
-        return fmt_num(v);
+        return literal_number_format(section).unwrap_or_else(|| fmt_num(v));
     }
     // Commas after the last digit placeholder divide by 1,000 each; others group thousands.
     let scaling = pattern.chars().rev().take_while(|&c| c == ',').count();
@@ -895,6 +895,25 @@ pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
             ""
         };
     format!("{sign}{prefix}{digits}{suffix}")
+}
+
+pub(crate) fn literal_number_format(code: &str) -> Option<String> {
+    let mut literal = String::new();
+    let mut chars = code.trim().chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '"' => {
+                while chars.peek().is_some_and(|&next| next != '"') {
+                    literal.push(chars.next()?);
+                }
+                chars.next()?;
+            }
+            '\\' => literal.push(chars.next()?),
+            ch if ch.is_ascii_whitespace() => literal.push(ch),
+            _ => return None,
+        }
+    }
+    (!literal.is_empty()).then_some(literal)
 }
 
 fn scientific_label(value: f64, code: &str) -> Option<String> {

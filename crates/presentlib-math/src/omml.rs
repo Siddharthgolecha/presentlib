@@ -20,6 +20,7 @@ struct RunStyle<'a> {
     inline: bool,
     color: &'a str,
     text_font: &'a str,
+    math_font: &'a str,
     bold: bool,
     upright: bool,
 }
@@ -85,7 +86,7 @@ pub fn to_omml_display(
     font_size_pt: f32,
     color_hex: &str,
     align: presentlib_ir::HAlign,
-    text_font: &str,
+    (text_font, math_font): (&str, &str),
 ) -> String {
     let style = RunStyle {
         font_size_pt,
@@ -93,6 +94,7 @@ pub fn to_omml_display(
         inline: false,
         color: color_hex,
         text_font,
+        math_font,
         bold: false,
         upright: false,
     };
@@ -122,7 +124,7 @@ pub fn to_omml_inline(
     font_size_pt: f32,
     color_hex: &str,
     align: presentlib_ir::HAlign,
-    text_font: &str,
+    (text_font, math_font): (&str, &str),
 ) -> String {
     let style = RunStyle {
         font_size_pt,
@@ -130,6 +132,7 @@ pub fn to_omml_inline(
         inline: true,
         color: color_hex,
         text_font,
+        math_font,
         bold: false,
         upright: false,
     };
@@ -143,8 +146,9 @@ pub fn to_omml_inline(
     if fallback_runs.is_empty() {
         let sz = (font_size_pt * 100.0).round() as i32;
         let clr = xml_escape(color_hex);
+        let font = xml_escape(math_font);
         fallback_runs = format!(
-            "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" i=\"1\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{clr}\"/></a:solidFill><a:latin typeface=\"Cambria Math\"/></a:rPr><a:t></a:t></a:r>"
+            "<a:r><a:rPr lang=\"en-US\" sz=\"{sz}\" i=\"1\" dirty=\"0\"><a:solidFill><a:srgbClr val=\"{clr}\"/></a:solidFill><a:latin typeface=\"{font}\"/></a:rPr><a:t></a:t></a:r>"
         );
     }
     format!(
@@ -264,7 +268,7 @@ fn emit_fallback_runs(node: &MathNode, style: FallbackStyle<'_>, out: &mut Strin
 fn typeface(style: RunStyle<'_>, form: RunForm) -> String {
     match form {
         RunForm::Text => xml_escape(style.text_font),
-        _ => "Cambria Math".to_owned(),
+        _ => xml_escape(style.math_font),
     }
 }
 
@@ -550,10 +554,17 @@ fn emit_group_chr(spec: GroupSpec<'_>, style: RunStyle<'_>) -> String {
         GroupSide::Bottom => "bot",
         GroupSide::Top => "top",
     };
-    let gc = format!(
-        "<m:groupChr><m:groupChrPr><m:chr m:val=\"{chr}\"/><m:pos m:val=\"{pos_val}\"/></m:groupChrPr><m:e>{}</m:e></m:groupChr>",
-        emit_node(expr, style)
-    );
+    let gc = match chr {
+        '\0' => emit_node(expr, style),
+        '¯' => format!(
+            "<m:bar><m:barPr><m:pos m:val=\"top\"/></m:barPr><m:e>{}</m:e></m:bar>",
+            emit_node(expr, style)
+        ),
+        _ => format!(
+            "<m:groupChr><m:groupChrPr><m:chr m:val=\"{chr}\"/><m:pos m:val=\"{pos_val}\"/></m:groupChrPr><m:e>{}</m:e></m:groupChr>",
+            emit_node(expr, style)
+        ),
+    };
     let Some(lbl) = label else {
         return gc;
     };

@@ -72,12 +72,15 @@ pub fn emit_text_shape(
 
 pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, latex: &str) {
     let style = crate::text_body::RunStyle::for_node(ln, None);
-    let omml = presentlib_math::latex_to_omml_display_with_text_font(
+    let omml = presentlib_math::latex_to_omml_display_with_fonts(
         latex,
         ln.effective_font_size,
         &ln.style.color.to_ooxml_hex(),
         ln.style.text_align,
-        crate::text_body::math_text_typeface(&style, em.theme, None),
+        (
+            crate::text_body::math_text_typeface(&style, em.theme, None),
+            em.theme.math_font.as_deref().unwrap_or("Cambria Math"),
+        ),
     );
     let body = El::new("p:txBody")
         .child(body_pr("square", Insets::of(&ln.style), "ctr"))

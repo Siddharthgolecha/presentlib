@@ -202,7 +202,7 @@ fn to_taffy_style(
         };
     }
 
-    apply_sizing(&mut ts, node, style, parent_flex_direction);
+    apply_sizing(&mut ts, style, parent_flex_direction);
     apply_box_model(&mut ts, style);
     apply_positioning(&mut ts, style);
     ts
@@ -444,7 +444,6 @@ fn grid_placement([start, end]: [GridLine; 2]) -> Line<GridPlacement<String>> {
 
 fn apply_sizing(
     ts: &mut Style,
-    node: &Node,
     style: &ComputedStyle,
     parent_flex_direction: Option<FlexDirection>,
 ) {
@@ -463,12 +462,6 @@ fn apply_sizing(
             }
             None => {}
         }
-    }
-    if matches!(node.kind, NodeKind::Math { .. })
-        && matches!(style.width, Length::Auto)
-        && ts.align_self.is_none()
-    {
-        ts.align_self = Some(AlignSelf::CENTER);
     }
     if let Some(w) = style.min_width {
         ts.min_size.width = to_lpa(w);

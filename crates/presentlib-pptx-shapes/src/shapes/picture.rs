@@ -28,8 +28,7 @@ struct PicContent<'a> {
 
 fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
     ln.image_src_rect.map(|[t, r, b, l]| {
-        let pct =
-            |f: f32| (f.clamp(0.0, 1.0) * presentlib_ir::units::OOXML_PCT_UNITS).round() as i64;
+        let pct = |f: f32| (f * presentlib_ir::units::OOXML_PCT_UNITS).round() as i64;
         El::new("a:srcRect")
             .attr("l", pct(l))
             .attr("t", pct(t))
