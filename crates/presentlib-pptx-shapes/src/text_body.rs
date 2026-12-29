@@ -366,7 +366,7 @@ fn field_run_xml(field: TextField, slide: SlideCtx, style: &RunStyle<'_>, face: 
             .attr("id", SLIDE_NUMBER_FIELD_ID)
             .attr("type", "slidenum")
             .child(rpr)
-            .child(El::new("a:t").text(slide.slide_num.to_string()))
+            .child(El::new("a:t").text(slide.display_slide_num.to_string()))
             .to_xml(),
         TextField::SlideCount => El::new("a:r")
             .child(rpr)

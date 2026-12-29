@@ -109,6 +109,10 @@ async fn player_asset(AxumPath(asset): AxumPath<String>) -> Response {
     let (content_type, body) = match asset.as_str() {
         "studio.mjs" => ("text/javascript", include_str!("../../player/studio.mjs")),
         "player.mjs" => ("text/javascript", include_str!("../../player/player.mjs")),
+        "navigation.mjs" => (
+            "text/javascript",
+            include_str!("../../player/navigation.mjs"),
+        ),
         "audio.mjs" => ("text/javascript", include_str!("../../player/audio.mjs")),
         "effects.mjs" => ("text/javascript", include_str!("../../player/effects.mjs")),
         "object-player.mjs" => (
@@ -439,6 +443,9 @@ mod tests {
         let script_http = http_get(addr, "/player/studio.mjs").await;
         assert!(script_http.starts_with("HTTP/1.1 200 OK"));
         assert!(script_http.contains("content-type: text/javascript"));
+        let navigation_http = http_get(addr, "/player/navigation.mjs").await;
+        assert!(navigation_http.starts_with("HTTP/1.1 200 OK"));
+        assert!(navigation_http.contains("content-type: text/javascript"));
 
         let asset_http = http_get(addr, "/assets/sample.png").await;
         assert!(asset_http.starts_with("HTTP/1.1 200 OK"), "{asset_http}");

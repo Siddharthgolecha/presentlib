@@ -148,6 +148,14 @@ impl<'a> PptxPackage<'a> {
 
     pub fn read_metadata(&mut self) -> DeckMetadata {
         let mut meta = DeckMetadata::default();
+        if let Ok(Some(pres)) = self.read_xml("ppt/presentation.xml")
+            && let Some(number) = pres
+                .attr("firstSlideNum")
+                .and_then(|value| value.parse::<u16>().ok())
+                .filter(|&number| number != 1 && number <= 32_767)
+        {
+            meta.start_slide_number = Some(number);
+        }
         if let Ok(Some(core)) = self.read_xml("docProps/core.xml") {
             let get = |tag: &str| {
                 core.find_descendant(tag)

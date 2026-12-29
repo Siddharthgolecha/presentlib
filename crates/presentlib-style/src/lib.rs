@@ -76,6 +76,7 @@ mod tests {
         h1.classes.push("hero".into());
 
         let slide = Slide {
+            hidden: false,
             name: None,
             notes: None,
             rich_notes: None,
@@ -133,6 +134,7 @@ mod tests {
             let deck = Deck {
                 stylesheets: vec![sheet],
                 slides: vec![Slide {
+                    hidden: false,
                     name: None,
                     notes: None,
                     rich_notes: None,
@@ -246,6 +248,7 @@ mod tests {
         Deck {
             stylesheets: vec![sheet],
             slides: vec![Slide {
+                hidden: false,
                 name: None,
                 notes: None,
                 rich_notes: None,
@@ -282,6 +285,7 @@ mod tests {
         let deck = Deck {
             stylesheets: vec![sheet],
             slides: vec![Slide {
+                hidden: false,
                 name: None,
                 notes: None,
                 rich_notes: None,
@@ -387,6 +391,7 @@ mod tests {
         Deck {
             stylesheets: vec![v02_stylesheet()],
             slides: vec![Slide {
+                hidden: false,
                 name: None,
                 notes: None,
                 rich_notes: None,

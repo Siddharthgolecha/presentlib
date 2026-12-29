@@ -38,6 +38,7 @@ pub fn parse_slide(
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ParsedSlide> {
     let slide_xml = ctx.pkg.read_xml(slide_path).ok()??;
+    let hidden = matches!(slide_xml.attr("show"), Some("0" | "false"));
     let rels = ctx.pkg.read_rels_for(slide_path);
     let show_master_artwork = !matches!(slide_xml.attr("showMasterSp"), Some("0" | "false"));
     let mut inheritance =
@@ -50,6 +51,7 @@ pub fn parse_slide(
             show_master_artwork,
             has_inherited_artwork,
             index: slide_index,
+            hidden,
             name: None,
             notes: None,
             rich_notes: None,
@@ -124,6 +126,7 @@ pub fn parse_slide(
         show_master_artwork,
         has_inherited_artwork,
         index: slide_index,
+        hidden,
         name,
         notes,
         rich_notes,

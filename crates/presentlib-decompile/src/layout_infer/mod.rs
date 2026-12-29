@@ -342,6 +342,7 @@ mod tests {
             show_master_artwork: true,
             has_inherited_artwork: false,
             index: 0,
+            hidden: false,
             name: None,
             notes: None,
             rich_notes: None,

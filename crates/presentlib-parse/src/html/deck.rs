@@ -538,9 +538,13 @@ pub(super) fn lower_slide(
     let (notes, rich_notes) = resolve_slide_notes(el);
     let children = lower_slide_children(el, deck_header, deck_footer)?;
     let (slide_layout, kind) = resolve_slide_layout_and_kind(el, children);
-    let root = build_ir_node(el, "slide", kind);
+    let hidden = el.attrs.contains_key("hidden");
+    let mut root = build_ir_node(el, "slide", kind);
+    root.hidden = false;
+    root.attrs.remove("hidden");
 
     Ok(Slide {
+        hidden,
         name,
         notes,
         rich_notes,
@@ -669,20 +673,24 @@ fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
     {
         return Err(error("a reused slide must be empty"));
     }
+    let mut root = build_ir_node(
+        el,
+        "slide",
+        NodeKind::Column {
+            children: Vec::new(),
+        },
+    );
+    root.hidden = false;
+    root.attrs.remove("hidden");
     Ok(Slide {
+        hidden: el.attrs.contains_key("hidden"),
         name: el.attrs.get("name").cloned(),
         notes: None,
         rich_notes: None,
         transition: None,
         advance: SlideAdvance::default(),
         layout: None,
-        root: build_ir_node(
-            el,
-            "slide",
-            NodeKind::Column {
-                children: Vec::new(),
-            },
-        ),
+        root,
     })
 }
 

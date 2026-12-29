@@ -200,6 +200,13 @@ pub(super) fn check_deck_attributes(el: &RawElement, out: &mut Vec<Diagnostic>) 
         &mut report,
     );
     check_value(
+        first_attribute(el, &["start-slide-number"]),
+        "deck",
+        "using the default starting slide number 1",
+        |v| v.parse::<u16>().is_ok_and(|n| n <= 32_767),
+        &mut report,
+    );
+    check_value(
         first_attribute(el, &["footers"]),
         "deck",
         "use footers=\"template\" or footers=\"none\"; no template footers are added",
@@ -275,7 +282,7 @@ native-view pitch placeholder plus point points pos position poster pptx preset 
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
-stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
+start-slide-number stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
 text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
 title to to-anchor top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values

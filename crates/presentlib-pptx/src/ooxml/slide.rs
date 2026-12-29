@@ -65,6 +65,7 @@ pub fn notes_slide_xml(tx_body_xml: &str) -> String {
 /// Complete `<p:sld>` document for one slide.
 pub fn slide_document_xml(
     name: Option<&str>,
+    hidden: bool,
     bg_xml: &str,
     shapes_xml: &str,
     transition_xml: &str,
@@ -72,6 +73,7 @@ pub fn slide_document_xml(
     show_master: Option<bool>,
 ) -> String {
     root_with_office_namespaces("p:sld")
+        .attr_opt("show", hidden.then_some(0))
         .attr_opt("showMasterSp", show_master.map(u8::from))
         .child(
             El::new("p:cSld")

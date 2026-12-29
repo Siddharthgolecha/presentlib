@@ -159,6 +159,7 @@ pub struct ParsedSlide {
     pub(crate) show_master_artwork: bool,
     pub(crate) has_inherited_artwork: bool,
     pub index: usize,
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     pub rich_notes: Option<Vec<NoteBlock>>,

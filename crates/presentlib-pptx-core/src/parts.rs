@@ -73,7 +73,10 @@ pub struct SlideRel {
 /// Slide position within the deck, used by slide-number and slide-count text fields.
 #[derive(Clone, Copy)]
 pub struct SlideCtx {
+    /// Physical slide number used by package relationships and per-slide identifiers.
     pub slide_num: usize,
+    /// Number displayed by native slide-number fields.
+    pub display_slide_num: usize,
     pub slide_count: usize,
 }
 

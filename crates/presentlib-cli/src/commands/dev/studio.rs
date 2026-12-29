@@ -21,6 +21,7 @@ use crate::pipeline::{DeckSource, compile_layout_with, has_errors};
 #[derive(Debug, Clone, Serialize)]
 pub struct SlidePayload {
     pub index: usize,
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     pub svg: String,
@@ -177,6 +178,7 @@ fn slide_payloads(
         .zip(slide_links(&laid.slides))
         .map(|((s, (svg, svg_boxes)), links)| SlidePayload {
             index: s.index,
+            hidden: s.hidden,
             name: s.name.clone(),
             notes: s.notes.clone(),
             svg,

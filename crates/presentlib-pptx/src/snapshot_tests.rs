@@ -164,6 +164,7 @@ fn presentation_bundle_xml_is_stable() {
                         let (pres, rels) =
                             ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
                                 slide_count: slides,
+                                first_slide_num: 1,
                                 width_pt: w,
                                 height_pt: h,
                                 sections,
@@ -187,6 +188,7 @@ fn presentation_bundle_xml_is_stable() {
     }
     let (pres, rels) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
         slide_count: 2,
+        first_slide_num: 1,
         width_pt: 960.0,
         height_pt: 540.0,
         sections: &section_sets[1],
@@ -201,6 +203,7 @@ fn presentation_bundle_xml_is_stable() {
 fn static_parts_are_stable() {
     let mut log = String::new();
     let full = DeckMetadata {
+        start_slide_number: None,
         author: Some("Alice & Bob".into()),
         subject: Some("Q4 <Plan>".into()),
         company: Some("Acme Corp".into()),
@@ -249,13 +252,21 @@ fn static_parts_are_stable() {
     writeln!(
         log,
         "slide\n{}",
-        ooxml::slide_document_xml(Some("S & 1"), "<bg/>", "<sp/>", "<tr/>", "<tm/>", None)
+        ooxml::slide_document_xml(
+            Some("S & 1"),
+            false,
+            "<bg/>",
+            "<sp/>",
+            "<tr/>",
+            "<tm/>",
+            None
+        )
     )
     .unwrap();
     writeln!(
         log,
         "slide unnamed\n{}",
-        ooxml::slide_document_xml(None, "", "", "", "", None)
+        ooxml::slide_document_xml(None, false, "", "", "", "", None)
     )
     .unwrap();
     snapshot::assert_snapshot("ooxml_static_parts", &log);
@@ -274,6 +285,7 @@ fn inherited_layout_ids_are_reserved_across_masters() {
     }
     let (pres, _) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
         slide_count: 1,
+        first_slide_num: 1,
         width_pt: 960.0,
         height_pt: 540.0,
         sections: &[],

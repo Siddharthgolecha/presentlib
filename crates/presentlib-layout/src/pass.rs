@@ -257,6 +257,8 @@ impl LayoutPass<'_> {
         );
         LayoutSlide {
             index: slide_idx,
+            slide_number: usize::from(styled.metadata.start_slide_number.unwrap_or(1)) + slide_idx,
+            hidden: s.hidden,
             name: s.name.clone(),
             notes: s.notes.clone(),
             rich_notes: s.rich_notes.clone(),

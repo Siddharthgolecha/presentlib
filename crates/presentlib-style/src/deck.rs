@@ -40,6 +40,8 @@ pub struct StyledLayout {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StyledSlide {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     #[serde(default)]
@@ -383,6 +385,7 @@ fn style_slide(
         apply_template_placeholders(&mut root, s.layout.as_deref(), tpl);
     }
     StyledSlide {
+        hidden: s.hidden,
         name: s.name.clone(),
         notes: s.notes.clone(),
         rich_notes: s.rich_notes.clone(),

@@ -18,6 +18,74 @@ fn read_zip_entry(bytes: &[u8], name: &str) -> String {
 }
 
 #[test]
+fn hidden_slides_keep_physical_links_and_start_number_round_trips() {
+    let source = r##"<deck start-slide-number="17">
+      <slide name="Start" notes="Talk notes"><p><slide-number /></p><a href="#slide-2">Open appendix</a>
+        <zoom target="Appendix" width="220pt" height="100pt" />
+      </slide>
+      <slide hidden name="Appendix"><p><slide-number /></p></slide>
+      <slide><p><slide-number /></p></slide>
+    </deck>"##;
+    let parsed = parse_deck_str(source, None).unwrap();
+    assert_eq!(parsed.metadata.start_slide_number, Some(17));
+    assert!(!parsed.slides[0].hidden);
+    assert!(parsed.slides[1].hidden);
+
+    let layout = layout_deck(&style_deck(&parsed));
+    assert!(layout.slides[1].hidden);
+    assert_eq!(layout.slides[0].slide_number, 17);
+    assert_eq!(layout.slides[1].slide_number, 18);
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    assert!(svgs[0].contains(">17<"), "{}", svgs[0]);
+    assert!(svgs[1].contains(">18<"), "{}", svgs[1]);
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let presentation = read_zip_entry(&pptx, "ppt/presentation.xml");
+    assert!(presentation.contains("firstSlideNum=\"17\""));
+    let visible = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    let hidden = read_zip_entry(&pptx, "ppt/slides/slide2.xml");
+    assert!(!visible.contains(" show=\"0\""));
+    assert!(hidden.contains(" show=\"0\""));
+    assert!(visible.contains("<a:fld") && visible.contains("<a:t>17</a:t>"));
+    assert!(hidden.contains("<a:fld") && hidden.contains("<a:t>18</a:t>"));
+    assert!(visible.contains("sldId=\"257\""), "{visible}");
+    let rels = read_zip_entry(&pptx, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("Target=\"slide2.xml\""), "{rels}");
+    assert!(rels.contains("notesSlide1.xml"), "{rels}");
+    assert!(!rels.contains("notesSlide17.xml"), "{rels}");
+
+    let decompiled = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+    assert!(decompiled.parsed_slides[1].hidden);
+    assert!(
+        decompiled
+            .files
+            .deck_html
+            .contains("start-slide-number=\"17\"")
+    );
+    assert!(
+        decompiled
+            .files
+            .deck_html
+            .contains("<slide class=\"slide-2\" hidden")
+    );
+    assert!(decompiled.files.deck_html.contains("<zoom target=\"2\""));
+}
+
+#[test]
+fn slide_numbering_defaults_to_one_in_preview_and_presentation() {
+    let deck = parse_deck_str("<deck><slide><p><slide-number /></p></slide></deck>", None).unwrap();
+    assert_eq!(deck.metadata.start_slide_number, None);
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(svg.contains(">1<"), "{svg}");
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let presentation = read_zip_entry(&pptx, "ppt/presentation.xml");
+    assert!(!presentation.contains("firstSlideNum="));
+    let slide = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:t>1</a:t>"));
+}
+
+#[test]
 fn dark_theme_marks_fall_back_to_the_same_highlight_in_svg_and_powerpoint() {
     let deck = parse_deck_str(
         r#"<deck theme="dark"><slide>

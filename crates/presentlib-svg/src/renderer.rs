@@ -238,7 +238,7 @@ pub(crate) fn collect_text_wraps(
     }
     let slide = inputs.slide;
     let sctx = SlideCtx {
-        slide_num: slide.index + 1,
+        slide_num: slide.slide_number,
         slide_count: inputs.slide_count,
     };
     let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, usize::MAX);
@@ -262,7 +262,7 @@ pub(crate) fn render_layers(
 ) -> crate::playback::RenderedLayers {
     let slide = inputs.slide;
     let sctx = SlideCtx {
-        slide_num: slide.index + 1,
+        slide_num: slide.slide_number,
         slide_count: inputs.slide_count,
     };
     let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, byte_limit);

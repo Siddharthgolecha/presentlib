@@ -222,6 +222,11 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
             .and_then(|v| advisories::parse_switch(v))
             .is_some_and(|on| !on);
         deck.metadata.author = el.attrs.get("author").cloned();
+        deck.metadata.start_slide_number = el
+            .attrs
+            .get("start-slide-number")
+            .and_then(|value| value.parse::<u16>().ok())
+            .filter(|&number| number != 1 && number <= 32_767);
         deck.metadata.subject = el.attrs.get("subject").cloned();
         deck.metadata.company = el.attrs.get("company").cloned();
         deck.metadata.description = el.attrs.get("description").cloned();

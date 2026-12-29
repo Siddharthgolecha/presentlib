@@ -237,6 +237,7 @@ mod container_query_tests {
         let deck = Deck {
             stylesheets: vec![css],
             slides: vec![Slide {
+                hidden: false,
                 name: None,
                 notes: None,
                 rich_notes: None,

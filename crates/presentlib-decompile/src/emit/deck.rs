@@ -69,6 +69,9 @@ fn push_deck_head(deck_html: &mut String, inputs: &DeckHtmlInputs<'_>) {
             put!(deck_html, " {name}=\"{}\"", html_attr_escape(v));
         }
     }
+    if let Some(number) = metadata.start_slide_number {
+        put!(deck_html, " start-slide-number=\"{number}\"");
+    }
     putln!(deck_html, " size=\"{}\">", inputs.size_attr);
     putln!(
         deck_html,
@@ -182,6 +185,9 @@ fn push_slide_open_tag(
     out: &mut String,
 ) {
     put!(out, "<slide class=\"{slide_cls}\"");
+    if inf.slide.hidden {
+        out.push_str(" hidden");
+    }
     if let Some(name) = &inf.slide.name {
         put!(out, " name=\"{}\"", html_attr_escape(name));
     }
