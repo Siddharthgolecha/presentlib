@@ -633,25 +633,7 @@ pub(crate) fn style_node(
     let mut next_ancestors = ancestors.to_vec();
     next_ancestors.push(AncestorRef { node, pos });
     let container_stack_start = cx.container_ancestors.borrow().len();
-    if style.container_inline_size && style.display != Display::None {
-        let path = ancestors
-            .iter()
-            .skip(2)
-            .map(|ancestor| ancestor.pos.index)
-            .chain((ancestors.len() > 1).then_some(pos.index))
-            .collect();
-        let key = (cx.container_scope, path);
-        style.container_query_inline_size = cx
-            .container_widths
-            .get(&key)
-            .copied()
-            .or_else(|| fixed_container_inline_size(&style));
-        style.container_query_key = Some(key);
-        cx.container_ancestors.borrow_mut().push(ContainerAncestor {
-            names: style.container_names.clone(),
-            inline_size: style.container_query_inline_size,
-        });
-    }
+    push_query_container(&mut style, ancestors, pos, cx);
     let mut out_node = node.clone();
     style_own_content(&mut out_node.kind, &next_ancestors, &style, cx);
     let mut styled_children = Vec::new();
@@ -710,6 +692,34 @@ pub(crate) fn style_node(
         style,
         children: styled_children,
     }
+}
+
+fn push_query_container(
+    style: &mut ComputedStyle,
+    ancestors: &[AncestorRef<'_>],
+    pos: SiblingPos<'_>,
+    cx: StyleCtx<'_>,
+) {
+    if !style.container_inline_size || style.display == Display::None {
+        return;
+    }
+    let path = ancestors
+        .iter()
+        .skip(2)
+        .map(|ancestor| ancestor.pos.index)
+        .chain((ancestors.len() > 1).then_some(pos.index))
+        .collect();
+    let key = (cx.container_scope, path);
+    style.container_query_inline_size = cx
+        .container_widths
+        .get(&key)
+        .copied()
+        .or_else(|| fixed_container_inline_size(style));
+    style.container_query_key = Some(key);
+    cx.container_ancestors.borrow_mut().push(ContainerAncestor {
+        names: style.container_names.clone(),
+        inline_size: style.container_query_inline_size,
+    });
 }
 
 fn fixed_container_inline_size(style: &ComputedStyle) -> Option<f32> {
