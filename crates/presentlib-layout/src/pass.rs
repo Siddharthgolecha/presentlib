@@ -291,7 +291,16 @@ impl LayoutPass<'_> {
             ),
             None => root,
         };
-        let (tree, root_id) = self.solve_taffy(&root, size);
+        let (tree, root_id, intrinsic_probe_budget_exhausted) = self.solve_taffy(&root, size);
+        if intrinsic_probe_budget_exhausted {
+            self.diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Warning,
+                slide: (!slide.declares_layout).then_some(slide.index + 1),
+                node_id: root.node.id.clone(),
+                span: root.node.span,
+                message: "CSS intrinsic-size probe work budget exceeded; some min/max-content bounds use the unconstrained fallback".into(),
+            });
+        }
         let mut cx = self.extract_ctx(slide);
         let mut laid = extract_layout_node(&tree, root_id, &root, origin, &mut cx);
 
@@ -329,9 +338,9 @@ impl LayoutPass<'_> {
         &mut self,
         root: &StyledNode,
         (width, height): (f32, f32),
-    ) -> (LayoutTree, NodeId) {
+    ) -> (LayoutTree, NodeId, bool) {
         let mut tree = LayoutTree::default();
-        let root_id = build_taffy_node(&mut tree, root, false, None, false);
+        let root_id = build_taffy_node(&mut tree, root, false, None, false, None);
         let avail = Size {
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::Definite(height),
@@ -341,8 +350,9 @@ impl LayoutPass<'_> {
             env: self.env,
             img_cache: &mut *self.img_cache,
         };
-        tree.solve(root_id, avail, leaf, !has_fractional_geometry(root));
-        (tree, root_id)
+        let probe_budget_exhausted =
+            tree.solve(root_id, avail, leaf, !has_fractional_geometry(root));
+        (tree, root_id, probe_budget_exhausted)
     }
 
     /// Slide-wide state for reading the solved Taffy tree back into [`LayoutNode`]s.

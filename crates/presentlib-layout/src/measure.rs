@@ -48,6 +48,7 @@ pub(crate) struct MeasureCtx {
 struct LeafInputs {
     known: Size<Option<f32>>,
     max_content_w: Option<f32>,
+    min_content_w: bool,
 }
 
 impl LeafInputs {
@@ -68,6 +69,7 @@ impl LeafInputs {
                 height: known.height.and(definite(available.height)),
             },
             max_content_w,
+            min_content_w: available.width == AvailableSpace::MinContent,
         }
     }
 
@@ -107,6 +109,7 @@ impl LeafMeasurer<'_> {
                 &inputs,
                 style,
                 paragraphs,
+                inputs.min_content_w,
                 TextConstraints {
                     font_size_override: None,
                     max_width_pt: inputs.max_content_w,
@@ -217,9 +220,15 @@ fn measure_text(
     inputs: &LeafInputs,
     style: &ComputedStyle,
     paragraphs: &[Vec<RichSpan>],
+    min_content: bool,
     constraints: TextConstraints<'_>,
 ) -> Size<f32> {
-    inputs.content_size(text.measure_paragraphs(paragraphs, style, constraints))
+    let measured = if min_content && constraints.wrap {
+        text.measure_min_content(paragraphs, style, constraints)
+    } else {
+        text.measure_paragraphs(paragraphs, style, constraints)
+    };
+    inputs.content_size(measured)
 }
 
 fn measure_divider(inputs: &LeafInputs, vertical: bool, thickness_pt: f32) -> Size<f32> {
@@ -238,6 +247,9 @@ fn measure_shape(
     label: Option<&[Vec<RichSpan>]>,
 ) -> Size<f32> {
     let content = match label {
+        Some(paras) if inputs.min_content_w => {
+            text.measure_min_content(paras, style, TextConstraints::wrapping(None))
+        }
         Some(paras) => text.measure_paragraphs(
             paras,
             style,
