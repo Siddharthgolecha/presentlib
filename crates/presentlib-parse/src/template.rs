@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::Cursor;
 use std::path::Path;
 
+use presentlib_ir::security::limits;
 use presentlib_ir::units::EMU_PER_PT;
 use presentlib_ir::{
     Color, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout, TemplateZipEntry, ThemeSlot,
@@ -46,13 +47,31 @@ pub fn load_template(path: &Path) -> Result<TemplatePackage, TemplateError> {
 
 /// Parse a `.pptx` / `.potx` template from its ZIP bytes.
 pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
+    parse_template_with_limit(bytes, limits().input_bytes, "input byte limit")
+}
+
+/// Parse a project template that was already read under the project asset budget.
+pub(crate) fn parse_template_asset(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
+    parse_template_with_limit(bytes, limits().asset_bytes, "asset byte limit")
+}
+
+fn parse_template_with_limit(
+    bytes: &[u8],
+    input_limit: u64,
+    limit_name: &'static str,
+) -> Result<TemplatePackage, TemplateError> {
+    if bytes.len() as u64 > input_limit {
+        return Err(resource_limit(limit_name));
+    }
     let entries = read_archive_entries(bytes)?;
 
-    let keep = collect_preserved_parts(&entries);
+    let keep = collect_preserved_parts(&entries)?;
     let (preserved_entries, max_media_index) = preserved_entries_of(&entries, &keep);
-    let (extra_default_types, extra_override_types) = entry_text(&entries, "[Content_Types].xml")
-        .map(|xml| parse_content_types(xml, &keep))
-        .unwrap_or_default();
+    let (extra_default_types, extra_override_types) =
+        match entry_text(&entries, "[Content_Types].xml") {
+            Some(xml) => parse_content_types(xml, &keep)?,
+            None => (Vec::new(), Vec::new()),
+        };
     if let Some(part) = presentlib_ir::security::invalid_template_part(
         &preserved_entries,
         &extra_default_types,
@@ -64,7 +83,7 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
         });
     }
     let (width_pt, height_pt) = slide_size(&entries);
-    let master_paths = find_master_paths(&entries);
+    let master_paths = find_master_paths(&entries)?;
     let (mut theme_colors, heading_font, body_font) = extract_theme(&entries);
     link_theme_tokens(
         &mut theme_colors,
@@ -79,8 +98,8 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
             .map(|tree| template_style::presentation_default(&tree))
             .unwrap_or_default(),
     };
-    let layouts = parse_layouts(&entries, &master_paths, &theme);
-    let samples = samples::read(&entries, &layouts, height_pt);
+    let layouts = parse_layouts(&entries, &master_paths, &theme)?;
+    let samples = samples::read(&entries, &layouts, height_pt)?;
 
     Ok(TemplatePackage {
         theme_colors,
@@ -104,7 +123,7 @@ pub fn parse_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
 /// Load a template supplied by an in-memory project. Reject archives that would leave the
 /// generated presentation without the referenced masters or layouts.
 pub(crate) fn parse_project_template(bytes: &[u8]) -> Result<TemplatePackage, TemplateError> {
-    let pkg = parse_template(bytes)?;
+    let pkg = parse_template_asset(bytes)?;
     let contains_master = |name: &str| {
         pkg.preserved_entries
             .iter()
@@ -192,7 +211,7 @@ fn read_archive_entries(bytes: &[u8]) -> Result<ZipEntries, TemplateError> {
         .into());
     }
     let mut entries = ZipEntries::new();
-    let mut remaining = presentlib_ir::security::limits().zip_total_bytes;
+    let mut remaining = limits().zip_total_bytes;
     for i in 0..archive.len() {
         let f = archive.by_index(i)?;
         if f.is_dir() {
@@ -231,10 +250,11 @@ fn slide_size(entries: &ZipEntries) -> (f32, f32) {
 }
 
 /// Slide master parts listed by the presentation, or `slideMaster1.xml` when none are listed.
-fn find_master_paths(entries: &ZipEntries) -> Vec<String> {
-    let pres_rels = entry_text(entries, "ppt/_rels/presentation.xml.rels")
-        .map(parse_rels)
-        .unwrap_or_default();
+fn find_master_paths(entries: &ZipEntries) -> Result<Vec<String>, TemplateError> {
+    let pres_rels = match entry_text(entries, "ppt/_rels/presentation.xml.rels") {
+        Some(xml) => parse_rels(xml)?,
+        None => Vec::new(),
+    };
 
     let mut master_paths: Vec<String> = pres_rels
         .iter()
@@ -244,7 +264,7 @@ fn find_master_paths(entries: &ZipEntries) -> Vec<String> {
     if master_paths.is_empty() && entries.contains_key("ppt/slideMasters/slideMaster1.xml") {
         master_paths.push("ppt/slideMasters/slideMaster1.xml".to_string());
     }
-    master_paths
+    Ok(master_paths)
 }
 
 /// Colours and fonts from `theme1.xml` (or the first `ppt/theme/theme*.xml`).
@@ -260,23 +280,30 @@ fn extract_theme(entries: &ZipEntries) -> (HashMap<String, Color>, Option<String
 }
 
 /// Find the master linked by this layout. Older single-master fixtures may omit the link.
-fn layout_master(entries: &ZipEntries, layout: &str, masters: &[String]) -> Option<String> {
-    let linked = rels_path_for(layout)
-        .and_then(|path| entry_text(entries, &path))
-        .and_then(|xml| {
-            parse_rels(xml)
-                .into_iter()
-                .find(|rel| !rel.external && rel.rel_type.ends_with("/slideMaster"))
-        })
-        .and_then(|rel| resolve_rel_target(layout, &rel.target));
-    linked.or_else(|| (masters.len() == 1).then(|| masters[0].clone()))
+fn layout_master(
+    entries: &ZipEntries,
+    layout: &str,
+    masters: &[String],
+) -> Result<Option<String>, TemplateError> {
+    let rels_path = rels_path_for(layout);
+    let linked = match rels_path
+        .as_deref()
+        .and_then(|path| entry_text(entries, path))
+    {
+        Some(xml) => parse_rels(xml)?
+            .into_iter()
+            .find(|rel| !rel.external && rel.rel_type.ends_with("/slideMaster"))
+            .and_then(|rel| resolve_rel_target(layout, &rel.target)),
+        None => None,
+    };
+    Ok(linked.or_else(|| (masters.len() == 1).then(|| masters[0].clone())))
 }
 
 fn parse_layouts(
     entries: &ZipEntries,
     masters: &[String],
     theme: &LayoutTheme<'_>,
-) -> Vec<TemplateSlideLayout> {
+) -> Result<Vec<TemplateSlideLayout>, TemplateError> {
     let mut layout_paths: Vec<String> = entries
         .keys()
         .filter(|k| {
@@ -285,6 +312,9 @@ fn parse_layouts(
         .cloned()
         .collect();
     layout_paths.sort_by_key(|p| extract_trailing_num(p).unwrap_or(usize::MAX));
+    if layout_paths.len() > limits().template_nodes {
+        return Err(resource_limit("template layout count"));
+    }
 
     let mut layouts = Vec::new();
     let mut master_info = HashMap::new();
@@ -294,12 +324,15 @@ fn parse_layouts(
             continue;
         };
         let name = parse_csld_name(xml).unwrap_or_else(|| format!("slideLayout{layout_num}"));
-        let master_path = layout_master(entries, lp, masters);
-        let master = master_path.clone().map(|path| {
-            &*master_info
-                .entry(path)
-                .or_insert_with_key(|path| MasterInfo::from_part(entries, path))
-        });
+        let master_path = layout_master(entries, lp, masters)?;
+        let master = if let Some(path) = master_path.as_ref() {
+            if !master_info.contains_key(path) {
+                master_info.insert(path.clone(), MasterInfo::from_part(entries, path)?);
+            }
+            master_info.get(path)
+        } else {
+            None
+        };
         // Placeholder text resolves through the layout's own master theme.
         let master_theme = master.and_then(|m| m.theme.as_ref());
         let layout_theme = match master_theme {
@@ -362,12 +395,12 @@ fn parse_layouts(
                 .unwrap_or_default(),
         });
     }
-    layouts
+    Ok(layouts)
 }
 
 /// Parts to carry over: themes, masters, layouts and tableStyles plus everything they
 /// reference transitively through their relationships.
-fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
+fn collect_preserved_parts(entries: &ZipEntries) -> Result<HashSet<String>, TemplateError> {
     let mut keep: HashSet<String> = entries
         .keys()
         .filter(|k| {
@@ -392,7 +425,7 @@ fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
                 continue;
             }
             if let Ok(rels_xml) = std::str::from_utf8(rels_bytes) {
-                for rel in parse_rels(rels_xml) {
+                for rel in parse_rels(rels_xml)? {
                     if rel.external {
                         continue;
                     }
@@ -406,7 +439,7 @@ fn collect_preserved_parts(entries: &ZipEntries) -> HashSet<String> {
             }
         }
     }
-    keep
+    Ok(keep)
 }
 
 /// The kept entries sorted by path, and the highest `ppt/media/*` index among them.
@@ -441,7 +474,7 @@ struct RelEntry {
     external: bool,
 }
 
-fn parse_rels(xml: &str) -> Vec<RelEntry> {
+fn parse_rels(xml: &str) -> Result<Vec<RelEntry>, TemplateError> {
     let mut reader = Reader::from_str(xml);
     let mut out = Vec::new();
     let mut buf = Vec::new();
@@ -454,12 +487,16 @@ fn parse_rels(xml: &str) -> Vec<RelEntry> {
                     let target = attr_val(&e, "Target").unwrap_or_default();
                     let external = attr_val(&e, "TargetMode")
                         .is_some_and(|m| m.eq_ignore_ascii_case("External"));
-                    out.push(RelEntry {
-                        id,
-                        rel_type,
-                        target,
-                        external,
-                    });
+                    push_template_node(
+                        &mut out,
+                        RelEntry {
+                            id,
+                            rel_type,
+                            target,
+                            external,
+                        },
+                        "relationship count",
+                    )?;
                 }
             }
             Ok(Event::Eof) | Err(_) => break,
@@ -467,7 +504,7 @@ fn parse_rels(xml: &str) -> Vec<RelEntry> {
         }
         buf.clear();
     }
-    out
+    Ok(out)
 }
 
 fn parse_slide_size(xml: &str) -> Result<Option<(f32, f32)>, quick_xml::Error> {
@@ -762,31 +799,35 @@ struct MasterInfo {
 }
 
 impl MasterInfo {
-    fn from_part(entries: &ZipEntries, path: &str) -> Self {
+    fn from_part(entries: &ZipEntries, path: &str) -> Result<Self, TemplateError> {
         let Some(xml) = entry_text(entries, path) else {
-            return Self::default();
+            return Ok(Self::default());
         };
         let Some(root) = template_style::parse_tree(xml) else {
-            return Self::default();
+            return Ok(Self::default());
         };
-        let theme = rels_path_for(path)
-            .and_then(|rels| entry_text(entries, &rels))
-            .and_then(|rels| {
-                parse_rels(rels)
-                    .into_iter()
-                    .find(|rel| !rel.external && rel.rel_type.ends_with("/theme"))
-            })
+        let theme_rels_path = rels_path_for(path);
+        let theme_rel = match theme_rels_path
+            .as_deref()
+            .and_then(|rels| entry_text(entries, rels))
+        {
+            Some(rels) => parse_rels(rels)?
+                .into_iter()
+                .find(|rel| !rel.external && rel.rel_type.ends_with("/theme")),
+            None => None,
+        };
+        let theme = theme_rel
             .and_then(|rel| resolve_rel_target(path, &rel.target))
             .and_then(|theme_path| entry_text(entries, &theme_path))
             .map(parse_theme_xml);
-        Self {
+        Ok(Self {
             placeholders: raw_placeholders(&root),
             styles: MasterStyles::from_tree(&root),
             name: parse_csld_name(xml),
             background: root.path(&["cSld", "bg"]).cloned(),
             artwork: artwork_frames(&root),
             theme,
-        }
+        })
     }
 
     /// Geometry of the first master placeholder with a matching type or idx.
@@ -928,9 +969,10 @@ type ContentTypeEntries = Vec<(String, String)>;
 fn parse_content_types(
     xml: &str,
     kept_parts: &HashSet<String>,
-) -> (ContentTypeEntries, ContentTypeEntries) {
+) -> Result<(ContentTypeEntries, ContentTypeEntries), TemplateError> {
     let mut defaults = Vec::new();
     let mut overrides = Vec::new();
+    let mut nodes = 0;
     let mut reader = Reader::from_str(xml);
     let mut buf = Vec::new();
     loop {
@@ -941,6 +983,7 @@ fn parse_content_types(
                     if let (Some(ext), Some(ct)) =
                         (attr_val(&e, "Extension"), attr_val(&e, "ContentType"))
                     {
+                        consume_template_node(&mut nodes, "content type count")?;
                         defaults.push((ext.to_ascii_lowercase(), ct));
                     }
                 } else if name == "Override"
@@ -949,6 +992,7 @@ fn parse_content_types(
                     && let Some(norm) = normalize_zip_path(&part)
                     && kept_parts.contains(&norm)
                 {
+                    consume_template_node(&mut nodes, "content type count")?;
                     overrides.push((format!("/{norm}"), ct));
                 }
             }
@@ -957,7 +1001,37 @@ fn parse_content_types(
         }
         buf.clear();
     }
-    (defaults, overrides)
+    Ok((defaults, overrides))
+}
+
+fn consume_template_node(
+    nodes: &mut usize,
+    description: &'static str,
+) -> Result<(), TemplateError> {
+    if *nodes >= limits().template_nodes {
+        return Err(resource_limit(description));
+    }
+    *nodes += 1;
+    Ok(())
+}
+
+pub(super) fn resource_limit(description: &'static str) -> TemplateError {
+    TemplateError::ReadIo(std::io::Error::new(
+        std::io::ErrorKind::InvalidData,
+        format!("template exceeds configured resource limit: {description}"),
+    ))
+}
+
+pub(super) fn push_template_node<T>(
+    values: &mut Vec<T>,
+    value: T,
+    description: &'static str,
+) -> Result<(), TemplateError> {
+    if values.len() >= limits().template_nodes {
+        return Err(resource_limit(description));
+    }
+    values.push(value);
+    Ok(())
 }
 
 fn local_name(bytes: &[u8]) -> String {
@@ -1036,7 +1110,146 @@ fn normalize_zip_path(path: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use presentlib_ir::security::{CompileOptions, ResourceLimits, SecurityPolicy};
     use std::io::Write;
+
+    fn minimal_project_template() -> Vec<u8> {
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for (path, xml) in [
+            (
+                "ppt/presentation.xml",
+                r#"<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"/>"#,
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                r#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="slideMasters/slideMaster1.xml"/></Relationships>"#,
+            ),
+            (
+                "ppt/slideMasters/slideMaster1.xml",
+                r#"<p:sldMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld/></p:sldMaster>"#,
+            ),
+            (
+                "ppt/slideLayouts/slideLayout1.xml",
+                r#"<p:sldLayout xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld name="Blank"/></p:sldLayout>"#,
+            ),
+        ] {
+            zip.start_file(path, options).unwrap();
+            zip.write_all(xml.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn native_template_bytes_use_input_budget_and_project_templates_use_asset_budget() {
+        let bytes = minimal_project_template();
+        let options = CompileOptions {
+            security: SecurityPolicy::untrusted(),
+            limits: ResourceLimits {
+                input_bytes: bytes.len() as u64 - 1,
+                asset_bytes: bytes.len() as u64,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+
+        options.run(|| {
+            assert!(matches!(
+                parse_template(&bytes),
+                Err(TemplateError::ReadIo(error))
+                    if error.to_string().contains("input byte limit")
+            ));
+            assert!(parse_project_template(&bytes).is_ok());
+        });
+
+        let asset_limited = CompileOptions {
+            security: SecurityPolicy::untrusted(),
+            limits: ResourceLimits {
+                input_bytes: bytes.len() as u64,
+                asset_bytes: bytes.len() as u64 - 1,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+        asset_limited.run(|| {
+            assert!(matches!(
+                parse_project_template(&bytes),
+                Err(TemplateError::ReadIo(error))
+                    if error.to_string().contains("asset byte limit")
+            ));
+        });
+    }
+
+    #[test]
+    fn relationship_count_over_template_node_budget_is_rejected() {
+        let options = CompileOptions {
+            limits: ResourceLimits {
+                template_nodes: 1,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+        options.run(|| {
+            let result = parse_rels(
+                r#"<Relationships><Relationship Id="one"/><Relationship Id="two"/></Relationships>"#,
+            );
+            assert!(matches!(
+                result,
+                Err(TemplateError::ReadIo(error))
+                    if error.to_string().contains("relationship count")
+            ));
+        });
+    }
+
+    #[test]
+    fn content_type_count_over_template_node_budget_is_rejected() {
+        let options = CompileOptions {
+            limits: ResourceLimits {
+                template_nodes: 1,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+        options.run(|| {
+            let xml = r#"<Types><Default Extension="xml" ContentType="application/xml"/><Default Extension="bin" ContentType="application/octet-stream"/></Types>"#;
+            let result = parse_content_types(xml, &HashSet::new());
+            assert!(matches!(
+                result,
+                Err(TemplateError::ReadIo(error))
+                    if error.to_string().contains("content type count")
+            ));
+        });
+    }
+
+    #[test]
+    fn layout_count_over_template_node_budget_is_rejected() {
+        let options = CompileOptions {
+            limits: ResourceLimits {
+                template_nodes: 1,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+        let entries = HashMap::from([
+            ("ppt/slideLayouts/slideLayout1.xml".to_owned(), Vec::new()),
+            ("ppt/slideLayouts/slideLayout2.xml".to_owned(), Vec::new()),
+        ]);
+        let colors = HashMap::new();
+        let theme = LayoutTheme {
+            colors: &colors,
+            major_font: None,
+            minor_font: None,
+            defaults: Vec::new(),
+        };
+        options.run(|| {
+            let result = parse_layouts(&entries, &[], &theme);
+            assert!(matches!(
+                result,
+                Err(TemplateError::ReadIo(error))
+                    if error.to_string().contains("template layout count")
+            ));
+        });
+    }
 
     #[test]
     fn template_checks_content_type_for_preserved_parts() {
@@ -1093,7 +1306,7 @@ mod tests {
             minor_font: None,
             defaults: Vec::new(),
         };
-        let layouts = parse_layouts(&entries, &[master1, master2], &theme);
+        let layouts = parse_layouts(&entries, &[master1, master2], &theme).unwrap();
         assert_eq!(layouts[0].placeholders[0].x_pt, 20.0);
     }
 

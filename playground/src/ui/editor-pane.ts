@@ -7,7 +7,8 @@
 import { AppStore } from "./state";
 import { createEditor, EditorHandle } from "../editor";
 import { PresentlibClient } from "../sdk/client";
-import { checkAddAssetFile, checkAddTextFile, checkProjectPath, extensionOf, isTextPath } from "./lib/project";
+import { LIMITS, checkAddTextFile, checkProjectPath, extensionOf, isTextPath } from "./lib/project";
+import { addProjectAsset } from "./lib/project-assets";
 import { readFileAsBytes } from "./lib/download";
 import { ToastManager } from "./toast";
 import { icon, setIconLabel } from "./icons";
@@ -297,8 +298,10 @@ export class EditorPane {
 
       const items = e.dataTransfer?.files;
       if (!items || items.length === 0) return;
+      const generation = this.store.getProjectGeneration();
 
       for (let i = 0; i < items.length; i++) {
+        if (this.store.getProjectGeneration() !== generation) return;
         const file = items[i];
         if (file) {
           await this.handleUploadedFile(file);
@@ -308,17 +311,21 @@ export class EditorPane {
   }
 
   async handleUploadedFile(file: File): Promise<void> {
+    const generation = this.store.getProjectGeneration();
     const name = file.name;
     const ext = extensionOf(name);
 
     // 1. Text file
     if (isTextPath(name)) {
-      const bytes = await readFileAsBytes(file);
+      const bytes = await readFileAsBytes(file, LIMITS.maxTextBytes);
       if (!bytes) {
-        this.toast.show({ message: `Could not read ${name}`, type: "error" });
+        this.toast.show({
+          message: file.size > LIMITS.maxTextBytes ? `${name} exceeds 2 MiB limit` : `Could not read ${name}`,
+          type: "error",
+        });
         return;
       }
-      const decoder = new TextDecoder("utf-8");
+      const decoder = new TextDecoder("utf-8", { fatal: true });
       let text: string;
       try {
         text = decoder.decode(bytes);
@@ -327,18 +334,19 @@ export class EditorPane {
         return;
       }
 
-      const state = this.store.getState();
-      const limitProblem = checkAddTextFile(state.project, name, text);
-      if (limitProblem) {
-        this.toast.show({ message: limitProblem, type: "error" });
-        return;
-      }
-
-      const nextFiles = { ...state.project.files, [name]: text };
-      const nextProject = { ...state.project, files: nextFiles, updatedAt: Date.now() };
-      this.store.setState({ project: nextProject, activeFile: name });
-      this.toast.show({ message: `Added text file ${name}`, type: "success" });
-      this.callbacks.onDocChange(text);
+      await this.store.runProjectMutation(() => {
+        if (this.store.getProjectGeneration() !== generation) return;
+        const state = this.store.getState();
+        const limitProblem = checkAddTextFile(state.project, name, text);
+        if (limitProblem) {
+          this.toast.show({ message: limitProblem, type: "error" });
+          return;
+        }
+        const nextFiles = { ...state.project.files, [name]: text };
+        const nextProject = { ...state.project, files: nextFiles, updatedAt: Date.now() };
+        this.store.setState({ project: nextProject, activeFile: name });
+        this.toast.show({ message: `Added text file ${name}`, type: "success" });
+      });
       return;
     }
 
@@ -358,28 +366,21 @@ export class EditorPane {
         this.toast.show({ message: problem, type: "error" });
         return;
       }
-      const bytes = await readFileAsBytes(file);
+      const bytes = await readFileAsBytes(file, LIMITS.maxAssetBytes);
       if (!bytes) {
-        this.toast.show({ message: `Could not read font ${name}`, type: "error" });
-        return;
-      }
-      const assetProblem = checkAddAssetFile(this.store.getState().project, name, bytes);
-      if (assetProblem) {
-        this.toast.show({ message: assetProblem, type: "error" });
+        this.toast.show({
+          message: file.size > LIMITS.maxAssetBytes ? `${name} exceeds 16 MiB per-asset limit` : `Could not read font ${name}`,
+          type: "error",
+        });
         return;
       }
       try {
-        const fontInfos = await this.client.addFont(bytes);
-        const families = fontInfos.map((f) => f.family).join(", ");
+        const families = await addProjectAsset(this.store, this.client, generation, name, bytes);
+        if (!families) return;
         this.toast.show({
-          message: `Registered font: ${families || name}`,
+          message: `Registered font: ${families.join(", ") || name}`,
           type: "success",
         });
-        // Also keep in project assets
-        const state = this.store.getState();
-        const nextAssets = { ...state.project.assets, [name]: bytes };
-        const nextProject = { ...state.project, assets: nextAssets, updatedAt: Date.now() };
-        this.store.setState({ project: nextProject });
       } catch (err) {
         this.toast.show({
           message: `Failed to load font ${name}: ${err instanceof Error ? err.message : String(err)}`,
@@ -395,23 +396,16 @@ export class EditorPane {
       "wav", "mp3", "m4a", "aac", "ogg", "oga", "mp4", "m4v", "mov", "webm", "ogv", "vtt",
     ]);
     if (assetExtensions.has(ext)) {
-      const bytes = await readFileAsBytes(file);
+      const bytes = await readFileAsBytes(file, LIMITS.maxAssetBytes);
       if (!bytes) {
-        this.toast.show({ message: `Could not read asset ${name}`, type: "error" });
+        this.toast.show({
+          message: file.size > LIMITS.maxAssetBytes ? `${name} exceeds 16 MiB per-asset limit` : `Could not read asset ${name}`,
+          type: "error",
+        });
         return;
       }
-      const assetProblem = checkAddAssetFile(this.store.getState().project, name, bytes);
-      if (assetProblem) {
-        this.toast.show({ message: assetProblem, type: "error" });
-        return;
-      }
-
       try {
-        await this.client.addAsset(name, bytes);
-        const state = this.store.getState();
-        const nextAssets = { ...state.project.assets, [name]: bytes };
-        const nextProject = { ...state.project, assets: nextAssets, updatedAt: Date.now() };
-        this.store.setState({ project: nextProject });
+        if (!await addProjectAsset(this.store, this.client, generation, name, bytes)) return;
         this.toast.show({ message: `Added asset ${name}`, type: "success" });
       } catch (err) {
         this.toast.show({

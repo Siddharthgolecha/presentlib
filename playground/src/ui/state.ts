@@ -117,6 +117,8 @@ export function createInitialState(customProject?: Project): AppState {
 export class AppStore {
   private state: AppState;
   private readonly listeners = new Set<StateListener>();
+  private projectMutation: Promise<unknown> = Promise.resolve();
+  private projectGeneration = 0;
 
   constructor(initialState?: AppState) {
     this.state = initialState ?? createInitialState();
@@ -124,6 +126,21 @@ export class AppStore {
 
   getState(): Readonly<AppState> {
     return this.state;
+  }
+
+  getProjectGeneration(): number {
+    return this.projectGeneration;
+  }
+
+  runProjectMutation<Result>(operation: () => Promise<Result> | Result): Promise<Result> {
+    const result = this.projectMutation.then(operation);
+    this.projectMutation = result.catch(() => undefined);
+    return result;
+  }
+
+  installProject(project: Project): void {
+    this.projectGeneration++;
+    this.setState({ project, activeFile: project.entry, currentSlide: 1 });
   }
 
   setState(partial: Partial<AppState>): void {

@@ -32,6 +32,9 @@ type RequestPayload = DistributiveOmit<WorkerRequest, "id">;
 
 type ReadyPayload = { info: BuildInfo; fonts: FontInfo[]; initMs: number };
 
+const MAX_REPLAY_FONT_BYTES = 64 * 1024 * 1024;
+const MAX_REPLAY_FONT_FILES = 64;
+
 interface PendingRequest<T = unknown> {
   reqType: string;
   resolve: (value: T) => void;
@@ -69,7 +72,8 @@ export class PresentlibClient {
 
   // Asset and font registry for crash/timeout replay
   private assets = new Map<string, Uint8Array>();
-  private readonly fonts: Uint8Array[] = [];
+  private readonly fonts: Array<{ bytes: Uint8Array; families: FontInfo[] }> = [];
+  private fontRegistration: Promise<unknown> = Promise.resolve();
 
   constructor(opts?: PresentlibClientOptions) {
     this.timeoutMs = opts?.timeoutMs ?? 10_000;
@@ -260,12 +264,24 @@ export class PresentlibClient {
 
   /** Registers a custom font, keeping a copy for worker recovery. */
   async addFont(bytes: Uint8Array): Promise<FontInfo[]> {
+    if (bytes.length > MAX_REPLAY_FONT_BYTES) throw new Error("Custom font registration exceeds the session limit");
     const copy = new Uint8Array(bytes);
-    const fonts = await this.updateRegistry(
-      () => this.sendFont(copy),
-      () => this.fonts.push(copy),
-    );
-    return fonts ?? [];
+    const registration = this.fontRegistration.then(async () => {
+      if (this.isDisposed) throw new Error("Client is disposed");
+      const last = this.fonts.at(-1);
+      if (last && last.bytes.length === copy.length && last.bytes.every((byte, index) => byte === copy[index])) {
+        return last.families.map((family) => ({ ...family }));
+      }
+      if (this.fonts.length >= MAX_REPLAY_FONT_FILES
+        || copy.length + this.fonts.reduce((total, font) => total + font.bytes.length, 0) > MAX_REPLAY_FONT_BYTES) {
+        throw new Error("Custom font registration exceeds the session limit");
+      }
+      const families = await this.updateRegistry(() => this.sendFont(copy), () => undefined) ?? [];
+      this.fonts.push({ bytes: copy, families: families.map((family) => ({ ...family })) });
+      return families;
+    });
+    this.fontRegistration = registration.catch(() => undefined);
+    return registration;
   }
 
   async preparePlayback(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork> {
@@ -645,7 +661,7 @@ export class PresentlibClient {
       this.checkInitialization(initialization);
       await this.sendAsset(path, bytes);
     }
-    for (const bytes of this.fonts) {
+    for (const { bytes } of this.fonts) {
       this.checkInitialization(initialization);
       await this.sendFont(bytes);
     }

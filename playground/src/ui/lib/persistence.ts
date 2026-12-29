@@ -236,6 +236,9 @@ export function deserializeProject(raw: unknown): Project | null {
       }
     }
   }
+  if (rec.files && typeof rec.files === "object") {
+    for (const path of Object.keys(rec.files)) delete assets[path];
+  }
   const checked = validateProject({
     name: rec.name,
     entry: rec.entry,

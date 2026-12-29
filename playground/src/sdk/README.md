@@ -123,6 +123,8 @@ const fontBytes = new Uint8Array([...]);
 const fontInfos = await client.addFont(fontBytes);
 ```
 
+Custom font recovery retains at most 64 registrations and 64 MiB of font bytes per client. Consecutive registrations of identical bytes reuse the previous result.
+
 ### 4. PowerPoint (.pptx) Export
 ```ts
 const { bytes, diagnostics } = await client.exportPptx({

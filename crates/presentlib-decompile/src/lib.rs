@@ -291,10 +291,34 @@ mod output;
 mod tests {
     use super::*;
     use crate::xml_util::parse_xml;
+    use presentlib_ir::security::{CompileOptions, ResourceLimits};
     use presentlib_layout::layout_deck;
     use presentlib_parse::parse_deck_str;
     use presentlib_pptx::render_pptx_bytes;
     use presentlib_style::style_deck;
+
+    #[test]
+    fn in_memory_pptx_entrypoints_enforce_the_input_byte_budget() {
+        let options = CompileOptions {
+            limits: ResourceLimits {
+                input_bytes: 1,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+        options.run(|| {
+            assert!(matches!(
+                decompile_pptx_bytes(b"xx", &DecompileOptions::default()),
+                Err(DecompileError::InvalidPptx(message))
+                    if message.contains("input byte limit")
+            ));
+            assert!(matches!(
+                decompile_template_artwork(b"xx"),
+                Err(DecompileError::InvalidPptx(message))
+                    if message.contains("input byte limit")
+            ));
+        });
+    }
 
     #[test]
     fn test_ooxml_color_resolution_and_modifiers() {

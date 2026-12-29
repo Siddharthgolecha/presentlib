@@ -188,6 +188,25 @@ describe("PresentlibClient with FakeWorker", () => {
     client.dispose();
   });
 
+  it("registers consecutive identical fonts once, including overlapping calls", async () => {
+    const client = createClient();
+    await client.ready();
+    const bytes = Uint8Array.of(2);
+    const [first, second] = await Promise.all([client.addFont(bytes), client.addFont(bytes)]);
+    expect(second).toEqual(first);
+    expect(FakeWorker.instances[0]!.fontRegistry).toHaveLength(1);
+    client.dispose();
+  });
+
+  it("bounds the number of fonts kept for recovery", async () => {
+    const client = createClient();
+    await client.ready();
+    for (let index = 1; index <= 64; index++) await client.addFont(Uint8Array.of(index));
+    await expect(client.addFont(Uint8Array.of(65))).rejects.toThrow("session limit");
+    expect(FakeWorker.instances[0]!.fontRegistry).toHaveLength(64);
+    client.dispose();
+  });
+
   it("waits for registry replay before recompiling after a trap", async () => {
     FakeWorker.nextInstanceConfig = { shouldTrapOnCompile: true };
     const client = createClient();

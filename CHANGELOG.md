@@ -49,6 +49,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep uploaded images and fonts available when the Playground compiler restarts, so the next preview uses the same assets.
 - Replace the Playground's binary assets together when importing, resetting, or loading a project.
 - Preserve narrow picture crops in SVG previews and PowerPoint, including CSS clips that remove more than 99% from one edge.
+- Keep Playground project imports and asset uploads consistent when they overlap, prevent conflicting text and asset paths, and reject invalid UTF-8 on editor drop.
+- Skip unused animations and release decoded textures after capturing static 3D previews; bound custom font recovery data.
+- Reject corrupted ZIP entries instead of importing bytes that fail the archive checksum.
+
+### Security
+
+- Enforce PPTX and template byte and XML record limits before expensive processing.
+- Check Playground file sizes before reading and bound 3D scene and texture processing; unsupported models keep their static posters.
+- Update the embedded QuickJS runtime and the Playground test and documentation dependencies to patched versions.
 
 ## [0.10.0] - 2026-12-27
 

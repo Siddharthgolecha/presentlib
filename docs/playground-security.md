@@ -67,6 +67,8 @@ does not support `frame-ancestors`, `report-uri` or `sandbox`, so those protecti
 | Compression bomb in a share link | Fragment limited to 512 KiB before decoding; inflate is streamed and aborted at 2 MiB | `playground/tests/ui-lib/share.test.ts`; `e2e/app.spec.ts` "a decompression bomb…" |
 | Zip bomb in a project import | Entry count, per-entry and total sizes are checked against the central directory **before** inflating; the inflated size is verified afterwards | `playground/tests/ui-lib/archive.test.ts`; `e2e/security.spec.ts` "a zip bomb is refused…" |
 | Path traversal in a zip | Every entry path is validated; `..`, absolute and backslash paths are refused | `archive.test.ts`; `e2e/security.spec.ts` "a zip with a path-traversal entry…" |
+| Oversized local file | The browser checks file size before reading ZIP, text, font, and asset inputs, then applies project-wide budgets before insertion. Overlapping asset changes and project replacements run in order | `playground/tests/ui-lib/dialog-import.test.ts`; `playground/tests/ui-lib/project-assets.test.ts` |
+| Excessive 3D preview work | Main-thread GLB validation bounds scene depth, node visits, draw work, copied buffers, and embedded texture dimensions before decoding or rendering. Static previews skip animation decoding and release decoded textures after capture. Unsupported models keep their static poster | `playground/tests/ui/model3d-preview.test.ts`; `playground/e2e/model3d.spec.ts` |
 | Malformed font or image | The font is parsed by the compiler and refused with an error if it is not a font; an unreadable image yields a diagnostic | `e2e/security.spec.ts` "a file that is not a font…", "a corrupt image asset…" |
 
 Compilation runs off the main thread and the host terminates a compiler worker after 10 seconds. SVG parsing and animation playback also run on the main thread, where the preview size and playback limits bound the amount of artwork and animation state.
@@ -96,7 +98,7 @@ is not mitigated by the playground; a custom domain would isolate it.
 
 - Fonts are vendored (Liberation, Carlito, Caladea; SIL OFL and Apache-2.0) and embedded in the module.
   There are no third-party requests at runtime.
-- The web app has two runtime dependency groups: CodeMirror 6 packages and `fflate`. `npm audit` is not
+- Browser dependencies include CodeMirror 6, `fflate`, Three.js, and the WASI shim. `npm audit` is not
   gated in CI today.
 - The `wasm-bindgen` CLI is pinned to the version in `Cargo.lock`; the build fails on a mismatch.
 

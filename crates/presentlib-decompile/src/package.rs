@@ -33,6 +33,12 @@ pub struct PptxPackage<'a> {
 
 impl<'a> PptxPackage<'a> {
     pub fn open(bytes: &'a [u8]) -> Result<Self, DecompileError> {
+        let limits = limits();
+        if bytes.len() as u64 > limits.input_bytes {
+            return Err(DecompileError::InvalidPptx(
+                "PPTX input byte limit exceeded".into(),
+            ));
+        }
         let mut archive = ZipArchive::new(Cursor::new(bytes))?;
         let max_entries = if presentlib_ir::security::allows_filesystem_assets() {
             10_000
@@ -46,7 +52,6 @@ impl<'a> PptxPackage<'a> {
             )));
         }
         let mut total = 0_u64;
-        let limits = limits();
         for index in 0..archive.len() {
             let part = archive.by_index(index)?;
             let size = part.size();

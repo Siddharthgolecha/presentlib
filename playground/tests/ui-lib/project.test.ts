@@ -7,6 +7,7 @@ import {
   checkProjectPath,
   defaultProject,
   isTextPath,
+  isSupportedAssetPath,
   normalizeAssetPath,
   projectFromExample,
   validateProject,
@@ -104,6 +105,16 @@ describe("isTextPath", () => {
   });
 });
 
+describe("supported asset uploads", () => {
+  it.each(["photo.PNG", "fonts/brand.otf", "vector.svg", "music.mp3", "slides.pptx", "data.json"])("accepts %s", (path) => {
+    expect(isSupportedAssetPath(path)).toBe(true);
+  });
+
+  it.each(["program.exe", "archive.zip", "font.woff2", "notes.md", "deck.html"])("rejects %s", (path) => {
+    expect(isSupportedAssetPath(path)).toBe(false);
+  });
+});
+
 describe("project construction", () => {
   it("projectFromExample deep-copies files and records the example id", () => {
     const p = projectFromExample(example);
@@ -125,6 +136,17 @@ describe("project construction", () => {
 });
 
 describe("validateProject", () => {
+  it("keeps text and binary paths distinct at validation and insertion", () => {
+    const path = "shared.svg";
+    const project = defaultProject();
+    const bytes = Uint8Array.of(1);
+    project.files[path] = "<svg/>";
+    expect(checkAddAssetFile(project, path, bytes)).toMatch(/conflicts with a text file/);
+    project.assets[path] = bytes;
+    expect(validateProject(project).ok).toBe(false);
+    delete project.files[path];
+    expect(checkAddTextFile(project, path, "<svg/>")).toMatch(/conflicts with an asset/);
+  });
   const base = () => ({ ...projectFromExample(example) });
   const err = (p: unknown): string => {
     const r = validateProject(p);
@@ -202,7 +224,14 @@ describe("validateProject", () => {
     for (let i = 1; i < LIMITS.maxTextFiles; i++) {
       p.files[`s${i}.html`] = "x";
     }
+    expect(checkAddTextFile(p, "deck.html", "replacement")).toBeNull();
     expect(checkAddTextFile(p, "overflow.html", "x")).toMatch(/Too many text files/);
+
+    const replacement = base();
+    replacement.files["deck.html"] = "a".repeat(LIMITS.maxTextBytes - 1);
+    replacement.files["styles.css"] = "b";
+    expect(checkAddTextFile(replacement, "deck.html", "c".repeat(LIMITS.maxTextBytes - 1))).toBeNull();
+    expect(checkAddTextFile(replacement, "deck.html", "c".repeat(LIMITS.maxTextBytes))).toMatch(/2 MiB/);
 
     p.assets["a.png"] = new Uint8Array(LIMITS.maxAssetBytes);
     p.assets["b.png"] = new Uint8Array(LIMITS.maxAssetBytes);

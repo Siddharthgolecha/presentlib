@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rquickjs::loader::{Loader, Resolver};
+use rquickjs::loader::{ImportAttributes, Loader, Resolver};
 use rquickjs::module::Declared;
 use rquickjs::{Ctx, Error, Function, Module, Object, Runtime};
 
@@ -18,7 +18,13 @@ pub(crate) fn install_module_loader(runtime: &Runtime, base_dir: Option<&Path>) 
 struct ProjectResolver;
 
 impl Resolver for ProjectResolver {
-    fn resolve<'js>(&mut self, _: &Ctx<'js>, base: &str, name: &str) -> rquickjs::Result<String> {
+    fn resolve<'js>(
+        &mut self,
+        _: &Ctx<'js>,
+        base: &str,
+        name: &str,
+        _: Option<ImportAttributes<'js>>,
+    ) -> rquickjs::Result<String> {
         let error = || {
             Error::new_resolving_message(
                 base,
@@ -53,7 +59,12 @@ impl Resolver for ProjectResolver {
 struct ProjectLoader(Option<PathBuf>);
 
 impl Loader for ProjectLoader {
-    fn load<'js>(&mut self, ctx: &Ctx<'js>, name: &str) -> rquickjs::Result<Module<'js, Declared>> {
+    fn load<'js>(
+        &mut self,
+        ctx: &Ctx<'js>,
+        name: &str,
+        _: Option<ImportAttributes<'js>>,
+    ) -> rquickjs::Result<Module<'js, Declared>> {
         let text = read_script_asset(name, self.0.as_deref())
             .map_err(|error| Error::new_loading_message(name, error.to_string()))?;
         Module::declare(ctx.clone(), name, text)

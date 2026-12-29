@@ -4,7 +4,7 @@ use std::sync::Arc;
 use presentlib_ir::security;
 use presentlib_ir::{Deck, Node, RawElement as DomElement, RawNode as DomNode, SlideSize};
 
-use crate::template::{load_template, parse_project_template, parse_template};
+use crate::template::{load_template, parse_project_template, parse_template_asset};
 use crate::{CompilerOptions, ParseError};
 
 mod advisories;
@@ -300,7 +300,7 @@ fn apply_template(
                     source,
                 }
             })?;
-        Some(parse_template(&bytes)?)
+        Some(parse_template_asset(&bytes)?)
     } else {
         None
     };

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { withinBinaryBudget, withinSceneBudget, type GlbSceneData } from "./lib/glb-budget";
 import { normalizeAssetPath } from "./lib/project";
 import type { ModelPreview } from "../sdk/types";
 
@@ -7,6 +8,7 @@ const GLB_MAGIC = 0x46546c67;
 const GLB_JSON = 0x4e4f534a;
 const GLB_BIN = 0x004e4942;
 const MAX_GLTF_BYTES = 16 * 1024 * 1024;
+const MAX_GLTF_JSON_BYTES = 2 * 1024 * 1024;
 const MAX_SLIDE_GLTF_BYTES = 32 * 1024 * 1024;
 const MAX_DECODED_ACCESSOR_BYTES = 64 * 1024 * 1024;
 const MAX_MODELS_PER_SLIDE = 8;
@@ -14,12 +16,10 @@ const MAX_RENDER_PIXELS = 1024;
 const MAX_PLAYBACK_PIXELS = 2048;
 const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
-interface GlbDocument {
+interface GlbDocument extends GlbSceneData {
   asset?: { version?: string };
   buffers?: Array<{ byteLength?: number }>;
   accessors?: Array<{ componentType?: number; count?: number; type?: string } | null>;
-  meshes?: Array<{ primitives?: unknown[] } | null>;
-  nodes?: Array<{ mesh?: number; extensions?: Record<string, unknown> } | null>;
 }
 
 interface Candidate {
@@ -69,15 +69,17 @@ interface PreviewUpdate {
   slide: HTMLElement;
 }
 
-function containsUri(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(containsUri);
-  if (!value || typeof value !== "object") return false;
-  return Object.entries(value).some(([key, child]) => key.toLowerCase() === "uri" || containsUri(child));
+function hasBoundedLocalMetadata(value: unknown, depth = 0): boolean {
+  if (depth > 64) return false;
+  if (Array.isArray(value)) return value.every((child) => hasBoundedLocalMetadata(child, depth + 1));
+  if (!value || typeof value !== "object") return true;
+  return Object.entries(value).every(([key, child]) =>
+    key.toLowerCase() !== "uri" && hasBoundedLocalMetadata(child, depth + 1));
 }
 
 function withinAccessorBudget(document: GlbDocument): boolean {
   const accessors = document.accessors ?? [];
-  if (!Array.isArray(accessors)) return false;
+  if (!Array.isArray(accessors) || accessors.length > 8192) return false;
   let decodedBytes = 0;
   const componentBytes: Record<number, number> = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
   const components: Record<string, number> = {
@@ -93,7 +95,8 @@ function withinAccessorBudget(document: GlbDocument): boolean {
     if (!accessor || typeof accessor !== "object" || Array.isArray(accessor)) return false;
     const count = accessor.count;
     const bytesPerComponent = componentBytes[accessor.componentType ?? -1];
-    const componentsPerElement = components[accessor.type ?? ""];
+    const type = accessor.type ?? "";
+    const componentsPerElement = Object.hasOwn(components, type) ? components[type] : undefined;
     if (!Number.isSafeInteger(count) || count! < 0 || !bytesPerComponent || !componentsPerElement) return false;
     const outputBytes = count! * bytesPerComponent * componentsPerElement;
     if (!Number.isSafeInteger(outputBytes)) return false;
@@ -137,7 +140,8 @@ function readDocument(bytes: Uint8Array): GlbDocument | null {
   const jsonLength = view.getUint32(offset, true);
   const jsonType = view.getUint32(offset + 4, true);
   offset += 8;
-  if (jsonType !== GLB_JSON || jsonLength % 4 !== 0 || offset + jsonLength > bytes.length) return null;
+  if (jsonType !== GLB_JSON || jsonLength > MAX_GLTF_JSON_BYTES || jsonLength % 4 !== 0
+    || offset + jsonLength > bytes.length) return null;
 
   let document: GlbDocument;
   try {
@@ -147,11 +151,14 @@ function readDocument(bytes: Uint8Array): GlbDocument | null {
   }
   offset += jsonLength;
   if (!document || typeof document !== "object" || Array.isArray(document)) return null;
-  if (document.asset?.version !== "2.0" || containsUri(document) || !withinAccessorBudget(document)) return null;
+  if (document.asset?.version !== "2.0" || !hasBoundedLocalMetadata(document)
+    || !withinAccessorBudget(document) || !withinSceneBudget(document)) return null;
 
   const buffers = document.buffers ?? [];
   if (!Array.isArray(buffers) || buffers.length > 1) return null;
-  if (offset === bytes.length) return buffers.length === 0 ? document : null;
+  if (offset === bytes.length) {
+    return buffers.length === 0 && withinBinaryBudget(document, bytes.subarray(offset)) ? document : null;
+  }
   if (offset + 8 > bytes.length) return null;
 
   const binaryLength = view.getUint32(offset, true);
@@ -165,7 +172,7 @@ function readDocument(bytes: Uint8Array): GlbDocument | null {
     || binaryLength < declaredLength!
     || binaryLength - declaredLength! > 3
   ) return null;
-  return document;
+  return withinBinaryBudget(document, bytes.subarray(offset, offset + declaredLength!)) ? document : null;
 }
 
 export function isSelfContainedGlb(bytes: Uint8Array): boolean {
@@ -176,19 +183,43 @@ export function isSelfContainedGlb(bytes: Uint8Array): boolean {
   }
 }
 
-function disposeObject(object: THREE.Object3D): void {
-  object.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    mesh.geometry?.dispose();
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    for (const material of materials) {
-      if (!material) continue;
-      for (const value of Object.values(material)) {
-        if (value instanceof THREE.Texture) value.dispose();
+function disposeScenes(scenes: readonly THREE.Object3D[]): void {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  const textures = new Set<THREE.Texture>();
+  const bitmaps = new Set<ImageBitmap>();
+  for (const scene of scenes) {
+    scene.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.geometry) geometries.add(mesh.geometry);
+      for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (material) materials.add(material);
       }
-      material.dispose();
+    });
+  }
+  for (const material of materials) {
+    for (const value of Object.values(material)) {
+      if (value instanceof THREE.Texture) textures.add(value);
     }
-  });
+    material.dispose();
+  }
+  for (const geometry of geometries) geometry.dispose();
+  for (const texture of textures) {
+    const image: unknown = texture.source.data;
+    if (typeof ImageBitmap !== "undefined" && image instanceof ImageBitmap) bitmaps.add(image);
+    texture.dispose();
+  }
+  for (const bitmap of bitmaps) bitmap.close();
+}
+
+export function staticPreviewLoader(manager: THREE.LoadingManager): GLTFLoader {
+  return new GLTFLoader(manager).register((parser) => ({
+    name: "presentlib-static-preview",
+    beforeRoot: () => {
+      delete parser.json.animations;
+      return null;
+    },
+  }));
 }
 
 function parseGlb(loader: GLTFLoader, bytes: Uint8Array): Promise<Awaited<ReturnType<GLTFLoader["parseAsync"]>>> {
@@ -308,7 +339,6 @@ function groupCandidates(
 ): RenderGroup[] {
   const claimed = new Set<SVGImageElement>();
   const candidates: Candidate[] = [];
-  const uniqueBytes = new Map<string, number>();
   const validatedSources = new Map<string, boolean>();
   let totalBytes = 0;
 
@@ -319,6 +349,9 @@ function groupCandidates(
     if (!path || !bytes) continue;
     let valid = validatedSources.get(path);
     if (valid === undefined) {
+      if (validatedSources.size >= MAX_MODELS_PER_SLIDE) continue;
+      if (bytes.byteLength > MAX_GLTF_BYTES || totalBytes + bytes.byteLength > MAX_SLIDE_GLTF_BYTES) continue;
+      totalBytes += bytes.byteLength;
       valid = isSelfContainedGlb(bytes);
       validatedSources.set(path, valid);
     }
@@ -328,12 +361,6 @@ function groupCandidates(
     if (!poster) continue;
     const target = matchingPoster(slide, preview, poster, claimed);
     if (!target) continue;
-    const sourceBytes = uniqueBytes.get(path);
-    if (sourceBytes === undefined) {
-      if (totalBytes + bytes.byteLength > MAX_SLIDE_GLTF_BYTES) continue;
-      uniqueBytes.set(path, bytes.byteLength);
-      totalBytes += bytes.byteLength;
-    }
     claimed.add(target);
     candidates.push({ preview, path, bytes, target });
   }
@@ -493,7 +520,7 @@ export class Model3dPreviewLayer {
     manager.onError = () => {
       resourceFailed = true;
     };
-    const loader = new GLTFLoader(manager);
+    const loader = staticPreviewLoader(manager);
 
     try {
       for (const group of groups) {
@@ -548,7 +575,7 @@ export class Model3dPreviewLayer {
         } catch {
           // Keep the original SVG poster when parsing, rendering, or capture fails.
         } finally {
-          if (gltf) disposeObject(gltf.scene);
+          if (gltf) disposeScenes(gltf.scenes);
         }
       }
     } finally {
