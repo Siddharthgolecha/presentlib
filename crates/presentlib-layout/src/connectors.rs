@@ -127,6 +127,8 @@ fn diagnose_connector_attachments(
     let NodeKind::Connector {
         from,
         to,
+        from_site,
+        to_site,
         x1,
         y1,
         x2,
@@ -139,17 +141,25 @@ fn diagnose_connector_attachments(
     let Some((sx, sy, tx, ty)) = connector.connector_points else {
         return;
     };
-    for (side, name, point, overridden) in [
+    for (side, name, point, overridden, explicit_site) in [
         (
             "from",
             from.as_deref(),
             (sx, sy),
             x1.is_some() && y1.is_some(),
+            *from_site,
         ),
-        ("to", to.as_deref(), (tx, ty), x2.is_some() && y2.is_some()),
+        (
+            "to",
+            to.as_deref(),
+            (tx, ty),
+            x2.is_some() && y2.is_some(),
+            *to_site,
+        ),
     ] {
         if let Some(name) = name
             && !overridden
+            && explicit_site.is_none()
             && let Some(target) = targets.get(name)
             && target
                 .and_then(|node| native_connection_site(node, point))

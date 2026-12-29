@@ -227,8 +227,19 @@ fn emit_connector(
     };
     let mut attrs = String::new();
     for (index, (side, end)) in ["from", "to"].into_iter().zip(&connector.ends).enumerate() {
-        if let (Some(id), Some(anchor)) = (end.reference, end.anchor) {
-            put!(attrs, r##" {side}="#shape-{id}" {side}-anchor="{anchor}""##);
+        if let Some(id) = end
+            .reference
+            .filter(|_| end.site.is_some() || end.anchor.is_some())
+        {
+            put!(attrs, r##" {side}="#shape-{id}""##);
+            if let Some(anchor) = end.anchor {
+                put!(attrs, r##" {side}-anchor="{anchor}""##);
+            }
+            if let Some(site) = end.site {
+                put!(attrs, " {side}-site=\"{site}\"");
+                let (x, y) = (fmt_f(end.position.0 - ox), fmt_f(end.position.1 - oy));
+                put!(attrs, " x{}=\"{x}\" y{}=\"{y}\"", index + 1, index + 1);
+            }
         } else {
             let (x, y) = (fmt_f(end.position.0 - ox), fmt_f(end.position.1 - oy));
             let n = index + 1;

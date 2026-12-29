@@ -779,7 +779,7 @@ fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
         }))
     });
     let mut custom = El::new("a:custGeom");
-    if let Some(native) = native {
+    if let Some(native) = native.as_ref() {
         if !native.adjustments.is_empty() {
             custom = custom.child(guide_list("a:avLst", &native.adjustments));
         }
@@ -790,16 +790,41 @@ fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
             custom =
                 custom.child(El::new("a:ahLst").children(native.handles.iter().map(handle_xml)));
         }
+        if !native.connection_sites.is_empty() {
+            custom = custom.child(El::new("a:cxnLst").children(
+                native.connection_sites.iter().map(|site| {
+                    El::new("a:cxn")
+                        .attr_opt("ang", site.angle.as_deref())
+                        .child(
+                            El::new("a:pos")
+                                .attr("x", &site.position.x)
+                                .attr("y", &site.position.y),
+                        )
+                }),
+            ));
+        }
     }
+    let text_rectangle = native
+        .as_ref()
+        .and_then(|metadata| metadata.text_rectangle.as_ref());
     Some(
         custom
-            .child(
-                El::new("a:rect")
-                    .attr("l", "l")
-                    .attr("t", "t")
-                    .attr("r", "r")
-                    .attr("b", "b"),
-            )
+            .child(text_rectangle.map_or_else(
+                || {
+                    El::new("a:rect")
+                        .attr("l", "l")
+                        .attr("t", "t")
+                        .attr("r", "r")
+                        .attr("b", "b")
+                },
+                |rect| {
+                    El::new("a:rect")
+                        .attr("l", &rect.left)
+                        .attr("t", &rect.top)
+                        .attr("r", &rect.right)
+                        .attr("b", &rect.bottom)
+                },
+            ))
             .child(El::new("a:pathLst").children(paths))
             .to_xml(),
     )

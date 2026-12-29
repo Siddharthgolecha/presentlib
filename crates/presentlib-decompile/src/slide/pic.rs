@@ -181,6 +181,14 @@ fn picture_mask(
                         point(points[0])?,
                     ));
                 }
+                "quadBezTo" if points.len() == 2 => {
+                    commands.push(
+                        presentlib_ir::picture_mask::PictureMaskCommand::QuadraticTo {
+                            control: point(points[0])?,
+                            to: point(points[1])?,
+                        },
+                    );
+                }
                 "cubicBezTo" if points.len() == 3 => {
                     commands.push(presentlib_ir::picture_mask::PictureMaskCommand::CubicTo {
                         control_1: point(points[0])?,
@@ -192,8 +200,7 @@ fn picture_mask(
                     commands.push(presentlib_ir::picture_mask::PictureMaskCommand::Close);
                 }
                 "arcTo" => return Err("arc paths are unsupported"),
-                "quadBezTo" => return Err("quadratic Bézier paths are unsupported"),
-                "moveTo" | "lnTo" | "cubicBezTo" => {
+                "moveTo" | "lnTo" | "quadBezTo" | "cubicBezTo" => {
                     return Err("path command has an invalid point count");
                 }
                 _ => return Err("path command is unsupported"),

@@ -65,6 +65,11 @@ pub(super) fn lower_connector(el: &Element) -> Node {
             to: endpoint_id("to"),
             from_anchor: el.attrs.get("from-anchor").cloned(),
             to_anchor: el.attrs.get("to-anchor").cloned(),
+            from_site: el
+                .attrs
+                .get("from-site")
+                .and_then(|value| value.parse().ok()),
+            to_site: el.attrs.get("to-site").and_then(|value| value.parse().ok()),
             x1: attr_pt(el, "x1"),
             y1: attr_pt(el, "y1"),
             x2: attr_pt(el, "x2"),

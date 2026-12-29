@@ -10,6 +10,10 @@ pub type Point = (i64, i64);
 pub enum PictureMaskCommand {
     MoveTo(Point),
     LineTo(Point),
+    QuadraticTo {
+        control: Point,
+        to: Point,
+    },
     CubicTo {
         control_1: Point,
         control_2: Point,
@@ -41,7 +45,7 @@ impl PictureMask {
         from_polygon(width, height, points)
     }
 
-    /// Parse `width,height|M x,y L x,y C x,y x,y x,y Z|...` mask-path notation.
+    /// Parse `width,height|M x,y L x,y Q x,y x,y C x,y x,y x,y Z|...` mask-path notation.
     pub fn parse_path(raw: &str) -> Option<Self> {
         let mut sections = raw.split('|');
         let (width, height) = pair(sections.next()?.trim())?;
@@ -53,6 +57,10 @@ impl PictureMask {
                 commands.push(match command {
                     "M" => PictureMaskCommand::MoveTo(pair(tokens.next()?)?),
                     "L" => PictureMaskCommand::LineTo(pair(tokens.next()?)?),
+                    "Q" => PictureMaskCommand::QuadraticTo {
+                        control: pair(tokens.next()?)?,
+                        to: pair(tokens.next()?)?,
+                    },
                     "C" => PictureMaskCommand::CubicTo {
                         control_1: pair(tokens.next()?)?,
                         control_2: pair(tokens.next()?)?,
@@ -92,6 +100,10 @@ impl PictureMask {
                 match command {
                     PictureMaskCommand::MoveTo((x, y)) => value.push_str(&format!(" M {x},{y}")),
                     PictureMaskCommand::LineTo((x, y)) => value.push_str(&format!(" L {x},{y}")),
+                    PictureMaskCommand::QuadraticTo {
+                        control: (cx, cy),
+                        to: (x, y),
+                    } => value.push_str(&format!(" Q {cx},{cy} {x},{y}")),
                     PictureMaskCommand::CubicTo {
                         control_1: (x1, y1),
                         control_2: (x2, y2),
@@ -177,6 +189,7 @@ pub fn from_paths(width: i64, height: i64, paths: Vec<PictureMaskPath>) -> Optio
                     control_2,
                     to,
                 } => !valid(*control_1) || !valid(*control_2) || !valid(*to),
+                PictureMaskCommand::QuadraticTo { control, to } => !valid(*control) || !valid(*to),
                 PictureMaskCommand::Close => false,
             } {
                 return None;
@@ -199,7 +212,9 @@ pub fn from_paths(width: i64, height: i64, paths: Vec<PictureMaskPath>) -> Optio
             .iter()
             .map(|command| match command {
                 PictureMaskCommand::MoveTo(point) | PictureMaskCommand::LineTo(point) => *point,
-                PictureMaskCommand::CubicTo { .. } | PictureMaskCommand::Close => unreachable!(),
+                PictureMaskCommand::QuadraticTo { .. }
+                | PictureMaskCommand::CubicTo { .. }
+                | PictureMaskCommand::Close => unreachable!(),
             })
             .collect()
     } else {
@@ -218,17 +233,20 @@ mod tests {
     use super::{PictureMask, PictureMaskCommand};
 
     #[test]
-    fn parses_cubic_compound_mask_and_round_trips_its_attribute() {
-        let raw =
-            "100,80|M 0,0 L 100,0 C 100,20 80,40 70,40 L 0,80 Z|M 20,20 L 80,20 L 80,60 L 20,60 Z";
+    fn parses_quadratic_and_cubic_compound_mask_and_round_trips_its_attribute() {
+        let raw = "100,80|M 0,0 L 100,0 Q 90,20 70,40 C 60,50 40,60 30,60 L 0,80 Z|M 20,20 L 80,20 L 80,60 L 20,60 Z";
         let mask = PictureMask::parse_path(raw).unwrap();
         assert_eq!(
             mask.path_attribute(),
-            "100,80| M 0,0 L 100,0 C 100,20 80,40 70,40 L 0,80 Z| M 20,20 L 80,20 L 80,60 L 20,60 Z"
+            "100,80| M 0,0 L 100,0 Q 90,20 70,40 C 60,50 40,60 30,60 L 0,80 Z| M 20,20 L 80,20 L 80,60 L 20,60 Z"
         );
         assert_eq!(mask.paths.len(), 2);
         assert!(matches!(
             mask.paths[0].commands[2],
+            PictureMaskCommand::QuadraticTo { .. }
+        ));
+        assert!(matches!(
+            mask.paths[0].commands[3],
             PictureMaskCommand::CubicTo { .. }
         ));
         assert!(mask.points.is_empty());

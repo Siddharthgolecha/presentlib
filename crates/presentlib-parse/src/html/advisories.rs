@@ -262,7 +262,7 @@ bullet-char caption-placement categories cellpadding cellspacing chart-type chec
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
 crop dashed datetime decorative default description dir direction disabled display-eq display-r2 download
 dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers
-font-weight for format freeform-geometry from from-anchor gap gap-width gridline-color gridline-dash gridline-width
+font-weight for format freeform-geometry from from-anchor from-site gap gap-width gridline-color gridline-dash gridline-width
 gridlines group h guidance-from hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
 label-color label-interval label-points labels lang language layout left left-label line line-cap
@@ -277,7 +277,7 @@ scheme scope secondary-axis series shaft-adjustment shape show-legend show-maste
 yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
 stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
 text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
-title to to-anchor top top-label total track transition transition-dir transition-direction
+title to to-anchor to-site top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values
 variant vertical vertical-align viewbox visible w weight width wrap x x-axis x-axis-labels
 x-values x1 x2 xmlns y y-axis y-axis-labels y1 y2 zebra
@@ -324,7 +324,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
             ("img" | "image" | "picture", "mask-path")
                 if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value).is_none()) =>
             {
-                report("Invalid mask-path on picture; expected closed M/L/C paths separated by '|', with integer coordinates inside the declared bounds.".into());
+                report("Invalid mask-path on picture; expected closed M/L/Q/C paths separated by '|', with integer coordinates inside the declared bounds.".into());
             }
             ("img" | "image" | "picture", "mask-path")
                 if el.attrs.get(name).and_then(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value)).is_some_and(|mask| mask.paths.len() > 1) =>

@@ -1,6 +1,6 @@
 use presentlib_ir::freeform::{
-    AdjustmentHandle, FreeformGeometry, FreeformPath, GeometryGuide, GuidePoint, MAX_COMMANDS,
-    MAX_PATHS, NativeGeometryMetadata, PathCommand, Point,
+    AdjustmentHandle, ConnectionSite, FreeformGeometry, FreeformPath, GeometryGuide, GuidePoint,
+    MAX_COMMANDS, MAX_PATHS, NativeGeometryMetadata, PathCommand, Point, TextRectangle,
 };
 use presentlib_ir::units::pt_to_emu;
 use presentlib_layout::Rect;
@@ -8,21 +8,9 @@ use presentlib_layout::Rect;
 use crate::xml_util::XmlNode;
 
 pub(super) fn parse_geometry(custom: &XmlNode, rect: Rect) -> Option<FreeformGeometry> {
-    // Empty standard lists are common; connection sites and custom text bounds remain unsupported.
-    if !custom
-        .children_elements()
-        .all(|child| match child.local_name.as_str() {
-            "pathLst" | "avLst" | "gdLst" | "ahLst" => true,
-            "cxnLst" => child.children_elements().next().is_none(),
-            "rect" => {
-                matches!(child.attr("l"), Some("l" | "0"))
-                    && matches!(child.attr("t"), Some("t" | "0"))
-                    && child.attr("r") == Some("r")
-                    && child.attr("b") == Some("b")
-            }
-            _ => false,
-        })
-    {
+    // Optional metadata is parsed separately so unsupported sites, guides, or text bounds do
+    // not discard a valid path.
+    if custom.children_named("pathLst").count() != 1 {
         return None;
     }
     let paths = custom
@@ -38,28 +26,124 @@ pub(super) fn parse_geometry(custom: &XmlNode, rect: Rect) -> Option<FreeformGeo
 pub(super) fn parse_native_geometry(
     custom: &XmlNode,
 ) -> Result<Option<NativeGeometryMetadata>, &'static str> {
+    if !only_attributes(custom, &[])
+        || ["avLst", "gdLst", "ahLst", "cxnLst", "rect"]
+            .iter()
+            .any(|name| custom.children_named(name).count() > 1)
+    {
+        return Err("custom geometry contains unsupported optional metadata");
+    }
     let adjustments = parse_guides(custom.child("avLst"))?;
     let guides = parse_guides(custom.child("gdLst"))?;
     let handles = parse_handles(custom.child("ahLst"))?;
-    if adjustments.is_empty() && guides.is_empty() && handles.is_empty() {
+    let connection_sites = parse_connection_sites(custom.child("cxnLst"))?;
+    let text_rectangle = parse_text_rectangle(custom.child("rect"))?;
+    if custom.children_elements().any(|child| {
+        !matches!(
+            child.local_name.as_str(),
+            "avLst" | "gdLst" | "ahLst" | "cxnLst" | "rect" | "pathLst"
+        )
+    }) {
+        return Err("custom geometry contains unsupported optional metadata");
+    }
+    if adjustments.is_empty()
+        && guides.is_empty()
+        && handles.is_empty()
+        && connection_sites.is_empty()
+        && text_rectangle.is_none()
+    {
         return Ok(None);
     }
     let metadata = NativeGeometryMetadata {
         adjustments,
         guides,
         handles,
+        connection_sites,
+        text_rectangle,
     };
     metadata
         .is_valid()
         .then_some(Some(metadata))
-        .ok_or("guide or handle values exceed the supported bounds")
+        .ok_or("custom-geometry metadata exceeds the supported bounds")
+}
+
+fn parse_connection_sites(list: Option<&XmlNode>) -> Result<Vec<ConnectionSite>, &'static str> {
+    let Some(list) = list else {
+        return Ok(Vec::new());
+    };
+    if !only_attributes(list, &[]) || has_non_whitespace_text(list) {
+        return Err("connection-site list contains text content");
+    }
+    let mut sites = Vec::new();
+    for site in list.children_elements() {
+        if site.local_name != "cxn" || !only_attributes(site, &["ang"]) {
+            return Err("connection-site list contains unsupported content");
+        }
+        if has_non_whitespace_text(site) {
+            return Err("connection site contains text content");
+        }
+        let mut children = site.children_elements();
+        let position = children
+            .next()
+            .filter(|position| position.local_name == "pos")
+            .ok_or("connection site has no position")?;
+        if children.next().is_some()
+            || !only_attributes(position, &["x", "y"])
+            || position.children_elements().next().is_some()
+            || has_non_whitespace_text(position)
+        {
+            return Err("connection-site position contains unsupported content");
+        }
+        sites.push(ConnectionSite {
+            angle: site.attr("ang").map(str::to_owned),
+            position: GuidePoint {
+                x: position
+                    .attr("x")
+                    .ok_or("connection-site position has no x")?
+                    .to_owned(),
+                y: position
+                    .attr("y")
+                    .ok_or("connection-site position has no y")?
+                    .to_owned(),
+            },
+        });
+        if sites.len() > 256 {
+            return Err("connection-site list exceeds the supported entry count");
+        }
+    }
+    Ok(sites)
+}
+
+fn parse_text_rectangle(rect: Option<&XmlNode>) -> Result<Option<TextRectangle>, &'static str> {
+    let Some(rect) = rect else {
+        return Ok(None);
+    };
+    if !only_attributes(rect, &["l", "t", "r", "b"])
+        || rect.children_elements().next().is_some()
+        || has_non_whitespace_text(rect)
+    {
+        return Err("text rectangle contains unsupported content");
+    }
+    let left = rect.attr("l").ok_or("text rectangle has no left bound")?;
+    let top = rect.attr("t").ok_or("text rectangle has no top bound")?;
+    let right = rect.attr("r").ok_or("text rectangle has no right bound")?;
+    let bottom = rect.attr("b").ok_or("text rectangle has no bottom bound")?;
+    if [left, top, right, bottom] == ["l", "t", "r", "b"] {
+        return Ok(None);
+    }
+    Ok(Some(TextRectangle {
+        left: left.to_owned(),
+        top: top.to_owned(),
+        right: right.to_owned(),
+        bottom: bottom.to_owned(),
+    }))
 }
 
 fn parse_guides(list: Option<&XmlNode>) -> Result<Vec<GeometryGuide>, &'static str> {
     let Some(list) = list else {
         return Ok(Vec::new());
     };
-    if has_non_whitespace_text(list) {
+    if !only_attributes(list, &[]) || has_non_whitespace_text(list) {
         return Err("guide list contains text content");
     }
     let mut guides = Vec::new();
@@ -85,7 +169,7 @@ fn parse_handles(list: Option<&XmlNode>) -> Result<Vec<AdjustmentHandle>, &'stat
     let Some(list) = list else {
         return Ok(Vec::new());
     };
-    if has_non_whitespace_text(list) {
+    if !only_attributes(list, &[]) || has_non_whitespace_text(list) {
         return Err("adjustment handle list contains text content");
     }
     let mut handles = Vec::new();
@@ -235,4 +319,35 @@ fn parse_command(command: &XmlNode) -> Option<PathCommand> {
         _ => return None,
     };
     points.next().is_none().then_some(command)
+}
+
+#[cfg(test)]
+mod tests {
+    use presentlib_layout::Rect;
+
+    use super::{parse_geometry, parse_native_geometry};
+    use crate::xml_util::parse_xml;
+
+    #[test]
+    fn custom_sites_keep_source_order_and_nondefault_text_rectangle() {
+        let custom = parse_xml(
+            r#"<a:custGeom><a:cxnLst><a:cxn ang="0"><a:pos x="0" y="vc"/></a:cxn><a:cxn ang="cd2"><a:pos x="r" y="vc"/></a:cxn></a:cxnLst><a:rect l="20" t="10" r="r-20" b="b-10"/><a:pathLst><a:path w="300" h="180"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="300" y="0"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#,
+        )
+        .unwrap();
+        assert!(parse_geometry(&custom, Rect::default()).is_some());
+        let metadata = parse_native_geometry(&custom).unwrap().unwrap();
+        assert_eq!(metadata.connection_sites[0].position.x, "0");
+        assert_eq!(metadata.connection_sites[1].angle.as_deref(), Some("cd2"));
+        assert_eq!(metadata.text_rectangle.as_ref().unwrap().left, "20");
+    }
+
+    #[test]
+    fn unsupported_optional_metadata_does_not_reject_valid_path_geometry() {
+        let custom = parse_xml(
+            r#"<a:custGeom><a:cxnLst><a:cxn unknown="1"><a:pos x="0" y="0"/></a:cxn></a:cxnLst><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="300" h="180"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="300" y="0"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#,
+        )
+        .unwrap();
+        assert!(parse_geometry(&custom, Rect::default()).is_some());
+        assert!(parse_native_geometry(&custom).is_err());
+    }
 }
