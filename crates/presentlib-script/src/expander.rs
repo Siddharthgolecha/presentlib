@@ -35,6 +35,12 @@ struct ExpansionFrame<'a, 'js> {
     slot_children: Option<&'a [RawNode]>,
 }
 
+struct InterpolatedAttrs<'js> {
+    attrs: HashMap<String, String>,
+    bindings: HashMap<String, rquickjs::Value<'js>>,
+    style_vars: HashSet<String>,
+}
+
 impl<'js> Expander<'_, 'js> {
     pub(crate) fn expand_nodes(
         &self,
@@ -192,19 +198,19 @@ impl<'js> Expander<'_, 'js> {
             return Ok(());
         }
 
-        let (attrs, bindings, style_vars) = self.interpolate_attrs(el, frame.scope)?;
+        let interpolated = self.interpolate_attrs(el, frame.scope)?;
         if let Some(comp_def) = self.components.get(&el.tag) {
             out.extend(self.expand_component(
                 comp_def,
                 el,
-                &attrs,
-                &bindings,
-                &style_vars,
+                &interpolated.attrs,
+                &interpolated.bindings,
+                &interpolated.style_vars,
                 frame,
             )?);
             return Ok(());
         }
-        if !bindings.is_empty() {
+        if !interpolated.bindings.is_empty() {
             return Err(ScriptError::Js(
                 "bind: attributes can only be used on a component".into(),
             ));
@@ -227,7 +233,7 @@ impl<'js> Expander<'_, 'js> {
         let children = self.expand_nodes(children, frame.scope, frame.slot_children)?;
         out.push(RawNode::Element(RawElement {
             tag: el.tag.clone(),
-            attrs,
+            attrs: interpolated.attrs,
             children,
             span: el.span,
             source_file: el.source_file.clone(),
@@ -370,14 +376,7 @@ impl<'js> Expander<'_, 'js> {
         &self,
         el: &RawElement,
         scope: &Scope<'js>,
-    ) -> Result<
-        (
-            HashMap<String, String>,
-            HashMap<String, rquickjs::Value<'js>>,
-            HashSet<String>,
-        ),
-        ScriptError,
-    > {
+    ) -> Result<InterpolatedAttrs<'js>, ScriptError> {
         let mut attrs = HashMap::with_capacity(el.attrs.len());
         let mut bindings = HashMap::new();
         let mut style_vars = HashSet::new();
@@ -468,7 +467,11 @@ impl<'js> Expander<'_, 'js> {
                 attrs.insert("style".into(), merged);
             }
         }
-        Ok((attrs, bindings, style_vars))
+        Ok(InterpolatedAttrs {
+            attrs,
+            bindings,
+            style_vars,
+        })
     }
 
     /// Instantiate a user `<component>`: attributes become props, children fill `<slot>`.
@@ -681,9 +684,8 @@ fn safe_single_css_value(value: &str) -> bool {
         match ch {
             '\'' | '"' => quote = Some(ch),
             '(' => parens = parens.saturating_add(1),
-            ')' if parens == 0 => return false,
+            ')' | ';' if parens == 0 => return false,
             ')' => parens -= 1,
-            ';' if parens == 0 => return false,
             _ => {}
         }
     }
