@@ -158,3 +158,64 @@ fn run(input: &[u8]) -> Result<Vec<RawNode>, Failure> {
         .run(|| expand_project_markup(source, &project, &entry))
         .map_err(|error| Failure::parse(error, &entry))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn collect_markup(nodes: &[RawNode], text: &mut String, styles: &mut Vec<String>) {
+        for node in nodes {
+            match node {
+                RawNode::Text(value) => text.push_str(value),
+                RawNode::Element(element) => {
+                    if let Some(style) = element.attrs.get("style") {
+                        styles.push(style.clone());
+                    }
+                    collect_markup(&element.children, text, styles);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn wasi_worker_uses_the_shared_script_expansion_for_new_bindings() {
+        let source = r##"
+          <deck>
+            <script>
+              const items = { b: { label: 'Bee' }, a: { label: 'Aye' } };
+              const styleVars = { '--accent': '#123456', '--literal': '"x; y"', '--calc': 'calc(1px + 2px)' };
+            </script>
+            <component name="card">
+              <p p-style-vars="{{ styleVars }}">{{ key }}={{ props.value.label }}|{{ value === props.value }}</p>
+            </component>
+            <card p-for="(value, key) in items" bind:value="{{ value }}" />
+          </deck>
+        "##;
+        let request = serde_json::json!({
+            "entry": "deck.html",
+            "files": { "deck.html": source },
+        });
+        let encoded = serde_json::to_vec(&request).unwrap();
+        let roots = run(&encoded).unwrap_or_else(|failure| panic!("{}", failure.error));
+        let mut text = String::new();
+        let mut styles = Vec::new();
+        collect_markup(&roots, &mut text, &mut styles);
+        assert!(text.contains("b=Bee|true"), "{text}");
+        assert!(text.contains("a=Aye|true"), "{text}");
+        assert_eq!(styles.len(), 2, "{styles:?}");
+        for style in styles {
+            let declarations = presentlib_parse::css::parse_declarations(&style);
+            assert_eq!(
+                declarations
+                    .iter()
+                    .map(|declaration| (declaration.name.as_str(), declaration.value.as_str()))
+                    .collect::<Vec<_>>(),
+                [
+                    ("--accent", "#123456"),
+                    ("--literal", "\"x; y\""),
+                    ("--calc", "calc(1px + 2px)"),
+                ]
+            );
+        }
+    }
+}
