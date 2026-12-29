@@ -267,48 +267,6 @@ fn valid_xml_text(value: &str) -> bool {
         .all(|character| !character.is_control() || matches!(character, '\t' | '\n' | '\r'))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{ConnectionSite, GuidePoint, NativeGeometryMetadata, TextRectangle};
-
-    #[test]
-    fn native_geometry_metadata_accepts_formula_references_and_rejects_invalid_coordinates() {
-        let valid = r#"{"adjustments":[],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","position":{"x":"x1","y":"50"}}]}"#;
-        let metadata = serde_json::from_str::<NativeGeometryMetadata>(valid).unwrap();
-        assert!(metadata.is_valid(), "{metadata:?}");
-        assert!(NativeGeometryMetadata::parse(valid).is_some());
-        assert!(
-            NativeGeometryMetadata::parse(
-                &valid.replace("\"x1\",\"y\":\"50\"", "\"x y\",\"y\":\"50\"")
-            )
-            .is_none()
-        );
-        let complete = r#"{"adjustments":[{"name":"adj1","formula":"val 50000"}],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","min_x":"0","max_x":"100000","gd_ref_y":"adj1","position":{"x":"x1","y":"50"}},{"kind":"polar","gd_ref_r":"adj1","min_r":"0","max_r":"200","gd_ref_ang":"adj1","min_ang":"0","max_ang":"21600000","position":{"x":"100","y":"50"}}]}"#;
-        assert!(NativeGeometryMetadata::parse(complete).is_some());
-        let geometry = NativeGeometryMetadata {
-            adjustments: Vec::new(),
-            guides: Vec::new(),
-            handles: Vec::new(),
-            connection_sites: vec![ConnectionSite {
-                angle: Some("cd4".into()),
-                position: GuidePoint {
-                    x: "l".into(),
-                    y: "vc".into(),
-                },
-            }],
-            text_rectangle: Some(TextRectangle {
-                left: "l".into(),
-                top: "20".into(),
-                right: "r".into(),
-                bottom: "b".into(),
-            }),
-        };
-        assert!(geometry.is_valid());
-        let json = serde_json::to_string(&geometry).unwrap();
-        assert_eq!(NativeGeometryMetadata::parse(&json), Some(geometry));
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PathCommand {
@@ -353,4 +311,46 @@ impl FreeformGeometry {
 
 fn valid_point(point: &Point) -> bool {
     point.iter().all(|coord| i32::try_from(*coord).is_ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ConnectionSite, GuidePoint, NativeGeometryMetadata, TextRectangle};
+
+    #[test]
+    fn native_geometry_metadata_accepts_formula_references_and_rejects_invalid_coordinates() {
+        let valid = r#"{"adjustments":[],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","position":{"x":"x1","y":"50"}}]}"#;
+        let metadata = serde_json::from_str::<NativeGeometryMetadata>(valid).unwrap();
+        assert!(metadata.is_valid(), "{metadata:?}");
+        assert!(NativeGeometryMetadata::parse(valid).is_some());
+        assert!(
+            NativeGeometryMetadata::parse(
+                &valid.replace("\"x1\",\"y\":\"50\"", "\"x y\",\"y\":\"50\"")
+            )
+            .is_none()
+        );
+        let complete = r#"{"adjustments":[{"name":"adj1","formula":"val 50000"}],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","min_x":"0","max_x":"100000","gd_ref_y":"adj1","position":{"x":"x1","y":"50"}},{"kind":"polar","gd_ref_r":"adj1","min_r":"0","max_r":"200","gd_ref_ang":"adj1","min_ang":"0","max_ang":"21600000","position":{"x":"100","y":"50"}}]}"#;
+        assert!(NativeGeometryMetadata::parse(complete).is_some());
+        let geometry = NativeGeometryMetadata {
+            adjustments: Vec::new(),
+            guides: Vec::new(),
+            handles: Vec::new(),
+            connection_sites: vec![ConnectionSite {
+                angle: Some("cd4".into()),
+                position: GuidePoint {
+                    x: "l".into(),
+                    y: "vc".into(),
+                },
+            }],
+            text_rectangle: Some(TextRectangle {
+                left: "l".into(),
+                top: "20".into(),
+                right: "r".into(),
+                bottom: "b".into(),
+            }),
+        };
+        assert!(geometry.is_valid());
+        let json = serde_json::to_string(&geometry).unwrap();
+        assert_eq!(NativeGeometryMetadata::parse(&json), Some(geometry));
+    }
 }

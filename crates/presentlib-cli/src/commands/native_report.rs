@@ -98,50 +98,6 @@ fn compare_slide_settings(
     })
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn slide_settings_detect_changed_number_or_visibility() {
-        let emitted = PackageScan {
-            start_slide_number: Some(8),
-            hidden_slides: vec![2],
-            ..Default::default()
-        };
-        for (number, hidden) in [(Some(8), vec![3]), (None, vec![2])] {
-            let rebuilt = PackageScan {
-                start_slide_number: number,
-                hidden_slides: hidden,
-                ..Default::default()
-            };
-            assert_eq!(
-                compare_slide_settings(&emitted, &rebuilt, true)
-                    .unwrap()
-                    .preserved,
-                Some(false)
-            );
-        }
-        assert!(
-            compare_slide_settings(
-                &PackageScan::default(),
-                &PackageScan {
-                    start_slide_number: Some(1),
-                    ..Default::default()
-                },
-                true
-            )
-            .is_none()
-        );
-        assert_eq!(
-            compare_slide_settings(&emitted, &PackageScan::default(), false)
-                .unwrap()
-                .preserved,
-            None
-        );
-    }
-}
-
 #[derive(Serialize)]
 pub(super) struct TransitionComparison {
     slide: usize,
@@ -327,5 +283,49 @@ pub(super) fn print(report: &NativeReport) {
             print!(" [{element}]");
         }
         println!(": {}: {}", warning.ooxml_tag, warning.message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slide_settings_detect_changed_number_or_visibility() {
+        let emitted = PackageScan {
+            start_slide_number: Some(8),
+            hidden_slides: vec![2],
+            ..Default::default()
+        };
+        for (number, hidden) in [(Some(8), vec![3]), (None, vec![2])] {
+            let rebuilt = PackageScan {
+                start_slide_number: number,
+                hidden_slides: hidden,
+                ..Default::default()
+            };
+            assert_eq!(
+                compare_slide_settings(&emitted, &rebuilt, true)
+                    .unwrap()
+                    .preserved,
+                Some(false)
+            );
+        }
+        assert!(
+            compare_slide_settings(
+                &PackageScan::default(),
+                &PackageScan {
+                    start_slide_number: Some(1),
+                    ..Default::default()
+                },
+                true
+            )
+            .is_none()
+        );
+        assert_eq!(
+            compare_slide_settings(&emitted, &PackageScan::default(), false)
+                .unwrap()
+                .preserved,
+            None
+        );
     }
 }
