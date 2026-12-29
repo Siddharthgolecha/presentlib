@@ -140,25 +140,28 @@ fn recover_freeform(
         );
     }
     let native_geometry = if geometry.is_some() {
-        match custom.map(super::freeform::parse_native_geometry) {
-            Some(Ok(metadata)) => metadata.map(Box::new),
-            Some(Err(reason)) => {
-                scope.warn(
-                    ctx,
-                    name.map(str::to_owned),
-                    "a:custGeom",
-                    format!(
-                        "Custom shape optional metadata was not preserved: {reason}; its valid path geometry was retained"
-                    ),
-                );
-                None
-            }
-            None => None,
-        }
+        custom.and_then(|custom| recover_geometry_metadata(custom, name, scope, ctx))
     } else {
         None
     };
     (geometry.map(Box::new), native_geometry)
+}
+
+fn recover_geometry_metadata(
+    custom: &XmlNode,
+    name: Option<&str>,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<Box<presentlib_ir::freeform::NativeGeometryMetadata>> {
+    match super::freeform::parse_native_geometry(custom) {
+        Ok(metadata) => metadata.map(Box::new),
+        Err(reason) => {
+            scope.warn(ctx, name.map(str::to_owned), "a:custGeom", format!(
+                "Custom shape optional metadata was not preserved: {reason}; its valid path geometry was retained"
+            ));
+            None
+        }
+    }
 }
 
 pub(super) fn parse_sp(
@@ -224,17 +227,7 @@ pub(super) fn parse_sp(
         (style.freeform, style.native_geometry) =
             recover_freeform(sp_pr, rect, name.as_deref(), scope, ctx);
     } else if let Some(custom) = sp_pr.and_then(|properties| properties.child("custGeom")) {
-        match super::freeform::parse_native_geometry(custom) {
-            Ok(metadata) => style.native_geometry = metadata.map(Box::new),
-            Err(reason) => scope.warn(
-                ctx,
-                name.clone(),
-                "a:custGeom",
-                format!(
-                    "Custom shape optional metadata was not preserved: {reason}; its valid path geometry was retained"
-                ),
-            ),
-        }
+        style.native_geometry = recover_geometry_metadata(custom, name.as_deref(), scope, ctx);
     }
 
     let parsed_tx = sp

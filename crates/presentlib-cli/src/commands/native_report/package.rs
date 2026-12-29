@@ -372,11 +372,24 @@ fn effective_signature(element: roxmltree::Node<'_, '_>, key: String) -> Option<
         "headEnd" | "tailEnd" if element.attribute("type").is_none_or(|kind| kind == "none") => {
             None
         }
+        "gd" if default_elbow_adjustment(element) => None,
         "gd" => Some(round_rect_radius(element).map_or(key, |radius| {
             format!("roundRect corner-radius={radius:.2}pt")
         })),
         _ => Some(key),
     }
+}
+
+fn default_elbow_adjustment(guide: roxmltree::Node<'_, '_>) -> bool {
+    guide.attribute("name") == Some("adj1")
+        && guide.attribute("fmla") == Some("val 50000")
+        && guide.parent().is_some_and(|adjustments| {
+            adjustments.has_tag_name("avLst")
+                && adjustments.parent().is_some_and(|geometry| {
+                    geometry.has_tag_name("prstGeom")
+                        && geometry.attribute("prst") == Some("bentConnector3")
+                })
+        })
 }
 
 /// A roundRect's adjustment scales with its shorter side, so a reflow can change the raw
@@ -490,6 +503,20 @@ mod tests {
         assert!(!original.contains_key("headEnd type=none"));
         assert_eq!(original, rebuilt);
         assert_ne!(original, changed);
+    }
+
+    #[test]
+    fn effective_elbow_signature_ignores_only_the_default_adjustment() {
+        let xml = r#"<sp><prstGeom prst="bentConnector3"><avLst>
+          <gd name="adj1" fmla="val 50000"/><gd name="adj1" fmla="val 30000"/>
+        </avLst></prstGeom></sp>"#;
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let mut raw = Counts::new();
+        let mut effective = Counts::new();
+        count_slide_signatures(&doc, &mut raw, &mut effective);
+        assert!(raw.contains_key("gd name=adj1 fmla=val 50000"));
+        assert!(!effective.contains_key("gd name=adj1 fmla=val 50000"));
+        assert!(effective.contains_key("gd name=adj1 fmla=val 30000"));
     }
 
     #[test]
