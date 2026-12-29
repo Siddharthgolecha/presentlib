@@ -274,6 +274,11 @@ pub struct LayoutTemplate {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutSlide {
     pub index: usize,
+    /// Number shown by slide-number fields. Physical `index` remains zero-based for links.
+    #[serde(default = "default_slide_number")]
+    pub slide_number: usize,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     #[serde(default)]
@@ -291,6 +296,10 @@ pub struct LayoutSlide {
     pub width_pt: f32,
     pub height_pt: f32,
     pub root: LayoutNode,
+}
+
+fn default_slide_number() -> usize {
+    1
 }
 
 impl LayoutSlide {

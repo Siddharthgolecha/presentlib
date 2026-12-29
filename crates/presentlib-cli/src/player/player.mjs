@@ -174,7 +174,14 @@ export class SlidePlayer {
   }
 
   restingMode(index) {
-    return artworkMode(this.effect(index)) ?? artworkMode(this.effect(index+1)) ?? null;
+    const next = this.sequential(index,1);
+    return artworkMode(this.effect(index)) ?? (next === null ? null : artworkMode(this.effect(next))) ?? null;
+  }
+
+  sequential(index,direction) {
+    if (this.callbacks.sequential) return this.callbacks.sequential(index,direction);
+    const next = index + direction;
+    return next >= 0 && next < this.count ? next : null;
   }
 
   async artwork(index, mode) {
@@ -321,8 +328,8 @@ export class SlidePlayer {
     this.audio.startMusic(index,audio?.background);
     this.audio.updateControl();
     objectPlayback?.initial(complete);
-    const next = index+1;
-    if (next < this.count) {
+    const next = this.sequential(index,1);
+    if (next !== null) {
       const nextMode = this.restingMode(next);
       if (nextMode) void this.artwork(next,nextMode).catch(() => {});
       const mode = artworkMode(this.effect(next));
@@ -342,7 +349,8 @@ export class SlidePlayer {
       return;
     }
     const advance = this.callbacks.settings(this.index)?.advance ?? DEFAULT_ADVANCE;
-    if ((!event || advance.onClick) && this.index+1 < this.count) this.callbacks.advance(this.index+1);
+    const next = this.sequential(this.index,1);
+    if ((!event || advance.onClick) && next !== null) this.callbacks.advance(next);
   }
 
   backward() {
@@ -351,14 +359,15 @@ export class SlidePlayer {
       this.audio.stopCues();
       return;
     }
-    if (this.index > 0) {
-      this.backTarget = this.index-1;
+    const previous = this.sequential(this.index,-1);
+    if (previous !== null) {
+      this.backTarget = previous;
       this.callbacks.backward?.(this.backTarget);
     }
   }
 
   armTimer() {
-    if (this.remaining === null || this.index === null || this.index+1 >= this.count || document.hidden) return;
+    if (this.remaining === null || this.index === null || this.sequential(this.index,1) === null || document.hidden) return;
     clearTimeout(this.timer);
     const wait = Math.min(this.remaining,MAX_TIMER_MS);
     this.deadline = performance.now() + this.remaining;
@@ -366,7 +375,8 @@ export class SlidePlayer {
       this.remaining = Math.max(0,this.deadline - performance.now());
       if (wait < MAX_TIMER_MS || this.remaining === 0) {
         this.remaining = null;
-        this.callbacks.advance(this.index+1);
+        const next = this.sequential(this.index,1);
+        if (next !== null) this.callbacks.advance(next);
       } else this.armTimer();
     },wait);
   }

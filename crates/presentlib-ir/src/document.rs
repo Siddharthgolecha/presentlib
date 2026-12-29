@@ -978,6 +978,10 @@ impl Node {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeckMetadata {
+    /// `<deck start-slide-number="...">`: number assigned to physical slide 1.
+    /// `None` means the PowerPoint default, 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_slide_number: Option<u16>,
     #[serde(default)]
     pub author: Option<String>,
     #[serde(default)]
@@ -992,7 +996,8 @@ pub struct DeckMetadata {
 
 impl DeckMetadata {
     pub fn is_empty(&self) -> bool {
-        self.author.is_none()
+        self.start_slide_number.is_none()
+            && self.author.is_none()
             && self.subject.is_none()
             && self.company.is_none()
             && self.description.is_none()
@@ -1033,6 +1038,10 @@ pub struct SlideLayoutDef {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Slide {
+    /// `<slide hidden>`: retain the slide and its physical links, but omit it from sequential
+    /// slide-show navigation.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     #[serde(default)]

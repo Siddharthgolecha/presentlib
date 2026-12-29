@@ -134,6 +134,7 @@ fn write_package_skeleton(
     )?;
     let (pres_xml, pres_rels_xml) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
         slide_count,
+        first_slide_num: c.metadata.start_slide_number.unwrap_or(1),
         width_pt: c.width_pt,
         height_pt: c.height_pt,
         sections: c.sections,

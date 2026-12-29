@@ -104,6 +104,7 @@ pub(crate) fn render_layout(
 ) -> RenderedPart {
     let sctx = SlideCtx {
         slide_num: 1,
+        display_slide_num: 1,
         slide_count: inputs.slide_count.max(1),
     };
     let master = first_rel(
@@ -154,6 +155,7 @@ pub(crate) fn render_slide(
     let slide_num = slide.index + 1;
     let sctx = SlideCtx {
         slide_num,
+        display_slide_num: slide.slide_number,
         slide_count: inputs.slide_count,
     };
     let layout_rel = first_rel("slideLayout", inputs.layout_rel_target.to_string());
@@ -234,6 +236,7 @@ pub(crate) fn render_slide(
     });
     let xml = ooxml::slide_document_xml(
         slide.name.as_deref(),
+        slide.hidden,
         &bg_xml,
         &tree.sp_tree,
         &crate::transition::transition_xml(slide.transition, slide.advance, transition_sound),

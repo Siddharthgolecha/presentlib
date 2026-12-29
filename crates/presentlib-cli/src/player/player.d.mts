@@ -45,6 +45,7 @@ export class SlidePlayer {
     links?(index: number): readonly SlideLink[] | undefined;
     advance(index: number): void;
     backward?(index: number): void;
+    sequential?(index: number, direction: -1 | 1): number | null;
     onError?(error: unknown): void;
   });
   setDeck(revision: number, count: number): void;
