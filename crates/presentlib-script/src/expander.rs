@@ -166,6 +166,18 @@ impl<'js> Expander<'_, 'js> {
                 }
             }
 
+            if branches.len() > 1 {
+                self.expand_conditional_branches(nodes, index, &branches, frame, &mut out)?;
+                for separator in separators {
+                    self.charge(1)?;
+                    if let RawNode::Text(text) = &nodes[separator] {
+                        out.push(RawNode::Text(text.clone()));
+                    }
+                }
+                index = branches.last().copied().unwrap_or(index) + 1;
+                continue;
+            }
+
             if branches.len() == 1 {
                 self.charge(1)?;
                 self.expand_element_at(element, frame, &mut out)?;
@@ -220,6 +232,183 @@ impl<'js> Expander<'_, 'js> {
             index = branches.last().copied().unwrap_or(index) + 1;
         }
         Ok(out)
+    }
+
+    fn expand_conditional_branches(
+        &self,
+        nodes: &[RawNode],
+        first: usize,
+        branches: &[usize],
+        frame: ExpansionFrame<'_, 'js>,
+        out: &mut Vec<RawNode>,
+    ) -> Result<(), ScriptError> {
+        let limit = presentlib_ir::security::limits().template_iterations;
+        let root = match &nodes[first] {
+            RawNode::Element(root) => root,
+            _ => unreachable!(),
+        };
+        let loop_items = if let Some(for_expr) = root.attrs.get("p-for") {
+            let (_, _, list_expr) = parse_p_for(for_expr)?;
+            let source = eval_value(list_expr, self.ctx, self.timed_out, frame.scope)?;
+            self.loop_values(source, limit)?
+        } else {
+            vec![(rquickjs::Value::new_undefined(self.ctx.clone()), None)]
+        };
+        let loop_vars = root
+            .attrs
+            .get("p-for")
+            .map(|for_expr| parse_p_for(for_expr))
+            .transpose()?;
+        let (item_var, idx_var) =
+            loop_vars.map_or((None, None), |(item, index, _)| (Some(item), index));
+        for (index, (item, key)) in loop_items.iter().enumerate() {
+            let mut scope = frame.scope.clone();
+            if let Some(item_var) = item_var {
+                scope.insert(item_var.to_string(), ScopeValue::Live(item.clone()));
+            }
+            if let Some(name) = idx_var {
+                let value = key.as_ref().map_or_else(
+                    || rquickjs::Value::new_number(self.ctx.clone(), index as f64),
+                    |key| {
+                        rquickjs::String::from_str(self.ctx.clone(), key)
+                            .unwrap()
+                            .into_value()
+                    },
+                );
+                scope.insert(name.to_string(), ScopeValue::Live(value));
+            }
+            let mut selected = None;
+            for &branch_index in branches {
+                let RawNode::Element(branch) = &nodes[branch_index] else {
+                    unreachable!()
+                };
+                let branch_scope = scope.clone();
+                let matches = if branch.attrs.contains_key("p-else") {
+                    true
+                } else {
+                    eval_bool(
+                        branch
+                            .attrs
+                            .get("p-if")
+                            .or_else(|| branch.attrs.get("p-else-if"))
+                            .map(String::as_str)
+                            .unwrap_or("false"),
+                        self.ctx,
+                        self.timed_out,
+                        &branch_scope,
+                    )
+                    .map_err(|error| error.at_element(branch))?
+                };
+                if matches {
+                    selected = Some(branch_index);
+                    break;
+                }
+            }
+            if let Some(branch_index) = selected {
+                let RawNode::Element(branch) = &nodes[branch_index] else {
+                    unreachable!()
+                };
+                let mut selected_scope = scope.clone();
+                if branch_index != first
+                    && let Some(expression) = branch.attrs.get("p-for")
+                {
+                    let (branch_item, branch_index_name, branch_list) =
+                        parse_p_for(expression).map_err(|error| error.at_element(branch))?;
+                    let source = eval_value(branch_list, self.ctx, self.timed_out, &scope)
+                        .map_err(|error| error.at_element(branch))?;
+                    let values = self
+                        .loop_values(source, limit)
+                        .map_err(|error| error.at_element(branch))?;
+                    let Some((branch_value, branch_key)) = values.first() else {
+                        continue;
+                    };
+                    selected_scope.insert(
+                        branch_item.to_string(),
+                        ScopeValue::Live(branch_value.clone()),
+                    );
+                    if let Some(name) = branch_index_name {
+                        let value = branch_key.as_ref().map_or_else(
+                            || rquickjs::Value::new_number(self.ctx.clone(), 0.0),
+                            |key| {
+                                rquickjs::String::from_str(self.ctx.clone(), key)
+                                    .unwrap()
+                                    .into_value()
+                            },
+                        );
+                        selected_scope.insert(name.to_string(), ScopeValue::Live(value));
+                    }
+                }
+                let mut emitted = branch.clone();
+                emitted.attrs.remove("p-if");
+                emitted.attrs.remove("p-else-if");
+                emitted.attrs.remove("p-else");
+                emitted.attrs.remove("p-for");
+                self.charge(1)?;
+                self.expand_element_at(
+                    &emitted,
+                    ExpansionFrame {
+                        scope: &selected_scope,
+                        ..frame
+                    },
+                    out,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn loop_values(
+        &self,
+        source: rquickjs::Value<'js>,
+        limit: u64,
+    ) -> Result<Vec<(rquickjs::Value<'js>, Option<String>)>, ScriptError> {
+        if let Some(array) = source.as_array() {
+            let length = array.len();
+            if length as u64 > limit {
+                return Err(ScriptError::ExpansionLimit("p-for array length"));
+            }
+            return (0..length)
+                .map(|index| {
+                    array
+                        .get(index)
+                        .map(|item| (item, None))
+                        .map_err(|error| format_js_err(self.ctx, error, self.timed_out))
+                })
+                .collect();
+        }
+        if let Some(count) = source
+            .as_number()
+            .filter(|count| count.is_finite() && *count >= 0.0 && count.fract() == 0.0)
+        {
+            if count > limit as f64 {
+                return Err(ScriptError::ExpansionLimit("p-for iteration count"));
+            }
+            return Ok((0..count as usize)
+                .map(|index| {
+                    (
+                        rquickjs::Value::new_number(self.ctx.clone(), index as f64),
+                        None,
+                    )
+                })
+                .collect());
+        }
+        if source.is_object() {
+            if let Some((object, keys)) =
+                self.plain_object_keys(source, Some((limit as usize, "p-for object length")))?
+            {
+                return keys
+                    .into_iter()
+                    .enumerate()
+                    .map(|(_index, key)| {
+                        object
+                            .get::<_, rquickjs::Value<'js>>(key.as_str())
+                            .map(|item| (item, Some(key)))
+                            .map_err(|error| format_js_err(self.ctx, error, self.timed_out))
+                    })
+                    .collect();
+            }
+        }
+        Err(ScriptError::UnsupportedForInput("unsupported".into()))
     }
 
     fn expand_element_at(

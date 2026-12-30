@@ -13,6 +13,18 @@ use super::tokenizer::HtmlParser;
 
 use presentlib_ir::security::limits;
 
+thread_local! {
+    static SCAN_TEXTS: std::cell::RefCell<Vec<super::ScannedText>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+pub(super) fn take_scan_texts() -> Vec<super::ScannedText> {
+    SCAN_TEXTS.with(|texts| std::mem::take(&mut *texts.borrow_mut()))
+}
+
+pub(super) fn clear_scan_texts() {
+    SCAN_TEXTS.with(|texts| texts.borrow_mut().clear());
+}
+
 pub(super) fn resolve_includes(
     nodes: &[DomNode],
     files: &Files<'_>,
@@ -186,10 +198,29 @@ fn load_and_resolve_included_file(
         });
     }
     let loaded = files.read(src)?;
-    let sub_nodes = HtmlParser::from_file(&loaded.content, &loaded.path)
+    let mut parser = HtmlParser::from_file(&loaded.content, &loaded.path)
         .with_max_depth(remaining_depth)
+        .with_source_text_log();
+    let sub_nodes = parser
         .parse_nodes(None)
         .map_err(|error| in_file(error, &loaded.path, files.is_project()))?;
+    let child_texts = parser.take_source_text_log();
+    if !child_texts.is_empty() {
+        SCAN_TEXTS.with(|text_log| {
+            text_log
+                .borrow_mut()
+                .extend(
+                    child_texts
+                        .into_iter()
+                        .map(|(line, col, text, file)| super::ScannedText {
+                            text,
+                            line,
+                            col,
+                            file: Some(file),
+                        }),
+                )
+        });
+    }
     resolve_nested(
         &sub_nodes,
         loaded.files(),

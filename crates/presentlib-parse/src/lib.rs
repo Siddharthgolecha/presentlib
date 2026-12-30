@@ -158,6 +158,15 @@ pub fn parse_expanded_project_markup(
     )
 }
 
+/// Scan project markup after resolving `<include>` and `<slide src>` sources.
+pub fn scan_project_markup(
+    source: &str,
+    assets: &dyn AssetProvider,
+    entry: &str,
+) -> Result<MarkupScan, ParseError> {
+    html::scan_project_markup(source, assets, entry)
+}
+
 /// Load and parse a slide deck from an `.html` file on disk.
 pub fn parse_deck_file(path: &Path) -> Result<Deck, ParseError> {
     parse_deck_file_with_template(path, None)

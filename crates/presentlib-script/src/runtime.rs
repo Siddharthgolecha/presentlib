@@ -132,15 +132,22 @@ function loadCSV(relPath, options = {}) {
   const path = String(relPath);
   const raw = __presentlib_read_file(path);
   const text = raw.replace(/^\uFEFF/, "");
-  const strings = options?.strings ?? [];
+  let record = 1;
+  const malformed = (message, atRecord = record) => { throw new Error(`${path} record ${atRecord}: ${message}`); };
+  if (options === null || typeof options !== "object" || Array.isArray(options)) {
+    throw new TypeError("loadCSV options must be an object");
+  }
+  const strings = options.strings ?? [];
   if (!Array.isArray(strings) || strings.some(name => typeof name !== "string")) {
     throw new TypeError("loadCSV strings must be an array of header names");
+  }
+  const allowedOptions = new Set(["strings"]);
+  for (const name of Object.keys(options)) {
+    if (!allowedOptions.has(name)) malformed(`unknown option '${name}'`, 1);
   }
   const stringHeaders = new Set(strings);
   const rows = [];
   let row = [], cur = "", quoted = false, inQ = false, closed = false;
-  let record = 1;
-  const malformed = (message, atRecord = record) => { throw new Error(`${path} record ${atRecord}: ${message}`); };
   const finishField = () => {
     row.push(quoted ? cur : cur.trim());
     cur = ""; quoted = false; closed = false;
@@ -182,7 +189,13 @@ function loadCSV(relPath, options = {}) {
     }
     firstColumn.set(headers[i], i + 1);
   }
-  return rows.slice(1).map(cols => {
+  for (const name of stringHeaders) {
+    if (!firstColumn.has(name)) malformed(`strings selector '${name}' does not match a header`, 1);
+  }
+  return rows.slice(1).map((cols, index) => {
+    if (cols.length > headers.length) {
+      malformed(`record has ${cols.length} fields; header has ${headers.length}`, index + 2);
+    }
     const obj = Object.create(null);
     for (let i = 0; i < headers.length; i++) {
       const v = cols[i] ?? "";
@@ -313,7 +326,25 @@ pub(crate) fn run_scripts(
                     Some(publisher) => publisher,
                     None => publish.insert(crate::modules::create_export_publisher(&ctx)?),
                 };
-                let exports = crate::modules::run_module(&ctx, src, index)?;
+                let mut inline_source = None;
+                let source = if src.module && src.path.is_none() {
+                    inline_source.insert(ScriptSource {
+                        source_name: format!("#presentlib-inline-{index}"),
+                        ..ScriptSource {
+                            text: src.text.clone(),
+                            origin: src.origin.clone(),
+                            source_name: src.source_name.clone(),
+                            fallback_location: src.fallback_location.clone(),
+                            line_offset: src.line_offset,
+                            module: src.module,
+                            namespace: src.namespace.clone(),
+                            path: src.path.clone(),
+                        }
+                    })
+                } else {
+                    src
+                };
+                let exports = crate::modules::run_module(&ctx, source, index)?;
                 if let Some(namespace) = src.namespace.as_deref() {
                     publisher.call::<_, ()>((exports, namespace))?;
                 } else if !published.contains(&exports) {
@@ -325,7 +356,29 @@ pub(crate) fn run_scripts(
                 Ok(())
             };
             run().map_err(|e| match format_js_err(&ctx, e, timed_out) {
-                ScriptError::Js(message) => ScriptError::Js(attach_script_location(&message, src)),
+                ScriptError::Js(message) => {
+                    let message = attach_script_location(&message, src);
+                    let inline_module = src.module && src.path.is_none();
+                    if inline_module {
+                        if let Some(mapped) = inline_module_location(
+                            &message,
+                            &src.source_name,
+                            &src.text,
+                            src.line_offset.saturating_add(1),
+                            src.fallback_location
+                                .rsplit(':')
+                                .next()
+                                .and_then(|v| v.parse().ok())
+                                .unwrap_or(1),
+                        ) {
+                            ScriptError::Js(mapped)
+                        } else {
+                            ScriptError::Js(message)
+                        }
+                    } else {
+                        ScriptError::Js(message)
+                    }
+                }
                 other => other,
             })?;
         }
@@ -565,4 +618,44 @@ fn attach_script_location(message: &str, source: &ScriptSource) -> String {
         "source at {file}:{line}:{column}: {detail} (script tag at {})",
         source.origin
     )
+}
+
+pub(crate) fn inline_module_location(
+    message: &str,
+    source_name: &str,
+    inline_text: &str,
+    tag_line: usize,
+    tag_col: usize,
+) -> Option<String> {
+    let Some((location, detail)) = message.strip_prefix("source at ")?.split_once(": ") else {
+        return None;
+    };
+    let mut parts = location.rsplitn(3, ':');
+    let column = parts.next()?.parse::<usize>().ok()?;
+    let line = parts.next()?.parse::<usize>().ok()?;
+    let file = parts.next()?;
+    if file != source_name
+        && !file.starts_with("#presentlib-inline-")
+        && !file.starts_with("eval_script")
+        && !file.starts_with("<eval>")
+    {
+        return None;
+    }
+    let source_lines: Vec<_> = inline_text.lines().collect();
+    let mapped_line = tag_line.saturating_add(line.saturating_sub(1));
+    let source_line = source_lines
+        .get(line.saturating_sub(1))
+        .copied()
+        .unwrap_or("");
+    let mapped_col = if line == 1 {
+        let ws = source_line.len() - source_line.trim_start().len();
+        tag_col
+            .saturating_add(ws)
+            .saturating_add(column.saturating_sub(1))
+    } else {
+        column
+    };
+    Some(format!(
+        "source at {source_name}:{mapped_line}:{mapped_col}: {detail}"
+    ))
 }

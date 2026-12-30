@@ -43,6 +43,7 @@ pub struct ScannedElement {
     /// 1-based position of the `<`.
     pub line: usize,
     pub col: usize,
+    pub file: Option<String>,
 }
 
 /// One run of ordinary text found by [`scan_markup`] (not raw bodies such as `<style>`).
@@ -52,6 +53,8 @@ pub struct ScannedText {
     /// 1-based position of the first character.
     pub line: usize,
     pub col: usize,
+    /// Project file containing the text, when markup came from a resolved include.
+    pub file: Option<String>,
 }
 
 /// What [`scan_markup`] found.
@@ -81,7 +84,12 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
         texts: parser
             .take_text_log()
             .into_iter()
-            .map(|(line, col, text)| ScannedText { text, line, col })
+            .map(|(line, col, text)| ScannedText {
+                text,
+                line,
+                col,
+                file: None,
+            })
             .collect(),
         ..MarkupScan::default()
     };
@@ -101,6 +109,7 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
             attrs,
             line: el.span.line,
             col: el.span.col,
+            file: None,
         });
         pending.extend(el.children.iter().rev());
     }
@@ -191,6 +200,72 @@ pub(crate) fn expand_source_roots(
     // Braces written as character references were kept out of template expansion; restore them.
     tokenizer::restore_literal_braces(&mut roots);
     Ok(roots)
+}
+
+/// Scan project markup after resolving `<include>` and `<slide src>` sources.
+pub fn scan_project_markup(
+    source: &str,
+    assets: &dyn presentlib_ir::AssetProvider,
+    entry: &str,
+) -> Result<MarkupScan, ParseError> {
+    includes::clear_scan_texts();
+    let result = scan_project_markup_inner(source, assets, entry);
+    let _ = includes::take_scan_texts();
+    result
+}
+
+fn scan_project_markup_inner(
+    source: &str,
+    assets: &dyn presentlib_ir::AssetProvider,
+    entry: &str,
+) -> Result<MarkupScan, ParseError> {
+    let files = Files::project(assets, entry);
+    files.charge_source_bytes(source.len())?;
+    let mut parser = HtmlParser::from_file(source, Path::new(entry))
+        .with_max_depth(files.max_depth())
+        .with_source_text_log();
+    let roots = parser.parse_nodes(None)?;
+    let mut scan = MarkupScan {
+        texts: parser
+            .take_source_text_log()
+            .into_iter()
+            .map(|(line, col, text, file)| ScannedText {
+                text,
+                line,
+                col,
+                file: Some(file),
+            })
+            .collect(),
+        ..MarkupScan::default()
+    };
+    fn visit(nodes: &[DomNode], scan: &mut MarkupScan) {
+        for node in nodes {
+            let DomNode::Element(el) = node else { continue };
+            let mut attrs: Vec<_> = el
+                .attrs
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            attrs.sort();
+            scan.elements.push(ScannedElement {
+                tag: el.tag.clone(),
+                attrs,
+                line: el.span.line,
+                col: el.span.col,
+                file: el
+                    .source_file
+                    .as_ref()
+                    .map(|path| path.display().to_string()),
+            });
+            visit(&el.children, scan);
+        }
+    }
+    let roots = resolve_includes(&roots, &files)?;
+    visit(&roots, &mut scan);
+    scan.texts.extend(includes::take_scan_texts());
+    scan.texts
+        .sort_by_key(|text| (text.file.clone(), text.line, text.col));
+    Ok(scan)
 }
 
 fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: &[DomNode]) {

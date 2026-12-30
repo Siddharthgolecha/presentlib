@@ -485,6 +485,72 @@ mod tests {
     }
 
     #[test]
+    fn p_for_conditional_branch_orders_with_else_if_and_keeps_loop_bindings_local() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const rows = [{ name: 'A', show: true }, { name: 'B', show: false }];".into(),
+                )],
+            ),
+            el(
+                "section",
+                &[],
+                vec![
+                    el(
+                        "p",
+                        &[("p-if", "row.show"), ("p-for", "row in rows")],
+                        vec![RawNode::Text("{{ row.name }}".into())],
+                    ),
+                    el(
+                        "p",
+                        &[("p-else", "")],
+                        vec![RawNode::Text("fallback".into())],
+                    ),
+                    el("p", &[], vec![RawNode::Text("{{ typeof row }}".into())]),
+                ],
+            ),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let text = format!("{expanded:?}");
+        assert!(text.contains("A") && !text.contains("B"), "{text}");
+        assert!(text.contains("fallback"), "{text}");
+        assert!(text.contains("undefined"), "loop variable leaked: {text}");
+    }
+
+    #[test]
+    fn conditional_branch_with_own_p_for_uses_its_own_loop_scope() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const rows = [{ show: false }]; const fallback = [{ name: 'X' }, { name: 'Y' }];".into(),
+                )],
+            ),
+            el(
+                "p",
+                &[("p-if", "primaryRow.show"), ("p-for", "primaryRow in rows")],
+                vec![RawNode::Text("primary".into())],
+            ),
+            el(
+                "p",
+                &[("p-else", ""), ("p-for", "(other, idx) in fallback")],
+                vec![RawNode::Text("{{ other.name }}-{{ idx }}".into())],
+            ),
+            el("p", &[], vec![RawNode::Text("{{ typeof other }}".into())]),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let text = format!("{expanded:?}");
+        assert!(text.contains("X-0") && !text.contains("Y-1"), "{text}");
+        assert!(
+            text.contains("undefined"),
+            "branch loop variable leaked: {text}"
+        );
+    }
+
+    #[test]
     fn orphan_else_if_and_else_are_rejected() {
         for branch in [
             el("p", &[("p-else-if", "ready")], vec![]),
@@ -552,6 +618,43 @@ mod tests {
     }
 
     #[test]
+    fn csv_rejects_unknown_string_selectors_and_extra_fields_but_keeps_short_rows() {
+        let base =
+            std::env::temp_dir().join(format!("presentlib-csv-shape-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(base.join("good.csv"), b"id,name\n1\n").unwrap();
+        std::fs::write(base.join("extra.csv"), b"id,name\n1,a,extra\n").unwrap();
+        for (js, expected) in [
+            (
+                "loadCSV('good.csv', { strings: ['idd'] });",
+                "strings selector 'idd'",
+            ),
+            ("loadCSV('extra.csv');", "extra.csv record 2"),
+        ] {
+            let error = expand_dom(
+                &[el("script", &[], vec![RawNode::Text(js.into())])],
+                Some(&base),
+            )
+            .unwrap_err()
+            .to_string();
+            assert!(error.contains(expected), "{error}");
+        }
+        let nodes = [
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const value = loadCSV('good.csv')[0].name;".into(),
+                )],
+            ),
+            RawNode::Text("{{ value }}".into()),
+        ];
+        let expanded = expand_dom(&nodes, Some(&base)).unwrap();
+        assert!(format!("{expanded:?}").contains("Text(\"\")"));
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
     fn component_expression_error_keeps_definition_source_and_use_site() {
         let nodes = [
             el_at(
@@ -615,6 +718,24 @@ mod tests {
         let error = expand_dom(&[node], None).unwrap_err().to_string();
         assert!(error.contains("slides/deck.html:6:"), "{error}");
         assert!(error.contains("missing is not defined"), "{error}");
+    }
+
+    #[test]
+    fn inline_module_error_maps_generated_name_to_html_source_location() {
+        let node = el_at(
+            "script",
+            &[("type", "module")],
+            vec![RawNode::Text(
+                "\n  export const value = missing.value;".into(),
+            )],
+            "slides/module.html",
+            10,
+            3,
+        );
+        let error = expand_dom(&[node], None).unwrap_err().to_string();
+        assert!(error.contains("slides/module.html:11:"), "{error}");
+        assert!(error.contains("slides/module.html:11:24:"), "{error}");
+        assert!(!error.contains("#presentlib-inline"), "{error}");
     }
 
     #[test]

@@ -18,7 +18,7 @@ use presentlib_ir::{
 };
 use presentlib_layout::slide_links::{SlideLink, slide_links};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, resolve_deck_layout_observed};
-use presentlib_parse::{parse_deck_with_assets, parse_expanded_project_markup, scan_markup};
+use presentlib_parse::{parse_deck_with_assets, parse_expanded_project_markup};
 use presentlib_pptx::{PptxOptions, render_pptx_bytes_with};
 use presentlib_svg::playback::{
     LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
@@ -305,11 +305,11 @@ impl Session {
     ///
     /// Empty when the parser was built with the script engine (a native workspace build, where
     /// Cargo feature unification can enable it); the real browser build never has it.
-    fn unsupported(source: &str, entry: &str) -> Vec<Diagnostic> {
+    fn unsupported(project: &MemoryAssets, source: &str, entry: &str) -> Vec<Diagnostic> {
         if presentlib_parse::SCRIPT_ENGINE {
             return Vec::new();
         }
-        let Ok(scan) = scan_markup(source) else {
+        let Ok(scan) = scan_project_markup(project, source, entry) else {
             // Malformed markup is reported by the real parser with its own position.
             return Vec::new();
         };
@@ -317,8 +317,10 @@ impl Session {
         let component_names: BTreeSet<_> = scan
             .elements
             .iter()
-            .filter(|element| matches!(element.tag.as_str(), "component" | "template"))
             .filter_map(|element| {
+                if !matches!(element.tag.as_str(), "component" | "template") {
+                    return None;
+                }
                 element
                     .attrs
                     .iter()
@@ -326,10 +328,6 @@ impl Session {
                     .map(|(_, value)| value.to_ascii_lowercase())
             })
             .collect();
-        let has_component_use = scan
-            .elements
-            .iter()
-            .any(|element| component_names.contains(&element.tag));
         for element in &scan.elements {
             if element.tag == "review-kpi"
                 || element.attrs.iter().any(|(name, _)| name == "p-extension")
@@ -339,7 +337,11 @@ impl Session {
                         "unsupported-extension",
                         format!("<{}> requires a native extension host", element.tag),
                     )
-                    .at(entry, element.line, element.col),
+                    .at(
+                        element.file.as_deref().unwrap_or(entry),
+                        element.line,
+                        element.col,
+                    ),
                 );
             } else if matches!(element.tag.as_str(), "component" | "template") {
                 if let Some((name, _)) = element.attrs.iter().find(|(name, value)| {
@@ -350,7 +352,7 @@ impl Session {
                             "unsupported-script",
                             format!("dynamic component definition attribute '{name}' requires script expansion"),
                         )
-                        .at(entry, element.line, element.col),
+                        .at(element.file.as_deref().unwrap_or(entry), element.line, element.col),
                     );
                 }
             } else if component_names.contains(&element.tag) {
@@ -362,7 +364,7 @@ impl Session {
                             "unsupported-script",
                             format!("dynamic component prop or slot attribute '{name}' requires script expansion"),
                         )
-                        .at(entry, element.line, element.col),
+                        .at(element.file.as_deref().unwrap_or(entry), element.line, element.col),
                     );
                 }
             } else if element.tag == "script" {
@@ -374,7 +376,7 @@ impl Session {
                             element.tag
                         ),
                     )
-                    .at(entry, element.line, element.col),
+                    .at(element.file.as_deref().unwrap_or(entry), element.line, element.col),
                 );
             } else if let Some((name, _)) = element
                 .attrs
@@ -388,7 +390,7 @@ impl Session {
                             "'{name}' requires script expansion, which this static compiler does not perform. Use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK."
                         ),
                     )
-                    .at(entry, element.line, element.col),
+                    .at(element.file.as_deref().unwrap_or(entry), element.line, element.col),
                 );
             } else if let Some((name, _)) = element
                 .attrs
@@ -400,7 +402,11 @@ impl Session {
                         "unsupported-script",
                         format!("dynamic attribute '{name}' requires script expansion"),
                     )
-                    .at(entry, element.line, element.col),
+                    .at(
+                        element.file.as_deref().unwrap_or(entry),
+                        element.line,
+                        element.col,
+                    ),
                 );
             } else if let Some((name, _)) =
                 element.attrs.iter().find(|(_, value)| value.contains("{{"))
@@ -410,13 +416,34 @@ impl Session {
                         "unsupported-script",
                         format!("dynamic attribute '{name}' requires script expansion"),
                     )
-                    .at(entry, element.line, element.col),
+                    .at(
+                        element.file.as_deref().unwrap_or(entry),
+                        element.line,
+                        element.col,
+                    ),
                 );
             }
         }
-        for text in &scan.texts {
+        for text in scan.texts.iter().filter(|text| text.text.contains("{{")) {
             if text.text.contains("{{") {
-                let diagnostic = if has_component_use {
+                let uses: Vec<_> = scan
+                    .elements
+                    .iter()
+                    .filter(|element| {
+                        component_names.contains(&element.tag)
+                            && element.file == text.file
+                            && (element.line, element.col) < (text.line, text.col)
+                    })
+                    .collect();
+                let inside_component_use = uses.last().is_some_and(|component| {
+                    !scan.elements.iter().any(|slide| {
+                        slide.tag == "slide"
+                            && slide.file == text.file
+                            && (slide.line, slide.col) > (component.line, component.col)
+                            && (slide.line, slide.col) < (text.line, text.col)
+                    })
+                });
+                let diagnostic = if inside_component_use {
                     Diagnostic::error(
                         "unsupported-script",
                         "dynamic component slot content requires script expansion",
@@ -427,7 +454,7 @@ impl Session {
                         "'{{ }}' expressions are printed literally in static mode. To evaluate them, use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK.",
                     )
                 };
-                out.push(diagnostic.at(entry, text.line, text.col));
+                out.push(diagnostic.at(text.file.as_deref().unwrap_or(entry), text.line, text.col));
             }
         }
         out
@@ -448,16 +475,16 @@ impl Session {
             .map_err(|message| {
                 vec![Diagnostic::error("limit-exceeded", message).in_file(&entry)]
             })?;
+        let project = self.project(request)?;
         let mut diagnostics = if let Some(roots) = &expanded {
             check_expanded_markup(roots, &entry)
         } else {
-            Self::unsupported(&source, &entry)
+            Self::unsupported(&project, &source, &entry)
         };
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             return Err(diagnostics);
         }
 
-        let project = self.project(request)?;
         let mut mark = self.now();
         let started_at = mark;
 
@@ -788,6 +815,14 @@ impl Session {
             substituted,
         }
     }
+}
+
+fn scan_project_markup(
+    project: &MemoryAssets,
+    source: &str,
+    entry: &str,
+) -> Result<presentlib_parse::MarkupScan, presentlib_parse::ParseError> {
+    presentlib_parse::scan_project_markup(source, project, entry)
 }
 
 /// The entry file's text: the normalised entry, then the requested entry, then the default.

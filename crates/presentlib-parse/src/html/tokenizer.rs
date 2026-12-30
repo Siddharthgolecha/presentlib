@@ -48,6 +48,7 @@ pub(super) struct HtmlParser<'a> {
     remaining: usize,
     /// Position of every ordinary text run, recorded only when a host asked for a scan.
     text_log: Option<Vec<(usize, usize, String)>>,
+    source_text_log: Option<Vec<(usize, usize, String, String)>>,
 }
 
 impl<'a> HtmlParser<'a> {
@@ -62,6 +63,7 @@ impl<'a> HtmlParser<'a> {
             max_depth: presentlib_ir::security::limits().html_depth.min(128),
             remaining: presentlib_ir::security::limits().html_nodes,
             text_log: None,
+            source_text_log: None,
         }
     }
 
@@ -73,6 +75,15 @@ impl<'a> HtmlParser<'a> {
 
     pub(super) fn take_text_log(&mut self) -> Vec<(usize, usize, String)> {
         self.text_log.take().unwrap_or_default()
+    }
+
+    pub(super) fn with_source_text_log(mut self) -> Self {
+        self.source_text_log = Some(Vec::new());
+        self
+    }
+
+    pub(super) fn take_source_text_log(&mut self) -> Vec<(usize, usize, String, String)> {
+        self.source_text_log.take().unwrap_or_default()
     }
 
     /// Reject elements nested deeper than `max_depth` instead of recursing without bound.
@@ -191,6 +202,13 @@ impl<'a> HtmlParser<'a> {
                 if !text.is_empty() {
                     if let Some(log) = &mut self.text_log {
                         log.push((line, col, text.clone()));
+                    }
+                    if let Some(log) = &mut self.source_text_log {
+                        let file = self.source_file.map_or_else(
+                            || "<deck>".to_string(),
+                            |path| path.display().to_string(),
+                        );
+                        log.push((line, col, text.clone(), file));
                     }
                     nodes.push(DomNode::Text(decode_markup_entities(&text)));
                 }
