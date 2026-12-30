@@ -431,7 +431,7 @@ becomes the picture's bounding rectangle with a warning, which `--strict` reject
 
 ### `<picture>` and `<source>`
 
-`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) whose optional `media` query matches the slide size. Use width, height, and orientation conditions as in CSS `@media`. The chosen source's `srcset` can specify width (`480w`) or density (`2x`) candidates, but not both. Presentlib picks the smallest candidate that meets the target, or the largest if none does, regardless of source order. Width selection uses `sizes` when present or the resolved picture width. Export defaults to 1×; Rust callers can set the density through `LayoutOptions`. The child `<img>` provides a fallback and supplies `alt`, `fit`, and `crop`.
+`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) whose optional `media` query matches the slide size. Use width, height, and orientation conditions as in CSS `@media`. The chosen source's `srcset` can specify width (`480w`) or density (`2x`) candidates, but not both. Presentlib picks the smallest candidate that meets the target, or the largest if none does, regardless of source order. Width selection uses `sizes` when present or the resolved picture width. Export defaults to 1×. Use `presentlib build --image-density 2` or set `LayoutOptions::image_density` in Rust to select assets for a higher density. The child `<img>` provides a fallback and supplies `alt`, `fit`, and `crop`.
 
 ## HTML5 widgets
 
