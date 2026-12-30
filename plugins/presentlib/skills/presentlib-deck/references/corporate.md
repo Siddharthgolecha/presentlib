@@ -14,16 +14,11 @@ Decide this first. It sets the brand, the sources and the wording.
 | **A deck about a company:** analysis, teaching, a peer review, a demo | Your own neutral design: a white background, your palette and an open font. No logos, product photographs, artwork or brand fonts. | Third person. On the opening slide, in the footer and on the sources slide, say that it is not an official presentation and is not affiliated with or endorsed by the company. |
 
 - **Unofficial decks:**
-  - In the `<deck author company>` metadata, put the author, not the subject company. Otherwise the file claims to come from the company.
-  - Leave out the company's typeface, even when its licence allows embedding (for example IBM Plex, which the `plex` theme uses, on a deck about IBM). A brand face makes a deck look official. Use a neutral open face such as Inter, Source Sans 3 or Noto Sans.
+  - In the deck's author and company metadata, put the author, not the subject company. Otherwise the file claims to come from the company.
+  - Leave out the company's typeface, even when its licence allows embedding (for example IBM Plex on a deck about IBM). A brand face makes a deck look official. Use a neutral open face such as Inter, Source Sans 3 or Noto Sans.
 - **Name the company on the cover.** Without a logo, the title slide must say whose results these are in plain text, such as the legal name under a small "Independent financial review" kicker. A reader should not have to find the name in the disclaimer.
 - **Names and pictograms.** Name the company, its segments and its products exactly as the filing does. Do not redraw logos, icons or product outlines. Draw simple pictograms of your own.
-- **Brand template.** In the company's own deck, work inside its template and follow [templates.md](templates.md). In short:
-  - Start with `presentlib init --template brand.potx`, and plan each slide onto a layout family or a sample slide from `template/TEMPLATE.md`.
-  - Put text in placeholders, and leave its size, font, colour and position unset, so the template decides them. Choose the layout whose placeholders fit the content (a large-title or small-title variant, two columns, a table layout) instead of restyling a placeholder.
-  - Colour free content with theme tokens, not hex, and leave `font-family` unset, so it follows the brand's theme.
-  - Add `footers="template"` to `<deck>`. Mark a cover or divider `no-footer` when the template leaves them off there.
-  - `lint --strict` and `build --strict` check conformance to the template. Declare a deliberate departure with `template-exception="rule: reason"`, and give the user the summary at hand-over.
+- **Brand template.** In the company's own deck, work inside its template and follow [templates.md](templates.md).
 
 ## Get the figures from the source that owns them
 
@@ -32,7 +27,7 @@ Decide this first. It sets the brand, the sources and the wording.
   - **Quarterly:** Form 10-Q, or the earnings release and statements on the company's investor relations site.
   - **Non-financial** (emissions, energy, workforce): the sustainability or impact report, with its methodology notes.
 - **Internal decks.** Use the report of record: the finance close, the plan file or the CRM export. Keep its name and extract date. Do not send internal figures to outside services.
-- **Download first.** Deck scripts have no network. Download the filing, transcribe the lines into a JSON file, and keep the citation with them.
+- **Download first.** Download the filing (deck scripts cannot fetch it; see the documentation on scripts), transcribe the lines into a JSON file, and keep the citation with them.
 - **Fiscal years differ.** Microsoft's year ends on 30 June, Apple's on the last Saturday of September, and Alphabet's and IBM's on 31 December. Label periods as the company does (FY2026, Q3 FY2026), and give the period end once, on the cover or the sources slide. To compare companies, use periods that line up and say which.
 - **Take prior years from the latest filing.** Companies recast segments and restate figures, and the newest filing has the comparable prior-year numbers. Note any recast in the footer.
 - **Reported and adjusted figures.** These are the company's own definitions:
@@ -104,7 +99,7 @@ A results deck runs to ten or fifteen slides. Choose from these, in this order, 
 | Balance sheet | What does it own, and what does it owe? | Two stacks drawn to one scale |
 | Capital returns | How much went to buybacks, dividends and debt? | Stacked columns across years |
 | Outlook | What does the company expect? | The guidance range as given and dated, set apart from reported figures |
-| Key figures | What data is behind every chart? | A native table with `<sparkline>` and `<data-bar>` in its cells |
+| Key figures | What data is behind every chart? | A native table with small inline trends and bars in its cells |
 | Sources and definitions | Where is each figure from? | The documents and dates, adjusted-measure definitions, a rounding note, and map and font credits |
 
 Other corporate decks reuse the same forms:
@@ -118,37 +113,25 @@ Each headline is a claim with its number in it, for example "Cloud passed a thir
 
 ## Decks that ask for a decision
 
-A results review informs. A board paper, a strategy review or a business review asks for a decision. [decision.md](decision.md) sets out the order of the whole deck: the problem, its causes, the fixes and the options. On each data slide inside it, give the parts in this reading order:
+A results review informs. A board paper, a strategy review or a business review asks for a decision. [decision.md](decision.md) sets out the order of the whole deck: the problem, its causes, the fixes and the options. Each data slide inside it follows the [data-slide steps](../SKILL.md#data-slides-make-the-chart-prove-the-headline) in the skill, ending on one specific recommendation: who does what by when. On the decision slide, that recommendation becomes the recommended option, beside the cost of not acting.
 
-1. **Claim:** what happened, in one sentence with its number.
-2. **Cause:** why, tied to the event that triggered it.
-3. **Context:**
-   - the effect on revenue, cost or risk;
-   - the objections answered with numbers (last year, the segment split, a benchmark);
-   - the deadline.
-4. **Recommendation:** one specific next step, saying who does what by when. Make it the most prominent text after the headline. On the decision slide, it becomes the recommended option, beside the cost of not acting.
-
-Put the answers to the likely objections on the slide, next to the chart. In an appendix, they invite the debate the slide is trying to avoid. If the cause or the stakes are not in the data, ask the owner. Otherwise mark them as assumptions to confirm, and never invent them.
+If the cause or the stakes are not in the data, ask the owner. Otherwise mark them as assumptions to confirm, and never invent them.
 
 ## Choose the form by what the numbers do
 
-- **A headline figure.** Use large type with its comparison ("$41.2B, up 12%"), with `<stat>` or a styled `<p>`. Show three to five per slide, not a wall of tiles.
-- **Parts of a whole.**
-  - Draw a proportional bar: one `<shape>` per part, with widths computed from the shares.
-  - Or use a `stacked_bar_100` chart.
-  - Avoid pies with more than four slices.
-- **Money moving.** Use `presentlib.sankey`:
-  - List the statement lines as nodes and which feeds which as links. It places, stacks and times them, and `align` lines up related nodes.
-  - Draw each ribbon as its own `<svg>`, so its wipe pours from source to target.
-  - Links cannot be negative. Show a loss, a negative working-capital change or a tax benefit as its own labelled node, or in the table.
-- **Change over time.** Use native `column`, `stacked_column` or `line` charts. Fix the axis `min` and `max` so the years compare. Use one number `format` per deck (`format="0.0"`). Label the values the headline mentions, or all values when there are only a few.
+- **A headline figure.** Large type with its comparison ("$41.2B, up 12%"). Three to five per slide, not a wall of tiles.
+- **Parts of a whole.** A proportional bar with widths computed from the shares, or a 100 % stacked bar. Avoid pies with more than four slices.
+- **Money moving.** A flow from the statement lines to where the money went: revenue to net income, operating cash to its uses. A flow shows magnitudes, so show a loss, a negative working-capital change or a tax benefit as its own labelled part, or in the table.
+- **Change over time.** Native column, stacked column or line charts. Fix the axis range so the years compare, use one number format per deck, and label the values the headline mentions, or all of them when there are only a few.
 - **Geography.**
   - **When to draw a map:** only when the company's regions are made of countries (Americas, EMEA, Asia Pacific). If the filing splits revenue only into the United States and other countries, as Microsoft's 10-K does, a map says nothing, so use a two-part bar.
   - **Shading:** follow the filing's segment definitions, and show size on a bar beside the map, not as map area.
   - **Map source:** build the map from Natural Earth outlines (public domain) and credit them.
-- **Bridges, stacks and waffles.** Compute the geometry in the script and repeat shapes with `p-for`. In a bridge or a stack, each part starts where the previous one ends.
-- **The data table.** Use a native `<table>`, with `<sparkline values>` and `<data-bar value max>` in its cells. They stay editable, and readers check the charts against this table.
-- **Native first.** Anything that reads as a chart is a native chart, so the recipient can edit it. Use inline SVG only for geometry that charts cannot draw (flows, maps, waffles). Mark purely decorative SVG `decorative`, and give every informative visual `alt` text with its values.
+- **Bridges, stacks and waffles.** Compute the geometry in the script from the data. In a bridge or a stack, each part starts where the previous one ends.
+- **The data table.** A native table with small inline trends and bars in its cells. It stays editable, and readers check the charts against it.
+- **Native first.** Anything that reads as a chart is a native chart, so the recipient can edit it. Draw custom geometry when a chart would lose what the visual means, as with flows, maps and waffles. Give every informative visual alt text with its values.
+
+[Cookbook Scenario 1](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-1-annual-results-review-from-published-statements) builds each of these forms, and the documentation describes the elements and helpers it uses.
 
 ## Layout and colour on a dense slide
 
@@ -157,57 +140,36 @@ Put the answers to the likely objections on the slide, next to the chart. In an 
   - a fixed margin grid (32 pt on a 960 × 540 pt slide);
   - the title and footer in the same place on every slide.
 - **One focal point.** One infographic per slide carries it. Annotations sit next to what they explain, not in a distant legend.
-- **Type:** titles 24–30 pt, figures 18–40 pt and labels 9–11 pt. Only the source footer goes below 9 pt.
+- **Type.** Use the skill's type scale. A dense read-alone slide may set labels a step smaller, down to about 9 pt on a 960 pt slide, and only the source footer goes below that. Headline figures may be larger than the title on a slide about one number.
 - **A source line on every slide:** the company, the document, the period and the unit. In an unofficial deck, it also carries the disclaimer. Cite only the filings that slide uses: a slide with two years from the latest filing does not need the older one.
 - **Colour follows the entity.**
   - Each segment or product keeps one hue on every slide.
-  - Derive colours and `morph-id`s from the name, never the rank, so next year's reordering repaints nothing.
+  - Derive colours and Morph names from the entity's name, never its rank, so next year's reordering repaints nothing.
   - Use five or six hues at most, and fold the rest into "Other".
   - Show magnitude, such as growth, as shades of one hue. Show kept against spent as dark ink against warm grey.
   - In the company's own deck, take the hues from its template or data-visualisation palette, in its order.
-- **Text colour.** Give text explicit hex colours. presentlib ignores `opacity` on `<p>`.
-- **Speaker notes** (`notes="…"` on the slide) carry the narrative and the caveats. The slide carries the evidence.
+- **Speaker notes** carry the narrative and the caveats. The slide carries the evidence.
 
 ## Motion that explains the numbers
 
-Results decks are presented, then forwarded and printed. Build every slide so its content plays by itself when the slide opens, in reading order, and ends on a complete frame:
+Results decks are presented, then forwarded and printed. Use the motion mode from the brief: auto-build when presented live, static when the deck is mainly read. In any mode, build in reading order and end each slide on a complete frame that reads the same printed.
 
-```css
-slide * { animation-trigger: with-previous; }
-```
-
-```js
-const { enter, memo } = presentlib.motion;
-const show = (at, ms = 450) => enter(at, "fade", ms);
-const build = (at, ms = 800) => enter(at, "wipe", ms, { direction: "bottom", build: "category" });
-const incomeFlow = memo(() => presentlib.sankey({ /* statement lines as nodes and links */ }));
-// The note appears once the flow has finished pouring.
-const incomeNote = () => show(incomeFlow().done + 150);
-```
-
-- **Order and pace.** Script each slide's timeline with `presentlib.motion`: the hero visual first, then its labels, then the notes. Finish within about three seconds, so the presenter is not kept waiting.
-- **No interactive navigation.** The presenter's click only changes slides. Leave out clickable tabs, buttons and hidden panels, because a forwarded or printed deck must show everything.
-- **Continuity.**
-  - Use `transition="morph"` between slides.
-  - Give the title, the footer and each entity's block a `morph-id`, so a segment's block travels from the cover bar to its own slide.
-  - Objects with a `morph-id` get no entrance effect.
+- **Order.** The hero visual first, then its labels, then the notes.
+- **No hidden state.** Leave out clickable tabs, buttons and hidden panels, because a forwarded or printed deck must show everything.
+- **Continuity.** Morph between slides. Give the title, the footer and each entity's block the same Morph name on every slide, so a segment's block travels from the cover bar to its own slide.
 - **Motion that carries meaning:**
-  - flows pour from source to target, timed by `presentlib.sankey`;
+  - flows pour from source to target;
   - bars in parts sweep as one stroke;
-  - a map builds its largest region first and hands each region to its part of the bar, using `fx("motion-path-custom", …)`;
-  - charts build by category, or by series for a stacked trend, with each part taking the step's duration.
-- **Entities that travel.** To carry segments into a chart:
-  - Give the chart a fixed `<plot-area>`, and compute where it draws the last column.
-  - Morph each segment's block onto that column.
-  - Build the chart by series with a wipe from the right, so each segment spreads back across the years.
-  - Put the blocks under the chart, and fade each one out once its layer has covered it.
+  - a map builds its largest region first and hands each region to its part of the bar;
+  - charts build by category, or by series for a stacked trend.
+- **Entities that travel.** A segment's block can Morph onto its place in a chart, and the chart then builds by series so each segment spreads back across the years.
+
+Cookbook Scenario 1 scripts this motion, and the animation documentation describes the timing helpers and effects.
 
 ## Fonts
 
-- **The company's own deck.** Use the fonts its template names. Embed them only if their licence allows it, and otherwise set `font-embed: none` and rely on the fonts installed on the company's machines.
-- **An unofficial deck.** Embed an open font (SIL Open Font License), so PowerPoint shows it without installing anything: `@font-face { font-family: "Inter"; src: url("fonts/Inter-Regular.ttf"); font-weight: normal; }`.
-  - Keep the licence file next to the fonts.
-  - PowerPoint embeds four faces per family (regular, bold, italic and bold italic), so a light or display weight needs a family name of its own.
+- **The company's own deck.** Use the fonts its template names. Embed them only if their licence allows it, and otherwise rely on the fonts installed on the company's machines.
+- **An unofficial deck.** Embed an open font (SIL Open Font License), so PowerPoint shows it without installing anything, and keep the licence file next to the fonts. The documentation describes embedding, including how many faces PowerPoint keeps per family.
 
 ## Edge cases
 
@@ -215,8 +177,8 @@ const incomeNote = () => show(incomeFlow().done + 150);
 - **Shares that do not total 100.** Costs, tax and net income as shares of sales add up to more than 100% when there is other income, and to less when there is other expense. Compute the total and say why on the slide, rather than blaming rounding.
 - **Currency.** Report in the filing's currency. When you convert for a peer comparison, state the rate, its source and its date.
 - **Segment definitions.** A region can include more than its name suggests, for example a "Europe" segment that includes the Middle East and Africa. Quote the filing's definition on the slide.
-- **Negative values.** Losses go below a zero line in bars, and become separate labelled nodes in flows. `presentlib.sankey` rejects negative links.
-- **Label collisions.** Narrow segments need shorter labels or labels moved outside the bar. Check `lint --typography` and the PNG previews after every data change.
+- **Negative values.** Losses go below a zero line in bars, and become separate labelled parts in flows.
+- **Label collisions.** Narrow segments need shorter labels or labels moved outside the bar. Check the typography report and the previews after every data change.
 - **The next period.** Replace the data file and rebuild. Then reread every headline and note, because the numbers update themselves and the claims do not.
 
 ## Before handing over

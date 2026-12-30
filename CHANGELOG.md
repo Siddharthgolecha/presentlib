@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Set `--font-math` to choose the equation face for previews and editable PowerPoint math runs. Support unbraced fractions such as `\tfrac12`, as well as `\bar`, `\overset`, and `\xrightarrow`.
 - Set `label-position` per line, scatter, bubble, or radar series to override the chart-wide data-label position.
 
+### Changed
+
+- The presentlib-deck skill now holds only the craft of making a deck, and sends agents to the documentation for the installed version for elements, CSS, commands, flags, limits and pitfalls. Stale limits, workarounds and version numbers are removed from it. It starts by loading the user's saved deck preferences, and offers to save new ones. A short brief separates the questions it must ask (audience and their level, what they expect, delivery, sources) from optional ones with defaults and from what the agent works out itself. Motion follows one of four modes chosen in the brief: auto-build or click-paced when live, static, or timed when self-running. The layout, density, title and chart rules are defaults with named exceptions. A new `references/technical.md` covers formulas, code, diagrams, benchmarks and live demos. Improving an existing deck starts by agreeing the scope (review, targeted edit or rebuild), and a targeted `.pptx` edit is decompiled in exact mode, which keeps every position, and checked against an unedited round-trip baseline. `scripts/check-skill.sh` checks the skill's links, snippets, commands and plugin version in CI.
+- The quality guide describes how to check a deck as PowerPoint renders it, on a scratch copy, and notes that an animated empty text element does not survive a native round trip.
+
 ### Fixed
 
 - Format selected chart labels in previews, including zero-padded integers and radar values.

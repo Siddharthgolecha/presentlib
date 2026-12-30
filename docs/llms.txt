@@ -127,6 +127,7 @@ CSS: smartart, smartart-style, smartart-colors. Invalid values are ignored silen
 - Give charts, SmartArt and tables a height or flex="1"; otherwise defaults apply (chart 200pt).
 - Text that does not fit is a lint warning, not an error. Shorten the text, enlarge the box, or add autofit.
 - Chart and SmartArt data from JS must be passed as comma-separated strings: `values="{{ rows.map(r => r.v).join(', ') }}"`.
+- Uppercasing changes some symbols. `text-transform: uppercase` and `toUpperCase()` turn the micro sign µ into Greek capital Μ (`5 µs` becomes `5 ΜS`). Keep units and symbols out of uppercased text.
 
 ## Design guidance (a preference, not enforced by the compiler)
 - Keep layouts flat and grid-based. Gradients and shadows are supported, but sparing use looks cleaner.

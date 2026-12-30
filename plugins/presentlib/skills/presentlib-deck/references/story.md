@@ -20,12 +20,12 @@ When the user already has slides or a talk they have given, their order is the s
 
 ## Write each title as a beat
 
-A title is one of two things:
+A content slide's title is one of two things:
 
-- **A claim with its number:** "Delivery time fell from 14 days to 4". Use it when the audience needs the finding before the evidence, as on a data slide or in a deck read alone.
+- **A claim, with its number where the data has one:** "Delivery time fell from 14 days to 4". A qualitative claim ("Fixes now reach users the same day") is fine when no honest number exists. Never force one. Use it when the audience needs the finding before the evidence, as on a data slide or in a deck read alone.
 - **A question the slide answers:** "Can we guarantee our win?", "What does the oracle actually change?". Use it when the slide is a step in an argument, as in a talk that builds suspense, a tutorial, or the open problems at the end.
 
-A topic label ("Results", "Background", "Our approach") is neither, and it fails. So does a question the slide does not answer.
+A topic label ("Results", "Background", "Our approach") is neither, and it fails. So does a question the slide does not answer. The cover, section dividers (see below) and quote or photo plates are not content slides, and follow their own rules.
 
 - **Answer every question on its slide.** Put the answer in one line, as the takeaway, where the eye ends: under the visual, in the notes column or at the foot. Read alone, the slide then carries both the question and its answer.
 - **Name each act's question on its divider.** A section divider says what the act is about to find out ("Can quantum computing solve chess?"), not just its topic.
@@ -47,8 +47,8 @@ The story orders real facts. It never adds a cause, a number, a quote, a rivalry
 
 The [cookbook](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md) has complete decks for each template:
 
-- **Hero's journey:** the QEC threshold talk.
-- **Question chain:** the quantum computing tutorial.
-- **Before and after:** the conference talk.
-- **Decision arc:** the CI pilot decision brief.
-- **Results chronicle:** the annual review.
+- **Hero's journey:** [the research talk on quantum error correction](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-4-research-talk-on-quantum-error-correction-below-threshold).
+- **Question chain:** [the quantum algorithm walkthrough](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-3-quantum-algorithm-walkthrough-simulated-as-the-deck-builds).
+- **Before and after:** [the engineering conference talk](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-5-engineering-conference-talk-from-the-repository).
+- **Decision arc:** [the decision brief for a CI pilot](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-10-decision-brief-for-a-ci-pilot).
+- **Results chronicle:** [the annual results review](https://github.com/Siddharthgolecha/presentlib/blob/main/docs/guide/10-cookbook.md#scenario-1-annual-results-review-from-published-statements).

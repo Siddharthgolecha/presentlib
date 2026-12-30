@@ -493,6 +493,17 @@ roundRect corner-radius=8.00pt: 6 / 6 / 0
 
 `verify` prints layout warnings but not lint's timer and typography checks, and it stops only on errors, so this deck's timer problem does not appear here. On a deck with a corporate template, the report names any inherited artwork or placeholder bindings that decompile could not retain (see [what decompile keeps](07-templates-and-reuse.md#what-decompile-keeps)). A completed rebuild can report lost features while returning exit code `0`. Differences between the SVG and the PDF are worth a look. For example, chart axis steps and legend wrapping in the SVG are approximations of what PowerPoint and LibreOffice draw.
 
+## Rendering in PowerPoint
+
+LibreOffice measures text, draws equations and lays out charts differently from PowerPoint, and it substitutes fonts it does not have. When the audience will open the deck in PowerPoint, check that rendering too:
+
+1. Copy the `.pptx` to a new, uniquely named file, such as `deck-review-20261230.pptx`. Work on the copy, never the original.
+2. Open the copy in PowerPoint and export it to PDF (**File > Export** on macOS, **File > Export > Create PDF/XPS** on Windows).
+3. Close only that copy, without saving. Leave every other open presentation alone.
+4. Review the PDF pages next to the SVG or PNG previews. A contact sheet of all the pages shows the rhythm of the deck.
+
+PowerPoint for Mac is sandboxed. The first time it opens a file, it may ask for access to it. Grant access only to the copy you made. If you script these steps, act on the presentation whose full path is the copy's, never on whichever presentation is active, and stop if PowerPoint shows a dialog you did not expect.
+
 ## Skipped and ignored input
 
 These inputs build in strict mode. Check the advisory lines for skipped declarations, misplaced settings and fallbacks, then inspect the rendered slide.
@@ -619,6 +630,7 @@ The repository runs the same idea over every example: [`scripts/check-examples.s
 - **`autofit` hides overflow from lint.** Review autofit text on screen.
 - **`--accessibility` is opt-in for missing descriptions.** The conflict check (`decorative` plus `alt`) runs on every `lint`.
 - **`verify` needs LibreOffice.** Without `soffice`, `verify` fails after writing the `.pptx`. `verify --native` needs no LibreOffice.
+- **Empty animated text does not survive a round trip.** Decompile drops empty text shapes, so an effect on an empty `<p>` is reported lost (`Effect 2 effect: present -> (missing)`). This often comes from a `p-for` row whose last item is an empty string. Filter empty items out, or leave empty labels unanimated.
 - **Large `inspect` output.** `inspect --layout` on the chapter 3 deck writes about 3.9 MB of JSON. Redirect it to a file, or pipe it into `head` or `jq`: `inspect` stops quietly with status 0 when the reader closes the pipe.
 - **Keep a broken fixture.** A deliberately broken deck, asserted in CI, proves the check still catches problems.
 - **A render is still required.** Everything in the [skipped and ignored input](#skipped-and-ignored-input) tables passes `--strict`. Look at `--svg` or `--png` output before sharing a deck.

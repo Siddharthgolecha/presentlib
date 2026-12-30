@@ -1,28 +1,23 @@
 # Visual review
 
-Lint checks geometry, timing and text wrapping. It cannot judge a slide. After every build, open each `previews/slide-N.png` at full size, and use `first-frames/` for animated decks. Go through this list. Fix the cause, rebuild, and look again.
+Lint checks syntax, geometry, timing and text wrapping. It cannot judge a slide, and it does not check contrast or reading order. After every build, open each preview image at full size, and the opening frames of an animated deck. Go through this list. Fix the cause, rebuild, and look again.
 
 ## Each slide
 
 - **Focal point.** Within a second, can you say what the slide is about? If two things compete, make one smaller, quieter or later.
-- **Headline.** Is it a claim with its number, or a question the slide visibly answers, and not a topic word? Does it fit on one line, or break where you chose?
-- **Alignment.** Do left edges, baselines and column gutters line up with the other slides? Objects placed with `x`/`y` drift easily. Compare neighbouring slides side by side.
+- **Headline.** Is it a claim, with its number where the data has one, or a question the slide visibly answers, and not a topic word? A cover, a divider or a quote or photo plate may differ. Does it fit in at most two lines, breaking where you chose?
+- **Structure.** Is the slide built from nested flow containers, with fixed positions only where the skill allows them? Look at the layout boxes: things that belong together should share a block, and blocks should sit in panes and bands.
+- **Alignment.** Do left edges, baselines and column gutters line up, on this slide and with the other slides? Do columns side by side end together, or is the difference deliberate? Compare neighbouring slides side by side.
+- **Hierarchy.** Is the title the largest text, apart from a hero number the slide is about? Is every heading bigger than the text under it? Do formulas and code follow [technical.md](technical.md)?
+- **Reading order.** Does the slide read in the language's reading order (top left to bottom right, or top right to bottom left in a right-to-left language), and does the build follow the same path? Is the takeaway last?
 - **Margins.** Is nothing closer than the deck margin to the slide edge, unless it bleeds on purpose?
 - **Overlap.** Do any objects collide, a label sit on a line, or text cross a busy part of a photo? Lint does not check overlap between positioned objects.
 - **Text.** Is the type size readable at presentation distance? No line should leave a single word alone at its end, and no number should sit on a different line from its unit. Is each label short enough for its box, with slack for PowerPoint?
-- **Contrast.** Is text clear against its background, including text over photographs? Muted text must still pass 4.5:1 for body sizes.
+- **Contrast.** Is text clear against its background, including text over photographs? Muted text must still pass 4.5:1 for body sizes. Check this yourself: lint does not.
 - **Data.** Can the reader tell the units, the scale and the source? Are the series labelled where the reader looks? Does the chart show the one comparison the slide is about?
-- **Evidence.** For each data slide, check:
-  - Does the headline state the finding?
-  - Does one line say why it happened?
-  - Is the focal series the only accented colour?
-  - Is the turning point marked and labelled?
-  - Do two or three numbers beside the chart answer the obvious objections?
-  - Can you get the claim, the cause and the ask in about ten seconds?
-
-  Remove gridlines, legends, labels and series that do not serve the claim.
+- **Evidence.** Does each data slide follow the [data-slide steps](../SKILL.md#data-slides-make-the-chart-prove-the-headline) and pass the ten-second test? Remove gridlines, legends, labels and series that do not serve the claim.
 - **Photographs.** Is the crop deliberate, the subject not cut awkwardly, the image not stretched, and the credit present?
-- **Generic patterns.** Watch for an identical card grid, decorative lines, icon bullets and filler slides. Replace them with content-specific layouts (see the skill).
+- **Generic patterns.** Watch for an identical card grid, decorative lines, icon bullets and filler slides. Replace them with content-specific layouts (see [section 4 of the skill](../SKILL.md#4-avoid-the-generic-ai-deck-look)).
 
 ## The whole deck
 
@@ -39,12 +34,14 @@ Lint checks geometry, timing and text wrapping. It cannot judge a slide. After e
 
 ## Animated and self-running decks
 
-The default previews draw every state at once, so captions stack and exits never happen. That is expected, not a bug. Review the motion instead:
+Static previews cannot show motion (the documentation describes what they draw). Review the motion instead:
 
-- In `first-frames/`, does each slide open on a composed frame, not an empty one, unless the emptiness is deliberate?
+- Does each slide open on a composed frame, not an empty one, unless the emptiness is deliberate?
 - In Studio (`presentlib dev deck.html`), does each object appear as the narration or speaker reaches it, one new thing at a time?
+- Does the motion follow the mode chosen in the brief? For a live deck, count the clicks in the `.pptx` rather than guessing.
+- Where fidelity mattered, did the round trip lose nothing the user needs, judged against the baseline for a targeted edit?
 - Does every caption stay up long enough to read aloud, and is the last effect finished before the slide advances?
-- Do Morph pairs glide to their new places, without fading out and in? A fade means the objects do not match: check `morph-id` and names.
+- Do Morph pairs glide to their new places, without fading out and in? A fade means the objects do not match: check that each pair shares its Morph name.
 
 ## Report to the user
 

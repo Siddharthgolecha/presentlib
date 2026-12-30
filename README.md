@@ -57,7 +57,7 @@ You can also [build the CLI from source](docs/api-reference.md#command-line) and
 
 ### Agent skill
 
-If you use an AI coding agent to make slides, install the [`presentlib-deck` skill](plugins/presentlib/skills/presentlib-deck/SKILL.md) alongside the CLI. It guides your agent through planning the deck, using supported HTML and CSS, and checking the rendered slides before delivery. The skill requires presentlib 0.8.0 or later.
+If you use an AI coding agent to make slides, install the [`presentlib-deck` skill](plugins/presentlib/skills/presentlib-deck/SKILL.md) alongside the CLI. It guides your agent through the brief, the story and the slide plan, the design of each slide, and checking the rendered slides before delivery. For syntax, commands and limits, it sends the agent to the documentation for the installed presentlib version.
 
 | Agent | Install |
 |---|---|
