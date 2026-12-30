@@ -1,0 +1,63 @@
+/* The layer order comes first, so it holds for the imported files too. Imports come next. */
+@layer base, components;
+
+@import "tokens.css";
+@import "base.css";
+
+@layer components {
+  /* Figures are numbered in document order across slides. */
+  .figure { counter-increment: figure; gap: 6pt; }
+  .figure-title::before { content: "Figure " counter(figure) ". "; font-weight: bold; }
+  .figure-title { font-size: 12pt; }
+
+  /* Region cards: one track per 160 pt; auto-fit gives empty tracks' space to the cards. */
+  .regions { display: grid; grid-template-columns: repeat(auto-fit, minmax(160pt, 1fr)); gap: var(--gap); }
+  .card { container-type: inline-size; container-name: card; }
+  .value { font-size: 28pt; font-weight: bold; color: navy; }
+  .label { font-size: 11pt; color: muted; }
+  .track { height: 6pt; background: white; border-radius: 3pt; }
+  .fill { height: 6pt; border-radius: 3pt; }
+  .fill.focus { background: focus; }
+  .fill.others { background: others; }
+
+  /* Bar lists. Logical margins and padding follow the text direction, so an RTL deck mirrors them. */
+  .bar-row { gap: 0; align-items: center; }
+  .bar-name { width: 150pt; margin-inline-end: 8pt; font-size: 10.5pt; }
+  .bar-row .track { flex: 1; }
+  .bar-value { width: 50pt; padding-inline-start: 6pt; font-size: 10.5pt; font-weight: bold; text-align: right; }
+  .half { width: calc(50% - 6pt); justify-content: space-between; }
+  .bar-row .track, .bar-row .fill { height: 10pt; border-radius: 5pt; }
+
+  /* Gap chips start at their content width and share what is left; none shrinks below its words. */
+  .chips { gap: 8pt; }
+  .chip { flex-basis: content; flex-grow: 1; min-width: min-content; padding-block: 6pt; padding-inline: 10pt;
+          background: surface; border-radius: var(--radius); gap: 1pt; }
+  .chip .gap { font-size: 16pt; font-weight: bold; color: navy; }
+  .chip .name { font-size: 10pt; color: muted; }
+
+  /* Picture styling */
+  .hero {
+    background-image: linear-gradient(180deg, rgba(0, 0, 47, 0.1) 0%, navy 100%), url("../assets/iss-sunrise-limb.jpg");
+    background-size: cover;
+    border-radius: var(--radius);
+    padding: 16pt;
+    gap: 4pt;
+  }
+  .hero p { color: white; }
+  .hero .big { font-size: 34pt; font-weight: bold; }
+  .earth { clip-path: polygon(50% 0%, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+  /* An explicit group turns as one editable PowerPoint group, connector included. */
+  .change { flex-direction: row; transform: rotate(-4deg); transform-origin: 50% 50%; gap: 24pt; align-items: center; }
+  .change shape { width: 112pt; height: 48pt; font-size: 15pt; font-weight: bold; text-align: center; }
+  .serif { font-family: "Iowan Old Style", Georgia, "Times New Roman", serif; }
+}
+
+/* Unlayered rules beat every layer: the narrow-card size wins over .value above. */
+@container card (max-width: 180pt) {
+  .value { font-size: 20pt; }
+}
+
+/* A card that holds a flag is the one the slide is about. */
+.card:has(.flag) { background: white; border: 1.5pt solid focus; }
+.flag { font-size: 10pt; font-weight: bold; color: focus; }
+.card:has(.flag) .track { background: surface; }

@@ -35,6 +35,9 @@ pub(super) fn parse_graphic_frame(
     let rect = xform.apply_rect(raw_rect);
 
     let gdata = gf.child("graphic")?.child("graphicData")?;
+    if super::model3d::is_model_frame(gf) {
+        return super::model3d::parse(gf, scope, xform, ctx);
+    }
     let animate = scope.animation_for(spid, ctx);
 
     let mut content: FrameContent = Err(FrameFallback::Placeholder);

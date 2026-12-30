@@ -9,6 +9,7 @@ mod codeblock;
 mod connections;
 mod embedded;
 pub use embedded::emit_background_audio;
+mod model3d;
 mod native_text;
 mod shapes;
 mod smartart;
@@ -25,11 +26,24 @@ pub use crate::text_body::build_notes_tx_body;
 use presentlib_ir::{Color, NodeKind};
 use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
-use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_open_for_rect, object_properties};
+use presentlib_pptx_core::drawingml::{GROUP_CLOSE_XML, group_open_for_layout, object_properties};
 use presentlib_style::{Background, Display};
 
 use crate::shapes::{BulletList, ConnectorSpec};
 use crate::table::TableParams;
+
+/// Slide and layout roots paint layered backgrounds behind their slide-tree objects.
+pub fn emit_root_background_layers(em: &mut SlideEmitter<'_>, root: &LayoutNode) {
+    if root
+        .style
+        .background_image
+        .as_ref()
+        .is_some_and(|b| b.overlay.is_some())
+    {
+        let id = em.alloc_id();
+        shapes::emit_box_shape(em, id, root);
+    }
+}
 
 /// Emit `ln` and its descendants into `em`.
 pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
@@ -44,7 +58,7 @@ pub fn emit_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
     if reserved.is_none() && em.next_id == first_id {
         return;
     }
-    let target = if ln.node.grouped {
+    let target = if ln.is_stacking_context() {
         first_id
     } else {
         reserved.unwrap_or(first_id)
@@ -119,6 +133,14 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             embedded::emit_icon(em, ln, name, *stroke_width);
         }
         NodeKind::Media { .. } => emit_media_node(em, ln),
+        NodeKind::Model3d {
+            src,
+            poster,
+            rotation,
+            view,
+        } => {
+            model3d::emit(em, ln, src, poster, *rotation, *view);
+        }
         NodeKind::Connector { .. } => emit_connector_node(em, ln),
         NodeKind::Spacer => {}
         NodeKind::Math { latex } => {
@@ -200,6 +222,8 @@ fn emit_media_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         autoplay,
         loop_playback,
         muted,
+        caption_placement,
+        tracks,
     } = &ln.node.kind
     else {
         return;
@@ -214,6 +238,8 @@ fn emit_media_node(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             autoplay: *autoplay,
             loop_playback: *loop_playback,
             muted: *muted,
+            caption_placement: *caption_placement,
+            tracks,
         },
     );
 }
@@ -296,24 +322,29 @@ fn emit_container(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
         em.active_link
             .replace((href.clone(), ln.node.tooltip.clone()))
     });
-    if ln.node.grouped {
+    let grouped = ln.node.grouped
+        || ((ln.has_z_index_context() || ln.transform_context) && ln.placeholder_match.is_none());
+    if grouped {
         let gid = em.alloc_id();
-        let name = ln.node.id.as_deref().unwrap_or(&ln.node.tag);
-        em.out.push_str(&group_open_for_rect(
+        let fallback = if ln.node.grouped {
+            ln.node.tag.as_str()
+        } else {
+            "CSS stacking context"
+        };
+        let name = ln.node.id.as_deref().unwrap_or(fallback);
+        em.out.push_str(&group_open_for_layout(
             object_properties(gid, name, &ln.node),
-            ln.rect,
+            ln,
         ));
     }
     if has_visible_box(ln) || ln.placeholder_match.is_some() || em.reserved_shape_id(ln).is_some() {
         let id = authored_id(em, ln);
         shapes::emit_box_shape(em, id, ln);
     }
-    let mut ordered: Vec<&LayoutNode> = ln.children.iter().collect();
-    ordered.sort_by_key(|c| c.style.z_index);
-    for child in ordered {
+    for child in LayoutNode::paint_order(&ln.children) {
         emit_node(em, child);
     }
-    if ln.node.grouped {
+    if grouped {
         em.out.push_str(GROUP_CLOSE_XML);
     }
     if let Some(prev) = prev_link {

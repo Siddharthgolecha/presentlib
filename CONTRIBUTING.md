@@ -19,7 +19,7 @@ LibreOffice is optional for normal development and is needed for rendered verifi
 
 ## Build the documentation
 
-The docs site is a [Sphinx](https://www.sphinx-doc.org/) site using the [Shibuya](https://github.com/lepture/shibuya) theme, built from `docs/` with the configuration in `docs-assets/`, plus the `cargo doc` API reference. Install the pinned tooling with `python -m pip install -r docs-assets/requirements.txt`, then:
+The docs site is a [Sphinx](https://www.sphinx-doc.org/) site using the [Shibuya](https://github.com/lepture/shibuya) theme, built from `docs/` with the configuration in `docs-assets/`, plus the `cargo doc` API reference. With Python 3.13 or newer, install the pinned tooling using `python -m pip install -r docs-assets/requirements.txt`, then:
 
 ```bash
 sphinx-build -q -b html -c docs-assets docs /tmp/site/dev   # quick preview; open /tmp/site/dev/index.html

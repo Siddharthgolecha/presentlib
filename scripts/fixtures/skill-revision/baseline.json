@@ -1,0 +1,6 @@
+{
+  "comment": "Accepted conversion loss when scripts/check-skill.sh decompiles deck.html's build with --exact and rebuilds it. A rebuild may do better; a worse one fails the check. Update these numbers only after looking at why they changed.",
+  "slides": 3,
+  "min_text_retention_pct": 100.0,
+  "max_pos_drift_pt": 0.5
+}

@@ -94,9 +94,7 @@ impl<'a> SvgRenderer<'a> {
     }
 
     fn emit_children(&mut self, children: &[LayoutNode]) {
-        let mut ordered: Vec<&LayoutNode> = children.iter().collect();
-        ordered.sort_by_key(|c| c.style.z_index);
-        for child in ordered {
+        for child in LayoutNode::paint_order(children) {
             if !self.within_byte_limit() {
                 break;
             }
@@ -159,6 +157,24 @@ impl SvgRenderer<'_> {
     /// Slide background fill (the layout template's, else the slide's) and background image.
     fn emit_slide_background(&mut self, inputs: &RenderSlideInputs<'_>) {
         let slide = inputs.slide;
+        let is_layered = |root: &LayoutNode| {
+            root.style
+                .background_image
+                .as_ref()
+                .is_some_and(|b| b.overlay.is_some())
+        };
+        if is_layered(&slide.root) {
+            self.emit_rect(&slide.root, "");
+            return;
+        }
+        if slide.root.style.background_image.is_none()
+            && let Some(template) = inputs
+                .layout_tpl
+                .filter(|template| is_layered(&template.root))
+        {
+            self.emit_rect(&template.root, "");
+            return;
+        }
         let bg_opt = inputs
             .layout_tpl
             .and_then(|l| l.root.style.background.as_ref())
@@ -200,7 +216,7 @@ pub(crate) fn render_slide_bounded(
     let svg = if inputs.slide.root.node.attrs.contains_key("pptx") {
         render_reused_slide(inputs.slide, inputs.opts.asset_source())
     } else {
-        let layers = render_slide_with_layers(inputs, font_system, false, byte_limit);
+        let layers = render_layers(inputs, font_system, LayerRenderMode::Slide, byte_limit);
         if layers.defs.len().saturating_add(layers.body.len()) > byte_limit {
             return Err(crate::SVG_BYTE_LIMIT);
         }
@@ -222,7 +238,7 @@ pub(crate) fn collect_text_wraps(
     }
     let slide = inputs.slide;
     let sctx = SlideCtx {
-        slide_num: slide.index + 1,
+        slide_num: slide.slide_number,
         slide_count: inputs.slide_count,
     };
     let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, usize::MAX);
@@ -231,33 +247,22 @@ pub(crate) fn collect_text_wraps(
     r.wraps.unwrap_or_default()
 }
 
-pub(crate) fn render_slide_with_layers(
-    inputs: &RenderSlideInputs<'_>,
-    font_system: &mut FontSystem,
-    capture_motion: bool,
-    byte_limit: usize,
-) -> crate::playback::RenderedLayers {
-    render_layers(inputs, font_system, capture_motion, false, byte_limit)
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LayerRenderMode {
+    Slide,
+    Morph,
+    ObjectAnimation,
 }
 
-pub(crate) fn render_animation_scene(
-    inputs: &RenderSlideInputs<'_>,
-    fonts: &mut FontSystem,
-    byte_limit: usize,
-) -> crate::playback::RenderedLayers {
-    render_layers(inputs, fonts, true, true, byte_limit)
-}
-
-fn render_layers(
+pub(crate) fn render_layers(
     inputs: &RenderSlideInputs<'_>,
     font_system: &mut FontSystem,
-    capture_motion: bool,
-    animate: bool,
+    mode: LayerRenderMode,
     byte_limit: usize,
 ) -> crate::playback::RenderedLayers {
     let slide = inputs.slide;
     let sctx = SlideCtx {
-        slide_num: slide.index + 1,
+        slide_num: slide.slide_number,
         slide_count: inputs.slide_count,
     };
     let mut r = SvgRenderer::new(sctx, inputs.theme, font_system, inputs.opts, byte_limit);
@@ -266,53 +271,20 @@ fn render_layers(
     if !inputs.loaded_fonts.is_empty() {
         r.defs.push_str(&font_face_style(inputs.loaded_fonts));
     }
-    r.motion = capture_motion.then(crate::playback::Capture::default);
-    r.animation_scene = animate;
-    if inputs.opts.initial_animation_state && !animate {
-        use presentlib_ir::animation::{PresetClass, preset_for};
-        use std::collections::HashMap;
-        let mut visibility = HashMap::new();
-        for effect in slide.animations.effects() {
-            if let Some(preset) = preset_for(&effect.authored)
-                && matches!(preset.class, PresetClass::Entrance | PresetClass::Exit)
-                && effect.authored.background != Some(true)
-            {
-                visibility.entry(effect.target).or_insert(preset.class);
-            }
-        }
-        r.initially_hidden = presentlib_layout::animation::target_nodes(&slide.root)
-            .into_iter()
-            .filter(|(key, _)| visibility.get(key) == Some(&PresetClass::Entrance))
-            .map(|(_, node)| node as *const LayoutNode)
-            .collect();
+    if mode != LayerRenderMode::Slide {
+        r.motion = Some(crate::playback::Capture::default());
     }
-    if animate {
-        r.animated_backgrounds = slide
-            .animations
-            .effects()
-            .filter_map(|effect| {
-                (effect.authored.background == Some(true)).then_some(effect.target)
-            })
-            .collect();
-        r.text_builds = slide
-            .animations
-            .effects()
-            .filter_map(|effect| {
-                matches!(effect.authored.build.as_deref(), Some("word" | "character"))
-                    .then_some(effect.target)
-            })
-            .collect();
-        r.animated_targets = presentlib_layout::animation::target_nodes(&slide.root)
-            .into_iter()
-            .filter(|(key, _)| slide.animations.targets.contains_key(key))
-            .map(|(key, node)| (node as *const LayoutNode, key))
-            .collect();
+    if mode == LayerRenderMode::ObjectAnimation {
+        r.prepare_object_animation(slide);
+    } else if inputs.opts.initial_animation_state {
+        r.hide_entrance_targets(slide);
     }
-    if animate {
+
+    if r.animation_scene {
         r.out.push_str("<g data-pl-background=\"true\">");
     }
     r.emit_slide_background(inputs);
-    if animate {
+    if r.animation_scene {
         r.out.push_str("</g>");
     }
     let background_end = r.out.len();
@@ -333,6 +305,53 @@ fn render_layers(
         defs: r.defs,
         body: r.out,
         capture,
+    }
+}
+
+impl SvgRenderer<'_> {
+    fn hide_entrance_targets(&mut self, slide: &LayoutSlide) {
+        use presentlib_ir::animation::{PresetClass, preset_for};
+        use std::collections::HashMap;
+        let mut visibility = HashMap::new();
+        for effect in slide.animations.effects() {
+            if let Some(preset) = preset_for(&effect.authored)
+                && matches!(preset.class, PresetClass::Entrance | PresetClass::Exit)
+                && effect.authored.background != Some(true)
+            {
+                visibility.entry(effect.target).or_insert(preset.class);
+            }
+        }
+        self.initially_hidden = presentlib_layout::animation::target_nodes(&slide.root)
+            .into_iter()
+            .filter(|(key, _)| visibility.get(key) == Some(&PresetClass::Entrance))
+            .map(|(_, node)| node as *const LayoutNode)
+            .collect();
+    }
+
+    fn prepare_object_animation(&mut self, slide: &LayoutSlide) {
+        self.animation_scene = true;
+        self.animated_backgrounds = slide
+            .animations
+            .effects()
+            .filter_map(|effect| {
+                (effect.authored.background == Some(true)).then_some(effect.target)
+            })
+            .collect();
+        self.text_builds = slide
+            .animations
+            .effects()
+            .filter_map(|effect| {
+                matches!(effect.authored.build.as_deref(), Some("word" | "character"))
+                    .then_some(effect.target)
+            })
+            .collect();
+        self.animated_targets = presentlib_layout::animation::target_nodes(&slide.root)
+            .into_iter()
+            .filter(|(key, node)| {
+                slide.animations.targets.contains_key(key) || crate::playback::captioned_video(node)
+            })
+            .map(|(key, node)| (node as *const LayoutNode, key))
+            .collect();
     }
 }
 

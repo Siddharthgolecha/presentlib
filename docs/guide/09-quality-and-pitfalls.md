@@ -94,7 +94,7 @@ Both exit with `1` even without `--strict`. Warnings print as `warning [slide N 
 error [slide 2 (47:5)]: <diagram engine="steps">: external diagram providers require a configured CLI or Studio host
 ```
 
-Advisories print as `advisory [line:col]: <message>`, with a slide number as well when they belong to an element. They report input that presentlib skipped or replaced: CSS it cannot apply, a `var()` that is never declared, an unknown value such as `theme="nonesuch"`, a deck setting or `<style>` block placed on a slide, a CSS property written as an attribute, a misspelt attribute, or an unrecognised HTML tag. `lint` and `build` print them, but `--strict` does not count them, so a deck with only advisories passes `lint --strict` and `build --strict`. Read them anyway: each one is something in your source that has no effect, or not the effect you wrote.
+Advisories print as `advisory [line:col]: <message>`, with a slide number as well when they belong to an element. They report input that presentlib skipped or replaced: CSS it cannot apply, a `var()` that is never declared, an unknown value such as `theme="nonesuch"`, a deck setting or `<style>` block placed on a slide, a CSS property written as an attribute, a misspelt attribute, or an unrecognised HTML tag. `lint` and `build` print them, but `--strict` does not count them, so a deck with only advisories passes `lint --strict` and `build --strict`. Read them anyway: each one is something in your source that has no effect, or not the effect you wrote. To make the advisories for unsupported HTML tags and CSS selectors, declarations and values fail the command, add `--fail-on-unsupported` to `lint` or `build`.
 
 ## A broken deck and its fix
 
@@ -106,7 +106,7 @@ presentlib lint examples/guide/09-quality-and-pitfalls/broken.html --strict
 
 ```text
 advisory [slide 2 (42:5)]: 'layout' on <box> is ignored. Use a container such as <row> or <column>.
-advisory [18:5]: unresolved or unsupported CSS value for `width`: calc(100% - 40pt)
+advisory [18:5]: unsupported CSS declaration `width: calc(100% * 40pt)`
 warning [slide 1 (32:7)]: <p> text overflows box vertically (needs 122.5pt, has 8.0pt)
 warning [slide 2 (44:9)]: <p> extends 20.4pt below the <column>
 warning [slide 2 (45:9)]: <p> extends 63.2pt below the <column>
@@ -192,8 +192,8 @@ A wrapped label still fits inside the card, so plain lint has nothing to report.
 ### Advisories for unsupported CSS values and misplaced settings
 
 ```css
-/* 1. Mixes a percentage with points, so the declaration is skipped with an advisory. */
-.cards { width: calc(100% - 40pt); gap: 16pt; }
+/* 1. CSS math multiplication requires a unitless operand. */
+.cards { width: calc(100% * 40pt); gap: 16pt; }
 ```
 
 ```css
@@ -201,7 +201,7 @@ A wrapped label still fits inside the card, so plain lint has nothing to report.
 .cards { gap: 16pt; }
 ```
 
-`calc()` itself is supported. `calc(800pt - 40pt)` gives 760 pt and `calc(100% - 10%)` gives 90% of the parent. An expression that mixes a percentage with an absolute length cannot be resolved, so the declaration is skipped with the advisory shown above and the element keeps its default width. Use a fixed length, a `calc()` in one unit, or `flex`.
+`calc()` itself is supported. `calc(800pt - 40pt)` gives 760 pt and `calc(100% - 10%)` gives 90% of the parent. `width: calc(100% - 40pt)` subtracts 40 pt from the containing width. The broken example multiplies a percentage by a length, so the compiler skips the declaration and the element keeps its default width.
 
 ```html
 <box layout="row" class="cards" height="200pt">   <!-- broken: a box is always a column -->
@@ -220,7 +220,7 @@ A wrapped label still fits inside the card, so plain lint has nothing to report.
 
 `size` and `theme` on a `<slide>` print `'size' on <slide> is ignored. Set it on <deck>.` and the same for `theme`. `align` on a heading prints nothing, because it is a valid attribute that positions children. The heading text stays where it was.
 
-Advisories do not fail `--strict`. A selector that matches no elements still produces no diagnostic.
+Advisories do not fail `--strict`; add `--fail-on-unsupported` to make the ones for unsupported HTML and CSS fail. A selector that matches no elements still produces no diagnostic.
 
 ## Looking at the layout
 
@@ -493,6 +493,17 @@ roundRect corner-radius=8.00pt: 6 / 6 / 0
 
 `verify` prints layout warnings but not lint's timer and typography checks, and it stops only on errors, so this deck's timer problem does not appear here. On a deck with a corporate template, the report names any inherited artwork or placeholder bindings that decompile could not retain (see [what decompile keeps](07-templates-and-reuse.md#what-decompile-keeps)). A completed rebuild can report lost features while returning exit code `0`. Differences between the SVG and the PDF are worth a look. For example, chart axis steps and legend wrapping in the SVG are approximations of what PowerPoint and LibreOffice draw.
 
+## Rendering in PowerPoint
+
+LibreOffice measures text, draws equations and lays out charts differently from PowerPoint, and it substitutes fonts it does not have. When the audience will open the deck in PowerPoint, check that rendering too:
+
+1. Copy the `.pptx` to a new, uniquely named file, such as `deck-review-20261230.pptx`. Work on the copy, never the original.
+2. Open the copy in PowerPoint and export it to PDF (**File > Export** on macOS, **File > Export > Create PDF/XPS** on Windows).
+3. Close only that copy, without saving. Leave every other open presentation alone.
+4. Review the PDF pages next to the SVG or PNG previews. A contact sheet of all the pages shows the rhythm of the deck.
+
+PowerPoint for Mac is sandboxed. The first time it opens a file, it may ask for access to it. Grant access only to the copy you made. If you script these steps, act on the presentation whose full path is the copy's, never on whichever presentation is active, and stop if PowerPoint shows a dialog you did not expect.
+
 ## Skipped and ignored input
 
 These inputs build in strict mode. Check the advisory lines for skipped declarations, misplaced settings and fallbacks, then inspect the rendered slide.
@@ -503,16 +514,17 @@ These inputs build in strict mode. Check the advisory lines for skipped declarat
 
 | You write | What happens | Do this instead |
 |---|---|---|
-| `@import`, `@keyframes` (also `@layer`, `@supports`, `@container`) | The rule is skipped: `unsupported CSS rule` for `@import`, `unsupported CSS at-rule` for the others. Nothing is imported, and the next rule still applies. | `<link rel="stylesheet">`, [PowerPoint animation presets](../animations.md) |
-| `:hover`, `:has()` and other browser states | The whole rule is skipped: `unsupported or invalid CSS selector`. | A plain class |
+| `@keyframes`, `@supports` | The rule is skipped: `unsupported CSS at-rule`. The next rule still applies. | [PowerPoint animation presets](../animations.md) |
+| `@import` in an inline `<style>`, or after another rule | Nothing is imported: `CSS @import … cannot be resolved from an embedded stylesheet` or `CSS @import must precede all rules at the top level`. Only a `@layer` order statement may come before the imports. | Put the `@import` lines at the top of a linked stylesheet (`<link rel="stylesheet">` or `--css`) |
+| `:hover` and other browser states, or `:has()` inside `:is()`, `:not()` or `:where()` | The whole rule is skipped: `unsupported or invalid CSS selector`. | A plain class, or `:has()` at the top level of the selector |
 | `outline`, `filter` | The declaration is skipped: `unsupported CSS declaration`. | `border` |
 | A supported property with an invalid value (`padding: banana`) | The declaration is skipped: `unsupported CSS declaration`. The previous value stays. | Check the value in the [CSS reference](../css-reference.md) |
-| `calc()` that mixes a percentage with an absolute length (`calc(100% - 40pt)`) | The declaration is skipped: `unresolved or unsupported CSS value for`, then the property and value. The default applies. | A fixed length, a `calc()` in one unit, or `flex` |
-| `var(--name)` that is never declared, such as `var(--primary)` | The declaration is skipped, with the same advisory. | Declare `--name`, or write the bare token (`primary`) |
+| `calc()` that multiplies two dimensions (`calc(100% * 40pt)`) | The declaration is skipped. The previous value stays. | Multiply a dimension by a unitless number, such as `calc(100% * 0.4)`. |
+| `var(--name)` that is never declared, such as `var(--primary)` | An `unresolved or unsupported CSS value for` advisory, and the property is reset to its initial or inherited value, as in CSS, rather than keeping an earlier declaration. | Declare `--name`, add a fallback (`var(--name, primary)`), or write the bare token (`primary`) |
 | `transform: scale(2)` on text | Not applied: `CSS transform cannot be expressed for this editable element`. | A larger `font-size`, `width` and `height` |
-| `grid-template-columns: repeat(auto-fill, 100pt)` or `repeat(auto-fit, 100pt)` | The declaration is skipped: `unsupported CSS declaration`. The grid uses its `columns` attribute, or two equal columns. | Use fixed repeats such as `repeat(3, 100pt)`, lengths, percentages, `fr` or `minmax()`. |
+| `grid-template-columns: repeat(auto-fit, 1fr)` | The declaration is skipped because auto-repeat needs a definite length or percentage for each track. | Use `repeat(auto-fit, minmax(160pt, 1fr))` to fit columns with a minimum width. |
 
-These work as in a browser and need no workaround: `calc()`, `min()`, `max()` and `clamp()` in compatible units; `em`, `rem`, `vw`, `vh`, `vmin` and `vmax`; `@media` on the slide size and orientation; attribute selectors; the `+` and `~` combinators; `:not()`, `:is()` and `:where()`; `::before` and `::after` with `content`; `white-space`; `transform: scale()` on shapes and pictures; and custom properties declared on any selector, not only `:root`. The [CSS reference](../css-reference.md) lists the accepted values, and its [compatibility table](../css-reference.md#compatibility-and-editability) lists what is skipped.
+These work as in a browser and need no workaround: `calc()`, `min()`, `max()` and `clamp()`, including percentages mixed with lengths in sizes and offsets; project-local `@import`, `@layer` and `:has()`; `@container` width queries; `repeat(auto-fit, minmax(…))`; logical margins and padding; `font-family` fallback lists; CSS counters; `em`, `rem`, `vw`, `vh`, `vmin` and `vmax`; `@media` on the slide size and orientation; attribute selectors; the `+` and `~` combinators; `:not()`, `:is()` and `:where()`; `::before` and `::after` with `content`; `white-space`; `transform: scale()` on shapes and pictures; and custom properties declared on any selector, not only `:root`. The [CSS reference](../css-reference.md) lists the accepted values, and its [compatibility table](../css-reference.md#compatibility-and-editability) lists what is skipped.
 
 ### Misplaced attributes and elements
 
@@ -613,11 +625,12 @@ The repository runs the same idea over every example: [`scripts/check-examples.s
 
 ## Edge cases
 
-- **`--strict` writes nothing.** On a warning, `build --strict` exits `1` and produces no `.pptx`, as the broken deck shows. Advisories alone do not stop it.
+- **`--strict` writes nothing on failure.** On a warning, `build --strict` exits `1` and reports that it did not write a new `.pptx`. If the output path already contains a file, that file remains unchanged. Check the exit code before publishing it. Advisories alone do not stop the build.
 - **Errors always fail.** Both `lint` and `build` exit `1` on errors, including a diagram provider failure. Warnings cause a failure with `--strict`. Advisories allow the command to complete.
 - **`autofit` hides overflow from lint.** Review autofit text on screen.
 - **`--accessibility` is opt-in for missing descriptions.** The conflict check (`decorative` plus `alt`) runs on every `lint`.
 - **`verify` needs LibreOffice.** Without `soffice`, `verify` fails after writing the `.pptx`. `verify --native` needs no LibreOffice.
+- **Empty animated text does not survive a round trip.** Decompile drops empty text shapes, so an effect on an empty `<p>` is reported lost (`Effect 2 effect: present -> (missing)`). This often comes from a `p-for` row whose last item is an empty string. Filter empty items out, or leave empty labels unanimated.
 - **Large `inspect` output.** `inspect --layout` on the chapter 3 deck writes about 3.9 MB of JSON. Redirect it to a file, or pipe it into `head` or `jq`: `inspect` stops quietly with status 0 when the reader closes the pipe.
 - **Keep a broken fixture.** A deliberately broken deck, asserted in CI, proves the check still catches problems.
 - **A render is still required.** Everything in the [skipped and ignored input](#skipped-and-ignored-input) tables passes `--strict`. Look at `--svg` or `--png` output before sharing a deck.

@@ -1,6 +1,41 @@
 //! Small text helpers shared by every emitter crate.
 
 use crate::document::{BulletItem, RichSpan};
+use crate::{Color, Theme};
+
+/// Resolve a run's highlight, including theme-aware fallback for unknown mark colors.
+pub fn span_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
+    if let Some(authored) = &span.highlight {
+        let explicit = if authored.eq_ignore_ascii_case("mark") {
+            None
+        } else {
+            theme.resolve_color(authored)
+        };
+        return Some(explicit.unwrap_or_else(|| default_mark_highlight(theme)));
+    }
+    span.code.then(|| {
+        theme
+            .resolve_color("surface")
+            .unwrap_or(Color::rgb(240, 242, 245))
+    })
+}
+
+fn default_mark_highlight(theme: &Theme) -> Color {
+    let bg = theme.background;
+    let luminance = 0.2126 * (bg.r as f32 / 255.0)
+        + 0.7152 * (bg.g as f32 / 255.0)
+        + 0.0722 * (bg.b as f32 / 255.0);
+    if luminance < 0.5 {
+        Color::rgb(102, 85, 0)
+    } else {
+        Color::rgb(255, 243, 163)
+    }
+}
+
+/// Inline code is slightly smaller than its surrounding text, with a 6 pt floor.
+pub fn inline_code_font_size(base_pt: f32) -> f32 {
+    (base_pt * 0.92).max(6.0)
+}
 
 /// Escape `&`, `<`, `>`, `"` and `'` for use in XML text or attribute values.
 pub fn xml_escape(s: &str) -> String {

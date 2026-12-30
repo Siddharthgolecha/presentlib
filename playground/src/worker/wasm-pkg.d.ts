@@ -4,6 +4,12 @@
  */
 
 declare module "*presentlib_wasm.js" {
+  export class AssetBatch {
+    constructor();
+    addAsset(path: string, bytes: Uint8Array): void;
+    free(): void;
+  }
+
   export class Compiler {
     constructor();
     static version(): string;
@@ -12,6 +18,7 @@ declare module "*presentlib_wasm.js" {
     addAsset(path: string, bytes: Uint8Array): void;
     removeAsset(path: string): boolean;
     clearAssets(): void;
+    replaceAssets(batch: AssetBatch): void;
     addFont(bytes: Uint8Array): string;
     fonts(): string;
     compile(requestJson: string): string;
@@ -27,6 +34,12 @@ declare module "*presentlib_wasm.js" {
 }
 
 declare module "../wasm/pkg/presentlib_wasm.js" {
+  export class AssetBatch {
+    constructor();
+    addAsset(path: string, bytes: Uint8Array): void;
+    free(): void;
+  }
+
   export class Compiler {
     constructor();
     static version(): string;
@@ -35,6 +48,7 @@ declare module "../wasm/pkg/presentlib_wasm.js" {
     addAsset(path: string, bytes: Uint8Array): void;
     removeAsset(path: string): boolean;
     clearAssets(): void;
+    replaceAssets(batch: AssetBatch): void;
     addFont(bytes: Uint8Array): string;
     fonts(): string;
     compile(requestJson: string): string;

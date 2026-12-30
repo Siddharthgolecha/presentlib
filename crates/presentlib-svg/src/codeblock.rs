@@ -81,6 +81,8 @@ impl SvgRenderer<'_> {
             && let Some(c) = ln.style.border_color
         {
             (c.to_css(), ln.style.border_width)
+        } else if ln.style.border_authored {
+            ("none".to_owned(), 0.0)
         } else {
             (palette.border.to_css(), 0.75)
         };
@@ -95,9 +97,14 @@ impl SvgRenderer<'_> {
     fn emit_codeblock_title(&mut self, ln: &LayoutNode, title: &str, palette: &CodePalette) -> f32 {
         let r = ln.rect;
         let h = CODEBLOCK_TITLE_H_PT.min(r.height);
+        let (stroke, width) = if ln.style.border_authored {
+            ("none".to_owned(), 0.0)
+        } else {
+            (palette.border.to_css(), 0.75)
+        };
         self.out.push_str(&format!(
-            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" stroke=\"{}\" stroke-width=\"0.75\"/>\n",
-            r.x, r.y, r.width, h, palette.title_bg.to_css(), palette.border.to_css()
+            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" fill=\"{}\" stroke=\"{stroke}\" stroke-width=\"{width:.2}\"/>\n",
+            r.x, r.y, r.width, h, palette.title_bg.to_css()
         ));
         self.out.push_str(&format!(
             "  <text x=\"{:.2}\" y=\"{:.2}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"10.0\" font-weight=\"700\" fill=\"{}\">{}</text>\n",

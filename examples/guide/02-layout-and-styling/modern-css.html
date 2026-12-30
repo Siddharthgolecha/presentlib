@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- Companion to chapter 2's "Modern CSS" section. The same World Bank figures as deck.html,
+     styled from modern-css/styles.css, which imports two more sheets. -->
+<deck title="Modern CSS: access to electricity" author="presentlib docs" theme="default" size="16:9">
+  <link rel="stylesheet" href="modern-css/styles.css" />
+  <script src="access.js"></script>
+  <script>
+    const lowest = ranked("electricity").pop();
+    const pointGaps = ranked("rural").map((r) => ({ name: r.name, gap: (r.urban - r.rural).toFixed(1) }));
+    const worldCards = [
+      { value: pct(world.electricity), label: `of people had electricity in ${E}` },
+      { value: millions(world.without) + " million", label: `had none, down from ${millions(world.withoutBase)} million in ${BASE_YEAR}` },
+      { value: pct(world.internet), label: `used the internet in ${I}` },
+    ];
+  </script>
+
+  <slide name="Regions">
+    <h1>{{ lowest.name }} has the lowest access to electricity: {{ pct(lowest.electricity) }} in {{ E }}</h1>
+    <column class="figure">
+      <p class="figure-title">The World, three figures</p>
+      <grid class="regions">
+        <column class="card" p-for="c in worldCards">
+          <p class="value">{{ c.value }}</p>
+          <p class="label">{{ c.label }}</p>
+        </column>
+      </grid>
+    </column>
+    <column class="figure" flex="1">
+      <p class="figure-title">Access to electricity by World Bank region, {{ E }}</p>
+      <grid class="regions">
+        <column class="card" p-for="r in ranked('electricity')">
+          <p class="flag" p-if="r.focus">Lowest</p>
+          <p class="value">{{ pct(r.electricity) }}</p>
+          <p class="label">{{ r.name }}</p>
+          <box class="track"><box class="fill {{ r.fill }}" width="{{ r.electricity.toFixed(1) }}%"></box></box>
+        </column>
+      </grid>
+    </column>
+    <p class="source">{{ SOURCE }}</p>
+  </slide>
+
+  <slide name="Urban and rural">
+    <h1>Rural access trails urban access in every region</h1>
+    <row gap="12pt" flex="1" align="stretch">
+      <column class="figure half">
+        <p class="figure-title">Urban access to electricity, {{ E }}</p>
+        <row class="bar-row" p-for="r in ranked('urban')">
+          <p class="bar-name">{{ r.name }}</p>
+          <box class="track"><box class="fill {{ r.fill }}" width="{{ r.urban.toFixed(1) }}%"></box></box>
+          <p class="bar-value">{{ pct(r.urban) }}</p>
+        </row>
+      </column>
+      <column class="figure half">
+        <p class="figure-title">Rural access to electricity, {{ E }}</p>
+        <row class="bar-row" p-for="r in ranked('rural')">
+          <p class="bar-name">{{ r.name }}</p>
+          <box class="track"><box class="fill {{ r.fill }}" width="{{ r.rural.toFixed(1) }}%"></box></box>
+          <p class="bar-value">{{ pct(r.rural) }}</p>
+        </row>
+      </column>
+    </row>
+    <column class="figure">
+      <p class="figure-title">Urban minus rural access, percentage points, {{ E }}</p>
+      <row class="chips">
+        <column class="chip" p-for="g in pointGaps">
+          <p class="gap">{{ g.gap }}</p>
+          <p class="name">{{ g.name }}</p>
+        </column>
+      </row>
+    </column>
+    <p class="note serif">{{ ruralGain }} in {{ focus.name }}.</p>
+    <p class="source">{{ SOURCE }}</p>
+  </slide>
+
+  <slide name="Sub-Saharan Africa">
+    <h1>{{ heroFigure }} people in {{ focus.name }} had no electricity in {{ E }}</h1>
+    <row gap="14pt" flex="1">
+      <column class="hero" flex="3" justify="end">
+        <p class="big">{{ share(focus.without, world.without) }}</p>
+        <p>of everyone without electricity lived in {{ focus.name }} in {{ E }}, up from {{ share(focus.withoutBase, world.withoutBase) }} in {{ BASE_YEAR }}</p>
+      </column>
+      <column class="figure" flex="2" align="center" gap="10pt">
+        <p class="figure-title">Access to electricity in {{ focus.name }}</p>
+        <group class="change">
+          <shape id="from" kind="rounded" bg="surface">{{ BASE_YEAR }}: {{ pct(focus.electricityBase) }}</shape>
+          <connector from="#from" to="#to" />
+          <shape id="to" kind="rounded" bg="focus" color="white">{{ E }}: {{ pct(focus.electricity) }}</shape>
+        </group>
+        <img class="earth" src="assets/earth-blue-marble.png" width="150pt" height="150pt" fit="cover"
+             alt="Earth seen from space, Africa in daylight, cut to a hexagon." />
+      </column>
+    </row>
+    <p class="source">{{ SOURCE }} Photographs: NASA.</p>
+  </slide>
+</deck>

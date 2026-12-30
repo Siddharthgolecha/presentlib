@@ -1,8 +1,13 @@
 //! Picture shapes: plain images, SVG pictures with a PNG fallback, and media posters.
 
+use presentlib_ir::captions::{
+    CaptionKind, CaptionPlacement, CaptionTrack, TRACK_INFO_URI, TRACK_NAMESPACE,
+    TRACK_OPTIONS_NAMESPACE, TRACK_OPTIONS_URI,
+};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
+use presentlib_ir::picture_mask::PictureMaskCommand;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     RECT_GEOM, node_name, nv_pr_with_placeholder, prst_geom_xml, rounded_custom_geom, xfrm_xml_at,
@@ -13,6 +18,7 @@ const ELLIPSE_RADIUS_RATIO: f32 = 0.49;
 
 /// The parts of a `<p:pic>` that differ between plain, SVG and media pictures.
 struct PicContent<'a> {
+    frame: presentlib_layout::Rect,
     id: u32,
     name: &'a str,
     blip: El,
@@ -22,8 +28,7 @@ struct PicContent<'a> {
 
 fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
     ln.image_src_rect.map(|[t, r, b, l]| {
-        let pct =
-            |f: f32| (f.clamp(0.0, 0.99) * presentlib_ir::units::OOXML_PCT_UNITS).round() as i64;
+        let pct = |f: f32| (f * presentlib_ir::units::OOXML_PCT_UNITS).round() as i64;
         El::new("a:srcRect")
             .attr("l", pct(l))
             .attr("t", pct(t))
@@ -33,20 +38,39 @@ fn picture_src_rect(ln: &LayoutNode) -> Option<El> {
 }
 
 fn picture_geom_xml(ln: &LayoutNode) -> String {
-    if let Some(mask) = ln
-        .node
-        .attrs
-        .get("mask-polygon")
-        .and_then(|s| presentlib_ir::picture_mask::PictureMask::parse(s))
-    {
-        let mut path = El::new("a:path")
-            .attr("w", mask.width)
-            .attr("h", mask.height);
-        for (index, (x, y)) in mask.points.iter().enumerate() {
-            let command = if index == 0 { "a:moveTo" } else { "a:lnTo" };
-            path = path.child(El::new(command).child(El::new("a:pt").attr("x", *x).attr("y", *y)));
-        }
-        path = path.child(El::new("a:close"));
+    if let Some(mask) = ln.picture_mask() {
+        let paths = mask.paths.iter().map(|source| {
+            source.commands.iter().fold(
+                El::new("a:path")
+                    .attr("w", mask.width)
+                    .attr("h", mask.height),
+                |path, command| match command {
+                    PictureMaskCommand::MoveTo((x, y)) => path.child(
+                        El::new("a:moveTo").child(El::new("a:pt").attr("x", *x).attr("y", *y)),
+                    ),
+                    PictureMaskCommand::LineTo((x, y)) => path.child(
+                        El::new("a:lnTo").child(El::new("a:pt").attr("x", *x).attr("y", *y)),
+                    ),
+                    PictureMaskCommand::QuadraticTo {
+                        control: (cx, cy),
+                        to: (x, y),
+                    } => path.child(El::new("a:quadBezTo").children([
+                        El::new("a:pt").attr("x", *cx).attr("y", *cy),
+                        El::new("a:pt").attr("x", *x).attr("y", *y),
+                    ])),
+                    PictureMaskCommand::CubicTo {
+                        control_1: (x1, y1),
+                        control_2: (x2, y2),
+                        to: (x, y),
+                    } => path.child(El::new("a:cubicBezTo").children([
+                        El::new("a:pt").attr("x", *x1).attr("y", *y1),
+                        El::new("a:pt").attr("x", *x2).attr("y", *y2),
+                        El::new("a:pt").attr("x", *x).attr("y", *y),
+                    ])),
+                    PictureMaskCommand::Close => path.child(El::new("a:close")),
+                },
+            )
+        });
         return El::new("a:custGeom")
             .child(El::new("a:avLst"))
             .child(El::new("a:gdLst"))
@@ -59,10 +83,10 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
                     .attr("r", "r")
                     .attr("b", "b"),
             )
-            .child(El::new("a:pathLst").child(path))
+            .child(El::new("a:pathLst").children(paths))
             .to_xml();
     }
-    let rect = ln.image_content_rect.unwrap_or(ln.rect);
+    let rect = ln.picture_frame();
     if let Some(custom) = rounded_custom_geom(&ln.style, rect) {
         return custom;
     }
@@ -89,7 +113,7 @@ fn emit_pic(em: &mut SlideEmitter<'_>, ln: &LayoutNode, content: PicContent<'_>)
         .child_opt(content.src_rect)
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
     let sp_pr = El::new("p:spPr")
-        .raw(xfrm_xml_at(ln, ln.image_content_rect.unwrap_or(ln.rect)))
+        .raw(xfrm_xml_at(ln, content.frame))
         .raw(picture_geom_xml(ln));
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
@@ -103,6 +127,7 @@ pub fn emit_picture(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, rid: &s
         em,
         ln,
         PicContent {
+            frame: ln.picture_frame(),
             id,
             name: node_name(ln, "image"),
             blip: El::new("a:blip").attr("r:embed", rid),
@@ -116,6 +141,7 @@ pub fn emit_svg_picture(
     em: &mut SlideEmitter<'_>,
     id: u32,
     ln: &LayoutNode,
+    frame: presentlib_layout::Rect,
     png_rid: &str,
     svg_rid: &str,
 ) {
@@ -137,6 +163,7 @@ pub fn emit_svg_picture(
         em,
         ln,
         PicContent {
+            frame,
             id,
             name: node_name(ln, "svg"),
             blip,
@@ -154,6 +181,8 @@ pub struct MediaPictureInputs<'a> {
     pub media_link_rid: &'a str,
     pub media_embed_rid: &'a str,
     pub is_video: bool,
+    pub caption_placement: CaptionPlacement,
+    pub captions: &'a [(&'a CaptionTrack, String)],
 }
 
 pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs<'_>) {
@@ -163,26 +192,29 @@ pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs
         "a:audioFile"
     };
     let default_name = if inputs.is_video { "video" } else { "audio" };
+    let mut media = El::new("p14:media")
+        .attr(
+            "xmlns:p14",
+            "http://schemas.microsoft.com/office/powerpoint/2010/main",
+        )
+        .attr("r:embed", inputs.media_embed_rid);
+    if !inputs.captions.is_empty() {
+        media = media.child(caption_extensions(em.sctx.slide_num, inputs));
+    }
     let nv_pr = nv_pr_with_placeholder(inputs.ln.placeholder_match.as_ref())
         .child(El::new(media_tag).attr("r:link", inputs.media_link_rid))
         .child(
             El::new("p:extLst").child(
                 El::new("p:ext")
                     .attr("uri", "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}")
-                    .child(
-                        El::new("p14:media")
-                            .attr(
-                                "xmlns:p14",
-                                "http://schemas.microsoft.com/office/powerpoint/2010/main",
-                            )
-                            .attr("r:embed", inputs.media_embed_rid),
-                    ),
+                    .child(media),
             ),
         );
     emit_pic(
         em,
         inputs.ln,
         PicContent {
+            frame: inputs.ln.picture_frame(),
             id: inputs.id,
             name: node_name(inputs.ln, default_name),
             blip: El::new("a:blip").attr("r:embed", inputs.poster_rid),
@@ -190,4 +222,49 @@ pub fn emit_media_picture(em: &mut SlideEmitter<'_>, inputs: &MediaPictureInputs
             nv_pr,
         },
     );
+}
+
+/// Native WebVTT tracks, with an extension for HTML-only round-trip metadata.
+fn caption_extensions(slide: usize, inputs: &MediaPictureInputs<'_>) -> El {
+    let mut list = El::new("p173:trackLst");
+    let mut html = El::new("pl:trackOptions").attr("xmlns:pl", TRACK_OPTIONS_NAMESPACE);
+    let mut has_html_options = false;
+    for (index, (caption, rid)) in inputs.captions.iter().enumerate() {
+        let id = format!(
+            "{{C4780F47-{:04X}-{:04X}-{:04X}-{:012X}}}",
+            slide >> 16,
+            slide & 0xFFFF,
+            index,
+            inputs.id
+        );
+        let mut track = El::new("p173:track")
+            .attr("id", &id)
+            .attr("label", &caption.label)
+            .attr("r:embed", rid);
+        if let Some(language) = &caption.language {
+            track = track.attr("lang", language);
+        }
+        list = list.child(track);
+        if caption.kind == CaptionKind::Subtitles || caption.default {
+            has_html_options = true;
+            html = html.child(
+                El::new("pl:trackOption")
+                    .attr("id", &id)
+                    .attr("kind", caption.kind.as_str())
+                    .attr("default", if caption.default { "1" } else { "0" }),
+            );
+        }
+    }
+    let mut extensions = El::new("p14:extLst").child(
+        El::new("p:ext").attr("uri", TRACK_INFO_URI).child(
+            El::new("p173:tracksInfo")
+                .attr("xmlns:p173", TRACK_NAMESPACE)
+                .attr("displayLoc", inputs.caption_placement.as_str())
+                .child(list),
+        ),
+    );
+    if has_html_options {
+        extensions = extensions.child(El::new("p:ext").attr("uri", TRACK_OPTIONS_URI).child(html));
+    }
+    extensions
 }

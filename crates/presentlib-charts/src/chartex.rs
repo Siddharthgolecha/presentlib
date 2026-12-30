@@ -29,6 +29,7 @@ struct ChartExOptions<'a> {
     axis: Option<&'a ChartAxis>,
     name: Option<&'a str>,
     format: Option<&'a str>,
+    label_color: Option<&'a str>,
     show_values: bool,
 }
 
@@ -47,6 +48,9 @@ impl<'a> From<&'a ChartSpec> for ChartExOptions<'a> {
             format: series
                 .and_then(|series| series.format.as_deref())
                 .or(spec.data_labels.format.as_deref()),
+            label_color: series
+                .and_then(|series| series.label_color.as_deref())
+                .or(spec.data_labels.color.as_deref()),
             show_values: spec.data_labels.visible
                 || series.is_some_and(|series| series.show_values == Some(true)),
         }
@@ -154,7 +158,8 @@ pub fn build_themed_chartex(
         .chart_ex
         .as_ref()
         .ok_or_else(|| ChartError::InvalidChartEx("missing ChartEx data".into()))?;
-    build_chartex(cx, idx, spec.title.as_deref(), spec.into(), theme)
+    let theme = crate::chart_theme(spec, theme);
+    build_chartex(cx, idx, spec.title.as_deref(), spec.into(), &theme)
 }
 
 /// Build ChartEx using the MS-ODRAWXML CT_ChartSpace sequence and ChartEx part relationship.
@@ -230,7 +235,9 @@ fn chartex_chart_xml(
     let title_xml = chart_title_xml(title, options, theme);
     let series = chart_series_xml(spec, layout, &value_col, idx, &subtotals, options, theme);
     let axes = chart_axes_xml(spec, options, theme);
-    let format = xml_escape(options.format.unwrap_or("General"));
+    let format = xml_escape(&crate::native_number_format(
+        options.format.unwrap_or("General"),
+    ));
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cx:chartSpace xmlns:cx="{CX}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{REL}"><cx:chartData><cx:externalData r:id="rId1"/><cx:data id="0"><cx:strDim type="cat"><cx:f>Sheet1!$A$2:${end_cat_col}${n_plus_1}</cx:f>{string_dims}</cx:strDim><cx:numDim type="{numeric_type}"><cx:f>Sheet1!${value_col}$2:${value_col}${n_plus_1}</cx:f><cx:lvl ptCount="{n}" formatCode="{format}">{values}</cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart>{title_xml}<cx:plotArea><cx:plotAreaRegion><cx:plotSurface/>{series}</cx:plotAreaRegion>{axes}</cx:plotArea></cx:chart></cx:chartSpace>"#
@@ -357,15 +364,25 @@ fn chart_series_xml(
         })
         .collect::<String>();
     let label_size = options.label_size(8.5);
+    let label_color = options
+        .label_color
+        .and_then(|color| theme.resolve_color(color))
+        .map(|color| Color {
+            theme: None,
+            ..color
+        });
     let tile_size = crate::font_sz(options.label_size(TREEMAP_LABEL_FONT_SZ as f32 / 100.0));
     let labels = if options.show_values {
         El::new("cx:dataLabels")
             .child_opt(options.format.map(|format| {
                 El::new("cx:numFmt")
-                    .attr("formatCode", format)
+                    .attr("formatCode", crate::native_number_format(format))
                     .attr("sourceLinked", 0)
             }))
             .child_opt(match kind {
+                _ if label_color.is_some() => label_color.map(|color| {
+                    chart_text_properties("cx:txPr", crate::font_sz(label_size), color, theme)
+                }),
                 ChartExKind::Waterfall => Some(waterfall_text_properties(theme, false, label_size)),
                 ChartExKind::Funnel => Some(chart_text_properties(
                     "cx:txPr",
@@ -392,7 +409,7 @@ fn chart_series_xml(
                             .child(chart_text_properties(
                                 "cx:txPr",
                                 tile_size,
-                                preview::label_on_fill(*color),
+                                label_color.unwrap_or_else(|| preview::label_on_fill(*color)),
                                 theme,
                             ))
                             .child(
@@ -660,21 +677,27 @@ fn inline_cell(col: usize, row: usize, value: &str) -> String {
 
 /// Build the chart and palette parts desktop PowerPoint expects beside a ChartEx part.
 pub fn build_chartex_styles() -> (String, String) {
-    chartex_styles(None, None)
+    chartex_styles(None, None, None)
 }
 
 pub fn build_themed_chartex_styles(spec: &ChartSpec, theme: &Theme) -> (String, String) {
+    let effective_theme = crate::chart_theme(spec, theme);
     let waterfall_theme = spec
         .chart_ex
         .as_ref()
         .filter(|chart| chart.kind == ChartExKind::Waterfall)
         .map(|_| theme);
-    chartex_styles(waterfall_theme, Some(&spec.typography))
+    chartex_styles(
+        waterfall_theme,
+        Some(&spec.typography),
+        Some(effective_theme.as_ref()),
+    )
 }
 
 fn chartex_styles(
     waterfall_theme: Option<&Theme>,
     typography: Option<&ChartTypography>,
+    font_theme: Option<&Theme>,
 ) -> (String, String) {
     const CS: &str = "http://schemas.microsoft.com/office/drawing/2012/chartStyle";
     const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -718,7 +741,7 @@ fn chartex_styles(
         .children(
             entries
                 .into_iter()
-                .map(|name| chartex_style_entry(name, waterfall_theme, typography)),
+                .map(|name| chartex_style_entry(name, waterfall_theme, typography, font_theme)),
         );
     let colors = El::new("cs:colorStyle")
         .attr("xmlns:cs", CS)
@@ -734,6 +757,7 @@ fn chartex_style_entry(
     name: &str,
     waterfall_theme: Option<&Theme>,
     typography: Option<&ChartTypography>,
+    font_theme: Option<&Theme>,
 ) -> El {
     let element = El::new(format!("cs:{name}"));
     if name == "dataPointMarkerLayout" {
@@ -816,6 +840,11 @@ fn chartex_style_entry(
                 .child_opt(text_override.map(|color| {
                     El::new("a:solidFill")
                         .child(El::new("a:srgbClr").attr("val", color.to_ooxml_hex()))
+                }))
+                .children(font_theme.into_iter().flat_map(|theme| {
+                    let [latin, east_asian, complex] = crate::ooxml::body_typefaces(theme);
+                    [("a:latin", latin), ("a:ea", east_asian), ("a:cs", complex)]
+                        .map(|(tag, face)| El::new(tag).attr("typeface", face))
                 }))
         }))
 }

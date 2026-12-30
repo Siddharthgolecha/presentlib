@@ -1,48 +1,94 @@
 use presentlib_ir::Length;
 use presentlib_ir::units::parse_length;
 
-use crate::{GridArea, GridAreas, GridBreadth, GridLine, GridTrack};
+use crate::{GridArea, GridAreas, GridAutoRepeat, GridBreadth, GridLine, GridTrack};
 
 const MAX_TRACKS: usize = 1024;
 
-pub(super) fn parse_grid_template_columns(raw: &str) -> Option<Vec<GridTrack>> {
+pub(super) fn parse_grid_tracks(raw: &str) -> Option<(Vec<GridTrack>, Option<GridAutoRepeat>)> {
     if raw.eq_ignore_ascii_case("none") {
-        return Some(Vec::new());
+        return Some((Vec::new(), None));
     }
-    let tracks = parse_track_list(raw, 0)?;
-    (!tracks.is_empty()).then_some(tracks)
+    let (tracks, auto_repeat) = parse_track_list(raw, 0)?;
+    if let Some(repeat) = &auto_repeat {
+        if !tracks
+            .iter()
+            .chain(&repeat.tracks)
+            .all(has_definite_breadth)
+        {
+            return None;
+        }
+    } else if tracks.is_empty() {
+        return None;
+    }
+    Some((tracks, auto_repeat))
 }
 
-fn parse_track_list(raw: &str, depth: usize) -> Option<Vec<GridTrack>> {
+fn has_definite_breadth(track: &GridTrack) -> bool {
+    match track {
+        GridTrack::Pt(_) | GridTrack::Percent(_) => true,
+        GridTrack::MinMax(min, max) => {
+            matches!(min, GridBreadth::Pt(_) | GridBreadth::Percent(_))
+                || matches!(max, GridBreadth::Pt(_) | GridBreadth::Percent(_))
+        }
+        _ => false,
+    }
+}
+
+fn parse_track_list(raw: &str, depth: usize) -> Option<(Vec<GridTrack>, Option<GridAutoRepeat>)> {
     if depth >= 12 {
         return None;
     }
     let mut tracks = Vec::new();
+    let mut auto_repeat: Option<GridAutoRepeat> = None;
     for token in split_top_level_whitespace(raw) {
+        let used = tracks.len() + auto_repeat.as_ref().map_or(0, |repeat| repeat.tracks.len());
         if let Some(inner) = function(token, "repeat") {
             let (count, list) = inner.split_once(',')?;
-            let count: usize = count.trim().parse().ok()?;
-            let repeated = parse_track_list(list, depth + 1)?;
-            let entries = count.checked_mul(repeated.len())?;
-            if count == 0 || repeated.is_empty() || entries > MAX_TRACKS - tracks.len() {
+            let count = count.trim();
+            let (repeated, _) = parse_track_list(list, depth + 1)?;
+            if repeated.is_empty() {
                 return None;
             }
-            for _ in 0..count {
-                tracks.extend_from_slice(&repeated);
+            if let Ok(count) = count.parse::<usize>() {
+                let entries = count.checked_mul(repeated.len())?;
+                if count == 0 || entries > MAX_TRACKS - used {
+                    return None;
+                }
+                for _ in 0..count {
+                    tracks.extend_from_slice(&repeated);
+                }
+            } else if depth == 0 && auto_repeat.is_none() && repeated.len() <= MAX_TRACKS - used {
+                let collapse_empty = match count.to_ascii_lowercase().as_str() {
+                    "auto-fill" => false,
+                    "auto-fit" => true,
+                    _ => return None,
+                };
+                auto_repeat = Some(GridAutoRepeat {
+                    index: tracks.len(),
+                    collapse_empty,
+                    tracks: repeated,
+                });
+            } else {
+                return None;
             }
         } else {
-            if tracks.len() == MAX_TRACKS {
+            if used == MAX_TRACKS {
                 return None;
             }
             tracks.push(parse_track(token)?);
         }
     }
-    Some(tracks)
+    Some((tracks, auto_repeat))
 }
 
 fn function<'a>(token: &'a str, name: &str) -> Option<&'a str> {
+    let prefix = token.get(..name.len())?;
+    if !prefix.eq_ignore_ascii_case(name) {
+        return None;
+    }
     token
-        .strip_prefix(name)?
+        .get(name.len()..)?
         .strip_prefix('(')?
         .strip_suffix(')')
 }
@@ -228,6 +274,11 @@ pub(super) fn grid_area_name(name: &str) -> bool {
 mod tests {
     use super::*;
 
+    fn parse_grid_template_columns(raw: &str) -> Option<Vec<GridTrack>> {
+        let (tracks, repeat) = parse_grid_tracks(raw)?;
+        repeat.is_none().then_some(tracks)
+    }
+
     #[test]
     fn parses_fr_numbers_lengths_and_repeat() {
         use GridTrack::{Fr, Percent, Pt};
@@ -264,10 +315,14 @@ mod tests {
     #[test]
     fn unknown_tracks_reject_the_whole_declaration() {
         assert_eq!(parse_grid_template_columns("1fr unknown"), None);
-        assert_eq!(
-            parse_grid_template_columns("repeat(auto-fill, 100pt)"),
-            None
-        );
+        for invalid in [
+            "repeat(auto-fit, 1fr)",
+            "repeat(auto-fill, 100pt) 1fr",
+            "repeat(auto-fill, 100pt) repeat(auto-fit, 30pt)",
+            "repeat(2, repeat(auto-fit, 30pt))",
+        ] {
+            assert_eq!(parse_grid_tracks(invalid), None, "{invalid}");
+        }
         assert_eq!(parse_grid_template_columns(""), None);
     }
 

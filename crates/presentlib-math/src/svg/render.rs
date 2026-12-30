@@ -2,11 +2,14 @@
 
 use presentlib_ir::text::xml_escape;
 
-use super::measure::{MathBox, MatrixMetrics, measure_node, nary_core_width};
-use super::{AXIS_DEPTH_RATIO, COLUMN_GAP_RATIO, ROW_GAP_RATIO, SCRIPT_SCALE};
+use super::measure::{
+    CASES_COLUMN_GAP_RATIO, CASES_TEXT_X_RATIO, CasesMetrics, GridKind, GridMetrics, measure_node,
+    nary_core_width,
+};
+use super::{AXIS_DEPTH_RATIO, SCRIPT_SCALE};
 use crate::{parser::MathNode, spacing};
 
-pub(super) const FONT_FAMILY: &str = "'Cambria Math', Georgia, serif";
+pub(crate) const FONT_FAMILY: &str = "'Cambria Math', 'Liberation Serif', serif";
 const NORMAL_WEIGHT: &str = "400";
 const BOLD_WEIGHT: &str = "700";
 const FRAC_CONTENT_SCALE: f32 = 0.85;
@@ -42,11 +45,8 @@ const GROUP_STROKE_PT: f32 = 0.9;
 const DELIM_GLYPH_SCALE: f32 = 1.15;
 const DELIM_ADVANCE_RATIO: f32 = 0.45;
 const CASES_BRACE_X_RATIO: f32 = 0.5;
-const CASES_TEXT_X_RATIO: f32 = 0.8;
-const CASES_COLUMN_GAP_RATIO: f32 = 1.2;
 const CASES_STROKE_PT: f32 = 1.2;
 const ALIGNED_INSET_PT: f32 = 2.0;
-const ALIGNED_DEFAULT_ASCENT_RATIO: f32 = 0.75;
 const MATRIX_CELL_X_RATIO: f32 = 0.5;
 const MATRIX_LEFT_BAR_PT: f32 = 3.0;
 const MATRIX_RIGHT_BAR_GAP_PT: f32 = 4.0;
@@ -57,6 +57,7 @@ const MATRIX_STROKE_PT: f32 = 1.2;
 struct Paint<'a> {
     color: &'a str,
     text_font: &'a str,
+    math_font: &'a str,
     bold: bool,
     upright: bool,
 }
@@ -117,6 +118,7 @@ pub struct MathBoxParams<'a> {
     pub fs: f32,
     pub color_css: &'a str,
     pub text_font: &'a str,
+    pub math_font: &'a str,
 }
 
 /// Render a `MathNode` centered inside `(x, y, width, height)` into SVG elements.
@@ -134,6 +136,7 @@ pub fn render_svg_box(params: &MathBoxParams<'_>, align: presentlib_ir::HAlign, 
     let paint = Paint {
         color: params.color_css,
         text_font: params.text_font,
+        math_font: params.math_font,
         bold: false,
         upright: false,
     };
@@ -152,7 +155,7 @@ pub(crate) fn render_inline(
     advance: f32,
     fs: f32,
     color: &str,
-    text_font: &str,
+    (text_font, math_font): (&str, &str),
     out: &mut String,
 ) -> f32 {
     use std::fmt::Write;
@@ -174,6 +177,7 @@ pub(crate) fn render_inline(
             paint: Paint {
                 color,
                 text_font,
+                math_font,
                 bold: false,
                 upright: false,
             },
@@ -239,13 +243,14 @@ fn emit_svg(node: &MathNode, cur: DrawCursor<'_>, out: &mut String) {
             emit_nary(NaryNodes { op, sub, sup, body }, cur, out);
         }
         MathNode::GroupChr {
+            chr,
             pos_bottom,
             expr,
             label,
-            ..
         } => emit_group(
             GroupNode {
                 node,
+                chr: *chr,
                 pos_bottom: *pos_bottom,
                 expr,
                 label: label.as_deref(),
@@ -279,13 +284,13 @@ fn emit_ident(text: &str, cur: DrawCursor<'_>, out: &mut String) {
     out.push_str(&text_el(
         (cur.x, cur.baseline_y),
         cur.fs,
-        (FONT_FAMILY, &attrs),
+        (cur.paint.math_font, &attrs),
         (cur.paint.color, text),
     ));
 }
 
 fn emit_plain_text(text: &str, cur: DrawCursor<'_>, out: &mut String) {
-    emit_run(text, FONT_FAMILY, cur, out);
+    emit_run(text, cur.paint.math_font, cur, out);
 }
 
 fn emit_run(text: &str, family: &str, cur: DrawCursor<'_>, out: &mut String) {
@@ -410,8 +415,9 @@ fn emit_nary(nary: NaryNodes<'_>, cur: DrawCursor<'_>, out: &mut String) {
     let core_w = nary_core_width(sub, sup, cur.fs, cur.paint.text_font);
     let cx = cur.x + core_w * 0.5;
     out.push_str(&format!(
-        "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{FONT_FAMILY}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
+        "  <text x=\"{cx:.2}\" y=\"{:.2}\" text-anchor=\"middle\" font-family=\"{}\" font-size=\"{:.2}\" fill=\"{}\">{}</text>\n",
         cur.baseline_y + cur.fs * NARY_GLYPH_DROP_RATIO,
+        xml_escape(cur.paint.math_font),
         cur.fs * NARY_GLYPH_SCALE,
         xml_escape(cur.paint.color),
         xml_escape(op)
@@ -457,6 +463,7 @@ impl BraceSide {
 
 struct GroupNode<'a> {
     node: &'a MathNode,
+    chr: char,
     pos_bottom: bool,
     expr: &'a MathNode,
     label: Option<&'a MathNode>,
@@ -465,6 +472,7 @@ struct GroupNode<'a> {
 fn emit_group(grp: GroupNode<'_>, cur: DrawCursor<'_>, out: &mut String) {
     let GroupNode {
         node,
+        chr,
         pos_bottom,
         expr,
         label,
@@ -488,8 +496,13 @@ fn emit_group(grp: GroupNode<'_>, cur: DrawCursor<'_>, out: &mut String) {
         BraceSide::Above => cur.baseline_y - eb.ascent - GROUP_GAP_PT,
     };
     let tip_y = by + dir * cur.fs * GROUP_BRACE_HEIGHT_RATIO;
+    if chr == '¯' {
+        out.push_str(&format!("  <path d=\"M {ex:.2} {by:.2} h {:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{GROUP_STROKE_PT}\"/>\n", eb.width, xml_escape(cur.paint.color)));
+        return;
+    }
     let corner = GROUP_BRACE_CORNER_PT;
-    out.push_str(&format!(
+    if chr != '\0' {
+        out.push_str(&format!(
         "  <path d=\"M {brace_x1:.2} {by:.2} Q {brace_x1:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_mx:.2} {tip_y:.2} {brace_mx:.2} {:.2} Q {brace_mx:.2} {tip_y:.2} {:.2} {tip_y:.2} L {:.2} {tip_y:.2} Q {brace_x2:.2} {tip_y:.2} {brace_x2:.2} {by:.2}\" fill=\"none\" stroke=\"{}\" stroke-width=\"{GROUP_STROKE_PT}\"/>\n",
         brace_x1 + corner,
         brace_mx - corner,
@@ -498,13 +511,15 @@ fn emit_group(grp: GroupNode<'_>, cur: DrawCursor<'_>, out: &mut String) {
         brace_x2 - corner,
         xml_escape(cur.paint.color),
     ));
+    }
 
     if let Some(lbl) = label {
         let label_fs = cur.fs * GROUP_LABEL_SCALE;
         let lb = measure_node(lbl, label_fs, cur.paint.text_font);
+        let edge = if chr == '\0' { by } else { tip_y };
         let label_y = match side {
-            BraceSide::Below => tip_y + lb.ascent + GROUP_LABEL_GAP_PT,
-            BraceSide::Above => tip_y - lb.descent - GROUP_LABEL_GAP_PT,
+            BraceSide::Below => edge + lb.ascent + GROUP_LABEL_GAP_PT,
+            BraceSide::Above => edge - lb.descent - GROUP_LABEL_GAP_PT,
         };
         let label_cur = cur.at(brace_mx - lb.width * 0.5, label_y).with_fs(label_fs);
         emit_svg(lbl, label_cur, out);
@@ -524,7 +539,7 @@ fn emit_delim(
         out.push_str(&text_el(
             (cx, cur.baseline_y),
             glyph_fs,
-            (FONT_FAMILY, ""),
+            (cur.paint.math_font, ""),
             (cur.paint.color, left),
         ));
         cx += cur.fs * DELIM_ADVANCE_RATIO;
@@ -535,7 +550,7 @@ fn emit_delim(
         out.push_str(&text_el(
             (cx, cur.baseline_y),
             glyph_fs,
-            (FONT_FAMILY, ""),
+            (cur.paint.math_font, ""),
             (cur.paint.color, right),
         ));
     }
@@ -548,27 +563,9 @@ fn emit_cases(rows: &[(MathNode, Option<MathNode>)], cur: DrawCursor<'_>, out: &
         fs,
         paint,
     } = cur;
-    let mut col1_w = 0.0f32;
-    let mut row_boxes = Vec::with_capacity(rows.len());
-    let mut total_h = 0.0f32;
-    for (idx, (expr, cond)) in rows.iter().enumerate() {
-        let eb = measure_node(expr, fs, cur.paint.text_font);
-        let cb = cond
-            .as_ref()
-            .map(|c| measure_node(c, fs, cur.paint.text_font))
-            .unwrap_or(MathBox::EMPTY);
-        col1_w = col1_w.max(eb.width);
-        let row_h = eb.height().max(cb.height());
-        let gap = if idx + 1 < rows.len() {
-            fs * ROW_GAP_RATIO
-        } else {
-            0.0
-        };
-        total_h += row_h + gap;
-        row_boxes.push((expr, cond, eb, row_h));
-    }
-    let top_y = baseline_y - fs * AXIS_DEPTH_RATIO - total_h * 0.5;
-    let bot_y = top_y + total_h;
+    let metrics = CasesMetrics::of(rows, fs, paint.text_font);
+    let top_y = baseline_y - fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
+    let bot_y = top_y + metrics.total_height;
     let mid_y = (top_y + bot_y) * 0.5;
     let bx = x + fs * CASES_BRACE_X_RATIO;
     out.push_str(&format!(
@@ -583,50 +580,39 @@ fn emit_cases(rows: &[(MathNode, Option<MathNode>)], cur: DrawCursor<'_>, out: &
     ));
 
     let mut cur_y = top_y;
-    let c1_x = x + fs * CASES_TEXT_X_RATIO;
-    let c2_x = c1_x + col1_w + fs * CASES_COLUMN_GAP_RATIO;
-    for (expr, cond, eb, row_h) in row_boxes {
-        let row_base = cur_y + eb.ascent;
-        emit_svg(expr, cur.at(c1_x, row_base), out);
-        if let Some(c) = cond {
-            emit_svg(c, cur.at(c2_x, row_base), out);
+    let expression_x = x + fs * CASES_TEXT_X_RATIO;
+    let condition_x = expression_x + metrics.expression_width + fs * CASES_COLUMN_GAP_RATIO;
+    for ((expression, condition), row) in rows.iter().zip(metrics.rows) {
+        let row_baseline = cur_y + row.expression_ascent;
+        emit_svg(expression, cur.at(expression_x, row_baseline), out);
+        if let Some(condition) = condition {
+            emit_svg(condition, cur.at(condition_x, row_baseline), out);
         }
-        cur_y += row_h + fs * ROW_GAP_RATIO;
+        cur_y += row.advance;
     }
 }
 
 fn emit_aligned(rows: &[Vec<MathNode>], cur: DrawCursor<'_>, out: &mut String) {
-    let DrawCursor {
-        x, baseline_y, fs, ..
-    } = cur;
-    let mut row_metrics = Vec::with_capacity(rows.len());
-    let mut total_h = 0.0f32;
-    for (idx, row) in rows.iter().enumerate() {
-        let mut row_h = fs;
-        let mut ascent = fs * ALIGNED_DEFAULT_ASCENT_RATIO;
-        let mut cell_widths = Vec::with_capacity(row.len());
-        for c in row {
-            let b = measure_node(c, fs, cur.paint.text_font);
-            row_h = row_h.max(b.height());
-            ascent = ascent.max(b.ascent);
-            cell_widths.push(b.width);
+    let metrics = GridMetrics::of(rows, cur.fs, cur.paint.text_font, GridKind::Aligned);
+    emit_grid(rows, &metrics, ALIGNED_INSET_PT, cur, out);
+}
+
+fn emit_grid(
+    rows: &[Vec<MathNode>],
+    metrics: &GridMetrics,
+    inset: f32,
+    cur: DrawCursor<'_>,
+    out: &mut String,
+) {
+    let top = cur.baseline_y - cur.fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
+    for (row, placement) in rows.iter().zip(&metrics.rows) {
+        for (cell, x) in row.iter().zip(&placement.offsets) {
+            emit_svg(
+                cell,
+                cur.at(cur.x + inset + x, top + placement.baseline),
+                out,
+            );
         }
-        row_metrics.push((row_h, ascent, cell_widths));
-        let gap = if idx + 1 < rows.len() {
-            fs * ROW_GAP_RATIO
-        } else {
-            0.0
-        };
-        total_h += row_h + gap;
-    }
-    let mut cur_y = baseline_y - fs * AXIS_DEPTH_RATIO - total_h * 0.5;
-    for (row, (row_h, ascent, cell_widths)) in rows.iter().zip(row_metrics) {
-        let mut cx = x + ALIGNED_INSET_PT;
-        for (cell, cell_w) in row.iter().zip(cell_widths) {
-            emit_svg(cell, cur.at(cx, cur_y + ascent), out);
-            cx += cell_w;
-        }
-        cur_y += row_h + fs * ROW_GAP_RATIO;
     }
 }
 
@@ -636,7 +622,7 @@ fn emit_matrix(
     cur: DrawCursor<'_>,
     out: &mut String,
 ) {
-    let metrics = MatrixMetrics::of(rows, cur.fs, cur.paint.text_font);
+    let metrics = GridMetrics::of(rows, cur.fs, cur.paint.text_font, GridKind::Matrix);
     let top_y = cur.baseline_y - cur.fs * AXIS_DEPTH_RATIO - metrics.total_height * 0.5;
     let bot_y = top_y + metrics.total_height;
     if has_left {
@@ -648,30 +634,90 @@ fn emit_matrix(
             MATRIX_STROKE_PT,
         ));
     }
-    let mut cur_y = top_y;
-    for ((row, row_h), row_boxes) in rows
-        .iter()
-        .zip(&metrics.row_heights)
-        .zip(&metrics.cell_boxes)
-    {
-        let mut cx = cur.x + cur.fs * MATRIX_CELL_X_RATIO;
-        for (c_idx, (cell, cb)) in row.iter().zip(row_boxes).enumerate() {
-            let cell_x = cx + (metrics.col_widths[c_idx] - cb.width) * 0.5;
-            emit_svg(cell, cur.at(cell_x, cur_y + cb.ascent), out);
-            cx += metrics.col_widths[c_idx] + cur.fs * COLUMN_GAP_RATIO;
-        }
-        cur_y += row_h + cur.fs * ROW_GAP_RATIO;
-    }
+    emit_grid(rows, &metrics, cur.fs * MATRIX_CELL_X_RATIO, cur, out);
     if has_right {
-        let rx = cur.x
-            + cur.fs * MATRIX_CELL_X_RATIO
-            + metrics.inner_width(cur.fs)
-            + MATRIX_RIGHT_BAR_GAP_PT;
+        let rx = cur.x + cur.fs * MATRIX_CELL_X_RATIO + metrics.width + MATRIX_RIGHT_BAR_GAP_PT;
         out.push_str(&stroke_line(
             (rx, top_y),
             (rx, bot_y),
             cur.paint.color,
             MATRIX_STROKE_PT,
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parse_latex;
+
+    const SIZE: f32 = 26.0;
+
+    fn preview(latex: &str) -> String {
+        let mut svg = String::new();
+        render_svg_box(
+            &MathBoxParams {
+                node: &parse_latex(latex),
+                x: 0.0,
+                y: 0.0,
+                width: 390.0,
+                height: 240.0,
+                fs: SIZE,
+                color_css: "#000000",
+                text_font: "Arial",
+                math_font: FONT_FAMILY,
+            },
+            presentlib_ir::HAlign::Left,
+            &mut svg,
+        );
+        svg
+    }
+
+    fn positions(svg: &str, glyph: &str) -> Vec<f32> {
+        let suffix = format!(">{glyph}</text>");
+        svg.lines()
+            .filter(|line| line.ends_with(&suffix))
+            .map(|line| line.split('"').nth(1).unwrap().parse().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn aligned_width_combines_widest_opposite_cells_and_aligns_continuations() {
+        let latex = r"\begin{aligned}A_0&=x+y+z\\A_{k+1}&=y\\&\quad+q\end{aligned}";
+        let width = |s| measure_node(&parse_latex(s), SIZE, "Arial").width;
+        let combined = width(r"\begin{aligned}A_{k+1}&=x+y+z\end{aligned}");
+        assert!((width(latex) - combined).abs() < 0.01);
+        assert!(combined > width(r"\begin{aligned}A_0&=x+y+z\end{aligned}"));
+        assert!(combined > width(r"\begin{aligned}A_{k+1}&=y\end{aligned}"));
+
+        let svg = preview(latex);
+        let equals = positions(&svg, "=");
+        assert_eq!(equals.len(), 2, "{svg}");
+        assert_eq!(equals[0], equals[1]);
+        let plus = positions(&svg, "+");
+        assert!((plus.last().unwrap() - equals[0] - SIZE).abs() < 0.01);
+    }
+
+    #[test]
+    fn ragged_rows_align_at_the_end_and_each_pair_has_its_own_axis() {
+        let svg = preview(r"\begin{aligned}a&=1&b&=234\\abc&=2&def&=5\\&z\\x\end{aligned}");
+        let equals = positions(&svg, "=");
+        assert_eq!(equals.len(), 4, "{svg}");
+        assert_eq!(equals[0], equals[2]);
+        assert_eq!(equals[1], equals[3]);
+        assert!(equals[1] > equals[0]);
+        assert_eq!(positions(&svg, "z"), vec![equals[0]]);
+        let x_width = measure_node(&parse_latex("x"), SIZE, "Arial").width;
+        assert!((positions(&svg, "x")[0] + x_width - equals[0]).abs() < 0.01);
+    }
+
+    #[test]
+    fn matrix_and_cases_columns_start_at_common_left_edges() {
+        for env in ["matrix", "cases"] {
+            let svg = preview(&format!(r"\begin{{{env}}}a&b^2\\d_2&f\end{{{env}}}"));
+            assert_eq!(positions(&svg, "a").len(), 1, "{svg}");
+            assert_eq!(positions(&svg, "a"), positions(&svg, "d"), "{svg}");
+            assert_eq!(positions(&svg, "b"), positions(&svg, "f"), "{svg}");
+        }
     }
 }

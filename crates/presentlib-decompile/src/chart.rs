@@ -65,6 +65,7 @@ struct SeriesPlacement {
     secondary_axis: bool,
     implicit_error_direction: bool,
     smooth: bool,
+    scatter_connects_points: Option<bool>,
 }
 
 pub fn parse_chart_space(
@@ -73,7 +74,7 @@ pub fn parse_chart_space(
     clr_map_ovr: Option<&HashMap<String, String>>,
 ) -> Option<ChartSpec> {
     if root.child("chartData").is_some() {
-        return parse_chartex_space(root);
+        return parse_chartex_space(root, ColorScope { theme, clr_map_ovr });
     }
     let chart = root.child("chart")?;
     let plot_area = chart.child("plotArea")?;
@@ -138,22 +139,6 @@ pub fn parse_chart_space(
             })
         })
     });
-    spec.line_label_position = plots
-        .iter()
-        .filter(|(kind, _)| matches!(kind, ChartKind::Line | ChartKind::Scatter))
-        .find_map(|(_, plot)| {
-            plot.children_named("ser")
-                .filter(|series| !is_reference_series(series))
-                .find_map(|series| {
-                    let labels = series.child("dLbls")?;
-                    labels
-                        .child("dLblPos")
-                        .or_else(|| labels.child("dLbl")?.child("dLblPos"))
-                        .and_then(|position| {
-                            presentlib_ir::LineLabelPosition::parse(position.attr("val")?)
-                        })
-                })
-        });
     let axes = AxisLayout {
         is_combo,
         right_ax_ids: &right_ax_ids,
@@ -184,11 +169,11 @@ fn decode_reference_series(series: &XmlNode, scope: ColorScope<'_>) -> Option<Re
         .text_content()
         .parse()
         .ok()?;
-    let label = series
+    let label_body = series
         .child("dLbls")
         .and_then(|labels| labels.child("dLbl"))
-        .and_then(|label| label.child("tx"))
-        .map(XmlNode::text_content);
+        .and_then(|label| label.child("tx"));
+    let label = label_body.map(XmlNode::text_content);
     let dashed = series
         .child("spPr")
         .and_then(|props| props.child("ln"))
@@ -199,9 +184,19 @@ fn decode_reference_series(series: &XmlNode, scope: ColorScope<'_>) -> Option<Re
         axis: AxisPos::Left,
         value,
         label,
+        label_size_pt: label_body.and_then(reference_label_size),
         dashed,
         color: solid_fill_css(series, scope.theme, scope.clr_map_ovr),
     })
+}
+
+fn reference_label_size(body: &XmlNode) -> Option<f32> {
+    let size = body
+        .find_descendant("rPr")?
+        .attr("sz")?
+        .parse::<u32>()
+        .ok()?;
+    (size != 850).then_some(size as f32 / 100.0)
 }
 
 pub(super) fn manual_inner_plot(chart: &XmlNode) -> Option<presentlib_ir::PlotArea> {
@@ -247,12 +242,12 @@ pub(super) fn reference_lines(drawing: &XmlNode, scope: ColorScope<'_>) -> Vec<R
                 return None;
             }
             let id = props.attr_i64("id")?;
-            let label = anchors.get(index + 1).and_then(|next| {
+            let label_body = anchors.get(index + 1).and_then(|next| {
                 let shape = next.child("sp")?;
                 let props = shape.child("nvSpPr")?.child("cNvPr")?;
                 (props.attr("name") == Some("Reference label")
                     && props.attr_i64("id") == id.checked_add(1))
-                .then_some(shape.child("txBody")?.text_content())
+                .then_some(shape.child("txBody")?)
             });
             let dashed = connector
                 .child("spPr")
@@ -275,7 +270,8 @@ pub(super) fn reference_lines(drawing: &XmlNode, scope: ColorScope<'_>) -> Vec<R
                     AxisPos::Bottom
                 },
                 value,
-                label,
+                label: label_body.map(XmlNode::text_content),
+                label_size_pt: label_body.and_then(reference_label_size),
                 dashed,
                 color: solid_fill_css(connector, scope.theme, scope.clr_map_ovr),
             })
@@ -321,6 +317,14 @@ fn collect_ordered_series(
             // PowerPoint omits errDir on bar-chart series. Their value axis is implicit,
             // including horizontal bars and the column portion of a combo chart.
             implicit_error_direction: chart_el.local_name == "barChart",
+            scatter_connects_points: (*plot_kind == ChartKind::Scatter).then(|| {
+                matches!(
+                    chart_el
+                        .child("scatterStyle")
+                        .and_then(|style| style.attr("val")),
+                    Some("line" | "lineMarker" | "smooth" | "smoothMarker")
+                )
+            }),
             smooth: matches!(chart_el.local_name.as_str(), "lineChart" | "scatterChart")
                 && chart_el
                     .child("smooth")
@@ -344,7 +348,12 @@ fn collect_ordered_series(
     ordered_series.into_iter().map(|(_, s)| s).collect()
 }
 
-fn parse_error_bars(ser: &XmlNode, axis: &str, implicit_direction: bool) -> Option<ErrorBars> {
+fn parse_error_bars(
+    ser: &XmlNode,
+    axis: &str,
+    implicit_direction: bool,
+    scope: ColorScope<'_>,
+) -> Option<ErrorBars> {
     let bars = ser
         .children_named("errBars")
         .find(|bars| match bars.child("errDir") {
@@ -371,11 +380,15 @@ fn parse_error_bars(ser: &XmlNode, axis: &str, implicit_direction: bool) -> Opti
         },
         _ => return None,
     };
-    Some(ErrorBars { kind, direction })
+    Some(ErrorBars {
+        kind,
+        direction,
+        color: solid_fill_css(bars, scope.theme, scope.clr_map_ovr),
+    })
 }
 
 /// Parse native MS-ODRAWXML ChartEx cached dimensions and waterfall subtotal indices.
-fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
+fn parse_chartex_space(root: &XmlNode, scope: ColorScope<'_>) -> Option<ChartSpec> {
     let data = root.child("chartData")?.children_named("data").next()?;
     let labels = chartex_label_levels(data.child("strDim")?)?;
     let numeric = data.child("numDim")?.child("lvl")?;
@@ -423,6 +436,7 @@ fn parse_chartex_space(root: &XmlNode) -> Option<ChartSpec> {
                 .and_then(|labels| labels.child("visibility"))
                 .is_some_and(|visible| matches!(visible.attr("value"), Some("1" | "true"))),
             format,
+            color: data_labels.and_then(|labels| label_color(labels, scope)),
             ..Default::default()
         },
         chart_ex: Some(ChartExSpec { kind, entries }),
@@ -632,6 +646,19 @@ fn build_series(
         .filter(|node| flag_is_set(node, "showVal") || flag_is_set(node, "showPercent"))
         .filter_map(|node| node.child("idx")?.attr("val")?.parse().ok())
         .collect();
+    let marker = ser
+        .child("marker")
+        .and_then(|marker| marker.child("symbol"))
+        .and_then(|symbol| symbol.attr("val"))
+        .and_then(MarkerStyle::parse);
+    let connect_points = placement
+        .scatter_connects_points
+        .map(|default| {
+            ser.child("spPr")
+                .and_then(|style| style.child("ln"))
+                .map_or(default, |line| line.child("noFill").is_none())
+        })
+        .filter(|&connect| connect != (marker == Some(MarkerStyle::None)));
     ChartSeries {
         name: ser
             .child("tx")
@@ -647,6 +674,13 @@ fn build_series(
         sizes: numbers("bubbleSize"),
         show_values: visibility.filter(|&visible| visible || spec.data_labels.visible),
         label_color: labels.and_then(|labels| label_color(labels, scope)),
+        label_position: labels
+            .and_then(|labels| {
+                labels
+                    .child("dLblPos")
+                    .or_else(|| labels.child("dLbl")?.child("dLblPos"))
+            })
+            .and_then(|position| presentlib_ir::LineLabelPosition::parse(position.attr("val")?)),
         format: labels
             .and_then(|labels| labels.child("numFmt"))
             .and_then(|format| format.attr("formatCode"))
@@ -655,16 +689,13 @@ fn build_series(
         kind: placement.kind,
         secondary_axis: placement.secondary_axis,
         trendlines: parse_trendlines(ser, scope),
-        error_bars: parse_error_bars(ser, "y", placement.implicit_error_direction),
-        x_error_bars: parse_error_bars(ser, "x", false),
+        error_bars: parse_error_bars(ser, "y", placement.implicit_error_direction, scope),
+        x_error_bars: parse_error_bars(ser, "x", false, scope),
         smooth: ser.child("smooth").map_or(placement.smooth, |value| {
             value.attr("val").is_none_or(is_truthy)
         }),
-        marker: ser
-            .child("marker")
-            .and_then(|m| m.child("symbol"))
-            .and_then(|s| s.attr("val"))
-            .and_then(MarkerStyle::parse),
+        marker,
+        connect_points,
     }
 }
 
@@ -752,6 +783,11 @@ fn parse_axes(spec: &mut ChartSpec, plot_area: &XmlNode) {
                     AxisScale::Linear
                 },
                 log_base,
+                format: ax.child("numFmt")
+                    .filter(|fmt| !fmt.attr("sourceLinked").is_some_and(is_truthy))
+                    .and_then(|fmt| fmt.attr("formatCode"))
+                    .filter(|code| !matches!(*code, "0%" if matches!(spec.kind, ChartKind::StackedBar100 | ChartKind::StackedColumn100)))
+                    .map(str::to_owned),
                 major_unit: major_unit.filter(|_| !was_computed("majorUnit")),
                 label_interval: ax
                     .child("tickLblSkip")
@@ -914,13 +950,22 @@ mod tests {
 
     #[test]
     fn powerpoint_bar_series_recover_error_bars_with_an_implicit_direction() {
+        let theme = PptxTheme::default();
         let parse = |direction, implicit_direction| {
             let xml = format!(
                 r#"<ser><errBars>{direction}<errBarType val="both"/>
                 <errValType val="fixedVal"/><val val="2"/></errBars></ser>"#
             );
             let series = crate::xml_util::parse_xml(&xml).unwrap();
-            parse_error_bars(&series, "y", implicit_direction)
+            parse_error_bars(
+                &series,
+                "y",
+                implicit_direction,
+                ColorScope {
+                    theme: &theme,
+                    clr_map_ovr: None,
+                },
+            )
         };
         assert!(parse("", true).is_some());
         assert!(parse("", false).is_none());

@@ -17,7 +17,7 @@ Start with the [technical guide](guide/index.md) for complete decks and integrat
 1. [`api-reference.md`](api-reference.md): install, `init`, `dev`, `build`.
 2. [`html-reference.md`](html-reference.md): elements, attributes, charts, tables, SmartArt.
 3. [`css-reference.md`](css-reference.md): what CSS is supported and how it maps to PowerPoint.
-4. [`js-templates.md`](js-templates.md): load CSV or JSON, loop, and build components. Needs the CLI or Python. It does not run in the WebAssembly build.
+4. [`js-templates.md`](js-templates.md): load CSV or JSON, loop, and build components. Runs in the CLI, Python and the Playground, but not in the direct WebAssembly exports.
 
 ### I am changing the compiler
 1. [`rust-architecture.md`](rust-architecture.md): the crates and how they ship.
@@ -32,7 +32,7 @@ Start with the [technical guide](guide/index.md) for complete decks and integrat
 | [HTML reference](html-reference.md) | Document structure, elements, attributes, tables, charts, SmartArt, common mistakes |
 | [Slide transitions](transitions.md) | Native PowerPoint effects, timing, and browser playback |
 | [Object animations](animations.md) | CSS presets, JavaScript sequences, and editable PowerPoint timing |
-| [CSS reference](css-reference.md) | Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, unsupported features |
+| [CSS reference](css-reference.md) | Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, compatibility and editability |
 | [JavaScript and templates](js-templates.md) | Scripts, `loadCSV`/`loadJSON`, `{{ }}`, `p-for`, `p-if`, components, sandbox limits, errors |
 | [API reference](api-reference.md) | CLI commands and flags, Python `presentlib_rs`, WASM exports, diagnostics |
 | [Extending presentlib](extending.md) | Pipeline map, steps to add tags and properties, diagnostics, tests, checklist |
@@ -45,5 +45,5 @@ Start with the [technical guide](guide/index.md) for complete decks and integrat
 ## Conventions
 
 - Examples in these pages were run through `presentlib lint` and `build`. Examples live in [`../examples/`](../examples).
-- Anything the compiler ignores without a warning is called out in the "Common mistakes" and "Not supported" sections. Run `presentlib lint --strict` and `presentlib inspect` to confirm what was parsed.
+- Anything the compiler ignores without a warning is called out in the HTML reference's "Common mistakes" and the CSS reference's "Compatibility and editability" sections. Add `--fail-on-unsupported` to `lint` or `build` to make unsupported HTML and CSS fail. Run `presentlib lint --strict` and `presentlib inspect` to confirm what was parsed.
 - Where code and docs disagree, the Rust source in [`../crates/`](../crates) is correct. Please fix the docs.

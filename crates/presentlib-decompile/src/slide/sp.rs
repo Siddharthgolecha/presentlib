@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use presentlib_ir::{Animation, ShapeKind};
+use presentlib_ir::{Animation, ShapeKind, freeform::FreeformGeometry};
 use presentlib_layout::Rect;
 use presentlib_style::Background;
 
@@ -119,6 +119,51 @@ fn is_text_box(sp: &XmlNode) -> bool {
         .is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
 }
 
+fn recover_freeform(
+    properties: Option<&XmlNode>,
+    rect: Rect,
+    name: Option<&str>,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> (
+    Option<Box<FreeformGeometry>>,
+    Option<Box<presentlib_ir::freeform::NativeGeometryMetadata>>,
+) {
+    let custom = properties.and_then(|properties| properties.child("custGeom"));
+    let geometry = custom.and_then(|custom| super::freeform::parse_geometry(custom, rect));
+    if geometry.is_none() {
+        scope.warn(
+            ctx,
+            name.map(str::to_owned),
+            "a:custGeom",
+            "Custom vector path (<a:custGeom>) approximated as bounding rectangle".into(),
+        );
+    }
+    let native_geometry = if geometry.is_some() {
+        custom.and_then(|custom| recover_geometry_metadata(custom, name, scope, ctx))
+    } else {
+        None
+    };
+    (geometry.map(Box::new), native_geometry)
+}
+
+fn recover_geometry_metadata(
+    custom: &XmlNode,
+    name: Option<&str>,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+) -> Option<Box<presentlib_ir::freeform::NativeGeometryMetadata>> {
+    match super::freeform::parse_native_geometry(custom) {
+        Ok(metadata) => metadata.map(Box::new),
+        Err(reason) => {
+            scope.warn(ctx, name.map(str::to_owned), "a:custGeom", format!(
+                "Custom shape optional metadata was not preserved: {reason}; its valid path geometry was retained"
+            ));
+            None
+        }
+    }
+}
+
 pub(super) fn parse_sp(
     sp: &XmlNode,
     scope: &SlideScope<'_>,
@@ -179,12 +224,10 @@ pub(super) fn parse_sp(
 
     let (shape_kind, is_custom_geom) = detect_shape_kind(sp_pr, &mut style, rect);
     if is_custom_geom {
-        scope.warn(
-            ctx,
-            name.clone(),
-            "a:custGeom",
-            "Custom vector path (<a:custGeom>) approximated as bounding rectangle".into(),
-        );
+        (style.freeform, style.native_geometry) =
+            recover_freeform(sp_pr, rect, name.as_deref(), scope, ctx);
+    } else if let Some(custom) = sp_pr.and_then(|properties| properties.child("custGeom")) {
+        style.native_geometry = recover_geometry_metadata(custom, name.as_deref(), scope, ctx);
     }
 
     let parsed_tx = sp
@@ -235,7 +278,7 @@ pub(super) fn parse_sp(
 
     if (is_text_box(sp)
         || parsed_tx.as_ref().is_some_and(|tx| tx.display_math)
-        || (!has_visual_box && shape_kind == ShapeKind::Rect))
+        || (!has_visual_box && shape_kind == ShapeKind::Rect && base.style.freeform.is_none()))
         && let Some(tx) = parsed_tx
     {
         ctx.stats.text_boxes += 1;
@@ -243,7 +286,11 @@ pub(super) fn parse_sp(
     }
 
     let is_connector_target = spid.is_some_and(|id| scope.connector_targets.contains(&id));
-    if !has_visual_box && parsed_tx.is_none() && !is_connector_target {
+    if !has_visual_box
+        && parsed_tx.is_none()
+        && !is_connector_target
+        && base.style.freeform.is_none()
+    {
         // Invisible empty placeholder shape — skip
         return None;
     }

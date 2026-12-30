@@ -427,10 +427,20 @@ pub struct RichSpan {
     /// A block equation occupying its own text paragraph.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub display_math: bool,
+    /// Space before a display equation's native paragraph, in points.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub math_margin_top_pt: f32,
+    /// Space after a display equation's native paragraph, in points.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub math_margin_bottom_pt: f32,
     /// Dynamic slide field (`<slide-number />` or `<slide-count />`).
     pub field: Option<TextField>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_family: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub font_theme: Option<crate::ThemeFont>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub font_fallbacks: Vec<crate::FontChoice>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub font_size: Option<f32>,
     /// Resolved CSS line height of a styled inline box, in points.
@@ -452,6 +462,10 @@ pub struct RichSpan {
     pub ins: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub abbr: Option<String>,
+}
+
+fn is_zero(value: &f32) -> bool {
+    *value == 0.0
 }
 
 impl RichSpan {
@@ -653,6 +667,10 @@ pub enum NodeKind {
         to: Option<String>,
         from_anchor: Option<String>,
         to_anchor: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        from_site: Option<u8>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        to_site: Option<u8>,
         x1: Option<f32>,
         y1: Option<f32>,
         x2: Option<f32>,
@@ -706,6 +724,12 @@ pub enum NodeKind {
         #[serde(default = "default_stroke_width")]
         stroke_width: f32,
     },
+    Model3d {
+        src: String,
+        poster: String,
+        rotation: crate::model3d::ModelRotation,
+        view: Option<crate::model3d::ModelView>,
+    },
     Media {
         kind: MediaKind,
         src: String,
@@ -717,6 +741,13 @@ pub enum NodeKind {
         loop_playback: bool,
         #[serde(default)]
         muted: bool,
+        #[serde(
+            default,
+            skip_serializing_if = "crate::captions::CaptionPlacement::is_media"
+        )]
+        caption_placement: crate::captions::CaptionPlacement,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        tracks: Vec<crate::captions::CaptionTrack>,
     },
     /// Native PowerPoint Zoom navigation. Summary zooms list section names in `targets`.
     Zoom {
@@ -883,6 +914,7 @@ impl Node {
                     | NodeKind::Svg { .. }
                     | NodeKind::Icon { .. }
                     | NodeKind::Media { .. }
+                    | NodeKind::Model3d { .. }
                     | NodeKind::Chart { .. }
                     | NodeKind::Math { .. }
                     | NodeKind::Connector { .. }
@@ -946,6 +978,10 @@ impl Node {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeckMetadata {
+    /// `<deck start-slide-number="...">`: number assigned to physical slide 1.
+    /// `None` means the PowerPoint default, 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub start_slide_number: Option<u16>,
     #[serde(default)]
     pub author: Option<String>,
     #[serde(default)]
@@ -960,7 +996,8 @@ pub struct DeckMetadata {
 
 impl DeckMetadata {
     pub fn is_empty(&self) -> bool {
-        self.author.is_none()
+        self.start_slide_number.is_none()
+            && self.author.is_none()
             && self.subject.is_none()
             && self.company.is_none()
             && self.description.is_none()
@@ -1001,6 +1038,10 @@ pub struct SlideLayoutDef {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Slide {
+    /// `<slide hidden>`: retain the slide and its physical links, but omit it from sequential
+    /// slide-show navigation.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     #[serde(default)]

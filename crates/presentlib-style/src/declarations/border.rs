@@ -13,23 +13,27 @@ pub(super) fn apply_border_declaration(
     match name {
         "border" => apply_border_shorthand(v, style, theme),
         "border-style" => {
-            if let Some(bs) = parse_border_style(v) {
-                style.border_style = bs;
-            }
+            let Some(border_style) = parse_border_style(v) else {
+                return false;
+            };
+            style.border_style = border_style;
         }
         "border-width" => {
-            if let Ok(pt) = parse_pt(v)
-                && pt.is_finite()
-            {
-                style.border_width = pt.clamp(-10_000.0, 10_000.0);
+            let Ok(width) = parse_pt(v) else {
+                return false;
+            };
+            if !width.is_finite() {
+                return false;
             }
+            style.border_width = width.clamp(-10_000.0, 10_000.0);
         }
         "border-color" => {
-            if let Some(c) = theme.resolve_color(v) {
-                style.border_color = Some(c);
-                if style.border_width == 0.0 {
-                    style.border_width = 1.0;
-                }
+            let Some(color) = theme.resolve_color(v) else {
+                return false;
+            };
+            style.border_color = Some(color);
+            if style.border_width == 0.0 {
+                style.border_width = 1.0;
             }
         }
         _ => return apply_side_declaration(name, v, style, theme),
@@ -114,25 +118,29 @@ fn apply_side_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme:
     match property {
         SideProperty::Shorthand => apply_side_shorthand(slot, v, fallback, theme),
         SideProperty::Width => {
-            if let Ok(pt) = parse_pt(v)
-                && pt.is_finite()
-            {
-                ensure_side(slot, fallback).width = pt.clamp(-10_000.0, 10_000.0);
+            let Ok(width) = parse_pt(v) else {
+                return false;
+            };
+            if !width.is_finite() {
+                return false;
             }
+            ensure_side(slot, fallback).width = width.clamp(-10_000.0, 10_000.0);
         }
         SideProperty::Color => {
-            if let Some(c) = theme.resolve_color(v) {
-                let side = ensure_side(slot, fallback);
-                side.color = c;
-                if side.width == 0.0 {
-                    side.width = 1.0;
-                }
+            let Some(color) = theme.resolve_color(v) else {
+                return false;
+            };
+            let side = ensure_side(slot, fallback);
+            side.color = color;
+            if side.width == 0.0 {
+                side.width = 1.0;
             }
         }
         SideProperty::Style => {
-            if let Some(bs) = parse_border_style(v) {
-                ensure_side(slot, fallback).style = bs;
-            }
+            let Some(border_style) = parse_border_style(v) else {
+                return false;
+            };
+            ensure_side(slot, fallback).style = border_style;
         }
     }
     true

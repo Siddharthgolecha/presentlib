@@ -9,6 +9,23 @@ env:
   GIT_DEFAULT_HASH: sha256
 
 jobs:
+  plugin-version:
+    name: Check the agent plugin version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: The plugin version matches the workspace version
+        run: |
+          python3 - <<'PY'
+          import json, sys, tomllib
+          workspace = tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"]
+          plugin = json.load(open("plugins/presentlib/.claude-plugin/plugin.json"))["version"]
+          if plugin != workspace:
+              sys.exit(f"plugins/presentlib/.claude-plugin/plugin.json is {plugin}; the workspace is {workspace}")
+          print(f"plugin version {plugin} matches the workspace")
+          PY
   build:
     name: Build and verify ${{ matrix.target }}
     strategy:
@@ -61,7 +78,7 @@ jobs:
           retention-days: 14
 
   collect:
-    needs: build
+    needs: [plugin-version, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

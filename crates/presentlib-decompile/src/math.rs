@@ -121,31 +121,75 @@ fn write_atom(node: &XmlNode, out: &mut String) -> Option<()> {
                 if index > 0 {
                     out.push_str(r" \\ ");
                 }
-                write_sequence(row, out)?;
+                write_aligned_row(row, out)?;
             }
             out.push_str(r"\end{aligned}");
         }
         "groupChr" => write_brace(node, out)?,
-        "limLow" | "limUpp" => {
-            let expr = node.child("e")?.children_elements().next()?;
-            if expr.local_name != "groupChr" {
-                return None;
-            }
-            write_brace(expr, out)?;
-            out.push(if node.local_name == "limLow" {
-                '_'
-            } else {
-                '^'
-            });
-            write_group(node.child("lim")?, out)?;
+        "bar" if guide(node, "barPr", "pos") != Some("bot") => {
+            out.push_str(r"\bar");
+            write_group(node.child("e")?, out)?;
         }
+        "limLow" | "limUpp" => write_limit(node, out)?,
         _ => return None,
     }
     Some(())
 }
 
+fn write_limit(node: &XmlNode, out: &mut String) -> Option<()> {
+    let base = node.child("e")?;
+    let limit = node.child("lim")?;
+    let below = node.local_name == "limLow";
+    let mut children = base.children_elements();
+    if let Some(expr) = children.next().filter(|expr| expr.local_name == "groupChr")
+        && children.next().is_none()
+    {
+        write_brace(expr, out)?;
+        out.push(if below { '_' } else { '^' });
+        write_group(limit, out)
+    } else {
+        out.push_str(if below { r"\underset" } else { r"\overset" });
+        write_group(limit, out)?;
+        write_group(base, out)
+    }
+}
+
 fn guide<'a>(node: &'a XmlNode, props: &str, name: &str) -> Option<&'a str> {
     node.child(props)?.child(name)?.attr("val")
+}
+
+fn write_aligned_row(row: &XmlNode, out: &mut String) -> Option<()> {
+    for item in row.children_elements().filter(|item| is_omml(item)) {
+        if item.local_name == "r" {
+            let text = item.child("t")?.text_content();
+            let properties = || item.children_named("rPr");
+            if text.contains('&') && !properties().any(|pr| pr.child("nor").is_some()) {
+                // PowerPoint may merge the alignment tab with neighbouring math text.
+                for (index, cell) in text.split('&').enumerate() {
+                    if index != 0 {
+                        out.push('&');
+                    }
+                    write_literal(cell, out);
+                }
+                continue;
+            }
+            if properties().any(|pr| pr.child("aln").is_some()) {
+                out.push('&');
+            }
+        }
+        write_atom(item, out)?;
+        out.push(' ');
+    }
+    Some(())
+}
+
+fn write_literal(text: &str, out: &mut String) {
+    for ch in text.chars() {
+        if matches!(ch, '{' | '}' | '^' | '_' | '&' | '\\') {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
 }
 
 fn write_run(run: &XmlNode, out: &mut String) -> Option<()> {
@@ -190,12 +234,7 @@ fn write_run(run: &XmlNode, out: &mut String) -> Option<()> {
     } else if normal && balanced_braces(&text) {
         write!(out, r"\text{{{text}}}").ok()?;
     } else {
-        for ch in text.chars() {
-            if matches!(ch, '{' | '}' | '^' | '_' | '&' | '\\') {
-                out.push('\\');
-            }
-            out.push(ch);
-        }
+        write_literal(&text, out);
     }
     if bold {
         out.push('}');

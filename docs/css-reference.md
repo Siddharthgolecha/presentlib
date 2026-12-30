@@ -37,12 +37,13 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | Attribute | `[data-kind]`, `[data-kind="callout" i]` | Presence; operators `=`, `~=`, `\|=`, `^=`, `$=`, and `*=`. Supports `i` and `s` flags. |
 | Pseudo-classes | `:first-child`, `:last-child`, `:nth-child(2n + 1)`, `:nth-last-child(even)`, `:checked`, `:link`, `:dir(rtl)`, `:lang(en)` | Structural selectors count source elements from 1. `:checked` matches checked checkboxes, `:link` matches elements with `href`, `:dir()` matches inherited/authored `dir`, and `:lang()` matches BCP-47 prefixes. |
 | Selector functions | `:is(...)`, `:not(...)`, `:where(...)` | Nested selector lists; `:where()` contributes no specificity. |
-| Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)`, or `none`. Generates runs for text elements or text boxes for layout containers. |
+| Relational | `.card:has(> img)`, `h2:has(+ p)`, `li:has(~ li)` | Relative selectors with a descendant, `>`, `+` or `~` combinator. Specificity is that of its most specific argument. |
+| Generated text | `.card::before`, `.card::after` | `content` accepts quoted text, `attr(name)`, `counter(name)`, or `none`. Generates runs for text elements or text boxes for layout containers. |
 | Descendant | `slide .card p` | |
 | Child | `row > .card` | |
 | Adjacent / general sibling | `.label + p`, `.label ~ p` | Uses source order, including where Grid and Flexbox place items in a different order. |
 | List | `h1, h2` | |
-| `:root` | `:root { --accent: #0F62FE; }` | Only its `--custom` properties are used. Other declarations in a `:root` rule are discarded. |
+| `:root` | `:root { --accent: #0F62FE; }` | Its `--custom` properties and its `counter-reset` and `counter-increment` are used. Other declarations in a `:root` rule are discarded. |
 
 **Tag selectors accept these aliases:**
 
@@ -57,11 +58,18 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 | the root of a deck `<layout>` | `layout` |
 | a `<slot />` inside a `<layout>` | `slot` |
 
-`:has()`, runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
+`:has()` matches child, descendant, and sibling relationships in the expanded deck, with up to 32 comma-separated arguments. It cannot appear inside another `:has()`, `:is()`, `:not()` or `:where()`, and one unsupported argument invalidates the whole selector. Runtime states such as `:hover`, and pseudo-elements beyond `::before` and `::after` are unsupported. An unsupported selector in an ordinary selector list causes the rule to be skipped with a CSS advisory. `:is()` and `:where()` accept valid members of a mixed selector list.
 
-`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. PresentLib reports skipped at-rules such as `@import`, `@layer`, `@supports`, `@container`, and `@keyframes`.
+`@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. Import paths resolve relative to the importing file, which must be a linked or `--css` stylesheet; an `@import` inside an inline `<style>` is not resolved. Every `@import` must come before all style rules and `@layer` blocks; only a `@layer base, theme;` order statement may come before the first import, where it sets layer precedence across the imported files. Do not put layer statements between imports. A stylesheet can import at most 64 files. Remote and absolute paths, import modifiers such as `layer()` or media lists, and cycles are not supported and are reported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
+
+Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Omit the name to query the nearest eligible ancestor. The compiler tests the laid-out content width, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. Conditions test `width`, `min-width`, `max-width` or the `inline-size` spellings in absolute units, joined with `and`; comma-separated alternatives and height or orientation tests are not supported. This is a width-query subset, not general CSS containment.
+
+### Counters
+
+Use `counter-reset: figure` to start a decimal counter at zero, `counter-increment: figure` to advance it, and `content: "Figure " counter(figure)` in a generated label. Both counter properties accept an optional integer after each name. Reset on `:root` to carry numbering across slides, or on a slide or container to restart it in that scope. `counter()` prints decimal numbers only; `counters()` and list-style arguments are not supported. The numbers export as editable text.
 
 ## Cascade and inheritance
+
 
 ```mermaid
 flowchart TD
@@ -77,10 +85,10 @@ flowchart TD
 Declarations are applied in this order, and later steps win:
 
 1. Built-in defaults for the element kind (for example, rows are horizontal flex containers and `spacer` has `flex-grow: 1`).
-2. Stylesheet rules without `!important`, ordered by specificity, then stylesheet order, then rule order.
+2. Stylesheet rules without `!important`, ordered by cascade layer, then specificity, then stylesheet order, then rule order. Layers apply in the order they are first declared, and rules outside any `@layer` come after every layer, so they win.
 3. HTML presentational attributes.
 4. Inline `style`.
-5. Stylesheet rules with `!important`.
+5. Stylesheet rules with `!important`. For these the layer order is reversed: the first declared layer wins, and unlayered rules lose.
 6. Inline declarations with `!important`.
 
 Specificity is `(ids, classes plus pseudo-classes, tags)` summed over the whole selector and compared in that order.
@@ -103,7 +111,7 @@ The slide root takes the theme background, and its width and height are fixed to
 | (none) | A bare number is points. |
 | `auto` | Automatic size. |
 
-A 16:9 slide is 960 × 540 pt. `calc()`, `min()`, `max()`, and `clamp()` resolve compatible numbers, lengths, or percentages. Expressions mixing a percentage with an absolute length are reported unless the values resolve to the same unit. The `fr` unit is available in Grid tracks and PresentLib's `columns` attribute.
+A 16:9 slide is 960 × 540 pt. `calc()`, `min()`, `max()`, and `clamp()` resolve compatible numbers, lengths, or percentages. Width, height, min/max sizes and positional offsets also accept mixed percentages and lengths, such as `width: calc(100% - 20pt)`. Their percentage is resolved against the same containing box as a plain percentage on the property. The `fr` unit is available in Grid tracks and PresentLib's `columns` attribute.
 
 ## Colours and theme tokens
 
@@ -180,7 +188,8 @@ Declare variables in a `:root` rule:
 | `flex-flow` | Direction and wrapping | Shorthand for `flex-direction` and `flex-wrap`. |
 | `flex-wrap` | `nowrap`, `wrap`, `wrap-reverse` | |
 | `flex` | Grow, shrink, basis; `auto`, `none`, `initial` | A bare number retains PresentLib's legacy grow shorthand. |
-| `flex-grow`, `flex-shrink`, `flex-basis` | Nonnegative numbers for grow/shrink; length, percentage, or `auto` for basis | |
+| `flex-grow`, `flex-shrink` | Nonnegative numbers | |
+| `flex-basis` | Length, percentage, `auto`, or `content` | `content` measures the item before flex grow or shrink, rather than using its authored main-axis size. |
 | `order` | Integer | Flex/Grid placement. Source order breaks ties and remains the default PowerPoint object order. |
 | `align-items` | `start` (`flex-start`), `center`, `end` (`flex-end`), `stretch`, `baseline` | Cross axis. |
 | `align-self` | same as `align-items` | |
@@ -188,36 +197,42 @@ Declare variables in a `:root` rule:
 | `align-content` | Like `justify-content`, plus `stretch` | Aligns Grid tracks or wrapped Flexbox lines. |
 | `justify-items`, `justify-self` | Like `align-items` and `align-self` | Grid inline-axis alignment. |
 | `gap`, `row-gap`, `column-gap` | Lengths or percentages | `gap` accepts one value or row and column values. |
-| `grid-template-columns`, `grid-template-rows`, `grid-auto-columns`, `grid-auto-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat(N, tracks)` | Explicit `auto` retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic. |
+| `grid-template-columns`, `grid-template-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat()` | `repeat(auto-fit, minmax(160pt, 1fr))` collapses empty tracks. `auto-fill` keeps them. Each track on an axis with auto-repeat needs a fixed length or percentage in at least one size bound. |
+| `grid-auto-columns`, `grid-auto-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat(N, tracks)` | Sets implicit track sizes. |
 | `grid-row`, `grid-column`, `grid-row-start`, `grid-row-end`, `grid-column-start`, `grid-column-end` | Numbered lines, `span N`, `auto` | Negative indices count from the end of the explicit grid. |
 | `grid-template-areas`, `grid-area` | Quoted rows and area names, or numbered placement for `grid-area` | Areas must be rectangular. |
 | `grid-auto-flow` | `row`, `column`, optionally `dense` | Controls placement of otherwise unpositioned items. |
 
 Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.
 
-A Flexbox line with automatic main-axis margins and positive free space can place items one gap closer to the start for each preceding item than a browser does. Use a zero main-axis gap on lines that rely on automatic margins for edge alignment.
+An explicit `auto` track retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic.
 
 ### Box model and position
 
 | Property | Values | Notes |
 |---|---|---|
 | `width`, `height` | length, `%`, `auto` | |
-| `min-width`, `max-width`, `min-height`, `max-height` | length, `%` | |
+| `min-width`, `max-width`, `min-height`, `max-height` | length, `%`, `min-content`, `max-content` | Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here. |
 | `padding`, `margin` | 1 to 4 lengths or percentages | `margin` also accepts `auto`. |
 | `aspect-ratio` | Positive ratio, such as `16 / 9` | Used during layout. |
 | `box-sizing` | `border-box`, `content-box` | Applies to layout padding. PresentLib's decorative strokes are drawn over the box edge. |
 | `padding-top`, `padding-right`, `padding-bottom`, `padding-left` | Length or percentage | |
 | `margin-top`, `margin-right`, `margin-bottom`, `margin-left` | Length, percentage, or `auto` | |
+| `margin-inline`, `margin-block`, `padding-inline`, `padding-block` | One value for both sides or two for start and end; also available as `*-start` and `*-end` longhands | In horizontal writing, inline sides follow the computed text direction. Logical and physical declarations obey the same cascade order. |
+| `margin-inline-start`, `margin-inline-end`, `margin-block-start`, `margin-block-end` | Length, percentage, or `auto` | A single logical margin. |
+| `padding-inline-start`, `padding-inline-end`, `padding-block-start`, `padding-block-end` | Length or percentage | A single logical padding. |
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
-| `z-index` | integer | Stable-sorts sibling paint order in PPTX and SVG. |
+| `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |
+| `container-type` | `normal`, `inline-size` | Opt in to content-width `@container` queries. |
+| `container-name` | identifier list or `none` | Names an inline-size container for its descendants. |
 
 ### Visual
 
 | Property | Values | Notes |
 |---|---|---|
 | `background`, `background-color` | colour, `linear-gradient(...)`, `radial-gradient(...)`, `url(...)`, `none`, `transparent` | See below. |
-| `background-image` | `url("file.png")`, `none` | Embedded as a picture fill (PPTX) and clipped `<image>` (SVG). |
+| `background-image` | `url("file.png")`, one gradient above a URL, `none` | The picture stays editable in PPTX. SVG clips it to the painted geometry. |
 | `background-size` | `cover` (default), `contain`, `stretch` | Used with `background-image`. |
 | `border` | `none`, or width, style (`solid`, `dashed`, `dotted`), and colour (`1pt dashed #E0E0E0`) | |
 | `border-style` | `solid`, `dashed`, `dotted` | |
@@ -227,11 +242,11 @@ A Flexbox line with automatic main-axis margins and positive free space can plac
 | `border-radius`, `border-top-left-radius`, `border-top-right-radius`, `border-bottom-right-radius`, `border-bottom-left-radius` | Lengths and percentages; elliptical shorthand with `/` | Rectangular shapes, text boxes, and picture geometry can retain independent corner radii. |
 | `box-shadow` | One outer shadow and optionally one `inset` shadow | Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
-| `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Rotation applies to supported leaf shapes and text. Scaling and flips apply to supported unlabelled shapes and pictures. Combinations that shear content are skipped. |
-| `clip-path` | `inset()` on images | Rectangular insets use the native picture crop. Rounded and arbitrary clip paths are skipped. |
+| `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped. |
+| `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon of 3 to 1024 points with percentage or length coordinates becomes an editable picture mask, intersected with any crop. `evenodd` fill is not supported, and on other elements `clip-path` is skipped with an advisory. |
 | `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
-**Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`.
+**Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
 
 - The linear angle is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0).
 - A radial gradient centre is `at <x>% <y>%` (or `center`, `left`, `right`, `top`, `bottom`); the default is `50% 50%`. It maps to `<a:path path="circle">` in PPTX and `<radialGradient>` in SVG.
@@ -263,11 +278,13 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | Property | Values | Notes |
 |---|---|---|
 | `color` | colour | Inherited. |
-| `font-family`, `font` | family name, or `heading` / `body` / `mono` | Only the first family in a list is used. Inherited. |
+| `font-family`, `font` | Comma-separated family names, generic families, or `heading` / `body` / `mono` | Tries the list in order for editable text, including when an available face lacks a glyph. Quote names containing commas. Inherited. |
 | `font-size` | length | A bare number is points. Inherited. |
 | `font-weight` | `light` (300), `normal`/`regular` (400), `medium` (500), `semibold` (600), `bold` (700, 800, 900) | Inherited. |
 | `font-style` | `italic` | Anything else clears italic. Inherited. |
-| `line-height` | Multiplier, length, percentage, or `normal` | Lengths become exact point spacing. Multipliers and percentages become proportional spacing divided by 1.2, because PowerPoint's single spacing is 1.2 times the font size, so `1.35` is written as 112.5%. Lines are never tighter than 1.05 times the font size. Inherited. |
+| `line-height` | Multiplier, length, percentage, or `normal` | Multipliers become proportional PowerPoint spacing (for example, `0.9` becomes 75% of single spacing). Lengths and percentages resolve to exact points. Presentlib reports when it raises spacing to its minimum of `0.25` or `1pt` respectively. Inherited by text and tables. |
+| `text-overflow` | `clip`, `ellipsis` | `ellipsis` shortens fixed-width text to one line, even with `line-clamp` set; `overflow` and `white-space: nowrap` are not needed. Not inherited. |
+| `line-clamp` | Positive line count or `none` | Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text. `-webkit-line-clamp` is not accepted. Clamping works on single-column, unrotated text and warns elsewhere. Text that is actually shortened produces a warning, so `--strict` fails: clamp only where losing the end of the text is acceptable. Not inherited. |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
 | `text-align` | `left`, `center`, `right`, `start`, `end`, `justify` | Inherited. `start` and `end` follow the text direction. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |
@@ -359,7 +376,7 @@ Apply these properties to a `slide` selector or a slide’s inline style. See th
 
 ## Compatibility and editability
 
-PresentLib 0.6 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories. The existing `--strict` checks still act on layout warnings and errors.
+PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compatibility baseline. The property and selector tables above list the accepted values. CSS diagnostics are advisories by default. Use `build --fail-on-unsupported` or `lint --fail-on-unsupported` to turn the advisories for unsupported or lowered HTML tags, CSS selectors, declarations, values, at-rules and `<source>` media queries, undefined components and invalid masks into errors with source locations. Notices about `@import` order, missing imported files, cycles and the import limit stay advisories. `--strict` checks layout warnings and errors.
 
 | CSS feature | Applies to | SVG preview | PowerPoint and editability |
 |---|---|---|---|
@@ -369,19 +386,23 @@ PresentLib 0.6 uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its co
 | `@font-face` with local fonts | Text | Embedded font when readable | Editable text, with embedding subject to font permissions |
 | Flexbox, `order`, Grid tracks, named areas and auto-flow | Containers and layout items | Resolved positions | Native objects at fixed positions. Overlapping items with a CSS `order` override keep authored paint order unless `z-index` changes it. |
 | Sizing, spacing, `aspect-ratio`, `position`, and `z-index` | Layout boxes | Resolved geometry and paint order | Native positions and paint order |
-| `::before` / `::after` with strings or `attr()` | Text and layout containers | Text spans or text boxes | Editable runs or text boxes |
+| `::before` / `::after` with strings, `attr()` or `counter()` | Text and layout containers | Text spans or text boxes | Editable runs or text boxes |
+| `text-overflow: ellipsis`, `line-clamp` | Fixed-width, single-column text boxes | Shortened text | Editable visible text; truncation is reported as a warning |
 | `white-space`, `line-height`, and inline typography | Text runs and paragraphs | Text spans and spacing | Editable text and paragraph spacing. Font substitution and later edits can change wrapping. |
 | Cell fills, text formatting, and structural selectors | Native tables and cells | Cell fills and formatted text | Editable cells and retained merges |
 | Item fills, borders, and text colour | Explicit SmartArt items | Styled items | Native SmartArt item styling |
-| Solid and single gradient backgrounds, `background-image` | Shape and box fills | SVG paint or clipped image | Native fill on an editable shape |
+| Solid and gradient backgrounds, `background-image` | Shape and box fills | SVG paint and clipped image | Native editable fills, grouped for a gradient-over-picture background |
 | Border sides and independent corner radii | Boxes and supported shapes, text and picture outlines | Strokes and paths | Editable lines or freeform geometry |
 | One outer and one inset `box-shadow` with zero spread | Supported shapes and boxes | SVG filters | Native editable effects |
 | `opacity` | Fills and strokes | Paint alpha | Native paint transparency |
-| `object-fit`, `object-position`, rectangular `clip-path: inset()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop |
-| `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures and translated subtrees | Transformed geometry | Editable transforms. Scaling live text, general group rotation and shear are skipped. |
-| `:has()`, `:hover`, and other browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
-| `@import`, `@layer`, `@supports`, `@container`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
-| Layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
+| `object-fit`, `object-position`, `clip-path: inset()` and `polygon()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and polygon mask |
+| `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures, explicit groups and translated subtrees | Transformed geometry | Uniform scaling of explicit groups stays editable. Unsupported text scaling and shear are diagnosed. |
+| `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
+| `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
+| Project-local `@import` and `@layer` | Stylesheet rules | Resolved during compilation | Editable styled objects |
+| `@container` width queries | Stylesheet rules | Resolved against the container's laid-out content width, including percentage, Flexbox and Grid sizes | Editable styled objects |
+| `@supports`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
+| Other layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
 | Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |
 
 PowerPoint decompilation recovers supported resolved styles and geometry. It cannot reconstruct the originating CSS cascade, variable scopes, or layout rules from the slide.

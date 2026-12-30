@@ -1,10 +1,68 @@
 //! Geometry of native tables: cell rectangles and measured row heights fitted to a frame.
 
-use crate::Rect;
+use presentlib_ir::{TableCell, TextDir};
+use presentlib_style::CaptionSide;
+
+use crate::{LayoutNode, Rect};
+
+const CAPTION_HEIGHT_PT: f32 = 18.0;
+const CAPTION_GAP_PT: f32 = 4.0;
+const MIN_CAPTIONED_GRID_HEIGHT_PT: f32 = 20.0;
+
+/// The reserved space and position of a table caption.
+pub struct TableCaption {
+    table: Rect,
+    side: CaptionSide,
+}
+
+impl TableCaption {
+    pub fn new(table: Rect, side: CaptionSide) -> Self {
+        Self { table, side }
+    }
+
+    pub fn grid_rect(&self) -> Rect {
+        let reserved = CAPTION_HEIGHT_PT + CAPTION_GAP_PT;
+        let mut grid = self.table;
+        if self.side == CaptionSide::Top {
+            grid.y += reserved;
+        }
+        grid.height = (grid.height - reserved).max(MIN_CAPTIONED_GRID_HEIGHT_PT);
+        grid
+    }
+
+    /// Position the caption relative to the grid as rendered by the output backend.
+    pub fn rect(&self, grid: Rect) -> Rect {
+        let y = if self.side == CaptionSide::Bottom {
+            grid.y + grid.height + CAPTION_GAP_PT
+        } else {
+            self.table.y
+        };
+        Rect {
+            y,
+            height: CAPTION_HEIGHT_PT,
+            ..self.table
+        }
+    }
+}
+
+/// Cell frames in the table's reading direction, including measured rows and merged cells.
+pub fn resolve_table_cell_frames(
+    table: &LayoutNode,
+    rows: &[Vec<TableCell>],
+    weights: &[f32],
+    frame: Rect,
+) -> Vec<Vec<Option<Rect>>> {
+    let mut cells =
+        table_cell_rectangles_with_heights(rows, weights, frame, &table.table_row_heights_pt);
+    if table.style.dir == TextDir::Rtl {
+        mirror_table_cells(&mut cells, frame);
+    }
+    cells
+}
 
 /// Resolved geometry of a visible native table cell. Covered merge placeholders are `None`.
 pub fn table_cell_rectangles(
-    rows: &[Vec<presentlib_ir::TableCell>],
+    rows: &[Vec<TableCell>],
     weights: &[f32],
     rect: Rect,
 ) -> Vec<Vec<Option<Rect>>> {
@@ -14,7 +72,7 @@ pub fn table_cell_rectangles(
 /// Cell geometry using measured row heights, rescaled to the rendered frame.
 /// Empty or mismatched heights retain the legacy uniform geometry.
 pub fn table_cell_rectangles_with_heights(
-    rows: &[Vec<presentlib_ir::TableCell>],
+    rows: &[Vec<TableCell>],
     weights: &[f32],
     rect: Rect,
     heights: &[f32],
@@ -68,7 +126,7 @@ struct TableGrid {
 impl TableGrid {
     /// Rectangle of the cell at (`ri`, `ci`), spanning its clamped colspan and rowspan.
     /// Merge placeholders have no rectangle of their own.
-    fn cell_rect(&self, cell: &presentlib_ir::TableCell, ri: usize, ci: usize) -> Option<Rect> {
+    fn cell_rect(&self, cell: &TableCell, ri: usize, ci: usize) -> Option<Rect> {
         if cell.merged_h || cell.merged_v {
             return None;
         }

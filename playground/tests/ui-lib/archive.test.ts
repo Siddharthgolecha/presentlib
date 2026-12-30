@@ -93,6 +93,14 @@ describe("archive round trip", () => {
   it("rejects non-UTF-8 text files", () => {
     expect(err(importProjectZip(zipSync({ "deck.html": new Uint8Array([0xff, 0xfe, 0xfd]) })))).toMatch(/UTF-8/);
   });
+
+  it("rejects accidental corruption of stored entry contents", () => {
+    const bytes = zipSync({ "deck.html": [strToU8("<deck/>"), { level: 0 }] });
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const dataStart = 30 + view.getUint16(26, true) + view.getUint16(28, true);
+    bytes[dataStart + 1] = "x".charCodeAt(0);
+    expect(err(importProjectZip(bytes))).toMatch(/checksum mismatch/);
+  });
 });
 
 describe("archive rejects hostile input", () => {

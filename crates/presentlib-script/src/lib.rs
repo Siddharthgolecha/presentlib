@@ -7,6 +7,7 @@
 mod expander;
 mod extensions;
 pub use extensions::{ExtensionContext, ExtensionRegistry, register_review_extensions};
+mod modules;
 mod runtime;
 mod sources;
 
@@ -38,6 +39,12 @@ pub enum ScriptError {
     Io { path: String, message: String },
     #[error("Invalid p-for syntax '{0}' (expected 'item in expr' or '(item, i) in expr')")]
     InvalidFor(String),
+    #[error(
+        "Unsupported p-for input type '{0}' (expected an array, plain object, or nonnegative integer)"
+    )]
+    UnsupportedForInput(String),
+    #[error("Duplicate component prop name '{0}'")]
+    DuplicateComponentProp(String),
 }
 
 impl ScriptError {
@@ -73,7 +80,11 @@ pub fn needs_expansion(nodes: &[RawNode], known_components: &[&str]) -> bool {
                 {
                     return true;
                 }
-                if el.attrs.contains_key("p-for") || el.attrs.contains_key("p-if") {
+                if el.attrs.contains_key("p-for")
+                    || el.attrs.contains_key("p-if")
+                    || el.attrs.contains_key("p-style-vars")
+                    || el.attrs.keys().any(|name| name.starts_with("bind:"))
+                {
                     return true;
                 }
                 if el
@@ -144,6 +155,9 @@ pub fn expand_dom_with_extensions(
     // Pass 1: collect deck-local <script> blocks and <component> definitions (overriding stdlib)
     let mut scripts = preloaded_scripts;
     collect_scripts_and_components(nodes, base_dir, &mut scripts, &mut components)?;
+    if scripts.iter().any(|source| source.module) {
+        modules::install_module_loader(&runtime, base_dir);
+    }
     run_scripts(&context, &scripts, &timed_out)?;
 
     // Pass 2: recursively expand p-for, p-if, <component>, and {{ expr }}
@@ -182,6 +196,144 @@ mod tests {
     }
 
     #[test]
+    fn imports_project_modules_and_publishes_only_entry_exports() {
+        let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/guide/05-data-driven-decks/modules");
+        let nodes = [
+            el("script", &[("type", "module"), ("src", "scripts/summary.js")], vec![]),
+            el("script", &[("type", "module"), ("src", "./scripts/summary.js")], vec![]),
+            el("script", &[("type", "module")], vec![RawNode::Text(
+                "import { total as initial } from './scripts/summary.js';
+                  export let count = initial;
+                  export function increase() { count++; return count; }".into(),
+            )]),
+            el("script", &[], vec![RawNode::Text("const classic = 'classic';".into())]),
+            RawNode::Text(
+                "{{ moduleExports.default }} / {{ total }} / {{ increase() }} / {{ count }} / {{ typeof rows }} / {{ classic }}".into(),
+            ),
+        ];
+        let expanded = expand_dom(&nodes, Some(&base)).unwrap();
+        assert!(matches!(
+            expanded.as_slice(),
+            [RawNode::Text(text)] if text == "Library visits by branch / 2180 / 2181 / 2181 / undefined / classic"
+        ));
+    }
+
+    #[test]
+    fn namespaced_modules_keep_live_exports_without_claiming_globals() {
+        let nodes = [
+            el("script", &[], vec![RawNode::Text("const total = 99;".into())]),
+            el("script", &[("type", "module"), ("namespace", "sales")], vec![RawNode::Text(
+                "export default 'sales'; export let total = 2; export function next() { return ++total; }".into(),
+            )]),
+            el("script", &[("type", "module"), ("namespace", "costs")], vec![RawNode::Text(
+                "export default 'costs'; export const total = 4;".into(),
+            )]),
+            RawNode::Text("{{ moduleExports.sales.default }} {{ moduleExports.costs.default }} {{ moduleExports.sales.next() }} {{ moduleExports.sales.total }} {{ moduleExports.costs.total }} {{ total }}".into()),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        assert!(
+            matches!(expanded.as_slice(), [RawNode::Text(text)] if text == "sales costs 3 3 4 99")
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_module_namespaces() {
+        let module = el(
+            "script",
+            &[("type", "module"), ("namespace", "sales")],
+            vec![RawNode::Text("export default 'sales';".into())],
+        );
+        let nodes = [module.clone(), module];
+        let error = expand_dom(&nodes, None).unwrap_err().to_string();
+        assert!(
+            error.contains("Duplicate deck module namespace: sales"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn rejects_module_exports_that_shadow_classic_lexical_bindings() {
+        let nodes = [
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text("const total = 12;".into())],
+            ),
+            el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text("export const total = 34;".into())],
+            ),
+            el("p", &[], vec![RawNode::Text("{{ total }}".into())]),
+        ];
+
+        let error = expand_dom(&nodes, None).unwrap_err().to_string();
+        assert!(
+            error.contains("Duplicate deck module export: total"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn allows_reserved_word_module_export_aliases_through_namespace() {
+        let nodes = [
+            el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text(
+                    "const value = 1; export { value as class };".into(),
+                )],
+            ),
+            el(
+                "p",
+                &[],
+                vec![RawNode::Text("{{ moduleExports.class }}".into())],
+            ),
+        ];
+
+        let expanded = expand_dom(&nodes, None).unwrap();
+        assert!(matches!(
+            expanded.as_slice(),
+            [RawNode::Element(el)] if matches!(el.children.as_slice(), [RawNode::Text(text)] if text == "1")
+        ));
+    }
+
+    #[test]
+    fn rejects_classic_lexicals_that_shadow_prior_module_exports() {
+        let nodes = [
+            el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text("export const total = 34;".into())],
+            ),
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text("const total = 12;".into())],
+            ),
+        ];
+
+        let error = expand_dom(&nodes, None).unwrap_err().to_string();
+        assert!(error.contains("redeclaration of 'total'"), "{error}");
+    }
+
+    #[test]
+    fn rejects_nonproject_module_specifiers_with_entry_location() {
+        for specifier in ["../outside.js", "package", "https://example.test/script.js"] {
+            let nodes = [el(
+                "script",
+                &[("type", "module")],
+                vec![RawNode::Text(format!("import {specifier:?};"))],
+            )];
+            let error = expand_dom(&nodes, None).unwrap_err().to_string();
+            assert!(error.contains("<deck>:"), "{error}");
+            assert!(error.contains(specifier), "{error}");
+            assert!(error.contains("inside the project"), "{error}");
+        }
+    }
+
+    #[test]
     fn recursive_components_and_oversized_arrays_fail_cleanly() {
         let recursive = vec![
             el(
@@ -202,6 +354,18 @@ mod tests {
                 Err(ScriptError::ExpansionLimit(_))
             ));
         }
+        let object = vec![el(
+            "box",
+            &[(
+                "p-for",
+                "(value, key) in Object.fromEntries(Array.from({ length: 5001 }, (_, i) => [String(i), i]))",
+            )],
+            vec![],
+        )];
+        assert!(matches!(
+            expand_dom(&object, None),
+            Err(ScriptError::ExpansionLimit("p-for object length"))
+        ));
     }
 
     #[test]
@@ -259,6 +423,248 @@ mod tests {
             panic!("expected one paragraph");
         };
         assert!(matches!(item.children.as_slice(), [RawNode::Text(text)] if text == "4 true"));
+    }
+
+    #[test]
+    fn p_for_iterates_plain_objects_in_own_enumerable_key_order() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const items = { b: 'bee', 10: 'ten', 2: 'two', a: 'aye' }; Object.defineProperty(items, 'hidden', { value: 'no', enumerable: false }); Object.defineProperty(Object.prototype, 'inherited', { value: 'no', configurable: true }); items[Symbol('key')] = 'no';".into(),
+                )],
+            ),
+            el(
+                "p",
+                &[("p-for", "(value, key) in items")],
+                vec![RawNode::Text("{{ key }}={{ value }}".into())],
+            ),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let rows = expanded
+            .iter()
+            .filter_map(|node| match node {
+                RawNode::Element(element) => match element.children.as_slice() {
+                    [RawNode::Text(text)] => Some(text.as_str()),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(rows, ["2=two", "10=ten", "b=bee", "a=aye"]);
+    }
+
+    #[test]
+    fn p_for_keeps_array_and_count_inputs_and_rejects_unsupported_inputs() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text("const items = ['a', 'b'];".into())],
+            ),
+            el(
+                "i",
+                &[("p-for", "(item, index) in items")],
+                vec![RawNode::Text("{{ index }}={{ item }}".into())],
+            ),
+            el(
+                "b",
+                &[("p-for", "n in 2")],
+                vec![RawNode::Text("{{ n }}".into())],
+            ),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let values = expanded
+            .iter()
+            .filter_map(|node| match node {
+                RawNode::Element(element) => match element.children.as_slice() {
+                    [RawNode::Text(text)] => Some(text.as_str()),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(values, ["0=a", "1=b", "0", "1"]);
+
+        for expression in [
+            "item in 'text'",
+            "item in null",
+            "item in true",
+            "item in new Date()",
+        ] {
+            let nodes = vec![el("p", &[("p-for", expression)], vec![])];
+            assert!(
+                matches!(
+                    expand_dom(&nodes, None),
+                    Err(ScriptError::UnsupportedForInput(_))
+                ),
+                "{expression}"
+            );
+        }
+    }
+
+    #[test]
+    fn typed_component_bindings_preserve_javascript_values_and_identity() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const original = { answer: 42 }; const enabled = false; const special = { safe: true };".into(),
+                )],
+            ),
+            el(
+                "component",
+                &[("name", "card")],
+                vec![el(
+                    "p",
+                    &[],
+                    vec![RawNode::Text(
+                        "{{ props.object === original }}|{{ object === original }}|{{ props.count === 2 }}|{{ props.enabled === false }}|{{ Object.prototype.hasOwnProperty.call(props, '__proto__') && props.__proto__ === special }}".into(),
+                    )],
+                )],
+            ),
+            el(
+                "card",
+                &[
+                    ("bind:object", "{{ original }}"),
+                    ("bind:count", "{{ 2 }}"),
+                    ("bind:enabled", "{{ enabled }}"),
+                    ("bind:__proto__", "{{ special }}"),
+                ],
+                vec![],
+            ),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let RawNode::Element(card) = &expanded[0] else {
+            panic!("expected component root");
+        };
+        assert!(
+            matches!(card.children.as_slice(), [RawNode::Text(text)] if text == "true|true|true|true|true")
+        );
+    }
+
+    #[test]
+    fn component_bindings_reject_duplicate_normalized_prop_names() {
+        let nodes = vec![
+            el("component", &[("name", "card")], vec![el("p", &[], vec![])]),
+            el(
+                "card",
+                &[("bind:some-prop", "{{ 1 }}"), ("bind:some_prop", "{{ 2 }}")],
+                vec![],
+            ),
+        ];
+        assert!(matches!(
+            expand_dom(&nodes, None),
+            Err(ScriptError::DuplicateComponentProp(name)) if name == "some_prop"
+        ));
+
+        let nodes = vec![
+            el("component", &[("name", "card")], vec![el("p", &[], vec![])]),
+            el(
+                "card",
+                &[("value", "plain"), ("bind:value", "{{ 2 }}")],
+                vec![],
+            ),
+        ];
+        assert!(matches!(
+            expand_dom(&nodes, None),
+            Err(ScriptError::DuplicateComponentProp(name)) if name == "value"
+        ));
+    }
+
+    #[test]
+    fn p_style_vars_adds_only_safe_scalar_custom_properties() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const vars = { '--accent': '#ff0000', '--gap': 12, '--enabled': true, 'not valid': 'ignored' };".into(),
+                )],
+            ),
+            el(
+                "style",
+                &[],
+                vec![RawNode::Text(".title { color: {{ vars.accent }} }".into())],
+            ),
+            el(
+                "p",
+                &[
+                    ("style", "color: var(--accent)"),
+                    ("p-style-vars", "{{ vars }}"),
+                ],
+                vec![],
+            ),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        assert!(matches!(
+            expanded.first(),
+            Some(RawNode::Element(element)) if element.tag == "style" && matches!(element.children.as_slice(), [RawNode::Text(text)] if text == ".title { color: {{ vars.accent }} }")
+        ));
+        let RawNode::Element(element) = &expanded[1] else {
+            panic!("expected element");
+        };
+        assert_eq!(
+            element.attrs.get("style").map(String::as_str),
+            Some("color: var(--accent); --accent: #ff0000; --gap: 12; --enabled: true")
+        );
+        assert!(!element.attrs["style"].contains("not valid"));
+    }
+
+    #[test]
+    fn p_style_vars_rejects_collisions_injection_and_non_scalar_values() {
+        for (style, expression, expected) in [
+            (
+                "--accent: blue",
+                "({ '--accent': 'red' })",
+                "collides with an authored inline style",
+            ),
+            (
+                "",
+                "({ '--accent': 'red; --other: blue' })",
+                "one safe CSS declaration value",
+            ),
+            (
+                "",
+                "({ '--accent': { value: 'red' } })",
+                "values must be strings, finite numbers, or booleans",
+            ),
+        ] {
+            let nodes = vec![el(
+                "p",
+                &[
+                    ("style", style),
+                    ("p-style-vars", &format!("{{{{ {expression} }}}}")),
+                ],
+                vec![],
+            )];
+            let error = expand_dom(&nodes, None).unwrap_err().to_string();
+            assert!(error.contains(expected), "{error}");
+        }
+
+        let component_collision = vec![
+            el(
+                "component",
+                &[("name", "card")],
+                vec![el("p", &[("style", "--accent: blue")], vec![])],
+            ),
+            el(
+                "card",
+                &[("p-style-vars", "{{ { '--accent': 'red' } }}")],
+                vec![],
+            ),
+        ];
+        let error = expand_dom(&component_collision, None)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            error.contains(
+                "collides with an authored inline style declaration on the component root"
+            ),
+            "{error}"
+        );
     }
 
     #[test]

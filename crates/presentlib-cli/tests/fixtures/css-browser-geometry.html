@@ -7,10 +7,33 @@ slide { display: flex; flex-direction: column; align-items: start; padding: 0; g
 [data-area="primary" i] { grid-area: primary; background: #317569; }
 #top { grid-area: top; background: #705631; }
 #bottom { grid-area: bottom; background: #573470; }
-#row { display: flex; width: 300pt; height: 40pt; gap: 0; }
+#row { display: flex; width: 300pt; height: 40pt; gap: 16pt; }
 #row > shape { flex: 0 0 40pt; min-width: 0; height: 30pt; }
 #later { order: 2; margin-left: auto; background: #313f70; }
 #earlier { background: #703144; }
+#cards { display: grid; width: 560pt; height: 50pt; grid-template-columns: repeat(auto-fit, minmax(160pt, 1fr)); gap: 10pt; }
+#card-start { background: #2e6c48; }
+#card-end { background: #305b83; }
+#variants { display: flex; flex-direction: row; gap: 20pt; }
+.variant { display: flex; flex-flow: row nowrap; flex: none; align-items: center; gap: 10pt; width: 120pt; height: 120pt; }
+.variant > shape { flex: none; width: 20pt; height: 20pt; background: #151515; }
+#reverse { flex-direction: row-reverse; }
+#rtl { direction: rtl; }
+#rtl-reverse { direction: rtl; flex-direction: row-reverse; }
+#column { direction: rtl; flex-direction: column; }
+#column-reverse { direction: rtl; flex-direction: column-reverse; }
+#reverse-last { margin-right: auto; background: #76513a; }
+#rtl-last { margin-right: auto; background: #3a5167; }
+#rtl-reverse-last { margin-left: auto; background: #37513a; }
+#column-last { margin-top: auto; background: #51463a; }
+#column-reverse-last { margin-bottom: auto; background: #71465a; }
+#reverse-middle { background: #246530; }
+#rtl-middle { background: #236530; }
+#rtl-reverse-middle { background: #226530; }
+#column-middle { background: #216530; }
+#column-reverse-middle { background: #206530; }
+#offset-parent { position: relative; width: 300pt; height: 100pt; }
+#offset { position: absolute; left: clamp(5pt, calc(20% - 10pt), 70pt); top: calc(30% + 5pt); width: min(80pt, max(40pt, calc(25% - 10pt))); height: 20pt; background: #785437; }
 </style>
 <slide>
 <grid id="matrix">
@@ -19,5 +42,14 @@ slide { display: flex; flex-direction: column; align-items: start; padding: 0; g
   <shape id="bottom"></shape>
 </grid>
 <row id="row"><shape id="later"></shape><shape id="earlier"></shape></row>
+<grid id="cards"><shape id="card-start"></shape><shape id="card-end"></shape></grid>
+<row id="variants">
+  <box class="variant" id="reverse"><shape></shape><shape id="reverse-middle"></shape><shape id="reverse-last"></shape></box>
+  <box class="variant" id="rtl"><shape></shape><shape id="rtl-middle"></shape><shape id="rtl-last"></shape></box>
+  <box class="variant" id="rtl-reverse"><shape></shape><shape id="rtl-reverse-middle"></shape><shape id="rtl-reverse-last"></shape></box>
+  <box class="variant" id="column"><shape></shape><shape id="column-middle"></shape><shape id="column-last"></shape></box>
+  <box class="variant" id="column-reverse"><shape></shape><shape id="column-reverse-middle"></shape><shape id="column-reverse-last"></shape></box>
+</row>
+<box id="offset-parent"><shape id="offset"></shape></box>
 </slide>
 </deck>

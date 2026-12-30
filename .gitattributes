@@ -1,3 +1,9 @@
 # Agent skill and plugin marketplace: installed from the repository with git, not shipped in release source archives.
 /.claude-plugin export-ignore
 /plugins export-ignore
+
+# Keep source fixtures and embedded text assets byte-stable on Windows.
+*.html text eol=lf
+*.css text eol=lf
+*.svg text eol=lf
+*.js text eol=lf

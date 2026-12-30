@@ -503,6 +503,20 @@ fn parse_paragraph_spans(
             if let Some(latex) = crate::math::equation_latex(equation) {
                 let mut span = RichSpan::plain(latex.trim());
                 span.math = Some(span.text.clone());
+                span.display_math = child.local_name != "AlternateContent";
+                if span.display_math
+                    && let Some(props) = p.child("pPr")
+                {
+                    let spacing = |name| {
+                        props
+                            .child(name)?
+                            .child("spcPts")?
+                            .attr_f32("val")
+                            .map(|val| val / 100.0)
+                    };
+                    span.math_margin_top_pt = spacing("spcBef").unwrap_or_default();
+                    span.math_margin_bottom_pt = spacing("spcAft").unwrap_or_default();
+                }
                 let mut runs = Vec::new();
                 equation.find_all_descendants("r", &mut runs);
                 if let Some(props) = runs
@@ -674,7 +688,8 @@ pub fn parse_text_body_inheriting(
 
     drop_trailing_blank_paragraphs(&mut paragraphs);
     let display_math = matches!(paragraphs.as_slice(), [spans]
-        if matches!(spans.as_slice(), [span] if span.math.is_some()))
+        if matches!(spans.as_slice(), [span] if span.math.is_some()
+            && span.math_margin_top_pt == 0.0 && span.math_margin_bottom_pt == 0.0))
         && tx_body.child("p").is_some_and(|paragraph| {
             paragraph.children_elements().any(|child| {
                 child.local_name != "AlternateContent" && crate::math::equation(child).is_some()

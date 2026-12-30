@@ -1,6 +1,6 @@
 //! SVG-safe text escaping and the font-family / asset-href helpers shared by every emitter.
 
-use presentlib_ir::{AssetSource, FontResolver};
+use presentlib_ir::{AssetSource, FontResolver, fonts::css_family};
 
 pub(crate) use presentlib_ir::text::base64_encode;
 
@@ -32,9 +32,13 @@ impl FontCss<'_> {
                 } else if fallback.substituted
                     && fallback.kind != presentlib_ir::ResolutionKind::Fallback
                 {
-                    svg_escape(&format!("{requested}, {}, {generic}", fallback.actual))
+                    svg_escape(&format!(
+                        "{}, {}, {generic}",
+                        css_family(requested),
+                        css_family(&fallback.actual)
+                    ))
                 } else {
-                    svg_escape(&format!("{requested}, {generic}"))
+                    svg_escape(&format!("{}, {generic}", css_family(requested)))
                 }
             }
         }

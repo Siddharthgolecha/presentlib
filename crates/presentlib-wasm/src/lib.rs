@@ -20,7 +20,8 @@ pub mod session;
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use serde::Serialize;
+use presentlib_ir::ExpandedNode;
+use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
 use diag::Diagnostic;
@@ -94,7 +95,15 @@ fn failure_response(diagnostics: Vec<Diagnostic>) -> Response {
 
 const MAX_REQUEST_JSON_BYTES: usize = session::MAX_SOURCE_BYTES * 6;
 
-fn parse_request(json: &str) -> Result<Request, Box<Diagnostic>> {
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CompilePayload {
+    #[serde(flatten)]
+    request: Request,
+    expanded_markup: Option<Vec<ExpandedNode>>,
+}
+
+fn parse_request(json: &str) -> Result<CompilePayload, Box<Diagnostic>> {
     if json.len() > MAX_REQUEST_JSON_BYTES {
         return Err(Box::new(Diagnostic::error(
             "limit-exceeded",
@@ -114,6 +123,30 @@ fn parse_request(json: &str) -> Result<Request, Box<Diagnostic>> {
 
 fn diagnostics_error(diagnostics: &[Diagnostic]) -> JsValue {
     JsValue::from_str(&to_json(&diagnostics))
+}
+
+/// A set of validated binary assets staged before replacing a compiler's project assets.
+#[derive(Default)]
+#[wasm_bindgen]
+pub struct AssetBatch {
+    assets: presentlib_ir::MemoryAssets,
+}
+
+#[wasm_bindgen]
+impl AssetBatch {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Stage an asset subject to the same path and size limits as the active project.
+    #[wasm_bindgen(js_name = addAsset)]
+    pub fn add_asset(&mut self, path: &str, bytes: &[u8]) -> Result<(), JsValue> {
+        self.assets
+            .insert(path, bytes.to_vec())
+            .map(|_| ())
+            .map_err(|error| JsValue::from_str(&error.to_string()))
+    }
 }
 
 /// A compiler session: bundled fonts, uploaded assets and fonts, and the whole pipeline.
@@ -236,6 +269,11 @@ impl Compiler {
         self.session.clear_assets();
     }
 
+    #[wasm_bindgen(js_name = replaceAssets)]
+    pub fn replace_assets(&mut self, batch: AssetBatch) {
+        self.session.replace_assets(batch.assets);
+    }
+
     /// Add a TrueType/OpenType font. Returns the faces it provides as JSON `FontInfo[]`; throws a
     /// string when the file is not a usable font.
     #[wasm_bindgen(js_name = addFont)]
@@ -255,8 +293,11 @@ impl Compiler {
     pub fn compile(&mut self, request_json: &str) -> String {
         let response = match parse_request(request_json) {
             Err(d) => failure_response(vec![*d]),
-            Ok(request) => guarded(|| self.session.compile(&request))
-                .unwrap_or_else(|d| failure_response(vec![*d])),
+            Ok(payload) => guarded(|| {
+                self.session
+                    .compile_with_markup(&payload.request, payload.expanded_markup)
+            })
+            .unwrap_or_else(|d| failure_response(vec![*d])),
         };
         to_json(&response)
     }
@@ -282,8 +323,11 @@ impl Compiler {
     /// JSON `Diagnostic[]`.
     #[wasm_bindgen(js_name = compilePptx)]
     pub fn compile_pptx(&mut self, request_json: &str) -> Result<Vec<u8>, JsValue> {
-        let request = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
-        match guarded(|| self.session.compile_pptx(&request)) {
+        let payload = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
+        match guarded(|| {
+            self.session
+                .compile_pptx_with_markup(&payload.request, payload.expanded_markup)
+        }) {
             Ok(Ok(bytes)) => Ok(bytes),
             Ok(Err(diagnostics)) => Err(diagnostics_error(&diagnostics)),
             Err(d) => Err(diagnostics_error(&[*d])),
@@ -293,8 +337,11 @@ impl Compiler {
     /// Slide geometry with source positions as JSON `Inspection`. On failure throws a string
     /// holding a JSON `Diagnostic[]`.
     pub fn inspect(&mut self, request_json: &str) -> Result<String, JsValue> {
-        let request = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
-        match guarded(|| self.session.inspect(&request)) {
+        let payload = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;
+        match guarded(|| {
+            self.session
+                .inspect_with_markup(&payload.request, payload.expanded_markup)
+        }) {
             Ok(Ok(inspection)) => Ok(to_json(&inspection)),
             Ok(Err(diagnostics)) => Err(diagnostics_error(&diagnostics)),
             Err(d) => Err(diagnostics_error(&[*d])),

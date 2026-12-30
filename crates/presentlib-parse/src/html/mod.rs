@@ -1,12 +1,10 @@
 use std::path::Path;
-#[cfg(not(target_arch = "wasm32"))]
 use std::sync::Arc;
 
 use presentlib_ir::security;
 use presentlib_ir::{Deck, Node, RawElement as DomElement, RawNode as DomNode, SlideSize};
 
-#[cfg(not(target_arch = "wasm32"))]
-use crate::template::{load_template, parse_template};
+use crate::template::{load_template, parse_project_template, parse_template_asset};
 use crate::{CompilerOptions, ParseError};
 
 mod advisories;
@@ -30,6 +28,10 @@ use includes::collect_linked_components;
 use includes::resolve_includes;
 use tokenizer::HtmlParser;
 pub use tokenizer::MAX_ELEMENT_DEPTH;
+
+pub(crate) fn parse_stylesheet_source(input: &str, path: &Path) -> Vec<presentlib_ir::Stylesheet> {
+    deck::parse_stylesheet_source(input, path)
+}
 
 /// One element found by [`scan_markup`].
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -105,20 +107,30 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
     Ok(scan)
 }
 
-pub fn parse_deck(
+pub(crate) fn parse_deck(
     source: &str,
     files: &Files<'_>,
     source_file: Option<&Path>,
     options: &CompilerOptions<'_>,
 ) -> Result<Deck, ParseError> {
     let roots = expand_source_roots(source, files, source_file, options)?;
+    lower_deck(roots, files, options)
+}
+
+pub(crate) fn lower_deck(
+    mut roots: Vec<DomNode>,
+    files: &Files<'_>,
+    options: &CompilerOptions<'_>,
+) -> Result<Deck, ParseError> {
     let mut deck = Deck::default();
 
     let deck_el = find_element_recursive(&roots, "deck");
     populate_deck_metadata(&mut deck, deck_el, &roots);
     apply_template(&mut deck, files, options.template, deck_el)?;
+    lower::select_picture_sources(&mut roots, deck.size, &mut deck.diagnostics);
+    lower::select_media_sources(&mut roots, files, &mut deck.diagnostics);
 
-    let elements_to_scan: &[DomNode] = match deck_el {
+    let elements_to_scan: &[DomNode] = match find_element_recursive(&roots, "deck") {
         Some(el) => &el.children,
         None => &roots,
     };
@@ -140,7 +152,7 @@ pub fn parse_deck(
     Ok(deck)
 }
 
-fn expand_source_roots(
+pub(crate) fn expand_source_roots(
     source: &str,
     files: &Files<'_>,
     source_file: Option<&Path>,
@@ -211,6 +223,11 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
             .and_then(|v| advisories::parse_switch(v))
             .is_some_and(|on| !on);
         deck.metadata.author = el.attrs.get("author").cloned();
+        deck.metadata.start_slide_number = el
+            .attrs
+            .get("start-slide-number")
+            .and_then(|value| value.parse::<u16>().ok())
+            .filter(|&number| number != 1 && number <= 32_767);
         deck.metadata.subject = el.attrs.get("subject").cloned();
         deck.metadata.company = el.attrs.get("company").cloned();
         deck.metadata.description = el.attrs.get("description").cloned();
@@ -262,50 +279,46 @@ fn apply_template(
     deck.template = template_override
         .map(|path| path.display().to_string())
         .or_else(|| template_attr.map(str::to_owned));
-    if files.is_project() {
-        // A project held in memory has no corporate template loader; say so instead of ignoring it.
-        if let Some(name) = &deck.template {
-            let (line, col) = deck_el
-                .map(|el| (el.span.line, el.span.col))
-                .unwrap_or((0, 0));
-            return Err(ParseError::Html {
+    let pkg = if files.is_project() {
+        let Some(name) = &deck.template else {
+            return Ok(());
+        };
+        let (line, col) = deck_el
+            .map(|el| (el.span.line, el.span.col))
+            .unwrap_or((1, 1));
+        let pkg = files
+            .read_project_template(name)
+            .and_then(|bytes| parse_project_template(&bytes))
+            .map_err(|source| ParseError::ProjectTemplate {
+                path: name.clone(),
                 line,
                 col,
-                message: format!(
-                    "template '{name}' cannot be loaded: corporate .pptx templates are not supported for in-memory projects"
-                ),
-            });
-        }
-        return Ok(());
-    }
-    let base_dir = files.base_dir();
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let pkg = if let Some(path) = template_override {
-            Some(load_template(path)?)
-        } else if let Some(src) = template_attr {
-            let (_, bytes) = security::read_asset(base_dir, Path::new(src)).map_err(|source| {
+                source,
+            })?;
+        Some(pkg)
+    } else if let Some(path) = template_override {
+        Some(load_template(path)?)
+    } else if let Some(src) = template_attr {
+        let (_, bytes) =
+            security::read_asset(files.base_dir(), Path::new(src)).map_err(|source| {
                 crate::TemplateError::Io {
                     path: src.to_owned(),
                     source,
                 }
             })?;
-            Some(parse_template(&bytes)?)
-        } else {
-            None
-        };
-        if let Some(pkg) = pkg {
-            if !deck.size_explicit {
-                deck.size = SlideSize {
-                    width_pt: pkg.width_pt,
-                    height_pt: pkg.height_pt,
-                };
-            }
-            deck.template_pkg = Some(Arc::new(pkg));
+        Some(parse_template_asset(&bytes)?)
+    } else {
+        None
+    };
+    if let Some(pkg) = pkg {
+        if !deck.size_explicit {
+            deck.size = SlideSize {
+                width_pt: pkg.width_pt,
+                height_pt: pkg.height_pt,
+            };
         }
+        deck.template_pkg = Some(Arc::new(pkg));
     }
-    #[cfg(target_arch = "wasm32")]
-    let _ = base_dir;
     Ok(())
 }
 
@@ -313,6 +326,93 @@ fn apply_template(
 mod tests {
     use crate::parse_deck_str as parse_deck;
     use presentlib_ir::{NodeKind, TextField};
+
+    #[test]
+    fn selects_local_media_sources_in_order_without_losing_captions() {
+        let markup = r#"<deck><slide>
+          <video poster="poster.png">
+            <source src="missing.mp4" type="video/mp4">
+            <source src="first.mp4" type="audio/mpeg">
+            <source src="https://example.invalid/remote.mp4">
+            <source src="second.webm" type="video/webm; codecs=vp9">
+            <source src="first.mp4">
+            <track src="captions.vtt" label="English" kind="captions">
+          </video>
+          <audio src="explicit.mp3"><source src="alternative.m4a"></audio>
+          <audio><source src="alternative.m4a" type="audio/mp4"></audio>
+          <video><source src="missing.mp4"><source src="first.mp4" type="audio/mpeg"></video>
+        </slide></deck>"#;
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        for asset in ["first.mp4", "second.webm", "alternative.m4a"] {
+            assets.insert(asset, vec![1]).unwrap();
+        }
+        let deck = crate::parse_deck_with_assets(markup, &assets, "deck.html").unwrap();
+        let children = deck.slides[0].root.children();
+        assert!(
+            matches!(&children[0].kind, NodeKind::Media { src, poster, tracks, .. }
+            if src == "second.webm" && poster.as_deref() == Some("poster.png") && tracks.len() == 1)
+        );
+        assert!(matches!(&children[1].kind, NodeKind::Media { src, .. } if src == "explicit.mp3"));
+        assert!(
+            matches!(&children[2].kind, NodeKind::Media { src, .. } if src == "alternative.m4a")
+        );
+        assert!(
+            deck.diagnostics
+                .iter()
+                .any(|item| item.message.contains("1 unavailable, 1 unsupported"))
+        );
+    }
+
+    #[test]
+    fn resolves_media_sources_from_included_markup() {
+        let markup = r#"<deck><slide src="slides/clip.html"></slide></deck>"#;
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert(
+                "slides/clip.html",
+                b"<video><source src='clip.mp4'></video>".to_vec(),
+            )
+            .unwrap();
+        assets.insert("slides/clip.mp4", vec![1]).unwrap();
+        let deck = crate::parse_deck_with_assets(markup, &assets, "deck.html").unwrap();
+        assert!(
+            matches!(&deck.slides[0].root.children()[0].kind, NodeKind::Media { src, .. }
+            if src == "slides/clip.mp4")
+        );
+    }
+
+    #[test]
+    fn picture_sources_follow_the_authored_slide_size() {
+        let markup = r#"<deck size="SIZE"><slide><box>
+            <picture><source media="(resolution: 2dppx)" src="invalid.png" />
+                <source media="(orientation: portrait) and (max-width: 600pt)"
+                    srcset="portrait.png 1x, portrait-2x.png 2x" />
+                <source media="(min-width: 900pt)" src="landscape.png" />
+                <img src="fallback.png" alt="Image description" />
+            </picture></box></slide></deck>"#;
+        for (size, expected_src) in [
+            ("16:9", "landscape.png"),
+            ("540x960", "fallback.png"),
+            ("700x700", "fallback.png"),
+        ] {
+            let deck = parse_deck(&markup.replace("SIZE", size), None).unwrap();
+            let picture = &deck.slides[0].root.children()[0].children()[0];
+            assert!(matches!(&picture.kind, NodeKind::Image { src, .. } if src == expected_src));
+            if size == "540x960" {
+                assert_eq!(
+                    picture.attrs.get("srcset").map(String::as_str),
+                    Some("portrait.png 1x, portrait-2x.png 2x")
+                );
+            }
+            assert_eq!(picture.alt_text(), Some("Image description"));
+            let diagnostic = deck
+                .diagnostics
+                .iter()
+                .find(|item| item.message.starts_with("unsupported <source> media query"))
+                .unwrap();
+            assert_eq!(diagnostic.span.unwrap().line, 2);
+        }
+    }
 
     #[test]
     fn non_breaking_spaces_survive_decoding_and_collapsing() {

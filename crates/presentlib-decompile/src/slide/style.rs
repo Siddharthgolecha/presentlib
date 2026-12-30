@@ -94,6 +94,20 @@ pub(super) fn detect_shape_kind(
         return (ShapeKind::Rect, false);
     };
     if let Some(custom) = sp_pr.child("custGeom") {
+        if ["avLst", "gdLst", "ahLst"].iter().any(|name| {
+            custom
+                .child(name)
+                .is_some_and(|list| list.children_elements().next().is_some())
+        }) || has_nondefault_connection_sites(custom)
+            || custom.child("rect").is_some_and(|rect| {
+                ["l", "t", "r", "b"]
+                    .into_iter()
+                    .zip(["l", "t", "r", "b"])
+                    .any(|(attribute, default)| rect.attr(attribute) != Some(default))
+            })
+        {
+            return (ShapeKind::Rect, true);
+        }
         style.corner_radii_pt = read_rounded_path(custom, rect).map(Box::new);
         return (ShapeKind::Rect, style.corner_radii_pt.is_none());
     }
@@ -161,6 +175,27 @@ pub(super) fn detect_shape_kind(
         _ => [None; 2],
     };
     (kind, false)
+}
+
+fn has_nondefault_connection_sites(custom: &XmlNode) -> bool {
+    let Some(list) = custom.child("cxnLst") else {
+        return false;
+    };
+    let sites: Vec<_> = list.children_elements().collect();
+    let defaults = [
+        ("hc", "t", "16200000"),
+        ("l", "vc", "10800000"),
+        ("hc", "b", "5400000"),
+        ("r", "vc", "0"),
+    ];
+    sites.len() != defaults.len()
+        || sites.iter().zip(defaults).any(|(site, (x, y, angle))| {
+            site.local_name != "cxn"
+                || site.attr("ang") != Some(angle)
+                || site.child("pos").is_none_or(|position| {
+                    position.attr("x") != Some(x) || position.attr("y") != Some(y)
+                })
+        })
 }
 
 /// Recognize the exact four-corner native shape emitted by PresentLib. Verify every path

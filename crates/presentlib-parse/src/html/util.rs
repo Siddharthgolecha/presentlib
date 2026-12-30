@@ -14,31 +14,24 @@ pub(super) fn parse_crop_rect(raw: &str) -> Option<[f32; 4]> {
         .split(|c: char| c == ',' || c.is_ascii_whitespace())
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-        .filter_map(|s| {
-            if let Some(pct) = s.strip_suffix('%') {
-                pct.trim()
-                    .parse::<f32>()
-                    .ok()
-                    .filter(|v| v.is_finite())
-                    .map(|v| (v / 100.0).clamp(0.0, 0.95))
+        .map(|token| {
+            let value = token.trim_end_matches('%').parse::<f32>().ok()?;
+            let fraction = if token.ends_with('%') || value.abs() > 1.0 {
+                value / 100.0
             } else {
-                s.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| {
-                    if v > 1.0 {
-                        (v / 100.0).clamp(0.0, 0.95)
-                    } else {
-                        v.clamp(0.0, 0.95)
-                    }
-                })
-            }
+                value
+            };
+            (-1.0..1.0).contains(&fraction).then_some(fraction)
         })
-        .collect();
-    match vals.len() {
+        .collect::<Option<_>>()?;
+    let crop = match vals.len() {
         1 => Some([vals[0], vals[0], vals[0], vals[0]]),
         2 => Some([vals[0], vals[1], vals[0], vals[1]]),
         3 => Some([vals[0], vals[1], vals[2], vals[1]]),
         4 => Some([vals[0], vals[1], vals[2], vals[3]]),
         _ => None,
-    }
+    }?;
+    (crop[0] + crop[2] < 1.0 && crop[1] + crop[3] < 1.0).then_some(crop)
 }
 
 pub(super) fn parse_f32_list(raw: &str) -> Vec<f32> {

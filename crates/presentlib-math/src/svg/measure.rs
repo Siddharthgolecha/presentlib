@@ -41,8 +41,8 @@ const GROUP_PAD_PT: f32 = 4.0;
 const GROUP_LABEL_GAP_PT: f32 = 2.0;
 const DELIM_WIDTH_RATIO: f32 = 0.9;
 const DELIM_EXTENT_PT: f32 = 2.0;
-const CASES_BRACE_RATIO: f32 = 0.8;
-const CASES_COLUMN_GAP_RATIO: f32 = 1.2;
+pub(super) const CASES_TEXT_X_RATIO: f32 = 0.8;
+pub(super) const CASES_COLUMN_GAP_RATIO: f32 = 1.2;
 const BLOCK_PAD_PT: f32 = 4.0;
 const MATRIX_BRACKET_RATIO: f32 = 1.0;
 
@@ -355,12 +355,6 @@ fn measure_group(
     }
 }
 
-fn optional_box(node: &Option<MathNode>, fs: f32, text_font: &str) -> MathBox {
-    node.as_ref()
-        .map(|n| measure_node(n, fs, text_font))
-        .unwrap_or(MathBox::EMPTY)
-}
-
 fn row_gap(index: usize, count: usize, fs: f32) -> f32 {
     if index + 1 < count {
         fs * ROW_GAP_RATIO
@@ -370,87 +364,135 @@ fn row_gap(index: usize, count: usize, fs: f32) -> f32 {
 }
 
 fn measure_cases(rows: &[(MathNode, Option<MathNode>)], fs: f32, text_font: &str) -> MathBox {
-    let mut col1_w = 0.0f32;
-    let mut col2_w = 0.0f32;
-    let mut total_h = 0.0f32;
-    for (idx, (expr, cond)) in rows.iter().enumerate() {
-        let eb = measure_node(expr, fs, text_font);
-        let cb = optional_box(cond, fs, text_font);
-        col1_w = col1_w.max(eb.width);
-        col2_w = col2_w.max(cb.width);
-        total_h += eb.height().max(cb.height()) + row_gap(idx, rows.len(), fs);
+    let metrics = CasesMetrics::of(rows, fs, text_font);
+    MathBox::centred_block(metrics.width, metrics.total_height, fs)
+}
+
+pub(super) struct CasesMetrics {
+    width: f32,
+    pub expression_width: f32,
+    pub total_height: f32,
+    pub rows: Vec<CaseRow>,
+}
+
+pub(super) struct CaseRow {
+    pub expression_ascent: f32,
+    pub advance: f32,
+}
+
+impl CasesMetrics {
+    pub(super) fn of(rows: &[(MathNode, Option<MathNode>)], fs: f32, text_font: &str) -> Self {
+        let mut expression_width = 0.0f32;
+        let mut condition_width = 0.0f32;
+        let mut total_height = 0.0;
+        let mut placement = Vec::with_capacity(rows.len());
+        for (index, (expression, condition)) in rows.iter().enumerate() {
+            let expression = measure_node(expression, fs, text_font);
+            let condition = condition
+                .as_ref()
+                .map_or(MathBox::EMPTY, |node| measure_node(node, fs, text_font));
+            expression_width = expression_width.max(expression.width);
+            condition_width = condition_width.max(condition.width);
+            let advance =
+                expression.height().max(condition.height()) + row_gap(index, rows.len(), fs);
+            total_height += advance;
+            placement.push(CaseRow {
+                expression_ascent: expression.ascent,
+                advance,
+            });
+        }
+        let column_gap = if condition_width > 0.0 {
+            fs * CASES_COLUMN_GAP_RATIO
+        } else {
+            0.0
+        };
+        Self {
+            width: fs * CASES_TEXT_X_RATIO
+                + expression_width
+                + column_gap
+                + condition_width
+                + BLOCK_PAD_PT,
+            expression_width,
+            total_height,
+            rows: placement,
+        }
     }
-    let gap = if col2_w > 0.0 {
-        fs * CASES_COLUMN_GAP_RATIO
-    } else {
-        0.0
-    };
-    let width = fs * CASES_BRACE_RATIO + col1_w + gap + col2_w + BLOCK_PAD_PT;
-    MathBox::centred_block(width, total_h, fs)
 }
 
 fn measure_aligned(rows: &[Vec<MathNode>], fs: f32, text_font: &str) -> MathBox {
-    let mut max_w = 0.0f32;
-    let mut total_h = 0.0f32;
-    for (idx, row) in rows.iter().enumerate() {
-        let mut row_w = 0.0f32;
-        let mut row_h = fs;
-        for c in row {
-            let b = measure_node(c, fs, text_font);
-            row_w += b.width;
-            row_h = row_h.max(b.height());
-        }
-        max_w = max_w.max(row_w);
-        total_h += row_h + row_gap(idx, rows.len(), fs);
-    }
-    MathBox::centred_block(max_w + BLOCK_PAD_PT, total_h, fs)
+    let grid = GridMetrics::of(rows, fs, text_font, GridKind::Aligned);
+    MathBox::centred_block(grid.width + BLOCK_PAD_PT, grid.total_height, fs)
 }
 
-/// Column widths, row heights and total height of a matrix.
-pub(super) struct MatrixMetrics {
-    pub col_widths: Vec<f32>,
-    pub row_heights: Vec<f32>,
-    pub cell_boxes: Vec<Vec<MathBox>>,
+#[derive(Clone, Copy)]
+pub(super) enum GridKind {
+    Aligned,
+    Matrix,
+}
+
+/// Shared column origins and row baselines for intrinsic sizing and SVG placement.
+pub(super) struct GridMetrics {
+    pub width: f32,
     pub total_height: f32,
+    pub rows: Vec<GridRow>,
 }
 
-impl MatrixMetrics {
-    pub(super) fn of(rows: &[Vec<MathNode>], fs: f32, text_font: &str) -> Self {
-        let cols = rows.iter().map(|r| r.len()).max().unwrap_or(1);
+pub(super) struct GridRow {
+    pub baseline: f32,
+    pub offsets: Vec<f32>,
+}
+
+impl GridMetrics {
+    pub(super) fn of(rows: &[Vec<MathNode>], fs: f32, text_font: &str, kind: GridKind) -> Self {
+        let cols = rows.iter().map(Vec::len).max().unwrap_or(0);
         let mut col_widths = vec![0.0f32; cols];
-        let mut row_heights = Vec::with_capacity(rows.len());
-        let mut cell_boxes = Vec::with_capacity(rows.len());
-        let mut total_height = 0.0f32;
+        let mut measured = Vec::with_capacity(rows.len());
+        let mut total_height = 0.0;
         for (r_idx, row) in rows.iter().enumerate() {
-            let mut row_h = fs;
-            let mut row_boxes = Vec::with_capacity(row.len());
+            let mut ascent = fs * ROW_ASCENT_RATIO;
+            let mut descent = fs - ascent;
+            let mut offsets = Vec::with_capacity(row.len());
             for (c_idx, cell) in row.iter().enumerate() {
                 let b = measure_node(cell, fs, text_font);
                 col_widths[c_idx] = col_widths[c_idx].max(b.width);
-                row_h = row_h.max(b.height());
-                row_boxes.push(b);
+                ascent = ascent.max(b.ascent);
+                descent = descent.max(b.descent);
+                offsets.push(b.width);
             }
-            row_heights.push(row_h);
-            cell_boxes.push(row_boxes);
-            total_height += row_h + row_gap(r_idx, rows.len(), fs);
+            measured.push(GridRow {
+                baseline: total_height + ascent,
+                offsets,
+            });
+            total_height += ascent + descent + row_gap(r_idx, rows.len(), fs);
+        }
+
+        // Aligned columns alternate right and left, with a gap only between
+        // pairs. Matrices use left-aligned columns with a gap at every boundary.
+        let mut width = 0.0;
+        let mut starts = Vec::with_capacity(cols);
+        for (index, column) in col_widths.into_iter().enumerate() {
+            let right = matches!(kind, GridKind::Aligned) && index % 2 == 0;
+            if index > 0 && (matches!(kind, GridKind::Matrix) || right) {
+                width += fs * COLUMN_GAP_RATIO;
+            }
+            starts.push((width, column, right));
+            width += column;
+        }
+        for row in &mut measured {
+            for (x, &(start, column, right)) in row.offsets.iter_mut().zip(&starts) {
+                *x = if right { start + column - *x } else { start };
+            }
         }
         Self {
-            col_widths,
-            row_heights,
-            cell_boxes,
+            width,
             total_height,
+            rows: measured,
         }
-    }
-
-    /// Width of the cells and the gaps between columns, without brackets.
-    pub(super) fn inner_width(&self, fs: f32) -> f32 {
-        self.col_widths.iter().sum::<f32>()
-            + (self.col_widths.len().saturating_sub(1) as f32) * fs * COLUMN_GAP_RATIO
     }
 }
 
 fn measure_matrix(rows: &[Vec<MathNode>], fs: f32, text_font: &str) -> MathBox {
-    let metrics = MatrixMetrics::of(rows, fs, text_font);
-    let width = metrics.inner_width(fs) + fs * MATRIX_BRACKET_RATIO;
+    let metrics = GridMetrics::of(rows, fs, text_font, GridKind::Matrix);
+    let width = metrics.width + fs * MATRIX_BRACKET_RATIO;
     MathBox::centred_block(width, metrics.total_height, fs)
 }

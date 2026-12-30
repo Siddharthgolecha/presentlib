@@ -207,14 +207,38 @@ pub(super) fn category_label_extra_room(spec: &ChartSpec) -> f32 {
 
 /// PowerPoint uses the inside base for negative columns with room and falls
 /// back below the segment when its label would be taller than the bar.
-pub(super) fn clustered_column_label_y(top: f32, height: f32, plot_top: f32, value: f64) -> f32 {
-    if value >= 0.0 {
+pub(super) fn clustered_column_label(
+    spec: &ChartSpec,
+    series: &ChartSeries,
+    theme: &Theme,
+    fill: Color,
+    (top, height): (f32, f32),
+    plot_top: f32,
+    value: f64,
+) -> (f32, Color) {
+    let inset = (spec.typography.label_size() * 0.8).min(height * 0.5);
+    let inside_base = series.error_bars.is_some();
+    let y = if inside_base {
+        if value >= 0.0 {
+            top + height - inset
+        } else {
+            top + inset
+        }
+    } else if value >= 0.0 {
         (top - 7.0).max(plot_top + 4.0)
     } else if height >= 15.0 {
         top + 8.0
     } else {
         top + height + 7.0
-    }
+    };
+    let color = series_label_color(spec, series, theme).unwrap_or_else(|| {
+        if inside_base {
+            crate::contrasting_text(fill)
+        } else {
+            theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT)
+        }
+    });
+    (y, color)
 }
 
 /// A data label centred on `at`, drawn with the label number `format`.
@@ -265,6 +289,7 @@ pub(crate) fn tick_text(
     out: &mut String,
 ) {
     let Point { x, y } = at;
+    let text = xml_escape(text);
     let muted = theme.resolve_color("muted").unwrap_or(Color::DEFAULT_MUTED);
     out.push_str(&format!(
         "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"{anchor}\" dominant-baseline=\"central\" font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{text}</text>\n",
@@ -275,6 +300,7 @@ pub(crate) fn tick_text(
 
 /// Draw the axis line, labels, and marks at the values written to the native chart.
 pub(super) fn draw_value_axis(
+    spec: &ChartSpec,
     plot: PlotArea,
     axis: ValueAxis,
     side: TickSide,
@@ -291,7 +317,17 @@ pub(super) fn draw_value_axis(
         GridlineDash::Solid,
         out,
     );
-    draw_major_ticks(plot, axis, side, theme, out);
+    let pos = match side {
+        TickSide::Bottom => AxisPos::Bottom,
+        TickSide::Left => AxisPos::Left,
+        TickSide::Right => AxisPos::Right,
+    };
+    let format = spec
+        .axes
+        .iter()
+        .find(|axis| axis.pos == pos)
+        .and_then(|axis| axis.format.as_deref());
+    draw_major_ticks(plot, axis, side, format, theme, out);
     draw_minor_ticks(plot, axis, side, theme, out);
 }
 
@@ -330,6 +366,7 @@ fn draw_major_ticks(
     plot: PlotArea,
     axis: ValueAxis,
     side: TickSide,
+    format: Option<&str>,
     theme: &Theme,
     out: &mut String,
 ) {
@@ -352,7 +389,10 @@ fn draw_major_ticks(
             );
         }
         let anchor = draw_axis_mark(plot, side, ratio, tick, out);
-        let text = if axis.percent {
+        let text = if let Some(format) = format.filter(|code| !code.eq_ignore_ascii_case("general"))
+        {
+            fmt_label(value, Some(format))
+        } else if axis.percent && format.is_none() {
             format!("{:.0}%", value * 100.0)
         } else {
             format_axis_number(value, axis)
@@ -468,11 +508,15 @@ fn draw_rule(
 }
 
 fn format_axis_number(value: f64, axis: ValueAxis) -> String {
-    if value.abs() <= axis.major_unit * 1e-10 {
+    if value == 0.0 || (axis.log_base.is_none() && value.abs() <= axis.major_unit * 1e-10) {
         return "0".into();
     }
     if value.abs() >= 1e8 || value.abs() < 1e-5 {
-        return format!("{value:.3e}");
+        return if axis.log_base.is_some() {
+            format!("{value:e}")
+        } else {
+            format!("{value:.3e}")
+        };
     }
     let precision = if axis.log_base.is_some() {
         6
@@ -640,14 +684,15 @@ fn draw_ref_line_label(
     span: PlotArea,
     mark: RefMark,
     label: &str,
+    size: f32,
     theme: &Theme,
     out: &mut String,
 ) {
     let right = span.x + span.w;
     let x = right - 2.0;
-    let y = (mark.y - 3.0).max(span.y + 8.0);
+    let y = (mark.y - 3.0).max(span.y + size - 0.5);
     out.push_str(&format!(
-        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"8.5\" fill=\"{}\">{}</text>\n",
+        "  <text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"end\" font-family=\"{}\" font-size=\"{size}\" fill=\"{}\">{}</text>\n",
         xml_escape(&theme.body_font),
         mark.color.to_css(),
         xml_escape(label)
@@ -704,14 +749,14 @@ pub(super) fn draw_ref_lines_svg(
         draw_ref_line(span, mark, out);
         if let Some(lbl) = &rl.label {
             if spec.kind == presentlib_ir::ChartKind::Scatter {
-                draw_ref_line_label(span, mark, lbl, theme, out);
+                draw_ref_line_label(span, mark, lbl, rl.label_size(), theme, out);
             } else {
                 text.draw_chart_label(
                     lbl,
-                    Point::new(span.x + span.w, mark.y - 10.5),
+                    Point::new(span.x + span.w, mark.y - rl.label_size() - 2.0),
                     LabelAnchor::Above,
                     frame,
-                    (mark.color, 8.5),
+                    (mark.color, rl.label_size()),
                     out,
                 );
             }
@@ -731,6 +776,18 @@ pub(super) fn fmt_num(v: f64) -> String {
 /// else the chart-wide one.
 pub(super) fn label_format<'a>(spec: &'a ChartSpec, s: &'a ChartSeries) -> Option<&'a str> {
     s.format.as_deref().or(spec.data_labels.format.as_deref())
+}
+
+pub(crate) fn series_label_color(
+    spec: &ChartSpec,
+    series: &ChartSeries,
+    theme: &Theme,
+) -> Option<Color> {
+    series
+        .label_color
+        .as_deref()
+        .or(spec.data_labels.color.as_deref())
+        .and_then(|color| theme.resolve_color(color))
 }
 
 /// A data label for `v` drawn with the Excel number format `format`, as PowerPoint shows it. The
@@ -753,6 +810,9 @@ pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
     } else {
         positive
     };
+    if let Some(label) = scientific_label(v, section) {
+        return label;
+    }
     let (mut prefix, mut suffix, mut pattern) = (String::new(), String::new(), String::new());
     let mut percent = false;
     let mut chars = section.chars();
@@ -787,7 +847,7 @@ pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
         }
     }
     if !pattern.contains(['0', '#', '?']) {
-        return fmt_num(v);
+        return literal_number_format(section).unwrap_or_else(|| fmt_num(v));
     }
     // Commas after the last digit placeholder divide by 1,000 each; others group thousands.
     let scaling = pattern.chars().rev().take_while(|&c| c == ',').count();
@@ -828,6 +888,17 @@ pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
     if grouping {
         digits = group_thousands(&digits);
     }
+    let required_integer = int_part.bytes().filter(|&digit| digit == b'0').count();
+    let integer_width = digits
+        .split('.')
+        .next()
+        .unwrap_or_default()
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .count();
+    if required_integer > integer_width {
+        digits.insert_str(0, &"0".repeat(required_integer - integer_width));
+    }
     let sign =
         if value < 0.0 && negative.is_none() && digits.chars().any(|c| matches!(c, '1'..='9')) {
             "-"
@@ -835,6 +906,59 @@ pub(crate) fn fmt_label(v: f64, format: Option<&str>) -> String {
             ""
         };
     format!("{sign}{prefix}{digits}{suffix}")
+}
+
+pub(crate) fn literal_number_format(code: &str) -> Option<String> {
+    let mut literal = String::new();
+    let mut chars = code.trim().chars().peekable();
+    while let Some(ch) = chars.next() {
+        match ch {
+            '"' => {
+                while chars.peek().is_some_and(|&next| next != '"') {
+                    literal.push(chars.next()?);
+                }
+                chars.next()?;
+            }
+            '\\' => literal.push(chars.next()?),
+            ch if ch.is_ascii_whitespace() => literal.push(ch),
+            _ => return None,
+        }
+    }
+    (!literal.is_empty()).then_some(literal)
+}
+
+fn scientific_label(value: f64, code: &str) -> Option<String> {
+    let (mantissa, exponent) = code.trim().split_once(['E', 'e'])?;
+    let (sign, digits) = exponent.split_at_checked(1)?;
+    let decimals = if mantissa == "0" {
+        0
+    } else {
+        let fraction = mantissa.strip_prefix("0.")?;
+        if !fraction.bytes().all(|digit| digit == b'0') || fraction.len() > 15 {
+            return None;
+        }
+        fraction.len()
+    };
+    if !matches!(sign, "+" | "-")
+        || digits.is_empty()
+        || digits.len() > 8
+        || !digits.bytes().all(|digit| digit == b'0')
+    {
+        return None;
+    }
+    let scientific = format!("{value:.decimals$e}");
+    let (mantissa, exponent) = scientific.split_once('e')?;
+    let exponent = exponent.parse::<i32>().ok()?;
+    let sign = if exponent < 0 {
+        "-"
+    } else if sign == "+" {
+        "+"
+    } else {
+        ""
+    };
+    let exponent = exponent.unsigned_abs();
+    let width = digits.len();
+    Some(format!("{mantissa}E{sign}{exponent:0width$}"))
 }
 
 /// Insert a comma between each group of three integer digits.

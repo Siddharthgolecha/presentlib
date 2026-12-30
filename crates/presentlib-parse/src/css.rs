@@ -3,8 +3,9 @@ use std::path::Path;
 use presentlib_ir::units::parse_pt;
 use presentlib_ir::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
-    Declaration, Diagnostic, DiagnosticLevel, FontFaceRule, GeneratedSide, MediaTest, PseudoClass,
-    SourceSpan, StyleRule, StyleRuleSource, Stylesheet, Weight,
+    ContainerQuery, ContainerSizeTest, CssImport, Declaration, Diagnostic, DiagnosticLevel,
+    FontFaceRule, GeneratedSide, MediaTest, PseudoClass, RelativeSelector, SourceSpan, StyleRule,
+    StyleRuleSource, Stylesheet, Weight,
 };
 
 pub fn parse_stylesheet(input: &str) -> Stylesheet {
@@ -48,8 +49,10 @@ fn parse_stylesheet_with_origin(
             origin: file.map(|file| file.display().to_string()),
             ..Default::default()
         },
+        saw_non_import_rule: false,
+        anonymous_layer: 0,
     };
-    parser.parse_rules(&cleaned, &[]);
+    parser.parse_rules(&cleaned, &[], &[], &[]);
     parser.sheet
 }
 
@@ -60,12 +63,20 @@ struct SheetParser<'a> {
     base: Option<std::path::PathBuf>,
     first_line: usize,
     sheet: Stylesheet,
+    saw_non_import_rule: bool,
+    anonymous_layer: usize,
 }
 
 impl SheetParser<'_> {
-    fn parse_rules(&mut self, mut input: &str, media: &[Vec<Vec<MediaTest>>]) {
-        if media.len() > 16 {
-            self.notice(input, "CSS media nesting exceeds the supported depth");
+    fn parse_rules(
+        &mut self,
+        mut input: &str,
+        media: &[Vec<Vec<MediaTest>>],
+        layers: &[String],
+        containers: &[ContainerQuery],
+    ) {
+        if media.len() + layers.len() + containers.len() > 16 {
+            self.notice(input, "CSS at-rule nesting exceeds the supported depth");
             return;
         }
         while !input.trim_start().is_empty() {
@@ -76,14 +87,49 @@ impl SheetParser<'_> {
             };
             let prelude = input[..end].trim_end();
             if delimiter == ';' {
-                self.notice(input, format_args!("unsupported CSS rule `{prelude}`"));
+                if prelude
+                    .get(..7)
+                    .is_some_and(|keyword| keyword.eq_ignore_ascii_case("@import"))
+                {
+                    if !self.saw_non_import_rule {
+                        if let Some(path) = parse_import(prelude[7..].trim()) {
+                            if self.sheet.imports.len() < 64 {
+                                self.sheet.imports.push(CssImport {
+                                    path,
+                                    span: self.span(input),
+                                    preceding_layers: self.sheet.layer_order.len(),
+                                });
+                            } else {
+                                self.notice(input, "CSS stylesheet exceeds the import limit");
+                            }
+                        } else {
+                            self.notice(input, format_args!("unsupported CSS @import `{prelude}`"));
+                        }
+                    } else {
+                        self.notice(input, "CSS @import must precede other rules at the top level; @layer order statements may precede the first import");
+                    }
+                } else if prelude
+                    .get(..6)
+                    .is_some_and(|keyword| keyword.eq_ignore_ascii_case("@layer"))
+                {
+                    self.saw_non_import_rule |= !self.sheet.imports.is_empty();
+                    if !self.parse_layer_order(prelude[6..].trim(), layers) {
+                        self.saw_non_import_rule = true;
+                        self.notice(input, format_args!("invalid CSS layer order `{prelude}`"));
+                    }
+                } else {
+                    self.saw_non_import_rule = true;
+                    self.notice(input, format_args!("unsupported CSS rule `{prelude}`"));
+                }
                 input = &input[end + 1..];
                 continue;
             }
             let (block, rest) = take_block(input, end + 1);
             if prelude.starts_with('@') {
-                self.parse_at_rule(input, prelude, block, media);
+                self.saw_non_import_rule = true;
+                self.parse_at_rule(input, prelude, block, media, layers, containers);
             } else {
+                self.saw_non_import_rule = true;
                 let selectors = parse_selector_list(prelude);
                 if selectors.is_empty() {
                     self.notice(
@@ -119,8 +165,9 @@ impl SheetParser<'_> {
                         span: self.span(input),
                         audio_spans,
                         media: media.to_vec(),
+                        container_queries: containers.to_vec(),
                     };
-                    self.add_rule(selectors, declarations, source);
+                    self.add_rule(selectors, declarations, source, layers.last().cloned());
                 }
             }
             input = &input[rest..];
@@ -133,6 +180,8 @@ impl SheetParser<'_> {
         prelude: &str,
         block: &str,
         media: &[Vec<Vec<MediaTest>>],
+        layers: &[String],
+        containers: &[ContainerQuery],
     ) {
         let (keyword, argument) = prelude
             .split_once(char::is_whitespace)
@@ -141,14 +190,47 @@ impl SheetParser<'_> {
             if let Some(query) = parse_media(argument) {
                 let mut nested = media.to_vec();
                 nested.push(query);
-                self.parse_rules(block, &nested);
+                self.parse_rules(block, &nested, layers, containers);
             } else {
                 self.notice(
                     input,
                     format_args!("unsupported CSS media query `{argument}`"),
                 );
             }
-        } else if prelude.eq_ignore_ascii_case("@font-face") && media.is_empty() {
+        } else if keyword.eq_ignore_ascii_case("@layer") {
+            let mut nested = layers.to_vec();
+            let name = if argument.trim().is_empty() {
+                self.anonymous_layer += 1;
+                format!("#anonymous-{}", self.anonymous_layer)
+            } else if valid_layer_name(argument.trim()) {
+                argument.trim().to_owned()
+            } else {
+                self.notice(input, format_args!("invalid CSS layer name `{argument}`"));
+                return;
+            };
+            let full_name = if let Some(parent) = layers.last() {
+                format!("{parent}.{name}")
+            } else {
+                name
+            };
+            self.register_layer(&full_name);
+            nested.push(full_name);
+            self.parse_rules(block, media, &nested, containers);
+        } else if keyword.eq_ignore_ascii_case("@container") {
+            if let Some(query) = parse_container_query(argument) {
+                let mut nested = containers.to_vec();
+                nested.push(query);
+                self.parse_rules(block, media, layers, &nested);
+            } else {
+                self.notice(
+                    input,
+                    format_args!("unsupported CSS container query `{argument}`"),
+                );
+            }
+        } else if prelude.eq_ignore_ascii_case("@font-face")
+            && media.is_empty()
+            && containers.is_empty()
+        {
             if let Some(mut font) = parse_font_face(block) {
                 if let Some(base) = &self.base {
                     font.src = resolve_path(&font.src, base);
@@ -167,6 +249,7 @@ impl SheetParser<'_> {
         mut selectors: Vec<ComplexSelector>,
         declarations: Vec<Declaration>,
         source: StyleRuleSource,
+        layer: Option<String>,
     ) {
         if declarations.is_empty() {
             return;
@@ -178,7 +261,7 @@ impl SheetParser<'_> {
                 .filter(|d| d.name.starts_with("--"))
                 .cloned()
                 .collect();
-            if source.media.is_empty() {
+            if source.media.is_empty() && source.container_queries.is_empty() {
                 for decl in &custom {
                     self.sheet
                         .root_vars
@@ -189,7 +272,25 @@ impl SheetParser<'_> {
                 selectors: Vec::new(),
                 declarations: custom,
                 order,
+                layer: layer.clone(),
             });
+            let counters: Vec<_> = declarations
+                .iter()
+                .filter(|decl| matches!(decl.name.as_str(), "counter-reset" | "counter-increment"))
+                .cloned()
+                .collect();
+            if !counters.is_empty() {
+                self.sheet.rules.push(StyleRule {
+                    selectors: selectors
+                        .iter()
+                        .filter(|selector| selector.is_root())
+                        .cloned()
+                        .collect(),
+                    declarations: counters,
+                    order,
+                    layer: layer.clone(),
+                });
+            }
             selectors.retain(|sel| !sel.is_root());
         }
         self.sheet.sources.push(source);
@@ -198,7 +299,37 @@ impl SheetParser<'_> {
                 selectors,
                 declarations,
                 order,
+                layer,
             });
+        }
+    }
+
+    fn parse_layer_order(&mut self, argument: &str, parents: &[String]) -> bool {
+        let names = split_top_level(argument, ',');
+        if names.is_empty() || names.iter().any(|name| !valid_layer_name(name.trim())) {
+            return false;
+        }
+        for name in names {
+            let full_name = if let Some(parent) = parents.last() {
+                format!("{parent}.{}", name.trim())
+            } else {
+                name.trim().to_owned()
+            };
+            self.register_layer(&full_name);
+        }
+        true
+    }
+
+    fn register_layer(&mut self, name: &str) {
+        let mut prefix = String::new();
+        for segment in name.split('.') {
+            if !prefix.is_empty() {
+                prefix.push('.');
+            }
+            prefix.push_str(segment);
+            if !self.sheet.layer_order.contains(&prefix) {
+                self.sheet.layer_order.push(prefix.clone());
+            }
         }
     }
 
@@ -259,7 +390,7 @@ fn prelude_end(value: &str) -> Option<(usize, char)> {
     None
 }
 
-fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
+pub(crate) fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
     split_top_level(input, ',')
         .into_iter()
         .map(|branch| {
@@ -298,6 +429,96 @@ fn parse_media(input: &str) -> Option<Vec<Vec<MediaTest>>> {
             }
         })
         .collect()
+}
+
+fn parse_container_query(input: &str) -> Option<ContainerQuery> {
+    let input = input.trim();
+    let (name, condition) = if input.starts_with('(') {
+        (None, input)
+    } else {
+        let condition_at = input.find('(')?;
+        let name = input[..condition_at].trim();
+        if !valid_container_name(name) {
+            return None;
+        }
+        (Some(name.to_owned()), input[condition_at..].trim())
+    };
+
+    // Reuse the media-feature tokenizer, then deliberately retain only inline-size tests.
+    // Container queries do not inherit viewport height or orientation semantics.
+    let normalized = condition
+        .to_ascii_lowercase()
+        .replace("min-inline-size", "min-width")
+        .replace("max-inline-size", "max-width")
+        .replace("inline-size", "width");
+    let query = parse_media(&format!("screen and {normalized}"))?;
+    let [branch] = query.as_slice() else {
+        return None;
+    };
+    let tests = branch
+        .iter()
+        .map(|test| match test {
+            MediaTest::MinWidth(value) => Some(ContainerSizeTest::MinWidth(*value)),
+            MediaTest::MaxWidth(value) => Some(ContainerSizeTest::MaxWidth(*value)),
+            MediaTest::Width(value) => Some(ContainerSizeTest::Width(*value)),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    (!tests.is_empty()).then_some(ContainerQuery { name, tests })
+}
+
+fn valid_container_name(name: &str) -> bool {
+    !name.eq_ignore_ascii_case("none")
+        && !name.is_empty()
+        && name
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+        && name
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '_' | '-'))
+}
+
+fn parse_import(input: &str) -> Option<String> {
+    let input = input.trim();
+    let (path, rest) = if input
+        .get(..4)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("url("))
+    {
+        let end = url_end(&input[4..])?;
+        let path = input[4..end + 4].trim().trim_matches(['\'', '"']);
+        (path, input[end + 5..].trim())
+    } else {
+        let quote = input.chars().next()?;
+        if !matches!(quote, '\'' | '"') {
+            return None;
+        }
+        let end = input[1..].find(quote)? + 1;
+        (&input[1..end], input[end + 1..].trim())
+    };
+    if !rest.is_empty()
+        || path.is_empty()
+        || path.contains(['\\', ':', '\0'])
+        || Path::new(path).is_absolute()
+        || path.starts_with('#')
+    {
+        return None;
+    }
+    Some(path.to_owned())
+}
+
+fn valid_layer_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.split('.').all(|segment| {
+            !segment.is_empty()
+                && segment
+                    .chars()
+                    .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-'))
+                && segment
+                    .chars()
+                    .next()
+                    .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '_' | '-'))
+        })
 }
 
 fn media_length(value: &str) -> Option<f32> {
@@ -819,8 +1040,37 @@ fn parse_pseudo_class(name: &str, arg: Option<&str>, depth: usize) -> Option<Pse
             depth + 1,
             true,
         )?)),
+        ("has", Some(raw)) if depth == 0 => Some(PseudoClass::Has(parse_relative_selector_group(
+            raw,
+            depth + 1,
+        )?)),
         _ => None,
     }
+}
+
+fn parse_relative_selector_group(input: &str, depth: usize) -> Option<Vec<RelativeSelector>> {
+    const MAX_RELATIVE_BRANCHES: usize = 32;
+    let mut selectors = Vec::new();
+    for raw in split_top_level(input, ',') {
+        if selectors.len() >= MAX_RELATIVE_BRANCHES {
+            return None;
+        }
+        let raw = raw.trim();
+        let (combinator, selector) = match raw.chars().next()? {
+            '>' => (Combinator::Child, raw[1..].trim_start()),
+            '+' => (Combinator::AdjacentSibling, raw[1..].trim_start()),
+            '~' => (Combinator::GeneralSibling, raw[1..].trim_start()),
+            _ => (Combinator::Descendant, raw),
+        };
+        if selector.is_empty() {
+            return None;
+        }
+        selectors.push(RelativeSelector {
+            combinator,
+            selector: parse_complex_at_depth(selector, depth)?,
+        });
+    }
+    (!selectors.is_empty()).then_some(selectors)
 }
 
 fn parse_nth(raw: &str) -> Option<(i32, i32)> {
@@ -963,6 +1213,82 @@ mod tests {
         assert_eq!(rule.selectors[0].rest[1].0, Combinator::Descendant);
         assert_eq!(rule.declarations.len(), 2);
         assert!(rule.declarations[1].important);
+    }
+
+    #[test]
+    fn parses_local_imports_and_layer_order() {
+        let sheet = parse_stylesheet(
+            "@import url('theme/base.css'); @layer reset, theme; @layer theme { .title { color: red } }",
+        );
+        assert_eq!(sheet.imports.len(), 1);
+        assert_eq!(sheet.imports[0].path, "theme/base.css");
+        assert_eq!(sheet.layer_order, ["reset", "theme"]);
+        assert_eq!(sheet.rules[0].layer.as_deref(), Some("theme"));
+        assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn parses_named_and_unnamed_inline_size_container_queries() {
+        let sheet = parse_stylesheet(
+            "@container card (min-inline-size: 300px) and (max-width: 600pt) { .wide { color: red } }\
+             @container (width: 400pt) { .exact { color: blue } }",
+        );
+
+        assert_eq!(sheet.rules.len(), 2);
+        assert_eq!(
+            sheet.sources[0].container_queries[0].name.as_deref(),
+            Some("card")
+        );
+        assert_eq!(
+            sheet.sources[0].container_queries[0].tests,
+            [
+                ContainerSizeTest::MinWidth(225.0),
+                ContainerSizeTest::MaxWidth(600.0)
+            ]
+        );
+        assert_eq!(sheet.sources[1].container_queries[0].name, None);
+        assert_eq!(
+            sheet.sources[1].container_queries[0].tests,
+            [ContainerSizeTest::Width(400.0)]
+        );
+        assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn rejects_unsupported_container_query_features() {
+        let sheet = parse_stylesheet(
+            "@container (min-height: 300pt) { .x { color: red } }\
+             @container none (min-width: 300pt) { .y { color: blue } }",
+        );
+
+        assert!(sheet.rules.is_empty());
+        assert_eq!(sheet.diagnostics.len(), 2);
+        assert!(sheet.diagnostics.iter().all(|diagnostic| {
+            diagnostic
+                .message
+                .contains("unsupported CSS container query")
+        }));
+    }
+
+    #[test]
+    fn rejects_nonlocal_or_late_imports() {
+        let sheet = parse_stylesheet(".title { color: red } @import 'https://example.test/a.css';");
+        assert!(sheet.imports.is_empty());
+        assert_eq!(sheet.diagnostics.len(), 1);
+        assert!(sheet.diagnostics[0].message.contains("must precede"));
+        for css in [
+            "@layer theme {} @import 'theme.css';",
+            "@container (width: 100pt) { @import 'theme.css'; }",
+            "@import 'https://example.test/a.css';",
+        ] {
+            let sheet = parse_stylesheet(css);
+            assert!(sheet.imports.is_empty(), "{css}");
+            assert_eq!(sheet.diagnostics.len(), 1, "{css}");
+        }
+        let sheet = parse_stylesheet("@import 'base.css'; @layer theme; @import 'theme.css';");
+        assert_eq!(sheet.imports.len(), 1);
+        assert_eq!(sheet.imports[0].path, "base.css");
+        assert_eq!(sheet.diagnostics.len(), 1);
     }
 
     #[test]
@@ -1165,5 +1491,47 @@ mod tests {
             )]
         );
         assert!(list[2].is_root());
+    }
+
+    #[test]
+    fn has_parses_relative_child_descendant_and_sibling_selectors() {
+        let selector =
+            parse_compound_selector(".card:has(> .figure, .warning, + .next, ~ .later .detail)")
+                .unwrap();
+        let [PseudoClass::Has(relative)] = selector.pseudos.as_slice() else {
+            panic!("expected :has()");
+        };
+        assert_eq!(relative.len(), 4);
+        assert_eq!(relative[0].combinator, Combinator::Child);
+        assert_eq!(relative[1].combinator, Combinator::Descendant);
+        assert_eq!(relative[2].combinator, Combinator::AdjacentSibling);
+        assert_eq!(relative[3].combinator, Combinator::GeneralSibling);
+        assert_eq!(relative[3].selector.rest.len(), 1);
+        assert_eq!(relative[3].selector.rest[0].0, Combinator::Descendant);
+    }
+
+    #[test]
+    fn has_uses_the_most_specific_relative_selector() {
+        let selector = parse_compound_selector(".card:has(> #hero .detail, .warning)").unwrap();
+        assert_eq!(selector.specificity(), (1, 2, 0));
+    }
+
+    #[test]
+    fn has_rejects_unsupported_relative_forms_with_a_diagnostic() {
+        for selector in [
+            ".card:has()",
+            ".card:has(> )",
+            ".card:has(.good, :hover)",
+            ".card:has(:has(.nested))",
+        ] {
+            assert!(parse_selector_list(selector).is_empty(), "{selector}");
+        }
+        let sheet = parse_stylesheet(".card:has(:hover) { color: red; }");
+        assert!(sheet.rules.is_empty());
+        assert!(sheet.diagnostics.iter().any(|diagnostic| {
+            diagnostic
+                .message
+                .contains("unsupported or invalid CSS selector")
+        }));
     }
 }

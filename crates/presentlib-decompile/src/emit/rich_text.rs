@@ -59,6 +59,33 @@ pub(super) fn emit_bullet_items(items: &[BulletItem], indent: usize, out: &mut S
 }
 
 pub(super) fn format_rich_paragraphs(paragraphs: &[Vec<RichSpan>]) -> String {
+    if paragraphs.iter().flatten().any(|span| span.display_math) {
+        return paragraphs
+            .iter()
+            .map(|row| {
+                if let [span] = row.as_slice()
+                    && span.display_math
+                    && let Some(latex) = &span.math
+                {
+                    let size = span
+                        .font_size
+                        .map(|pt| format!(" size=\"{pt}\""))
+                        .unwrap_or_default();
+                    let mut attrs = size;
+                    for (name, value) in [
+                        ("margin-top", span.math_margin_top_pt),
+                        ("margin-bottom", span.math_margin_bottom_pt),
+                    ] {
+                        if value > 0.0 {
+                            attrs.push_str(&format!(" {name}=\"{value}pt\""));
+                        }
+                    }
+                    return format!("<math{attrs}>{}</math>", html_text_escape(latex));
+                }
+                format!("<p>{}</p>", format_rich_spans(row))
+            })
+            .collect();
+    }
     paragraphs
         .iter()
         .map(|p| format_rich_spans(p))

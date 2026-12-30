@@ -1,3 +1,7 @@
+use presentlib_ir::captions::{
+    CaptionKind, CaptionPlacement, CaptionTrack, TRACK_INFO_URI, TRACK_OPTIONS_URI,
+    TRACK_RELATIONSHIP,
+};
 use presentlib_ir::{ImageFit, MediaKind, ShapeKind};
 use presentlib_layout::Rect;
 
@@ -27,7 +31,7 @@ pub(super) fn parse_pic(
 
     let media = nv_pic_pr
         .and_then(|n| n.child("nvPr"))
-        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, spid, scope, ctx));
+        .and_then(|nv_pr| parse_media_payload(pic, nv_pr, spid, name.as_deref(), scope, ctx));
     if let Some(payload) = media {
         let style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
         let animate = scope.animation_for(spid, ctx);
@@ -56,15 +60,35 @@ pub(super) fn parse_pic(
 
     let (mut style, is_custom_geom) = parse_image_style(sp_pr, rect, clr_ovr, ctx);
     if is_custom_geom {
-        style.picture_mask = sp_pr.child("custGeom").and_then(polygon_mask);
-    }
-    if is_custom_geom && style.picture_mask.is_none() {
-        scope.warn(
-            ctx,
-            name.clone(),
-            "a:custGeom",
-            "Custom picture mask (<a:custGeom>) approximated as bounding rectangle".into(),
-        );
+        match sp_pr.child("custGeom").map(picture_mask) {
+            Some(Ok(mask)) => {
+                if mask.paths.len() > 1 {
+                    scope.warn(
+                        ctx,
+                        name.clone(),
+                        "a:pathLst",
+                        "Compound picture paths are preserved as separate editable DrawingML paths; SVG preview uses an even-odd hole rule, while native path layering is not a knockout"
+                            .into(),
+                    );
+                }
+                style.picture_mask = Some(mask);
+            }
+            Some(Err(reason)) => scope.warn(
+                ctx,
+                name.clone(),
+                "a:custGeom",
+                format!(
+                    "Unsupported custom picture mask: {reason}; approximated as bounding rectangle"
+                ),
+            ),
+            None => scope.warn(
+                ctx,
+                name.clone(),
+                "a:custGeom",
+                "Custom picture mask has no <a:custGeom> payload; approximated as bounding rectangle"
+                    .into(),
+            ),
+        }
     }
     if let Some(src_rect) = blip_fill.child("srcRect") {
         style.picture_crop = picture_crop(src_rect);
@@ -80,7 +104,7 @@ pub(super) fn parse_pic(
     }
     let animate = scope.animation_for(spid, ctx);
     ctx.stats.images += 1;
-    let fit = if style.picture_mask.is_some() {
+    let fit = if style.picture_mask.is_some() || style.picture_crop.is_some() {
         ImageFit::Stretch
     } else {
         image_fit(blip_fill)
@@ -99,54 +123,100 @@ pub(super) fn parse_pic(
     })
 }
 
-/// Accept one closed polygon with literal integer coordinates and no guides.
-fn polygon_mask(custom: &XmlNode) -> Option<presentlib_ir::picture_mask::PictureMask> {
+/// Accept closed literal line/cubic paths with a shared coordinate space.
+fn picture_mask(
+    custom: &XmlNode,
+) -> Result<presentlib_ir::picture_mask::PictureMask, &'static str> {
     for name in ["avLst", "gdLst", "ahLst"] {
         if custom
             .child(name)
             .is_some_and(|node| node.children_elements().next().is_some())
         {
-            return None;
+            return Err("guides or adjustment handles are unsupported");
         }
     }
-    let mut paths = custom.child("pathLst")?.children_named("path");
-    let path = paths.next()?;
-    if paths.next().is_some() || path.attr("fill").is_some_and(|fill| fill != "norm") {
-        return None;
-    }
-    let width = path.attr_i64("w")?;
-    let height = path.attr_i64("h")?;
-    let commands: Vec<_> = path.children_elements().take(1026).collect();
-    if !(4..=1025).contains(&commands.len())
-        || commands.first()?.local_name != "moveTo"
-        || commands.last()?.local_name != "close"
-        || commands.last()?.children_elements().next().is_some()
-    {
-        return None;
-    }
-    let mut raw = format!("{width},{height}");
-    for (i, command) in commands[..commands.len() - 1].iter().enumerate() {
-        if i > 0 && command.local_name != "lnTo" {
-            return None;
+    let path_list = custom
+        .child("pathLst")
+        .ok_or("custom geometry has no path list")?;
+    let mut paths = Vec::new();
+    let mut dimensions = None;
+    for path in path_list.children_named("path") {
+        if path.attr("fill").is_some_and(|fill| fill != "norm") {
+            return Err("path fill mode is not normal");
         }
-        let mut points = command.children_elements();
-        let point = points.next()?;
-        if point.local_name != "pt" || points.next().is_some() {
-            return None;
+        let width = path
+            .attr_i64("w")
+            .ok_or("path width is not a literal integer")?;
+        let height = path
+            .attr_i64("h")
+            .ok_or("path height is not a literal integer")?;
+        if let Some((expected_width, expected_height)) = dimensions
+            && (expected_width != width || expected_height != height)
+        {
+            return Err("compound paths use different coordinate spaces");
         }
-        raw.push_str(&format!(
-            " {},{}",
-            point.attr_i64("x")?,
-            point.attr_i64("y")?
-        ));
+        dimensions = Some((width, height));
+        let mut commands = Vec::new();
+        for command in path.children_elements() {
+            let points: Vec<_> = command.children_elements().collect();
+            let point = |node: &XmlNode| -> Result<(i64, i64), &'static str> {
+                if node.local_name != "pt" {
+                    return Err("path command contains a non-point child");
+                }
+                Ok((
+                    node.attr_i64("x")
+                        .ok_or("path point x is not a literal integer")?,
+                    node.attr_i64("y")
+                        .ok_or("path point y is not a literal integer")?,
+                ))
+            };
+            match command.local_name.as_str() {
+                "moveTo" if points.len() == 1 => {
+                    commands.push(presentlib_ir::picture_mask::PictureMaskCommand::MoveTo(
+                        point(points[0])?,
+                    ));
+                }
+                "lnTo" if points.len() == 1 => {
+                    commands.push(presentlib_ir::picture_mask::PictureMaskCommand::LineTo(
+                        point(points[0])?,
+                    ));
+                }
+                "quadBezTo" if points.len() == 2 => {
+                    commands.push(
+                        presentlib_ir::picture_mask::PictureMaskCommand::QuadraticTo {
+                            control: point(points[0])?,
+                            to: point(points[1])?,
+                        },
+                    );
+                }
+                "cubicBezTo" if points.len() == 3 => {
+                    commands.push(presentlib_ir::picture_mask::PictureMaskCommand::CubicTo {
+                        control_1: point(points[0])?,
+                        control_2: point(points[1])?,
+                        to: point(points[2])?,
+                    });
+                }
+                "close" if points.is_empty() => {
+                    commands.push(presentlib_ir::picture_mask::PictureMaskCommand::Close);
+                }
+                "arcTo" => return Err("arc paths are unsupported"),
+                "moveTo" | "lnTo" | "quadBezTo" | "cubicBezTo" => {
+                    return Err("path command has an invalid point count");
+                }
+                _ => return Err("path command is unsupported"),
+            }
+        }
+        paths.push(presentlib_ir::picture_mask::PictureMaskPath { commands });
     }
-    presentlib_ir::picture_mask::PictureMask::parse(&raw)
+    let (width, height) = dimensions.ok_or("custom geometry has no paths")?;
+    presentlib_ir::picture_mask::from_paths(width, height, paths)
+        .ok_or("path coordinates or path structure are outside supported bounds")
 }
 
 fn picture_crop(rect: &XmlNode) -> Option<[f32; 4]> {
     let read = |name| -> Option<f32> {
         let value = rect.attr(name).unwrap_or("0").parse::<i32>().ok()?;
-        (0..=95_000)
+        (-100_000..100_000)
             .contains(&value)
             .then_some(value as f32 / 100_000.0)
     };
@@ -156,7 +226,7 @@ fn picture_crop(rect: &XmlNode) -> Option<[f32; 4]> {
 
 /// Copy the media part behind relationship `rid` into the extracted assets (once per part) and
 /// return its relative output path.
-fn extract_asset(
+pub(super) fn extract_asset(
     rid: &str,
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
@@ -224,6 +294,7 @@ fn parse_media_payload(
     pic: &XmlNode,
     nv_pr: &XmlNode,
     spid: Option<u32>,
+    name: Option<&str>,
     scope: &SlideScope<'_>,
     ctx: &mut ParseContext<'_, '_>,
 ) -> Option<ElementPayload> {
@@ -234,8 +305,8 @@ fn parse_media_payload(
     } else {
         return None;
     };
-    let media_rid = nv_pr
-        .find_descendant("media")
+    let native_media = nv_pr.find_descendant("media");
+    let media_rid = native_media
         .and_then(|m| m.attr("r:embed").or_else(|| m.attr("embed")))
         .or_else(|| {
             nv_pr
@@ -253,6 +324,10 @@ fn parse_media_payload(
         .and_then(|id| scope.media.get(&id))
         .copied()
         .unwrap_or_default();
+    let (caption_placement, tracks) = native_media.map_or_else(
+        || (CaptionPlacement::Media, Vec::new()),
+        |media| parse_caption_tracks(media, scope, ctx, name),
+    );
     Some(ElementPayload::Media {
         kind,
         asset_rel_path,
@@ -260,7 +335,103 @@ fn parse_media_payload(
         autoplay: playback.autoplay,
         loop_playback: playback.loop_playback,
         muted: playback.muted,
+        caption_placement,
+        tracks,
     })
+}
+
+fn parse_caption_tracks(
+    media: &XmlNode,
+    scope: &SlideScope<'_>,
+    ctx: &mut ParseContext<'_, '_>,
+    name: Option<&str>,
+) -> (CaptionPlacement, Vec<CaptionTrack>) {
+    let Some(ext_list) = media.child("extLst") else {
+        return (CaptionPlacement::Media, Vec::new());
+    };
+    let Some(tracks_info) = ext_list
+        .children_named("ext")
+        .find(|ext| ext.attr("uri") == Some(TRACK_INFO_URI))
+        .and_then(|ext| ext.child("tracksInfo"))
+    else {
+        return (CaptionPlacement::Media, Vec::new());
+    };
+    let placement = match tracks_info.attr("displayLoc") {
+        Some("media") => CaptionPlacement::Media,
+        Some("slide") => CaptionPlacement::Slide,
+        Some(value) => {
+            scope.warn(
+                ctx,
+                name.map(str::to_owned),
+                "p173:tracksInfo/@displayLoc",
+                format!(
+                    "Unsupported caption placement value `{value}`; expected `media` or `slide`; rebuilt tracks with `displayLoc=\"media\"`"
+                ),
+            );
+            CaptionPlacement::Media
+        }
+        None => {
+            scope.warn(
+                ctx,
+                name.map(str::to_owned),
+                "p173:tracksInfo/@displayLoc",
+                "Missing required caption placement; expected `displayLoc=\"media\"` or `displayLoc=\"slide\"`; rebuilt tracks with `displayLoc=\"media\"`".into(),
+            );
+            CaptionPlacement::Media
+        }
+    };
+    let Some(list) = tracks_info.child("trackLst") else {
+        return (placement, Vec::new());
+    };
+    let options = ext_list
+        .children_named("ext")
+        .find(|ext| ext.attr("uri") == Some(TRACK_OPTIONS_URI))
+        .and_then(|ext| ext.child("trackOptions"));
+    let mut tracks = Vec::new();
+    for track in list.children_named("track") {
+        let src = track
+            .attr("link")
+            .or_else(|| track.attr("embed"))
+            .and_then(|rid| scope.rels.get(rid))
+            .filter(|rel| rel.rel_type == TRACK_RELATIONSHIP)
+            .filter(|rel| {
+                resolve_rel_target(scope.slide_path, &rel.target)
+                    .to_ascii_lowercase()
+                    .ends_with(".vtt")
+            })
+            .and_then(|rel| extract_related_part(rel, scope.slide_path, ctx, None));
+        let Some(src) = src else {
+            scope.warn(
+                ctx,
+                name.map(str::to_owned),
+                "p173:track",
+                "Missing, external, or invalid WebVTT caption part".into(),
+            );
+            continue;
+        };
+        let html = options.and_then(|options| {
+            options
+                .children_named("trackOption")
+                .find(|option| option.attr("id") == track.attr("id"))
+        });
+        tracks.push(CaptionTrack {
+            src,
+            label: track
+                .attr("label")
+                .filter(|label| !label.trim().is_empty())
+                .unwrap_or("Captions")
+                .into(),
+            language: track.attr("lang").map(str::to_owned),
+            kind: if html.and_then(|option| option.attr("kind")) == Some("subtitles") {
+                CaptionKind::Subtitles
+            } else {
+                CaptionKind::Captions
+            },
+            default: html.and_then(|option| option.attr("default")) == Some("1")
+                && !tracks.iter().any(|track: &CaptionTrack| track.default),
+        });
+    }
+    (placement, tracks)
 }
 
 /// Relationship id of the picture, preferring `asvg:svgBlip` so SVG vectors round-trip cleanly
@@ -326,7 +497,8 @@ fn safe_media_extension(path: &str) -> Option<String> {
         .map(|(_, ext)| ext.to_ascii_lowercase())?;
     matches!(
         ext.as_str(),
-        "png"
+        "glb"
+            | "png"
             | "jpg"
             | "jpeg"
             | "gif"
@@ -346,6 +518,7 @@ fn safe_media_extension(path: &str) -> Option<String> {
             | "m4a"
             | "ogg"
             | "aac"
+            | "vtt"
     )
     .then_some(ext)
 }
@@ -355,23 +528,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn polygon_mask_accepts_only_one_closed_literal_path() {
-        let xml = r#"<a:custGeom><a:avLst/><a:gdLst/><a:pathLst><a:path w="200" h="100"><a:moveTo><a:pt x="100" y="0"/></a:moveTo><a:lnTo><a:pt x="200" y="50"/></a:lnTo><a:lnTo><a:pt x="100" y="100"/></a:lnTo><a:lnTo><a:pt x="0" y="50"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#;
-        let parse = |xml: &str| polygon_mask(&crate::xml_util::parse_xml(xml).unwrap());
+    fn picture_mask_accepts_cubic_compound_paths_and_rejects_unsupported() {
+        let xml = r#"<a:custGeom><a:avLst/><a:gdLst/><a:pathLst><a:path w="200" h="100"><a:moveTo><a:pt x="100" y="0"/></a:moveTo><a:lnTo><a:pt x="200" y="50"/></a:lnTo><a:cubicBezTo><a:pt x="180" y="70"/><a:pt x="120" y="80"/><a:pt x="100" y="100"/></a:cubicBezTo><a:close/></a:path><a:path w="200" h="100"><a:moveTo><a:pt x="40" y="30"/></a:moveTo><a:lnTo><a:pt x="160" y="30"/></a:lnTo><a:lnTo><a:pt x="160" y="70"/></a:lnTo><a:lnTo><a:pt x="40" y="70"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#;
+        let parse = |xml: &str| picture_mask(&crate::xml_util::parse_xml(xml).unwrap());
+        let mask = parse(xml).unwrap();
+        assert_eq!(mask.paths.len(), 2);
         assert_eq!(
-            parse(xml).unwrap().attribute(),
-            "200,100 100,0 200,50 100,100 0,50"
+            mask.path_attribute(),
+            "200,100| M 100,0 L 200,50 C 180,70 120,80 100,100 Z| M 40,30 L 160,30 L 160,70 L 40,70 Z"
         );
-        assert!(parse(&xml.replace("x=\"100\" y=\"0\"", "x=\"wd2\" y=\"0\"")).is_none());
-        assert!(parse(&xml.replace("<a:close/>", "<a:cubicBezTo/><a:close/>")).is_none());
-        assert!(parse(&xml.replace("<a:close/>", "")).is_none());
+        assert!(
+            parse(&xml.replace(
+                "<a:cubicBezTo>",
+                "<a:arcTo wR=\"1\" hR=\"1\" stAng=\"0\" swAng=\"1\"/><a:cubicBezTo>"
+            ))
+            .is_err()
+        );
         assert!(
             parse(&xml.replace(
                 "<a:gdLst/>",
                 "<a:gdLst><a:gd name=\"x\" fmla=\"val 1\"/></a:gdLst>"
             ))
-            .is_none()
+            .is_err()
         );
+        assert!(parse(&xml.replace("<a:close/>", "")).is_err());
     }
 
     #[test]
@@ -381,7 +561,7 @@ mod tests {
                 .unwrap();
         assert_eq!(picture_crop(&rect), Some([0.05, 0.23, 0.07, 0.12]));
         let negative = crate::xml_util::parse_xml(r#"<a:srcRect l="-1000"/>"#).unwrap();
-        assert!(picture_crop(&negative).is_none());
+        assert_eq!(picture_crop(&negative), Some([0.0, 0.0, 0.0, -0.01]));
         let excessive = crate::xml_util::parse_xml(r#"<a:srcRect l="60000" r="50000"/>"#).unwrap();
         assert!(picture_crop(&excessive).is_none());
     }

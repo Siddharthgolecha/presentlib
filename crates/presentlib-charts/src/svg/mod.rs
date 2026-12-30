@@ -117,7 +117,7 @@ fn render_chart(spec: &ChartSpec, frame: Frame, text: &mut ChartText<'_>, out: &
             ChartKind::Scatter | ChartKind::Bubble => {
                 render_xy(spec, chart_frame, outer_frame, text, out);
             }
-            ChartKind::Radar => render_radar(spec, chart_frame, outer_frame, theme, out),
+            ChartKind::Radar => render_radar(spec, chart_frame, outer_frame, text, out),
             ChartKind::Bar | ChartKind::StackedBar | ChartKind::StackedBar100 => {
                 render_horizontal_bars(spec, chart_frame, outer_frame, text, out);
             }

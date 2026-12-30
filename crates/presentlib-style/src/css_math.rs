@@ -2,7 +2,9 @@
 
 use presentlib_ir::units::parse_length;
 use presentlib_ir::{Length, SlideSize};
+use serde::{Deserialize, Serialize};
 
+use crate::LayoutLengthExpression as Expr;
 use crate::values::function_end;
 
 #[derive(Clone, Copy)]
@@ -56,12 +58,13 @@ pub(crate) fn resolve_lengths(input: &str, env: ValueEnv) -> Option<String> {
                         rest: &arguments[..end],
                         env,
                         depth: 0,
+                        mixed_budget: 0,
                     };
                     let value = parser.function(&name)?;
                     if !parser.rest.trim().is_empty() {
                         return None;
                     }
-                    out.push_str(&value.css());
+                    out.push_str(&value.css()?);
                 }
                 rest = &arguments[end + 1..];
                 continue;
@@ -74,7 +77,7 @@ pub(crate) fn resolve_lengths(input: &str, env: ValueEnv) -> Option<String> {
         if let Some((number, unit, remaining)) = numeric_token(rest) {
             let consumed = rest.len() - remaining.len();
             if let Some(factor) = env.unit(unit) {
-                out.push_str(&MathValue::new(number * factor, "pt")?.css());
+                out.push_str(&MathValue::new(number * factor, "pt")?.css()?);
             } else {
                 out.push_str(&rest[..consumed]);
             }
@@ -162,33 +165,152 @@ fn numeric_token(text: &str) -> Option<(f32, &str, &str)> {
     Some((number, &text[n..end], &text[end..]))
 }
 
-#[derive(Clone, Copy)]
-struct MathValue {
-    number: f32,
-    unit: &'static str,
+/// A CSS length whose percentage depends on the layout engine's containing size.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum LayoutLengthExpression {
+    Points(f32),
+    Percent(f32),
+    Sum(Box<Self>, Box<Self>),
+    Scale(Box<Self>, f32),
+    Min(Box<Self>, Box<Self>),
+    Max(Box<Self>, Box<Self>),
+}
+
+impl LayoutLengthExpression {
+    pub fn resolve(&self, basis: f32) -> f32 {
+        match self {
+            Self::Points(value) => *value,
+            Self::Percent(value) => basis * (*value / 100.0),
+            Self::Sum(left, right) => left.resolve(basis) + right.resolve(basis),
+            Self::Scale(value, scale) => value.resolve(basis) * scale,
+            Self::Min(left, right) => left.resolve(basis).min(right.resolve(basis)),
+            Self::Max(left, right) => left.resolve(basis).max(right.resolve(basis)),
+        }
+    }
+}
+
+pub(crate) enum MathValue {
+    Constant { number: f32, unit: &'static str },
+    Mixed(LayoutLengthExpression),
 }
 
 impl MathValue {
     fn new(number: f32, unit: &'static str) -> Option<Self> {
-        number.is_finite().then_some(Self { number, unit })
+        number
+            .is_finite()
+            .then_some(Self::Constant { number, unit })
     }
 
-    fn css(self) -> String {
-        format!("{}{}", self.number, self.unit)
+    pub(crate) fn css(self) -> Option<String> {
+        match self {
+            Self::Constant { number, unit } => Some(format!("{number}{unit}")),
+            Self::Mixed(_) => None,
+        }
     }
 
-    fn same_unit(self, other: Self) -> Option<()> {
-        (self.unit == other.unit).then_some(())
+    fn scalar(&self) -> Option<f32> {
+        match self {
+            Self::Constant { number, unit: "" } => Some(*number),
+            _ => None,
+        }
     }
+
+    fn into_length(self) -> Option<LayoutLengthExpression> {
+        match self {
+            Self::Constant { number, unit: "pt" } => Some(LayoutLengthExpression::Points(number)),
+            Self::Constant { number, unit: "%" } => Some(LayoutLengthExpression::Percent(number)),
+            Self::Mixed(expr) => Some(expr),
+            _ => None,
+        }
+    }
+
+    fn scale(self, scale: f32, parser: &mut MathParser<'_>) -> Option<Self> {
+        match self {
+            Self::Constant { number, unit } => Self::new(number * scale, unit),
+            Self::Mixed(expr) if scale.is_finite() => {
+                parser.mixed(LayoutLengthExpression::Scale(Box::new(expr), scale))
+            }
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum Operation {
+    Add,
+    Sub,
+    Min,
+    Max,
+}
+
+impl Operation {
+    fn apply(
+        self,
+        left: MathValue,
+        right: MathValue,
+        parser: &mut MathParser<'_>,
+    ) -> Option<MathValue> {
+        if let (
+            MathValue::Constant { number: lhs, unit },
+            MathValue::Constant {
+                number: rhs,
+                unit: right_unit,
+            },
+        ) = (&left, &right)
+            && unit == right_unit
+        {
+            let result = match self {
+                Self::Add => lhs + rhs,
+                Self::Sub => lhs - rhs,
+                Self::Min => lhs.min(*rhs),
+                Self::Max => lhs.max(*rhs),
+            };
+            return MathValue::new(result, unit);
+        }
+
+        let left = Box::new(left.into_length()?);
+        let right = Box::new(right.into_length()?);
+        parser.mixed(match self {
+            Self::Add => Expr::Sum(left, right),
+            Self::Sub => Expr::Sum(left, Box::new(Expr::Scale(right, -1.0))),
+            Self::Min => Expr::Min(left, right),
+            Self::Max => Expr::Max(left, right),
+        })
+    }
+}
+
+/// A standalone authored length, optionally dependent on the containing block.
+pub(crate) fn layout_length(input: &str, env: ValueEnv) -> Option<MathValue> {
+    let (name, arguments) = function_start(input.trim())?;
+    let end = function_end(arguments)?;
+    if !arguments[end + 1..].trim().is_empty() {
+        return None;
+    }
+    let mut parser = MathParser {
+        rest: &arguments[..end],
+        env,
+        depth: 0,
+        mixed_budget: 128,
+    };
+    let result = parser.function(&name)?;
+    parser.rest.trim().is_empty().then_some(result)
 }
 
 struct MathParser<'a> {
     rest: &'a str,
     env: ValueEnv,
     depth: usize,
+    mixed_budget: usize,
 }
 
 impl MathParser<'_> {
+    // Bound the depth and total evaluation cost of expressions even when the
+    // authored source contains one long, unparenthesized sum.
+    fn mixed(&mut self, value: LayoutLengthExpression) -> Option<MathValue> {
+        self.mixed_budget = self.mixed_budget.checked_sub(1)?;
+        Some(MathValue::Mixed(value))
+    }
+
     fn consume(&mut self, ch: char) -> bool {
         self.rest = self.rest.trim_start();
         if let Some(rest) = self.rest.strip_prefix(ch) {
@@ -202,23 +324,15 @@ impl MathParser<'_> {
     fn expression(&mut self) -> Option<MathValue> {
         let mut left = self.product()?;
         loop {
-            let add = if self.consume('+') {
-                true
+            let operation = if self.consume('+') {
+                Operation::Add
             } else if self.consume('-') {
-                false
+                Operation::Sub
             } else {
                 break;
             };
             let right = self.product()?;
-            left.same_unit(right)?;
-            left = MathValue::new(
-                if add {
-                    left.number + right.number
-                } else {
-                    left.number - right.number
-                },
-                left.unit,
-            )?;
+            left = operation.apply(left, right, self)?;
         }
         Some(left)
     }
@@ -228,17 +342,20 @@ impl MathParser<'_> {
         loop {
             if self.consume('*') {
                 let right = self.factor()?;
-                let unit = match (left.unit, right.unit) {
-                    ("", unit) | (unit, "") => unit,
-                    _ => return None,
+                left = if let Some(scale) = left.scalar() {
+                    right.scale(scale, self)?
+                } else {
+                    left.scale(right.scalar()?, self)?
                 };
-                left = MathValue::new(left.number * right.number, unit)?;
             } else if self.consume('/') {
-                let right = self.factor()?;
-                if !right.unit.is_empty() || right.number == 0.0 {
+                let right = self.factor()?.scalar()?;
+                if right == 0.0 {
                     return None;
                 }
-                left = MathValue::new(left.number / right.number, left.unit)?;
+                left = match left {
+                    MathValue::Constant { number, unit } => MathValue::new(number / right, unit)?,
+                    MathValue::Mixed(_) => left.scale(right.recip(), self)?,
+                };
             } else {
                 break;
             }
@@ -286,15 +403,15 @@ impl MathParser<'_> {
         match function {
             "calc" => Some(first),
             "min" | "max" => {
+                let operation = if function == "min" {
+                    Operation::Min
+                } else {
+                    Operation::Max
+                };
                 let mut value = first;
                 while self.consume(',') {
                     let right = self.expression()?;
-                    value.same_unit(right)?;
-                    value.number = if function == "min" {
-                        value.number.min(right.number)
-                    } else {
-                        value.number.max(right.number)
-                    };
+                    value = operation.apply(value, right, self)?;
                 }
                 Some(value)
             }
@@ -303,9 +420,8 @@ impl MathParser<'_> {
                 let middle = self.expression()?;
                 self.consume(',').then_some(())?;
                 let max = self.expression()?;
-                first.same_unit(middle)?;
-                first.same_unit(max)?;
-                MathValue::new(middle.number.min(max.number).max(first.number), first.unit)
+                let bounded = Operation::Min.apply(middle, max, self)?;
+                Operation::Max.apply(first, bounded, self)
             }
             _ => None,
         }

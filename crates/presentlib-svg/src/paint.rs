@@ -3,7 +3,7 @@
 use crate::escape::svg_escape;
 use presentlib_ir::{GradientKind, ImageFit};
 use presentlib_layout::LayoutNode;
-use presentlib_style::{Background, BorderStyle, ComputedStyle};
+use presentlib_style::{Background, BackgroundImage, BorderStyle, ComputedStyle};
 
 use crate::renderer::SvgRenderer;
 
@@ -125,11 +125,27 @@ impl SvgRenderer<'_> {
         rx: f32,
         corner: Option<&str>,
     ) -> String {
+        self.add_clip_path_with_rule(prefix, rect, rx, corner, false)
+    }
+
+    pub(crate) fn add_clip_path_with_rule(
+        &mut self,
+        prefix: &str,
+        rect: presentlib_layout::Rect,
+        rx: f32,
+        corner: Option<&str>,
+        even_odd: bool,
+    ) -> String {
         self.def_counter += 1;
         let cid = format!("{prefix}-{}", self.def_counter);
         if let Some(path) = corner {
+            let rule = if even_odd {
+                " fill-rule=\"evenodd\" clip-rule=\"evenodd\""
+            } else {
+                ""
+            };
             self.defs.push_str(&format!(
-                "    <clipPath id=\"{cid}\"><path d=\"{path}\"/></clipPath>\n"
+                "    <clipPath id=\"{cid}\"><path d=\"{path}\"{rule}/></clipPath>\n"
             ));
         } else {
             self.defs.push_str(&format!(
@@ -236,42 +252,82 @@ impl SvgRenderer<'_> {
         format!(" filter=\"url(#{id})\"")
     }
 
-    pub(crate) fn emit_rect(&mut self, ln: &LayoutNode, opacity_attr: &str) {
+    pub(crate) fn emit_rect(&mut self, ln: &LayoutNode, opacity: &str) {
         let r = ln.rect;
         let fill = self.fill_or_none(ln);
         let filter = self.shadow_filter(ln);
         let stroke = stroke_attrs(&ln.style);
         let corner = corner_path(ln, r);
-        if let Some(path) = &corner {
-            self.out.push_str(&format!(
-                "  <path d=\"{path}\" fill=\"{fill}\"{stroke}{opacity_attr}{filter}/>\n"
-            ));
-        } else {
-            self.out.push_str(&format!(
-            "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{fill}\"{stroke}{opacity_attr}{filter}/>\n",
-            r.x, r.y, r.width, r.height, ln.style.border_radius
-        ));
-        }
-        if let Some(bg_img) = ln
+        let image = ln
             .style
             .background_image
             .as_ref()
-            .filter(|b| !b.src.is_empty())
-            && let Some(href) = self.opts.asset_source().image_data_url(&bg_img.src)
+            .filter(|b| !b.src.is_empty());
+        let overlay = image.and_then(|b| b.overlay.as_ref());
+        let outline = if overlay.is_some() { "" } else { &stroke };
+        let underlay_filter = if overlay.is_some() { "" } else { &filter };
+        self.emit_box_layer(
+            ln,
+            corner.as_deref(),
+            &fill,
+            outline,
+            opacity,
+            underlay_filter,
+        );
+        if let Some(image) = image
+            && let Some(href) = self.opts.asset_source().image_data_url(&image.src)
         {
-            let cid =
+            let clip =
                 self.add_clip_path("bgimg-clip", r, ln.style.border_radius, corner.as_deref());
-            let par = preserve_aspect_ratio(bg_img.fit);
+            self.emit_background_image(ln, image, &href, &clip, opacity);
+        }
+        if let Some(gradient) = overlay {
+            let fill = svg_fill(
+                &Background::Gradient(gradient.clone()),
+                &mut self.defs,
+                &mut self.def_counter,
+            );
+            self.emit_box_layer(ln, corner.as_deref(), &fill, &stroke, opacity, &filter);
+        }
+        self.emit_side_borders(ln, opacity);
+    }
+
+    fn emit_box_layer(
+        &mut self,
+        ln: &LayoutNode,
+        corner: Option<&str>,
+        fill: &str,
+        stroke: &str,
+        opacity: &str,
+        filter: &str,
+    ) {
+        let r = ln.rect;
+        if let Some(path) = corner {
             self.out.push_str(&format!(
-                "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{par}\" clip-path=\"url(#{cid})\"{opacity_attr}/>\n",
-                r.x,
-                r.y,
-                r.width,
-                r.height,
-                svg_escape(&href)
+                "  <path d=\"{path}\" fill=\"{fill}\"{stroke}{opacity}{filter}/>\n"
+            ));
+        } else {
+            self.out.push_str(&format!(
+                "  <rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" rx=\"{:.2}\" fill=\"{fill}\"{stroke}{opacity}{filter}/>\n",
+                r.x, r.y, r.width, r.height, ln.style.border_radius
             ));
         }
-        self.emit_side_borders(ln, opacity_attr);
+    }
+
+    pub(crate) fn emit_background_image(
+        &mut self,
+        ln: &LayoutNode,
+        image: &BackgroundImage,
+        href: &str,
+        clip: &str,
+        opacity: &str,
+    ) {
+        let r = ln.rect;
+        let par = preserve_aspect_ratio(image.fit);
+        self.out.push_str(&format!(
+            "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{par}\" clip-path=\"url(#{clip})\"{opacity}/>\n",
+            r.x, r.y, r.width, r.height, svg_escape(href)
+        ));
     }
 
     pub(crate) fn emit_side_borders(&mut self, ln: &LayoutNode, opacity_attr: &str) {

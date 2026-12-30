@@ -56,6 +56,14 @@ base="https://github.com/$slug"
 esc_base=$(printf '%s' "$base" | sed -e 's/[&@\\]/\\&/g')
 esc_ref=$(printf '%s' "$ref" | sed -e 's/[&@\\]/\\&/g')
 
+if [ -f "$out/changelog.md" ]; then
+  adjusted=$(mktemp)
+  sed -E -e 's@\]\(docs/@](@g' -e 's@\]\(examples/@](../examples/@g' \
+    "$out/changelog.md" > "$adjusted"
+  cat "$adjusted" > "$out/changelog.md"
+  rm -f "$adjusted"
+fi
+
 # Pages in subdirectories (docs/guide/) reach the repo root with ../../, so one
 # or more leading ../ are accepted. The path itself is capture group 2.
 rewrite() {

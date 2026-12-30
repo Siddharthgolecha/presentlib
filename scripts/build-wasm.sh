@@ -4,7 +4,7 @@
 #   scripts/build-wasm.sh
 #
 # Outputs (both git-ignored):
-#   playground/src/wasm/pkg/        wasm-bindgen `--target web` package (optimised when wasm-opt exists)
+#   playground/src/wasm/pkg/        wasm-bindgen `--target web` package and separate WASI script worker
 #   playground/public/build-info.json
 #
 # Environment knobs:
@@ -14,8 +14,9 @@
 #   SKIP_OPT                1 skips wasm-opt even when it is installed
 #   SOURCE_DATE_EPOCH       fixes builtAt in build-info.json (reproducible output)
 #
-# Needs: rustup target wasm32-unknown-unknown, wasm-bindgen-cli at the exact version pinned in Cargo.lock
-# (scripts/wasm-bindgen-version.py), python3; optional: wasm-opt (binaryen). No network access is used.
+# Needs: Rust targets wasm32-unknown-unknown and wasm32-wasip1, pinned wasm-bindgen-cli
+# (scripts/wasm-bindgen-version.py), Python 3, and WASI SDK 24. Set WASI_SDK for an
+# existing installation. Otherwise the QuickJS dependency downloads the pinned SDK.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -61,6 +62,8 @@ if [ "$PLAYGROUND_DEBUG_HOOKS" = "1" ]; then
 fi
 log "cargo ${CARGO_ARGS[*]} (commit $PRESENTLIB_COMMIT, dirty=$PRESENTLIB_DIRTY)"
 cargo "${CARGO_ARGS[@]}"
+log "building the standalone QuickJS script worker (wasm32-wasip1)"
+cargo build -p presentlib-script-worker --target wasm32-wasip1 --profile wasm-release --locked
 
 # Cargo names the output directory after the profile, except for the built-in `dev` profile.
 PROFILE_DIR="$PROFILE"
@@ -76,6 +79,9 @@ wasm-bindgen --target web --typescript --out-dir "$PKG_DIR" --out-name presentli
 WASM_OUT="$PKG_DIR/presentlib_wasm_bg.wasm"
 [ -f "$WASM_OUT" ] || die "wasm-bindgen did not produce $WASM_OUT"
 RAW_BYTES="$(wc -c < "$WASM_OUT" | tr -d ' ')"
+SCRIPT_WASM_IN="${CARGO_TARGET_DIR:-$ROOT/target}/wasm32-wasip1/wasm-release/presentlib-script-worker.wasm"
+SCRIPT_WASM_OUT="$PKG_DIR/presentlib-script-worker.wasm"
+cp "$SCRIPT_WASM_IN" "$SCRIPT_WASM_OUT"
 
 # --- wasm-opt ----------------------------------------------------------------------------------
 OPTIMIZED=false

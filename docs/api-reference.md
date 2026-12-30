@@ -108,7 +108,9 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--diagram-config FILE` | none | Configure local diagram providers |
 | `--show-boxes` | off | Draw dashed layout boxes in the SVG files |
 | `--strict` | off | Exit with a failure and write nothing if there are any warnings. With a corporate template, also run the template conformance checks. |
+| `--fail-on-unsupported` | off | Turn advisories for unsupported or lowered HTML tags and unsupported CSS selectors, declarations, values and at-rules into errors with source locations. `@import` order, load and cycle notices stay advisories. See [Compatibility and editability](css-reference.md#compatibility-and-editability). |
 | `--no-template-fidelity` | off | Skip the conformance checks that `--strict` runs, as `<deck template-fidelity="off">` does for one deck |
+| `--fidelity strict\|guided\|brand-only` | legacy behavior or project policy | Choose which template departures can fail the command. Does not change layout correctness checks. |
 
 ```mermaid
 flowchart LR
@@ -128,10 +130,12 @@ Layout warnings are printed to stderr. On success it prints `wrote <file> (N sli
 | `--css FILE` | Extra stylesheet. Repeatable. |
 | `--template FILE` | Corporate `.pptx`/`.potx` template. |
 | `--strict` | Exit with a failure if any warning is found |
+| `--fail-on-unsupported` | Exit with a failure for unsupported or lowered HTML and unsupported CSS, as for `build` |
 | `--accessibility` | Check that supported informative visuals have descriptions |
 | `--typography` | Report short text (six words or fewer) that wraps in previews, numbers split from their units, titles wrapping at a hyphen, and table text below 10 pt and chart text below 8 pt per 960 pt of slide width. Report large unused bands in occupied template content slots as advisories |
 | `--template-fidelity` | With a corporate template, run the [conformance checks](guide/07-templates-and-reuse.md#conformance) without `--strict`: placeholder frames and sizes, empty footer and title slots, off-theme fonts and colours, content outside the layout's region or over its artwork. `--strict` runs them too. |
 | `--no-template-fidelity` | Skip the conformance checks that `--strict` runs |
+| `--fidelity strict\|guided\|brand-only` | Choose a template conformance profile and report its results by dimension. |
 
 Every run also warns when a slide's `advance-after` fires before its automatic effects end. Prints `ok: no layout warnings (N slides)` when clean. Without `--strict`, warnings do not change the exit code. Errors always fail: parse and script errors, and errors reported on an element, such as a diagram provider that cannot run.
 
@@ -162,6 +166,7 @@ A null binding means the sample did not identify a unique slot. The policy field
 | Flag | Meaning |
 |---|---|
 | `--layout` | Print the laid-out tree with exact positions, instead of the parsed deck |
+| `--native` | Print the template layouts, the native authoring attributes the deck uses, its diagnostics and, when the deck has `<model3d>` elements, a `models3d` array. Cannot be combined with `--layout`. |
 | `--template FILE` | Corporate `.pptx`/`.potx` template. |
 
 Prints JSON to stdout. Use it to see what the parser and template engine produced.
@@ -173,11 +178,15 @@ Prints JSON to stdout. Use it to see what the parser and template engine produce
 | `-o`, `--output DIR` | `./verify/<deck-stem>/`, or a temporary directory with `--native` | Output directory |
 | `--native` | off | Check the native package and decompile/rebuild it. |
 | `--json` | off | Print native verification as JSON. |
-| `--fail-on-loss` | off | With `--native`, fail on lost package signatures or changed animation, transition, or audio comparisons. The report is still printed. |
+| `--fail-on-loss` | off | With `--native`, fail on lost package signatures or changed slide settings, animation, transition, or audio comparisons. The report is still printed. |
 
-Writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. Use `--native` to check the editable package and decompile/rebuild it without LibreOffice. It needs LibreOffice (`brew install --cask libreoffice`). It fails with a message if `soffice` is not on `PATH`.
+Without `--native`, it writes the `.pptx` and runs `soffice --headless --convert-to pdf` to render it. That mode needs LibreOffice (`brew install --cask libreoffice`) and fails with a message if `soffice` is not on `PATH`. `--native` checks the editable package and decompiles and rebuilds it without LibreOffice. It also compares hidden slides and `start-slide-number` across the round trip, and `--fail-on-loss` fails when either changes.
 
 Changed animation timelines include a list of per-effect field differences and target descriptions. For decks with presentation sounds, `verify --native --json` includes an `audio` array with the original and rebuilt cues and music settings for each affected slide. The report compares the embedded sound bytes, effect targets, background track range, looping, and playback options. Asset renames during extraction preserve identity.
+
+For native 3D models, `inspect --native deck.html` lists each model's slide, authored assets and angles, source byte count, and SHA-256. `verify --native` compares the native camera and transform, GLB bytes, and PNG poster through decompile and rebuild.
+
+When either deck has hidden slides or a nondefault first slide number, native JSON includes `slide_settings`. It reports which 1-based physical slide positions are hidden and the first displayed number before and after rebuilding.
 
 ### `decompile <INPUT.pptx>`
 
@@ -191,7 +200,7 @@ Changed animation timelines include a list of per-effect field differences and t
 | `--verify-roundtrip` | off | Recompile the result and report text retention and position drift |
 | `--strict` | off | Fail if any unsupported OOXML warning is reported |
 
-Decompilation preserves a picture mask made from one closed polygon with literal integer coordinates as editable PowerPoint geometry. The extracted `<img>` uses `mask-polygon="width,height x,y x,y ..."` in the original path's coordinate space, and keeps supported source crops. SVG previews use the same polygon. Compound paths, curves, formulas and other unsupported masks still produce an `a:custGeom` diagnostic and fall back to the bounding rectangle. Unsupported source crop coordinates produce an `a:srcRect` diagnostic. Use `presentlib decompile input.pptx --report report.json --strict` to catch these losses before rebuilding.
+Decompilation preserves supported closed picture paths and crops as editable PowerPoint geometry. Simple polygons use `mask-polygon="width,height x,y x,y ..."`; Bézier or compound paths use `mask-path`. SVG previews use even-odd holes for compound paths. PowerPoint knockout behavior can differ and is diagnosed. Formula-driven or otherwise unsupported masks still produce an `a:custGeom` diagnostic and use their bounding rectangle. Use `presentlib decompile input.pptx --report report.json --strict` to catch reported losses before rebuilding.
 
 For an optional visual comparison, install LibreOffice, Pillow and PyMuPDF (`python -m pip install Pillow PyMuPDF`), then run:
 
@@ -199,7 +208,7 @@ For an optional visual comparison, install LibreOffice, Pillow and PyMuPDF (`pyt
 python scripts/compare-roundtrip.py input.pptx --output roundtrip-report
 ```
 
-The report contains original, rebuilt and highlighted slide previews, decompiler warnings, a font inventory and `summary.json`. Both decks are rendered by the same LibreOffice installation at the same resolution. Font availability is checked using Windows fonts or, on other platforms, `fc-list` when available. `--tolerance` sets the per-channel colour difference ignored for antialiasing (default 8); `--fail-above 0.05` exits unsuccessfully when any slide exceeds a 5% changed-pixel ratio. This ratio identifies visual differences and is not a quality score. Slide count or rendered-size mismatches also produce a non-zero exit status. Use `--presentlib` and `--soffice` to select executable paths.
+The report contains original, rebuilt and highlighted slide previews, decompiler warnings, a font inventory and `summary.json`. Both decks are rendered by the same LibreOffice installation at the same resolution. Font availability is checked using Windows fonts or, on other platforms, `fc-list` when available. `--tolerance` sets the per-channel colour difference ignored for antialiasing (default 8); `--fail-above 0.05` exits unsuccessfully when any slide exceeds a 5% changed-pixel ratio. This ratio identifies visual differences and is not a quality score. Slide count or rendered-size mismatches also produce a non-zero exit status. Use `--presentlib` and `--soffice` to select executable paths, and `--dpi` to set the render resolution (default 120). The script runs `decompile --exact --verify-roundtrip`, writes `index.html` in the output directory, which must not already exist, and exits with 1 when a comparison fails and 2 when a tool or input fails.
 
 The default mode is a hybrid that infers rows, columns, grids and boxes and keeps overlapping elements absolute. `--exact` and `--exact-overrides` choose the other modes, and `--exact` wins if both are given.
 
@@ -280,8 +289,8 @@ resource limits; its methods are documented in [Playground architecture](playgro
 Limits of the WebAssembly build:
 
 - **Fonts.** Layout and SVG use only the bundled, open-licensed fonts (Liberation, Carlito, Caladea) plus fonts you add to the session; the browser has no operating-system font database. Other family names fall back predictably to a bundled face. See [Playground fonts](playground-fonts.md) for the fallback table and for how PowerPoint substitutes fonts.
-- **No script engine.** `<script>`, `<component>`, `p-for`, `p-if` and `{{ }}` are not processed and produce an `unsupported-script` diagnostic. Pre-expand the deck first if you need them. [Playground architecture](playground-architecture.md) describes the plan for scripting.
-- **Project assets.** File references resolve against the source files and assets registered with the session. Register binary assets for embedded media, animation sounds, transition sounds, and background music. A missing file produces a `missing-asset` diagnostic.
+- **Template expansion.** The direct WebAssembly exports use the static compiler and diagnose dynamic script constructs as `unsupported-script`. The Playground SDK (`PresentlibClient`) expands scripts, components, loops and interpolations in a separate QuickJS worker before compilation. Its compile, inspect and export requests take `scriptMode: "isolated"` (the default) or `scriptMode: "disabled"`, which skips expansion and returns the static compiler's `unsupported-script` diagnostics. See the [Playground architecture](playground-architecture.md).
+- **Project assets.** File references resolve against the source files and assets registered with the session. Upload a corporate `.potx` or `.pptx` and reference it with `<deck template="…">` to use its theme, masters, and layouts in the exported deck. Register binary assets for embedded media, animation sounds, transition sounds, and background music. A missing file produces a `missing-asset` diagnostic.
 
 The WASM bindings apply the untrusted compiler profile. The one-shot functions also offer `compile_to_svgs_with_assets`, `compile_to_pptx_with_assets`, and `lint_html_with_assets` with a JSON map from project-relative paths to byte arrays.
 
@@ -315,7 +324,7 @@ let result = options.run(|| compile_deck(html));
 
 Put `CompileOptions::run` inside the worker that parses, lays out and exports the deck. For untrusted or multi-tenant input, the host must provide isolation and enforce whole-job memory and time limits. Use a Web Worker with a deadline for browser compilation, and an OS-isolated process for native server compilation. The compiler limits cover individual inputs, archive parts, recursive parsing and template execution. They do not enforce an operating-system sandbox or a whole-job resource limit.
 
-The local defaults allow 64 MiB for the combined deck markup, includes, linked stylesheets and linked components, and 64 MiB per asset. Each read of a source file counts toward the combined limit. Expanded ZIP parts are limited to 64 MiB each and 512 MiB per archive operation. HTML and template expansion are capped at 128 levels, LaTeX and imported relationship traversal at 64, and includes at 16. Template expansion processes up to 100,000 nodes and limits each `p-for` to 500 items. The untrusted profile lowers the combined source limit to 8 MiB, assets and ZIP parts to 16 MiB, archives to 128 MiB, includes to eight levels, and HTML to 25,000 nodes.
+The local defaults allow 64 MiB for the combined deck markup, includes, linked stylesheets and linked components, and 64 MiB per asset. Each read of a source file counts toward the combined limit. Expanded ZIP parts are limited to 64 MiB each and 512 MiB per archive operation. HTML and template expansion are capped at 128 levels, LaTeX and imported relationship traversal at 64, and includes at 16. Template expansion processes up to 100,000 nodes and limits each `p-for` to 5,000 items. The untrusted profile lowers the combined source limit to 8 MiB, assets and ZIP parts to 16 MiB, archives to 128 MiB, includes to eight levels, HTML to 25,000 nodes, and each `p-for` to 500 items. The Playground's script worker uses the untrusted limits.
 
 Studio, the CLI preview exports, Python `render_svgs`, and the browser compiler allow up to 64 MiB of SVG preview output per deck. Studio shares that budget between the normal and bounding-box views. PowerPoint Zoom thumbnail generation applies the same limit to each intermediate collection. Rust callers can pass their own byte ceiling to `render_deck_svgs_with_fonts_bounded`.
 

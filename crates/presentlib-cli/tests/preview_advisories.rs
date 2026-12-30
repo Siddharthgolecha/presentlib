@@ -47,7 +47,7 @@ fn build_reports_input_advisories_without_failing_strict() {
     col { background: #123456; }
     img { border-radius: 8pt; }
     hr { border-color: #123458; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, 100pt); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, 1fr); }
   </style>
   <component name="known-card"><box><p>Component</p></box></component>
   <slide><p>First slide</p></slide>
@@ -101,7 +101,7 @@ fn build_reports_input_advisories_without_failing_strict() {
         "kind='blorp'",
         "name='no-such-icon'",
         "Undefined component <custom-typo>",
-        "repeat(auto-fit, 100pt)",
+        "repeat(auto-fit, 1fr)",
     ] {
         assert!(
             stderr.lines().any(|line| {
@@ -141,10 +141,13 @@ fn missing_video_and_image_report_filesystem_error() {
         String::from_utf8_lossy(&output.stdout)
     );
     assert!(!output.status.success());
+    let missing_file = fs::read(dir.path().join("missing-file-for-error"))
+        .unwrap_err()
+        .to_string();
     for file in ["nope.mp4", "nope.png"] {
         assert!(
             log.lines()
-                .any(|line| line.contains(file) && line.contains("No such file or directory")),
+                .any(|line| line.contains(file) && line.contains(&missing_file)),
             "{log}"
         );
     }

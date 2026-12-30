@@ -22,7 +22,6 @@ pub(super) fn emit_cell_text(
     }
     let mut style = table.ln.style.clone();
     style.font_size = table_cell_font_size(paragraphs, style.font_size);
-    style.line_height = style.line_height.max(1.2);
     style.font_weight = if cell.header {
         Weight::Bold
     } else {

@@ -1,0 +1,136 @@
+use std::process::Command;
+
+use presentlib_layout::layout_deck;
+use presentlib_parse::parse_deck_str;
+use presentlib_pptx::render_pptx_bytes;
+use presentlib_style::style_deck;
+
+#[test]
+fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
+    let directory = tempfile::tempdir().unwrap();
+    let input = directory.path().join("deck.html");
+    let css = directory.path().join("deck.css");
+    let pptx = directory.path().join("out.pptx");
+    std::fs::write(
+        &css,
+        ".card { filter: blur(2pt) }\n.card:unsupported { color: red }\n.card { width: var(--missing) }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        &input,
+        r#"<deck><link rel="stylesheet" href="deck.css" />
+        <slide>
+          <card class="card"><unknown>Label</unknown></card>
+        </slide>
+        </deck>"#,
+    )
+    .unwrap();
+
+    let cli = env!("CARGO_BIN_EXE_presentlib");
+    let strict = Command::new(cli)
+        .args(["lint", "--strict"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        strict.status.success(),
+        "{}",
+        String::from_utf8_lossy(&strict.stderr)
+    );
+    for command in ["lint", "build"] {
+        let mut process = Command::new(cli);
+        process.args([command, "--fail-on-unsupported"]).arg(&input);
+        if command == "build" {
+            process.arg("-o").arg(&pptx);
+        }
+        let result = process.output().unwrap();
+        let stderr = String::from_utf8_lossy(&result.stderr);
+        assert!(!result.status.success(), "{stderr}");
+        assert!(
+            stderr.contains("error [1:1]") && stderr.contains("deck.css"),
+            "{stderr}"
+        );
+        assert!(
+            stderr.contains("error [2:") && stderr.contains("unsupported or invalid CSS selector"),
+            "{stderr}"
+        );
+        assert!(
+            stderr.contains("error [3:") && stderr.contains("unresolved or unsupported CSS value"),
+            "{stderr}"
+        );
+        assert!(
+            stderr.contains("error [slide 1 (3:") && stderr.contains("<unknown>"),
+            "{stderr}"
+        );
+        assert!(!pptx.exists());
+    }
+}
+
+#[test]
+fn fail_on_unsupported_does_not_promote_supported_approximations() {
+    let directory = tempfile::tempdir().unwrap();
+    let input = directory.path().join("deck.html");
+    std::fs::write(
+        &input,
+        r#"<deck><slide><p tab-stops="100pt">Approximation</p></slide></deck>"#,
+    )
+    .unwrap();
+
+    let output = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["lint", "--fail-on-unsupported"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("approximated"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
+fn css_counters_follow_document_order_and_stay_editable() {
+    use std::io::{Cursor, Read};
+
+    let source = r#"<deck><style>
+        :root { counter-reset: figure 3 }
+        .caption { counter-increment: figure }
+        .caption::before { content: "Figure " counter(figure) ": " }
+        .nested { counter-reset: figure 20 }
+        .nested::before { content: "Start " counter(figure) }
+        .nested::after { content: "End " counter(figure) }
+        .hidden { display: none }
+        .hidden p { counter-increment: figure 100 }
+    </style><slide>
+        <p class="caption">First</p>
+        <box><box class="nested"><p class="caption">Nested</p></box></box>
+        <box class="hidden"><p>Hidden</p></box>
+    </slide><slide><p class="caption">Second</p></slide></deck>"#;
+    let deck = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    assert!(
+        deck.diagnostics
+            .iter()
+            .all(|item| !item.message.contains("counter"))
+    );
+    let bytes = render_pptx_bytes(&deck, None).unwrap();
+    let mut package = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut slide = |number| {
+        let mut xml = String::new();
+        package
+            .by_name(&format!("ppt/slides/slide{number}.xml"))
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        xml
+    };
+    let first = slide(1);
+    for label in ["Figure 4: ", "Start 20", "Figure 21: ", "End 21"] {
+        assert!(first.contains(&format!(">{label}</a:t>")), "{label}");
+    }
+    assert!(slide(2).contains(">Figure 5: </a:t>"));
+}

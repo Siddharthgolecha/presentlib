@@ -7,10 +7,31 @@
 
 use std::ops::Range;
 
+use presentlib_layout::Rect;
+
 use crate::svg_png::MIN_SVG_EXTENT_PT;
 
 /// Relative aspect-ratio difference below which a drawing already fits its frame.
 const ASPECT_TOLERANCE: f32 = 1e-3;
+
+/// Place a meet-aligned drawing inside its allocated viewport.
+pub(crate) fn meet_frame(svg: &str, frame: Rect) -> Option<Rect> {
+    let root = SvgRoot::parse(svg)?;
+    let (_, [_, _, w, h]) = root.view_box()?;
+    let alignment = root.alignment()?;
+    if alignment.fit != AspectFit::Meet || frame.width <= 0.0 || frame.height <= 0.0 {
+        return None;
+    }
+    let scale = (frame.width / w).min(frame.height / h);
+    let width = w * scale;
+    let height = h * scale;
+    Some(Rect {
+        x: frame.x + alignment.x * (frame.width - width),
+        y: frame.y + alignment.y * (frame.height - height),
+        width,
+        height,
+    })
+}
 
 /// Match the root viewport to the picture frame. Very thin frames also need an explicit
 /// stretch after fitting, as rounding the intrinsic SVG dimensions in PowerPoint can add
@@ -19,13 +40,9 @@ pub(crate) fn fit_svg_to_frame(svg: &str, width_pt: f32, height_pt: f32) -> Opti
     if !(width_pt.is_finite() && height_pt.is_finite() && width_pt > 0.0 && height_pt > 0.0) {
         return None;
     }
-    let (start, tag) = root_tag(svg)?;
-    let attrs = attributes(tag);
-    let find = |name: &str| attrs.iter().find(|a| a.name.eq_ignore_ascii_case(name));
-    let view_box = find("viewBox")?;
-    let [vx, vy, vw, vh] = view_box_numbers(view_box.value)?;
-    let preserve = find("preserveAspectRatio");
-    let (ax, ay, slice) = alignment(preserve.map_or("", |a| a.value))?;
+    let root = SvgRoot::parse(svg)?;
+    let (view_box, [vx, vy, vw, vh]) = root.view_box()?;
+    let alignment = root.alignment()?;
     let sx = width_pt / vw;
     let sy = height_pt / vh;
     let thin = width_pt.min(height_pt) < MIN_SVG_EXTENT_PT;
@@ -36,45 +53,88 @@ pub(crate) fn fit_svg_to_frame(svg: &str, width_pt: f32, height_pt: f32) -> Opti
 
     let mut edits = Vec::new();
     if needs_fit {
-        let scale = if slice { sx.max(sy) } else { sx.min(sy) };
+        let scale = match alignment.fit {
+            AspectFit::Meet => sx.min(sy),
+            AspectFit::Slice => sx.max(sy),
+        };
         let (nw, nh) = (width_pt / scale, height_pt / scale);
-        let (nx, ny) = (vx - (nw - vw) * ax, vy - (nh - vh) * ay);
+        let (nx, ny) = (vx - (nw - vw) * alignment.x, vy - (nh - vh) * alignment.y);
         edits.push((
             view_box.value_range.clone(),
             format!("{} {} {} {}", num(nx), num(ny), num(nw), num(nh)),
         ));
         for (name, value) in [("width", width_pt), ("height", height_pt)] {
-            if let Some(attr) = find(name) {
+            if let Some(attr) = root.attribute(name) {
                 edits.push((attr.value_range.clone(), num(value)));
             }
         }
     }
     if thin {
-        if let Some(attr) = preserve {
+        if let Some(attr) = root.attribute("preserveAspectRatio") {
             edits.push((attr.value_range.clone(), "none".to_owned()));
         } else {
-            let end = tag.trim_end().trim_end_matches('/').trim_end().len();
+            let end = root.tag.trim_end().trim_end_matches('/').trim_end().len();
             edits.push((end..end, r#" preserveAspectRatio="none""#.to_owned()));
         }
     }
-    edits.sort_by_key(|(range, _)| range.start);
-    let mut out = String::with_capacity(svg.len() + 32);
-    let mut at = 0;
-    for (range, text) in edits {
-        out.push_str(&svg[at..start + range.start]);
-        out.push_str(&text);
-        at = start + range.end;
-    }
-    out.push_str(&svg[at..]);
-    Some(out)
+    Some(root.apply_edits(svg, edits))
 }
 
 pub(crate) fn svg_stretches_to_frame(svg: &str) -> bool {
-    root_tag(svg).is_some_and(|(_, tag)| {
-        attributes(tag).iter().any(|attr| {
-            attr.name.eq_ignore_ascii_case("preserveAspectRatio") && alignment(attr.value).is_none()
+    SvgRoot::parse(svg).is_some_and(|root| {
+        root.attrs.iter().any(|attr| {
+            attr.name.eq_ignore_ascii_case("preserveAspectRatio")
+                && AspectAlignment::parse(attr.value).is_none()
         })
     })
+}
+
+struct SvgRoot<'a> {
+    start: usize,
+    tag: &'a str,
+    attrs: Vec<Attribute<'a>>,
+}
+
+impl<'a> SvgRoot<'a> {
+    fn parse(svg: &'a str) -> Option<Self> {
+        let (start, tag) = root_tag(svg)?;
+        Some(Self {
+            start,
+            tag,
+            attrs: attributes(tag),
+        })
+    }
+
+    fn attribute(&self, name: &str) -> Option<&Attribute<'a>> {
+        self.attrs
+            .iter()
+            .find(|attr| attr.name.eq_ignore_ascii_case(name))
+    }
+
+    fn view_box(&self) -> Option<(&Attribute<'a>, [f32; 4])> {
+        let attr = self.attribute("viewBox")?;
+        Some((attr, view_box_numbers(attr.value)?))
+    }
+
+    fn alignment(&self) -> Option<AspectAlignment> {
+        AspectAlignment::parse(
+            self.attribute("preserveAspectRatio")
+                .map_or("", |attr| attr.value),
+        )
+    }
+
+    fn apply_edits(&self, svg: &str, mut edits: Vec<(Range<usize>, String)>) -> String {
+        edits.sort_by_key(|(range, _)| range.start);
+        let mut out = String::with_capacity(svg.len() + 32);
+        let mut at = 0;
+        for (range, text) in edits {
+            out.push_str(&svg[at..self.start + range.start]);
+            out.push_str(&text);
+            at = self.start + range.end;
+        }
+        out.push_str(&svg[at..]);
+        out
+    }
 }
 
 /// One `name="value"` pair of a start tag; `value_range` is relative to the tag.
@@ -165,28 +225,49 @@ fn view_box_numbers(value: &str) -> Option<[f32; 4]> {
     }
 }
 
-/// Horizontal and vertical alignment (0, 0.5 or 1) and whether the drawing is `slice`d, from a
-/// `preserveAspectRatio` value. `None` for `none`.
-fn alignment(value: &str) -> Option<(f32, f32, bool)> {
-    let mut tokens = value.split_ascii_whitespace().peekable();
-    if tokens.peek() == Some(&"defer") {
-        tokens.next();
-    }
-    let align = tokens.next().unwrap_or("xMidYMid");
-    if align == "none" {
-        return None;
-    }
-    let place = |min: &str, max: &str| {
-        if align.contains(min) {
-            0.0
-        } else if align.contains(max) {
-            1.0
-        } else {
-            0.5
+#[derive(PartialEq, Eq)]
+enum AspectFit {
+    Meet,
+    Slice,
+}
+
+/// Alignment within the viewport, as fractions of the available space.
+struct AspectAlignment {
+    x: f32,
+    y: f32,
+    fit: AspectFit,
+}
+
+impl AspectAlignment {
+    fn parse(value: &str) -> Option<Self> {
+        let mut tokens = value.split_ascii_whitespace().peekable();
+        if tokens.peek() == Some(&"defer") {
+            tokens.next();
         }
-    };
-    let slice = tokens.next() == Some("slice");
-    Some((place("xMin", "xMax"), place("YMin", "YMax"), slice))
+        let align = tokens.next().unwrap_or("xMidYMid");
+        if align == "none" {
+            return None;
+        }
+        let place = |min: &str, max: &str| {
+            if align.contains(min) {
+                0.0
+            } else if align.contains(max) {
+                1.0
+            } else {
+                0.5
+            }
+        };
+        let fit = if tokens.next() == Some("slice") {
+            AspectFit::Slice
+        } else {
+            AspectFit::Meet
+        };
+        Some(Self {
+            x: place("xMin", "xMax"),
+            y: place("YMin", "YMax"),
+            fit,
+        })
+    }
 }
 
 /// A user-space number with at most three decimals and no trailing zeros.

@@ -32,7 +32,7 @@ pub(super) fn write_pngs(svgs: &[String], dir: &Path, export: PngExport<'_>) -> 
     } = export;
     std::fs::create_dir_all(dir)?;
     let mut options = resvg::usvg::Options::default();
-    load_export_fonts(options.fontdb_mut(), loaded_fonts);
+    load_export_fonts(&mut options, loaded_fonts);
     let default_data = resvg::usvg::ImageHrefResolver::default_data_resolver();
     options.image_href_resolver.resolve_data = Box::new(move |mime, data, opts| {
         if !allowed_usvg_image_data(mime, &data) {
@@ -71,12 +71,13 @@ pub(super) fn write_pngs(svgs: &[String], dir: &Path, export: PngExport<'_>) -> 
     Ok(())
 }
 
-fn load_export_fonts(db: &mut resvg::usvg::fontdb::Database, loaded_fonts: &[LoadedFont]) {
-    use cosmic_text::fontdb::Family;
+fn load_export_fonts<'a>(options: &mut resvg::usvg::Options<'a>, loaded_fonts: &'a [LoadedFont]) {
+    presentlib_svg::install_font_aliases(options, loaded_fonts);
+    load_base_fonts(options.fontdb_mut());
+}
 
-    for font in loaded_fonts {
-        db.load_font_data(font.bytes.clone());
-    }
+fn load_base_fonts(db: &mut resvg::usvg::fontdb::Database) {
+    use cosmic_text::fontdb::Family;
     if presentlib_ir::security::allows_filesystem_assets() {
         db.load_system_fonts();
     }
@@ -119,7 +120,10 @@ pub(super) fn write_pdf(
         .count(page_count)
         .kids(page_refs.iter().copied());
     let mut options = svg2pdf::usvg::Options::default();
-    load_export_fonts(options.fontdb_mut(), &deck.loaded_fonts);
+    for font in &deck.loaded_fonts {
+        options.fontdb_mut().load_font_data(font.bytes.clone());
+    }
+    load_base_fonts(options.fontdb_mut());
     let default_data = svg2pdf::usvg::ImageHrefResolver::default_data_resolver();
     options.image_href_resolver.resolve_data = Box::new(move |mime, data, opts| {
         if !allowed_usvg_image_data(mime, &data) {

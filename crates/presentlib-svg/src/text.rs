@@ -2,6 +2,7 @@
 
 use cosmic_text::{Attrs, Buffer, Family, Metrics, Shaping, Style, Weight, Wrap};
 use presentlib_ir::text::flatten_list_items;
+use presentlib_ir::text::{inline_code_font_size, span_highlight_color};
 use presentlib_ir::{BulletItem, BulletMarker, Color, HAlign, RichSpan, TextField, Theme, VAlign};
 use presentlib_layout::LayoutNode;
 use presentlib_style::{TextDecoration, TextTransform};
@@ -102,40 +103,12 @@ fn line_height(ln: &LayoutNode) -> f32 {
     } else {
         12.0
     };
-    let lh = ln
-        .style
-        .line_height_at(font_size)
-        .max(font_size * MIN_LINE_HEIGHT_FACTOR);
+    let lh = ln.style.line_height_at(font_size);
     if lh.is_finite() {
-        lh.clamp(1.0, 4000.0)
+        lh.clamp(0.01, 4000.0)
     } else {
         font_size * MIN_LINE_HEIGHT_FACTOR
     }
-}
-
-fn span_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
-    if let Some(hl) = &span.highlight {
-        if hl.eq_ignore_ascii_case("mark") {
-            let bg = theme.background;
-            let lum = 0.2126 * (bg.r as f32 / 255.0)
-                + 0.7152 * (bg.g as f32 / 255.0)
-                + 0.0722 * (bg.b as f32 / 255.0);
-            return Some(if lum < 0.5 {
-                Color::rgb(102, 85, 0)
-            } else {
-                Color::rgb(255, 243, 163)
-            });
-        }
-        return theme.resolve_color(hl).or(Some(Color::rgb(255, 243, 163)));
-    }
-    if span.code {
-        return Some(
-            theme
-                .resolve_color("surface")
-                .unwrap_or(Color::rgb(240, 242, 245)),
-        );
-    }
-    None
 }
 
 fn span_style_attrs(span: &RichSpan, theme: &Theme, font: FontCss<'_>, font_size: f32) -> String {
@@ -166,7 +139,7 @@ fn span_style_attrs(span: &RichSpan, theme: &Theme, font: FontCss<'_>, font_size
         attrs.push_str(&format!(
             " font-family=\"{}\" font-size=\"{:.2}\"",
             font.family(&theme.mono_font),
-            (font_size * 0.92).max(6.0)
+            inline_code_font_size(font_size)
         ));
     }
     if !span.code {
@@ -367,10 +340,13 @@ fn build_line_tspans(
             && lo == *s_start
             && hi == *s_end
         {
-            let math_markup = presentlib_math::latex_to_inline_svg_tspans_with_text_font(
+            let math_markup = presentlib_math::latex_to_inline_svg_tspans_with_fonts(
                 latex,
                 span.font_size.unwrap_or(ln.effective_font_size),
-                span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                (
+                    span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                    &presentlib_math::svg_math_font(theme.math_font.as_deref()),
+                ),
             );
             out.push_str(&wrap_in_tspan(&attrs, &math_markup));
             continue;
@@ -646,15 +622,18 @@ fn split_positioned_runs(
                 let corrected_width = adjust_position(original_width, &advance_adjustments);
                 (width - corrected_width + shaped_advance).max(shaped_advance.min(width))
             });
-            let advance = presentlib_math::render_inline_math_svg_with_text_font(
+            let advance = presentlib_math::render_inline_math_svg_with_fonts(
                 latex,
                 (0.0, 0.0),
                 available,
                 span.font_size.unwrap_or(style.ln.effective_font_size),
                 &color.to_css(),
-                span.font_family
-                    .as_deref()
-                    .unwrap_or(&style.ln.style.font_family),
+                (
+                    span.font_family
+                        .as_deref()
+                        .unwrap_or(&style.ln.style.font_family),
+                    &presentlib_math::svg_math_font(style.theme.math_font.as_deref()),
+                ),
                 &mut markup,
             );
             if link.is_some() {
@@ -1172,15 +1151,15 @@ impl SvgRenderer<'_> {
                     size,
                     span.font_family.as_deref().unwrap_or(&ln.style.font_family),
                 );
+                let mut metrics = presentlib_layout::VisualLineBox::new(size, height.max(size));
+                metrics.baseline += span.math_margin_top_pt;
+                metrics.height += span.math_margin_top_pt + span.math_margin_bottom_pt;
                 lines.push((
                     index,
                     0,
                     ShapedLine {
                         line_w: width,
-                        line_box: Some(presentlib_layout::VisualLineBox::new(
-                            size,
-                            height.max(size),
-                        )),
+                        line_box: Some(metrics),
                         ..ShapedLine::default()
                     },
                 ));
@@ -1239,12 +1218,19 @@ impl SvgRenderer<'_> {
         }
     }
 
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn emit_paragraphs_svg(
         &mut self,
         ln: &LayoutNode,
         paragraphs: &[Vec<RichSpan>],
         wrap: bool,
     ) {
+        let paragraphs = ln.visible_text.as_deref().unwrap_or(paragraphs);
+        let wrap = if ln.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
+            false
+        } else {
+            wrap
+        };
         let flow = presentlib_ir::native_text::TextFlow::from_attrs(&ln.node.attrs);
         if let Some(angle) = flow.rotation {
             self.emit_rotated_paragraphs(ln, paragraphs, wrap, angle);
@@ -1286,18 +1272,23 @@ impl SvgRenderer<'_> {
                 && let Some(latex) = &span.math
                 && let Some(metrics) = line.line_box
             {
-                presentlib_math::render_math_svg_with_text_font(
+                presentlib_math::render_math_svg_with_fonts(
                     &presentlib_math::MathSvgParams {
                         latex,
                         x: inner_x + dx,
-                        y: start_y + baseline - metrics.baseline,
+                        y: start_y + baseline - metrics.baseline + span.math_margin_top_pt,
                         width: inner_w,
-                        height: metrics.height,
+                        height: metrics.height
+                            - span.math_margin_top_pt
+                            - span.math_margin_bottom_pt,
                         font_size_pt: span.font_size.unwrap_or(font_size),
                         color_css: &ln.style.color.to_css(),
                     },
                     ln.style.text_align,
-                    span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                    (
+                        span.font_family.as_deref().unwrap_or(&ln.style.font_family),
+                        &presentlib_math::svg_math_font(self.theme.math_font.as_deref()),
+                    ),
                     &mut self.out,
                 );
                 continue;

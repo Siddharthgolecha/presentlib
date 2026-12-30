@@ -1,6 +1,5 @@
 //! Inline (single-line) renderings of `MathNode`: plain Unicode and SVG `<tspan>` markup.
 
-use super::render::FONT_FAMILY;
 use crate::{parser::MathNode, spacing};
 use presentlib_ir::text::xml_escape;
 
@@ -110,8 +109,12 @@ fn matrix_to_unicode(left: &str, right: &str, rows: &[Vec<MathNode>]) -> String 
 }
 
 /// Convert a `MathNode` into SVG `<tspan>` markup with real superscript/subscript shifts.
-pub fn to_inline_svg_tspans(node: &MathNode, fs: f32, text_font: &str) -> String {
-    let mut out = format!("<tspan font-family=\"{FONT_FAMILY}\">");
+pub fn to_inline_svg_tspans(
+    node: &MathNode,
+    fs: f32,
+    (text_font, math_font): (&str, &str),
+) -> String {
+    let mut out = format!("<tspan font-family=\"{}\">", xml_escape(math_font));
     emit_inline_tspans(
         node,
         InlineSpanContext {

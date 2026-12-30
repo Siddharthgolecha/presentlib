@@ -290,12 +290,12 @@ pub(crate) fn compile(
             *imported_builds.entry((item.target, id)).or_insert(index)
         });
         let (node, legacy) = (&item.node.node, item.legacy);
-        if let Err(message) = builder.append(item, build_group) {
-            if message == TIMELINE_LIMIT {
+        match builder.append(item, build_group) {
+            Err(AppendEffectError::TimelineLimit) => {
                 diagnostics.push(timeline_limit(slide));
                 return Timeline::default();
             }
-            if !legacy {
+            Err(AppendEffectError::Invalid(message)) if !legacy => {
                 diagnostics.push(Diagnostic {
                     level: DiagnosticLevel::Warning,
                     slide: Some(slide),
@@ -304,6 +304,7 @@ pub(crate) fn compile(
                     message,
                 });
             }
+            Ok(()) | Err(AppendEffectError::Invalid(_)) => {}
         }
     }
     builder.finish(nodes)
@@ -438,6 +439,11 @@ fn validate(item: &Pending<'_>) -> Result<usize, String> {
     Ok(total_paragraphs)
 }
 
+enum AppendEffectError {
+    Invalid(String),
+    TimelineLimit,
+}
+
 struct TimelineBuilder<'a> {
     timeline: Timeline,
     main_chain: Chain,
@@ -450,12 +456,18 @@ struct TimelineBuilder<'a> {
 }
 
 impl<'a> TimelineBuilder<'a> {
-    fn append(&mut self, mut item: Pending<'a>, build_group: usize) -> Result<(), String> {
+    fn append(
+        &mut self,
+        mut item: Pending<'a>,
+        build_group: usize,
+    ) -> Result<(), AppendEffectError> {
         if matches!(item.authored.repeat(), IterationCount::Finite(0.0)) {
             return Ok(());
         }
-        let paragraphs = validate(&item)?;
-        let mut chain = self.select_chain(&mut item)?;
+        let paragraphs = validate(&item).map_err(AppendEffectError::Invalid)?;
+        let mut chain = self
+            .select_chain(&mut item)
+            .map_err(AppendEffectError::Invalid)?;
         let target = item.target;
         let by_paragraph = item.authored.build.as_deref() == Some("paragraph");
         for (index, mut effect) in self
@@ -506,7 +518,7 @@ impl<'a> TimelineBuilder<'a> {
         mut item: Pending<'_>,
         count: usize,
         build_group: usize,
-    ) -> Result<Vec<Effect>, String> {
+    ) -> Result<Vec<Effect>, AppendEffectError> {
         let build = item.authored.build.as_deref();
         let text_build =
             (count > 0 && matches!(build, Some("paragraph" | "all-at-once"))).then(|| TextBuild {
@@ -533,7 +545,7 @@ impl<'a> TimelineBuilder<'a> {
             .saturating_mul(charged)
             .saturating_add(size_of::<ChartPart>().saturating_mul(chart_parts.len()));
         if charged > self.remaining_effects || bytes > *self.remaining_bytes {
-            return Err(TIMELINE_LIMIT.into());
+            return Err(AppendEffectError::TimelineLimit);
         }
         self.remaining_effects -= charged;
         *self.remaining_bytes -= bytes;

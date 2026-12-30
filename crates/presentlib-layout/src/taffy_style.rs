@@ -2,35 +2,44 @@
 
 use presentlib_ir::{Align, Justify, Length, Node, NodeKind};
 use presentlib_style::{
-    ComputedStyle, Display, FlexDirection, GridAreas, GridBreadth, GridFlow, GridLine, GridTrack,
-    Position, StyledNode,
+    ComputedStyle, Display, FlexDirection, GridAreas, GridAutoRepeat, GridBreadth, GridFlow,
+    GridLine, GridTrack, LayoutMathProperty, Position, StyledNode,
 };
 use taffy::prelude::*;
+use taffy::style::{GridTemplateAreas, GridTemplateRepetition, RepetitionCount};
 
+use crate::layout_tree::{IntrinsicConstraints, LayoutTree};
 use crate::measure::MeasureCtx;
 
 pub(crate) fn build_taffy_node(
-    tree: &mut TaffyTree<MeasureCtx>,
+    tree: &mut LayoutTree,
     styled: &StyledNode,
     parent_is_stack: bool,
     parent_areas: Option<&GridAreas>,
     protect_flex_row: bool,
-) -> taffy::TaffyResult<NodeId> {
-    let mut tstyle = to_taffy_style(&styled.node, &styled.style, protect_flex_row);
+    parent_flex_direction: Option<FlexDirection>,
+) -> NodeId {
+    let mut tstyle = to_taffy_style(
+        &styled.node,
+        &styled.style,
+        protect_flex_row,
+        parent_flex_direction,
+    );
     apply_placement(&mut tstyle, &styled.style, parent_areas);
+    apply_math_lengths(tree, &mut tstyle, &styled.style);
     if parent_is_stack {
         tstyle.position = taffy::Position::Absolute;
-        if tstyle.inset.left == LengthPercentageAuto::Auto
-            && tstyle.inset.right == LengthPercentageAuto::Auto
+        if tstyle.inset.left == LengthPercentageAuto::auto()
+            && tstyle.inset.right == LengthPercentageAuto::auto()
         {
-            tstyle.inset.left = LengthPercentageAuto::Length(0.0);
-            tstyle.inset.right = LengthPercentageAuto::Length(0.0);
+            tstyle.inset.left = LengthPercentageAuto::length(0.0);
+            tstyle.inset.right = LengthPercentageAuto::length(0.0);
         }
-        if tstyle.inset.top == LengthPercentageAuto::Auto
-            && tstyle.inset.bottom == LengthPercentageAuto::Auto
+        if tstyle.inset.top == LengthPercentageAuto::auto()
+            && tstyle.inset.bottom == LengthPercentageAuto::auto()
         {
-            tstyle.inset.top = LengthPercentageAuto::Length(0.0);
-            tstyle.inset.bottom = LengthPercentageAuto::Length(0.0);
+            tstyle.inset.top = LengthPercentageAuto::length(0.0);
+            tstyle.inset.bottom = LengthPercentageAuto::length(0.0);
         }
     }
 
@@ -39,7 +48,12 @@ pub(crate) fn build_taffy_node(
             node: styled.node.clone(),
             style: styled.style.clone(),
         };
-        tree.new_leaf_with_context(tstyle, ctx)
+        tree.add(
+            tstyle,
+            Vec::new(),
+            Some(ctx),
+            intrinsic_constraints(&styled.style, parent_flex_direction),
+        )
     } else {
         let is_stack = styled.style.display == Display::Stack;
         let areas = (styled.style.display == Display::Grid).then_some(&styled.style.grid_areas);
@@ -62,10 +76,52 @@ pub(crate) fn build_taffy_node(
                     is_stack,
                     areas,
                     protect_flex_row,
+                    (styled.style.display == Display::Flex).then_some(styled.style.flex_direction),
                 )
             })
-            .collect::<taffy::TaffyResult<_>>()?;
-        tree.new_with_children(tstyle, &child_ids)
+            .collect();
+        tree.add(
+            tstyle,
+            child_ids,
+            None,
+            intrinsic_constraints(&styled.style, parent_flex_direction),
+        )
+    }
+}
+
+fn intrinsic_constraints(
+    style: &ComputedStyle,
+    parent_flex_direction: Option<FlexDirection>,
+) -> IntrinsicConstraints {
+    let min_width_is_auto = style
+        .min_width
+        .is_none_or(|min| matches!(min, Length::Auto));
+    let min_height_is_auto = style
+        .min_height
+        .is_none_or(|min| matches!(min, Length::Auto));
+    let flex_basis_min_width = style.flex_basis_content
+        && style.position != Position::Absolute
+        && min_width_is_auto
+        && style.min_width_intrinsic.is_none()
+        && matches!(
+            parent_flex_direction,
+            Some(FlexDirection::Row | FlexDirection::RowReverse)
+        );
+    let flex_basis_min_height = style.flex_basis_content
+        && style.position != Position::Absolute
+        && min_height_is_auto
+        && style.min_height_intrinsic.is_none()
+        && matches!(
+            parent_flex_direction,
+            Some(FlexDirection::Column | FlexDirection::ColumnReverse)
+        );
+    IntrinsicConstraints {
+        min_width: style.min_width_intrinsic,
+        max_width: style.max_width_intrinsic,
+        min_height: style.min_height_intrinsic,
+        max_height: style.max_height_intrinsic,
+        flex_basis_min_width,
+        flex_basis_min_height,
     }
 }
 
@@ -78,7 +134,12 @@ pub(crate) fn layout_child_order(styled: &StyledNode) -> Vec<usize> {
     indices
 }
 
-fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) -> Style {
+fn to_taffy_style(
+    node: &Node,
+    style: &ComputedStyle,
+    protect_flex_row: bool,
+    parent_flex_direction: Option<FlexDirection>,
+) -> Style {
     let mut ts = Style {
         display: match style.display {
             Display::None => taffy::Display::None,
@@ -122,8 +183,8 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) ->
     if matches!(node.kind, NodeKind::Connector { .. }) {
         ts.position = taffy::Position::Absolute;
         ts.size = Size {
-            width: Dimension::Length(0.0),
-            height: Dimension::Length(0.0),
+            width: Dimension::length(0.0),
+            height: Dimension::length(0.0),
         };
         return ts;
     }
@@ -141,7 +202,7 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) ->
         };
     }
 
-    apply_sizing(&mut ts, node, style);
+    apply_sizing(&mut ts, style, parent_flex_direction);
     apply_box_model(&mut ts, style);
     apply_positioning(&mut ts, style);
     ts
@@ -149,6 +210,10 @@ fn to_taffy_style(node: &Node, style: &ComputedStyle, protect_flex_row: bool) ->
 
 /// Growing items share free space from a zero basis, subject to their minimum size.
 fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle, protect_flex_row: bool) {
+    if style.flex_basis_content {
+        ts.flex_basis = Dimension::max_content();
+        return;
+    }
     if let Some(basis) = style.flex_basis {
         ts.flex_basis = to_dim(basis);
         return;
@@ -156,8 +221,8 @@ fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle, protect_flex_row: bo
     if style.flex_grow <= 0.0 {
         return;
     }
-    ts.flex_basis = Dimension::Length(0.0);
-    ts.min_size.width = Dimension::Length(0.0);
+    ts.flex_basis = Dimension::length(0.0);
+    ts.min_size.width = LengthPercentageAuto::length(0.0);
     // A spacer only gets the free space left after a growing row fits its content.
     if !protect_flex_row
         || style.display != Display::Flex
@@ -166,7 +231,7 @@ fn apply_flex_growth(ts: &mut Style, style: &ComputedStyle, protect_flex_row: bo
             FlexDirection::Row | FlexDirection::RowReverse
         )
     {
-        ts.min_size.height = Dimension::Length(0.0);
+        ts.min_size.height = LengthPercentageAuto::length(0.0);
     }
 }
 
@@ -181,23 +246,23 @@ fn apply_alignment(ts: &mut Style, style: &ComputedStyle) {
 
 fn to_align(value: Align) -> AlignItems {
     match value {
-        Align::Start => AlignItems::FlexStart,
-        Align::Center => AlignItems::Center,
-        Align::End => AlignItems::FlexEnd,
-        Align::Stretch => AlignItems::Stretch,
-        Align::Baseline => AlignItems::Baseline,
+        Align::Start => AlignItems::FLEX_START,
+        Align::Center => AlignItems::CENTER,
+        Align::End => AlignItems::FLEX_END,
+        Align::Stretch => AlignItems::STRETCH,
+        Align::Baseline => AlignItems::BASELINE,
     }
 }
 
 fn to_justify(value: Justify) -> JustifyContent {
     match value {
-        Justify::Start => JustifyContent::FlexStart,
-        Justify::Center => JustifyContent::Center,
-        Justify::End => JustifyContent::FlexEnd,
-        Justify::SpaceBetween => JustifyContent::SpaceBetween,
-        Justify::SpaceAround => JustifyContent::SpaceAround,
-        Justify::SpaceEvenly => JustifyContent::SpaceEvenly,
-        Justify::Stretch => JustifyContent::Stretch,
+        Justify::Start => JustifyContent::FLEX_START,
+        Justify::Center => JustifyContent::CENTER,
+        Justify::End => JustifyContent::FLEX_END,
+        Justify::SpaceBetween => JustifyContent::SPACE_BETWEEN,
+        Justify::SpaceAround => JustifyContent::SPACE_AROUND,
+        Justify::SpaceEvenly => JustifyContent::SPACE_EVENLY,
+        Justify::Stretch => JustifyContent::STRETCH,
     }
 }
 
@@ -217,12 +282,7 @@ fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
         return;
     }
     ts.grid_template_columns = if let Some(ref tracks) = style.grid_template_columns {
-        tracks
-            .iter()
-            .copied()
-            .map(grid_track)
-            .map(Into::into)
-            .collect()
+        grid_template(tracks, style.grid_template_columns_repeat.as_ref())
     } else if style.grid_areas.columns != 0 {
         Vec::new()
     } else if let NodeKind::Grid { columns, .. } = &node.kind {
@@ -233,20 +293,29 @@ fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
     } else {
         vec![minmax(length(0.0_f32), fr(1.0_f32)); 2]
     };
-    ts.grid_template_rows = style
-        .grid_template_rows
-        .iter()
-        .flatten()
-        .copied()
-        .map(grid_track)
-        .map(Into::into)
-        .collect();
-    if ts.grid_template_columns.len() < style.grid_areas.columns {
-        ts.grid_template_columns
-            .resize(style.grid_areas.columns, auto());
+    ts.grid_template_rows = grid_template(
+        style.grid_template_rows.as_deref().unwrap_or_default(),
+        style.grid_template_rows_repeat.as_ref(),
+    );
+    let area_columns = style.grid_areas.columns;
+    let area_rows = style.grid_areas.rows;
+    if style.grid_template_columns_repeat.is_none() && ts.grid_template_columns.len() < area_columns
+    {
+        ts.grid_template_columns.resize(area_columns, auto());
     }
-    if ts.grid_template_rows.len() < style.grid_areas.rows {
-        ts.grid_template_rows.resize(style.grid_areas.rows, auto());
+    if style.grid_template_rows_repeat.is_none() && ts.grid_template_rows.len() < area_rows {
+        ts.grid_template_rows.resize(area_rows, auto());
+    }
+    if (style.grid_template_columns_repeat.is_some() && area_columns != 0)
+        || (style.grid_template_rows_repeat.is_some() && area_rows != 0)
+    {
+        // Count template area tracks after expanding repeats. Child placement has
+        // already resolved the names to numbered lines.
+        ts.grid_template_areas = Some(GridTemplateAreas {
+            areas: Vec::new(),
+            row_count: area_rows as u16,
+            column_count: area_columns as u16,
+        });
     }
     ts.grid_auto_columns = style
         .grid_auto_columns
@@ -268,7 +337,34 @@ fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
     };
 }
 
-fn grid_track(track: GridTrack) -> NonRepeatedTrackSizingFunction {
+fn grid_template(
+    tracks: &[GridTrack],
+    auto_repeat: Option<&GridAutoRepeat>,
+) -> Vec<GridTemplateComponent<String>> {
+    let mut template: Vec<_> = tracks
+        .iter()
+        .copied()
+        .map(grid_track)
+        .map(Into::into)
+        .collect();
+    if let Some(repeat) = auto_repeat {
+        template.insert(
+            repeat.index.min(template.len()),
+            GridTemplateComponent::Repeat(GridTemplateRepetition {
+                count: if repeat.collapse_empty {
+                    RepetitionCount::AutoFit
+                } else {
+                    RepetitionCount::AutoFill
+                },
+                tracks: repeat.tracks.iter().copied().map(grid_track).collect(),
+                line_names: Vec::new(),
+            }),
+        );
+    }
+    template
+}
+
+fn grid_track(track: GridTrack) -> TrackSizingFunction {
     match track {
         GridTrack::Fr(w) => minmax(length(0.0_f32), fr(w)),
         GridTrack::Pt(v) => length(v),
@@ -334,7 +430,7 @@ fn apply_placement(ts: &mut Style, style: &ComputedStyle, parent_areas: Option<&
     }
 }
 
-fn grid_placement([start, end]: [GridLine; 2]) -> Line<GridPlacement> {
+fn grid_placement([start, end]: [GridLine; 2]) -> Line<GridPlacement<String>> {
     let placement = |value| match value {
         GridLine::Auto => GridPlacement::Auto,
         GridLine::Line(n) => line(n),
@@ -346,28 +442,38 @@ fn grid_placement([start, end]: [GridLine; 2]) -> Line<GridPlacement> {
     }
 }
 
-fn apply_sizing(ts: &mut Style, node: &Node, style: &ComputedStyle) {
+fn apply_sizing(
+    ts: &mut Style,
+    style: &ComputedStyle,
+    parent_flex_direction: Option<FlexDirection>,
+) {
     ts.size = Size {
         width: to_dim(style.width),
         height: to_dim(style.height),
     };
-    if matches!(node.kind, NodeKind::Math { .. })
-        && matches!(style.width, Length::Auto)
-        && ts.align_self.is_none()
-    {
-        ts.align_self = Some(AlignSelf::Center);
+    if style.flex_basis_content && style.position != Position::Absolute {
+        // Content basis replaces the item's authored main size; min/max constraints remain.
+        match parent_flex_direction {
+            Some(FlexDirection::Row | FlexDirection::RowReverse) => {
+                ts.size.width = Dimension::auto();
+            }
+            Some(FlexDirection::Column | FlexDirection::ColumnReverse) => {
+                ts.size.height = Dimension::auto();
+            }
+            None => {}
+        }
     }
     if let Some(w) = style.min_width {
-        ts.min_size.width = to_dim(w);
+        ts.min_size.width = to_lpa(w);
     }
     if let Some(h) = style.min_height {
-        ts.min_size.height = to_dim(h);
+        ts.min_size.height = to_lpa(h);
     }
     if let Some(w) = style.max_width {
-        ts.max_size.width = to_dim(w);
+        ts.max_size.width = to_lpa(w);
     }
     if let Some(h) = style.max_height {
-        ts.max_size.height = to_dim(h);
+        ts.max_size.height = to_lpa(h);
     }
 }
 
@@ -403,7 +509,7 @@ fn apply_positioning(ts: &mut Style, style: &ComputedStyle) {
     if style.position == Position::Static {
         return;
     }
-    let inset = |side: Option<Length>| side.map(to_lpa).unwrap_or(LengthPercentageAuto::Auto);
+    let inset = |side: Option<Length>| side.map(to_lpa).unwrap_or(LengthPercentageAuto::auto());
     ts.inset = Rect {
         top: inset(style.top),
         right: inset(style.right),
@@ -412,18 +518,59 @@ fn apply_positioning(ts: &mut Style, style: &ComputedStyle) {
     };
 }
 
+fn apply_math_lengths(tree: &mut LayoutTree, ts: &mut Style, style: &ComputedStyle) {
+    use LayoutMathProperty::*;
+
+    if style.layout_math.is_none() {
+        return;
+    }
+    let mut calc = |property| {
+        style
+            .layout_length_expression(property)
+            .map(|expr| tree.register_expression(property, expr))
+    };
+    if let Some(handle) = calc(Width) {
+        ts.size.width = Dimension::calc(handle);
+    }
+    if let Some(handle) = calc(Height) {
+        ts.size.height = Dimension::calc(handle);
+    }
+    for (property, target) in [
+        (MinWidth, &mut ts.min_size.width),
+        (MinHeight, &mut ts.min_size.height),
+        (MaxWidth, &mut ts.max_size.width),
+        (MaxHeight, &mut ts.max_size.height),
+    ] {
+        if let Some(handle) = calc(property) {
+            *target = LengthPercentageAuto::calc(handle);
+        }
+    }
+    if style.position != Position::Static {
+        for (property, target) in [
+            (Top, &mut ts.inset.top),
+            (Right, &mut ts.inset.right),
+            (Bottom, &mut ts.inset.bottom),
+            (Left, &mut ts.inset.left),
+        ] {
+            if let Some(handle) = calc(property) {
+                *target = LengthPercentageAuto::calc(handle);
+            }
+        }
+    }
+}
+
 fn to_dim(l: Length) -> Dimension {
     match l {
-        Length::Pt(v) if v.is_finite() => Dimension::Length(v),
-        Length::Percent(p) if p.is_finite() => Dimension::Percent(p / 100.0),
-        _ => Dimension::Auto,
+        Length::Pt(v) if v.is_finite() => Dimension::length(v),
+        Length::Percent(p) if p.is_finite() => Dimension::percent(p / 100.0),
+        _ => Dimension::auto(),
     }
 }
 
 fn to_lpa(l: Length) -> LengthPercentageAuto {
     match l {
-        Length::Pt(v) if v.is_finite() => LengthPercentageAuto::Length(v),
-        Length::Percent(p) if p.is_finite() => LengthPercentageAuto::Percent(p / 100.0),
-        _ => LengthPercentageAuto::Auto,
+        Length::Pt(v) if v.is_finite() => LengthPercentageAuto::length(v),
+        Length::Percent(p) if p.is_finite() => LengthPercentageAuto::percent(p / 100.0),
+        _ => LengthPercentageAuto::auto(),
     }
 }

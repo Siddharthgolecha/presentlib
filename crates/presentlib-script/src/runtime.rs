@@ -281,14 +281,32 @@ pub(crate) fn run_scripts(
     timed_out: &AtomicBool,
 ) -> Result<(), ScriptError> {
     context.with(|ctx| {
-        for src in scripts {
-            ctx.eval::<(), _>(normalize_exports(&src.text))
-                .map_err(|e| match format_js_err(&ctx, e, timed_out) {
-                    ScriptError::Js(message) => {
-                        ScriptError::Js(format!("{}: {message}", src.origin))
-                    }
-                    other => other,
-                })?;
+        let mut publish: Option<Function<'_>> = None;
+        let mut published = Vec::new();
+        for (index, src) in scripts.iter().enumerate() {
+            let mut run = || -> rquickjs::Result<()> {
+                if !src.module {
+                    return ctx.eval(normalize_exports(&src.text));
+                }
+                let publisher = match &publish {
+                    Some(publisher) => publisher,
+                    None => publish.insert(crate::modules::create_export_publisher(&ctx)?),
+                };
+                let exports = crate::modules::run_module(&ctx, src, index)?;
+                if let Some(namespace) = src.namespace.as_deref() {
+                    publisher.call::<_, ()>((exports, namespace))?;
+                } else if !published.contains(&exports) {
+                    crate::modules::reject_global_binding_exports(&ctx, &exports, timed_out)?;
+                    publisher
+                        .call::<_, ()>((exports.clone(), rquickjs::Value::new_null(ctx.clone())))?;
+                    published.push(exports);
+                }
+                Ok(())
+            };
+            run().map_err(|e| match format_js_err(&ctx, e, timed_out) {
+                ScriptError::Js(message) => ScriptError::Js(format!("{}: {message}", src.origin)),
+                other => other,
+            })?;
         }
         Ok(())
     })

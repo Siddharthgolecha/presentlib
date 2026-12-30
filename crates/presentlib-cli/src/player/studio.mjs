@@ -1,4 +1,5 @@
 import { SlidePlayer } from "/player/player.mjs";
+import { firstVisibleSlideIndex, sequentialSlideIndex } from "/player/navigation.mjs";
 
 let state = null;
 let stateRequest = null;
@@ -42,6 +43,7 @@ const player = new SlidePlayer(ui('presentCurrent'), {
   },
   advance: index => gotoSlide(index, true),
   backward: index => gotoSlide(index),
+  sequential: (index, direction) => sequentialSlideIndex(state?.slides || [], index, direction),
   onError: () => {
     ui('playbackNotice').hidden = false;
     ui('playbackNotice').textContent = 'Slide playback unavailable.';
@@ -124,6 +126,11 @@ function gotoSlide(index, forward = false) {
   renderStage(forward);
 }
 
+function browseSequentially(direction) {
+  const next = sequentialSlideIndex(state?.slides || [], current, direction);
+  if (next !== null) gotoSlide(next, direction > 0);
+}
+
 function renderStage(forward = false) {
   if (!state) return;
   const slides = state.slides || [];
@@ -141,7 +148,8 @@ function renderStage(forward = false) {
   frameEl.classList.toggle('inspecting', inspecting);
   frameEl.replaceChildren(createSvgImg(showBoxes ? s.svg_boxes : s.svg));
   renderInspector(s);
-  if (presenting) renderPresenter(s, slides[current + 1], forward);
+  const nextIndex = sequentialSlideIndex(slides, current, 1);
+  if (presenting) renderPresenter(s, nextIndex === null ? null : slides[nextIndex], forward);
   counterEl.textContent = `${current + 1} / ${slides.length}`;
   notesBarEl.textContent = s.notes ? `Notes: ${s.notes}` : (s.name || '');
 
@@ -305,7 +313,9 @@ function render() {
 
 function applyState(next) {
   if (state && next.revision === state.revision && next.error === state.error) return;
+  const initial = state === null;
   state = next;
+  if (initial) current = firstVisibleSlideIndex(state.slides || []);
   ui('playbackNotice').hidden = true;
   selected = null;
   render();
@@ -317,8 +327,8 @@ boxToggleEl.onclick = () => {
   renderStage();
 };
 diagToggleEl.onclick = () => diagDrawerEl.classList.toggle('open');
-ui('prevBtn').onclick = () => presenting ? player.backward() : gotoSlide(current - 1);
-ui('nextBtn').onclick = () => presenting ? player.forward() : gotoSlide(current + 1, true);
+ui('prevBtn').onclick = () => presenting ? player.backward() : browseSequentially(-1);
+ui('nextBtn').onclick = () => presenting ? player.forward() : browseSequentially(1);
 ui('inspectToggle').onclick = () => { setInspect(!inspecting); renderStage(); };
 ui('presentToggle').onclick = () => setPresenter(!presenting);
 
@@ -326,11 +336,11 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight' || (e.key === ' ' && !e.target.closest?.('button, a, summary'))) {
     e.preventDefault();
     if (presenting) player.forward();
-    else gotoSlide(current + 1, true);
+    else browseSequentially(1);
   } else if (e.key === 'ArrowLeft') {
     e.preventDefault();
     if (presenting) player.backward();
-    else gotoSlide(current - 1);
+    else browseSequentially(-1);
   } else if (e.key === 'Escape' && presenting) {
     setPresenter(false);
   } else if (e.key === 'b' || e.key === 'B') {

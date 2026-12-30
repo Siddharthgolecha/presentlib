@@ -18,6 +18,226 @@ fn read_zip_entry(bytes: &[u8], name: &str) -> String {
 }
 
 #[test]
+fn hidden_slides_keep_physical_links_and_start_number_round_trips() {
+    let source = r##"<deck start-slide-number="17">
+      <slide name="Start" notes="Talk notes"><p><slide-number /></p><a href="#slide-2">Open appendix</a>
+        <zoom target="Appendix" width="220pt" height="100pt" />
+      </slide>
+      <slide hidden name="Appendix"><p><slide-number /></p></slide>
+      <slide hidden="FaLsE"><p><slide-number /></p></slide>
+    </deck>"##;
+    let parsed = parse_deck_str(source, None).unwrap();
+    assert_eq!(parsed.metadata.start_slide_number, Some(17));
+    assert!(!parsed.slides[0].hidden);
+    assert!(parsed.slides[1].hidden);
+    assert!(!parsed.slides[2].hidden);
+
+    let layout = layout_deck(&style_deck(&parsed));
+    assert!(layout.slides[1].hidden);
+    assert_eq!(layout.slides[0].slide_number, 17);
+    assert_eq!(layout.slides[1].slide_number, 18);
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    assert!(svgs[0].contains(">17<"), "{}", svgs[0]);
+    assert!(svgs[1].contains(">18<"), "{}", svgs[1]);
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let presentation = read_zip_entry(&pptx, "ppt/presentation.xml");
+    assert!(presentation.contains("firstSlideNum=\"17\""));
+    let visible = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    let hidden = read_zip_entry(&pptx, "ppt/slides/slide2.xml");
+    assert!(!visible.contains(" show=\"0\""));
+    assert!(hidden.contains(" show=\"0\""));
+    assert!(!read_zip_entry(&pptx, "ppt/slides/slide3.xml").contains(" show=\"0\""));
+    assert!(visible.contains("<a:fld") && visible.contains("<a:t>17</a:t>"));
+    assert!(hidden.contains("<a:fld") && hidden.contains("<a:t>18</a:t>"));
+    assert!(visible.contains("sldId=\"257\""), "{visible}");
+    let rels = read_zip_entry(&pptx, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("Target=\"slide2.xml\""), "{rels}");
+    assert!(rels.contains("notesSlide1.xml"), "{rels}");
+    assert!(!rels.contains("notesSlide17.xml"), "{rels}");
+
+    let decompiled = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+    assert!(decompiled.parsed_slides[1].hidden);
+    assert!(
+        decompiled
+            .files
+            .deck_html
+            .contains("start-slide-number=\"17\"")
+    );
+    assert!(
+        decompiled
+            .files
+            .deck_html
+            .contains("<slide class=\"slide-2\" hidden")
+    );
+    assert!(decompiled.files.deck_html.contains("<zoom target=\"2\""));
+}
+
+#[test]
+fn native_verify_reports_hidden_slides_and_start_number() {
+    let work = tempfile::tempdir().unwrap();
+    let source = work.path().join("deck.html");
+    std::fs::write(
+        &source,
+        r#"<deck start-slide-number="0">
+        <slide hidden="false"><p>Visible</p></slide>
+        <slide hidden><p>Hidden</p></slide>
+        </deck>"#,
+    )
+    .unwrap();
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--fail-on-loss", "--json"])
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(
+        report["slide_settings"],
+        serde_json::json!({
+            "start_slide_number": 0,
+            "hidden_slides": [2],
+            "rebuilt_start_slide_number": 0,
+            "rebuilt_hidden_slides": [2],
+            "preserved": true,
+        })
+    );
+}
+
+#[test]
+fn slide_numbering_defaults_to_one_in_preview_and_presentation() {
+    let deck = parse_deck_str("<deck><slide><p><slide-number /></p></slide></deck>", None).unwrap();
+    assert_eq!(deck.metadata.start_slide_number, None);
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(svg.contains(">1<"), "{svg}");
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let presentation = read_zip_entry(&pptx, "ppt/presentation.xml");
+    assert!(!presentation.contains("firstSlideNum="));
+    let slide = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:t>1</a:t>"));
+}
+
+#[test]
+fn zero_start_slide_number_round_trips_without_shifting_physical_links() {
+    let deck = parse_deck_str(
+        r##"<deck start-slide-number="0">
+          <slide><p><slide-number /></p><a href="#slide-2">Next</a></slide>
+          <slide><p><slide-number /></p></slide>
+        </deck>"##,
+        None,
+    )
+    .unwrap();
+    assert_eq!(deck.metadata.start_slide_number, Some(0));
+
+    let layout = layout_deck(&style_deck(&deck));
+    assert_eq!(layout.slides[0].slide_number, 0);
+    assert_eq!(layout.slides[1].slide_number, 1);
+    let svgs = render_deck_svgs(&layout, SvgOptions::default());
+    assert!(svgs[0].contains(">0<"), "{}", svgs[0]);
+    assert!(svgs[1].contains(">1<"), "{}", svgs[1]);
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let presentation = read_zip_entry(&pptx, "ppt/presentation.xml");
+    assert!(presentation.contains("firstSlideNum=\"0\""));
+    let first_slide = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(first_slide.contains("<a:t>0</a:t>"));
+    let rels = read_zip_entry(&pptx, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("Target=\"slide2.xml\""), "{rels}");
+
+    let decompiled = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+    assert!(
+        decompiled
+            .files
+            .deck_html
+            .contains("start-slide-number=\"0\"")
+    );
+    assert!(decompiled.files.deck_html.contains("href=\"#slide-2\""));
+}
+
+#[test]
+fn dark_theme_marks_fall_back_to_the_same_highlight_in_svg_and_powerpoint() {
+    let deck = parse_deck_str(
+        r#"<deck theme="dark"><slide>
+          <p><mark bg="unknown-swatch">Fallback</mark> <mark>Default</mark></p>
+        </slide></deck>"#,
+        None,
+    )
+    .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    let tree = roxmltree::Document::parse(svg).unwrap();
+    let colors: Vec<_> = tree
+        .descendants()
+        .filter(|node| node.has_tag_name("rect") && node.attribute("rx") == Some("2"))
+        .filter_map(|node| node.attribute("fill"))
+        .collect();
+    assert_eq!(colors, ["#665500", "#665500"]);
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    let tree = roxmltree::Document::parse(&xml).unwrap();
+    let colors: Vec<_> = tree
+        .descendants()
+        .filter(|node| node.has_tag_name("highlight"))
+        .filter_map(|node| node.first_element_child()?.attribute("val"))
+        .collect();
+    assert_eq!(colors, ["665500", "665500"]);
+}
+
+#[test]
+fn rtl_table_visual_overlay_follows_its_cell_in_svg() {
+    let deck = parse_deck_str(
+        r##"<deck><slide><table dir="rtl" width="400pt" height="110pt">
+          <tr><td><shape kind="ellipse" color="#009900"/></td><td>Second cell</td></tr>
+        </table></slide></deck>"##,
+        None,
+    )
+    .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    let tree = roxmltree::Document::parse(svg).unwrap();
+    let ellipse = tree
+        .descendants()
+        .find(|node| node.has_tag_name("ellipse"))
+        .unwrap();
+    let center: f32 = ellipse.attribute("cx").unwrap().parse().unwrap();
+    let table = &layout.slides[0].root.children[0].rect;
+    assert!((center - (table.x + table.width * 0.75)).abs() < 0.01);
+}
+
+#[test]
+fn narrow_table_cell_keeps_metric_overlays_in_bounds() {
+    let deck = parse_deck_str(
+        r#"<deck><slide><table width="100pt" height="55pt" col-widths="1,24">
+          <tr><td><data-bar value="15" max="30" track="border"/>
+          <sparkline values="1,3,2"/></td><td>Wide cell</td></tr>
+        </table></slide></deck>"#,
+        None,
+    )
+    .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    let tree = roxmltree::Document::parse(svg).unwrap();
+    let overlay = |name| {
+        tree.descendants()
+            .find(|node| node.attribute("data-overlay") == Some(name))
+            .unwrap()
+    };
+    for kind in ["data-bar-track", "data-bar"] {
+        let width: f32 = overlay(kind).attribute("width").unwrap().parse().unwrap();
+        assert_eq!(width, 0.0, "{kind}");
+    }
+    let xs: Vec<f32> = overlay("sparkline")
+        .attribute("points")
+        .unwrap()
+        .split_whitespace()
+        .map(|point| point.split_once(',').unwrap().0.parse().unwrap())
+        .collect();
+    assert_eq!(xs, vec![2.0, 2.0, 2.0]);
+}
+
+#[test]
 fn decompile_keeps_native_layout_artwork_and_placeholder_bindings() {
     let source = r#"<deck>
         <layout name="Footer layout">
@@ -1219,6 +1439,64 @@ fn horizontal_bar_reference_is_a_chart_drawing_and_survives_decompile() {
 }
 
 #[test]
+fn math_font_and_align_apply_to_editable_and_preview_equations() {
+    let layout = layout_deck(&style_deck(&parse_deck_str(r#"<deck><style>:root { --font-math: 'IBM Plex Math'; }</style><slide>
+      <col x="40pt" y="30pt" width="280pt"><math style="text-align: right">\tfrac12+\bar{x}\xrightarrow{f}\overset{n}{y}</math></col>
+      <p>Inline <m>\frac12</m></p>
+    </slide></deck>"#, None).unwrap()));
+    let math = &layout.slides[0].root.children[0].children[0];
+    assert_eq!(math.rect.width, 280.0);
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(svg.contains("IBM Plex Math"));
+    assert!(!svg.contains("Georgia"));
+    let xml = read_zip_entry(
+        &render_pptx_bytes(&layout, None).unwrap(),
+        "ppt/slides/slide1.xml",
+    );
+    for expected in [
+        "<m:f>",
+        "<m:limUpp>",
+        "<m:bar>",
+        "⟶",
+        "typeface=\"IBM Plex Math\"",
+        "<m:jc m:val=\"right\"/>",
+    ] {
+        assert!(xml.contains(expected), "{expected}: {xml}");
+    }
+}
+
+#[test]
+fn chartex_round_trip_keeps_literal_formats_and_label_color() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("deck.html");
+    let source = r##"<deck><slide><chart kind="waterfall" label-color="#2468AC" format='"Done"' width="420pt" height="220pt"><item label="Loss" value="-4" /></chart></slide></deck>"##;
+    std::fs::write(&path, source).unwrap();
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let svg = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert!(
+        svg.lines()
+            .any(|line| line.contains(">Done</text>") && line.contains("#2468ac")),
+        "{svg}"
+    );
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--fail-on-loss", "-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&result.stdout);
+    assert!(
+        result.status.success(),
+        "{report}\n{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(
+        report.contains("ChartEx data label color=2468AC: 1 / 1 / 0"),
+        "{report}"
+    );
+}
+
+#[test]
 fn math_alignment_and_group_connector_offsets_match_in_preview_and_pptx() {
     let source = r#"<deck><slide>
         <math x="40pt" y="40pt" width="300pt" height="40pt" text-align="left" morph-id="equation">E=mc^2</math>
@@ -1246,6 +1524,32 @@ fn math_alignment_and_group_connector_offsets_match_in_preview_and_pptx() {
     ] {
         assert!(slide.contains(marker), "{marker}");
     }
+}
+
+#[test]
+fn aligned_equation_rows_keep_native_column_tabs() {
+    let source = r#"<deck><slide>
+      <math>\begin{aligned}A_0&amp;=x\\A_{k+1}&amp;=y\\&amp;\quad+q\end{aligned}</math>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let slide = read_zip_entry(&bytes, "ppt/slides/slide1.xml");
+    let xml = roxmltree::Document::parse(&slide).unwrap();
+    let rows = xml
+        .descendants()
+        .find(|n| n.has_tag_name("eqArr"))
+        .unwrap()
+        .children()
+        .filter(|n| n.has_tag_name("e"))
+        .map(|row| {
+            row.descendants()
+                .filter(|n| n.has_tag_name("t"))
+                .filter_map(|n| n.text())
+                .collect::<String>()
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(rows, ["A0&=x", "Ak+1&=y", "&\u{2003}+q"]);
 }
 
 #[test]
@@ -1293,6 +1597,79 @@ fn equation_prose_inherits_the_face_and_native_spaces_round_trip() {
         "×",
     ] {
         assert!(html.contains(token), "{token} missing from {html}");
+    }
+}
+
+#[test]
+fn per_series_label_positions_and_selected_point_formats_rebuild() {
+    let source = r#"<deck><slide><chart kind="line" width="420pt" height="220pt" categories="A,B,C">
+      <data-labels position="below" visible="false"/>
+      <series values="7,8,9" label-points="1" format='"L"00' label-position="above"/>
+      <series values="2,3,4" label-points="1" format='"M"00'/>
+    </chart></slide></deck>"#;
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let preview = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    for expected in [">L08</text>", ">M03</text>"] {
+        assert!(preview.contains(expected), "{expected}: {preview}");
+    }
+    assert!(!preview.contains(">L07</text>"));
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+    let html = &project.files.deck_html;
+    for expected in ["label-position=\"above\"", "label-position=\"below\""] {
+        assert!(html.contains(expected), "{html}");
+    }
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("deck.html");
+    std::fs::write(&path, source).unwrap();
+    let result = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--fail-on-loss", "-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stdout)
+    );
+}
+
+#[test]
+fn borderless_codeblock_has_no_card_or_title_stroke() {
+    let source = r#"<deck><slide><codeblock title="Code" style="border: none">answer = 42</codeblock></slide></deck>"#;
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let preview = &render_deck_svgs(&layout, SvgOptions::default())[0];
+    assert_eq!(
+        preview
+            .matches("stroke=\"none\" stroke-width=\"0.00\"")
+            .count(),
+        2,
+        "{preview}"
+    );
+    let xml = read_zip_entry(
+        &render_pptx_bytes(&layout, None).unwrap(),
+        "ppt/slides/slide1.xml",
+    );
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    for name in ["codeblock", "codeblock-title"] {
+        let properties = doc
+            .descendants()
+            .find(|node| node.has_tag_name("cNvPr") && node.attribute("name") == Some(name))
+            .unwrap();
+        let shape = properties
+            .parent_element()
+            .unwrap()
+            .parent_element()
+            .unwrap();
+        assert!(
+            shape
+                .children()
+                .find(|node| node.has_tag_name("spPr"))
+                .and_then(|props| props.children().find(|node| node.has_tag_name("ln")))
+                .is_some_and(|line| line.children().any(|node| node.has_tag_name("noFill"))),
+            "{name}: {xml}"
+        );
     }
 }
 
@@ -1369,6 +1746,69 @@ fn native_smartart_round_trip_reports_layout_styles_and_palette() {
         "smartArt palette=123456,654321: 1 / 1 / 0",
     ] {
         assert!(report.contains(expected), "{report}");
+    }
+}
+
+#[test]
+fn chart_presentation_controls_survive_native_verification() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = r##"<deck><style>:root { --font-body: Liberation Serif; }</style>
+      <slide><chart kind="scatter" width="450pt" height="230pt">
+        <series name="Connected" color="#087654" marker="diamond" connect-points values="0.000001,0.001" x="1,2" show-values label-color="#321654" />
+        <axis pos="left" scale="log" format="0E+0" />
+        <ref-line value="0.0001" label="Target" label-size="16pt" />
+      </chart></slide>
+      <slide><chart categories="A,B" show-values width="450pt" height="230pt">
+        <series name="Estimate" values="5,7"><error-bars value="2" color="#4161A1" /></series>
+      </chart></slide>
+      <slide><chart kind="bubble" width="450pt" height="230pt" show-values>
+        <series name="Bubble" values="2,7" x="1,2" sizes="5,6" label-color="#921654" />
+      </chart></slide>
+    </deck>"##;
+    let layout = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let previews = render_deck_svgs(&layout, SvgOptions::default());
+    assert!(previews[0].contains(">1E-6<"));
+    assert!(previews[0].contains("stroke-width=\"1.5\""));
+    assert!(previews[0].contains("font-size=\"16\""));
+    assert!(
+        previews[1].contains("stroke=\"#4161A1\"") || previews[1].contains("stroke=\"#4161a1\"")
+    );
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let column = read_zip_entry(&bytes, "ppt/charts/chart2.xml");
+    assert!(column.contains("<c:dLblPos val=\"inBase\"/>"));
+    assert!(column.contains("typeface=\"Liberation Serif\""));
+    let project = decompile_pptx_bytes(&bytes, &DecompileOptions::default()).unwrap();
+    assert!(
+        project.files.deck_html.contains("label-size=\"16pt\""),
+        "{}",
+        project.files.deck_html
+    );
+    let path = dir.path().join("deck.html");
+    std::fs::write(&path, source).unwrap();
+    let report = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    assert!(
+        report.status.success(),
+        "{}",
+        String::from_utf8_lossy(&report.stderr)
+    );
+    let text = String::from_utf8_lossy(&report.stdout);
+    for setting in [
+        "scatter connects points=true",
+        "axis l format=\"0E+0\"",
+        "error bars axis=? direction=both type=fixedVal color=4161A1",
+        "data label color=921654",
+        "data label color=321654",
+    ] {
+        assert!(
+            text.lines()
+                .any(|line| line.contains(setting) && line.ends_with("1 / 1 / 0")),
+            "{setting}: {text}"
+        );
     }
 }
 
@@ -1498,4 +1938,100 @@ fn table_fonts_and_empty_paragraphs_agree_in_powerpoint_and_previews() {
             .unwrap()
     };
     assert!((y("After") - y("Before") - 80.0).abs() < 0.01);
+}
+
+#[test]
+fn tight_line_spacing_is_written_for_text_and_tables() {
+    let source = r#"<deck><slide>
+        <p style="font-size: 20pt; line-height: 0.9">Paragraph one<br/>Paragraph two</p>
+        <table style="font-size: 20pt; line-height: 0.9"><tr><td>Cell one<br/>Cell two</td></tr></table>
+        <p style="font-size: 20pt; line-height: 0pt">Minimum</p>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let laid = layout_deck(&style_deck(&deck));
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("below the supported minimum"))
+    );
+    let pptx = render_pptx_bytes(&laid, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    let document = roxmltree::Document::parse(&xml).unwrap();
+    for in_table in [false, true] {
+        assert!(document.descendants().any(|node| {
+            node.has_tag_name("spcPct")
+                && node.attribute("val") == Some("75000")
+                && node.ancestors().any(|ancestor| ancestor.has_tag_name("tc")) == in_table
+        }));
+    }
+    assert!(xml.contains(r#"<a:spcPts val="100"/>"#));
+    let svg = render_deck_svgs(&laid, SvgOptions::default());
+    let document = roxmltree::Document::parse(&svg[0]).unwrap();
+    let baseline = |label| {
+        document
+            .descendants()
+            .find(|node| node.is_text() && node.text() == Some(label))
+            .unwrap()
+            .ancestors()
+            .find_map(|node| node.attribute("y"))
+            .unwrap()
+            .parse::<f32>()
+            .unwrap()
+    };
+    for (first, second) in [("Paragraph one", "Paragraph two"), ("Cell one", "Cell two")] {
+        assert!((baseline(second) - baseline(first) - 18.0).abs() < 0.05);
+    }
+}
+
+#[test]
+fn contained_pictures_use_centered_aspect_preserving_transforms() {
+    let source = r#"<deck><slide>
+        <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" fit="contain" x="10pt" y="20pt" width="300pt" height="100pt" />
+        <svg viewBox="0 0 400 100" x="10pt" y="150pt" width="300pt" height="200pt"><circle cx="50" cy="50" r="40"/></svg>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let pptx = render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    for (x, y, w, h) in [(110, 20.0, 100, 100), (10, 212.5, 300, 75)] {
+        let transform = format!(
+            r#"<a:off x="{}" y="{}"/><a:ext cx="{}" cy="{}"/>"#,
+            x * 12700,
+            y * 12700.0,
+            w * 12700,
+            h * 12700
+        );
+        assert!(xml.contains(&transform), "{xml}");
+    }
+}
+
+#[test]
+fn flex_stretched_contain_picture_stays_square_in_svg_and_powerpoint() {
+    let source = r#"<deck><slide>
+        <div style="display:flex; flex-direction:column; align-items:stretch; position:absolute; left:10pt; top:20pt; width:300pt; height:100pt">
+            <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=" fit="contain" height="100pt" />
+        </div>
+    </slide></deck>"#;
+    let laid = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let image = &laid.slides[0].root.children[0].children[0];
+    assert_eq!((image.rect.width, image.rect.height), (300.0, 100.0));
+    let pptx = render_pptx_bytes(&laid, None).unwrap();
+    let xml = read_zip_entry(&pptx, "ppt/slides/slide1.xml");
+    assert!(xml.contains(r#"<a:off x="1397000" y="254000"/><a:ext cx="1270000" cy="1270000"/>"#));
+    let svg = render_deck_svgs(&laid, SvgOptions::default());
+    let document = roxmltree::Document::parse(&svg[0]).unwrap();
+    let image = document
+        .descendants()
+        .find(|node| node.has_tag_name("image"))
+        .unwrap();
+    for (name, value) in [
+        ("x", 110.0),
+        ("y", 20.0),
+        ("width", 100.0),
+        ("height", 100.0),
+    ] {
+        assert_eq!(
+            image.attribute(name).unwrap().parse::<f32>().unwrap(),
+            value
+        );
+    }
 }

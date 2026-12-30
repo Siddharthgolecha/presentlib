@@ -15,6 +15,8 @@ use crate::{
     Background, ComputedStyle, Display, ListStyleType, StyledNode, TextDecoration, WhiteSpace,
 };
 
+const MAX_DECK_GENERATED_BYTES: usize = 4 * 1024 * 1024;
+
 /// Share one selector-facing sibling list for every original HTML parent.
 #[derive(Default)]
 pub(crate) struct SourceNodes(RefCell<HashMap<*const SourceElement, Rc<[Node]>>>);
@@ -182,6 +184,7 @@ fn style_synthetic_child_text(
             pos,
         },
         &mut style,
+        base,
         base.font_size,
         |name| {
             set.record(name);
@@ -273,6 +276,7 @@ fn visit_path<'a, Output>(
             pos,
         },
         &mut style,
+        base,
         base.font_size,
         |name| {
             own_fill |= matches!(name, "background" | "background-color");
@@ -437,9 +441,15 @@ fn apply_spans(
                 }
                 if applied.family {
                     span.font_family = Some(style.font_family.clone());
+                    span.font_theme = style.font_theme;
+                    span.font_fallbacks.clone_from(&style.font_fallbacks);
                 }
                 if applied.size {
                     span.font_size = Some(style.font_size);
+                }
+                if span.display_math {
+                    span.math_margin_top_pt = style.margin.top.max(0.0);
+                    span.math_margin_bottom_pt = style.margin.bottom.max(0.0);
                 }
                 if applied.line_height || applied.size {
                     span.line_height_pt = Some(style.line_height_at(style.font_size));
@@ -485,6 +495,7 @@ pub(crate) fn insert_generated_text(
     site: NodeSite<'_>,
     base: &ComputedStyle,
     cx: StyleCtx<'_>,
+    side: GeneratedSide,
     kind: &mut NodeKind,
     children: &mut Vec<StyledNode>,
 ) {
@@ -501,27 +512,33 @@ pub(crate) fn insert_generated_text(
     {
         return;
     }
-    for side in [GeneratedSide::Before, GeneratedSide::After] {
-        const MAX_DECK_GENERATED_BYTES: usize = 4 * 1024 * 1024;
-        let gen_cx = StyleCtx {
-            generated: Some(side),
-            ..cx
-        };
-        let mut style = ComputedStyle::inherit_from(base);
-        gen_cx.cascade(site, &mut style, base.font_size, |_| {});
-        let Some(text) = style.generated_content.take() else {
-            continue;
-        };
-        if style.display == Display::None || text.is_empty() {
-            continue;
-        }
-        let next_bytes = cx.generated_bytes.get().saturating_add(text.len());
-        if next_bytes > MAX_DECK_GENERATED_BYTES {
-            continue;
-        }
+    let gen_cx = StyleCtx {
+        generated: Some(side),
+        ..cx
+    };
+    let mut style = ComputedStyle::inherit_from(base);
+    gen_cx.cascade(site, &mut style, base, base.font_size, |_| {});
+    let Some(content) = style
+        .generated_content
+        .take()
+        .filter(|_| style.display != Display::None)
+    else {
+        return;
+    };
+    if cx.count {
+        cx.counters
+            .borrow_mut()
+            .apply(&style.counter_reset, &style.counter_increment);
+    }
+    let Some(Some(text)) =
+        generated_value(&content, site.node, |name| cx.counters.borrow().value(name))
+    else {
+        return;
+    };
+    let next_bytes = cx.generated_bytes.get().saturating_add(text.len());
+    if next_bytes <= MAX_DECK_GENERATED_BYTES && !text.is_empty() {
         cx.generated_bytes.set(next_bytes);
-        let before = side == GeneratedSide::Before;
-        append_generated_content(kind, children, text, style, before);
+        append_generated_content(kind, children, text, style, side == GeneratedSide::Before);
     }
 }
 
@@ -537,6 +554,8 @@ fn append_generated_content(
             text,
             color: Some(style.color.to_css()),
             font_family: Some(style.font_family),
+            font_theme: style.font_theme,
+            font_fallbacks: style.font_fallbacks,
             font_size: Some(style.font_size),
             bold: Some(style.font_weight.is_bold()),
             italic: Some(style.italic),
@@ -576,8 +595,12 @@ fn append_generated_content(
     }
 }
 
-/// CSS text and attr() generated content.
-pub(crate) fn generated_value(mut raw: &str, node: &Node) -> Option<Option<String>> {
+/// Resolve the supported pieces of CSS generated content in authored order.
+pub(crate) fn generated_value(
+    mut raw: &str,
+    node: &Node,
+    counter: impl Fn(&str) -> i32,
+) -> Option<Option<String>> {
     const MAX_GENERATED_TEXT_BYTES: usize = 64 * 1024;
     if matches!(raw.trim(), "none" | "normal") {
         return Some(None);
@@ -585,7 +608,23 @@ pub(crate) fn generated_value(mut raw: &str, node: &Node) -> Option<Option<Strin
     let mut content = String::new();
     while !raw.trim_start().is_empty() {
         raw = raw.trim_start();
-        if let Some(arguments) = raw.strip_prefix("attr(") {
+        if let Some(arguments) = raw.strip_prefix("counter(") {
+            let stop = arguments.find(')')?;
+            let (name, style) = arguments[..stop]
+                .split_once(',')
+                .unwrap_or((&arguments[..stop], "decimal"));
+            let name = name.trim();
+            if !crate::counters::counter_name(name) || !style.trim().eq_ignore_ascii_case("decimal")
+            {
+                return None;
+            }
+            let value = counter(name).to_string();
+            if content.len().saturating_add(value.len()) > MAX_GENERATED_TEXT_BYTES {
+                return None;
+            }
+            content.push_str(&value);
+            raw = &arguments[stop + 1..];
+        } else if let Some(arguments) = raw.strip_prefix("attr(") {
             let stop = arguments.find(')')?;
             let name = arguments[..stop].trim();
             if name.is_empty()

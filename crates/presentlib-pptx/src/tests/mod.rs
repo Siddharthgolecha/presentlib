@@ -537,6 +537,79 @@ fn emits_z_index_order_per_side_and_dashed_borders_and_css_typography() {
 }
 
 #[test]
+fn emits_nested_z_index_contexts_as_atomic_editable_groups() {
+    let html = r#"
+        <deck><slide>
+          <box id="outer-low" group style="position:absolute;left:40pt;top:40pt;width:240pt;height:120pt;z-index:2">
+            <box id="inner-high" style="position:absolute;left:20pt;top:20pt;width:100pt;height:40pt;z-index:99"><p>InnerHigh</p></box>
+          </box>
+          <box id="outer-mid" style="position:absolute;left:40pt;top:40pt;width:240pt;height:120pt;z-index:3"><p>OuterMid</p></box>
+        </slide></deck>
+        "#;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.find("InnerHigh").unwrap() < s1.find("OuterMid").unwrap());
+    assert_eq!(s1.matches("<p:grpSp>").count(), 3, "{s1}");
+    assert!(s1.contains("name=\"outer-low\""));
+    assert!(s1.contains("name=\"inner-high\""));
+    assert!(s1.contains("name=\"outer-mid\""));
+}
+
+#[test]
+fn emits_z_index_order_for_static_flex_items() {
+    let html = r#"
+        <deck><slide><row>
+          <box id="front" style="z-index:5"><p>FlexFront</p></box>
+          <box id="back" style="z-index:1"><p>FlexBack</p></box>
+        </row></slide></deck>
+        "#;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.find("FlexBack").unwrap() < s1.find("FlexFront").unwrap());
+    assert_eq!(s1.matches("<p:grpSp>").count(), 2, "{s1}");
+}
+
+#[test]
+fn emits_transformed_containers_as_atomic_stacking_contexts() {
+    let html = r#"
+        <deck><slide><box style="display:block">
+          <box id="translated" style="transform:translate(5pt,0pt)"><p>Translated</p></box>
+          <p>Flow</p>
+        </box></slide></deck>
+        "#;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    assert!(s1.find("Flow").unwrap() < s1.find("Translated").unwrap());
+    assert!(s1.contains("name=\"translated\""));
+    assert!(s1.contains("<p:grpSp>"));
+}
+
+#[test]
+fn emits_uniform_explicit_group_scale_with_native_child_coordinate_space() {
+    let html = r#"
+        <deck><slide>
+          <box id="scaled" group width="200pt" height="100pt"
+               style="transform:scale(1.5);transform-origin:0 0">
+            <p>Editable text</p>
+            <shape kind="rect" width="20pt" height="20pt"/>
+            <connector x1="0pt" y1="0pt" x2="40pt" y2="20pt" arrow="none"/>
+          </box>
+        </slide></deck>
+        "#;
+    let s1 = read_entry(&mut render_archive(html), "ppt/slides/slide1.xml");
+    let group_name = s1.find("name=\"scaled\"").unwrap();
+    let group = &s1[group_name..];
+    assert!(
+        group.contains("<a:ext cx=\"3810000\" cy=\"1905000\"/>"),
+        "{group}"
+    );
+    assert!(
+        group.contains("<a:chExt cx=\"2540000\" cy=\"1270000\"/>"),
+        "{group}"
+    );
+    assert!(group.contains("Editable text"));
+    assert!(group.contains("<p:sp>"));
+    assert!(group.contains("<p:cxnSp>"));
+}
+
+#[test]
 fn emits_morph_transition_and_triggered_animations() {
     let html = r#"
         <deck title="Animations">

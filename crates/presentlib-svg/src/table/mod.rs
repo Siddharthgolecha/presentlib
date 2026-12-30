@@ -3,17 +3,15 @@
 mod cell_text;
 mod overlays;
 
-use presentlib_ir::{Color, TableBorder, TableCell, Theme};
-use presentlib_layout::{
-    LayoutNode, Rect, fit_table_row_heights, table_cell_rectangles_with_heights,
-};
+use presentlib_ir::theme::TablePalette;
+use presentlib_ir::{TableBorder, TableCell, Theme};
+use presentlib_layout::{LayoutNode, Rect, fit_table_row_heights};
 
 use crate::renderer::SvgRenderer;
 
 /// A table node's content and presentation.
 pub(crate) struct TableParams<'a> {
     pub rows: &'a [Vec<TableCell>],
-    pub col_widths: &'a [f32],
     pub borders: TableBorder,
     pub header_fill: Option<&'a str>,
     pub zebra: bool,
@@ -26,29 +24,8 @@ struct TableStyle<'a> {
     ln: &'a LayoutNode,
     theme: &'a Theme,
     borders: TableBorder,
-    border: Color,
-    header_bg: Color,
-    zebra_bg: Color,
+    palette: TablePalette,
     zebra: bool,
-}
-
-/// Position of a (possibly spanning) cell in SVG space.
-struct CellBox {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-}
-
-impl From<Rect> for CellBox {
-    fn from(rect: Rect) -> Self {
-        Self {
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-        }
-    }
 }
 
 fn resolve_table_style<'a>(
@@ -60,17 +37,7 @@ fn resolve_table_style<'a>(
         ln,
         theme,
         borders: params.borders,
-        border: theme
-            .resolve_color("border")
-            .unwrap_or(Color::DEFAULT_BORDER),
-        header_bg: params
-            .header_fill
-            .and_then(|c| theme.resolve_color(c))
-            .or_else(|| theme.resolve_color("surface"))
-            .unwrap_or(Color::rgb(244, 244, 244)),
-        zebra_bg: theme
-            .resolve_color("surface")
-            .unwrap_or(Color::rgb(248, 248, 248)),
+        palette: TablePalette::resolve(theme, params.header_fill),
         zebra: params.zebra,
     }
 }
@@ -84,11 +51,10 @@ fn emit_table_row(
 ) {
     for (cell, rect) in row.iter().zip(cell_boxes) {
         if let Some(rect) = rect {
-            let cell_box = CellBox::from(*rect);
-            emit_cell_background(cell, r_idx, &cell_box, style, &mut renderer.out);
-            overlays::emit_cell_overlays(cell, &cell_box, style, &mut renderer.out);
+            emit_cell_background(cell, r_idx, rect, style, &mut renderer.out);
+            overlays::emit_cell_overlays(cell, rect, style, &mut renderer.out);
             cell_text::emit_cell_text(cell, *rect, style, renderer);
-            emit_cell_border(cell, &cell_box, style, &mut renderer.out);
+            emit_cell_border(cell, rect, style, &mut renderer.out);
         }
     }
 }
@@ -96,6 +62,7 @@ fn emit_table_row(
 pub(crate) fn emit_table_svg(
     ln: &LayoutNode,
     params: &TableParams<'_>,
+    cell_frames: &[Vec<Option<Rect>>],
     renderer: &mut SvgRenderer<'_>,
 ) {
     let rows = params.rows;
@@ -103,16 +70,11 @@ pub(crate) fn emit_table_svg(
         return;
     }
     let r = ln.rect;
-    let mut boxes =
-        table_cell_rectangles_with_heights(rows, params.col_widths, r, &ln.table_row_heights_pt);
-    if ln.style.dir == presentlib_ir::TextDir::Rtl {
-        presentlib_layout::mirror_table_cells(&mut boxes, r);
-    }
     let style = resolve_table_style(ln, params, renderer.theme);
 
     let heights = fit_table_row_heights(rows.len(), r.height, &ln.table_row_heights_pt);
     let mut ry = r.y;
-    for (r_idx, (row, cell_boxes)) in rows.iter().zip(&boxes).enumerate() {
+    for (r_idx, (row, cell_boxes)) in rows.iter().zip(cell_frames).enumerate() {
         let row_h = heights[r_idx];
         emit_table_row(row, cell_boxes, r_idx, &style, renderer);
         if params.borders == TableBorder::Horizontal {
@@ -122,7 +84,7 @@ pub(crate) fn emit_table_svg(
                 ry + row_h,
                 r.x + r.width,
                 ry + row_h,
-                style.border.to_css()
+                style.palette.border.to_css()
             ));
         }
         ry += row_h;
@@ -132,14 +94,14 @@ pub(crate) fn emit_table_svg(
 fn emit_cell_background(
     cell: &TableCell,
     row_idx: usize,
-    b: &CellBox,
+    b: &Rect,
     style: &TableStyle<'_>,
     out: &mut String,
 ) {
     let default_bg = if cell.header && !cell.row_header {
-        Some(style.header_bg)
+        Some(style.palette.header_fill)
     } else if style.zebra && row_idx % 2 == 1 {
-        Some(style.zebra_bg)
+        Some(style.palette.zebra_fill)
     } else {
         None
     };
@@ -160,7 +122,7 @@ fn emit_cell_background(
     }
 }
 
-fn emit_cell_border(cell: &TableCell, b: &CellBox, style: &TableStyle<'_>, out: &mut String) {
+fn emit_cell_border(cell: &TableCell, b: &Rect, style: &TableStyle<'_>, out: &mut String) {
     let borders = style.borders;
     for (side, authored, enabled, x1, y1, x2, y2) in [
         (
@@ -203,7 +165,7 @@ fn emit_cell_border(cell: &TableCell, b: &CellBox, style: &TableStyle<'_>, out: 
         let color = authored
             .or(cell.border_color.as_deref())
             .and_then(|t| style.theme.resolve_color(t));
-        if let Some(color) = color.or(enabled.then_some(style.border)) {
+        if let Some(color) = color.or(enabled.then_some(style.palette.border)) {
             out.push_str(&format!("  <line data-side=\"{side}\" x1=\"{x1:.2}\" y1=\"{y1:.2}\" x2=\"{x2:.2}\" y2=\"{y2:.2}\" stroke=\"{}\" stroke-width=\"{BORDER_WIDTH_PT}\"/>\n", color.to_css()));
         }
     }

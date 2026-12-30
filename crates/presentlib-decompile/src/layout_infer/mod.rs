@@ -230,6 +230,7 @@ fn promote_full_bleed_background(slide: &mut ParsedSlide, width: f32, height: f3
         || style.border_width_pt != 0.0
         || style.border_radius_pt != 0.0
         || style.corner_radii_pt.is_some()
+        || style.freeform.is_some()
         || style.box_shadow.is_some()
         || style.connector_target
         || style.authored_absolute
@@ -341,6 +342,7 @@ mod tests {
             show_master_artwork: true,
             has_inherited_artwork: false,
             index: 0,
+            hidden: false,
             name: None,
             notes: None,
             rich_notes: None,

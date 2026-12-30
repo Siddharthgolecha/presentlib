@@ -35,8 +35,8 @@ pub(super) fn render_xy(
     let x_axis = ValueAxis::resolve_with_theme(spec, AxisPos::Bottom, Some(theme));
     let axis_pos = crate::axis::primary_vertical_axis(spec);
     let y_axis = ValueAxis::resolve_with_theme(spec, axis_pos, Some(theme));
-    draw_value_axis(plot, x_axis, TickSide::Bottom, theme, out);
-    draw_value_axis(plot, y_axis, TickSide::vertical(axis_pos), theme, out);
+    draw_value_axis(spec, plot, x_axis, TickSide::Bottom, theme, out);
+    draw_value_axis(spec, plot, y_axis, TickSide::vertical(axis_pos), theme, out);
     draw_axis_titles(spec, frame, plot, theme, out);
     let max_s = spec
         .series
@@ -50,7 +50,7 @@ pub(super) fn render_xy(
     let mut vertical_errors = super::error_bars::ErrorBars::new(theme, frame.addressable, false);
     for (s_idx, s) in spec.series.iter().enumerate() {
         let clr = series_color(spec, theme, s, s_idx);
-        if spec.kind == ChartKind::Scatter && s.marker == Some(MarkerStyle::None) {
+        if spec.kind == ChartKind::Scatter && s.scatter_connects_points() {
             let points = s.values.iter().enumerate().map(|(i, &y)| {
                 let x = xy_point_x(s, i);
                 (x.is_finite() && y.is_finite()).then(|| {
@@ -98,7 +98,7 @@ pub(super) fn render_xy(
             vertical_errors.point((s_idx, s), i, cx, yv, 1.0, |v| {
                 py + (1.0 - y_axis.ratio(v)) * ph
             });
-            if spec.kind == ChartKind::Scatter && super::common::label_visible(spec, s, i) {
+            if super::common::label_visible(spec, s, i) {
                 scatter_label(spec, s, (Point::new(cx, cy), yv, py), frame, text, out);
             }
             super::common::close_mark(out, frame.addressable);
@@ -137,7 +137,7 @@ fn scatter_label(
         .and_then(|value| text.theme.resolve_color(value))
         .unwrap_or(Color::DEFAULT_TEXT);
     let format = super::common::label_format(spec, series);
-    match spec.line_label_position {
+    match series.point_label_position(spec) {
         None | Some(presentlib_ir::LineLabelPosition::Above) => {
             super::common::value_label(
                 Point::new(point.x, (point.y - 7.0).max(plot_top + 4.0)),
@@ -231,8 +231,9 @@ fn scatter_references(
         };
         out.push_str(&format!("  <line x1=\"{x:.2}\" x2=\"{x:.2}\" y1=\"{py:.2}\" y2=\"{:.2}\" stroke=\"{color}\"{dash}/>\n", py + ph));
         if let Some(label) = &line.label {
-            out.push_str(&format!("  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"8.5\" fill=\"{color}\">{}</text>\n",
-                    x + 2.0, py + 8.5, presentlib_ir::text::xml_escape(&theme.body_font), presentlib_ir::text::xml_escape(label)));
+            let size = line.label_size();
+            out.push_str(&format!("  <text x=\"{:.2}\" y=\"{:.2}\" font-family=\"{}\" font-size=\"{size}\" fill=\"{color}\">{}</text>\n",
+                    x + 2.0, py + size, presentlib_ir::text::xml_escape(&theme.body_font), presentlib_ir::text::xml_escape(label)));
         }
     }
 }

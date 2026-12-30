@@ -1,18 +1,23 @@
 //! Box and preset-geometry shapes, plus the per-side border lines drawn around them.
 
+use presentlib_ir::freeform::{
+    ATTRIBUTE, AdjustmentHandle, FreeformGeometry, GeometryGuide, GuidePoint, NATIVE_ATTRIBUTE,
+    NativeGeometryMetadata, PathCommand, Point,
+};
 use presentlib_ir::native_shape::MIN_ROUNDED_RADIUS_PT;
 use presentlib_ir::units::pt_to_emu;
 use presentlib_ir::{Length, RichSpan, ShapeKind};
 use presentlib_layout::{LayoutNode, Rect};
-use presentlib_style::{BorderSide, BorderSides, BorderStyle};
+use presentlib_style::{Background, BorderSide, BorderSides, BorderStyle};
 use presentlib_xml::El;
 
 use crate::text_body::build_tx_body;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
     GROUP_CLOSE_XML, RECT_GEOM, color_xml, effect_xml, embed_background_fill, fill_or_none,
-    group_open_for_rect, line_xml, no_fill_xml, node_name, prst_geom_xml, rounded_custom_geom,
-    shape_with_properties, shape_xfrm_xml, solid_line_xml, sp_xml, styled_line_xml, xfrm_xml_at,
+    fill_xml, group_open_for_rect, line_xml, no_fill_xml, node_name, prst_geom_xml,
+    rounded_custom_geom, shape_with_properties, shape_xfrm_xml, solid_line_xml, sp_xml,
+    styled_line_xml, xfrm_xml_at,
 };
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
@@ -194,24 +199,98 @@ pub(super) fn emit_with_side_borders(
     em.out.push_str(GROUP_CLOSE_XML);
 }
 
-pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
-    emit_with_side_borders(em, id, ln, &ln.node.tag, |em, sid| {
-        let bg_img_fill =
-            embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels);
-        let sp_pr = rect_sp_pr(ln, &box_geometry(ln), bg_img_fill, true);
-        let name = node_name(ln, &ln.node.tag);
-        let props = if ln.node.grouped {
-            El::new("p:cNvPr").attr("id", sid).attr("name", name)
+/// Draw an editable picture-filled shape underneath the actual gradient-filled object.
+pub(super) fn emit_layered_fill(
+    em: &mut SlideEmitter<'_>,
+    id: u32,
+    ln: &LayoutNode,
+    geom: &str,
+    emit_top: impl FnOnce(&mut SlideEmitter<'_>, u32, Option<String>),
+) {
+    let Some(gradient) = ln
+        .style
+        .background_image
+        .as_ref()
+        .and_then(|image| image.overlay.as_ref())
+    else {
+        emit_top(em, id, None);
+        return;
+    };
+    let overlay = fill_xml(&Background::Gradient(gradient.clone()), ln.style.opacity);
+    let image_fill = embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels);
+    if image_fill.is_none() && ln.style.background.is_none() {
+        emit_top(em, id, Some(overlay));
+        return;
+    }
+
+    let wrapper = !ln.node.grouped && ln.placeholder_match.is_none();
+    let reserved = em.reserved_shape_id(ln).is_some();
+    let mut top_id = id;
+    if wrapper {
+        let group_id = if reserved {
+            em.alloc_id()
         } else {
-            em.shape_props(sid, name, ln)
+            top_id = em.alloc_id();
+            id
         };
-        em.out.push_str(&shape_with_properties(
-            props,
-            false,
-            ln.placeholder_match.as_ref(),
-            &sp_pr,
-            "",
+        em.out.push_str(&group_open_for_rect(
+            El::new("p:cNvPr")
+                .attr("id", group_id)
+                .attr("name", "Layered background"),
+            ln.rect,
         ));
+    }
+
+    let first_layer = em.next_id;
+    let transform = xfrm_xml_at(ln, ln.rect);
+    let mut emit_fill = |name: &str, fill: &str| {
+        let id = em.alloc_id();
+        let props = El::new("p:cNvPr").attr("id", id).attr("name", name);
+        let sp_pr = format!("{transform}{geom}{fill}<a:ln><a:noFill/></a:ln>");
+        em.out
+            .push_str(&shape_with_properties(props, false, None, &sp_pr, ""));
+    };
+    if let Some(base) = &ln.style.background {
+        emit_fill("Background fill", &fill_xml(base, ln.style.opacity));
+    }
+    if let Some(image) = image_fill {
+        emit_fill("Background picture", &image);
+    }
+    let after_layers = em.next_id;
+    emit_top(em, top_id, Some(overlay));
+    if wrapper {
+        em.out.push_str(GROUP_CLOSE_XML);
+    }
+    if (reserved || ln.placeholder_match.is_some()) && !ln.node.grouped {
+        em.companion_ids
+            .entry(id)
+            .or_default()
+            .extend(first_layer..after_layers);
+    }
+}
+
+pub fn emit_box_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode) {
+    let geom = box_geometry(ln);
+    emit_with_side_borders(em, id, ln, &ln.node.tag, |em, sid| {
+        emit_layered_fill(em, sid, ln, &geom, |em, sid, overlay| {
+            let fill = overlay.or_else(|| {
+                embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels)
+            });
+            let sp_pr = rect_sp_pr(ln, &geom, fill, true);
+            let name = node_name(ln, &ln.node.tag);
+            let props = if ln.node.grouped {
+                El::new("p:cNvPr").attr("id", sid).attr("name", name)
+            } else {
+                em.shape_props(sid, name, ln)
+            };
+            em.out.push_str(&shape_with_properties(
+                props,
+                false,
+                ln.placeholder_match.as_ref(),
+                &sp_pr,
+                "",
+            ));
+        });
     });
 }
 
@@ -667,6 +746,155 @@ fn adjusted_preset(ln: &LayoutNode, kind: ShapeKind) -> Option<String> {
     )
 }
 
+fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
+    let geometry = FreeformGeometry::parse(ln.node.attrs.get(ATTRIBUTE)?)?;
+    let native = match ln.node.attrs.get(NATIVE_ATTRIBUTE) {
+        Some(value) => Some(NativeGeometryMetadata::parse(value)?),
+        None => None,
+    };
+    let paths = geometry.paths.iter().map(|path| {
+        let mut element = El::new("a:path")
+            .attr("w", path.width)
+            .attr("h", path.height)
+            .attr_opt("extrusionOk", path.extrusion_ok.map(u8::from));
+        if path.no_fill {
+            element = element.attr("fill", "none");
+        }
+        if path.no_stroke {
+            element = element.attr("stroke", "0");
+        }
+        element.children(path.commands.iter().map(|command| {
+            let point = |p: &Point| El::new("a:pt").attr("x", p[0]).attr("y", p[1]);
+            match command {
+                PathCommand::Move(p) => El::new("a:moveTo").child(point(p)),
+                PathCommand::Line(p) => El::new("a:lnTo").child(point(p)),
+                PathCommand::Quadratic(points) => {
+                    El::new("a:quadBezTo").children(points.iter().map(point))
+                }
+                PathCommand::Cubic(points) => {
+                    El::new("a:cubicBezTo").children(points.iter().map(point))
+                }
+                PathCommand::Close => El::new("a:close"),
+            }
+        }))
+    });
+    let mut custom = El::new("a:custGeom");
+    if let Some(native) = native.as_ref() {
+        if !native.adjustments.is_empty() {
+            custom = custom.child(guide_list("a:avLst", &native.adjustments));
+        }
+        if !native.guides.is_empty() {
+            custom = custom.child(guide_list("a:gdLst", &native.guides));
+        }
+        if !native.handles.is_empty() {
+            custom =
+                custom.child(El::new("a:ahLst").children(native.handles.iter().map(handle_xml)));
+        }
+        if !native.connection_sites.is_empty() {
+            custom = custom.child(El::new("a:cxnLst").children(
+                native.connection_sites.iter().map(|site| {
+                    El::new("a:cxn")
+                        .attr_opt("ang", site.angle.as_deref())
+                        .child(
+                            El::new("a:pos")
+                                .attr("x", &site.position.x)
+                                .attr("y", &site.position.y),
+                        )
+                }),
+            ));
+        }
+    }
+    let text_rectangle = native
+        .as_ref()
+        .and_then(|metadata| metadata.text_rectangle.as_ref());
+    Some(
+        custom
+            .child(text_rectangle.map_or_else(
+                || {
+                    El::new("a:rect")
+                        .attr("l", "l")
+                        .attr("t", "t")
+                        .attr("r", "r")
+                        .attr("b", "b")
+                },
+                |rect| {
+                    El::new("a:rect")
+                        .attr("l", &rect.left)
+                        .attr("t", &rect.top)
+                        .attr("r", &rect.right)
+                        .attr("b", &rect.bottom)
+                },
+            ))
+            .child(El::new("a:pathLst").children(paths))
+            .to_xml(),
+    )
+}
+
+fn guide_list(tag: &'static str, guides: &[GeometryGuide]) -> El {
+    El::new(tag).children(guides.iter().map(|guide| {
+        El::new("a:gd")
+            .attr("name", &guide.name)
+            .attr("fmla", &guide.formula)
+    }))
+}
+
+fn guide_point(point: &GuidePoint) -> El {
+    El::new("a:pos").attr("x", &point.x).attr("y", &point.y)
+}
+
+fn handle_xml(handle: &AdjustmentHandle) -> El {
+    match handle {
+        AdjustmentHandle::XY {
+            gd_ref_x,
+            min_x,
+            max_x,
+            gd_ref_y,
+            min_y,
+            max_y,
+            position,
+        } => {
+            let mut element = El::new("a:ahXY");
+            for (name, value) in [
+                ("gdRefX", gd_ref_x),
+                ("minX", min_x),
+                ("maxX", max_x),
+                ("gdRefY", gd_ref_y),
+                ("minY", min_y),
+                ("maxY", max_y),
+            ] {
+                if let Some(value) = value {
+                    element = element.attr(name, value);
+                }
+            }
+            element.child(guide_point(position))
+        }
+        AdjustmentHandle::Polar {
+            gd_ref_r,
+            min_r,
+            max_r,
+            gd_ref_ang,
+            min_ang,
+            max_ang,
+            position,
+        } => {
+            let mut element = El::new("a:ahPolar");
+            for (name, value) in [
+                ("gdRefR", gd_ref_r),
+                ("minR", min_r),
+                ("maxR", max_r),
+                ("gdRefAng", gd_ref_ang),
+                ("minAng", min_ang),
+                ("maxAng", max_ang),
+            ] {
+                if let Some(value) = value {
+                    element = element.attr(name, value);
+                }
+            }
+            element.child(guide_point(position))
+        }
+    }
+}
+
 pub fn emit_geom_shape(
     em: &mut SlideEmitter<'_>,
     id: u32,
@@ -674,32 +902,22 @@ pub fn emit_geom_shape(
     kind: ShapeKind,
     label: Option<&[Vec<RichSpan>]>,
 ) {
-    let image_fill = if !is_brace(kind) && kind != ShapeKind::Line {
-        embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels)
+    let geom = if let Some(geometry) = freeform_geometry(ln) {
+        geometry
+    } else if let Some(preset) = adjusted_preset(ln, kind) {
+        preset
+    } else if matches!(kind, ShapeKind::Rect | ShapeKind::Rounded)
+        && let Some(custom) = rounded_custom_geom(&ln.style, ln.rect)
+    {
+        custom
     } else {
-        None
+        prst_geom_xml(
+            preset_name(kind),
+            ln.style.border_radius.max(MIN_ROUNDED_RADIUS_PT),
+            ln.rect.width,
+            ln.rect.height,
+        )
     };
-    let sp_pr = format!(
-        "{xfrm}{geom}{fill}{line}{eff}",
-        xfrm = geom_xfrm(ln, kind),
-        geom = if let Some(preset) = adjusted_preset(ln, kind) {
-            preset
-        } else if matches!(kind, ShapeKind::Rect | ShapeKind::Rounded)
-            && let Some(custom) = rounded_custom_geom(&ln.style, ln.rect)
-        {
-            custom
-        } else {
-            prst_geom_xml(
-                preset_name(kind),
-                ln.style.border_radius.max(MIN_ROUNDED_RADIUS_PT),
-                ln.rect.width,
-                ln.rect.height,
-            )
-        },
-        fill = image_fill.unwrap_or_else(|| geom_fill(ln, kind)),
-        line = geom_line(ln, kind),
-        eff = effect_xml(&ln.style),
-    );
     let body = label
         .map(|paras| {
             build_tx_body(
@@ -712,12 +930,34 @@ pub fn emit_geom_shape(
             )
         })
         .unwrap_or_default();
-    let props = em.shape_props(id, node_name(ln, "shape"), ln);
-    em.out.push_str(&shape_with_properties(
-        props,
-        false,
-        ln.placeholder_match.as_ref(),
-        &sp_pr,
-        &body,
-    ));
+    let paint = !is_brace(kind) && kind != ShapeKind::Line;
+    let emit_top = |em: &mut SlideEmitter<'_>, id, overlay: Option<String>| {
+        let fill = overlay.or_else(|| {
+            if paint {
+                embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels)
+            } else {
+                None
+            }
+        });
+        let sp_pr = format!(
+            "{xfrm}{geom}{fill}{line}{eff}",
+            xfrm = geom_xfrm(ln, kind),
+            fill = fill.unwrap_or_else(|| geom_fill(ln, kind)),
+            line = geom_line(ln, kind),
+            eff = effect_xml(&ln.style),
+        );
+        let props = em.shape_props(id, node_name(ln, "shape"), ln);
+        em.out.push_str(&shape_with_properties(
+            props,
+            false,
+            ln.placeholder_match.as_ref(),
+            &sp_pr,
+            &body,
+        ));
+    };
+    if paint {
+        emit_layered_fill(em, id, ln, &geom, emit_top);
+    } else {
+        emit_top(em, id, None);
+    }
 }

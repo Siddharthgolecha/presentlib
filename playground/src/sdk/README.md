@@ -96,6 +96,12 @@ if (outcome.kind === "ok") {
 
 ## Key Features & Behaviors
 
+Set `scriptMode: "isolated"` on a compile, inspect, or export request to use
+the sandboxed QuickJS worker. This is also the default for existing requests.
+Use `scriptMode: "disabled"` to skip script expansion and get the static
+compiler's diagnostics for scripted input. Neither mode changes the direct
+WebAssembly API.
+
 ### 1. In-Flight Compile Superseding (`kind: "stale"`)
 When `compile()` is called while a previous compile request is still running in the worker, the earlier request is superseded immediately and its promise resolves with `{ kind: "stale", requestId: id }`. Only the latest compilation result resolves with `{ kind: "ok" }`.
 
@@ -116,6 +122,8 @@ await client.addAsset("images/logo.png", imageBytes);
 const fontBytes = new Uint8Array([...]);
 const fontInfos = await client.addFont(fontBytes);
 ```
+
+Custom font recovery retains at most 64 registrations and 64 MiB of font bytes per client. Consecutive registrations of identical bytes reuse the previous result.
 
 ### 4. PowerPoint (.pptx) Export
 ```ts

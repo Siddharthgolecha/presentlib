@@ -1,0 +1,14 @@
+<deck title="v0.11 native geometry regression">
+  <slide>
+    <shape id="site-geometry" width="150pt" height="90pt" bg="#dcefeb"
+      freeform-geometry='{"paths":[{"width":300,"height":180,"commands":[{"move":[0,0]},{"line":[300,0]},{"line":[260,180]},{"line":[40,180]},"close"]}]}'
+      native-geometry='{"guides":[{"name":"rightInset","formula":"+- r 0 20"},{"name":"bottomInset","formula":"+- b 0 10"}],"connection_sites":[{"angle":"0","position":{"x":"0","y":"vc"}},{"angle":"cd2","position":{"x":"r","y":"vc"}},{"angle":"16200000","position":{"x":"hc","y":"t"}},{"angle":"10800000","position":{"x":"l","y":"b"}},{"angle":"5400000","position":{"x":"rightInset","y":"bottomInset"}}],"text_rectangle":{"left":"20","top":"10","right":"rightInset","bottom":"bottomInset"}}'>
+      <p>Typed connection sites and text bounds</p>
+    </shape>
+    <connector from="#site-geometry" from-site="4" to="#site-geometry" to-site="0"
+      x1="150pt" y1="45pt" x2="0pt" y2="45pt" arrow="none" />
+    <img src="assets/sample.png" x="300pt" width="180pt" height="100pt"
+      fit="stretch" crop="0.05 0.23 0.07 0.12"
+      mask-path="200,100|M 0,0 L 200,0 Q 200,20 170,45 C 150,65 130,80 110,80 L 0,100 Z" />
+  </slide>
+</deck>

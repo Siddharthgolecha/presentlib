@@ -492,13 +492,29 @@ derivation in one `aligned` block. Write alignment tabs as `&amp;` in HTML.
 <p placeholder="idx:1">
   <p>Sum the first n terms.</p>
   <math>\sum_{i=1}^n i</math>
-  <p>Write the first three totals.</p>
-  <math>\begin{aligned}S_1 &amp;= 1 \\ S_2 &amp;= 3 \\ S_3 &amp;= 6\end{aligned}</math>
+  <p>Grow the set one step at a time.</p>
+  <math margin-top="8pt" margin-bottom="8pt">
+    \begin{aligned}
+      A_0     &amp;= \varnothing \\
+      A_{k+1} &amp;= A_k \cup \{s:\exists a\} \\
+              &amp;\quad\cup B_k
+    \end{aligned}
+  </math>
   <p>Choose the sign.</p>
   <math>f(x)=\begin{cases}1 &amp; x&gt;0 \\ 0 &amp; x\le 0\end{cases}</math>
   <p>Check the result.</p>
 </p>
 ```
+
+Put the alignment tab just before each equals sign. PowerPoint lines up the
+ends of the left cells and the starts of the right cells. Start a continuation
+row with `&amp;` and add `\quad` for a one-em indent. A row without a tab
+ends at the alignment point. Each additional pair of columns takes two more
+tabs, one between pairs and one at the next alignment point.
+
+Display paragraphs default to zero space above and below. Start with 0.4 em
+on each side (8 pt at 20 pt). Set `margin-top` and `margin-bottom` as attributes
+or in CSS. The extra space counts toward the slot height.
 
 Use `<m>` for a short expression such as `x^2` in a sentence. PowerPoint
 can draw a formula alone between line breaks at display height while keeping
@@ -507,7 +523,8 @@ fractions, stacked limits and multi-row expressions that may touch the line abov
 
 These PowerPoint for Mac exports use the same 20 pt text slot with single line height.
 In the first slide, the upper limit touches “Sum”. In the second, each equation
-has its own paragraph with 100% spacing.
+has its own paragraph with 100% spacing. The two equals signs line up, and
+the continuation starts one em inside the right column.
 
 ![Inline equations between breaks in PowerPoint](images/slot-inline.png)
 
@@ -570,6 +587,8 @@ Slide layouts often require images to fill specific dimensions, crop out unneces
 - **Focal point:** CSS `object-fit` and `object-position`, in `style` or a stylesheet, choose which part of a covered photo stays in the frame. `78% 50%` keeps the right of the moonwalk photo, where Eagle stands. The result is a native crop that stays adjustable in PowerPoint.
 - **Cropping:** `crop="top, right, bottom, left"` accepts percentage or fractional values (for example `crop="6%, 6%, 6%, 6%"`) to slice inwards from image edges before applying layout fitting.
 - **Border radius:** CSS `border-radius` on `<img>` clips the picture shape itself. Setting `border-radius: 999pt` (or any radius greater than or equal to half the shorter side) clips the image to a perfect circle or ellipse.
+- **Polygon clips:** CSS `clip-path: polygon(...)` with percentage or length points cuts a picture to that outline, inside any crop. PowerPoint keeps it as an editable picture mask. See [`clip-path`](../css-reference.md#visual).
+- **Responsive sources:** `<picture>` picks the first `<source>` whose `media` query matches the slide's width, height or orientation, then the best local `srcset` candidate. Its `<img>` is the fallback and carries `alt`, `fit` and `crop`. See [`<picture>` and `<source>`](../html-reference.md#picture-and-source).
 - **Alt text:** Give every informative picture an `alt` description, or mark it `decorative`. `presentlib lint --accessibility` reports pictures that have neither.
 
 ![Slide 6 of the content deck: four NASA photographs framed with cover, contain, object-position and a circular crop](../images/guide/03-content/images.png)
@@ -926,10 +945,12 @@ Presentations for asynchronous review or multimedia briefings require embedded a
 
 ### Full example
 
-The media deck plays a NASA launch film on its first slide:
+The media deck plays a NASA launch film with English captions on its first slide:
 
 ```html
-<video src="apollo11-liftoff.mp4" poster="apollo11-liftoff-poster.jpg" width="428pt" height="428pt" alt="Film of the white Saturn V beside its red launch tower on Pad 39A. The engines ignite, exhaust clouds billow out at the base, and the rocket climbs past the top of the tower." />
+<video src="apollo11-liftoff.mp4" poster="apollo11-liftoff-poster.jpg" width="428pt" height="428pt" alt="Film of the white Saturn V beside its red launch tower on Pad 39A. The engines ignite, exhaust clouds billow out at the base, and the rocket climbs past the top of the tower.">
+  <track kind="captions" src="apollo11-liftoff.en.vtt" srclang="en" label="English" />
+</video>
 ```
 
 On its second slide, each of Houston's replies fades in on a click and plays a 2,525 Hz Quindar-style tone, the beep that opened each CAPCOM transmission. An audio player beside the transcript holds both tones.
@@ -993,7 +1014,8 @@ presentlib build examples/guide/03-content/media/deck.html --strict -o apollo11-
 The `.pptx` is about 860 KB, most of it the film. Open it in PowerPoint and start Slide Show from the second slide. Each click brings in one reply and plays the tone. [`make-tone.py`](../../examples/guide/03-content/media/make-tone.py) synthesises the two WAV files with the Python standard library. Run `python3 examples/guide/03-content/media/make-tone.py` to write them again, or add a folder argument to write them somewhere else.
 
 ### How it works
-- **Media embedding:** `<video>` and `<audio>` copy the source media file directly into the `.pptx` bundle. Supported formats include `.mp4`, `.webm`, `.mov`, `.mp3`, `.wav`, `.m4a`, and `.ogg`.
+- **Media embedding:** `<video>` and `<audio>` copy the source media file directly into the `.pptx` bundle. Supported formats are `.mp4`, `.webm` and `.mov` for video, and `.mp3`, `.wav`, `.m4a` and `.ogg` for audio. Instead of `src`, you can list local `<source src="…" type="…">` children; presentlib embeds the first one whose format it supports.
+- **Captions:** a `<track>` child adds a local WebVTT file as a PowerPoint caption track. `label` is required, `kind` is `captions` or `subtitles` (the default), and `default` picks the track browser playback shows first. PowerPoint uses its own caption setting, and decompile keeps the track. See [`<video>` and `<audio>`](../html-reference.md#video-and-audio).
 - **Playback attributes:**
   - `poster="image.jpg"`: Sets the image shown before playback starts. Here it is a frame from 11 seconds into the clip. If omitted, presentlib generates a dark card with a play icon.
   - `autoplay`: Starts media automatically when the slide is displayed during a slide show.

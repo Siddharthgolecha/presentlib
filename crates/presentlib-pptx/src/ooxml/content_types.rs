@@ -29,6 +29,7 @@ fn image_content_type(ext: &str) -> &'static str {
         "gif" => "image/gif",
         "webp" => "image/webp",
         "svg" => "image/svg+xml",
+        "glb" => presentlib_ir::model3d::CONTENT_TYPE,
         "mp4" => "video/mp4",
         "webm" => "video/webm",
         "mov" => "video/quicktime",
@@ -36,6 +37,7 @@ fn image_content_type(ext: &str) -> &'static str {
         "wav" => "audio/wav",
         "m4a" => "audio/mp4",
         "ogg" => "audio/ogg",
+        "vtt" => "text/vtt",
         _ => "application/octet-stream",
     }
 }

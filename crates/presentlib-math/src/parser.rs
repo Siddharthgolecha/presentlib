@@ -292,14 +292,14 @@ impl<'a> Parser<'a> {
             if self.peek() == Some('_') && sub.is_none() {
                 self.bump();
                 self.skip_ws();
-                sub = self.parse_atom();
+                sub = Some(self.parse_required_atom());
             } else if matches!(self.peek(), Some('\'' | '′')) && sup.is_none() {
                 let primes = self.take_while(|c| matches!(c, '\'' | '′'));
                 sup = Some(MathNode::Operator("′".repeat(primes.chars().count())));
             } else if self.peek() == Some('^') && sup.is_none() {
                 self.bump();
                 self.skip_ws();
-                sup = self.parse_atom();
+                sup = Some(self.parse_required_atom());
             } else {
                 break;
             }
@@ -456,6 +456,17 @@ impl<'a> Parser<'a> {
 
     /// Parse one required argument, or an empty text node when the input ends.
     fn parse_required_atom(&mut self) -> MathNode {
+        self.skip_ws();
+        if let Some(token) = self.peek() {
+            if token.is_ascii_digit() {
+                self.bump();
+                return MathNode::Number(token.to_string());
+            }
+            if token.is_ascii_alphabetic() {
+                self.bump();
+                return MathNode::Ident(token.to_string());
+            }
+        }
         self.parse_atom()
             .unwrap_or_else(|| MathNode::Text(String::new()))
     }
@@ -506,6 +517,49 @@ impl<'a> Parser<'a> {
             "mathbf" | "boldsymbol" | "bm" => MathNode::Bold(Box::new(self.parse_required_atom())),
             "underbrace" => self.parse_group_chr('⏟', true, '_'),
             "overbrace" => self.parse_group_chr('⏞', false, '^'),
+            "bar" | "overline" => MathNode::GroupChr {
+                chr: '¯',
+                pos_bottom: false,
+                expr: Box::new(self.parse_required_atom()),
+                label: None,
+            },
+            "overset" | "underset" => {
+                let label = self.parse_required_atom();
+                MathNode::GroupChr {
+                    chr: '\0',
+                    pos_bottom: cmd == "underset",
+                    expr: Box::new(self.parse_required_atom()),
+                    label: Some(Box::new(label)),
+                }
+            }
+            "xrightarrow" => {
+                self.skip_ws();
+                let lower = if self.peek() == Some('[') {
+                    self.bump();
+                    let nodes = self.parse_sequence(&["]"]);
+                    if self.peek() == Some(']') {
+                        self.bump();
+                    }
+                    Some(Box::new(flatten_row(nodes)))
+                } else {
+                    None
+                };
+                let mut arrow = MathNode::Operator("⟶".into());
+                if let Some(label) = lower {
+                    arrow = MathNode::GroupChr {
+                        chr: '\0',
+                        pos_bottom: true,
+                        expr: Box::new(arrow),
+                        label: Some(label),
+                    };
+                }
+                MathNode::GroupChr {
+                    chr: '\0',
+                    pos_bottom: false,
+                    expr: Box::new(arrow),
+                    label: Some(Box::new(self.parse_required_atom())),
+                }
+            }
             "quad" => MathNode::Space(QUAD.to_string()),
             "qquad" => MathNode::Space(QUAD.to_string().repeat(2)),
             "left" => self.parse_delimited(),

@@ -46,6 +46,8 @@ fn reserve_connections(
     if let NodeKind::Connector {
         from,
         to,
+        from_site,
+        to_site,
         x1,
         y1,
         x2,
@@ -62,6 +64,7 @@ fn reserve_connections(
                 name: from.as_deref(),
                 point: (sx, sy),
                 overridden: x1.is_some() && y1.is_some(),
+                site: *from_site,
             },
             names,
             diagram,
@@ -72,6 +75,7 @@ fn reserve_connections(
                 name: to.as_deref(),
                 point: (tx, ty),
                 overridden: x2.is_some() && y2.is_some(),
+                site: *to_site,
             },
             names,
             diagram,
@@ -101,6 +105,7 @@ struct ConnectionEndpoint<'a> {
     name: Option<&'a str>,
     point: (f32, f32),
     overridden: bool,
+    site: Option<u8>,
 }
 
 fn bind_connection(
@@ -109,12 +114,14 @@ fn bind_connection(
     names: &HashMap<&str, Option<&LayoutNode>>,
     diagram: &[LayoutNode],
 ) -> Option<Connection> {
-    if endpoint.overridden {
+    if endpoint.overridden && endpoint.site.is_none() {
         return None;
     }
     let (shape, site) = if let Some(id) = endpoint.name {
         let candidate = names.get(id).copied().flatten()?;
-        let site = native_connection_site(candidate, endpoint.point)?;
+        let site = endpoint
+            .site
+            .or_else(|| native_connection_site(candidate, endpoint.point))?;
         (candidate, site)
     } else {
         diagram_target(diagram, endpoint.point)?

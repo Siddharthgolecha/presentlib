@@ -5,6 +5,10 @@ use presentlib_ir::SlideAdvance;
 pub mod animation;
 mod audio;
 mod connectors;
+mod container_queries;
+pub use container_queries::{
+    resolve_deck_layout, resolve_deck_layout_observed, resolve_deck_layout_with,
+};
 mod corners;
 pub use corners::{RoundedPathStep, rounded_path};
 mod zoom;
@@ -12,12 +16,15 @@ pub use zoom::{contains_zoom, zoom_tiles};
 mod diagnostics;
 pub mod diagram;
 mod extract;
+mod font_fallback;
 mod fonts;
 mod image;
+mod layout_tree;
 mod measure;
 mod pass;
 pub mod slide_links;
 mod table_geometry;
+pub mod table_overlays;
 mod taffy_style;
 pub mod template_fidelity;
 mod text;
@@ -25,8 +32,8 @@ mod transform;
 pub use measure::DEFAULT_TABLE_CELL_PADDING;
 pub use measure::table_cell_font_size;
 pub use table_geometry::{
-    fit_table_row_heights, mirror_table_cells, table_cell_rectangles,
-    table_cell_rectangles_with_heights,
+    TableCaption, fit_table_row_heights, mirror_table_cells, resolve_table_cell_frames,
+    table_cell_rectangles, table_cell_rectangles_with_heights,
 };
 pub use text::{
     VisualLineBox, empty_line_box, nested_list_font_size, paragraph_line_spacing, rich_span_attrs,
@@ -38,10 +45,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cosmic_text::FontSystem;
-pub use image::{image_dimensions, image_dimensions_from_bytes};
+pub use image::{image_dimensions, image_dimensions_from_bytes, uncropped_image_rect};
 use presentlib_ir::{
     AssetProvider, AssetSource, ConnectorRoute, DeckMetadata, Diagnostic, FontResolver, Node,
-    NoteBlock, SlideSection, TemplatePackage, Theme, Transition, Weight,
+    NoteBlock, RichSpan, SlideSection, TemplatePackage, Theme, Transition, Weight,
 };
 use presentlib_style::{ComputedStyle, StyledDeck};
 use serde::{Deserialize, Serialize};
@@ -115,18 +122,43 @@ pub struct TextUsage {
     pub line_sizes: Vec<f32>,
 }
 
+/// An editable group transform with the translation needed to keep its CSS transform origin.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct GroupRotation {
+    pub degrees: f32,
+    pub offset: (f32, f32),
+    #[serde(default = "unit_scale", skip_serializing_if = "is_unit_scale")]
+    pub scale: f32,
+}
+
+fn unit_scale() -> f32 {
+    1.0
+}
+
+fn is_unit_scale(scale: &f32) -> bool {
+    (*scale - 1.0).abs() < f32::EPSILON
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutNode {
     pub rect: Rect,
     pub node: Node,
     pub style: ComputedStyle,
     pub effective_font_size: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_rotation: Option<GroupRotation>,
+    #[serde(default)]
+    pub z_index_context: bool,
+    #[serde(default)]
+    pub transform_context: bool,
     /// Fractional content width used when shaping text before pixel rounding.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_content_width: Option<f32>,
     /// Shaped text dimensions and line count, used by template diagnostics.
     #[serde(skip)]
     pub text_usage: Option<TextUsage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_text: Option<Vec<Vec<RichSpan>>>,
     /// Intrinsic native-table row heights in points, before fitting the table frame.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub table_row_heights_pt: Vec<f32>,
@@ -148,6 +180,58 @@ pub struct LayoutNode {
 }
 
 impl LayoutNode {
+    pub fn is_stacking_context(&self) -> bool {
+        self.has_z_index_context()
+            || self.transform_context
+            || self.node.grouped
+            || self.group_rotation.is_some()
+    }
+
+    pub fn has_z_index_context(&self) -> bool {
+        self.z_index_context
+            || (self.style.z_index_declared
+                && self.style.position_declared
+                && self.style.position != presentlib_style::Position::Static)
+    }
+
+    pub fn paint_order(children: &[LayoutNode]) -> Vec<&LayoutNode> {
+        let mut ordered: Vec<_> = children.iter().collect();
+        ordered.sort_by_key(|child| {
+            if child.has_z_index_context() && child.style.z_index < 0 {
+                (0_u8, child.style.z_index)
+            } else if child.has_z_index_context() && child.style.z_index > 0 {
+                (3, child.style.z_index)
+            } else if child.transform_context
+                || (child.style.position_declared
+                    && child.style.position != presentlib_style::Position::Static)
+            {
+                (2, 0)
+            } else {
+                (1, 0)
+            }
+        });
+        ordered
+    }
+
+    /// The positioned picture frame, or the node box when image fitting did not resolve one.
+    pub fn picture_frame(&self) -> Rect {
+        self.image_content_rect.unwrap_or(self.rect)
+    }
+
+    /// The editable picture mask, if present and valid.
+    pub fn picture_mask(&self) -> Option<presentlib_ir::picture_mask::PictureMask> {
+        self.node
+            .attrs
+            .get("mask-path")
+            .and_then(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value))
+            .or_else(|| {
+                self.node
+                    .attrs
+                    .get("mask-polygon")
+                    .and_then(|value| presentlib_ir::picture_mask::PictureMask::parse(value))
+            })
+    }
+
     /// A childless node with no image crop, connector geometry or placeholder binding.
     pub fn leaf(rect: Rect, node: Node, style: ComputedStyle, effective_font_size: f32) -> Self {
         Self {
@@ -155,8 +239,12 @@ impl LayoutNode {
             node,
             style,
             effective_font_size,
+            group_rotation: None,
+            z_index_context: false,
+            transform_context: false,
             text_content_width: None,
             text_usage: None,
+            visible_text: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,
@@ -186,6 +274,11 @@ pub struct LayoutTemplate {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayoutSlide {
     pub index: usize,
+    /// Number shown by slide-number fields. Physical `index` remains zero-based for links.
+    #[serde(default = "default_slide_number")]
+    pub slide_number: usize,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     #[serde(default)]
@@ -203,6 +296,10 @@ pub struct LayoutSlide {
     pub width_pt: f32,
     pub height_pt: f32,
     pub root: LayoutNode,
+}
+
+fn default_slide_number() -> usize {
+    1
 }
 
 impl LayoutSlide {
@@ -258,6 +355,8 @@ pub struct LayoutOptions<'a> {
     /// family. Build it from the same [`FontSystem`] passed as `font_system`, and pass the same
     /// resolver to the SVG renderer so both use identical families.
     pub font_resolver: Option<&'a dyn FontResolver>,
+    /// Target density for responsive image candidates. Defaults to 1× when `None` or invalid.
+    pub image_density: Option<f32>,
 }
 
 /// Resolve exact `(x, y, width, height)` in points for every node in the deck, and emit layout diagnostics.
@@ -281,16 +380,26 @@ pub fn layout_deck_with_diagram_provider(
         font_system,
         assets,
         font_resolver,
+        image_density,
     } = options;
     let assets = AssetSource::new(base_dir, assets);
+    let image_density = image_density
+        .filter(|density| density.is_finite() && *density > 0.0)
+        .unwrap_or(1.0);
     match font_system {
-        Some(font_system) => {
-            layout_with_fonts(styled, font_system, assets, font_resolver, diagram_provider)
-        }
+        Some(font_system) => layout_with_fonts(
+            styled,
+            font_system,
+            assets,
+            image_density,
+            font_resolver,
+            diagram_provider,
+        ),
         None => layout_with_fonts(
             styled,
             &mut presentlib_fonts::preview_font_system(),
             assets,
+            image_density,
             font_resolver,
             diagram_provider,
         ),

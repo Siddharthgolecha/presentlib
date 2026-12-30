@@ -61,10 +61,27 @@ interface Accepted {
   size: number;
   compSize: number;
   compression: number;
+  checksum: number;
   dataStart: number;
   dataEnd: number;
   cap: number;
   text: boolean;
+}
+
+const CRC32_TABLE = Uint32Array.from({ length: 256 }, (_, index) => {
+  let remainder = index;
+  for (let bit = 0; bit < 8; bit++) {
+    remainder = (remainder >>> 1) ^ (remainder & 1 ? 0xedb88320 : 0);
+  }
+  return remainder;
+});
+
+function crc32(bytes: Uint8Array): number {
+  let checksum = 0xffffffff;
+  for (let index = 0; index < bytes.length; index++) {
+    checksum = (checksum >>> 8) ^ CRC32_TABLE[(checksum ^ bytes[index]!) & 0xff]!;
+  }
+  return (checksum ^ 0xffffffff) >>> 0;
 }
 
 /** Unix st_mode file-type bits are the top 16 bits of the external attributes when created on Unix/macOS. */
@@ -138,6 +155,7 @@ export function importProjectZip(bytes: Uint8Array): Project | { error: string }
       return { error: invalidArchive };
     }
     const compression = dv.getUint16(pos + 10, true);
+    const checksum = dv.getUint32(pos + 16, true);
     const compSize = dv.getUint32(pos + 20, true);
     const origSize = dv.getUint32(pos + 24, true);
     const nameLen = dv.getUint16(pos + 28, true);
@@ -240,7 +258,7 @@ export function importProjectZip(bytes: Uint8Array): Project | { error: string }
       }
       usedRanges.push([dataStart, dataEnd]);
     }
-    accepted.push({ raw: name, path, size: origSize, compSize, compression, dataStart, dataEnd, cap, text });
+    accepted.push({ raw: name, path, size: origSize, compSize, compression, checksum, dataStart, dataEnd, cap, text });
   }
   if (pos !== cdEnd) {
     return { error: invalidArchive };
@@ -269,6 +287,9 @@ export function importProjectZip(bytes: Uint8Array): Project | { error: string }
     }
     if (data.length !== meta.size) {
       return { error: `Archive entry "${shown(meta.path)}" does not match its declared size.` };
+    }
+    if (crc32(data) !== meta.checksum) {
+      return { error: `Archive entry "${shown(meta.path)}" is corrupted (checksum mismatch).` };
     }
     totalInflated += data.length;
     if (totalInflated > ARCHIVE_LIMITS.maxTotalBytes) {

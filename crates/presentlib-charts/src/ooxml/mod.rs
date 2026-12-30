@@ -17,7 +17,7 @@ use crate::xlsx::build_chart_xlsx;
 use crate::{ChartError, ChartPackage};
 
 use combo::build_combo_plot;
-pub(crate) use elements::chart_text_properties;
+pub(crate) use elements::{body_typefaces, chart_text_properties};
 use elements::{no_fill_line, rich_text_tx, val_el};
 use plots::{
     build_area_plot, build_bar_plot, build_bubble_plot, build_line_plot, build_radar_plot,
@@ -54,15 +54,11 @@ pub fn build_ooxml_chart_with_size(
 ) -> Result<ChartPackage, ChartError> {
     spec.validate_native_features()
         .map_err(ChartError::InvalidInput)?;
-    let native_theme = spec.font_family.as_ref().map(|font| {
-        let mut theme = theme.clone();
-        theme.body_font.clone_from(font);
-        theme
-    });
-    let theme = native_theme.as_ref().unwrap_or(theme);
+    let native_theme = crate::chart_theme(spec, theme);
+    let theme = native_theme.as_ref();
     let xlsx_bytes = build_chart_xlsx(spec)?;
     let ref_plot = crate::axis::reference_plot(spec);
-    let drawing_xml = ref_plot.and_then(|plot| chart_reference_drawing(spec, plot, theme));
+    let drawing_xml = ref_plot.and_then(|plot| chart_reference_drawing(spec, plot, theme, size[1]));
     let layouts = trendline_layouts(spec, theme, size);
     let chart_xml = build_chart_xml(spec, theme, drawing_xml.is_some(), &layouts);
     let chart_rels_xml = El::new("Relationships")
@@ -198,17 +194,18 @@ fn title_el(spec: &ChartSpec, theme: &Theme) -> El {
     let size = crate::font_sz(spec.typography.title_size(TITLE_FONT_SZ as f32 / 100.0));
     match &spec.title {
         Some(t) if !t.is_empty() => {
-            let run = El::new("a:r")
-                .child(
-                    El::new("a:rPr")
-                        .attr("lang", spec.lang.as_deref().unwrap_or("en-US"))
-                        .attr("sz", size)
-                        .attr("b", 1)
-                        .child_opt(spec.rtl.then(|| {
-                            El::new("a:cs").attr("typeface", elements::body_typefaces(theme)[2])
-                        })),
-                )
-                .child(El::new("a:t").text(t.as_str()));
+            let run =
+                El::new("a:r")
+                    .child(
+                        El::new("a:rPr")
+                            .attr("lang", spec.lang.as_deref().unwrap_or("en-US"))
+                            .attr("sz", size)
+                            .attr("b", 1)
+                            .child_opt(spec.rtl.then(|| {
+                                El::new("a:cs").attr("typeface", body_typefaces(theme)[2])
+                            })),
+                    )
+                    .child(El::new("a:t").text(t.as_str()));
             let paragraph = El::new("a:p")
                 .child(
                     El::new("a:pPr")
@@ -309,6 +306,7 @@ fn chart_reference_drawing(
     spec: &ChartSpec,
     plot: presentlib_ir::PlotArea,
     theme: &Theme,
+    height: f32,
 ) -> Option<String> {
     use crate::axis::{ValueAxis, horizontal_reference_ratio, is_horizontal_bar};
     use presentlib_ir::{AxisPos, Color};
@@ -379,15 +377,26 @@ fn chart_reference_drawing(
             } else {
                 from.0.min(0.81)
             };
+            let label_height = reference
+                .label_size_pt
+                .map_or(0.06, |size| (size * 1.4 / height.max(1.0)).clamp(0.06, 1.0));
             let top = if vertical {
                 from.1
             } else {
-                (from.1 - 0.04).max(0.0)
-            };
+                (from.1 - (label_height - 0.02)).max(0.0)
+            }
+            .min(1.0 - label_height);
             drawings.push(shape_anchor(
                 (right, top),
-                (right + 0.18, (top + 0.06).min(1.0)),
-                reference_label_shape(id + 1, label, color, category, theme),
+                (right + 0.18, (top + label_height).min(1.0)),
+                reference_label_shape(
+                    id + 1,
+                    label,
+                    color,
+                    category,
+                    theme,
+                    reference.label_size(),
+                ),
             ));
         }
     }
@@ -409,6 +418,7 @@ fn reference_label_shape(
     color: Color,
     category: bool,
     theme: &Theme,
+    size: f32,
 ) -> El {
     let fill = || elements::solid_fill(color);
     El::new("cdr:sp")
@@ -445,10 +455,13 @@ fn reference_label_shape(
                         .child(
                             El::new("a:r")
                                 .child(
-                                    El::new("a:rPr").attr("sz", 850).child(fill()).child(
-                                        El::new("a:latin")
-                                            .attr("typeface", elements::body_typefaces(theme)[0]),
-                                    ),
+                                    El::new("a:rPr")
+                                        .attr("sz", crate::font_sz(size))
+                                        .child(fill())
+                                        .child(
+                                            El::new("a:latin")
+                                                .attr("typeface", body_typefaces(theme)[0]),
+                                        ),
                                 )
                                 .child(El::new("a:t").text(label)),
                         ),
@@ -471,12 +484,10 @@ fn text_defaults(spec: &ChartSpec, theme: &Theme) -> El {
                             El::new("a:defRPr")
                                 .attr_opt("lang", spec.lang.as_deref())
                                 .child(
-                                    El::new("a:latin")
-                                        .attr("typeface", elements::body_typefaces(theme)[0]),
+                                    El::new("a:latin").attr("typeface", body_typefaces(theme)[0]),
                                 )
                                 .child_opt(spec.rtl.then(|| {
-                                    El::new("a:cs")
-                                        .attr("typeface", elements::body_typefaces(theme)[2])
+                                    El::new("a:cs").attr("typeface", body_typefaces(theme)[2])
                                 })),
                         ),
                 )

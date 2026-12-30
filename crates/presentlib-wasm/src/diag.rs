@@ -7,10 +7,11 @@
 //! | --- | --- |
 //! | `html-parse` | malformed markup (line/column) |
 //! | `css-parse` | invalid stylesheet or style attribute |
-//! | `missing-asset` | image, stylesheet, include or media not in the project |
+//! | `missing-asset` | image, stylesheet, include, media or template not in the project |
+//! | `invalid-template` | malformed or unsafe uploaded corporate template |
 //! | `missing-font` | a requested family is substituted by a bundled one |
 //! | `unsupported-script` | `<script>`, `p-for`, `p-if`, `{{ }}`, `<component>` (no script engine) |
-//! | `unsupported-feature` | other constructs the browser build cannot honour (`template=`, ...) |
+//! | `unsupported-feature` | other constructs the browser build cannot honour |
 //! | `layout-overflow` | text or content does not fit its box |
 //! | `invalid-dimension` | zero, negative, NaN or absurd slide size |
 //! | `limit-exceeded` | a resource limit (source size, slides, nodes, assets) |
@@ -18,7 +19,7 @@
 //! | `internal-panic` | a Rust panic was caught (native only; on wasm a panic traps) |
 
 use presentlib_ir::{Diagnostic as CoreDiagnostic, DiagnosticLevel};
-use presentlib_parse::ParseError;
+use presentlib_parse::{ParseError, TemplateError};
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -87,19 +88,27 @@ pub fn sort(diagnostics: &mut [Diagnostic]) {
 pub fn from_parse_error(error: &ParseError, entry: &str) -> Diagnostic {
     match error {
         ParseError::Html { line, col, message } => {
-            if message.contains("cannot be loaded") && message.contains("template") {
-                Diagnostic::error(
-                    "unsupported-feature",
-                    format!(
-                        "{message}. See docs/playground.md for what the browser build supports."
-                    ),
-                )
-                .at(entry, *line, *col)
-            } else if message.contains("nesting") || message.contains("depth") {
+            if message.contains("nesting") || message.contains("depth") {
                 Diagnostic::error("limit-exceeded", message.clone()).at(entry, *line, *col)
             } else {
                 Diagnostic::error("html-parse", message.clone()).at(entry, *line, *col)
             }
+        }
+        ParseError::ProjectTemplate {
+            path,
+            line,
+            col,
+            source,
+        } => {
+            let code = match source {
+                TemplateError::Io { source, .. }
+                    if source.kind() == std::io::ErrorKind::NotFound =>
+                {
+                    "missing-asset"
+                }
+                _ => "invalid-template",
+            };
+            Diagnostic::error(code, format!("template '{path}': {source}")).at(entry, *line, *col)
         }
         ParseError::Css(message) => Diagnostic::error("css-parse", message.clone()).in_file(entry),
         ParseError::Io { path, .. } => Diagnostic::error(

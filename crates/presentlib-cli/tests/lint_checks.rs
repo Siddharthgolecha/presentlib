@@ -52,6 +52,57 @@ fn slide_xml(pptx: &Path, slide: usize) -> String {
 }
 
 #[test]
+fn strict_build_marks_existing_output_as_stale_without_overwriting_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let deck = dir.path().join("deck.html");
+    let pptx = dir.path().join("published.pptx");
+    std::fs::write(
+        &deck,
+        r#"<deck><slide><p x="4000pt" width="100pt">Off slide</p></slide></deck>"#,
+    )
+    .unwrap();
+    std::fs::write(&pptx, b"previous output").unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .arg("build")
+        .arg("--strict")
+        .arg(&deck)
+        .arg("-o")
+        .arg(&pptx)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&result.stderr);
+    assert_eq!(result.status.code(), Some(1), "{stderr}");
+    assert!(
+        stderr.contains("--strict rejected warnings")
+            && stderr.contains("Any existing file there is from a previous build")
+            && stderr.contains("published.pptx"),
+        "{stderr}"
+    );
+    assert_eq!(std::fs::read(&pptx).unwrap(), b"previous output");
+}
+
+#[test]
+fn lint_reports_row_reveal_and_display_math_that_does_not_fit() {
+    let (_, result) = lint(
+        r#"<deck><slide>
+      <table><tr reveal-on="click"><td>Row</td></tr></table>
+      <column width="85pt"><math style="width: 70pt; font-size: 20pt">a+b+c+d+e+f+g+h+i+j+k+l+m+n+o+p</math></column>
+      <math width="150pt">x</math>
+    </slide></deck>"#,
+        &[],
+    );
+    assert!(
+        result.contains("'reveal-on' on <tr> is ignored"),
+        "{result}"
+    );
+    assert_eq!(
+        result.matches("<math> overflows its box").count(),
+        1,
+        "{result}"
+    );
+}
+
+#[test]
 fn automatic_end_counts_every_part_of_a_chart_build() {
     // Four categories of 300 ms each, from 200 ms: the last bar finishes at 1400 ms.
     let deck = layout(
@@ -144,6 +195,34 @@ fn typography_flags_cramped_labels_but_not_planned_breaks() {
         "{text}"
     );
     assert!(warnings[0].contains(r#"("LEAV"#), "{text}");
+}
+
+#[test]
+fn qualified_examples_keep_short_flex_labels_on_one_line() {
+    let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for (deck, expected_label) in [
+        ("guide/03-content/deck.html", "Coast to the Moon"),
+        (
+            "guide/10-cookbook/transit-ridership/deck.html",
+            "Elizabeth line 7.2%",
+        ),
+    ] {
+        let path = examples.join(deck);
+        let output = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+            .args(["--script-timeout-ms", "5000", "lint"])
+            .arg(&path)
+            .args(["--strict", "--accessibility", "--typography"])
+            .output()
+            .unwrap();
+        let text = String::from_utf8_lossy(&output.stdout).into_owned()
+            + &String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{}: {text}", path.display());
+        assert!(
+            !text.contains("short text wraps"),
+            "{} ({expected_label}): {text}",
+            path.display()
+        );
+    }
 }
 
 #[test]

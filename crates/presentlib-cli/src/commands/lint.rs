@@ -7,7 +7,8 @@ use presentlib_layout::{LayoutNode, LayoutSlide};
 use presentlib_svg::{SvgOptions, TextWrap, text_wraps};
 
 use crate::pipeline::{
-    CliResult, compile_layout, has_errors, has_strict_diagnostics, print_diagnostics,
+    CliResult, FidelityProfileArg, compile_layout, has_errors, has_strict_diagnostics,
+    print_diagnostics, selected_fidelity_profile,
 };
 
 /// Suggested minimum table text size on a standard widescreen slide.
@@ -32,15 +33,21 @@ pub(crate) struct LintArgs {
     /// With a corporate template: check that the deck keeps to it (placeholder frames and
     /// sizes, empty footer and title slots, off-theme fonts and colours, content outside the
     /// layout's region or over its artwork). `--strict` runs these checks too.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "fidelity")]
     template_fidelity: bool,
     /// Skip the template checks that `--strict` runs on a templated deck, as
     /// `<deck template-fidelity="off">` does for one deck.
     #[arg(long, conflicts_with = "template_fidelity")]
     no_template_fidelity: bool,
+    /// Select template checks: strict, guided, or brand-only.
+    #[arg(long, value_enum, conflicts_with_all = ["template_fidelity", "no_template_fidelity"])]
+    fidelity: Option<FidelityProfileArg>,
     /// Fail with non-zero exit code if any warning is emitted
     #[arg(long)]
     strict: bool,
+    /// Fail if unsupported HTML or CSS inputs are skipped or lowered.
+    #[arg(long)]
+    fail_on_unsupported: bool,
 }
 
 pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
@@ -70,23 +77,27 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
             check_small_text(&slide.root, slide.index + 1, minimum, &mut laid.diagnostics);
         }
     }
-    let mut summary = None;
-    if args.template_fidelity || (args.strict && !args.no_template_fidelity) {
-        if laid.template_pkg.is_none() && args.template_fidelity {
+    let selected = selected_fidelity_profile(
+        &args.input,
+        laid.template_pkg.is_some(),
+        args.fidelity,
+        args.strict,
+        args.template_fidelity,
+        args.no_template_fidelity,
+    )?;
+    let mut conformance = None;
+    if let Some((profile, explicit, _)) = selected {
+        if laid.template_pkg.is_none() && (args.template_fidelity || args.fidelity.is_some()) {
             laid.diagnostics.push(Diagnostic {
                 level: DiagnosticLevel::Advisory,
                 slide: None,
                 node_id: None,
                 span: None,
-                message: "--template-fidelity has nothing to check: the deck has no template"
-                    .into(),
+                message: "template fidelity has nothing to check: the deck has no template".into(),
             });
         }
-        summary = crate::pipeline::run_template_conformance(
-            &mut laid,
-            &args.input,
-            args.template_fidelity,
-        )?;
+        conformance =
+            crate::pipeline::run_template_conformance(&mut laid, &args.input, explicit, profile)?;
     }
     if let Err(error) = presentlib_pptx::validate_zoom_targets(&laid) {
         laid.diagnostics.push(Diagnostic {
@@ -97,11 +108,19 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
             message: error.to_string(),
         });
     }
-    print_diagnostics(&laid.diagnostics);
-    if let Some(summary) = &summary {
-        println!("{summary}");
+    if args.fail_on_unsupported {
+        crate::pipeline::enforce_compatibility(&mut laid.diagnostics);
     }
+    print_diagnostics(&laid.diagnostics);
+    if let Some(result) = &conformance {
+        println!("{}", result.summary);
+    }
+    let profile_failed = conformance.as_ref().is_some_and(|result| result.failed)
+        && selected.is_some_and(|(_, _, gate)| gate);
     if has_errors(&laid.diagnostics) {
+        return Ok(ExitCode::FAILURE);
+    }
+    if profile_failed {
         return Ok(ExitCode::FAILURE);
     }
     if !has_strict_diagnostics(&laid.diagnostics) {
@@ -186,6 +205,7 @@ fn check_accessibility(
                 | NodeKind::SmartArt(_)
                 | NodeKind::Chart(_)
                 | NodeKind::Media { .. }
+                | NodeKind::Model3d { .. }
         )
     {
         Some("informative visuals need alt text or a decorative attribute")

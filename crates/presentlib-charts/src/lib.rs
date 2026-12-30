@@ -20,6 +20,14 @@ fn font_sz(points: f32) -> u32 {
     (points.clamp(1.0, 4000.0) * 100.0).round() as u32
 }
 
+fn native_number_format(format: &str) -> Cow<'_, str> {
+    if svg::common::literal_number_format(format).is_some() {
+        Cow::Owned(format!("{format};{format}"))
+    } else {
+        Cow::Borrowed(format)
+    }
+}
+
 pub use chartex::{
     build_chartex_styles, build_configured_chartex, build_ooxml_chartex, build_themed_chartex,
     build_themed_chartex_styles, render_chartex_svg,
@@ -32,6 +40,21 @@ pub use svg::{
 pub use xlsx::build_chart_xlsx;
 
 use presentlib_ir::{ChartKind, ChartSeries, ChartSpec, Color, SeriesKind, Theme};
+use std::borrow::Cow;
+
+fn chart_theme<'a>(spec: &ChartSpec, theme: &'a Theme) -> Cow<'a, Theme> {
+    if let Some(family) = spec
+        .font_family
+        .as_ref()
+        .filter(|family| **family != theme.body_font)
+    {
+        let mut override_theme = theme.clone();
+        override_theme.body_font.clone_from(family);
+        Cow::Owned(override_theme)
+    } else {
+        Cow::Borrowed(theme)
+    }
+}
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -82,6 +105,15 @@ fn effective_series_kind(spec: &ChartSpec, s: &ChartSeries) -> SeriesKind {
 fn is_clustered_column(spec: &ChartSpec, series: &ChartSeries) -> bool {
     (spec.kind == ChartKind::Column && !spec.uses_combo_plot())
         || (spec.uses_combo_plot() && effective_series_kind(spec, series) == SeriesKind::Column)
+}
+
+fn column_error_color(theme: &Theme, series: Color) -> Color {
+    let text = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
+    Color::rgb(
+        ((u16::from(series.r) + u16::from(text.r)) / 2) as u8,
+        ((u16::from(series.g) + u16::from(text.g)) / 2) as u8,
+        ((u16::from(series.b) + u16::from(text.b)) / 2) as u8,
+    )
 }
 
 fn has_negative_column_labels(spec: &ChartSpec) -> bool {
@@ -235,6 +267,7 @@ mod tests {
                 axis: AxisPos::Left,
                 value: 100.0,
                 label: Some("Threshold".into()),
+                label_size_pt: None,
                 color: Some("muted".into()),
                 dashed: true,
             }],
@@ -267,6 +300,7 @@ mod tests {
                         minus: vec![0.5, 1.5],
                     },
                     direction: presentlib_ir::ErrorBarDirection::Both,
+                    color: None,
                 }),
                 ..Default::default()
             }],
@@ -341,6 +375,7 @@ mod tests {
                         minus: vec![0.5, 0.5],
                     },
                     direction: presentlib_ir::ErrorBarDirection::Both,
+                    color: None,
                 }),
                 ..Default::default()
             }],
@@ -369,6 +404,7 @@ mod tests {
                 error_bars: Some(ErrorBars {
                     kind: ErrorBarKind::Fixed { value: 2.0 },
                     direction: presentlib_ir::ErrorBarDirection::Both,
+                    color: None,
                 }),
                 ..Default::default()
             }],
@@ -405,6 +441,7 @@ mod tests {
             spec.series[0].error_bars = Some(ErrorBars {
                 kind,
                 direction: presentlib_ir::ErrorBarDirection::Both,
+                color: None,
             });
             let svg = svg_of(&spec);
             assert_eq!(svg.matches("class=\"chart-error-bar\"").count(), 2);
@@ -430,6 +467,7 @@ mod tests {
                     minus: vec![1.0],
                 },
                 direction: presentlib_ir::ErrorBarDirection::Both,
+                color: None,
             }),
             ..Default::default()
         };

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { deck, editorText, openApp, setSource, slideCount, waitReady } from "./helpers";
+import { deck, editorText, loadExample, openApp, setSource, slideCount, waitReady } from "./helpers";
 
 test.describe("persistence and sharing", () => {
   test("edits survive a reload (autosave)", async ({ page }) => {
@@ -22,6 +22,68 @@ test.describe("persistence and sharing", () => {
     await page.getByRole("button", { name: "Reset", exact: true }).click();
     await expect(page.getByTestId("preview")).toContainText("Presentations as code");
     await expect.poll(() => slideCount(page)).toBe(3);
+  });
+
+  for (const replacement of ["reset", "example"] as const) {
+    test(`${replacement} removes the previous project's image from the compiler`, async ({ page }) => {
+      await openApp(page);
+      await page.getByRole("button", { name: "Manage assets" }).click();
+      await page.locator('.modal-backdrop input[type="file"]').setInputFiles({
+        name: "project-image.svg",
+        mimeType: "image/svg+xml",
+        buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="red"/></svg>'),
+      });
+      await expect(page.getByRole("button", { name: "Remove project-image.svg" })).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      const preview = page.getByTestId("preview");
+      const embedded = preview.locator('image[href^="data:image/svg+xml"]');
+      const image = '<img src="project-image.svg" width="100pt" height="100pt" alt="Project image"/>';
+      await setSource(page, deck([`<h1>Original project</h1>${image}`]));
+      await expect(embedded).toHaveCount(1);
+
+      if (replacement === "reset") {
+        await page.getByTestId("export-menu").click();
+        await page.getByTestId("reset").click();
+        await page.getByRole("button", { name: "Reset", exact: true }).click();
+        await expect(preview).toContainText("Presentations as code");
+      } else {
+        await loadExample(page, "title-slide");
+        await expect.poll(() => editorText(page)).toContain("A title slide in a dozen lines");
+      }
+
+      await setSource(page, deck([`<h1>Replacement project</h1>${image}`]));
+      await expect(preview).toContainText("Replacement project");
+      await expect(embedded).toHaveCount(0);
+    });
+  }
+
+  test("a rejected asset batch keeps the previous project images available", async ({ page }) => {
+    await openApp(page);
+    const result = await page.evaluate(async () => {
+      const { client } = (window as unknown as { __presentlib: { client: import("../src/sdk/client").PresentlibClient } }).__presentlib;
+      const image = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10" fill="red"/></svg>');
+      await client.addAsset("old.svg", image);
+      let rejected = false;
+      try {
+        await client.replaceAssets({ "new.svg": image, "": image });
+      } catch {
+        rejected = true;
+      }
+      const rendersImage = async (path: string) => {
+        const compiled = await client.compile({
+          entry: "deck.html",
+          files: { "deck.html": `<deck><slide><img src="${path}" width="100pt"/></slide></deck>` },
+        });
+        return compiled.kind === "ok" && compiled.response.svgs[0]?.includes("data:image/svg+xml");
+      };
+      return {
+        rejected,
+        oldImage: await rendersImage("old.svg"),
+        candidateImage: await rendersImage("new.svg"),
+      };
+    });
+    expect(result).toEqual({ rejected: true, oldImage: true, candidateImage: false });
   });
 
   test("a share link round-trips the source and never leaves the page", async ({ page, context }) => {

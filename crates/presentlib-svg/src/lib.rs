@@ -8,6 +8,8 @@ mod media;
 mod node;
 mod paint;
 pub mod playback;
+mod raster_fonts;
+pub use raster_fonts::install_font_aliases;
 mod renderer;
 mod shapes;
 mod table;
@@ -360,7 +362,8 @@ mod tests {
         </tr></table></slide></deck>"##;
         let deck = parse_deck_str(html, None).unwrap();
         let laid = layout_deck(&style_deck(&deck));
-        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
         assert!(svg.contains("data-overlay=\"data-bar\""));
         assert!(svg.contains("data-overlay=\"data-bar-track\""));
         assert!(svg.contains("data-overlay=\"sparkline\""));
@@ -422,8 +425,8 @@ mod tests {
         let html = r#"
         <deck title="CSS Polish SVG">
           <style>
-            .front { z-index: 5; }
-            .back { z-index: 1; }
+            .front { position: relative; z-index: 5; }
+            .back { position: relative; z-index: 1; }
             .callout { border-left: 4pt solid #0F62FE; }
             .dashed { border: 1.5pt dashed #333333; }
             .kicker { text-transform: uppercase; letter-spacing: 1.5pt; }
@@ -446,6 +449,78 @@ mod tests {
         assert!(svg.contains("stroke-dasharray=\"6 4\""));
         assert!(svg.contains("NOTICE"));
         assert!(svg.contains("letter-spacing=\"1.50\""));
+    }
+
+    #[test]
+    fn nested_z_index_contexts_are_atomic_in_svg_paint_order() {
+        let html = r#"
+        <deck><slide>
+          <box id="outer-low" group style="position:absolute;left:40pt;top:40pt;width:240pt;height:120pt;z-index:2">
+            <box id="inner-high" style="position:absolute;left:20pt;top:20pt;width:100pt;height:40pt;z-index:99"><p>InnerHigh</p></box>
+          </box>
+          <box id="outer-mid" style="position:absolute;left:40pt;top:40pt;width:240pt;height:120pt;z-index:3"><p>OuterMid</p></box>
+        </slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.find("InnerHigh").unwrap() < svg.find("OuterMid").unwrap());
+        assert!(svg.contains("data-stack-context=\"true\""));
+        assert!(svg.contains("data-group=\"true\""));
+    }
+
+    #[test]
+    fn z_index_orders_static_flex_items_in_svg() {
+        let html = r#"
+        <deck><slide><row>
+          <box id="front" style="z-index:5"><p>FlexFront</p></box>
+          <box id="back" style="z-index:1"><p>FlexBack</p></box>
+        </row></slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.find("FlexBack").unwrap() < svg.find("FlexFront").unwrap());
+        assert!(svg.contains("data-stack-context=\"true\""));
+    }
+
+    #[test]
+    fn translated_containers_are_atomic_stacking_contexts_in_svg() {
+        let html = r#"
+        <deck><slide><box style="display:block">
+          <box id="translated" style="transform:translate(5pt,0pt)"><p>Translated</p></box>
+          <p>Flow</p>
+        </box></slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svgs = render_deck_svgs(&laid, SvgOptions::default());
+        let svg = &svgs[0];
+        assert!(svg.find("Flow").unwrap() < svg.find("Translated").unwrap());
+        assert!(svg.contains("data-stack-context=\"true\""));
+    }
+
+    #[test]
+    fn uniform_explicit_group_scaling_is_rendered_in_svg() {
+        let html = r#"
+        <deck><slide>
+          <box id="scaled" group width="200pt" height="100pt"
+               style="transform:scale(1.5);transform-origin:0 0">
+            <p>Editable text</p>
+            <shape kind="rect" width="20pt" height="20pt"/>
+            <connector x1="0pt" y1="0pt" x2="40pt" y2="20pt" arrow="none"/>
+          </box>
+        </slide></deck>
+        "#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svg = &render_deck_svgs(&laid, SvgOptions::default())[0];
+        assert!(svg.contains("scale(1.500000)"), "{svg}");
+        assert!(svg.contains("Editable text"));
+        assert!(svg.contains("<rect"));
+        assert!(svg.contains("<path d=\""));
     }
 
     fn set_route(node: &mut LayoutNode, route: Option<&ConnectorRoute>) {
@@ -495,6 +570,10 @@ mod tests {
         let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-polygon="200,100 100,0 200,50 100,100 0,50"/></slide></deck>"#;
         let deck = parse_deck_str(html, None).unwrap();
         let laid = layout_deck(&style_deck(&deck));
+        assert_eq!(
+            laid.slides[0].root.children[0].image_src_rect,
+            Some([0.05, 0.23, 0.07, 0.12])
+        );
         let svg = &render_deck_svgs(
             &laid,
             SvgOptions {
@@ -508,6 +587,61 @@ mod tests {
         );
         assert!(svg.contains("clip-path=\"url(#img-clip-"), "{svg}");
         // Cropping scales the image beyond its original 200 x 100 point frame.
+        assert!(svg.contains("width=\"307.69\""), "{svg}");
+    }
+
+    #[test]
+    fn cubic_picture_mask_keeps_crop_and_bezier_boundary_in_svg() {
+        let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 0,0 L 200,0 C 200,25 175,50 150,50 L 0,100 Z"/></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        assert_eq!(
+            laid.slides[0].root.children[0].image_src_rect,
+            Some([0.05, 0.23, 0.07, 0.12])
+        );
+        let svg = &render_deck_svgs(
+            &laid,
+            SvgOptions {
+                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                ..SvgOptions::default()
+            },
+        )[0];
+        assert!(svg.contains("C 250 85 225 110 200 110"), "{svg}");
+        assert!(
+            svg.contains("fill-rule=\"evenodd\" clip-rule=\"evenodd\""),
+            "{svg}"
+        );
+        assert!(svg.contains("width=\"307.69\""), "{svg}");
+    }
+
+    #[test]
+    fn compound_picture_mask_uses_even_odd_hole_and_keeps_crop_in_svg() {
+        let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 0,0 L 200,0 L 200,100 L 0,100 Z|M 50,25 L 150,25 L 150,75 L 50,75 Z"/></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        assert_eq!(
+            laid.slides[0].root.children[0].image_src_rect,
+            Some([0.05, 0.23, 0.07, 0.12])
+        );
+        let svg = &render_deck_svgs(
+            &laid,
+            SvgOptions {
+                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                ..SvgOptions::default()
+            },
+        )[0];
+        assert!(
+            svg.contains("M 50 60 L 250 60 L 250 160 L 50 160 Z"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("M 100 85 L 200 85 L 200 135 L 100 135 Z"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("fill-rule=\"evenodd\" clip-rule=\"evenodd\""),
+            "{svg}"
+        );
         assert!(svg.contains("width=\"307.69\""), "{svg}");
     }
 

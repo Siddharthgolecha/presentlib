@@ -33,6 +33,7 @@ pub fn assert_snapshot(name: &str, actual: &str) {
             path.display()
         )
     });
+    let expected = expected.replace("\r\n", "\n");
     if expected != actual {
         let line = expected
             .lines()

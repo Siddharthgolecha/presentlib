@@ -7,7 +7,7 @@ use presentlib_ir::{
 use presentlib_style::ComputedStyle;
 use taffy::prelude::*;
 
-use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims};
+use crate::image::{ImageDimsCache, cropped_pixel_size, probe_image_dims, select_responsive_image};
 use crate::text::{BulletMetrics, TextConstraints, TextMeasurer};
 
 /// Intrinsic size of a divider along its non-thickness axis.
@@ -34,6 +34,8 @@ const CODEBLOCK_MIN_WIDTH_PT: f32 = 160.0;
 pub(crate) struct LayoutEnv<'a> {
     pub(crate) assets: AssetSource<'a>,
     pub(crate) resolver: Option<&'a dyn FontResolver>,
+    pub(crate) viewport_pt: (f32, f32),
+    pub(crate) image_density: f32,
 }
 
 #[derive(Clone)]
@@ -46,10 +48,15 @@ pub(crate) struct MeasureCtx {
 struct LeafInputs {
     known: Size<Option<f32>>,
     max_content_w: Option<f32>,
+    min_content_w: bool,
 }
 
 impl LeafInputs {
-    fn new(known: Size<Option<f32>>, available: Size<AvailableSpace>) -> Self {
+    fn new(
+        known: Size<Option<f32>>,
+        available: Size<AvailableSpace>,
+        intrinsic_probe: bool,
+    ) -> Self {
         fn definite(space: AvailableSpace) -> Option<f32> {
             match space {
                 AvailableSpace::Definite(size) => Some(size.max(0.0)),
@@ -66,6 +73,7 @@ impl LeafInputs {
                 height: known.height.and(definite(available.height)),
             },
             max_content_w,
+            min_content_w: intrinsic_probe && available.width == AvailableSpace::MinContent,
         }
     }
 
@@ -92,8 +100,9 @@ impl LeafMeasurer<'_> {
         ctx: &MeasureCtx,
         known_dims: Size<Option<f32>>,
         available_space: Size<AvailableSpace>,
+        intrinsic_probe: bool,
     ) -> Size<f32> {
-        let inputs = LeafInputs::new(known_dims, available_space);
+        let inputs = LeafInputs::new(known_dims, available_space, intrinsic_probe);
         let max_content_w = inputs.max_content_w;
         let style = &ctx.style;
 
@@ -105,6 +114,7 @@ impl LeafMeasurer<'_> {
                 &inputs,
                 style,
                 paragraphs,
+                inputs.min_content_w,
                 TextConstraints {
                     font_size_override: None,
                     max_width_pt: inputs.max_content_w,
@@ -149,14 +159,27 @@ impl LeafMeasurer<'_> {
                     height.max(12.0),
                 ))
             }
-            NodeKind::Image { src, crop, .. } => {
-                measure_image(&inputs, src, *crop, self.env.assets, self.img_cache)
+            NodeKind::Image { crop, .. } => {
+                let selected = select_responsive_image(
+                    &ctx.node,
+                    inputs.known.width.or(inputs.max_content_w),
+                    self.env.viewport_pt,
+                    self.env.image_density,
+                );
+                measure_image(
+                    &inputs,
+                    &selected.src,
+                    *crop,
+                    self.env.assets,
+                    self.img_cache,
+                )
             }
             NodeKind::Svg { view_box, .. } => measure_svg(&inputs, *view_box),
             NodeKind::Icon { .. } => inputs.content_size((24.0, 24.0)),
             NodeKind::Diagram { .. } => {
                 inputs.content_size((max_content_w.unwrap_or(560.0), 240.0))
             }
+            NodeKind::Model3d { .. } => inputs.content_size((180.0, 180.0)),
             NodeKind::Media { kind, .. } => measure_media(&inputs, *kind),
             NodeKind::Math { latex } => {
                 inputs.content_size(presentlib_math::measure_math_with_text_font(
@@ -202,9 +225,15 @@ fn measure_text(
     inputs: &LeafInputs,
     style: &ComputedStyle,
     paragraphs: &[Vec<RichSpan>],
+    min_content: bool,
     constraints: TextConstraints<'_>,
 ) -> Size<f32> {
-    inputs.content_size(text.measure_paragraphs(paragraphs, style, constraints))
+    let measured = if min_content && constraints.wrap {
+        text.measure_min_content(paragraphs, style, constraints)
+    } else {
+        text.measure_paragraphs(paragraphs, style, constraints)
+    };
+    inputs.content_size(measured)
 }
 
 fn measure_divider(inputs: &LeafInputs, vertical: bool, thickness_pt: f32) -> Size<f32> {
@@ -223,6 +252,9 @@ fn measure_shape(
     label: Option<&[Vec<RichSpan>]>,
 ) -> Size<f32> {
     let content = match label {
+        Some(paras) if inputs.min_content_w => {
+            text.measure_min_content(paras, style, TextConstraints::wrapping(None))
+        }
         Some(paras) => text.measure_paragraphs(
             paras,
             style,
@@ -345,7 +377,6 @@ pub(crate) fn required_table_row_heights(
     let mut heights = vec![20.0_f32; rows.len()];
     let mut spans = Vec::new();
     let mut cell_style = style.clone();
-    cell_style.line_height = style.line_height.max(1.2);
     for (ri, row) in rows.iter().enumerate() {
         for (ci, cell) in row.iter().enumerate() {
             if cell.merged_h || cell.merged_v {

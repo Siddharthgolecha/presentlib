@@ -2,8 +2,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use presentlib_ir::{
-    Deck, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode, RichSpan, Slide,
-    SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet, Theme, Transition, security,
+    Deck, Diagnostic, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode,
+    RichSpan, Slide, SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet, Theme, Transition,
+    security,
 };
 
 use crate::ParseError;
@@ -96,7 +97,25 @@ fn estimate_kind_bytes(kind: &NodeKind) -> u64 {
         NodeKind::Math { latex } => latex.len() as u64,
         NodeKind::Svg { raw_svg, .. } => raw_svg.len() as u64,
         NodeKind::Diagram { source } => source.len() as u64,
-        NodeKind::Image { src, .. } | NodeKind::Media { src, .. } => src.len() as u64,
+        NodeKind::Image { src, .. } => src.len() as u64,
+        NodeKind::Media {
+            src,
+            poster,
+            tracks,
+            ..
+        } => {
+            src.len() as u64
+                + poster.as_deref().map_or(0, str::len) as u64
+                + tracks
+                    .iter()
+                    .map(|track| {
+                        (track.src.len()
+                            + track.label.len()
+                            + track.language.as_deref().map_or(0, str::len))
+                            as u64
+                    })
+                    .sum::<u64>()
+        }
         NodeKind::Table { rows, caption, .. } => {
             let cells: u64 = rows
                 .iter()
@@ -167,13 +186,27 @@ fn collect_deck_element(el: &Element, ctx: &mut DeckCollectCtx<'_>) -> Result<()
         "title" => collect_deck_title(el, ctx.deck),
         "style" => {
             let raw = collect_raw_text(&el.children);
-            ctx.deck
-                .stylesheets
-                .push(parse_stylesheet_at(&raw, None, el.span.line));
+            let mut sheet = parse_stylesheet_at(&raw, None, el.span.line);
+            if !sheet.imports.is_empty() {
+                for import in sheet.imports.drain(..) {
+                    sheet.diagnostics.push(Diagnostic {
+                        level: presentlib_ir::DiagnosticLevel::Advisory,
+                        slide: None,
+                        node_id: None,
+                        span: Some(import.span),
+                        message: format!(
+                            "CSS @import `{}` cannot be resolved from an embedded stylesheet",
+                            import.path
+                        ),
+                    });
+                }
+            }
+            ctx.deck.stylesheets.push(sheet);
         }
         "link" => {
-            if let Some(sheet) = load_linked_stylesheet(el, ctx.files, &mut ctx.seen_stylesheets)? {
-                ctx.deck.stylesheets.push(sheet);
+            if let Some(sheets) = load_linked_stylesheet(el, ctx.files, &mut ctx.seen_stylesheets)?
+            {
+                ctx.deck.stylesheets.extend(sheets);
             }
         }
         "header" => {
@@ -247,7 +280,7 @@ fn load_linked_stylesheet(
     el: &Element,
     files: &Files<'_>,
     seen: &mut HashSet<PathBuf>,
-) -> Result<Option<Stylesheet>, ParseError> {
+) -> Result<Option<Vec<Stylesheet>>, ParseError> {
     const MAX_STYLESHEET_LINKS: usize = 64;
     let rel = el
         .attrs
@@ -271,11 +304,119 @@ fn load_linked_stylesheet(
     if !seen.insert(loaded.path.clone()) {
         return Ok(None);
     }
-    Ok(Some(if loaded.is_project() {
+    let mut import_stack = vec![normalize_import_path(&loaded.path)];
+    let mut import_count = 1;
+    Ok(Some(load_stylesheet_tree(
+        loaded,
+        &mut import_stack,
+        &mut import_count,
+    )))
+}
+
+fn load_stylesheet_tree(
+    loaded: super::files::Loaded<'_>,
+    import_stack: &mut Vec<PathBuf>,
+    import_count: &mut usize,
+) -> Vec<Stylesheet> {
+    const MAX_IMPORTED_STYLESHEETS: usize = 64;
+    let mut sheet = if loaded.is_project() {
         crate::css::parse_project_stylesheet(&loaded.content, &loaded.path)
     } else {
         parse_stylesheet_at(&loaded.content, Some(&loaded.path), 1)
-    }))
+    };
+    let imports = std::mem::take(&mut sheet.imports);
+    let mut resolved = Vec::new();
+    let mut preceding_layers = 0;
+    for import in imports {
+        if import.preceding_layers > preceding_layers {
+            resolved.push(Stylesheet {
+                layer_order: sheet.layer_order[preceding_layers..import.preceding_layers].to_vec(),
+                ..Default::default()
+            });
+            preceding_layers = import.preceding_layers;
+        }
+        if *import_count >= MAX_IMPORTED_STYLESHEETS {
+            push_import_diagnostic(
+                &mut sheet,
+                import.span,
+                format!("CSS @import `{}` exceeds the stylesheet limit", import.path),
+            );
+            continue;
+        }
+        *import_count += 1;
+        let imported = match loaded.read_relative(&import.path) {
+            Ok(imported) => imported,
+            Err(error) => {
+                push_import_diagnostic(
+                    &mut sheet,
+                    import.span,
+                    format!("CSS @import `{}` could not be loaded: {error}", import.path),
+                );
+                continue;
+            }
+        };
+        let import_path = normalize_import_path(&imported.path);
+        if import_stack.contains(&import_path) {
+            push_import_diagnostic(
+                &mut sheet,
+                import.span,
+                format!("CSS @import cycle detected at `{}`", import.path),
+            );
+            continue;
+        }
+        import_stack.push(import_path);
+        resolved.extend(load_stylesheet_tree(imported, import_stack, import_count));
+        import_stack.pop();
+    }
+    sheet.layer_order.drain(..preceding_layers);
+    resolved.push(sheet);
+    resolved
+}
+
+pub(super) fn parse_stylesheet_source(input: &str, path: &Path) -> Vec<Stylesheet> {
+    let files = Files::fs(path.parent());
+    let loaded = files.source(input.to_owned(), path);
+    let mut import_stack = vec![normalize_import_path(&loaded.path)];
+    let mut import_count = 1;
+    load_stylesheet_tree(loaded, &mut import_stack, &mut import_count)
+}
+
+fn normalize_import_path(path: &Path) -> PathBuf {
+    use std::path::Component;
+
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !normalized.pop() {
+                    normalized.push("..");
+                }
+            }
+            Component::Prefix(_) | Component::RootDir | Component::Normal(_) => {
+                normalized.push(component.as_os_str());
+            }
+        }
+    }
+    normalized
+}
+
+fn push_import_diagnostic(
+    sheet: &mut Stylesheet,
+    span: presentlib_ir::SourceSpan,
+    message: String,
+) {
+    let message = sheet
+        .origin
+        .as_ref()
+        .map_or(message.clone(), |origin| format!("{origin}: {message}"));
+    sheet.diagnostics.push(Diagnostic {
+        level: presentlib_ir::DiagnosticLevel::Advisory,
+        slide: None,
+        node_id: None,
+        span: Some(span),
+        message,
+    });
 }
 
 /// Lower a named `<layout>`; unnamed layouts yield `None`.
@@ -406,9 +547,12 @@ pub(super) fn lower_slide(
     let (notes, rich_notes) = resolve_slide_notes(el);
     let children = lower_slide_children(el, deck_header, deck_footer)?;
     let (slide_layout, kind) = resolve_slide_layout_and_kind(el, children);
-    let root = build_ir_node(el, "slide", kind);
+    let mut root = build_ir_node(el, "slide", kind);
+    let hidden = std::mem::take(&mut root.hidden);
+    root.attrs.remove("hidden");
 
     Ok(Slide {
+        hidden,
         name,
         notes,
         rich_notes,
@@ -537,20 +681,24 @@ fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
     {
         return Err(error("a reused slide must be empty"));
     }
+    let mut root = build_ir_node(
+        el,
+        "slide",
+        NodeKind::Column {
+            children: Vec::new(),
+        },
+    );
+    let hidden = std::mem::take(&mut root.hidden);
+    root.attrs.remove("hidden");
     Ok(Slide {
+        hidden,
         name: el.attrs.get("name").cloned(),
         notes: None,
         rich_notes: None,
         transition: None,
         advance: SlideAdvance::default(),
         layout: None,
-        root: build_ir_node(
-            el,
-            "slide",
-            NodeKind::Column {
-                children: Vec::new(),
-            },
-        ),
+        root,
     })
 }
 

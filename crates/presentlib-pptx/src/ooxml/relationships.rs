@@ -81,6 +81,7 @@ type FontFamilySlots = (String, [Option<String>; 4]);
 /// What `presentation.xml` and its relationships describe.
 pub struct PresentationParams<'a> {
     pub slide_count: usize,
+    pub first_slide_num: u16,
     pub width_pt: f32,
     pub height_pt: f32,
     pub sections: &'a [SlideSection],
@@ -91,6 +92,7 @@ pub struct PresentationParams<'a> {
 pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, String) {
     let PresentationParams {
         slide_count,
+        first_slide_num,
         width_pt,
         height_pt,
         sections,
@@ -106,6 +108,9 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     let slide_ids = slide_relationships(slide_count, &mut rids, &mut rels);
 
     let mut pres = root_with_office_namespaces("p:presentation").attr("saveSubsetFonts", 1);
+    if first_slide_num != 1 {
+        pres = pres.attr("firstSlideNum", first_slide_num);
+    }
     if !font_families.is_empty() {
         // PowerPoint loads embedded fonts only when the presentation says it carries them.
         pres = pres.attr("embedTrueTypeFonts", 1);

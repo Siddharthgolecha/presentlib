@@ -101,10 +101,49 @@ fn repeat_with_length_track() {
 }
 
 #[test]
+fn grid_track_functions_are_ascii_case_insensitive() {
+    let grid = first_container(&format!(
+        r#"<deck><style>.g {{ grid-template-columns: RePeAt(3, MiNmAx(100pt, 1fr)); }}</style>
+        <slide><grid class="g">{KIDS}</grid></slide></deck>"#
+    ));
+    for (i, width) in widths(&grid).iter().enumerate() {
+        assert_close(*width, 320.0, &format!("track {i}"));
+    }
+}
+
+#[test]
 fn css_columns_override_the_columns_attribute() {
     let grid = first_container(&format!(
         r#"<deck><style>.g {{ grid-template-columns: 1fr 1fr 1fr; }}</style>
         <slide><grid class="g" columns="2">{KIDS}</grid></slide></deck>"#
     ));
     assert_close(widths(&grid)[0], 320.0, "css wins over attribute");
+}
+
+#[test]
+fn auto_fit_collapses_empty_tracks_while_auto_fill_reserves_them() {
+    for (mode, expected_width) in [("auto-fill", 180.0), ("auto-fit", 275.0)] {
+        let grid = first_container(&format!(
+            r#"<deck><slide>
+            <grid style="width: 560pt; gap: 10pt; grid-template-columns: repeat({mode}, minmax(160pt, 1fr))">
+                <box><p>A</p></box><box><p>B</p></box>
+            </grid></slide></deck>"#
+        ));
+        assert_close(widths(&grid)[0], expected_width, mode);
+        assert_close(xs(&grid)[1], expected_width + 10.0, mode);
+    }
+}
+
+#[test]
+fn auto_repeat_counts_row_tracks_between_explicit_tracks() {
+    let grid = first_container(
+        r#"<deck><slide>
+        <grid style="width: 100pt; height: 230pt; gap: 10pt;
+            grid-template-columns: 100pt;
+            grid-template-rows: 20pt repeat(auto-fill, minmax(50pt, 1fr)) 20pt">
+            <box><p>A</p></box><box><p>B</p></box><box><p>C</p></box><box><p>D</p></box><box><p>E</p></box>
+        </grid></slide></deck>"#,
+    );
+    let heights: Vec<_> = grid.children.iter().map(|node| node.rect.height).collect();
+    assert_eq!(heights, [20.0, 50.0, 50.0, 50.0, 20.0]);
 }

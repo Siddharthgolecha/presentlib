@@ -139,7 +139,7 @@ pub(super) fn render_horizontal_bars(
         w: layout.pw,
         h: ph,
     };
-    draw_value_axis(plot, layout.axis, TickSide::Bottom, theme, out);
+    draw_value_axis(spec, plot, layout.axis, TickSide::Bottom, theme, out);
     let show_categories = category_axis_visible(spec, AxisPos::Left);
     if show_categories {
         draw_category_axis(plot, AxisPos::Left, layout.axis, theme, out);
@@ -192,11 +192,12 @@ fn draw_references(
         };
         out.push_str(&format!("  <line class=\"chart-reference-line\" x1=\"{x:.2}\" x2=\"{x:.2}\" y1=\"{py:.2}\" y2=\"{bottom:.2}\" stroke=\"{color}\" stroke-width=\"1.2\"{dash}/>\n"));
         if let Some(label) = &reference.label {
+            let font_size = reference.label_size_pt.unwrap_or(SMALL_FONT);
             let right = ratio <= 0.85;
             let x = x + if right { 2.0 } else { -2.0 };
             let anchor = if right { "start" } else { "end" };
-            out.push_str(&format!("  <text x=\"{x:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{SMALL_FONT}\" fill=\"{color}\">{}</text>\n",
-                (py - REFERENCE_LABEL_GAP).max(frame.y + SMALL_FONT), xml_escape(&theme.body_font), xml_escape(label)));
+            out.push_str(&format!("  <text x=\"{x:.2}\" y=\"{:.2}\" text-anchor=\"{anchor}\" font-family=\"{}\" font-size=\"{font_size}\" fill=\"{color}\">{}</text>\n",
+                (py - REFERENCE_LABEL_GAP).max(frame.y + font_size), xml_escape(&theme.body_font), xml_escape(label)));
         }
     }
 }
@@ -249,7 +250,7 @@ fn draw_row_segments(
     c_idx: usize,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
     let theme = text.theme;
     let ry = layout.row_top(c_idx);

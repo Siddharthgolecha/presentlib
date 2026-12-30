@@ -189,6 +189,11 @@ describe("localStorage fallback", () => {
 });
 
 describe("schema versioning", () => {
+  it("keeps text and unrelated assets when upgrading a saved path collision", () => {
+    const project = sample();
+    const stored = serializeProject({ ...project, assets: { ...project.assets, "deck.html": Uint8Array.of(1) } }, true);
+    expect(deserializeProject(stored)).toEqual(project);
+  });
   it("adds the current schemaVersion to records without one", () => {
     const { schemaVersion: _drop, ...legacy } = serializeProject(sample(), true);
     expect(migrateRecord(legacy)!.schemaVersion).toBe(SCHEMA_VERSION);

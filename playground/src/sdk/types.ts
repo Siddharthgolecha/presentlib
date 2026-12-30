@@ -24,6 +24,8 @@ export interface CompileRequest {
   entry: string;
   /** UTF-8 text files by project-relative path. */
   files: Record<string, string>;
+  /** Use the isolated QuickJS worker (default), or send source directly to the static compiler. */
+  scriptMode?: "isolated" | "disabled";
   showBoxes?: boolean;
 }
 
@@ -38,6 +40,8 @@ export interface Timings {
 export interface CompileResponse {
   ok: boolean;
   svgs: string[];
+  /** Browser-only model bounds and initial rotations; static SVG output remains the poster. */
+  modelPreviews?: ModelPreview[];
   playback?: PlaybackSettings[];
   slideLinks?: SlideLink[][];
   revision?: number;
@@ -49,6 +53,22 @@ export interface CompileResponse {
   title: string | null;
   timings: Timings;
   fonts: { used: string[]; substituted: { requested: string; actual: string }[] };
+}
+
+export interface ModelPreview {
+  /** Zero-based index into `CompileResponse.svgs`. */
+  slideIndex: number;
+  /** Project-relative path to a self-contained binary glTF asset. */
+  src: string;
+  /** Project-relative PNG fallback path, used to identify its SVG image unambiguously. */
+  poster: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: { pitch: number; yaw: number; roll: number };
+  /** True when this model has a native PowerPoint camera that the browser does not yet reproduce. */
+  nativeView: boolean;
 }
 
 export interface BuildInfo {
@@ -100,6 +120,7 @@ export type WorkerRequest =
   | { type: "addAsset"; id: number; path: string; bytes: ArrayBuffer }
   | { type: "removeAsset"; id: number; path: string }
   | { type: "clearAssets"; id: number }
+  | { type: "replaceAssets"; id: number; assets: { path: string; bytes: ArrayBuffer }[] }
   | { type: "addFont"; id: number; bytes: ArrayBuffer }
   | { type: "inspect"; id: number; request: CompileRequest }
   | { type: "debugTrap"; id: number }

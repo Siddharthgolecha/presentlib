@@ -4,8 +4,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    Declaration, Diagnostic, DiagnosticLevel, GeneratedSide, Node, NodeKind, SlideSize, SourceSpan,
-    Stylesheet, Theme,
+    ContainerQuery, Declaration, Diagnostic, DiagnosticLevel, GeneratedSide, Length, Node,
+    NodeKind, SlideSize, SourceSpan, Stylesheet, Theme,
 };
 
 use crate::animation::{AnimationBudget, AnimationDeclarations};
@@ -14,10 +14,11 @@ use crate::declarations::{
     AttrContext, CascadePass, TypographyOverrides, apply_declaration, apply_html_attrs,
     apply_kind_defaults,
 };
+use crate::layers::ordered_layers;
 use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
-use crate::values::{VarScope, expand_vars, resolve_custom_properties};
-use crate::{ComputedStyle, StyledNode};
+use crate::values::{VarScope, contains_var, expand_vars, resolve_custom_properties};
+use crate::{ComputedStyle, Display, StyledNode};
 
 /// Read-only inputs shared by every node of one styling pass.
 #[derive(Clone, Copy)]
@@ -32,15 +33,33 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) generated: Option<GeneratedSide>,
     pub(crate) has_generated: bool,
     pub(crate) generated_bytes: &'a Cell<usize>,
+    pub(crate) counters: &'a RefCell<crate::counters::Counters>,
+    pub(crate) container_ancestors: &'a RefCell<Vec<ContainerAncestor>>,
+    pub(crate) container_widths: &'a crate::ContainerWidths,
+    pub(crate) container_scope: usize,
+    pub(crate) count: bool,
     pub(crate) animation_budget: &'a AnimationBudget,
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
     /// The corporate template and slide layout name, while styling a slide of a templated deck.
     pub(crate) template: Option<(&'a presentlib_ir::TemplatePackage, Option<&'a str>)>,
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct ContainerAncestor {
+    pub(crate) names: Vec<String>,
+    pub(crate) inline_size: Option<f32>,
+}
+
+impl ContainerAncestor {
+    fn matches(&self, query: &ContainerQuery) -> bool {
+        self.inline_size.is_some_and(|width| query.matches(width))
+    }
+}
+
 /// A stylesheet declaration that matched a node, with its cascade ordering keys.
 struct MatchedDecl<'a> {
     important: bool,
+    layer_order: usize,
     specificity: (u32, u32, u32),
     sheet_idx: usize,
     rule_order: usize,
@@ -67,16 +86,41 @@ struct CascadeInput<'a> {
     inherited_font: f32,
 }
 
+fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) -> usize {
+    let Some(layer) = layer else {
+        return if important { 0 } else { layers.len() + 1 };
+    };
+    let index = layers.iter().position(|name| *name == layer).unwrap_or(0);
+    if important {
+        layers.len() - index
+    } else {
+        index + 1
+    }
+}
+
 impl StyleCtx<'_> {
     /// Collect declarations of every rule matching the node at `site`, sorted by
     /// `(important, specificity, sheet_idx, rule_order)`.
     fn matching_declarations(&self, site: NodeSite<'_>) -> Vec<MatchedDecl<'_>> {
         let mut matched = Vec::new();
+        let layers = ordered_layers(self.stylesheets);
         for (sheet_idx, sheet) in self.stylesheets.iter().enumerate() {
             for rule in &sheet.rules {
                 let source = sheet.sources.get(rule.order);
                 if source.is_some_and(|source| {
                     !source.applies(self.viewport.width_pt, self.viewport.height_pt)
+                        || !source.container_queries.iter().all(|query| {
+                            self.container_ancestors
+                                .borrow()
+                                .iter()
+                                .rev()
+                                .find(|container| {
+                                    query.name.as_ref().is_none_or(|name| {
+                                        container.names.iter().any(|candidate| candidate == name)
+                                    })
+                                })
+                                .is_some_and(|container| container.matches(query))
+                        })
                 }) {
                     continue;
                 }
@@ -104,6 +148,11 @@ impl StyleCtx<'_> {
                             .or_else(|| source.map(|s| s.span));
                         matched.push(MatchedDecl {
                             important: decl.important,
+                            layer_order: cascade_layer_order(
+                                rule.layer.as_deref(),
+                                decl.important,
+                                &layers,
+                            ),
                             specificity,
                             sheet_idx,
                             rule_order: rule.order,
@@ -115,7 +164,15 @@ impl StyleCtx<'_> {
                 }
             }
         }
-        matched.sort_by_key(|m| (m.important, m.specificity, m.sheet_idx, m.rule_order));
+        matched.sort_by_key(|m| {
+            (
+                m.important,
+                m.layer_order,
+                m.specificity,
+                m.sheet_idx,
+                m.rule_order,
+            )
+        });
         matched
     }
 
@@ -124,6 +181,7 @@ impl StyleCtx<'_> {
         entry: DeclarationSource<'_>,
         node: &Node,
         style: &mut ComputedStyle,
+        unset: &ComputedStyle,
         cx: AttrContext<'_>,
         animations: &mut AnimationDeclarations,
     ) -> bool {
@@ -134,6 +192,42 @@ impl StyleCtx<'_> {
         }
         let env = cx.env;
         let mut value = expand_vars(&decl.value, cx.vars);
+        let has_vars = contains_var(&decl.value);
+        if value.is_none() && contains_var(&decl.value) {
+            let reset = if animation {
+                animations.unset(&decl.name);
+                true
+            } else {
+                crate::declarations::apply_unset_declaration(&decl.name, style, unset)
+            };
+            self.notice(
+                entry,
+                format!(
+                    "unresolved or unsupported CSS value for `{}`: {}",
+                    decl.name, decl.value
+                ),
+            );
+            return reset;
+        }
+        if let Some(value) = &value
+            && let Some(applied) =
+                crate::layout_math::apply_layout_math(&decl.name, value, env, style, cx.theme)
+        {
+            if !applied {
+                self.notice(
+                    entry,
+                    format!(
+                        "unsupported CSS declaration `{}: {}`",
+                        decl.name, decl.value
+                    ),
+                );
+            }
+            return if !applied && has_vars {
+                crate::declarations::apply_unset_declaration(&decl.name, style, unset)
+            } else {
+                applied
+            };
+        }
         if takes_lengths(&decl.name) {
             value = value.and_then(|v| resolve_lengths(&v, env));
         }
@@ -145,7 +239,8 @@ impl StyleCtx<'_> {
                     decl.name, decl.value
                 ),
             );
-            return false;
+            return has_vars
+                && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         };
         if decl.name == "font-size" {
             value = env.resolve_font_percentage(value);
@@ -160,17 +255,26 @@ impl StyleCtx<'_> {
         }
         if decl.name == "content"
             && self.generated.is_some()
-            && let Some(content) = crate::native_text::generated_value(&value, node)
+            && let Some(content) = crate::native_text::generated_value(&value, node, |_| 0)
         {
-            style.generated_content = content;
+            style.generated_content = content.map(|_| value);
             return true;
         }
+        if matches!(decl.name.as_str(), "counter-reset" | "counter-increment") {
+            let destination = if decl.name == "counter-reset" {
+                (&mut style.counter_reset, 0)
+            } else {
+                (&mut style.counter_increment, 1)
+            };
+            if let Some(list) = crate::counters::parse_counter_list(&value, destination.1) {
+                *destination.0 = list;
+                return true;
+            }
+        }
         if decl.name == "clip-path" && !matches!(node.kind, NodeKind::Image { .. }) {
-            self.notice(
-                entry,
-                "CSS clip-path is supported only for rectangular insets on images".into(),
-            );
-            return false;
+            self.notice(entry, "CSS clip-path is supported only on images".into());
+            return has_vars
+                && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         }
         if node.tag == "slide"
             && let Some(valid) =
@@ -185,23 +289,10 @@ impl StyleCtx<'_> {
             }
             return valid;
         }
-        if let Some(result) = animations.apply(&decl.name, &value) {
-            if let Err(message) = result {
-                self.notice(entry, message);
-                return false;
-            }
-            if matches!(
-                decl.name.as_str(),
-                "animation-sound" | "-presentlib-animation-sound"
-            ) && !node.attrs.contains_key("animate-sequence")
-            {
-                crate::declarations::audio::set_source(
-                    style,
-                    "animation-sound",
-                    entry.audio_source(),
-                );
-            }
-            return true;
+        if let Some(applied) =
+            self.apply_animation_declaration(entry, node, style, &value, has_vars, animations)
+        {
+            return applied;
         }
         if apply_declaration(&decl.name, &value, style, cx.theme) {
             return true;
@@ -213,7 +304,35 @@ impl StyleCtx<'_> {
                 decl.name, decl.value
             ),
         );
-        false
+        has_vars && crate::declarations::apply_unset_declaration(&decl.name, style, unset)
+    }
+
+    fn apply_animation_declaration(
+        &self,
+        entry: DeclarationSource<'_>,
+        node: &Node,
+        style: &mut ComputedStyle,
+        value: &str,
+        has_vars: bool,
+        animations: &mut AnimationDeclarations,
+    ) -> Option<bool> {
+        let result = animations.apply(&entry.decl.name, value)?;
+        if let Err(message) = result {
+            self.notice(entry, message);
+            if has_vars {
+                animations.unset(&entry.decl.name);
+                return Some(true);
+            }
+            return Some(false);
+        }
+        if matches!(
+            entry.decl.name.as_str(),
+            "animation-sound" | "-presentlib-animation-sound"
+        ) && !node.attrs.contains_key("animate-sequence")
+        {
+            crate::declarations::audio::set_source(style, "animation-sound", entry.audio_source());
+        }
+        Some(true)
     }
 
     fn notice(&self, entry: DeclarationSource<'_>, message: String) {
@@ -284,13 +403,14 @@ impl StyleCtx<'_> {
         (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local))
     }
 
-    /// Apply `ordered` in two passes: `font-size` first, so `em` lengths in the second pass
-    /// resolve against the node's own font size.
+    /// Resolve direction before logical sides and font size before `em` lengths, then apply
+    /// remaining declarations in cascade order.
     fn apply_ordered(
         &self,
         ordered: &[Option<DeclarationSource<'_>>],
         input: CascadeInput<'_>,
         style: &mut ComputedStyle,
+        unset: &ComputedStyle,
         mut on_declaration: impl FnMut(&str),
     ) {
         let mut animations = AnimationDeclarations::default();
@@ -299,7 +419,11 @@ impl StyleCtx<'_> {
             root_font: self.root_font,
             viewport: self.viewport,
         };
-        for pass in [CascadePass::FontSize, CascadePass::Remaining] {
+        for pass in [
+            CascadePass::Direction,
+            CascadePass::FontSize,
+            CascadePass::Remaining,
+        ] {
             let attr_cx = AttrContext {
                 vars: input.vars,
                 theme: self.theme,
@@ -309,8 +433,8 @@ impl StyleCtx<'_> {
                 if let Some(entry) = *item {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
-                        && pass.includes(name == "font-size")
-                        && self.apply(entry, input.node, style, attr_cx, &mut animations)
+                        && pass.includes(name)
+                        && self.apply(entry, input.node, style, unset, attr_cx, &mut animations)
                     {
                         on_declaration(name);
                     }
@@ -318,6 +442,7 @@ impl StyleCtx<'_> {
                     apply_html_attrs(
                         input.node,
                         style,
+                        unset,
                         attr_cx,
                         pass,
                         &mut on_declaration,
@@ -363,6 +488,7 @@ impl StyleCtx<'_> {
         &'a self,
         site: NodeSite<'_>,
         style: &mut ComputedStyle,
+        inherited_style: &ComputedStyle,
         inherited_font: f32,
         on_declaration: impl FnMut(&str),
     ) -> Option<VarScope<'a>> {
@@ -374,8 +500,52 @@ impl StyleCtx<'_> {
             vars: scoped.as_ref().unwrap_or(self.vars),
             inherited_font,
         };
-        self.apply_ordered(&ordered, input, style, on_declaration);
+        let unset = ComputedStyle::inherit_from(inherited_style);
+        self.apply_ordered(&ordered, input, style, &unset, on_declaration);
         scoped
+    }
+
+    pub(crate) fn initialize_deck_counters(&self, base: &ComputedStyle) {
+        if !self.count {
+            return;
+        }
+        let deck = Node::new("deck", NodeKind::Spacer);
+        let site = NodeSite {
+            node: &deck,
+            ancestors: &[],
+            pos: SiblingPos {
+                index: 0,
+                siblings: &[],
+            },
+        };
+        let matched = self.matching_declarations(site);
+        let ordered: Vec<_> = matched
+            .iter()
+            .filter(|entry| {
+                matches!(
+                    entry.decl.name.as_str(),
+                    "counter-reset" | "counter-increment"
+                )
+            })
+            .map(|entry| Some(entry.source()))
+            .collect();
+        let mut style = ComputedStyle::inherit_from(base);
+        let unset = ComputedStyle::inherit_from(base);
+        self.apply_ordered(
+            &ordered,
+            CascadeInput {
+                node: &deck,
+                vars: self.vars,
+                inherited_font: base.font_size,
+            },
+            &mut style,
+            &unset,
+            |_| {},
+        );
+        let mut counters = self.counters.borrow_mut();
+        counters.enter();
+        counters.apply(&style.counter_reset, &style.counter_increment);
+        counters.enter();
     }
 }
 
@@ -465,12 +635,26 @@ pub(crate) fn style_node(
     let mut typography = cx.typography;
     let mut flex_size_authored = false;
     let mut authored_text = crate::AuthoredText::default();
-    let scoped = cx.cascade(site, &mut style, parent_style.font_size, |name| {
-        typography.record(name);
-        authored_text.record(name);
-        flex_size_authored |= matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
-    });
+    let mut border_authored = false;
+    let scoped = cx.cascade(
+        site,
+        &mut style,
+        parent_style,
+        parent_style.font_size,
+        |name| {
+            typography.record(name);
+            authored_text.record(name);
+            border_authored |= matches!(node.kind, NodeKind::CodeBlock { .. })
+                && matches!(
+                    name,
+                    "border" | "border-width" | "border-color" | "border-style"
+                );
+            flex_size_authored |=
+                matches!(name, "flex" | "flex-grow" | "flex-shrink" | "flex-basis");
+        },
+    );
     style.authored_text = authored_text;
+    style.border_authored = border_authored;
     // Nested items of a list bound to a placeholder take the layout's deeper paragraph levels,
     // unless the list sets its own size.
     if matches!(node.kind, NodeKind::Bullets { .. })
@@ -482,6 +666,118 @@ pub(crate) fn style_node(
             .map(|level| level.font_size_pt.unwrap_or(style.font_size))
             .collect();
     }
+    resolve_text_alignment(&mut style, parent_style, typography);
+    if matches!(node.kind, NodeKind::Spacer)
+        && (style.width != Length::Auto || style.height != Length::Auto)
+        && !flex_size_authored
+    {
+        style.flex_grow = 0.0;
+        style.flex_shrink = 0.0;
+    }
+    let cx = StyleCtx {
+        vars: scoped.as_ref().unwrap_or(cx.vars),
+        typography,
+        count: cx.count && style.display != Display::None,
+        ..cx
+    };
+
+    let mut next_ancestors = ancestors.to_vec();
+    next_ancestors.push(AncestorRef { node, pos });
+    let container_stack_start = cx.container_ancestors.borrow().len();
+    push_query_container(&mut style, ancestors, pos, cx);
+    let mut out_node = node.clone();
+    style_own_content(&mut out_node.kind, &next_ancestors, &style, cx);
+    let mut styled_children = Vec::new();
+    if cx.count {
+        let mut counters = cx.counters.borrow_mut();
+        counters.apply(&style.counter_reset, &style.counter_increment);
+        counters.enter();
+    }
+    if cx.has_generated {
+        crate::native_text::insert_generated_text(
+            site,
+            &style,
+            cx,
+            GeneratedSide::Before,
+            &mut out_node.kind,
+            &mut styled_children,
+        );
+    }
+    styled_children.extend(style_children(node, &next_ancestors, &style, cx));
+    if cx.has_generated {
+        crate::native_text::insert_generated_text(
+            site,
+            &style,
+            cx,
+            GeneratedSide::After,
+            &mut out_node.kind,
+            &mut styled_children,
+        );
+    }
+    if cx.count {
+        cx.counters.borrow_mut().leave();
+    }
+    // Explicit <smartart> / smartart="..." nodes: resolve per-item classes & inline styles.
+    if let NodeKind::SmartArt(ref mut spec) = out_node.kind {
+        style_explicit_smartart(spec, &style, &next_ancestors, cx);
+        cx.container_ancestors
+            .borrow_mut()
+            .truncate(container_stack_start);
+        return childless(out_node, style);
+    }
+
+    // CSS-driven SmartArt lowering (e.g. `.pipeline { smartart: chevron; }`)
+    if let Some(kind) = lower_css_smartart(&out_node, &style, &styled_children) {
+        out_node.kind = kind;
+        cx.container_ancestors
+            .borrow_mut()
+            .truncate(container_stack_start);
+        return childless(out_node, style);
+    }
+
+    cx.container_ancestors
+        .borrow_mut()
+        .truncate(container_stack_start);
+    StyledNode {
+        node: out_node,
+        style,
+        children: styled_children,
+    }
+}
+
+fn push_query_container(
+    style: &mut ComputedStyle,
+    ancestors: &[AncestorRef<'_>],
+    pos: SiblingPos<'_>,
+    cx: StyleCtx<'_>,
+) {
+    if !style.container_inline_size || style.display == Display::None {
+        return;
+    }
+    let path = ancestors
+        .iter()
+        .skip(2)
+        .map(|ancestor| ancestor.pos.index)
+        .chain((ancestors.len() > 1).then_some(pos.index))
+        .collect();
+    let key = (cx.container_scope, path);
+    style.container_query_inline_size = cx
+        .container_widths
+        .get(&key)
+        .copied()
+        .or_else(|| fixed_container_inline_size(style));
+    style.container_query_key = Some(key);
+    cx.container_ancestors.borrow_mut().push(ContainerAncestor {
+        names: style.container_names.clone(),
+        inline_size: style.container_query_inline_size,
+    });
+}
+
+fn resolve_text_alignment(
+    style: &mut ComputedStyle,
+    parent_style: &ComputedStyle,
+    typography: TypographyOverrides,
+) {
     if style.dir != parent_style.dir
         && !typography.contains("text-align")
         && matches!(
@@ -495,53 +791,40 @@ pub(crate) fn style_node(
             presentlib_ir::HAlign::Left
         };
     }
-    if matches!(node.kind, NodeKind::Spacer)
-        && (style.width != presentlib_ir::Length::Auto
-            || style.height != presentlib_ir::Length::Auto)
-        && !flex_size_authored
+}
+
+fn fixed_container_inline_size(style: &ComputedStyle) -> Option<f32> {
+    if style
+        .layout_math
+        .as_ref()
+        .is_some_and(|math| math[0].is_some())
     {
-        style.flex_grow = 0.0;
-        style.flex_shrink = 0.0;
+        return None;
     }
-    let cx = StyleCtx {
-        vars: scoped.as_ref().unwrap_or(cx.vars),
-        typography,
-        ..cx
+    if style
+        .padding_lengths
+        .iter()
+        .flatten()
+        .any(|length| matches!(length, Length::Percent(_)))
+    {
+        return None;
+    }
+    let Length::Pt(width) = style.width else {
+        return None;
     };
-
-    let mut next_ancestors = ancestors.to_vec();
-    next_ancestors.push(AncestorRef { node, pos });
-    let mut styled_children = style_children(node, &next_ancestors, &style, cx);
-
-    let mut out_node = node.clone();
-    style_own_content(&mut out_node.kind, &next_ancestors, &style, cx);
-    if cx.has_generated {
-        crate::native_text::insert_generated_text(
-            site,
-            &style,
-            cx,
-            &mut out_node.kind,
-            &mut styled_children,
-        );
+    if !width.is_finite() {
+        return None;
     }
-
-    // Explicit <smartart> / smartart="..." nodes: resolve per-item classes & inline styles.
-    if let NodeKind::SmartArt(ref mut spec) = out_node.kind {
-        style_explicit_smartart(spec, &style, &next_ancestors, cx);
-        return childless(out_node, style);
-    }
-
-    // CSS-driven SmartArt lowering (e.g. `.pipeline { smartart: chevron; }`)
-    if let Some(kind) = lower_css_smartart(&out_node, &style, &styled_children) {
-        out_node.kind = kind;
-        return childless(out_node, style);
-    }
-
-    StyledNode {
-        node: out_node,
-        style,
-        children: styled_children,
-    }
+    let border = style.resolved_borders();
+    let edges = style.padding.horizontal()
+        + border.left.map_or(0.0, |side| side.width)
+        + border.right.map_or(0.0, |side| side.width);
+    let content_width = if style.content_box {
+        width
+    } else {
+        width - edges
+    };
+    (content_width.is_finite() && content_width >= 0.0).then_some(content_width)
 }
 
 fn childless(node: Node, style: ComputedStyle) -> StyledNode {
@@ -635,6 +918,7 @@ fn style_chart_typography(
             let matched = cx.matching_declarations(site);
             let ordered = cx.ordered_declarations(&node, &matched);
             let scoped = cx.scoped_vars(&ordered);
+            let unset = ComputedStyle::inherit_from(style);
             let font_only: Vec<_> = ordered
                 .into_iter()
                 .filter(|entry| entry.is_none_or(|entry| entry.decl.name == "font-size"))
@@ -647,6 +931,7 @@ fn style_chart_typography(
                     inherited_font: style.font_size,
                 },
                 &mut child,
+                &unset,
                 |name| authored.record(name),
             );
             authored

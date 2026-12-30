@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use presentlib_ir::text::{inline_code_font_size, span_highlight_color};
 use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
 use presentlib_ir::{
     Color, HAlign, NoteBlock, RichSpan, TemplateTextStyle, TextField, Theme, ThemeFont, VAlign,
@@ -265,9 +266,11 @@ fn run_properties(style: &RunStyle<'_>, face: RunFace, extra: RunPropsExtra<'_>)
         rpr = rpr.child(El::new("a:highlight").raw(color_xml(hl, 1.0)));
     }
     if !style.inherits_family(font_family, authored) {
-        let theme_font = style
-            .font_theme
-            .filter(|_| extra.font_family_override.is_none());
+        let theme_font = if extra.font_family_override.is_some() {
+            extra.font_theme_override
+        } else {
+            style.font_theme
+        };
         rpr = rpr.children(typeface_children(font_family, theme_font));
     }
     if let Some(rid) = extra.hyperlink_rid {
@@ -346,6 +349,7 @@ struct RunPropsExtra<'a> {
     baseline: Option<i32>,
     highlight: Option<Color>,
     font_family_override: Option<&'a str>,
+    font_theme_override: Option<ThemeFont>,
     font_size_override: Option<f32>,
     hyperlink_rid: Option<&'a str>,
     hyperlink_action: Option<&'a str>,
@@ -362,7 +366,7 @@ fn field_run_xml(field: TextField, slide: SlideCtx, style: &RunStyle<'_>, face: 
             .attr("id", SLIDE_NUMBER_FIELD_ID)
             .attr("type", "slidenum")
             .child(rpr)
-            .child(El::new("a:t").text(slide.slide_num.to_string()))
+            .child(El::new("a:t").text(slide.display_slide_num.to_string()))
             .to_xml(),
         TextField::SlideCount => El::new("a:r")
             .child(rpr)
@@ -397,37 +401,6 @@ fn hyperlink_rel(
     }
     let rid = add_rel(rels, office_rel_type("hyperlink"), href.to_string(), true);
     (Some(rid), None)
-}
-
-fn default_mark_highlight(theme: &Theme) -> Color {
-    let bg = theme.background;
-    let lum = 0.2126 * (bg.r as f32 / 255.0)
-        + 0.7152 * (bg.g as f32 / 255.0)
-        + 0.0722 * (bg.b as f32 / 255.0);
-    if lum < 0.5 {
-        Color::rgb(102, 85, 0)
-    } else {
-        Color::rgb(255, 243, 163)
-    }
-}
-
-fn resolve_highlight_color(span: &RichSpan, theme: &Theme) -> Option<Color> {
-    if let Some(hl) = &span.highlight {
-        if hl.eq_ignore_ascii_case("mark") {
-            return Some(default_mark_highlight(theme));
-        }
-        return theme
-            .resolve_color(hl)
-            .or_else(|| Some(default_mark_highlight(theme)));
-    }
-    if span.code {
-        return Some(
-            theme
-                .resolve_color("surface")
-                .unwrap_or(Color::rgb(240, 242, 245)),
-        );
-    }
-    None
 }
 
 /// `baseline` attribute value (1/1000 %) for super/subscript spans.
@@ -490,16 +463,22 @@ pub(crate) fn build_rich_run_xml(
 
     if let Some(latex) = &span.math {
         let render = if span.display_math {
-            presentlib_math::latex_to_omml_display_with_text_font
+            presentlib_math::latex_to_omml_display_with_fonts
         } else {
-            presentlib_math::latex_to_omml_inline_with_text_font
+            presentlib_math::latex_to_omml_inline_with_fonts
         };
         return render(
             latex,
             span.font_size.unwrap_or(style.font_size_pt),
             &color.to_ooxml_hex(),
             style.align,
-            math_text_typeface(style, theme, span.font_family.as_deref()),
+            (
+                span.font_theme.map_or_else(
+                    || math_text_typeface(style, theme, span.font_family.as_deref()),
+                    |role| role.typefaces()[0],
+                ),
+                theme.math_font.as_deref().unwrap_or("Cambria Math"),
+            ),
         );
     }
 
@@ -527,11 +506,11 @@ pub(crate) fn build_rich_run_xml(
     }
 
     let (rid, action) = hyperlink_rel(span.href.as_deref(), style.slide_targets, rels);
-    let highlight = resolve_highlight_color(span, theme);
+    let highlight = span_highlight_color(span, theme);
     let (font_family_override, font_size_override) = if span.code {
         (
             Some(theme.mono_font.as_str()),
-            Some((style.font_size_pt * 0.92).max(6.0)),
+            Some(inline_code_font_size(style.font_size_pt)),
         )
     } else if span.small {
         (
@@ -554,6 +533,7 @@ pub(crate) fn build_rich_run_xml(
         baseline: baseline_offset(span),
         highlight,
         font_family_override,
+        font_theme_override: if span.code { None } else { span.font_theme },
         font_size_override,
         hyperlink_rid: rid.as_deref(),
         hyperlink_action: action,
@@ -616,8 +596,12 @@ pub(crate) fn build_tx_body(
     paragraphs: &[Vec<RichSpan>],
     wrap: bool,
 ) -> String {
-    let algn = paragraph_align_attr(ln);
-
+    let paragraphs = ln.visible_text.as_deref().unwrap_or(paragraphs);
+    let wrap = if ln.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
+        false
+    } else {
+        wrap
+    };
     let mut tx_body = El::new("p:txBody")
         .child(crate::native_text::apply_body(
             shape_body_pr(ln, if wrap { "square" } else { "none" }, text_anchor(ln)),
@@ -625,89 +609,123 @@ pub(crate) fn build_tx_body(
         ))
         .child(El::new("a:lstStyle"));
 
-    let rtl = ln.style.dir == presentlib_ir::TextDir::Rtl;
-    let default_lang = ln.style.lang.as_deref().unwrap_or("en-US");
-    // An empty placeholder declared on a layout still has a text style: write it on an empty
-    // run, which the layout writer moves into the placeholder's list style.
-    let declared_empty = [vec![RichSpan::plain("")]];
+    // The layout writer moves the style of this empty run into the placeholder's list style.
+    let placeholder_prompt;
     let paragraphs = if paragraphs.iter().all(Vec::is_empty)
         && ln
             .placeholder_match
             .as_ref()
             .is_some_and(presentlib_layout::PlaceholderMatch::is_declared)
     {
-        &declared_empty[..]
+        placeholder_prompt = [vec![RichSpan::plain("")]];
+        &placeholder_prompt
     } else {
         paragraphs
     };
     if paragraphs.is_empty() {
+        return tx_body
+            .child(
+                El::new("a:p")
+                    .child(base_paragraph_properties(ln))
+                    .child(El::new("a:endParaRPr").attr("lang", paragraph_language(ln))),
+            )
+            .to_xml();
+    }
+
+    let mut previous_nonblank_end = None;
+    for (index, para) in paragraphs.iter().enumerate() {
+        let blank = para.iter().all(|span| span.text.is_empty());
+        let end_span = para.last().or(previous_nonblank_end);
+        let spacing_spans = if blank {
+            end_span.map_or(&[][..], std::slice::from_ref)
+        } else {
+            para.as_slice()
+        };
+        let properties = paragraph_properties(ln, para, spacing_spans, index);
+        let runs = paragraph_runs(em, ln, para);
+        let end_mark = blank.then(|| blank_paragraph_end(em, ln, end_span));
         tx_body = tx_body.child(
             El::new("a:p")
-                .child(
-                    El::new("a:pPr")
-                        .attr_opt("algn", algn)
-                        .attr_opt("rtl", rtl.then_some(1)),
-                )
-                .child(El::new("a:endParaRPr").attr("lang", default_lang)),
+                .child(properties)
+                .raw(runs)
+                .child_opt(end_mark),
         );
-    } else {
-        let mut previous = None;
-        for (index, para) in paragraphs.iter().enumerate() {
-            let blank = para.iter().all(|span| span.text.is_empty());
-            let end_span = para.last().or(previous);
-            let spacing_spans = if blank {
-                end_span.map_or(&[][..], std::slice::from_ref)
-            } else {
-                para.as_slice()
-            };
-            let ppr = crate::native_text::apply_indent(
-                El::new("a:pPr")
-                    .attr_opt("algn", algn)
-                    .attr_opt("rtl", rtl.then_some(1)),
-                ln,
-                None,
-            )
-            .child_opt(if para.first().is_some_and(|span| span.display_math) {
-                Some(El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", 100000)))
-            } else {
-                small_paragraph_spacing(spacing_spans, ln.effective_font_size).or_else(|| {
-                    (!inherits_line_spacing(ln, para))
-                        .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size))
-                })
-            })
-            .child_opt(crate::native_text::paragraph_bullet_font(ln))
-            .child_opt(crate::native_text::bullet(
-                ln,
-                paragraph_bullet_default(ln),
-                index == 0,
-            ))
-            .child_opt(crate::native_text::tabs(ln));
-            let runs: String = para
-                .iter()
-                .map(|span| {
-                    if span.lang.is_none() && ln.style.lang.is_some() {
-                        let mut with_lang = span.clone();
-                        with_lang.lang.clone_from(&ln.style.lang);
-                        build_run_xml(em, &with_lang, ln)
-                    } else {
-                        build_run_xml(em, span, ln)
-                    }
-                })
-                .collect();
-            let mark_size = end_span.and_then(|span: &RichSpan| span.font_size);
-            let end_mark = blank.then(|| {
-                let mut style = RunStyle::for_node(ln, Some(em.sctx));
-                style.inherited = inherited_text(ln);
-                style.font_size_pt = mark_size.unwrap_or(style.font_size_pt);
-                end_paragraph_properties(&style, Some(default_lang))
-            });
-            if !blank {
-                previous = para.last();
-            }
-            tx_body = tx_body.child(El::new("a:p").child(ppr).raw(runs).child_opt(end_mark));
+        if !blank {
+            previous_nonblank_end = para.last();
         }
     }
     tx_body.to_xml()
+}
+
+fn base_paragraph_properties(ln: &LayoutNode) -> El {
+    El::new("a:pPr")
+        .attr_opt("algn", paragraph_align_attr(ln))
+        .attr_opt(
+            "rtl",
+            (ln.style.dir == presentlib_ir::TextDir::Rtl).then_some(1),
+        )
+}
+
+fn paragraph_language(ln: &LayoutNode) -> &str {
+    ln.style.lang.as_deref().unwrap_or("en-US")
+}
+
+fn paragraph_properties(
+    ln: &LayoutNode,
+    para: &[RichSpan],
+    spacing_spans: &[RichSpan],
+    index: usize,
+) -> El {
+    let properties = crate::native_text::apply_indent(base_paragraph_properties(ln), ln, None);
+    let properties = if let Some(equation) = para.first().filter(|span| span.display_math) {
+        // Zero explicitly overrides the template's paragraph spacing.
+        properties
+            .child(El::new("a:lnSpc").child(El::new("a:spcPct").attr("val", 100000)))
+            .child(paragraph_space("a:spcBef", equation.math_margin_top_pt))
+            .child(paragraph_space("a:spcAft", equation.math_margin_bottom_pt))
+    } else {
+        properties.child_opt(
+            small_paragraph_spacing(spacing_spans, ln.effective_font_size).or_else(|| {
+                (!inherits_line_spacing(ln, para))
+                    .then(|| mixed_line_spacing(&ln.style, para, ln.effective_font_size))
+            }),
+        )
+    };
+    properties
+        .child_opt(crate::native_text::paragraph_bullet_font(ln))
+        .child_opt(crate::native_text::bullet(
+            ln,
+            paragraph_bullet_default(ln),
+            index == 0,
+        ))
+        .child_opt(crate::native_text::tabs(ln))
+}
+
+fn paragraph_runs(em: &mut SlideEmitter<'_>, ln: &LayoutNode, para: &[RichSpan]) -> String {
+    para.iter()
+        .map(|span| {
+            if span.lang.is_none() && ln.style.lang.is_some() {
+                let mut with_lang = span.clone();
+                with_lang.lang.clone_from(&ln.style.lang);
+                build_run_xml(em, &with_lang, ln)
+            } else {
+                build_run_xml(em, span, ln)
+            }
+        })
+        .collect()
+}
+
+fn blank_paragraph_end(em: &SlideEmitter<'_>, ln: &LayoutNode, span: Option<&RichSpan>) -> El {
+    let mut style = RunStyle::for_node(ln, Some(em.sctx));
+    style.inherited = inherited_text(ln);
+    style.font_size_pt = span
+        .and_then(|span| span.font_size)
+        .unwrap_or(style.font_size_pt);
+    end_paragraph_properties(&style, Some(paragraph_language(ln)))
+}
+
+fn paragraph_space(tag: &'static str, points: f32) -> El {
+    El::new(tag).child(El::new("a:spcPts").attr("val", pt_to_hundredths(points)))
 }
 
 /// Keep the computed pitch on a paragraph made entirely of smaller runs. A relative rule
@@ -755,7 +773,8 @@ pub(crate) fn mixed_line_spacing(
 /// single spacing so lines keep the pitch the layout gave them.
 pub(crate) fn styled_line_spacing(style: &presentlib_style::ComputedStyle) -> El {
     if let Some(points) = style.line_height_pt {
-        return El::new("a:lnSpc").child(El::new("a:spcPts").attr("val", pt_to_hundredths(points)));
+        return El::new("a:lnSpc")
+            .child(El::new("a:spcPts").attr("val", pt_to_hundredths(points.max(1.0))));
     }
     line_spacing(style.line_height)
 }

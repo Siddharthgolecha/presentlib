@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
+use presentlib_ir::captions::{CaptionPlacement, CaptionTrack, TRACK_RELATIONSHIP, valid_webvtt};
 use presentlib_ir::{ChartSpec, MediaKind, SmartArtSpec};
 use presentlib_layout::LayoutNode;
 
@@ -96,8 +97,21 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
         .then(|| ln.node.attrs.get("fallback-png"))
         .flatten()
         .and_then(|png| BASE64_STANDARD.decode(png).ok());
-    // PowerPoint stretches the picture to its frame, so give the drawing the frame's shape first.
-    let frame = ln.image_content_rect.unwrap_or(ln.rect);
+    let mut frame = ln.picture_frame();
+    if ln.image_content_rect.is_none()
+        && ln.image_src_rect.is_none()
+        && (ln.node.tag == "svg"
+            || matches!(
+                ln.node.kind,
+                presentlib_ir::NodeKind::Image {
+                    fit: presentlib_ir::ImageFit::Contain,
+                    ..
+                }
+            ))
+        && let Some(visible) = crate::svg_fit::meet_frame(raw_svg, frame)
+    {
+        frame = visible;
+    }
     let fitted = fit_svg_to_frame(raw_svg, frame.width, frame.height);
     let svg = fitted.as_deref().unwrap_or(raw_svg);
     let png_bytes =
@@ -107,7 +121,7 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
     let png_rid = add_rel(&mut em.rels, office_rel_type("image"), png_target, false);
     let svg_rid = add_rel(&mut em.rels, office_rel_type("image"), svg_target, false);
     let id = em.alloc_id();
-    emit_svg_picture(em, id, ln, &png_rid, &svg_rid);
+    emit_svg_picture(em, id, ln, frame, &png_rid, &svg_rid);
 }
 
 /// Render a built-in `<icon>` into SVG and emit it as native `asvg:svgBlip` + PNG fallback.
@@ -129,6 +143,8 @@ pub struct MediaInputs<'a> {
     pub autoplay: bool,
     pub loop_playback: bool,
     pub muted: bool,
+    pub caption_placement: CaptionPlacement,
+    pub tracks: &'a [CaptionTrack],
 }
 
 /// Embed a `<video>` or `<audio>` file with poster frame and PowerPoint media relationships.
@@ -142,7 +158,28 @@ pub fn emit_media(em: &mut SlideEmitter<'_>, inputs: &MediaInputs<'_>) {
     else {
         return;
     };
-    let id = emit_media_with_target(em, inputs.ln, inputs.kind, inputs.poster, media_target);
+    let caption_relationships: Vec<_> = inputs
+        .tracks
+        .iter()
+        .filter_map(|track| {
+            let bytes = em.assets.read(&track.src)?;
+            if !valid_webvtt(&bytes) {
+                return None;
+            }
+            let target = em.parts.embed_media_bytes("vtt", bytes);
+            let rid = add_rel(&mut em.rels, TRACK_RELATIONSHIP.into(), target, false);
+            Some((track, rid))
+        })
+        .collect();
+    let id = emit_media_with_target(
+        em,
+        inputs.ln,
+        inputs.kind,
+        inputs.poster,
+        media_target,
+        inputs.caption_placement,
+        &caption_relationships,
+    );
     if inputs.autoplay || inputs.loop_playback || inputs.muted {
         em.media_timing.push(MediaTiming {
             spid: id,
@@ -184,6 +221,8 @@ pub fn emit_background_audio(
         MediaKind::Audio,
         None,
         target,
+        CaptionPlacement::Media,
+        &[],
     ))
 }
 
@@ -193,6 +232,8 @@ fn emit_media_with_target(
     kind: MediaKind,
     poster: Option<&str>,
     media_target: String,
+    caption_placement: CaptionPlacement,
+    captions: &[(&CaptionTrack, String)],
 ) -> u32 {
     let is_video = kind == MediaKind::Video;
     let poster_target = poster
@@ -225,6 +266,8 @@ fn emit_media_with_target(
             media_link_rid: &media_link_rid,
             media_embed_rid: &media_embed_rid,
             is_video,
+            caption_placement,
+            captions,
         },
     );
     id

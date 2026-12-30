@@ -6,10 +6,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use presentlib_ir::{BulletItem, NodeKind, RichSpan, TableCell};
-use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, Rect, layout_deck_with};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, Rect, resolve_deck_layout};
 use presentlib_parse::parse_deck_file;
 use presentlib_pptx::render_pptx_bytes;
-use presentlib_style::style_deck;
 use serde::{Deserialize, Serialize};
 
 use crate::slide::{ElementPayload, ParsedElement, ParsedSlide};
@@ -53,9 +52,8 @@ pub fn verify_roundtrip(deck_html_path: &Path, original_slides: &[ParsedSlide]) 
         }
     };
 
-    let styled = style_deck(&deck);
-    let laid = layout_deck_with(
-        &styled,
+    let laid = resolve_deck_layout(
+        &deck,
         LayoutOptions {
             base_dir: deck_html_path.parent(),
             ..Default::default()
@@ -207,6 +205,7 @@ fn collect_parsed_leaves(els: &[ParsedElement], rects: &mut Vec<Rect>, words: &m
             }
             ElementPayload::Image { .. }
             | ElementPayload::Media { .. }
+            | ElementPayload::Model3d { .. }
             | ElementPayload::Divider { .. }
             | ElementPayload::Connector(_)
             | ElementPayload::Zoom { .. } => {
@@ -283,6 +282,7 @@ fn collect_layout_leaves(node: &LayoutNode, rects: &mut Vec<Rect>, words: &mut V
         | NodeKind::Svg { .. }
         | NodeKind::Icon { .. }
         | NodeKind::Media { .. }
+        | NodeKind::Model3d { .. }
         | NodeKind::Divider { .. }
         | NodeKind::Zoom { .. }
         | NodeKind::Progress { .. }

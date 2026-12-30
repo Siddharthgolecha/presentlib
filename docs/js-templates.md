@@ -30,7 +30,7 @@ flowchart LR
     F --> H
 ```
 
-The CLI and the Python module run the full expansion. **The WebAssembly build** (`compile_to_svgs`, `compile_to_pptx`, `lint_html`) **has no script engine.** There, `<script>` is dropped, `{{ ... }}` stays as literal text, and built-in components, `p-for` and `p-if` are not expanded. Static components and `<template>` definitions still expand ([Components](#components)). See the [API Reference](api-reference.md#webassembly).
+The CLI, Python module, and [Playground](playground.md) run template expansion. The Playground runs QuickJS in a separate worker and reads project-local JavaScript, CSV and JSON. The low-level WebAssembly exports (`compile_to_svgs`, `compile_to_pptx`, `lint_html`) use the static compiler directly. See the [API Reference](api-reference.md#webassembly).
 
 ## Scripts
 
@@ -45,9 +45,29 @@ The CLI and the Python module run the full expansion. **The WebAssembly build** 
 
 - Scripts can be inline or loaded with `src`. They run in document order, in one shared global scope. Put `<script>` at deck level. A script inside a slide receives a placement advisory and still runs in the shared scope.
 - Every top-level `const`, `let`, `var`, and `function` is available to expressions in the template.
-- A leading `export ` at the start of a line is removed, so `export const x = 1` and `const x = 1` behave the same. Put each `export` on its own line. A second `export` later on the same line is a `JavaScript error: unsupported keyword: export`. ES `import` statements and `export default` are **not** supported. Put shared code in a `<script src>` file and use globals.
+- A leading `export ` at the start of a line is removed, so `export const x = 1` and `const x = 1` behave the same. Put each `export` on its own line. A second `export` later on the same line is a `JavaScript error: unsupported keyword: export`. For ES `import` and `export default`, use a module script.
 - The language is the QuickJS ES2020-level engine, so `map`, `filter`, `reduce`, arrow functions, destructuring, template literals and `??` all work. There is no `window`, `document`, `fetch`, `require`, timers or network.
 - `<script>` elements are removed from the output.
+
+### ES modules
+
+Use `<script type="module" src="scripts/summary.js"></script>` or an inline
+`<script type="module">` to load an entry module. Entries run in script order.
+An import such as `import rows from "./visits.js";` resolves from the importing
+module's directory. Inline modules resolve from the main deck directory. Use
+explicit project-relative file names and extensions.
+
+Module declarations and imports stay local. Named entry exports can be used
+directly in deck expressions. `moduleExports` exposes all entry exports,
+including `moduleExports.default`. Export names must be unique among entries.
+A named export that collides with an existing global property is an error.
+
+Use `namespace="sales"` on a module script to access its exports as
+`moduleExports.sales.total` and `moduleExports.sales.default` without adding
+globals. Different namespaces may export the same names. A namespace must be a
+valid identifier and cannot reuse a namespace or unnamespaced export name.
+
+See the [library visits example](../examples/guide/05-data-driven-decks/modules/deck.html).
 
 ## Loading data
 
@@ -86,7 +106,15 @@ United States,303.75,388.82,4519.79,purple
 - There is no separate `${{ }}` syntax. In `${{ r.revenue }}M` the `$` is plain text, so it prints `$4.8M`.
 - An unclosed `{{` is left as written.
 - To show a literal `{{`, write one of its two braces as a character reference: `&#123;{ name }}` (or `&lbrace;`) prints `{{ name }}` and is not evaluated. `presentlib decompile` writes literal braces this way.
-- The contents of `<style>` are never interpolated. To use data in CSS, set the value in an attribute or inline `style`.
+- The contents of `<style>` are never interpolated. Use `p-style-vars` on an element to supply custom properties to stylesheet rules without repeating inline values:
+
+  ```html
+  <box class="card" p-style-vars="{{ { '--series-color': row.color } }}">
+    <p>Selected series</p>
+  </box>
+  ```
+
+  A rule such as `.card { color: var(--series-color); }` can use the bound value. The attribute must be exactly one `{{ expression }}`, and the expression must return a plain object with custom property names and scalar values (strings, finite numbers, or booleans). Keys that are not custom property names (starting with `--`) are ignored, and a value that is not one safe CSS value is an error. Do not also set the same name in that element's inline `style`.
 - In `<codeblock>` and `<pre>`, write `{{` literally in the code. The block's attributes still support interpolation.
 
 ## Loops and conditions
@@ -98,18 +126,19 @@ Repeats the element it is on, once per item.
 ```html
 <li p-for="item in items">{{ item }}</li>
 <box p-for="(row, i) in rows">{{ i + 1 }}. {{ row.region }}</box>
+<p p-for="(count, region) in byRegion">{{ region }}: {{ count }}</p>
 <p p-for="n in 3">Row {{ n }}</p>
 ```
 
 | Form | Meaning |
 |---|---|
-| `item in expr` | `expr` is an array. |
-| `(item, i) in expr` | Also gives a zero-based index. |
+| `item in expr` | `expr` is an array or plain object; binds each value. |
+| `(item, i) in expr` | Also gives the zero-based array index or the object's string key, in JavaScript own enumerable key order. |
 | `n in 5` | A number repeats `0..4` (limit 5,000 by default). |
 
 Loop bindings retain the JavaScript value and its identity. You can call an item method such as `item.label()` or compare an item to a saved object with `===`.
 
-Any other value, such as `null` or an object, produces no output. Invalid syntax is an error: `Invalid p-for syntax '...' (expected 'item in expr' or '(item, i) in expr')`.
+Unsupported values such as `null` produce an error, not an empty loop. Invalid syntax is also an error.
 
 ### `p-if`
 
@@ -148,9 +177,10 @@ A component is a reusable fragment, defined once and used as a custom tag.
 - `name` is lowercased. Use it as the tag name. It can contain hyphens.
 - Attributes on the use site become **props**. Use `props.label` to access a prop explicitly. The bare variable `label` works when the name is a JavaScript identifier and is free in the enclosing script or template scope. Hyphens in attribute names become underscores: `value-color="red"` is `value_color` and `props.value_color`.
 - Attribute values that look like numbers become numbers. Others are strings. Attribute values can themselves contain `{{ }}` and are evaluated first, in the caller's scope.
+- To keep the JavaScript type, use `bind:prop="{{ expression }}"` on a component call. The value must be exactly one `{{ expression }}`, and `bind:` on an element that is not a component call is an error. For example, `bind:below="{{ row.gap < 0 }}"` passes a boolean; ordinary `below="{{ row.gap < 0 }}"` passes text. Supply each prop only once.
 - `<slot />` is replaced by the default (unnamed) children of the use site, and `<slot name="...">` matches children with a matching `slot="..."` attribute. Any children inside `<slot>...</slot>` act as fallback content when no matching children are provided.
 - Components can use `p-for`, `p-if` and other components. A use site can have `p-for` and `p-if` too.
-- Static components and `<template>` definitions (those without JS expressions, `p-for`, or `p-if`) are expanded even without QuickJS, including in `presentlib-wasm`.
+- `<template>` definitions without JS expressions, `p-for`, or `p-if` are expanded even without QuickJS, including in the direct `presentlib-wasm` exports. Those exports reject every `<component>` tag with `unsupported-script`, so use `<template id>` there, or compile through the CLI, Python or the Playground's script worker.
 - Use a template ID as the invocation tag, for example `<template id="badge">…</template>` and `<badge x="40pt" y="30pt" />`. One root receives the call site’s `class`, `id`, `style`, `x`, `y`, `width`, `height`, `morph-id`, `data-*`, and `aria-*`. A multi-root template expands as siblings. When the invocation carries root attributes, Presentlib wraps those roots in an editable group so the attributes have a target.
 - Access props with reserved names through the object, for example `props.class` or `props["display.name"]`. Hyphenated attributes use underscores in the object, so `value-color` becomes `props.value_color`.
 - Components can be defined in the deck, or in a separate file loaded with `<link rel="component" href="components.html">`. A deck's own definition overrides a linked one, which overrides a built-in with the same name.
@@ -231,7 +261,7 @@ Important considerations:
 - Set `advance-after` from `end()` when a slide plays on its own. The timer starts after the incoming transition and cuts off anything still running. `presentlib lint` warns when it does, but it cannot add reading time for a caption that only fades in.
 - Use `sound` for a PCM WAV cue at an effect’s start. Bind a transition cue and background music to the corresponding slide attributes, as in the [scripted audio example](../examples/animations/audio/scripted.html).
 - Every helper writes an explicit `durationMs`, so the timing does not depend on preset defaults.
-- The helpers need the script engine, which the WASM build and Playground do not have. There, write the steps as CSS `animation` properties or as literal `animate-sequence` JSON.
+- The helpers run wherever deck scripts run: the CLI, Python and the Playground's script worker. The direct WebAssembly exports have no script engine; there, write the steps as CSS `animation` properties or as literal `animate-sequence` JSON.
 - The [Escape Velocity film](guide/10-cookbook.md#scenario-2-self-running-cinematic-film) builds all 33 of its scenes this way.
 
 ## Sankey diagrams
@@ -303,7 +333,7 @@ Important considerations:
 
 - Labels are yours to place. Use `node(id)` for positions and `at(id)` to time each label with its node.
 - Each ribbon is a separate picture, so a diagram adds one object per link.
-- Like the motion helpers, `presentlib.sankey` needs the script engine, which the WASM build and Playground do not have.
+- Like the motion helpers, `presentlib.sankey` runs in the CLI, Python and the Playground's script worker, but not in the direct WebAssembly exports.
 - The [annual results review](guide/10-cookbook.md#scenario-1-annual-results-review-from-published-statements) draws its income and cash flows this way.
 
 ## Sandbox
@@ -323,8 +353,8 @@ flowchart LR
 |---|---|
 | Memory | 32 MB |
 | Stack | 1 MB |
-| Time | 500 ms by default for scripts and expansion. Set `--script-timeout-ms` for a local build. |
-| Loop iterations | 5,000 per `p-for` by default. Set `--template-iterations` for a local build. Node and byte budgets also apply. |
+| Time | 500 ms by default for scripts and expansion. Set `--script-timeout-ms` for a local build. The Playground also restarts its script worker if one request runs past 4 seconds. |
+| Loop iterations | 5,000 per `p-for` by default, 500 in the Playground. Set `--template-iterations` for a local build. Node and byte budgets also apply. |
 | File access | Relative paths only, through `loadJSON`, `loadCSV` and `<script src>` |
 
 - Absolute paths and any path containing `..` are rejected, so data files must live inside the deck's directory tree.
@@ -409,6 +439,9 @@ Script and template errors stop the build with a message starting `error: Script
 | `Error converting from js 'string' into type 'file': asset is unavailable` | `loadJSON` or `loadCSV` was given a missing file, an absolute path or a path with `..`. |
 | `template expansion limit exceeded: p-for iteration count` | A `p-for` ran past its iteration limit. `p-for array length` names the same limit for an array. |
 | `Invalid p-for syntax '...'` | The `p-for` value is not `item in expr` or `(item, i) in expr`. |
+| `Unsupported p-for input type '...'` | The loop expression is `null`, `undefined`, a string or another value that is not an array, plain object or nonnegative integer. |
+| `JavaScript error: bind: attributes can only be used on a component` | A `bind:` attribute is on an ordinary element. |
+| `JavaScript error: expected a binding expression written as {{ expression }}` | A `bind:` or `p-style-vars` value is not a single `{{ … }}`. |
 
 Debugging tips:
 

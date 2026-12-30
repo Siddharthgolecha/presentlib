@@ -12,6 +12,8 @@ use crate::text::ParsedTextBody;
 
 #[derive(Debug, Clone)]
 pub struct ElementStyle {
+    pub(crate) freeform: Option<Box<presentlib_ir::freeform::FreeformGeometry>>,
+    pub(crate) native_geometry: Option<Box<presentlib_ir::freeform::NativeGeometryMetadata>>,
     pub(crate) picture_mask: Option<presentlib_ir::picture_mask::PictureMask>,
     pub(crate) picture_crop: Option<[f32; 4]>,
     pub background: Option<Background>,
@@ -44,6 +46,8 @@ pub struct ElementStyle {
 impl Default for ElementStyle {
     fn default() -> Self {
         Self {
+            freeform: None,
+            native_geometry: None,
             picture_mask: None,
             picture_crop: None,
             background: None,
@@ -105,6 +109,12 @@ pub enum ElementPayload {
         asset_rel_path: String,
         fit: ImageFit,
     },
+    Model3d {
+        asset_rel_path: String,
+        poster_rel_path: String,
+        rotation: presentlib_ir::model3d::ModelRotation,
+        view: Option<presentlib_ir::model3d::ModelView>,
+    },
     Media {
         kind: MediaKind,
         asset_rel_path: String,
@@ -112,6 +122,8 @@ pub enum ElementPayload {
         autoplay: bool,
         loop_playback: bool,
         muted: bool,
+        caption_placement: presentlib_ir::captions::CaptionPlacement,
+        tracks: Vec<presentlib_ir::captions::CaptionTrack>,
     },
     Divider {
         vertical: bool,
@@ -147,6 +159,7 @@ pub struct ParsedSlide {
     pub(crate) show_master_artwork: bool,
     pub(crate) has_inherited_artwork: bool,
     pub index: usize,
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     pub rich_notes: Option<Vec<NoteBlock>>,

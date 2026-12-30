@@ -1,14 +1,15 @@
 # Building the playground WebAssembly package
 
-`scripts/build-wasm.sh` turns the `presentlib-wasm` crate into the package the playground loads
-(`playground/src/wasm/pkg/`) and writes `playground/public/build-info.json`. Both outputs are
-git-ignored. The script needs no network access.
+`scripts/build-wasm.sh` builds the compiler and separate QuickJS script engine into
+`playground/src/wasm/pkg/` and writes `playground/public/build-info.json`. Both outputs are
+git-ignored.
 
 ## Toolchain
 
 | Tool | Requirement |
 | --- | --- |
-| Rust | stable, with the target: `rustup target add wasm32-unknown-unknown` |
+| Rust | Stable with both targets. Run `rustup target add wasm32-unknown-unknown wasm32-wasip1`. |
+| WASI SDK | Version 24. Set `WASI_SDK` to an existing installation or let the QuickJS Rust dependency download it on first build. |
 | `wasm-bindgen-cli` | exactly the version in `Cargo.lock`: `cargo install wasm-bindgen-cli --version "$(python3 scripts/wasm-bindgen-version.py)" --locked` |
 | `wasm-opt` (binaryen) | optional but expected for published builds (`apt-get install binaryen`, `brew install binaryen`) |
 | `python3` | used for the version check, the size accounting and `build-info.json`; the `brotli` module is optional |
@@ -29,12 +30,13 @@ It can be run from any directory. Steps:
    embeds them, so `Compiler.buildInfo()` reports what was built.
 2. `cargo build -p presentlib-wasm --target wasm32-unknown-unknown --profile wasm-release --locked`
    (plus `--features debug-hooks`, see below).
-3. `wasm-bindgen --target web --typescript --out-dir playground/src/wasm/pkg --out-name presentlib_wasm`.
-4. `wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int
+3. Build the isolated script engine with `cargo build -p presentlib-script-worker --target wasm32-wasip1 --profile wasm-release --locked` and include its WASM binary in the package.
+4. `wasm-bindgen --target web --typescript --out-dir playground/src/wasm/pkg --out-name presentlib_wasm`.
+5. `wasm-opt -Oz --enable-bulk-memory --enable-sign-ext --enable-nontrapping-float-to-int
    --enable-mutable-globals --enable-reference-types --enable-multivalue --strip-debug --strip-producers`.
    If `wasm-opt` is missing or fails, a warning is printed and the unoptimised module is kept
    (`optimized: false` in `build-info.json`).
-5. Measure the module and write `build-info.json`.
+6. Measure the compiler module and write `build-info.json`.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |

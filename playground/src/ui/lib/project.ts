@@ -22,7 +22,7 @@ export const LIMITS = {
 /** Name of the manifest inside exported zips; a project cannot use it as a file path. */
 export const MANIFEST_PATH = "project.json";
 
-export const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(["html", "htm", "css", "svg", "txt", "md", "json"]);
+export const TEXT_EXTENSIONS: ReadonlySet<string> = new Set(["html", "htm", "css", "svg", "txt", "md", "json", "js", "mjs", "csv"]);
 
 /** Lower-case extension without the dot, or "". */
 export function extensionOf(path: string): string {
@@ -33,6 +33,17 @@ export function extensionOf(path: string): string {
 
 export function isTextPath(path: string): boolean {
   return TEXT_EXTENSIONS.has(extensionOf(path));
+}
+
+const ASSET_UPLOAD_EXTENSIONS = new Set([
+  "png", "jpg", "jpeg", "webp", "gif", "svg", "pptx", "potx", "glb",
+  "wav", "mp3", "m4a", "aac", "ogg", "oga", "mp4", "m4v", "mov", "webm", "ogv", "vtt",
+  "ttf", "otf", "js", "mjs", "csv", "json",
+]);
+
+/** Whether the assets dialog accepts a path as a text or binary asset upload. */
+export function isSupportedAssetPath(path: string): boolean {
+  return ASSET_UPLOAD_EXTENSIONS.has(extensionOf(path));
 }
 
 /**
@@ -203,6 +214,9 @@ export function validateProject(p: unknown): ValidationResult {
     if (problem) {
       return fail(problem);
     }
+    if (Object.hasOwn(outFiles, path)) {
+      return fail(`Asset "${show(path)}" conflicts with a text file`);
+    }
     const bytes = assets[path];
     if (!(bytes instanceof Uint8Array)) {
       return fail(`Asset "${show(path)}" must be binary data`);
@@ -231,6 +245,7 @@ export function validateProject(p: unknown): ValidationResult {
 export function checkAddTextFile(project: Project, path: string, content: string): string | null {
   const pathProblem = checkProjectPath(path);
   if (pathProblem) return pathProblem;
+  if (Object.hasOwn(project.assets, path)) return `File "${show(path)}" conflicts with an asset`;
   const existingKeys = Object.keys(project.files);
   if (!Object.hasOwn(project.files, path) && existingKeys.length >= LIMITS.maxTextFiles) {
     return `Too many text files (max ${LIMITS.maxTextFiles})`;
@@ -249,6 +264,7 @@ export function checkAddTextFile(project: Project, path: string, content: string
 export function checkAddAssetFile(project: Project, path: string, bytes: Uint8Array): string | null {
   const pathProblem = checkProjectPath(path);
   if (pathProblem) return pathProblem;
+  if (Object.hasOwn(project.files, path)) return `Asset "${show(path)}" conflicts with a text file`;
   const existingKeys = Object.keys(project.assets);
   if (!Object.hasOwn(project.assets, path) && existingKeys.length >= LIMITS.maxAssets) {
     return `Too many assets (max ${LIMITS.maxAssets})`;

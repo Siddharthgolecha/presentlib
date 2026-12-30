@@ -7,24 +7,27 @@ use super::common::{close_mark, open_mark};
 use crate::axis::error_amount;
 
 /// Draw above the series marks and join the same animation build part.
-pub(super) struct ErrorBars {
+pub(super) struct ErrorBars<'theme> {
     svg: String,
-    stroke: String,
+    theme: &'theme Theme,
+    column_color: Option<Color>,
     horizontal: bool,
     addressable: bool,
 }
 
-impl ErrorBars {
-    pub(super) fn new(theme: &Theme, addressable: bool, horizontal: bool) -> Self {
+impl<'theme> ErrorBars<'theme> {
+    pub(super) fn new(theme: &'theme Theme, addressable: bool, horizontal: bool) -> Self {
         Self {
             svg: String::new(),
-            stroke: theme
-                .resolve_color("text")
-                .unwrap_or(Color::DEFAULT_TEXT)
-                .to_css(),
+            theme,
+            column_color: None,
             horizontal,
             addressable,
         }
+    }
+
+    pub(super) fn set_column_color(&mut self, color: Option<Color>) {
+        self.column_color = color.map(|color| crate::column_error_color(self.theme, color));
     }
 
     pub(super) fn point(
@@ -88,11 +91,19 @@ impl ErrorBars {
             }
         }
         open_mark(&mut self.svg, self.addressable, series_index, Some(index));
+        let stroke = bars
+            .color
+            .as_deref()
+            .and_then(|value| self.theme.resolve_color(value))
+            .or(self.column_color)
+            .or_else(|| self.theme.resolve_color("text"))
+            .unwrap_or(Color::DEFAULT_TEXT)
+            .to_css();
         let _ = writeln!(
             self.svg,
             "  <path class=\"chart-error-bar\" data-series=\"{}\" data-point=\"{index}\" d=\"{path}\" fill=\"none\" stroke=\"{}\" stroke-width=\"1\"/>",
             xml_escape(series_name),
-            self.stroke
+            stroke
         );
         close_mark(&mut self.svg, self.addressable);
     }

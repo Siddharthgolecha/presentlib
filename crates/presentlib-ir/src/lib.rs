@@ -3,6 +3,7 @@
 pub mod animation;
 pub mod assets;
 pub mod audio;
+pub mod captions;
 pub mod chart;
 #[doc(hidden)]
 pub mod component;
@@ -10,9 +11,11 @@ pub mod css;
 pub mod document;
 pub mod dom;
 pub mod fonts;
+pub mod freeform;
 pub mod highlight;
 pub mod icons;
 pub mod line_spacing;
+pub mod model3d;
 pub mod picture_mask;
 pub mod security;
 pub mod smartart;
@@ -52,8 +55,9 @@ pub use chart::{
 
 pub use css::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
-    Declaration, FontFaceRule, GeneratedSide, Gradient, GradientKind, GradientStop, MediaTest,
-    PseudoClass, Shadow, StyleRule, StyleRuleSource, Stylesheet,
+    ContainerQuery, ContainerSizeTest, CssImport, Declaration, FontFaceRule, GeneratedSide,
+    Gradient, GradientKind, GradientStop, MediaTest, PseudoClass, RelativeSelector, Shadow,
+    StyleRule, StyleRuleSource, Stylesheet,
 };
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
@@ -63,15 +67,17 @@ pub use document::{
     TableCellOverlay, TextDir, TextField, VAlign, ZoomKind,
 };
 pub use document::{SourceBranch, SourceElement};
-pub use dom::{RawElement, RawNode};
-pub use fonts::{FontResolver, GenericFamily, Resolution, ResolutionKind, WithLoadedFamilies};
+pub use dom::{ExpandedNode, RawElement, RawNode, pack_expanded_markup, unpack_expanded_markup};
+pub use fonts::{
+    FontChoice, FontResolver, GenericFamily, Resolution, ResolutionKind, WithLoadedFamilies,
+};
 pub use smartart::{
     SmartArtColorScheme, SmartArtDirection, SmartArtItem, SmartArtKind, SmartArtQuickStyle,
     SmartArtRole, SmartArtSpec,
 };
 pub use template::{
-    ApprovedSlide, TemplatePackage, TemplatePlaceholder, TemplatePolicy, TemplateSample,
-    TemplateSlideLayout, TemplateTextStyle, TemplateZipEntry,
+    ApprovedSlide, TemplateFidelityProfile, TemplatePackage, TemplatePlaceholder, TemplatePolicy,
+    TemplateSample, TemplateSlideLayout, TemplateTextStyle, TemplateZipEntry,
 };
 pub use theme::{Color, TemplateFonts, TextStyle, Theme, ThemeFont, ThemeSlot, Weight};
 pub use units::{Length, Spacing};

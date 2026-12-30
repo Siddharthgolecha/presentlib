@@ -39,7 +39,7 @@ A longer deck keeps the same order. Each beat may take more than one slide, for 
 ## What stays on the slide, and what goes to the appendix
 
 - **On the slide:** the evidence that the problem is real and the causes are right; the numbers that answer the likely objections (it is not seasonal, not one customer, not just us); the cost, the effort and the risk. Answers in an appendix invite the argument the slide is trying to avoid.
-- **In the appendix:** how it works. Architecture, protocols, benchmarks beyond the one number that proves it fits, the task plan, the rollout and the rollback. Put these slides after the decision slide. Link to them from the resolution slide (`<a href="#appendix-design">`), and link back to the decision (`<a href="#decision">`).
+- **In the appendix:** how it works. Architecture, protocols, benchmarks beyond the one number that proves it fits, the task plan, the rollout and the rollback. Put these slides after the decision slide, and hide them from the slide show if the presenter should not step through them (the documentation describes hidden slides). Link to them from the resolution slide, and link back to the decision.
 - **Cut:** company background and team history the audience already knows, and anything that neither proves a cause nor supports a fix.
 
 ## Build it so the mapping cannot drift
@@ -70,16 +70,16 @@ Keep the causes and their fixes in one list in the data file. Generate both slid
 
 Set `"draft": false` for the handover build. Every placeholder then stops the build.
 
-- **Carry each cause to its fix.** Give each cause's numeral, and its panel if it has one, `morph-id="cause-1"`, `cause-2` and so on. Give the matching fix the same ids on the next slide, and use `transition="morph"`. Each fix then arrives in its cause's place, so the one-to-one mapping is seen, not just claimed. The fix text has no `morph-id`, so it can enter with a fade after the Morph.
-- **Keep the situation in view.** Give the situation headline a `morph-id`, and on the complication slide give the same id to the one-line restatement at the top. The problem shrinks into place instead of disappearing.
+- **Carry each cause to its fix.** Give each cause's numeral, and its panel if it has one, a Morph name (cause 1, cause 2 and so on). Give the matching fix the same names on the next slide, and Morph between the two slides. Each fix then arrives in its cause's place, so the one-to-one mapping is seen, not just claimed. The fix text has no Morph name, so it can enter with a fade after the Morph.
+- **Keep the situation in view.** Give the situation headline a Morph name, and on the complication slide give the same name to the one-line restatement at the top. The problem shrinks into place instead of disappearing.
 - **Vary the forms.** Three equal text cards on four slides in a row is the generic look the skill warns about. Give each cause the proof that suits it: a split bar, a count against a baseline, a small native chart. Make the decision slide two options, not two more cards of the same weight: the recommended option carries the accent colour and the cost in large type.
 
 ## Presented, pre-read or forwarded
 
-- **Presented live.** Keep the words on the slide few. Put the transitions in the speaker notes (`<notes>`): how the consequence leads to "so why is this happening?", and how the causes lead to the fix.
+- **Presented live.** Keep the words on the slide few. Put the transitions in the speaker notes: how the consequence leads to "so why is this happening?", and how the causes lead to the fix.
 - **Read in advance.** Open with one summary slide: the situation, the causes, the resolution and the two options, one sentence each. It replaces an agenda, and a reader who stops there still knows what is being asked.
 - **Forwarded.** The decision slide must stand alone. Put the cost, the owner, the date and the consequence of Option B on it, not only in the notes.
-- **Motion.** Reveal in reading order and end every slide on a complete frame, as in [corporate.md](corporate.md#motion-that-explains-the-numbers): the metric crosses its threshold, then the consequence appears; the causes appear one at a time; the fixes arrive by Morph. No clickable tabs or hidden panels.
+- **Motion.** Use the motion mode from the brief. A pre-read or forwarded deck is static or auto-built, and every slide ends on a complete frame. In any mode, reveal in reading order: the metric crosses its threshold, then the consequence appears; the causes appear one at a time; the fixes arrive by Morph. No clickable tabs or hidden panels.
 
 ## Before handing over
 

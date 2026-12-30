@@ -1,15 +1,15 @@
-use super::package::read_part;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Read, Seek};
 use std::sync::Arc;
 
 use presentlib_ir::audio::AudioUse;
-use presentlib_ir::security::limits;
 use roxmltree::Document;
 use serde::Serialize;
 use zip::ZipArchive;
 
-use super::package::{animation_nodes, animation_targets};
+use super::package::{
+    animation_nodes, animation_targets, parse_part, read_part, read_slide_relationships,
+};
 use crate::pipeline::CliResult;
 
 const REL_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -251,20 +251,8 @@ pub(super) fn scan_slide(
     if references.is_empty() {
         return Ok(Vec::new());
     }
-    let rels_name = format!("ppt/slides/_rels/slide{slide}.xml.rels");
-    let xml = read_part(archive, &rels_name, remaining)?;
-    let rels = xml
-        .as_deref()
-        .map(|xml| {
-            Ok::<_, Box<dyn std::error::Error>>(Document::parse_with_options(
-                std::str::from_utf8(xml)?,
-                roxmltree::ParsingOptions {
-                    nodes_limit: u32::try_from(limits().template_nodes).unwrap_or(u32::MAX),
-                    ..Default::default()
-                },
-            )?)
-        })
-        .transpose()?;
+    let xml = read_slide_relationships(archive, slide, remaining)?;
+    let rels = xml.as_deref().map(parse_part).transpose()?;
     let targets: HashMap<_, _> = rels
         .iter()
         .flat_map(|xml| xml.root_element().children())

@@ -168,17 +168,12 @@ fn decompile_project(
     let mut parsed_slides = Vec::with_capacity(slide_paths.len());
 
     for (idx, spath) in slide_paths.iter().enumerate() {
-        let master = theme::slide_master_path(&mut pkg, spath);
-        if let Some(master) = &master
-            && !master_themes.contains_key(master)
-        {
-            let loaded = PptxTheme::load_for_master(&mut pkg, master);
-            master_themes.insert(master.clone(), loaded);
-        }
-        let slide_theme = master
-            .as_ref()
-            .and_then(|m| master_themes.get(m))
-            .unwrap_or(&theme);
+        let slide_theme = match theme::slide_master_path(&mut pkg, spath) {
+            Some(master) => master_themes
+                .entry(master)
+                .or_insert_with_key(|path| PptxTheme::load_for_master(&mut pkg, path)),
+            None => &theme,
+        };
         let mut ctx = ParseContext {
             pkg: &mut pkg,
             theme: slide_theme,
@@ -296,10 +291,34 @@ mod output;
 mod tests {
     use super::*;
     use crate::xml_util::parse_xml;
+    use presentlib_ir::security::{CompileOptions, ResourceLimits};
     use presentlib_layout::layout_deck;
     use presentlib_parse::parse_deck_str;
     use presentlib_pptx::render_pptx_bytes;
     use presentlib_style::style_deck;
+
+    #[test]
+    fn in_memory_pptx_entrypoints_enforce_the_input_byte_budget() {
+        let options = CompileOptions {
+            limits: ResourceLimits {
+                input_bytes: 1,
+                ..ResourceLimits::default()
+            },
+            ..CompileOptions::default()
+        };
+        options.run(|| {
+            assert!(matches!(
+                decompile_pptx_bytes(b"xx", &DecompileOptions::default()),
+                Err(DecompileError::InvalidPptx(message))
+                    if message.contains("input byte limit")
+            ));
+            assert!(matches!(
+                decompile_template_artwork(b"xx"),
+                Err(DecompileError::InvalidPptx(message))
+                    if message.contains("input byte limit")
+            ));
+        });
+    }
 
     #[test]
     fn test_ooxml_color_resolution_and_modifiers() {
@@ -731,6 +750,168 @@ mod tests {
             &format!("<style>{}</style>", project.files.styles_css),
         );
         compile_source(&html)
+    }
+
+    #[test]
+    fn aligned_slot_preserves_native_tabs_and_paragraph_spacing() {
+        let bytes = compile_source(
+            r#"<deck><slide>
+          <p style="font-size:20pt"><p>Before</p>
+            <math size="26" margin-top="7pt" margin-bottom="9pt">\begin{aligned}A_0&amp;=x\\A_{k+1}&amp;=y\\&amp;\quad+q\end{aligned}</math>
+            <p>After</p></p>
+        </slide></deck>"#,
+        );
+        let project = decompile_pptx_bytes(
+            &bytes,
+            &DecompileOptions {
+                layout_mode: LayoutMode::Exact,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let html = &project.files.deck_html;
+        let equation = html
+            .split_once("<math")
+            .unwrap()
+            .1
+            .split_once("</math>")
+            .unwrap()
+            .0;
+        assert_eq!(
+            equation,
+            r#" size="26" margin-top="7pt" margin-bottom="9pt">\begin{aligned}{A }_{0 } &amp;= x  \\ {A }_{k + 1 } &amp;= y  \\ &amp;\quad  + q \end{aligned}"#
+        );
+        for data in [&bytes, &rebuild(&project)] {
+            let xml = slide_xml(data, 1);
+            assert_eq!(xml.matches("<m:t>&amp;</m:t>").count(), 3, "{xml}");
+            assert!(xml.contains(r#"<a:spcBef><a:spcPts val="700"/>"#));
+            assert!(xml.contains(r#"<a:spcAft><a:spcPts val="900"/>"#));
+        }
+    }
+
+    #[test]
+    fn freeform_native_paths_survive_hybrid_and_exact_roundtrips() {
+        let source = r##"<deck><slide>
+            <shape id="freeform" width="180pt" height="100pt" bg="#102030" line="#405060" freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[-5,10]},{"line":[20,20]},{"quadratic":[[30,10],[40,50]]},{"cubic":[[50,10],[90,40],[100,0]]},"close"]},{"width":200,"height":100,"no_fill":true,"no_stroke":true,"commands":[{"move":[100,50]},{"line":[200,100]}]}]}'/>
+            <p x="20pt" y="40pt" width="80pt">Above shape</p>
+        </slide></deck>"##;
+        let original = compile_source(source);
+        let before = slide_xml(&original, 1);
+        let geom = |xml: &str| {
+            let start = xml
+                .find("<a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry: {xml}"));
+            let end = xml[start..]
+                .find("</a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry end: {xml}"))
+                + "</a:custGeom>".len();
+            xml[start..start + end].to_owned()
+        };
+        let expected = geom(&before);
+        for layout_mode in [LayoutMode::Hybrid, LayoutMode::Exact] {
+            let project = decompile_pptx_bytes(
+                &original,
+                &DecompileOptions {
+                    layout_mode,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            assert!(
+                project
+                    .report
+                    .warnings
+                    .iter()
+                    .all(|warning| warning.ooxml_tag != "a:custGeom")
+            );
+            assert!(project.files.deck_html.contains("freeform-geometry="));
+            let after = slide_xml(&rebuild(&project), 1);
+            assert_eq!(geom(&after), expected);
+            for color in ["102030", "405060"] {
+                assert!(before.contains(color) && after.contains(color));
+            }
+        }
+    }
+
+    #[test]
+    fn unsupported_optional_custom_geometry_metadata_warns_but_keeps_the_path() {
+        let source = r##"<deck><slide>
+            <shape id="path" width="120pt" height="80pt" bg="#123456"
+              freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[0,0]},{"quadratic":[[100,0],[200,100]]},"close"]}]}' />
+        </slide></deck>"##;
+        let original = compile_source(source);
+        let modified = edit_slide_xml(&original, |xml| {
+            xml.replace(
+                "<a:rect",
+                "<a:cxnLst><a:cxn unsupported=\"true\"><a:pos x=\"0\" y=\"0\"/></a:cxn></a:cxnLst><a:rect",
+            )
+        });
+        let project = decompile_pptx_bytes(&modified, &DecompileOptions::default()).unwrap();
+        let warning = project
+            .report
+            .warnings
+            .iter()
+            .find(|warning| warning.ooxml_tag == "a:custGeom")
+            .expect("unsupported optional geometry metadata is diagnosed");
+        assert!(warning.message.contains("valid path geometry was retained"));
+        assert!(project.files.deck_html.contains("freeform-geometry="));
+        let rebuilt = rebuild(&project);
+        assert!(slide_xml(&rebuilt, 1).contains("<a:quadBezTo>"));
+    }
+
+    fn edit_slide_xml(pptx: &[u8], edit: impl FnOnce(String) -> String) -> Vec<u8> {
+        use std::io::{Read, Write};
+
+        let mut source = zip::ZipArchive::new(std::io::Cursor::new(pptx)).unwrap();
+        let mut output = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let mut edit = Some(edit);
+        for index in 0..source.len() {
+            let mut entry = source.by_index(index).unwrap();
+            let name = entry.name().unwrap().into_owned();
+            let mut bytes = Vec::new();
+            entry.read_to_end(&mut bytes).unwrap();
+            if name == "ppt/slides/slide1.xml" {
+                bytes = edit.take().unwrap()(String::from_utf8(bytes).unwrap()).into_bytes();
+            }
+            output
+                .start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            output.write_all(&bytes).unwrap();
+        }
+        output.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn custom_geometry_guides_and_adjustment_handles_survive_roundtrip() {
+        let source = r##"<deck><slide>
+            <shape id="guided" width="180pt" height="100pt"
+                freeform-geometry='{"paths":[{"width":200,"height":100,"commands":[{"move":[0,0]},{"line":[200,0]},{"line":[200,100]},"close"]}]}'
+                native-geometry='{"adjustments":[{"name":"adj1","formula":"val 50000"}],"guides":[{"name":"x1","formula":"*/ w adj1 100000"}],"handles":[{"kind":"xy","gd_ref_x":"adj1","min_x":"0","max_x":"100000","gd_ref_y":"adj1","position":{"x":"x1","y":"50"}},{"kind":"polar","gd_ref_r":"adj1","min_r":"0","max_r":"200","gd_ref_ang":"adj1","min_ang":"0","max_ang":"21600000","position":{"x":"100","y":"50"}}]}' />
+        </slide></deck>"##;
+        let original = compile_source(source);
+        let geom = |xml: &str| {
+            let start = xml
+                .find("<a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry: {xml}"));
+            let end = xml[start..]
+                .find("</a:custGeom>")
+                .unwrap_or_else(|| panic!("Missing custom geometry end: {xml}"))
+                + "</a:custGeom>".len();
+            xml[start..start + end].to_owned()
+        };
+        let expected = geom(&slide_xml(&original, 1));
+        let project = decompile_pptx_bytes(&original, &DecompileOptions::default()).unwrap();
+        assert!(
+            project
+                .report
+                .warnings
+                .iter()
+                .all(|warning| warning.ooxml_tag != "a:custGeom"),
+            "{:?}",
+            project.report.warnings
+        );
+        assert!(project.files.deck_html.contains("native-geometry="));
+        assert_eq!(geom(&slide_xml(&rebuild(&project), 1)), expected);
     }
 
     #[test]

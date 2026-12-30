@@ -93,11 +93,31 @@ fn dump(source: &str, base: Option<&Path>, root: &str) -> String {
         Ok(deck) => {
             let mut value = serde_json::to_value(&deck).expect("deck serialises");
             omit_compiler_source_metadata(&mut value);
+            normalize_source_paths(&mut value, root);
             serde_json::to_string_pretty(&value).expect("json text")
         }
         Err(e) => format!("ERR {e}"),
     };
     text.replace(root, "<root>")
+}
+
+fn normalize_source_paths(value: &mut serde_json::Value, root: &str) {
+    match value {
+        serde_json::Value::String(text) if text.contains(root) => {
+            *text = text.replace(root, "<root>").replace('\\', "/");
+        }
+        serde_json::Value::Object(fields) => {
+            for child in fields.values_mut() {
+                normalize_source_paths(child, root);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for child in items {
+                normalize_source_paths(child, root);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Source paths are tested by the CSS integration fixture. Omit them from the readable

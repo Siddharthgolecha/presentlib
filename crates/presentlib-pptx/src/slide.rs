@@ -12,7 +12,8 @@ use presentlib_pptx_core::parts::{
 };
 use presentlib_pptx_core::{AnimatedShape, EmitterInputs, MediaTiming, SlideEmitter};
 use presentlib_pptx_shapes::{
-    build_notes_tx_body, emit_background_audio, emit_node, reserve_shape_ids,
+    build_notes_tx_body, emit_background_audio, emit_node, emit_root_background_layers,
+    reserve_shape_ids,
 };
 use presentlib_xml::El;
 
@@ -44,13 +45,12 @@ struct EmittedTree {
 /// Emit every child and hand back the accumulated shape tree and relationships.
 fn emit_tree(
     mut em: SlideEmitter<'_>,
-    children: &[LayoutNode],
+    root: &LayoutNode,
     slide: Option<&LayoutSlide>,
 ) -> EmittedTree {
-    reserve_shape_ids(&mut em, children);
-    let mut ordered: Vec<&LayoutNode> = children.iter().collect();
-    ordered.sort_by_key(|c| c.style.z_index);
-    for child in ordered {
+    reserve_shape_ids(&mut em, &root.children);
+    emit_root_background_layers(&mut em, root);
+    for child in LayoutNode::paint_order(&root.children) {
         emit_node(&mut em, child);
     }
     let music = slide.and_then(|slide| {
@@ -104,6 +104,7 @@ pub(crate) fn render_layout(
 ) -> RenderedPart {
     let sctx = SlideCtx {
         slide_num: 1,
+        display_slide_num: 1,
         slide_count: inputs.slide_count.max(1),
     };
     let master = first_rel(
@@ -121,7 +122,7 @@ pub(crate) fn render_layout(
             parts,
             master,
         ),
-        &inputs.root.children,
+        inputs.root,
         None,
     );
     let bg_xml = render_background(inputs.root, inputs.assets, parts, &mut tree.rels);
@@ -154,6 +155,7 @@ pub(crate) fn render_slide(
     let slide_num = slide.index + 1;
     let sctx = SlideCtx {
         slide_num,
+        display_slide_num: slide.slide_number,
         slide_count: inputs.slide_count,
     };
     let layout_rel = first_rel("slideLayout", inputs.layout_rel_target.to_string());
@@ -168,7 +170,7 @@ pub(crate) fn render_slide(
             parts,
             layout_rel,
         ),
-        &slide.root.children,
+        &slide.root,
         Some(slide),
     );
 
@@ -234,6 +236,7 @@ pub(crate) fn render_slide(
     });
     let xml = ooxml::slide_document_xml(
         slide.name.as_deref(),
+        slide.hidden,
         &bg_xml,
         &tree.sp_tree,
         &crate::transition::transition_xml(slide.transition, slide.advance, transition_sound),
@@ -297,6 +300,16 @@ fn render_background(
     parts: &mut PackageParts,
     rels: &mut Vec<SlideRel>,
 ) -> String {
+    let layered = root
+        .style
+        .background_image
+        .as_ref()
+        .is_some_and(|b| b.overlay.is_some());
+    if layered {
+        // The shape tree already paints every layer. Leaving p:bg out also preserves
+        // the master's background underneath a transparent painted slide.
+        return String::new();
+    }
     if let Some(fill) = embed_background_fill(root, 1.0, assets, parts, rels) {
         let bg_pr = El::new("p:bgPr").raw(fill).child(El::new("a:effectLst"));
         format!("    {}\n", El::new("p:bg").child(bg_pr))

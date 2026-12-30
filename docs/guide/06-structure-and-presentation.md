@@ -168,6 +168,23 @@ End slides with a `<spacer />`, or give the content `flex="1"`, so the footer si
 
 *The `Agenda` slide of `deck.html`: the header line on top, three link cards, and the footer with `Slide 2 of 5` at the bottom. This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
+### Hidden slides and the first slide number
+
+[`backup-slides.html`](../../examples/guide/06-structure-and-presentation/backup-slides.html) numbers its slides from 0 and keeps a backup slide out of the show:
+
+```html
+<deck title="Artemis II: re-entry and splashdown" author="presentlib examples" theme="default" size="16:9"
+      transition="fade" start-slide-number="0">
+```
+
+```html
+<slide name="Conversions" hidden>
+```
+
+- `start-slide-number="0"` makes the title slide 0, so the first content slide reads `Slide 1`. It changes the displayed numbers only. `#slide-N` links and Zoom targets still count slides from 1 in file order.
+- A `hidden` slide stays in the file and keeps its number, but Slide Show steps over it. The `Re-entry` slide links to it with `<a href="#Conversions">`, so it is there for questions. `hidden="false"` keeps a slide in the show.
+- Both settings survive `decompile`: the rebuilt deck has `<deck start-slide-number="0">` and `<slide hidden>`. `verify --native` compares them, and `--fail-on-loss` fails if either changes.
+
 ## Speaker notes
 
 Two forms exist. Use whichever matches the notes you have. From `deck.html`:
@@ -717,6 +734,9 @@ presentlib build deck.html --strict -o "$OUT/structure.pptx" --svg "$OUT/structu
 
 presentlib lint zoom-handoff.html --strict --accessibility --typography
 presentlib build zoom-handoff.html --strict -o "$OUT/zoom.pptx" --svg "$OUT/zoom-svg"
+
+presentlib lint backup-slides.html --strict --accessibility --typography
+presentlib build backup-slides.html --strict -o "$OUT/backup-slides.pptx"
 
 presentlib lint motion-deck.html --strict --accessibility --typography
 presentlib build motion-deck.html --strict -o "$OUT/motion.pptx"

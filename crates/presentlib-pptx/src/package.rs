@@ -134,6 +134,7 @@ fn write_package_skeleton(
     )?;
     let (pres_xml, pres_rels_xml) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
         slide_count,
+        first_slide_num: c.metadata.start_slide_number.unwrap_or(1),
         width_pt: c.width_pt,
         height_pt: c.height_pt,
         sections: c.sections,
@@ -164,11 +165,6 @@ fn write_template_entries(
     pkg: &mut PackageWriter,
     template: &TemplatePackage,
 ) -> Result<(), PptxError> {
-    if !presentlib_ir::security::allows_filesystem_assets() {
-        return Err(PptxError::SlideImport(
-            "native PowerPoint templates are disabled by the compiler security policy".into(),
-        ));
-    }
     if let Some(part) = presentlib_ir::security::invalid_template_part(
         &template.preserved_entries,
         &template.extra_default_types,

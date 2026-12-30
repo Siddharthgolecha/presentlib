@@ -525,13 +525,50 @@ pub fn group_open_for_rect(props: El, rect: Rect) -> String {
 
 /// Like [`group_open_for_rect`], with the group's extents given in EMU.
 pub fn group_with_properties(props: El, x: i64, y: i64, cx: i64, cy: i64) -> String {
+    group_with_transform(props, (x, y), (x, y), (cx, cy), (cx, cy), None)
+}
+
+pub fn group_open_for_layout(props: El, layout: &LayoutNode) -> String {
+    let rect = layout.rect;
+    let Some(rotation) = layout.group_rotation else {
+        return group_open_for_rect(props, rect);
+    };
+    let (dx, dy) = rotation.offset;
+    let angle = (rotation.degrees * ANGLE_UNITS_PER_DEG).round() as i32;
+    let child_width = pt_to_emu(rect.width.max(1.0));
+    let child_height = pt_to_emu(rect.height.max(1.0));
+    let scale = rotation.scale;
+    let width = pt_to_emu((rect.width * scale).max(1.0));
+    let height = pt_to_emu((rect.height * scale).max(1.0));
+    group_with_transform(
+        props,
+        (
+            pt_to_emu(rect.x + dx - rect.width * (scale - 1.0) * 0.5),
+            pt_to_emu(rect.y + dy - rect.height * (scale - 1.0) * 0.5),
+        ),
+        (pt_to_emu(rect.x), pt_to_emu(rect.y)),
+        (width, height),
+        (child_width, child_height),
+        (angle != 0).then_some(angle),
+    )
+}
+
+fn group_with_transform(
+    props: El,
+    (x, y): (i64, i64),
+    (child_x, child_y): (i64, i64),
+    (cx, cy): (i64, i64),
+    (child_cx, child_cy): (i64, i64),
+    angle: Option<i32>,
+) -> String {
     let off = || El::new("a:off").attr("x", x).attr("y", y);
     let ext = || El::new("a:ext").attr("cx", cx).attr("cy", cy);
     let xfrm = El::new("a:xfrm")
+        .attr_opt("rot", angle)
         .child(off())
         .child(ext())
-        .child(El::new("a:chOff").attr("x", x).attr("y", y))
-        .child(El::new("a:chExt").attr("cx", cx).attr("cy", cy));
+        .child(El::new("a:chOff").attr("x", child_x).attr("y", child_y))
+        .child(El::new("a:chExt").attr("cx", child_cx).attr("cy", child_cy));
     let nv = El::new("p:nvGrpSpPr")
         .child(props)
         .child(El::new("p:cNvGrpSpPr"))

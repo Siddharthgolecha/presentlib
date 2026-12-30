@@ -102,8 +102,24 @@ pub fn latex_to_omml_display_with_text_font(
     align: presentlib_ir::HAlign,
     text_font: &str,
 ) -> String {
+    latex_to_omml_display_with_fonts(
+        latex,
+        font_size_pt,
+        color_hex,
+        align,
+        (text_font, "Cambria Math"),
+    )
+}
+
+pub fn latex_to_omml_display_with_fonts(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+    fonts: (&str, &str),
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_display(&ast, font_size_pt, color_hex, align, text_font)
+    omml::to_omml_display(&ast, font_size_pt, color_hex, align, fonts)
 }
 
 /// Compile LaTeX to native inline PowerPoint OMML (`<a14:m><m:oMath>...</m:oMath></a14:m>`).
@@ -129,8 +145,24 @@ pub fn latex_to_omml_inline_with_text_font(
     align: presentlib_ir::HAlign,
     text_font: &str,
 ) -> String {
+    latex_to_omml_inline_with_fonts(
+        latex,
+        font_size_pt,
+        color_hex,
+        align,
+        (text_font, "Cambria Math"),
+    )
+}
+
+pub fn latex_to_omml_inline_with_fonts(
+    latex: &str,
+    font_size_pt: f32,
+    color_hex: &str,
+    align: presentlib_ir::HAlign,
+    fonts: (&str, &str),
+) -> String {
     let ast = parse_latex(latex);
-    omml::to_omml_inline(&ast, font_size_pt, color_hex, align, text_font)
+    omml::to_omml_inline(&ast, font_size_pt, color_hex, align, fonts)
 }
 
 /// Parameters for rendering a LaTeX math expression into vector SVG.
@@ -165,6 +197,21 @@ pub fn render_math_svg_with_text_font(
     text_font: &str,
     out: &mut String,
 ) {
+    render_math_svg_with_fonts(params, align, (text_font, svg::FONT_FAMILY), out);
+}
+
+pub fn svg_math_font(family: Option<&str>) -> std::borrow::Cow<'_, str> {
+    family.map_or(std::borrow::Cow::Borrowed(svg::FONT_FAMILY), |family| {
+        std::borrow::Cow::Owned(format!("'{family}', {}", svg::FONT_FAMILY))
+    })
+}
+
+pub fn render_math_svg_with_fonts(
+    params: &MathSvgParams<'_>,
+    align: presentlib_ir::HAlign,
+    (text_font, math_font): (&str, &str),
+    out: &mut String,
+) {
     let ast = parse_latex(params.latex);
     svg::render_svg_box(
         &svg::MathBoxParams {
@@ -176,6 +223,7 @@ pub fn render_math_svg_with_text_font(
             fs: params.font_size_pt,
             color_css: params.color_css,
             text_font,
+            math_font,
         },
         align,
         out,
@@ -222,13 +270,33 @@ pub fn render_inline_math_svg_with_text_font(
     text_font: &str,
     out: &mut String,
 ) -> f32 {
+    render_inline_math_svg_with_fonts(
+        latex,
+        origin,
+        advance,
+        font_size,
+        color,
+        (text_font, svg::FONT_FAMILY),
+        out,
+    )
+}
+
+pub fn render_inline_math_svg_with_fonts(
+    latex: &str,
+    origin: (f32, f32),
+    advance: f32,
+    font_size: f32,
+    color: &str,
+    fonts: (&str, &str),
+    out: &mut String,
+) -> f32 {
     svg::render_inline(
         &parse_latex(latex),
         origin,
         advance,
         font_size,
         color,
-        text_font,
+        fonts,
         out,
     )
 }
@@ -244,8 +312,16 @@ pub fn latex_to_inline_svg_tspans_with_text_font(
     font_size_pt: f32,
     text_font: &str,
 ) -> String {
+    latex_to_inline_svg_tspans_with_fonts(latex, font_size_pt, (text_font, svg::FONT_FAMILY))
+}
+
+pub fn latex_to_inline_svg_tspans_with_fonts(
+    latex: &str,
+    font_size_pt: f32,
+    fonts: (&str, &str),
+) -> String {
     let ast = parse_latex(latex);
-    svg::to_inline_svg_tspans(&ast, font_size_pt, text_font)
+    svg::to_inline_svg_tspans(&ast, font_size_pt, fonts)
 }
 
 #[cfg(test)]
@@ -420,6 +496,7 @@ mod tests {
             "000000",
         );
         assert!(al.contains("<m:eqArr>"));
+        assert_eq!(al.matches("<m:t>&amp;</m:t>").count(), 2);
 
         let syms = latex_to_inline_unicode(
             r"\lceil \log_2 n \rceil \notin \mathbb{Z} \land \mathcal{A} \otimes \emptyset \mapsto \oplus",
@@ -448,6 +525,30 @@ mod tests {
         let wedge_omml = latex_to_omml_display(r"\bigwedge_{b \in B} P(b)", 11.0, "000000");
         assert!(wedge_omml.contains("<m:limLow>"));
         assert!(wedge_omml.contains("⋀"));
+    }
+
+    #[test]
+    fn alignment_tabs_are_separate_from_styled_runs() {
+        let marker = "<m:r><m:t>&amp;</m:t></m:r>";
+        for (source, counts) in [
+            (r"A_0&=x\\A_{k+1}&=y", [1, 1]),
+            (r"&a\\&\quad b", [1, 1]),
+            (r"a&=b&c&=d\\x", [3, 1]),
+        ] {
+            let latex = format!(r"\begin{{aligned}}{source}\end{{aligned}}");
+            let xml = latex_to_omml_display(&latex, 26.0, "000000");
+            let (_, body) = xml.split_once("</m:eqArrPr><m:e>").unwrap();
+            let (body, _) = body.split_once("</m:e></m:eqArr>").unwrap();
+            let rows: Vec<_> = body.split("</m:e><m:e>").collect();
+            assert_eq!(rows.len(), counts.len());
+            for (row, count) in rows.iter().zip(counts) {
+                assert_eq!(row.matches(marker).count(), count);
+                assert!(!row.replace(marker, "").contains('&'));
+            }
+            if source.starts_with('&') {
+                assert!(rows.iter().all(|row| row.starts_with(marker)));
+            }
+        }
     }
 
     #[test]

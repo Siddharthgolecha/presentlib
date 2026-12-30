@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use presentlib_ir::{AssetProvider, resolve_relative};
 
-use crate::ParseError;
+use crate::{ParseError, TemplateError};
 
 #[derive(Clone)]
 pub(crate) struct Files<'a> {
@@ -45,6 +45,17 @@ impl<'a> Files<'a> {
         }
     }
 
+    pub(super) fn source(&self, content: String, path: &Path) -> Loaded<'a> {
+        Loaded {
+            content,
+            path: path.to_path_buf(),
+            files: Self {
+                from: path.parent().map(Path::to_path_buf),
+                ..self.clone()
+            },
+        }
+    }
+
     /// Project mode, positioned in the directory that contains `entry`.
     pub(crate) fn project(assets: &'a dyn AssetProvider, entry: &str) -> Self {
         Self {
@@ -68,6 +79,46 @@ impl<'a> Files<'a> {
 
     pub(super) fn is_project(&self) -> bool {
         self.project.is_some()
+    }
+
+    pub(super) fn available_media_source(
+        &self,
+        src: &str,
+        source_file: Option<&Path>,
+    ) -> Option<String> {
+        if src.is_empty() || src.starts_with(['/', '\\']) || src.contains([':', '\0']) {
+            return None;
+        }
+        let directory = match (self.project, source_file) {
+            (Some(_), Some(path)) => parent_dir(path.to_str()?),
+            (Some(_), None) => self.dir.clone(),
+            (None, Some(path)) if path.is_absolute() => {
+                let root = std::path::absolute(self.base_dir?).ok()?;
+                path.parent()?
+                    .strip_prefix(&root)
+                    .ok()?
+                    .to_str()?
+                    .to_owned()
+            }
+            (None, _) => String::new(),
+        };
+        let resolved = resolve_relative(&directory, src)?;
+        match self.project {
+            Some(assets) => assets.exists(&resolved).then_some(resolved),
+            None => presentlib_ir::security::read_asset(self.base_dir, Path::new(&resolved))
+                .ok()
+                .map(|_| resolved),
+        }
+    }
+
+    pub(super) fn read_project_template(&self, path: &str) -> Result<Vec<u8>, TemplateError> {
+        let assets = self.project.ok_or_else(|| TemplateError::Io {
+            path: path.to_owned(),
+            source: io::Error::new(io::ErrorKind::NotFound, "no project asset provider"),
+        })?;
+        self.read_project_bytes(assets, path)
+            .map(|(_, bytes)| bytes)
+            .map_err(|(path, source)| TemplateError::Io { path, source })
     }
 
     pub(super) fn charge_source_bytes(&self, bytes: usize) -> Result<(), ParseError> {
@@ -124,37 +175,15 @@ impl<'a> Files<'a> {
         assets: &'a dyn AssetProvider,
         src: &str,
     ) -> Result<Loaded<'a>, ParseError> {
-        let io_error = |path: &str, kind: io::ErrorKind, message: &str| ParseError::Io {
-            path: path.to_string(),
-            source: io::Error::new(kind, message.to_string()),
-        };
-        let Some(resolved) = resolve_relative(&self.dir, src) else {
-            return Err(io_error(
-                src,
-                io::ErrorKind::InvalidInput,
-                "the path is not inside the project",
-            ));
-        };
-        let Some(bytes) = assets.read(&resolved) else {
-            return Err(io_error(
-                &resolved,
-                io::ErrorKind::NotFound,
-                "no such file in the project",
-            ));
-        };
-        if bytes.len() as u64 > presentlib_ir::security::limits().asset_bytes {
-            return Err(io_error(
-                &resolved,
-                io::ErrorKind::InvalidData,
-                "asset exceeds its configured byte limit",
-            ));
-        }
-        let content = String::from_utf8(bytes).map_err(|_| {
-            io_error(
-                &resolved,
+        let (resolved, bytes) = self
+            .read_project_bytes(assets, src)
+            .map_err(|(path, source)| ParseError::Io { path, source })?;
+        let content = String::from_utf8(bytes).map_err(|_| ParseError::Io {
+            path: resolved.clone(),
+            source: io::Error::new(
                 io::ErrorKind::InvalidData,
                 "the file is not valid UTF-8 text",
-            )
+            ),
         })?;
         Ok(Loaded {
             content,
@@ -165,11 +194,45 @@ impl<'a> Files<'a> {
             path: PathBuf::from(resolved),
         })
     }
+
+    fn read_project_bytes(
+        &self,
+        assets: &dyn AssetProvider,
+        src: &str,
+    ) -> Result<(String, Vec<u8>), (String, io::Error)> {
+        let error = |path: &str, kind, message| (path.to_owned(), io::Error::new(kind, message));
+        let resolved = resolve_relative(&self.dir, src).ok_or_else(|| {
+            error(
+                src,
+                io::ErrorKind::InvalidInput,
+                "the path is not inside the project",
+            )
+        })?;
+        let bytes = assets.read(&resolved).ok_or_else(|| {
+            error(
+                &resolved,
+                io::ErrorKind::NotFound,
+                "no such file in the project",
+            )
+        })?;
+        if bytes.len() as u64 > presentlib_ir::security::limits().asset_bytes {
+            return Err(error(
+                &resolved,
+                io::ErrorKind::InvalidData,
+                "asset exceeds its configured byte limit",
+            ));
+        }
+        Ok((resolved, bytes))
+    }
 }
 
 impl<'a> Loaded<'a> {
     pub(super) fn is_project(&self) -> bool {
         self.files.is_project()
+    }
+
+    pub(super) fn read_relative(&self, src: &str) -> Result<Loaded<'a>, ParseError> {
+        self.files.read(src)
     }
 
     /// The context for files this file refers to.

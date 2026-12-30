@@ -1603,10 +1603,10 @@ The pack has six slides:
 - **The template has not been generated.** `deck.html` fails with `Error: Template error: failed to read template 'corporate-template.pptx': No such file or directory (os error 2)`. Run `make-template.sh` first.
 - **A slide fits in one brand only.** With the sources slide's notes at 10.5 pt, the corporate lint passes and the heritage lint fails with `warning [slide 6 (208:5)]: <table> extends 6.1pt below the <slide> content area`. The notes are 10 pt so that both brands fit.
 - **Unknown layout name.** `layout="Two Columns"` gives `<slide> references unknown layout 'Two Columns'` and `cannot bind placeholder 'idx:2': no match on the selected layout`, and `--strict` exits with code 1. Both templates come from one source, so a layout name that works in one works in the other.
-- **Placeholder bindings in the native report.** Decompile drops `placeholder=`, so `verify --native` lists every bound title, chart, table, footer and slide number as lost on rebuild, and the layout artwork as flattened (see [what decompile keeps](07-templates-and-reuse.md#what-decompile-keeps)). The build keeps them, and the report exits with status 0.
+- **Placeholder bindings in the native report.** Decompile keeps `placeholder=` and the template's layouts, so `verify --native` lists every bound title, chart, table, footer and slide number with no losses, for example `ph type=title: 5 / 5 / 0` (see [what decompile keeps](07-templates-and-reuse.md#what-decompile-keeps)).
 - **Chapter 7 changes.** When chapter 7's template source or data changes, `ci.sh` stops with `<file> differs from chapter 7's <file>: copy it again`.
 - **Tokens the theme does not carry.** A template's theme has twelve colour slots. Tokens outside them, such as the rating colours, come from `portfolio.css` and stay the same in both brands.
-- **Templates are read from disk.** They are not available in the WebAssembly build.
+- **Templates come from files.** The CLI reads them from disk. In the Playground, upload `corporate-template.pptx` or `heritage-template.pptx` as an asset; `ci.sh`'s strict conformance checks and `<slide pptx>` reuse still need the CLI.
 
 ### Adaptation checklist
 

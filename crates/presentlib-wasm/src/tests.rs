@@ -115,6 +115,7 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
         script.diagnostics
     );
     assert!(script.diagnostics[0].line.is_some());
+    assert!(script.diagnostics[0].message.contains("scriptMode"));
 
     let extension = session.compile(&request(
         r#"<deck><slide><team-card p-extension /></slide></deck>"#,
@@ -127,6 +128,7 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
     ));
     assert!(!pfor.ok);
     assert!(codes(&pfor).contains(&"unsupported-script"));
+    assert!(pfor.diagnostics[0].message.contains("\"isolated\""));
 
     let braces = session.compile(&request("<deck><slide><p>{{ n }}</p></slide></deck>"));
     assert!(braces.ok, "{:?}", braces.diagnostics);
@@ -134,7 +136,9 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
         braces
             .diagnostics
             .iter()
-            .any(|d| d.code == "unsupported-script" && d.severity == Severity::Warning)
+            .any(|d| d.code == "unsupported-script"
+                && d.severity == Severity::Warning
+                && d.message.contains("static mode"))
     );
 }
 
@@ -263,6 +267,215 @@ fn uploaded_images_are_inlined_into_svg_and_embedded_in_pptx() {
             .map(Result::unwrap)
             .any(|name| name.starts_with("ppt/media/"))
     );
+}
+
+#[test]
+fn compile_response_exposes_model_preview_geometry_and_rotation() {
+    let mut session = Session::default();
+    session
+        .add_asset(
+            "cube.glb",
+            include_bytes!("../../../examples/model3d/cube.glb").to_vec(),
+        )
+        .unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+    let req = request(
+        r#"<deck><slide><model3d src="cube.glb" poster="cube.png" pitch="-25" yaw="35" x="10pt" y="20pt" width="240pt" height="120pt"/></slide><slide><p>next</p></slide></deck>"#,
+    );
+
+    let response = session.compile(&req);
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.model_previews.len(), 1);
+    let model = &response.model_previews[0];
+    assert_eq!(model.slide_index, 0);
+    assert_eq!(model.src, "cube.glb");
+    assert_eq!(model.poster, "cube.png");
+    assert_eq!(
+        (model.x, model.y, model.width, model.height),
+        (10.0, 20.0, 240.0, 120.0)
+    );
+    assert_eq!(model.rotation.pitch, -1_500_000);
+    assert_eq!(model.rotation.yaw, 2_100_000);
+    assert!(!model.native_view);
+    assert!(response.svgs[0].contains("data:image/png"));
+}
+
+#[test]
+fn compile_response_marks_models_with_native_camera_views() {
+    let model = include_bytes!("../../../examples/model3d/cube.glb");
+    let document = presentlib_ir::model3d::glb_document(model).unwrap();
+    let view = presentlib_ir::model3d::default_view(&document, 1_000_000);
+    let view = serde_json::to_string(&view).unwrap();
+    let html = format!(
+        "<deck><slide><model3d src=\"cube.glb\" poster=\"cube.png\" native-view='{view}' width=\"200pt\" height=\"200pt\"/></slide></deck>"
+    );
+    let mut session = Session::default();
+    session.add_asset("cube.glb", model.to_vec()).unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+
+    let response = session.compile(&request(&html));
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.model_previews.len(), 1);
+    assert!(response.model_previews[0].native_view);
+}
+
+#[test]
+fn compile_response_includes_models_from_the_selected_layout() {
+    let html = r#"<deck>
+      <layout name="Model"><model3d src="cube.glb" poster="cube.png" x="30pt" y="40pt" width="120pt" height="100pt"/></layout>
+      <slide layout="Model"><p>Slide content</p></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    session
+        .add_asset(
+            "cube.glb",
+            include_bytes!("../../../examples/model3d/cube.glb").to_vec(),
+        )
+        .unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+
+    let response = session.compile(&request(html));
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.model_previews.len(), 1);
+    assert_eq!(response.model_previews[0].src, "cube.glb");
+    assert_eq!(response.model_previews[0].poster, "cube.png");
+    assert!(response.svgs[0].contains("data:image/png"));
+}
+
+#[test]
+fn compile_response_omits_layout_placeholder_models_not_emitted_in_svg() {
+    let html = r#"<deck>
+      <layout name="Model"><model3d src="cube.glb" poster="cube.png" placeholder="title" x="30pt" y="40pt" width="120pt" height="100pt"/><slot/></layout>
+      <slide layout="Model"><h1>Slide title</h1><img src="cube.png" x="30pt" y="40pt" width="120pt" height="100pt"/></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    session
+        .add_asset(
+            "cube.glb",
+            include_bytes!("../../../examples/model3d/cube.glb").to_vec(),
+        )
+        .unwrap();
+    session.add_asset("cube.png", tiny_png()).unwrap();
+
+    let response = session.compile(&request(html));
+
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(response.model_previews.is_empty());
+    assert_eq!(response.svgs[0].matches("data:image/png").count(), 1);
+}
+
+#[test]
+fn uploaded_corporate_template_binds_placeholders_and_survives_export() {
+    use std::io::Read;
+
+    let mut session = Session::default();
+    let template = include_bytes!("../../../test-support/templates/fixture-rev1.potx");
+    session
+        .add_asset("brand/fixture.potx", template.to_vec())
+        .unwrap();
+    let html = r#"<deck template="../brand/fixture.potx" bind="auto" footers="template">
+      <slide layout="Light/Title and Content"><h1>Auto title</h1><p>Auto content</p></slide>
+      <slide layout="Dark/Title and Content"><h1 placeholder="title">Explicit title</h1></slide>
+    </deck>"#;
+    let req = Request {
+        entry: "sources/deck.html".into(),
+        files: [("sources/deck.html".into(), html.into())].into(),
+        show_boxes: false,
+    };
+    let response = session.compile(&req);
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert_eq!(response.svgs.len(), 2);
+    assert!(response.svgs[0].contains("Auto title"));
+    assert!(response.svgs[0].contains("Fixture Co. internal"));
+
+    let mut output =
+        zip::ZipArchive::new(Cursor::new(session.compile_pptx(&req).unwrap())).unwrap();
+    let mut source = zip::ZipArchive::new(Cursor::new(template)).unwrap();
+    for path in [
+        "ppt/slideMasters/slideMaster1.xml",
+        "ppt/slideMasters/slideMaster2.xml",
+        "ppt/slideLayouts/slideLayout2.xml",
+        "ppt/slideLayouts/slideLayout8.xml",
+        "ppt/theme/theme2.xml",
+    ] {
+        let mut before = Vec::new();
+        let mut after = Vec::new();
+        source
+            .by_name(path)
+            .unwrap()
+            .read_to_end(&mut before)
+            .unwrap();
+        output
+            .by_name(path)
+            .unwrap()
+            .read_to_end(&mut after)
+            .unwrap();
+        assert_eq!(before, after, "{path}");
+    }
+    for (num, layout, title) in [(1, 2, "Auto title"), (2, 8, "Explicit title")] {
+        let mut xml = String::new();
+        output
+            .by_name(&format!("ppt/slides/_rels/slide{num}.xml.rels"))
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        assert!(xml.contains(&format!("../slideLayouts/slideLayout{layout}.xml")));
+        xml.clear();
+        output
+            .by_name(&format!("ppt/slides/slide{num}.xml"))
+            .unwrap()
+            .read_to_string(&mut xml)
+            .unwrap();
+        assert!(xml.contains("<p:ph type=\"title\""), "{xml}");
+        assert!(xml.contains("<p:ph type=\"ftr\" idx=\"11\""), "{xml}");
+        assert!(xml.contains("<p:ph type=\"sldNum\" idx=\"12\""), "{xml}");
+        assert!(xml.contains(&format!("<a:t>{title}</a:t>")));
+    }
+}
+
+#[test]
+fn missing_and_unsafe_templates_yield_located_errors() {
+    use std::io::Write;
+
+    let mut session = Session::default();
+    let req = request(
+        r#"
+<deck template="brand.pptx"><slide><p>Title</p></slide></deck>"#,
+    );
+    let missing = session.compile(&req);
+    assert!(!missing.ok);
+    assert_eq!(missing.diagnostics[0].code, "missing-asset");
+    assert_eq!(missing.diagnostics[0].line, Some(2));
+
+    let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    zip.start_file(
+        "ppt/slideMasters/_rels/slideMaster1.xml.rels",
+        zip::write::SimpleFileOptions::default(),
+    )
+    .unwrap();
+    zip.write_all(br#"<Relationships><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" TargetMode="External" Target="https://example.test/beacon.png"/></Relationships>"#)
+        .unwrap();
+    session
+        .add_asset("brand.pptx", zip.finish().unwrap().into_inner())
+        .unwrap();
+    let unsafe_template = session.compile(&req);
+    assert!(!unsafe_template.ok);
+    let diagnostic = &unsafe_template.diagnostics[0];
+    assert_eq!(diagnostic.code, "invalid-template");
+    assert_eq!(diagnostic.line, Some(2));
+    assert!(diagnostic.message.contains("unsafe package content"));
+    assert!(session.compile_pptx(&req).is_err());
+
+    session
+        .add_asset("brand.pptx", b"not a PowerPoint package".to_vec())
+        .unwrap();
+    let invalid = session.compile(&req);
+    assert!(!invalid.ok);
+    assert_eq!(invalid.diagnostics[0].code, "invalid-template");
+    assert!(session.compile(&request(HELLO)).ok);
 }
 
 #[test]

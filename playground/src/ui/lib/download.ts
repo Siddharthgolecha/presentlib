@@ -45,9 +45,10 @@ export function downloadBlob(name: string, data: Uint8Array | string, mime: stri
   }
 }
 
-/** Read a `File` fully. Resolves `null` instead of rejecting when reading fails. */
-export async function readFileAsBytes(file: File | Blob): Promise<Uint8Array | null> {
+/** Read a `File` fully, but only when its declared size fits the caller's byte budget. */
+export async function readFileAsBytes(file: File | Blob, maxBytes: number): Promise<Uint8Array | null> {
   try {
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 0 || file.size > maxBytes) return null;
     if (typeof file.arrayBuffer === "function") {
       return new Uint8Array(await file.arrayBuffer());
     }

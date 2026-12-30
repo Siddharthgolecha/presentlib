@@ -167,7 +167,17 @@ fn emit_box(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>, out: &mut String) {
     };
     let pad = site.pad();
     let mut classes = Vec::new();
-    if let Some(vis_cls) = cx.sc.intern_class("card", format_element_style_css(style)) {
+    let visual = if *grouped && style.rotate_deg != 0.0 {
+        // Preserve the native group angle without the display rounding used for leaf shapes.
+        let mut visual = style.as_ref().clone();
+        visual.rotate_deg = 0.0;
+        let mut css = format_element_style_css(&visual);
+        putln!(css, "  transform: rotate({}deg);", style.rotate_deg);
+        css
+    } else {
+        format_element_style_css(style)
+    };
+    if let Some(vis_cls) = cx.sc.intern_class("card", visual) {
         classes.push(vis_cls);
     }
 

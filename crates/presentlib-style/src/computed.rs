@@ -69,6 +69,8 @@ impl AuthoredText {
 pub struct BackgroundImage {
     pub src: String,
     pub fit: ImageFit,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlay: Option<Gradient>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -78,7 +80,7 @@ pub enum Background {
     Gradient(Gradient),
 }
 
-/// One `grid-template-columns` track.
+/// One explicit or implicit grid track.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GridTrack {
@@ -93,6 +95,14 @@ pub enum GridTrack {
     MinMax(GridBreadth, GridBreadth),
 }
 
+/// A list of tracks repeated at the given position among the axis's fixed-count tracks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct GridAutoRepeat {
+    pub index: usize,
+    pub collapse_empty: bool,
+    pub tracks: Vec<GridTrack>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GridBreadth {
@@ -102,6 +112,14 @@ pub enum GridBreadth {
     Pt(f32),
     Percent(f32),
     Fr(f32),
+}
+
+/// An intrinsic sizing keyword on a min/max width or height declaration.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IntrinsicSize {
+    MinContent,
+    MaxContent,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -319,6 +337,14 @@ pub enum WhiteSpace {
     PreLine,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TextOverflow {
+    #[default]
+    Clip,
+    Ellipsis,
+}
+
 impl WhiteSpace {
     pub fn wraps(self) -> bool {
         !matches!(self, Self::NoWrap | Self::Pre)
@@ -347,11 +373,15 @@ pub struct ComputedStyle {
     pub grid_span: usize,
     #[serde(default)]
     pub grid_template_columns: Option<Vec<GridTrack>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_template_columns_repeat: Option<GridAutoRepeat>,
 
     #[serde(default)]
     pub flex_wrap_reverse: bool,
     #[serde(default)]
     pub flex_basis: Option<Length>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub flex_basis_content: bool,
     #[serde(default)]
     pub order: i32,
     #[serde(default)]
@@ -366,6 +396,8 @@ pub struct ComputedStyle {
     pub justify_self: Option<Align>,
     #[serde(default)]
     pub grid_template_rows: Option<Vec<GridTrack>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grid_template_rows_repeat: Option<GridAutoRepeat>,
     #[serde(default)]
     pub grid_auto_rows: Vec<GridTrack>,
     #[serde(default)]
@@ -390,15 +422,42 @@ pub struct ComputedStyle {
     pub column_gap_percent: bool,
 
     // Box model
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layout_math: Option<Box<crate::LayoutMath>>,
     pub width: Length,
+    /// This node can answer the supported `@container` inline-size queries.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub container_inline_size: bool,
+    /// Names assigned by `container-name`; container properties are not inherited.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub container_names: Vec<String>,
+    /// Content inline size used to evaluate descendant queries in this pass.
+    #[serde(skip)]
+    pub container_query_inline_size: Option<f32>,
+    #[serde(skip)]
+    pub container_query_key: Option<(usize, Vec<usize>)>,
+    #[serde(skip)]
+    pub container_measured_inline_size: Option<f32>,
     pub height: Length,
     pub min_width: Option<Length>,
     pub max_width: Option<Length>,
     pub min_height: Option<Length>,
     pub max_height: Option<Length>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_width_intrinsic: Option<IntrinsicSize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_width_intrinsic: Option<IntrinsicSize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_height_intrinsic: Option<IntrinsicSize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_height_intrinsic: Option<IntrinsicSize>,
     pub padding: Spacing,
     pub margin: Spacing,
     pub position: Position,
+    #[serde(default)]
+    pub position_declared: bool,
+    #[serde(default)]
+    pub z_index_declared: bool,
     pub top: Option<Length>,
     pub right: Option<Length>,
     pub bottom: Option<Length>,
@@ -406,12 +465,18 @@ pub struct ComputedStyle {
     pub z_index: i32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub generated_content: Option<String>,
+    #[serde(skip)]
+    pub counter_reset: Vec<(String, i32)>,
+    #[serde(skip)]
+    pub counter_increment: Vec<(String, i32)>,
 
     // Visual
     pub background: Option<Background>,
     #[serde(default)]
     pub background_image: Option<BackgroundImage>,
     pub border_width: f32,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub border_authored: bool,
     pub border_color: Option<Color>,
     #[serde(default)]
     pub border_style: BorderStyle,
@@ -437,6 +502,8 @@ pub struct ComputedStyle {
     pub object_position: Option<[Length; 2]>,
     #[serde(default)]
     pub clip_inset: Option<[Length; 4]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub clip_polygon: Vec<[Length; 2]>,
     /// Optional CSS-triggered SmartArt conversion (e.g. `smartart: chevron;`).
     pub smartart: Option<String>,
     /// Optional CSS SmartArt QuickStyle (e.g. `smartart-style: gradient;`).
@@ -456,6 +523,8 @@ pub struct ComputedStyle {
     // Typography (inherited)
     pub color: Color,
     pub font_family: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub font_fallbacks: Vec<presentlib_ir::FontChoice>,
     /// The theme font `font_family` refers to, when it came from the template's heading or
     /// body font; written as `+mj-*` / `+mn-*` so it follows the theme.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -468,6 +537,10 @@ pub struct ComputedStyle {
     pub line_height_pt: Option<f32>,
     #[serde(default)]
     pub white_space: Option<WhiteSpace>,
+    #[serde(default)]
+    pub text_overflow: TextOverflow,
+    #[serde(default)]
+    pub line_clamp: Option<usize>,
     pub text_align: HAlign,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_align_start: Option<bool>,
@@ -510,7 +583,15 @@ fn is_default_caption_side(side: &CaptionSide) -> bool {
 
 impl ComputedStyle {
     pub fn line_height_at(&self, font_size: f32) -> f32 {
-        self.line_height_pt.unwrap_or(font_size * self.line_height)
+        self.line_height_pt.map_or_else(
+            || {
+                font_size
+                    * self
+                        .line_height
+                        .max(presentlib_ir::line_spacing::MIN_LINE_HEIGHT)
+            },
+            |points| points.max(1.0),
+        )
     }
 
     pub fn resolved_borders(&self) -> BorderSides {
@@ -543,6 +624,7 @@ impl ComputedStyle {
                 font_family: body
                     .map(|b| b.font_family.clone())
                     .unwrap_or_else(|| theme.body_font.clone()),
+                font_fallbacks: Vec::new(),
                 font_theme: body.and_then(|b| theme.font_link(b.font_role?, &b.font_family)),
                 font_size: body.map(|b| b.font_size).unwrap_or(14.0),
                 font_weight: body.map(|b| b.weight).unwrap_or(Weight::Regular),
@@ -572,6 +654,7 @@ impl ComputedStyle {
             Typography {
                 color: parent.color,
                 font_family: parent.font_family.clone(),
+                font_fallbacks: parent.font_fallbacks.clone(),
                 font_theme: parent.font_theme,
                 font_size: parent.font_size,
                 font_weight: parent.font_weight,
@@ -630,8 +713,10 @@ impl ComputedStyle {
             column_gap: 0.0,
             grid_span: 1,
             grid_template_columns: None,
+            grid_template_columns_repeat: None,
             flex_wrap_reverse: Default::default(),
             flex_basis: Default::default(),
+            flex_basis_content: false,
             order: Default::default(),
             aspect_ratio: Default::default(),
             content_box: Default::default(),
@@ -639,6 +724,7 @@ impl ComputedStyle {
             justify_items: Default::default(),
             justify_self: Default::default(),
             grid_template_rows: Default::default(),
+            grid_template_rows_repeat: None,
             grid_auto_rows: Default::default(),
             grid_auto_columns: Default::default(),
             grid_flow: Default::default(),
@@ -650,24 +736,39 @@ impl ComputedStyle {
             margin_lengths: Default::default(),
             row_gap_percent: Default::default(),
             column_gap_percent: Default::default(),
+            layout_math: None,
             width: Length::Auto,
+            container_inline_size: false,
+            container_names: Vec::new(),
+            container_query_inline_size: None,
+            container_query_key: None,
+            container_measured_inline_size: None,
             height: Length::Auto,
             min_width: None,
             max_width: None,
             min_height: None,
             max_height: None,
+            min_width_intrinsic: None,
+            max_width_intrinsic: None,
+            min_height_intrinsic: None,
+            max_height_intrinsic: None,
             padding: Spacing::ZERO,
             margin: Spacing::ZERO,
             position: Position::Relative,
+            position_declared: false,
+            z_index_declared: false,
             top: None,
             right: None,
             bottom: None,
             left: None,
             z_index: 0,
             generated_content: None,
+            counter_reset: Vec::new(),
+            counter_increment: Vec::new(),
             background: None,
             background_image: None,
             border_width: 0.0,
+            border_authored: false,
             border_color: None,
             border_style: BorderStyle::Solid,
             border_sides: BorderSides::default(),
@@ -683,11 +784,13 @@ impl ComputedStyle {
             object_fit: None,
             object_position: None,
             clip_inset: None,
+            clip_polygon: Vec::new(),
             smartart: None,
             smartart_style: None,
             smartart_colors: None,
             color: typography.color,
             font_family: typography.font_family,
+            font_fallbacks: typography.font_fallbacks,
             font_theme: typography.font_theme,
             font_size: typography.font_size,
             font_weight: typography.font_weight,
@@ -695,6 +798,8 @@ impl ComputedStyle {
             line_height: typography.line_height,
             line_height_pt: typography.line_height_pt,
             white_space: typography.white_space,
+            text_overflow: TextOverflow::default(),
+            line_clamp: None,
             text_align: typography.text_align,
             text_align_start: None,
             vertical_align: typography.vertical_align,
@@ -725,6 +830,7 @@ struct InheritedTraits {
 struct Typography {
     color: Color,
     font_family: String,
+    font_fallbacks: Vec<presentlib_ir::FontChoice>,
     font_theme: Option<presentlib_ir::ThemeFont>,
     font_size: f32,
     font_weight: Weight,

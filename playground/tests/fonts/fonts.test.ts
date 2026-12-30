@@ -174,11 +174,11 @@ describe("Web Fonts Build & CSS Fidelity", () => {
 
     // Query python fontTools to verify name table values directly
     const pyScript = `
-import json, glob, os
+import json, glob, os, sys
 from fontTools.ttLib import TTFont
 
 results = {}
-for p in glob.glob('${TTF_DIR}/*.ttf'):
+for p in glob.glob(os.path.join(sys.argv[1], '*.ttf')):
     tt = TTFont(p)
     name = tt['name'].getBestFamilyName()
     subname = tt['name'].getBestSubFamilyName() or ''
@@ -192,7 +192,7 @@ for p in glob.glob('${TTF_DIR}/*.ttf'):
     }
 print(json.dumps(results))
 `;
-    const pyOutput = execFileSync("python3", ["-c", pyScript], { encoding: "utf-8" });
+    const pyOutput = execFileSync("python3", ["-c", pyScript, TTF_DIR], { encoding: "utf-8" });
     const expected = JSON.parse(pyOutput) as Record<string, { family: string; weight: number; style: string }>;
 
     for (const entry of manifest) {

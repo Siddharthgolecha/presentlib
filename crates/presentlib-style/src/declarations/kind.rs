@@ -116,6 +116,7 @@ fn apply_text_defaults(
         let explicit = node.attrs.contains_key("text-style");
         if explicit || !typography.contains("font-family") {
             style.font_family.clone_from(&ts.font_family);
+            style.font_fallbacks.clear();
             style.font_theme = ts
                 .font_role
                 .and_then(|role| theme.font_link(role, &ts.font_family));
@@ -154,6 +155,7 @@ fn apply_divider_defaults(vertical: bool, style: &mut ComputedStyle, theme: &The
 
 fn apply_code_block_defaults(style: &mut ComputedStyle, theme: &Theme) {
     style.font_family = theme.mono_font.clone();
+    style.font_fallbacks.clear();
     style.font_theme = None;
     style.font_size = 11.5;
     style.line_height = 1.4;

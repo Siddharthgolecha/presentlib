@@ -1,0 +1,36 @@
+<deck title="Library visits">
+  <script type="module" namespace="library" src="scripts/summary.js"></script>
+  <script>
+    // Scripts run in document order, so the module above has already run.
+    const byBranch = Object.fromEntries(moduleExports.library.visits.map(row => [row.branch, row.visits]));
+    const most = Math.max(...Object.values(byBranch));
+  </script>
+  <style>
+    .branch { background: var(--branch-fill); border-radius: 4pt; padding: 8pt 12pt; gap: 8pt; }
+    .branch p { color: white; font-size: 16pt; }
+  </style>
+
+  <!-- bind:busiest passes a boolean; p-style-vars hands the bar colour to the .branch rule. -->
+  <component name="branch-bar">
+    <row class="branch" p-style-vars="{{ { '--branch-fill': busiest ? 'primary' : 'muted' } }}">
+      <p flex="1">{{ label }}</p>
+      <p>{{ visits }} visits</p>
+    </row>
+  </component>
+
+  <slide name="Library visits">
+    <h1>{{ moduleExports.library.default }}</h1>
+    <ul>
+      <li p-for="row in moduleExports.library.visits">{{ row.branch }} recorded {{ row.visits }} visits</li>
+    </ul>
+    <p>Total visits: {{ moduleExports.library.total }}</p>
+  </slide>
+
+  <slide name="By branch">
+    <h1>The busiest branch recorded {{ most }} of {{ moduleExports.library.total }} visits</h1>
+    <column gap="8pt">
+      <branch-bar p-for="(visits, branch) in byBranch" label="{{ branch }}" visits="{{ visits }}"
+                  bind:busiest="{{ visits === most }}" />
+    </column>
+  </slide>
+</deck>

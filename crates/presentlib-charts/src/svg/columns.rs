@@ -1,4 +1,4 @@
-use presentlib_ir::{AxisPos, ChartKind, ChartSpec, Color};
+use presentlib_ir::{AxisPos, ChartKind, ChartSpec};
 
 use super::common::{
     Frame, PlotArea, Point, Stacking, TickSide, TrendScale, category_axis_visible, category_count,
@@ -51,7 +51,14 @@ pub(super) fn render_columns(
         frame: outer,
     };
 
-    draw_value_axis(plot, layout.axis, TickSide::vertical(axis_pos), theme, out);
+    draw_value_axis(
+        spec,
+        plot,
+        layout.axis,
+        TickSide::vertical(axis_pos),
+        theme,
+        out,
+    );
     let show_categories = category_axis_visible(spec, AxisPos::Bottom);
     if show_categories {
         draw_category_axis(plot, AxisPos::Bottom, layout.axis, theme, out);
@@ -85,7 +92,7 @@ fn draw_stacked_group(
     c_idx: usize,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
     let theme = text.theme;
     let PlotArea {
@@ -129,7 +136,8 @@ fn draw_stacked_group(
                 Point::new(bx + bw * 0.5, cur_y + bh * 0.5),
                 v,
                 label_format(spec, s),
-                contrasting_text(clr),
+                super::common::series_label_color(spec, s, theme)
+                    .unwrap_or_else(|| contrasting_text(clr)),
                 layout.frame,
                 text,
                 out,
@@ -146,7 +154,7 @@ fn draw_clustered_group(
     c_idx: usize,
     text: &mut ChartText<'_>,
     out: &mut String,
-    errors: &mut ErrorBars,
+    errors: &mut ErrorBars<'_>,
 ) {
     let theme = text.theme;
     let PlotArea {
@@ -173,6 +181,7 @@ fn draw_clustered_group(
         let clr = category_point_color(spec, theme, c_idx)
             .unwrap_or_else(|| series_color(spec, theme, s, s_idx));
         let rect_x = gx + s_idx as f32 * bw;
+        errors.set_column_color(Some(clr));
         errors.point((s_idx, s), c_idx, rect_x + bw * 0.5, v, 1.0, |value| {
             py + (1.0 - layout.axis.ratio(value)) * ph
         });
@@ -181,12 +190,10 @@ fn draw_clustered_group(
             clr.to_css()
         ));
         if label_visible(spec, s, c_idx) {
-            let color = theme.resolve_color("text").unwrap_or(Color::DEFAULT_TEXT);
+            let (label_y, color) =
+                super::common::clustered_column_label(spec, s, theme, clr, (top, bh), py, v);
             value_label(
-                Point::new(
-                    rect_x + bw * 0.5,
-                    super::common::clustered_column_label_y(top, bh, py, v),
-                ),
+                Point::new(rect_x + bw * 0.5, label_y),
                 v,
                 label_format(spec, s),
                 color,

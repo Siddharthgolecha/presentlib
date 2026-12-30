@@ -1,0 +1,28 @@
+<!-- Fixture for scripts/check-skill.sh: a targeted edit of a .pptx must change only what was asked. -->
+<deck title="Targeted revision fixture" size="16:9">
+  <style>
+    .page { padding: 40pt; gap: 16pt; }
+    .card { background: surface; padding: 12pt; flex: 1; }
+  </style>
+  <slide>
+    <h1>Orders grew by a fifth in the second half</h1>
+    <row class="page">
+      <col class="card"><p>Second half: 1,200&nbsp;orders</p></col>
+      <col class="card"><p>First half: 1,000&nbsp;orders</p></col>
+    </row>
+  </slide>
+  <slide transition="fade">
+    <h1>Returns fell to 3&nbsp;%</h1>
+    <row class="page">
+      <col class="card"><p style="animation: pptx-entrance-fade 400ms; animation-trigger: with-previous">Returns were 5&nbsp;% a year ago</p></col>
+      <col class="card"><p>Returns are 3&nbsp;% now</p></col>
+    </row>
+  </slide>
+  <slide>
+    <h1>The new courier cut delivery to two days</h1>
+    <row class="page">
+      <shape kind="rounded" width="200pt" height="80pt" fill="accent1"><p>Two days</p></shape>
+      <col class="card"><p>Down from five days</p></col>
+    </row>
+  </slide>
+</deck>

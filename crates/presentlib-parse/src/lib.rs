@@ -74,6 +74,14 @@ pub enum ParseError {
     Extension(String),
     #[error("Template error: {0}")]
     Template(#[from] TemplateError),
+    #[error("Template error at {line}:{col} for '{path}': {source}")]
+    ProjectTemplate {
+        path: String,
+        line: usize,
+        col: usize,
+        #[source]
+        source: TemplateError,
+    },
     #[cfg(feature = "script")]
     #[error("Script error: {0}")]
     Script(#[from] presentlib_script::ScriptError),
@@ -99,8 +107,8 @@ pub fn parse_deck_str_with_options(
 /// are read from `assets` by project-relative path, resolved against the directory of `entry` (the project
 /// directory that contains the entry file, `""` for the root) and then against the directory of
 /// the including file. Paths that leave the project, and files that are missing or not UTF-8, give
-/// [`ParseError::Io`]. A `template` is an error here because corporate `.pptx` templates need the
-/// filesystem. [`parse_deck_str`] is unchanged.
+/// [`ParseError::Io`]. A corporate template named by `<deck template="…">` is read as bytes
+/// relative to the entry file and validated using the native template importer.
 pub fn parse_deck_with_assets(
     source: &str,
     assets: &dyn AssetProvider,
@@ -110,6 +118,42 @@ pub fn parse_deck_with_assets(
         source,
         &html::Files::project(assets, entry),
         None,
+        &CompilerOptions::default(),
+    )
+}
+
+/// Parse a CSS source with its project-local `@import` dependencies.
+///
+/// Imported paths resolve relative to the file that contains each import. Unreadable imports,
+/// cycles, and paths that escape the source directory are retained as stylesheet diagnostics.
+pub fn parse_stylesheet_with_imports(input: &str, file: &Path) -> Vec<presentlib_ir::Stylesheet> {
+    html::parse_stylesheet_source(input, file)
+}
+
+/// Expand an in-memory project using the same template runtime as a native deck.
+#[cfg(feature = "script")]
+pub fn expand_project_markup(
+    source: &str,
+    assets: &dyn AssetProvider,
+    entry: &str,
+) -> Result<Vec<presentlib_ir::RawNode>, ParseError> {
+    html::expand_source_roots(
+        source,
+        &html::Files::project(assets, entry),
+        Some(Path::new(entry)),
+        &CompilerOptions::default(),
+    )
+}
+
+/// Lower markup already expanded by the isolated script worker.
+pub fn parse_expanded_project_markup(
+    roots: Vec<presentlib_ir::RawNode>,
+    assets: &dyn AssetProvider,
+    entry: &str,
+) -> Result<Deck, ParseError> {
+    html::lower_deck(
+        roots,
+        &html::Files::project(assets, entry),
         &CompilerOptions::default(),
     )
 }
@@ -156,6 +200,24 @@ pub fn parse_deck_file_with_options(
 mod tests {
     use super::*;
     use presentlib_ir::NodeKind;
+
+    #[test]
+    fn display_math_margin_attributes_are_recognized() {
+        let deck = parse_deck_str(
+            r#"<deck><slide><p placeholder="idx:1">
+                <p>Before</p><math margin-top="8pt" margin-bottom="8pt">x</math><p>After</p>
+            </p></slide></deck>"#,
+            None,
+        )
+        .unwrap();
+        assert!(
+            deck.diagnostics
+                .iter()
+                .all(|d| !d.message.contains("margin-")),
+            "{:?}",
+            deck.diagnostics
+        );
+    }
 
     #[test]
     fn parses_codeblock_pre_code_and_inline_rich_tags() {

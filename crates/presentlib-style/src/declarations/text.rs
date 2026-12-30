@@ -1,7 +1,9 @@
 use presentlib_ir::units::{parse_length, parse_pt};
-use presentlib_ir::{HAlign, Length, TextDir, Theme, VAlign, Weight};
+use presentlib_ir::{FontChoice, HAlign, Length, TextDir, Theme, VAlign, Weight};
 
-use crate::{ComputedStyle, ListStyleType, TextDecoration, TextTransform, WhiteSpace};
+use crate::{
+    ComputedStyle, ListStyleType, TextDecoration, TextOverflow, TextTransform, WhiteSpace,
+};
 
 /// Font, colour and text alignment properties.
 pub(super) fn apply_text_declaration(
@@ -19,31 +21,87 @@ pub(super) fn apply_text_declaration(
 fn apply_font_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
     match name {
         "color" => {
-            if let Some(c) = theme.resolve_color(v) {
-                style.color = c;
-            }
+            let Some(color) = theme.resolve_color(v) else {
+                return false;
+            };
+            style.color = color;
         }
         "font-family" | "font" => {
-            let primary = v.split(',').next().unwrap_or(v);
-            style.font_family = theme.resolve_font(primary);
-            // `heading` and `body` refer to the theme fonts; a named face stays literal, even
-            // when it is the theme's face today.
-            style.font_theme = Theme::font_token_role(primary)
-                .and_then(|role| theme.font_link(role, &style.font_family));
+            let Some(families) = parse_font_family_list(v) else {
+                return false;
+            };
+            let mut choices = families.iter().map(|&token| {
+                let family = if families.len() > 1 && token.eq_ignore_ascii_case("monospace") {
+                    "monospace".to_owned()
+                } else {
+                    theme.resolve_font(token)
+                };
+                FontChoice {
+                    theme: Theme::font_token_role(token)
+                        .and_then(|role| theme.font_link(role, &family)),
+                    family,
+                }
+            });
+            let primary = choices.next().expect("a font list has at least one family");
+            style.font_family = primary.family;
+            style.font_theme = primary.theme;
+            style.font_fallbacks = choices.collect();
         }
         "font-size" => return apply_font_size(v, style),
         "font-weight" => {
-            if let Some(w) = Weight::parse(v) {
-                style.font_weight = w;
-            }
+            let Some(weight) = Weight::parse(v) else {
+                return false;
+            };
+            style.font_weight = weight;
         }
         "font-style" => {
-            style.italic = v.eq_ignore_ascii_case("italic");
+            if v.eq_ignore_ascii_case("italic") {
+                style.italic = true;
+            } else if v.eq_ignore_ascii_case("normal") {
+                style.italic = false;
+            } else {
+                return false;
+            }
         }
         "line-height" => return apply_line_height(v, style),
         _ => return false,
     }
     true
+}
+
+/// Commas inside quoted family names belong to that name.
+fn parse_font_family_list(value: &str) -> Option<Vec<&str>> {
+    let mut choices = Vec::new();
+    let mut start = 0;
+    let mut quote = None;
+    let mut escaped = false;
+    for (index, ch) in value.char_indices() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if ch == '\\' {
+            escaped = true;
+        } else if Some(ch) == quote {
+            quote = None;
+        } else if quote.is_none() {
+            match ch {
+                '\'' | '"' => quote = Some(ch),
+                ',' => {
+                    choices.push(value[start..index].trim());
+                    start = index + 1;
+                }
+                _ => {}
+            }
+        }
+    }
+    choices.push(value[start..].trim());
+    (quote.is_none()
+        && !escaped
+        && choices
+            .iter()
+            .all(|choice| !choice.trim_matches(['\'', '"']).trim().is_empty()))
+    .then_some(choices)
 }
 
 fn apply_font_size(v: &str, style: &mut ComputedStyle) -> bool {
@@ -108,7 +166,7 @@ fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -
             "top" => style.vertical_align = VAlign::Top,
             "middle" | "center" => style.vertical_align = VAlign::Middle,
             "bottom" => style.vertical_align = VAlign::Bottom,
-            _ => {}
+            _ => return false,
         },
         "direction" => {
             style.dir = match v.to_ascii_lowercase().as_str() {
@@ -126,6 +184,26 @@ fn apply_alignment_declaration(name: &str, v: &str, style: &mut ComputedStyle) -
 /// White space, letter spacing, transform, decoration and list style.
 fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
+        "text-overflow" => {
+            style.text_overflow = match v.to_ascii_lowercase().as_str() {
+                "clip" => TextOverflow::Clip,
+                "ellipsis" => TextOverflow::Ellipsis,
+                _ => return false,
+            };
+        }
+        "line-clamp" => {
+            if v.eq_ignore_ascii_case("none") {
+                style.line_clamp = None;
+            } else {
+                let Ok(lines) = v.parse::<usize>() else {
+                    return false;
+                };
+                if lines == 0 {
+                    return false;
+                }
+                style.line_clamp = Some(lines.min(10_000));
+            }
+        }
         "white-space" => {
             style.white_space = Some(match v.to_ascii_lowercase().as_str() {
                 "normal" => WhiteSpace::Normal,
@@ -143,6 +221,8 @@ fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle)
                 && pt.is_finite()
             {
                 style.letter_spacing = pt.clamp(-1_000.0, 1_000.0);
+            } else {
+                return false;
             }
         }
         "text-transform" => match v.to_ascii_lowercase().as_str() {
@@ -150,13 +230,13 @@ fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle)
             "uppercase" => style.text_transform = TextTransform::Uppercase,
             "lowercase" => style.text_transform = TextTransform::Lowercase,
             "capitalize" => style.text_transform = TextTransform::Capitalize,
-            _ => {}
+            _ => return false,
         },
         "text-decoration" => match v.to_ascii_lowercase().as_str() {
             "none" => style.text_decoration = TextDecoration::None,
             "underline" => style.text_decoration = TextDecoration::Underline,
             "line-through" => style.text_decoration = TextDecoration::LineThrough,
-            _ => {}
+            _ => return false,
         },
         "list-style-type" | "list-style" => return apply_list_style(v, style),
         _ => return false,
@@ -182,4 +262,65 @@ fn apply_list_style(v: &str, style: &mut ComputedStyle) -> bool {
         _ => return false,
     });
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::apply_text_declaration;
+    use crate::{ComputedStyle, TextOverflow};
+    use presentlib_ir::Theme;
+
+    #[test]
+    fn text_clamping_declarations_accept_supported_values_only() {
+        let theme = Theme::default_theme();
+        let mut style = ComputedStyle::root_default(&theme);
+        assert!(apply_text_declaration(
+            "text-overflow",
+            "ellipsis",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.text_overflow, TextOverflow::Ellipsis);
+        assert!(apply_text_declaration(
+            "line-clamp",
+            "2",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.line_clamp, Some(2));
+        assert!(apply_text_declaration(
+            "line-clamp",
+            "none",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.line_clamp, None);
+        assert!(!apply_text_declaration(
+            "line-clamp",
+            "0",
+            &mut style,
+            &theme
+        ));
+        assert!(!apply_text_declaration(
+            "text-overflow",
+            "fade",
+            &mut style,
+            &theme
+        ));
+        assert!(apply_text_declaration(
+            "text-overflow",
+            "ellipsis",
+            &mut style,
+            &theme
+        ));
+        assert!(apply_text_declaration(
+            "line-clamp",
+            "2",
+            &mut style,
+            &theme
+        ));
+        let child = ComputedStyle::inherit_from(&style);
+        assert_eq!(child.text_overflow, TextOverflow::Clip);
+        assert_eq!(child.line_clamp, None);
+    }
 }

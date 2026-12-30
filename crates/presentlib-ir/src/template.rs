@@ -235,11 +235,23 @@ impl TemplateSlideLayout {
 }
 
 /// `template-policy.json`: what a project accepts from its template, kept with the deck.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TemplateFidelityProfile {
+    #[default]
+    Strict,
+    Guided,
+    BrandOnly,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct TemplatePolicy {
     /// sha256 of every template revision the deck is accepted against.
     pub accepted_revisions: Vec<String>,
+    /// Default template conformance profile for commands that run fidelity checks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fidelity_profile: Option<TemplateFidelityProfile>,
     /// Font sizes in points approved for a placeholder type (`title`, `body`, ...) or `*`
     /// for any, in addition to the size the layout gives it.
     pub approved_sizes: HashMap<String, Vec<f32>>,

@@ -197,7 +197,7 @@ pub(crate) fn split_top_level_commas(input: &str) -> Vec<&str> {
     out
 }
 
-fn split_top_level_ws(input: &str) -> Vec<&str> {
+pub(crate) fn split_top_level_ws(input: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start: Option<usize> = None;
     let mut depth = 0usize;
@@ -299,6 +299,10 @@ pub(crate) fn expand_vars(input: &str, vars: &VarScope<'_>) -> Option<String> {
     substitute_vars(input, 0, &mut |name| vars.get(name).map(str::to_owned))
 }
 
+pub(crate) fn contains_var(input: &str) -> bool {
+    variable_start(input).is_some()
+}
+
 pub(crate) fn resolve_custom_properties<'a>(
     inherited: &'a VarScope<'a>,
     local: HashMap<String, String>,
@@ -348,13 +352,14 @@ impl VariableResolver<'_> {
             return self.inherited.get(name).map(str::to_owned);
         };
         if self.cyclic.contains(name) || self.depth >= MAX_VAR_EXPANSIONS {
-            return None;
+            return self.inherited.get(name).map(str::to_owned);
         }
         self.depth += 1;
         let result = match value.as_str() {
             "inherit" | "unset" => self.inherited.get(name).map(str::to_owned),
             "initial" => None,
-            _ => substitute_vars(value, 0, &mut |dependency| self.resolve(dependency)),
+            _ => substitute_vars(value, 0, &mut |dependency| self.resolve(dependency))
+                .or_else(|| self.inherited.get(name).map(str::to_owned)),
         };
         self.depth -= 1;
         self.cache.insert(name.to_owned(), result.clone());

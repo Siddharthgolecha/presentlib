@@ -34,6 +34,67 @@ fn part(pptx: &[u8], name: &str) -> String {
     xml
 }
 
+#[test]
+fn charts_and_subtle_text_follow_the_selected_template_theme() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("probe.html");
+    std::fs::write(&path, r#"<deck><slide>
+      <p style="color: subtle">Less emphasis</p>
+      <chart kind="column" categories="A,B" title="Native chart" show-values width="300pt" height="200pt">
+        <series values="3,5" label-color="text" />
+      </chart>
+      <chart kind="waterfall" title="Native waterfall" width="300pt" height="200pt"><item label="A" value="3" /></chart>
+    </slide></deck>"#).unwrap();
+    let deck = parse_deck_file_with_template(&path, Some(&fixture_dir().join("fixture-rev1.potx")))
+        .unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let bytes = render_pptx_bytes(&layout, None).unwrap();
+    let slide = part(&bytes, "ppt/slides/slide1.xml");
+    let document = roxmltree::Document::parse(&slide).unwrap();
+    let run = document
+        .descendants()
+        .find(|node| node.has_tag_name("t") && node.text() == Some("Less emphasis"))
+        .unwrap()
+        .parent()
+        .unwrap();
+    assert!(
+        run.descendants().any(|node| node.has_tag_name("schemeClr")
+            && node.attribute("val") == Some("tx1")
+            && node.children().any(
+                |alpha| alpha.has_tag_name("alpha") && alpha.attribute("val") == Some("62000")
+            )),
+        "{slide}"
+    );
+    let chart = part(&bytes, "ppt/charts/chart1.xml");
+    let document = roxmltree::Document::parse(&chart).unwrap();
+    let labels = document
+        .descendants()
+        .find(|node| node.has_tag_name("dLbls"))
+        .unwrap();
+    assert!(
+        labels
+            .descendants()
+            .any(|node| node.has_tag_name("latin") && node.attribute("typeface") == Some("+mn-lt")),
+        "{chart}"
+    );
+    assert!(part(&bytes, "ppt/charts/style2.xml").contains("typeface=\"+mn-lt\""));
+    let report = std::process::Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .args(["verify", "--native", "--template"])
+        .arg(fixture_dir().join("fixture-rev1.potx"))
+        .args(["-o"])
+        .arg(dir.path().join("verify"))
+        .arg(path)
+        .output()
+        .unwrap();
+    let report = String::from_utf8_lossy(&report.stdout);
+    assert!(
+        report
+            .lines()
+            .any(|line| line.contains("data label color=") && line.ends_with("1 / 1 / 0")),
+        "{report}"
+    );
+}
+
 /// Every `id="…"` of the given element name in `xml`.
 fn ids_of(xml: &str, element: &str) -> Vec<u64> {
     xml.split(&format!("<{element} "))
@@ -644,6 +705,10 @@ fn init_template_seeds_a_project_that_conforms() {
     let policy: presentlib_ir::TemplatePolicy =
         serde_json::from_slice(&std::fs::read(project.join("template-policy.json")).unwrap())
             .expect("policy");
+    assert_eq!(
+        policy.fidelity_profile,
+        Some(presentlib_ir::TemplateFidelityProfile::Guided)
+    );
     let sha = presentlib_parse::sha256_hex(&std::fs::read(rev(1)).unwrap());
     assert_eq!(policy.accepted_revisions, [sha]);
 
@@ -660,6 +725,129 @@ fn init_template_seeds_a_project_that_conforms() {
         "{stdout}"
     );
     assert!(stdout.contains("B 0 with own values"), "{stdout}");
+}
+
+#[test]
+fn fidelity_profiles_report_dimensions_and_gate_template_departures() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let project = dir.path().join("talk");
+    let init = presentlib(&[
+        "init".as_ref(),
+        project.as_os_str(),
+        "--template".as_ref(),
+        rev(1).as_os_str(),
+        "--no-previews".as_ref(),
+    ]);
+    assert!(
+        init.status.success(),
+        "{}",
+        String::from_utf8_lossy(&init.stderr)
+    );
+    let deck = project.join("deck.html");
+    let source = std::fs::read_to_string(&deck).unwrap();
+    let changed = source.replacen(
+        "<h1>What should the audience take away?</h1>",
+        "<h1 style=\"position:absolute;left:0pt;top:0pt;width:20pt;height:20pt\">What should the audience take away?</h1>",
+        1,
+    );
+    assert_ne!(source, changed, "found a generated title placeholder");
+    std::fs::write(&deck, changed).unwrap();
+
+    let default_profile = presentlib(&["lint".as_ref(), deck.as_os_str()]);
+    let default_output = String::from_utf8_lossy(&default_profile.stdout).into_owned()
+        + &String::from_utf8_lossy(&default_profile.stderr);
+    assert!(default_profile.status.success(), "{default_output}");
+    assert!(
+        default_output.contains("fidelity guided"),
+        "{default_output}"
+    );
+    assert!(
+        default_output.contains("7/7 slides conform"),
+        "{default_output}"
+    );
+
+    let legacy = presentlib(&[
+        "lint".as_ref(),
+        deck.as_os_str(),
+        "--template-fidelity".as_ref(),
+    ]);
+    let legacy_output = String::from_utf8_lossy(&legacy.stdout).into_owned()
+        + &String::from_utf8_lossy(&legacy.stderr);
+    assert!(legacy.status.success(), "{legacy_output}");
+
+    let run = |profile: &str| {
+        presentlib(&[
+            "lint".as_ref(),
+            deck.as_os_str(),
+            "--fidelity".as_ref(),
+            profile.as_ref(),
+        ])
+    };
+    let guided = run("guided");
+    let guided_output = String::from_utf8_lossy(&guided.stdout).into_owned()
+        + &String::from_utf8_lossy(&guided.stderr);
+    assert!(guided.status.success(), "{guided_output}");
+    assert!(guided_output.contains("[safe-area]"), "{guided_output}");
+    assert!(
+        guided_output.contains("text overflows box horizontally")
+            && guided_output.contains("text overflows box vertically"),
+        "{guided_output}"
+    );
+    assert!(guided_output.contains("Layout advisory"), "{guided_output}");
+    assert!(guided_output.contains("Theme "), "{guided_output}");
+    assert!(guided_output.contains("Master/Footer "), "{guided_output}");
+
+    let strict = run("strict");
+    let strict_output = String::from_utf8_lossy(&strict.stdout).into_owned()
+        + &String::from_utf8_lossy(&strict.stderr);
+    assert!(!strict.status.success(), "{strict_output}");
+    assert!(strict_output.contains("Layout failed"), "{strict_output}");
+    assert!(
+        strict_output.contains("text overflows box horizontally")
+            && strict_output.contains("text overflows box vertically"),
+        "{strict_output}"
+    );
+
+    let brand_only = run("brand-only");
+    let brand_output = String::from_utf8_lossy(&brand_only.stdout).into_owned()
+        + &String::from_utf8_lossy(&brand_only.stderr);
+    assert!(brand_only.status.success(), "{brand_output}");
+    assert!(brand_output.contains("Layout N/A"), "{brand_output}");
+    assert!(!brand_output.contains("[safe-area]"), "{brand_output}");
+    assert!(
+        brand_output.contains("text overflows box horizontally")
+            && brand_output.contains("text overflows box vertically"),
+        "{brand_output}"
+    );
+
+    let guided_output_path = project.join("guided.pptx");
+    let guided_build = presentlib(&[
+        "build".as_ref(),
+        deck.as_os_str(),
+        "--fidelity".as_ref(),
+        "guided".as_ref(),
+        "--output".as_ref(),
+        guided_output_path.as_os_str(),
+    ]);
+    assert!(
+        guided_build.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&guided_build.stdout),
+        String::from_utf8_lossy(&guided_build.stderr)
+    );
+    assert!(guided_output_path.is_file());
+
+    let strict_output_path = project.join("strict.pptx");
+    let strict_build = presentlib(&[
+        "build".as_ref(),
+        deck.as_os_str(),
+        "--fidelity".as_ref(),
+        "strict".as_ref(),
+        "--output".as_ref(),
+        strict_output_path.as_os_str(),
+    ]);
+    assert!(!strict_build.status.success());
+    assert!(!strict_output_path.exists());
 }
 
 #[test]
@@ -887,6 +1075,53 @@ fn extract_slide_normalizes_a_sample_against_its_layout() {
     let css = std::fs::read_to_string(out.join("slide-02.css")).unwrap();
     assert_eq!(css.trim(), ".sample2-1 {\n  font-size: 36pt;\n}");
     assert!(out.join("slide-02.svg").is_file());
+}
+
+#[test]
+fn extract_slide_keeps_the_signed_picture_crop() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("deck.html");
+    let pptx = dir.path().join("source.pptx");
+    let out = dir.path().join("samples");
+    image::RgbaImage::new(32, 32)
+        .save(dir.path().join("square.png"))
+        .unwrap();
+    std::fs::write(&source, r#"<deck><slide><img src="square.png" width="90pt" height="60pt" fit="stretch" crop="-10%, 15%, 0%, 5%" /></slide></deck>"#).unwrap();
+    let built = presentlib(&[
+        "build".as_ref(),
+        source.as_os_str(),
+        "-o".as_ref(),
+        pptx.as_os_str(),
+    ]);
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let original = std::fs::read(&pptx).unwrap();
+    assert!(
+        part(&original, "ppt/slides/slide1.xml")
+            .contains(r#"<a:srcRect l="5000" t="-10000" r="15000" b="0"/>"#)
+    );
+    let result = presentlib(&[
+        "template".as_ref(),
+        "extract-slide".as_ref(),
+        pptx.as_os_str(),
+        "1".as_ref(),
+        "--no-preview".as_ref(),
+        "-o".as_ref(),
+        out.as_os_str(),
+    ]);
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let html = std::fs::read_to_string(out.join("slide-01.html")).unwrap();
+    assert!(
+        html.contains(r#"fit="stretch" crop="-0.1 0.15 0 0.05""#),
+        "{html}"
+    );
 }
 
 #[test]
@@ -1814,5 +2049,50 @@ fn display_math_in_a_bound_text_slot() {
         equation
             .descendants()
             .any(|n| n.attribute("sz") == Some("2200"))
+    );
+}
+
+#[test]
+fn display_math_spacing_is_local_to_the_equation_paragraph() {
+    let (pptx, _) = build_on_rev1(
+        r#"<deck><slide layout="Light/Title and Content">
+          <h1 placeholder="title">Series</h1>
+          <p placeholder="idx:1">
+            <p>Before</p>
+            <math size="20" margin-top="7pt" margin-bottom="8pt">x</math>
+            <math size="20" margin-top="1pt" style="margin-top:0.4em;margin-bottom:12px">y</math>
+            <math>z</math>
+            <p>After</p>
+          </p>
+        </slide></deck>"#,
+    );
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    let doc = roxmltree::Document::parse(&xml).unwrap();
+    let body = doc
+        .descendants()
+        .find(|n| n.has_tag_name("txBody") && n.descendants().any(|t| t.text() == Some("Before")))
+        .unwrap();
+    let spacing = |row: roxmltree::Node<'_, '_>, name: &str| {
+        row.descendants()
+            .find(|n| n.has_tag_name((A_NS, name)))
+            .and_then(|el| el.first_element_child())
+            .filter(|el| el.has_tag_name((A_NS, "spcPts")))
+            .and_then(|el| el.attribute("val"))
+            .map(|val| val.parse::<i32>().unwrap())
+    };
+    let points: Vec<_> = body
+        .children()
+        .filter(|n| n.has_tag_name((A_NS, "p")))
+        .map(|row| (spacing(row, "spcBef"), spacing(row, "spcAft")))
+        .collect();
+    assert_eq!(
+        points,
+        [
+            (None, None),
+            (Some(700), Some(800)),
+            (Some(800), Some(900)),
+            (Some(0), Some(0)),
+            (None, None)
+        ]
     );
 }

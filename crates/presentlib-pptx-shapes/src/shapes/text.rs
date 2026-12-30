@@ -12,7 +12,7 @@ use presentlib_pptx_core::drawingml::{
     Insets, RECT_GEOM, fill_or_none, line_xml, node_name, shape_with_properties, shape_xfrm_xml,
 };
 
-use super::geometry::{box_geometry, emit_with_side_borders, rect_sp_pr};
+use super::geometry::{box_geometry, emit_layered_fill, emit_with_side_borders, rect_sp_pr};
 
 /// A bullet list node's content and presentation.
 pub struct BulletList<'a> {
@@ -54,33 +54,33 @@ pub fn emit_text_shape(
         && !(ln.style.position == presentlib_style::Position::Absolute
             && matches!(ln.style.width, Length::Auto));
     let body = build_tx_body(em, ln, paragraphs, wrap);
-    let sp_pr = rect_sp_pr(ln, &box_geometry(ln), None, true);
+    let geom = box_geometry(ln);
     emit_with_side_borders(em, id, ln, &ln.node.tag, |em, sid| {
-        let props = em.shape_props(sid, node_name(ln, &ln.node.tag), ln);
-        em.out.push_str(&shape_with_properties(
-            props,
-            true,
-            ln.placeholder_match.as_ref(),
-            &sp_pr,
-            &body,
-        ));
+        emit_layered_fill(em, sid, ln, &geom, |em, sid, overlay| {
+            let sp_pr = rect_sp_pr(ln, &geom, overlay, true);
+            let props = em.shape_props(sid, node_name(ln, &ln.node.tag), ln);
+            em.out.push_str(&shape_with_properties(
+                props,
+                true,
+                ln.placeholder_match.as_ref(),
+                &sp_pr,
+                &body,
+            ));
+        });
     });
 }
 
 pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, latex: &str) {
     let style = crate::text_body::RunStyle::for_node(ln, None);
-    let omml = presentlib_math::latex_to_omml_display_with_text_font(
+    let omml = presentlib_math::latex_to_omml_display_with_fonts(
         latex,
         ln.effective_font_size,
         &ln.style.color.to_ooxml_hex(),
         ln.style.text_align,
-        crate::text_body::math_text_typeface(&style, em.theme, None),
-    );
-    let sp_pr = format!(
-        "{xfrm}{RECT_GEOM}{fill}{line}",
-        xfrm = shape_xfrm_xml(ln),
-        fill = fill_or_none(&ln.style),
-        line = line_xml(&ln.style),
+        (
+            crate::text_body::math_text_typeface(&style, em.theme, None),
+            em.theme.math_font.as_deref().unwrap_or("Cambria Math"),
+        ),
     );
     let body = El::new("p:txBody")
         .child(body_pr("square", Insets::of(&ln.style), "ctr"))
@@ -92,14 +92,22 @@ pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, late
         )
         .to_xml();
     emit_with_side_borders(em, id, ln, "math", |em, sid| {
-        let props = em.shape_props(sid, node_name(ln, "math"), ln);
-        em.out.push_str(&shape_with_properties(
-            props,
-            true,
-            ln.placeholder_match.as_ref(),
-            &sp_pr,
-            &body,
-        ));
+        emit_layered_fill(em, sid, ln, RECT_GEOM, |em, sid, overlay| {
+            let sp_pr = format!(
+                "{xfrm}{RECT_GEOM}{fill}{line}",
+                xfrm = shape_xfrm_xml(ln),
+                fill = overlay.unwrap_or_else(|| fill_or_none(&ln.style)),
+                line = line_xml(&ln.style),
+            );
+            let props = em.shape_props(sid, node_name(ln, "math"), ln);
+            em.out.push_str(&shape_with_properties(
+                props,
+                true,
+                ln.placeholder_match.as_ref(),
+                &sp_pr,
+                &body,
+            ));
+        });
     });
 }
 
@@ -110,16 +118,18 @@ pub fn emit_bullets_shape(
     list: &BulletList<'_>,
 ) {
     let body = bullets_tx_body(em, ln, list);
-    let sp_pr = rect_sp_pr(ln, RECT_GEOM, None, false);
     emit_with_side_borders(em, id, ln, "bullets", |em, sid| {
-        let props = em.shape_props(sid, node_name(ln, "bullets"), ln);
-        em.out.push_str(&shape_with_properties(
-            props,
-            true,
-            ln.placeholder_match.as_ref(),
-            &sp_pr,
-            &body,
-        ));
+        emit_layered_fill(em, sid, ln, RECT_GEOM, |em, sid, overlay| {
+            let sp_pr = rect_sp_pr(ln, RECT_GEOM, overlay, false);
+            let props = em.shape_props(sid, node_name(ln, "bullets"), ln);
+            em.out.push_str(&shape_with_properties(
+                props,
+                true,
+                ln.placeholder_match.as_ref(),
+                &sp_pr,
+                &body,
+            ));
+        });
     });
 }
 

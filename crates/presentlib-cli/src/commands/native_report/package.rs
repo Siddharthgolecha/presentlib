@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Read, Seek};
 use std::path::Path;
 
@@ -18,6 +18,8 @@ pub(super) struct PackageScan {
     pub(super) playback: BTreeMap<usize, (Option<Transition>, SlideAdvance)>,
     pub(super) animations: BTreeMap<usize, super::animation::SlideAnimations>,
     pub(super) audio: BTreeMap<usize, Vec<AudioEvent>>,
+    pub(super) hidden_slides: Vec<usize>,
+    pub(super) start_slide_number: Option<i32>,
 }
 
 pub(super) fn read_part(
@@ -44,6 +46,39 @@ pub(super) fn parse_part(bytes: &[u8]) -> CliResult<roxmltree::Document<'_>> {
     )?)
 }
 
+pub(super) fn read_slide_relationships(
+    archive: &mut zip::ZipArchive<impl Read + Seek>,
+    slide: usize,
+    remaining: &mut u64,
+) -> CliResult<Option<Vec<u8>>> {
+    read_part(
+        archive,
+        &format!("ppt/slides/_rels/slide{slide}.xml.rels"),
+        remaining,
+    )
+}
+
+/// Internal relationships to XML files directly inside a sibling package directory.
+pub(super) fn internal_xml_targets<'a>(
+    relationships: Option<&'a roxmltree::Document<'_>>,
+    target_prefix: &str,
+) -> HashMap<&'a str, &'a str> {
+    relationships
+        .into_iter()
+        .flat_map(|doc| doc.root_element().children())
+        .filter(|node| node.has_tag_name("Relationship"))
+        .filter(|node| {
+            node.attribute("TargetMode")
+                .is_none_or(|mode| mode == "Internal")
+        })
+        .filter_map(|node| {
+            let id = node.attribute("Id")?;
+            let name = node.attribute("Target")?.strip_prefix(target_prefix)?;
+            (!name.contains(['/', '\\']) && name.ends_with(".xml")).then_some((id, name))
+        })
+        .collect()
+}
+
 pub(super) fn effective_transition(effect: Transition) -> Transition {
     Transition {
         speed: None,
@@ -58,7 +93,18 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
     let mut remaining = limits.zip_total_bytes;
     let mut scan = PackageScan::default();
     let mut media = audio::MediaCache::default();
-    let zoom = super::zoom::PresentationTargets::read(&mut archive, &mut remaining)?;
+    let mut models = HashMap::new();
+    let presentation = read_part(&mut archive, "ppt/presentation.xml", &mut remaining)?;
+    let presentation = presentation.as_deref().map(parse_part).transpose()?;
+    let zoom = presentation
+        .as_ref()
+        .map(super::zoom::PresentationTargets::from_presentation)
+        .unwrap_or_default();
+    scan.start_slide_number = presentation
+        .as_ref()
+        .and_then(|doc| doc.root_element().attribute("firstSlideNum"))
+        .map(str::parse)
+        .transpose()?;
     for index in 0..archive.len() {
         let part = archive.by_index(index)?;
         let name = part.name()?.into_owned();
@@ -72,13 +118,10 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
         let size = part.size();
         let xml = read_zip_part(part, size, &mut remaining)
             .map_err(|error| format!("{name}: {error}"))?;
-        let doc = roxmltree::Document::parse_with_options(
-            std::str::from_utf8(&xml)?,
-            roxmltree::ParsingOptions {
-                nodes_limit: u32::try_from(limits.template_nodes).unwrap_or(u32::MAX),
-                ..Default::default()
-            },
-        )?;
+        let doc = parse_part(&xml)?;
+        if matches!(doc.root_element().attribute("show"), Some("0" | "false")) {
+            scan.hidden_slides.push(slide);
+        }
         let counts = scan.slides.entry(slide).or_default();
         let effective_counts = scan.effective_slides.entry(slide).or_default();
         count_slide_signatures(&doc, counts, effective_counts);
@@ -92,6 +135,13 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
         )?);
         signatures.extend(doc.descendants().filter_map(video_timing_signature));
         signatures.extend(zoom.signatures(&doc));
+        signatures.extend(super::model3d::signatures(
+            &doc,
+            slide,
+            &mut archive,
+            &mut remaining,
+            &mut models,
+        )?);
         for key in signatures {
             *counts.entry(key.clone()).or_default() += 1;
             *effective_counts.entry(key).or_default() += 1;
@@ -132,6 +182,7 @@ pub(super) fn scan_package(path: &Path) -> CliResult<PackageScan> {
             *scan.combined.entry(key.clone()).or_default() += count;
         }
     }
+    scan.hidden_slides.sort_unstable();
     Ok(scan)
 }
 
@@ -193,11 +244,7 @@ pub(super) fn animation_targets<'a>(
                 .attribute("name")
                 .filter(|name| name.starts_with("!!"))
                 .unwrap_or("");
-            let text: String = shape
-                .descendants()
-                .filter(|node| node.has_tag_name("t"))
-                .filter_map(|node| node.text())
-                .collect();
+            let text = animation_target_text(shape);
             let desc = props.attribute("descr").unwrap_or("");
             let preset = props_frame.and_then(|frame| {
                 frame
@@ -226,6 +273,29 @@ pub(super) fn animation_targets<'a>(
         .collect()
 }
 
+fn animation_target_text(shape: roxmltree::Node<'_, '_>) -> String {
+    let mut bodies: Vec<String> = shape
+        .descendants()
+        .filter(|node| node.has_tag_name("txBody"))
+        .map(|body| {
+            body.descendants()
+                .filter(|node| node.has_tag_name("t"))
+                .filter(|node| {
+                    !node
+                        .ancestors()
+                        .any(|parent| parent.has_tag_name("Fallback"))
+                })
+                .filter_map(|node| node.text())
+                .collect()
+        })
+        .filter(|body: &String| !body.trim().is_empty())
+        .collect();
+    if shape.has_tag_name("grpSp") {
+        bodies.sort_unstable();
+    }
+    bodies.join("\u{1f}")
+}
+
 fn count_slide_signatures(
     doc: &roxmltree::Document<'_>,
     counts: &mut Counts,
@@ -233,6 +303,76 @@ fn count_slide_signatures(
 ) {
     for element in doc.descendants().filter(roxmltree::Node::is_element) {
         let local = element.tag_name().name();
+        if local == "custGeom" {
+            let is_picture_mask = element
+                .ancestors()
+                .any(|ancestor| ancestor.has_tag_name("pic"));
+            if let Some(paths) = element.children().find(|node| node.has_tag_name("pathLst")) {
+                for (path_index, path) in paths
+                    .children()
+                    .filter(|node| node.has_tag_name("path"))
+                    .enumerate()
+                {
+                    if is_picture_mask {
+                        let key = format!(
+                            "custGeom mask path[{path_index}] size={}x{}",
+                            path.attribute("w").unwrap_or(""),
+                            path.attribute("h").unwrap_or("")
+                        );
+                        *counts.entry(key.clone()).or_default() += 1;
+                        *effective.entry(key).or_default() += 1;
+                    }
+                    for (command_index, command) in
+                        path.children().filter(|n| n.is_element()).enumerate()
+                    {
+                        let points = command
+                            .children()
+                            .filter(|point| point.has_tag_name("pt"))
+                            .map(|point| {
+                                format!(
+                                    "{},{}",
+                                    point.attribute("x").unwrap_or(""),
+                                    point.attribute("y").unwrap_or("")
+                                )
+                            })
+                            .collect::<Vec<_>>()
+                            .join(";");
+                        let key = format!(
+                            "custGeom path[{path_index}] command[{command_index}] {} {points}",
+                            command.tag_name().name()
+                        );
+                        *counts.entry(key.clone()).or_default() += 1;
+                        *effective.entry(key).or_default() += 1;
+                    }
+                }
+            }
+            if let Some(sites) = element.children().find(|node| node.has_tag_name("cxnLst")) {
+                for (index, site) in sites
+                    .children()
+                    .filter(|node| node.has_tag_name("cxn"))
+                    .enumerate()
+                {
+                    let position = site.children().find(|node| node.has_tag_name("pos"));
+                    let angle = site.attribute("ang").unwrap_or("");
+                    let x = position.and_then(|node| node.attribute("x")).unwrap_or("");
+                    let y = position.and_then(|node| node.attribute("y")).unwrap_or("");
+                    let key = format!("custGeom site[{index}] ang={angle} x={x} y={y}");
+                    *counts.entry(key.clone()).or_default() += 1;
+                    *effective.entry(key).or_default() += 1;
+                }
+            }
+            if let Some(rect) = element.children().find(|node| node.has_tag_name("rect")) {
+                let bounds = ["l", "t", "r", "b"].map(|name| rect.attribute(name).unwrap_or(""));
+                if bounds != ["l", "t", "r", "b"] {
+                    let key = format!(
+                        "custGeom text-rect l={} t={} r={} b={}",
+                        bounds[0], bounds[1], bounds[2], bounds[3]
+                    );
+                    *counts.entry(key.clone()).or_default() += 1;
+                    *effective.entry(key).or_default() += 1;
+                }
+            }
+        }
         for name in match local {
             "bodyPr" => &["numCol", "spcCol", "vert"][..],
             "pPr" => &["marL", "indent"],
@@ -267,11 +407,24 @@ fn effective_signature(element: roxmltree::Node<'_, '_>, key: String) -> Option<
         "headEnd" | "tailEnd" if element.attribute("type").is_none_or(|kind| kind == "none") => {
             None
         }
+        "gd" if default_elbow_adjustment(element) => None,
         "gd" => Some(round_rect_radius(element).map_or(key, |radius| {
             format!("roundRect corner-radius={radius:.2}pt")
         })),
         _ => Some(key),
     }
+}
+
+fn default_elbow_adjustment(guide: roxmltree::Node<'_, '_>) -> bool {
+    guide.attribute("name") == Some("adj1")
+        && guide.attribute("fmla") == Some("val 50000")
+        && guide.parent().is_some_and(|adjustments| {
+            adjustments.has_tag_name("avLst")
+                && adjustments.parent().is_some_and(|geometry| {
+                    geometry.has_tag_name("prstGeom")
+                        && geometry.attribute("prst") == Some("bentConnector3")
+                })
+        })
 }
 
 /// A roundRect's adjustment scales with its shorter side, so a reflow can change the raw
@@ -316,6 +469,8 @@ fn signature_fields(
         "gd" => Some(&["name", "fmla"]),
         "animEffect" => Some(&["transition", "filter"]),
         "headEnd" | "tailEnd" => Some(&["type", "w", "len"]),
+        "stCxn" | "endCxn" => Some(&["id", "idx"]),
+        "srcRect" => Some(&["l", "t", "r", "b"]),
         "ph" => Some(&["type", "idx"]),
         "blipFill"
             if element
@@ -336,7 +491,29 @@ mod tests {
 
     use presentlib_ir::security::{CompileOptions, ResourceLimits};
 
-    use super::{Counts, count_slide_signatures, scan_package};
+    use super::{Counts, count_slide_signatures, internal_xml_targets, scan_package};
+
+    #[test]
+    fn related_xml_targets_are_internal_files_in_the_requested_directory() {
+        let doc = roxmltree::Document::parse(
+            r#"<Relationships>
+                <Relationship Id="default" Target="../charts/chart1.xml"/>
+                <Relationship Id="internal" TargetMode="Internal" Target="../charts/chart2.xml"/>
+                <Relationship Id="external" TargetMode="External" Target="../charts/chart3.xml"/>
+                <Relationship Id="diagram" Target="../diagrams/data1.xml"/>
+                <Relationship Id="nested" Target="../charts/sub/chart4.xml"/>
+                <Relationship Id="backslash" Target="../charts/sub\chart5.xml"/>
+                <Relationship Id="binary" Target="../charts/chart6.bin"/>
+                <Relationship Target="../charts/chart7.xml"/>
+            </Relationships>"#,
+        )
+        .unwrap();
+        let targets = internal_xml_targets(Some(&doc), "../charts/");
+        assert_eq!(targets.len(), 2);
+        assert_eq!(targets["default"], "chart1.xml");
+        assert_eq!(targets["internal"], "chart2.xml");
+        assert!(internal_xml_targets(None, "../charts/").is_empty());
+    }
 
     #[test]
     fn reports_effective_round_radius_and_ignores_inactive_arrowheads() {
@@ -361,6 +538,20 @@ mod tests {
         assert!(!original.contains_key("headEnd type=none"));
         assert_eq!(original, rebuilt);
         assert_ne!(original, changed);
+    }
+
+    #[test]
+    fn effective_elbow_signature_ignores_only_the_default_adjustment() {
+        let xml = r#"<sp><prstGeom prst="bentConnector3"><avLst>
+          <gd name="adj1" fmla="val 50000"/><gd name="adj1" fmla="val 30000"/>
+        </avLst></prstGeom></sp>"#;
+        let doc = roxmltree::Document::parse(xml).unwrap();
+        let mut raw = Counts::new();
+        let mut effective = Counts::new();
+        count_slide_signatures(&doc, &mut raw, &mut effective);
+        assert!(raw.contains_key("gd name=adj1 fmla=val 50000"));
+        assert!(!effective.contains_key("gd name=adj1 fmla=val 50000"));
+        assert!(effective.contains_key("gd name=adj1 fmla=val 30000"));
     }
 
     #[test]
@@ -436,5 +627,85 @@ mod tests {
                 ),
             ])
         );
+    }
+
+    #[test]
+    fn custom_geometry_signatures_detect_site_reordering_and_text_bound_changes() {
+        let count = |sites: &str, rectangle: &str| {
+            let xml = format!(
+                r#"<slide><custGeom><cxnLst>{sites}</cxnLst><rect {rectangle}/></custGeom></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut signatures = Counts::new();
+            count_slide_signatures(&doc, &mut signatures, &mut Counts::new());
+            signatures
+        };
+        let sites =
+            r#"<cxn ang="0"><pos x="0" y="vc"/></cxn><cxn ang="cd2"><pos x="r" y="vc"/></cxn>"#;
+        let source = count(sites, r#"l="20" t="10" r="r-20" b="b-10""#);
+        let reordered = count(
+            r#"<cxn ang="cd2"><pos x="r" y="vc"/></cxn><cxn ang="0"><pos x="0" y="vc"/></cxn>"#,
+            r#"l="20" t="10" r="r-20" b="b-10""#,
+        );
+        let changed = count(sites, r#"l="20" t="12" r="r-20" b="b-10""#);
+        assert_ne!(source, reordered);
+        assert_ne!(source, changed);
+        assert!(source.contains_key("custGeom site[0] ang=0 x=0 y=vc"));
+        assert!(source.contains_key("custGeom text-rect l=20 t=10 r=r-20 b=b-10"));
+    }
+
+    #[test]
+    fn custom_geometry_signatures_detect_quadratic_command_and_control_point_loss() {
+        let signatures = |command: &str| {
+            let xml = format!(
+                r#"<slide><custGeom><pathLst><path w="200" h="100"><moveTo><pt x="0" y="0"/></moveTo>{command}<close/></path></pathLst></custGeom></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut result = Counts::new();
+            count_slide_signatures(&doc, &mut result, &mut Counts::new());
+            result
+        };
+        let quadratic =
+            signatures(r#"<quadBezTo><pt x="100" y="20"/><pt x="200" y="100"/></quadBezTo>"#);
+        let changed =
+            signatures(r#"<quadBezTo><pt x="100" y="21"/><pt x="200" y="100"/></quadBezTo>"#);
+        let cubic = signatures(
+            r#"<cubicBezTo><pt x="50" y="20"/><pt x="150" y="80"/><pt x="200" y="100"/></cubicBezTo>"#,
+        );
+        assert_ne!(quadratic, changed);
+        assert_ne!(quadratic, cubic);
+        assert!(quadratic.contains_key("custGeom path[0] command[1] quadBezTo 100,20;200,100"));
+    }
+
+    #[test]
+    fn picture_crop_signatures_detect_a_changed_source_rectangle() {
+        let signatures = |left: &str| {
+            let xml = format!(
+                r#"<slide><blipFill><srcRect l="{left}" t="5000" r="23000" b="7000"/></blipFill></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut result = Counts::new();
+            count_slide_signatures(&doc, &mut result, &mut Counts::new());
+            result
+        };
+        let source = signatures("12000");
+        assert_ne!(source, signatures("11000"));
+        assert!(source.contains_key("srcRect l=12000 t=5000 r=23000 b=7000"));
+    }
+
+    #[test]
+    fn picture_mask_signatures_include_path_dimensions() {
+        let signatures = |width: &str| {
+            let xml = format!(
+                r#"<slide><pic><spPr><custGeom><pathLst><path w="{width}" h="100"/></pathLst></custGeom></spPr></pic></slide>"#
+            );
+            let doc = roxmltree::Document::parse(&xml).unwrap();
+            let mut result = Counts::new();
+            count_slide_signatures(&doc, &mut result, &mut Counts::new());
+            result
+        };
+        let source = signatures("200");
+        assert_ne!(source, signatures("201"));
+        assert!(source.contains_key("custGeom mask path[0] size=200x100"));
     }
 }

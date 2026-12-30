@@ -118,13 +118,36 @@ fn check_element(
                 &mut report,
             );
         }
-        "shape" => check_value(
-            first_attribute(el, &["kind", "shape", "type"]),
-            tag,
-            "using rect",
-            |v| ShapeKind::parse_html_name(v).is_some(),
-            &mut report,
-        ),
+        "shape" => {
+            check_value(
+                first_attribute(el, &["kind", "shape", "type"]),
+                tag,
+                "using rect",
+                |v| ShapeKind::parse_html_name(v).is_some(),
+                &mut report,
+            );
+            if el
+                .attrs
+                .get(presentlib_ir::freeform::ATTRIBUTE)
+                .is_some_and(|value| {
+                    presentlib_ir::freeform::FreeformGeometry::parse(value).is_none()
+                })
+            {
+                report("Invalid freeform-geometry on <shape>; drawing the preset shape".into());
+            }
+            if el
+                .attrs
+                .get(presentlib_ir::freeform::NATIVE_ATTRIBUTE)
+                .is_some_and(|value| {
+                    presentlib_ir::freeform::NativeGeometryMetadata::parse(value).is_none()
+                })
+            {
+                report(
+                    "Invalid native-geometry on <shape>; native guides and handles will be omitted"
+                        .into(),
+                );
+            }
+        }
         "icon" => check_value(
             first_attribute(el, &["name"]),
             tag,
@@ -174,6 +197,13 @@ pub(super) fn check_deck_attributes(el: &RawElement, out: &mut Vec<Diagnostic>) 
         "deck",
         "using 16:9",
         |v| SlideSize::try_parse(v).is_some(),
+        &mut report,
+    );
+    check_value(
+        first_attribute(el, &["start-slide-number"]),
+        "deck",
+        "using the default starting slide number 1",
+        |v| v.parse::<u16>().is_ok_and(|n| n <= 32_767),
         &mut report,
     );
     check_value(
@@ -235,30 +265,64 @@ animate-group aria-hidden aria-label arrow arrow-end arrow-end-length arrow-end-
 arrow-start-length arrow-start-width assistant author autofit autoplay autoscale axis background
 background-audio background-audio-loop background-audio-slides bg bind border border-bottom-color
 border-color border-left-color border-radius border-right-color border-top-color border-width borders
-bullet-char categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
+bullet-char caption-placement categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
-crop dashed datetime decorative description dir direction disabled display-eq display-r2 download
+crop dashed datetime decorative default description dir direction disabled display-eq display-r2 download
 dx dy elbow-bend engine fill first-angle first-line-indent fit flex font font-family font-size footers
-font-weight for format from from-anchor gap gap-width gridline-color gridline-dash gridline-width
+font-weight for format freeform-geometry from from-anchor from-site gap gap-width gridline-color gridline-dash gridline-width
 gridlines group h guidance-from hanging-indent header-fill header_fill headers height hidden high highlight
 highlight-lines hole href id image img indent item-gap justify justify-content keywords kind label
-label-color label-interval label-points labels lang language layout left left-label line line-cap
+connect-points label-color label-interval label-points label-position label-size labels lang language layout left left-label line line-cap
 line-height line-join line-numbers line-width line_numbers loading log-base loop low
-major-gridlines major-interval major-tick major-tick-mark major-unit margin marker mask-polygon master max media min
+major-gridlines major-interval major-tick major-tick-mark major-unit margin margin-bottom margin-top marker mask-path mask-polygon master max media min
+margin-block margin-block-end margin-block-start margin-inline margin-inline-end margin-inline-start
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
-morph-id multiple muted name no-footer no-header no-master no-return-to-zoom notes numbering
-numbering-start opacity open optimum order orientation output padding paragraph-margin path period
-placeholder plus point points pos position poster pptx preset preview private quick-style radius
+morph-id multiple muted name namespace no-footer no-header no-master no-return-to-zoom notes numbering
+native-geometry numbering-start opacity open optimum order orientation output padding paragraph-margin path period
+native-view pitch placeholder plus point points pos position poster pptx preset preview private quick-style radius roll
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
+padding-block padding-block-end padding-block-start padding-inline padding-inline-end padding-inline-start
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
-show-percent show-values size sizes slide slide-number slot smartart smooth span src srcset start
-stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
+yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
+start-slide-number stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
 text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
-title to to-anchor top top-label total track transition transition-dir transition-direction
+title to to-anchor to-site top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values
 variant vertical vertical-align viewbox visible w weight width wrap x x-axis x-axis-labels
 x-values x1 x2 xmlns y y-axis y-axis-labels y1 y2 zebra
 ";
+
+const CSS_PROPERTIES_NOT_HTML_ATTRIBUTES: &[&str] = &[
+    "box-shadow",
+    "min-width",
+    "max-width",
+    "min-height",
+    "max-height",
+    "border-top",
+    "border-right",
+    "border-bottom",
+    "border-left",
+    "padding-top",
+    "padding-right",
+    "padding-bottom",
+    "padding-left",
+    "padding-inline",
+    "padding-inline-start",
+    "padding-inline-end",
+    "padding-block",
+    "padding-block-start",
+    "padding-block-end",
+    "margin-right",
+    "margin-left",
+    "margin-inline",
+    "margin-inline-start",
+    "margin-inline-end",
+    "margin-block",
+    "margin-block-start",
+    "margin-block-end",
+    "grid-template-columns",
+    "grid-template-rows",
+];
 
 fn unknown_attribute(tag: &str, name: &str) -> Option<Option<&'static str>> {
     match (tag, name) {
@@ -293,10 +357,26 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
     names.sort_unstable();
     for name in names {
         match (tag, name) {
+            ("img" | "image" | "picture" | "svg", "crop") if el.attrs.get(name).is_some_and(|value| super::util::parse_crop_rect(value).is_none()) => {
+                report("Invalid crop rectangle; use one to four fractions or percentages with a nonempty source area.".into());
+            }
+            ("tr", name) if name.starts_with("reveal-") || name.starts_with("animate-") || name == "animate" => {
+                report(format!("'{name}' on <tr> is ignored. Animate the <table> or use separate objects to reveal rows."));
+            }
             ("img" | "image" | "picture", "mask-polygon")
                 if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse(value).is_none()) =>
             {
                 report("Invalid mask-polygon on picture; expected width,height followed by at least three x,y points inside the bounds.".into());
+            }
+            ("img" | "image" | "picture", "mask-path")
+                if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value).is_none()) =>
+            {
+                report("Invalid mask-path on picture; expected closed M/L/Q/C paths separated by '|', with integer coordinates inside the declared bounds.".into());
+            }
+            ("img" | "image" | "picture", "mask-path")
+                if el.attrs.get(name).and_then(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value)).is_some_and(|mask| mask.paths.len() > 1) =>
+            {
+                report("Compound mask-path uses even-odd holes in SVG preview; PowerPoint DrawingML preserves separate paths but does not define them as a knockout.".into());
             }
             ("slide", "theme" | "size") => {
                 report(format!("'{name}' on <slide> is ignored. Set it on <deck>."));
@@ -304,28 +384,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
             ("box", "layout") => report(
                 "'layout' on <box> is ignored. Use a container such as <row> or <column>.".into(),
             ),
-            (
-                _,
-                "box-shadow"
-                | "min-width"
-                | "max-width"
-                | "min-height"
-                | "max-height"
-                | "border-top"
-                | "border-right"
-                | "border-bottom"
-                | "border-left"
-                | "padding-top"
-                | "padding-right"
-                | "padding-bottom"
-                | "padding-left"
-                | "margin-top"
-                | "margin-right"
-                | "margin-bottom"
-                | "margin-left"
-                | "grid-template-columns"
-                | "grid-template-rows",
-            ) => report(format!(
+            (_, name) if CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name) => report(format!(
                 "CSS property '{name}' on <{tag}> is ignored as an attribute. Use a stylesheet or style=\"…\"."
             )),
             ("chart", "labels") if el.attrs.get(name).is_some_and(|value| {
@@ -473,6 +532,7 @@ const KNOWN_TAGS: &[&str] = &[
     "image",
     "picture",
     "source",
+    "track",
     "connector",
     "hr",
     "divider",
@@ -485,6 +545,7 @@ const KNOWN_TAGS: &[&str] = &[
     "svg",
     "icon",
     "video",
+    "model3d",
     "audio",
     "chart",
     "categories",
@@ -579,5 +640,36 @@ pub(super) fn collect_native_advisories(
     }
     for child in node.children() {
         collect_native_advisories(child, slide, out);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CSS_PROPERTIES_NOT_HTML_ATTRIBUTES, KNOWN_ATTRIBUTES, unknown_attribute};
+
+    #[test]
+    fn logical_spacing_names_are_css_properties_not_html_attributes() {
+        for name in [
+            "margin-inline",
+            "margin-inline-start",
+            "margin-inline-end",
+            "margin-block",
+            "margin-block-start",
+            "margin-block-end",
+            "padding-inline",
+            "padding-inline-start",
+            "padding-inline-end",
+            "padding-block",
+            "padding-block-start",
+            "padding-block-end",
+        ] {
+            assert!(
+                KNOWN_ATTRIBUTES
+                    .split_ascii_whitespace()
+                    .any(|known| known == name)
+            );
+            assert!(CSS_PROPERTIES_NOT_HTML_ATTRIBUTES.contains(&name));
+            assert_eq!(unknown_attribute("box", name), None);
+        }
     }
 }

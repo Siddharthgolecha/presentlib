@@ -11,8 +11,8 @@ use presentlib_svg::{DEFAULT_PREVIEW_BYTE_LIMIT, SvgOptions, render_deck_svgs_bo
 
 use crate::diagrams::DiagramHost;
 use crate::pipeline::{
-    CliResult, DeckSource, compile_layout_with, has_errors, has_strict_diagnostics,
-    print_diagnostics,
+    CliResult, DeckSource, FidelityProfileArg, compile_layout_with, has_errors,
+    has_strict_diagnostics, print_diagnostics, selected_fidelity_profile,
 };
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 
@@ -51,10 +51,16 @@ pub(crate) struct BuildArgs {
     /// corporate template, also run the template checks of `lint --template-fidelity`.
     #[arg(long)]
     strict: bool,
+    /// Fail if unsupported HTML or CSS inputs are skipped or lowered.
+    #[arg(long)]
+    fail_on_unsupported: bool,
     /// Skip the template checks that `--strict` runs on a templated deck, as
     /// `<deck template-fidelity="off">` does for one deck.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "fidelity")]
     no_template_fidelity: bool,
+    /// Select template checks: strict, guided, or brand-only.
+    #[arg(long, value_enum, conflicts_with = "no_template_fidelity")]
+    fidelity: Option<FidelityProfileArg>,
     /// Local configuration for optional draw.io, Mermaid and custom diagram providers
     #[arg(long)]
     diagram_config: Option<PathBuf>,
@@ -79,16 +85,44 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
 
     super::lint::check_slide_links(&mut laid);
     crate::pipeline::check_template_reuse(&mut laid, &args.input)?;
-    let summary = if args.strict && !args.no_template_fidelity {
-        crate::pipeline::run_template_conformance(&mut laid, &args.input, false)?
+    let selected = selected_fidelity_profile(
+        &args.input,
+        laid.template_pkg.is_some(),
+        args.fidelity,
+        args.strict,
+        false,
+        args.no_template_fidelity,
+    )?;
+    let conformance = if let Some((profile, explicit, _)) = selected {
+        crate::pipeline::run_template_conformance(&mut laid, &args.input, explicit, profile)?
     } else {
         None
     };
-    print_diagnostics(&laid.diagnostics);
-    if let Some(summary) = &summary {
-        println!("{summary}");
+    if args.fail_on_unsupported {
+        crate::pipeline::enforce_compatibility(&mut laid.diagnostics);
     }
-    if has_errors(&laid.diagnostics) || (args.strict && has_strict_diagnostics(&laid.diagnostics)) {
+    print_diagnostics(&laid.diagnostics);
+    if let Some(result) = &conformance {
+        println!("{}", result.summary);
+    }
+    let profile_failed = conformance.as_ref().is_some_and(|result| result.failed)
+        && selected.is_some_and(|(_, _, gate)| gate);
+    let out_path = args
+        .output
+        .unwrap_or_else(|| args.input.with_extension("pptx"));
+    let strict_failed = args.strict && has_strict_diagnostics(&laid.diagnostics);
+    if has_errors(&laid.diagnostics) || profile_failed || strict_failed {
+        let reason = if has_errors(&laid.diagnostics) {
+            "errors"
+        } else if profile_failed {
+            "template conformance failed"
+        } else {
+            "--strict rejected warnings"
+        };
+        eprintln!(
+            "error: build stopped ({reason}); no new PPTX was written to {}. Any existing file there is from a previous build.",
+            out_path.display()
+        );
         return Ok(ExitCode::FAILURE);
     }
 
@@ -97,9 +131,6 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         check_reused_previews(&laid, args.input.parent())?;
     }
 
-    let out_path = args
-        .output
-        .unwrap_or_else(|| args.input.with_extension("pptx"));
     write_pptx_file(&laid, &out_path, args.input.parent())?;
     println!(
         "wrote {} ({} slides in {:.1}ms)",
@@ -183,6 +214,57 @@ mod tests {
     use presentlib_layout::LayoutOptions;
     use presentlib_svg::render_deck_svgs;
     use tempfile::tempdir;
+
+    #[test]
+    fn png_export_resolves_css_face_aliases() {
+        let temp = tempdir().unwrap();
+        let fonts = presentlib_fonts::bundled_database();
+        let face = fonts
+            .faces()
+            .find(|face| {
+                face.families
+                    .iter()
+                    .any(|(name, _)| name == "Liberation Mono")
+                    && face.weight.0 == 400
+                    && face.style == cosmic_text::fontdb::Style::Normal
+            })
+            .unwrap();
+        let font = presentlib_layout::LoadedFont {
+            family: "Presentlib PNG Alias".into(),
+            weight: presentlib_ir::Weight::Regular,
+            italic: false,
+            embed: false,
+            ext: "ttf".into(),
+            bytes: fonts
+                .with_face_data(face.id, |bytes, _| bytes.to_vec())
+                .unwrap(),
+        };
+        let svg = |name: &str| {
+            format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="240" height="60"><text x="5" y="40" font-size="28" font-family="{name}">iiiiMMMM</text></svg>"#
+            )
+        };
+        let render = |path: &str, name: &str, loaded_fonts: &[presentlib_layout::LoadedFont]| {
+            let path = temp.path().join(path);
+            write_pngs(
+                &[svg(name)],
+                &path,
+                PngExport {
+                    scale: 1.0,
+                    asset_dir: None,
+                    loaded_fonts,
+                },
+            )
+            .unwrap();
+            std::fs::read(path.join("slide-1.png")).unwrap()
+        };
+        let alias = render("alias", &font.family, std::slice::from_ref(&font));
+        assert_eq!(
+            alias,
+            render("canonical", "Liberation Mono", std::slice::from_ref(&font))
+        );
+        assert_ne!(alias, render("fallback", &font.family, &[]));
+    }
 
     #[test]
     fn direct_png_and_pdf_exports_preserve_contract_assets_and_vectors() {

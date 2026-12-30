@@ -13,6 +13,7 @@ mod animation;
 mod audio;
 mod charts;
 mod feature;
+pub(super) mod model3d;
 mod package;
 mod smartart;
 mod zoom;
@@ -30,6 +31,8 @@ pub(super) struct NativeReport {
     pub rebuilt: Counts,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub transitions: Vec<TransitionComparison>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    slide_settings: Option<SlideSettingsComparison>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     animations: Vec<animation::Comparison>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -44,6 +47,10 @@ impl NativeReport {
     pub(super) fn has_loss(&self) -> bool {
         !self.lost.is_empty()
             || self
+                .slide_settings
+                .as_ref()
+                .is_some_and(|settings| settings.preserved == Some(false))
+            || self
                 .transitions
                 .iter()
                 .any(|entry| entry.preserved == Some(false))
@@ -56,6 +63,39 @@ impl NativeReport {
                 .iter()
                 .any(|entry| entry.preserved == Some(false))
     }
+}
+
+#[derive(Serialize)]
+struct SlideSettingsComparison {
+    start_slide_number: i32,
+    hidden_slides: Vec<usize>,
+    rebuilt_start_slide_number: Option<i32>,
+    rebuilt_hidden_slides: Option<Vec<usize>>,
+    preserved: Option<bool>,
+}
+
+fn compare_slide_settings(
+    emitted: &PackageScan,
+    rebuilt: &PackageScan,
+    can_compare: bool,
+) -> Option<SlideSettingsComparison> {
+    let number = emitted.start_slide_number.unwrap_or(1);
+    let rebuilt_number = rebuilt.start_slide_number.unwrap_or(1);
+    if number == 1
+        && rebuilt_number == 1
+        && emitted.hidden_slides.is_empty()
+        && rebuilt.hidden_slides.is_empty()
+    {
+        return None;
+    }
+    Some(SlideSettingsComparison {
+        start_slide_number: number,
+        hidden_slides: emitted.hidden_slides.clone(),
+        rebuilt_start_slide_number: can_compare.then_some(rebuilt_number),
+        rebuilt_hidden_slides: can_compare.then(|| rebuilt.hidden_slides.clone()),
+        preserved: can_compare
+            .then(|| number == rebuilt_number && emitted.hidden_slides == rebuilt.hidden_slides),
+    })
 }
 
 #[derive(Serialize)]
@@ -145,9 +185,11 @@ pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> 
         rebuild_error.is_none(),
     );
     let audio = audio::compare(&emitted.audio, &rebuilt.audio, rebuild_error.is_none());
+    let slide_settings = compare_slide_settings(&emitted, &rebuilt, rebuild_error.is_none());
     Ok(NativeReport {
         features,
         transitions,
+        slide_settings,
         animations,
         audio,
         emitted: emitted.combined,
@@ -166,9 +208,8 @@ fn rebuild_package(project_dir: &Path) -> CliResult<PackageScan> {
         .without_scripts()
         .without_external_diagrams();
     let deck = options.run(|| presentlib_parse::parse_deck_file(&project_dir.join("deck.html")))?;
-    let styled = presentlib_style::style_deck(&deck);
-    let layout = presentlib_layout::layout_deck_with(
-        &styled,
+    let layout = presentlib_layout::resolve_deck_layout(
+        &deck,
         presentlib_layout::LayoutOptions {
             base_dir: Some(project_dir),
             ..Default::default()
@@ -180,6 +221,20 @@ fn rebuild_package(project_dir: &Path) -> CliResult<PackageScan> {
 }
 
 pub(super) fn print(report: &NativeReport) {
+    if let Some(settings) = &report.slide_settings {
+        println!(
+            "Slide settings: first slide number {}, hidden physical slides {:?}",
+            settings.start_slide_number, settings.hidden_slides
+        );
+        match (settings.preserved, &settings.rebuilt_hidden_slides) {
+            (Some(true), _) => println!("  Preserved on rebuild"),
+            (Some(false), Some(hidden)) => println!(
+                "  Changed on rebuild: first slide number {}, hidden physical slides {hidden:?}",
+                settings.rebuilt_start_slide_number.unwrap_or(1)
+            ),
+            _ => println!("  Rebuild unavailable"),
+        }
+    }
     for feature in &report.features {
         println!(
             "Slide {} <{}> {}={} ({:?})",
@@ -228,5 +283,49 @@ pub(super) fn print(report: &NativeReport) {
             print!(" [{element}]");
         }
         println!(": {}: {}", warning.ooxml_tag, warning.message);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn slide_settings_detect_changed_number_or_visibility() {
+        let emitted = PackageScan {
+            start_slide_number: Some(8),
+            hidden_slides: vec![2],
+            ..Default::default()
+        };
+        for (number, hidden) in [(Some(8), vec![3]), (None, vec![2])] {
+            let rebuilt = PackageScan {
+                start_slide_number: number,
+                hidden_slides: hidden,
+                ..Default::default()
+            };
+            assert_eq!(
+                compare_slide_settings(&emitted, &rebuilt, true)
+                    .unwrap()
+                    .preserved,
+                Some(false)
+            );
+        }
+        assert!(
+            compare_slide_settings(
+                &PackageScan::default(),
+                &PackageScan {
+                    start_slide_number: Some(1),
+                    ..Default::default()
+                },
+                true
+            )
+            .is_none()
+        );
+        assert_eq!(
+            compare_slide_settings(&emitted, &PackageScan::default(), false)
+                .unwrap()
+                .preserved,
+            None
+        );
     }
 }

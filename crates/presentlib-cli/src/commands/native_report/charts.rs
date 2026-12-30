@@ -1,6 +1,5 @@
 //! Chart settings that must survive decompile and rebuild.
 
-use std::collections::HashMap;
 use std::io::{Read, Seek};
 
 use roxmltree::{Document, Node};
@@ -8,7 +7,7 @@ use zip::ZipArchive;
 
 use crate::pipeline::CliResult;
 
-use super::package::{parse_part, read_part};
+use super::package::{internal_xml_targets, parse_part, read_part, read_slide_relationships};
 
 const CHART: &str = "http://schemas.openxmlformats.org/drawingml/2006/chart";
 const CHARTEX: &str = "http://schemas.microsoft.com/office/drawing/2014/chartex";
@@ -27,26 +26,10 @@ pub(super) fn signatures(
     if charts.is_empty() {
         return Ok(Vec::new());
     }
-    let rels = read_part(
-        archive,
-        &format!("ppt/slides/_rels/slide{slide}.xml.rels"),
-        remaining,
-    )?;
+    let rels = read_slide_relationships(archive, slide, remaining)?;
     let rels = rels.as_deref().map(parse_part).transpose()?;
-    let targets: HashMap<_, _> = rels
-        .iter()
-        .flat_map(|doc| doc.root_element().children())
-        .filter(|node| node.has_tag_name("Relationship"))
-        .filter(|node| {
-            node.attribute("TargetMode")
-                .is_none_or(|mode| mode == "Internal")
-        })
-        .filter_map(|node| {
-            let target = node.attribute("Target")?.strip_prefix("../charts/")?;
-            (!target.contains(['/', '\\']) && target.ends_with(".xml"))
-                .then_some((node.attribute("Id")?, target))
-        })
-        .collect();
+    let targets = internal_xml_targets(rels.as_ref(), "../charts/");
+
     let mut out = Vec::new();
     for (ordinal, chart) in charts.into_iter().enumerate() {
         if let Some(part) = chart.attribute((REL, "id")).and_then(|id| targets.get(id))
@@ -105,6 +88,11 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
         }
         if name == "valAx" || name == "dateAx" {
             let pos = val(node, "axPos").unwrap_or("?");
+            if let Some(format) =
+                child(node, "numFmt").and_then(|format| format.attribute("formatCode"))
+            {
+                out.push(format!("chart {ordinal} axis {pos} format={format:?}"));
+            }
             for unit in ["majorUnit", "minorUnit"] {
                 push_number(
                     out,
@@ -152,8 +140,20 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
                     out.push(format!("{prefix} smooth={mode}"));
                 }
                 if name == "scatterChart" {
-                    push_scatter_error_bars(s, &prefix, out);
+                    let connect = child(s, "spPr")
+                        .and_then(|props| props.children().find(|node| node.has_tag_name("ln")))
+                        .map_or_else(
+                            || {
+                                matches!(
+                                    val(node, "scatterStyle"),
+                                    Some("line" | "lineMarker" | "smooth" | "smoothMarker")
+                                )
+                            },
+                            |line| !line.children().any(|child| child.has_tag_name("noFill")),
+                        );
+                    out.push(format!("{prefix} scatter connects points={connect}"));
                 }
+                push_error_bars(s, &prefix, out);
                 if let Some(labels) = child(s, "dLbls").or(plot_labels) {
                     data_labels(labels, &prefix, out);
                     for point in labels
@@ -169,7 +169,7 @@ fn push_chart_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Strin
     }
 }
 
-fn push_scatter_error_bars(series: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
+fn push_error_bars(series: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
     for bars in series
         .children()
         .filter(|node| node.has_tag_name((CHART, "errBars")))
@@ -179,6 +179,16 @@ fn push_scatter_error_bars(series: Node<'_, '_>, prefix: &str, out: &mut Vec<Str
         let kind = val(bars, "errValType").unwrap_or("?");
         let name = format!("{prefix} error bars axis={axis} direction={direction} type={kind}");
         out.push(name.clone());
+        if let Some(color) = child(bars, "spPr")
+            .and_then(|props| {
+                props
+                    .descendants()
+                    .find(|node| node.has_tag_name("srgbClr"))
+            })
+            .and_then(|node| node.attribute("val"))
+        {
+            out.push(format!("{name} color={color}"));
+        }
         push_number(out, &format!("{name} value"), val(bars, "val"));
         if kind == "cust" {
             for side in ["plus", "minus"] {
@@ -231,6 +241,13 @@ fn push_chartex_signatures(doc: &Document<'_>, ordinal: usize, out: &mut Vec<Str
             )),
             "dataLabels" => {
                 out.push(format!("chart {ordinal} ChartEx data labels"));
+                if let Some(color) = node
+                    .children()
+                    .find(|child| child.has_tag_name((CHARTEX, "txPr")))
+                    .and_then(text_fill_color)
+                {
+                    out.push(format!("chart {ordinal} ChartEx data label color={color}"));
+                }
                 if let Some(format) = node
                     .children()
                     .find(|child| child.has_tag_name((CHARTEX, "numFmt")))
@@ -253,6 +270,9 @@ fn push_number(out: &mut Vec<String>, key: &str, value: Option<&str>) {
 }
 
 fn data_labels(labels: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
+    if let Some(position) = val(labels, "dLblPos") {
+        out.push(format!("{prefix} data label position={position}"));
+    }
     for flag in ["showVal", "showPercent", "delete"] {
         if matches!(val(labels, flag), Some("1" | "true")) {
             out.push(format!("{prefix} data labels {flag}=true"));
@@ -261,15 +281,16 @@ fn data_labels(labels: Node<'_, '_>, prefix: &str, out: &mut Vec<String>) {
     if let Some(format) = child(labels, "numFmt").and_then(|node| node.attribute("formatCode")) {
         out.push(format!("{prefix} data label format={format:?}"));
     }
-    if let Some(color) = child(labels, "txPr")
-        .and_then(|props| {
-            props
-                .descendants()
-                .find(|node| node.has_tag_name("solidFill"))
-        })
-        .and_then(|fill| fill.children().find(Node::is_element))
-        .and_then(|node| node.attribute("val"))
-    {
+    if let Some(color) = child(labels, "txPr").and_then(text_fill_color) {
         out.push(format!("{prefix} data label color={color}"));
     }
+}
+
+fn text_fill_color<'doc>(props: Node<'doc, '_>) -> Option<&'doc str> {
+    props
+        .descendants()
+        .find(|node| node.has_tag_name("solidFill"))?
+        .children()
+        .find(Node::is_element)?
+        .attribute("val")
 }

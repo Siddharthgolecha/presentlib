@@ -10,8 +10,9 @@ use taffy::prelude::*;
 
 use crate::diagnostics::{SlideDiagnostics, collect_math_diagnostics};
 use crate::diagram::DiagramProvider;
-use crate::image::ImageDimsCache;
-use crate::measure::{LayoutEnv, MeasureCtx};
+use crate::image::{ImageDimsCache, select_responsive_image};
+use crate::layout_tree::LayoutTree;
+use crate::measure::LayoutEnv;
 use crate::text::TextMeasurer;
 use crate::{LayoutNode, PlaceholderMatch, Rect};
 use presentlib_style::StyledNode;
@@ -50,8 +51,9 @@ impl ExtractCtx<'_> {
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(crate) fn extract_layout_node(
-    tree: &TaffyTree<MeasureCtx>,
+    tree: &LayoutTree,
     node_id: NodeId,
     styled: &StyledNode,
     origin: (f32, f32),
@@ -63,8 +65,12 @@ pub(crate) fn extract_layout_node(
             node: styled.node.clone(),
             style: styled.style.clone(),
             effective_font_size: styled.style.font_size,
+            group_rotation: None,
+            z_index_context: false,
+            transform_context: false,
             text_content_width: None,
             text_usage: None,
+            visible_text: None,
             table_row_heights_pt: Vec::new(),
             image_src_rect: None,
             image_content_rect: None,
@@ -74,7 +80,25 @@ pub(crate) fn extract_layout_node(
             children: Vec::new(),
         };
     }
-    let rect = resolved_rect(tree, node_id, styled, origin, cx);
+    let rect = resolved_rect(tree, node_id, origin);
+    let mut resolved_styled = None;
+    if matches!(styled.node.kind, NodeKind::Image { .. }) {
+        let mut image = styled.clone();
+        let selection = select_responsive_image(
+            &image.node,
+            Some(rect.width),
+            cx.env.viewport_pt,
+            cx.env.image_density,
+        );
+        for warning in selection.warnings {
+            cx.diag.warn(&image.node, warning);
+        }
+        if let NodeKind::Image { src, .. } = &mut image.node.kind {
+            *src = selection.src;
+        }
+        resolved_styled = Some(image);
+    }
+    let styled = resolved_styled.as_ref().unwrap_or(styled);
 
     let inherited_offslide = cx.allow_offslide;
     cx.allow_offslide |= styled.node.allows_offslide();
@@ -82,10 +106,22 @@ pub(crate) fn extract_layout_node(
         checks::check_slide_bounds(cx, styled, rect);
     }
     let mut style = styled.style.clone();
-    if style.padding_lengths.iter().any(Option::is_some)
-        && let Ok(layout) = tree.layout(node_id)
-    {
-        let p = layout.padding;
+    if matches!(
+        styled.node.kind,
+        NodeKind::Text { .. } | NodeKind::Table { .. }
+    ) {
+        let requested = style
+            .line_height_pt
+            .unwrap_or(style.font_size * style.line_height);
+        let effective = style.line_height_at(style.font_size);
+        if effective > requested {
+            cx.diagnostic(styled, DiagnosticLevel::Advisory, format!(
+                "line-height `{requested:.2}pt` is below the supported minimum; using {effective:.2}pt"
+            ));
+        }
+    }
+    if style.padding_lengths.iter().any(Option::is_some) {
+        let p = tree.layout(node_id).padding;
         style.padding = Spacing {
             top: p.top,
             right: p.right,
@@ -96,12 +132,26 @@ pub(crate) fn extract_layout_node(
     // Compare against the same fractional frame Taffy used to measure the text.
     // Rounding an intrinsic width down can add a whole line during the fit check.
     let text_layout = tree.unrounded_layout(node_id);
+    if style.container_query_key.is_some() {
+        style.container_measured_inline_size = Some(
+            (text_layout.size.width
+                - text_layout.padding.left
+                - text_layout.padding.right
+                - text_layout.border.left
+                - text_layout.border.right)
+                .max(0.0),
+        );
+    }
     let text_content_width = matches!(
         styled.node.kind,
         NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }
     )
     .then(|| text_layout.size.width - text_layout.padding.left - text_layout.padding.right);
-    let (effective_font_size, text_usage) = checks::check_text_fit(cx, styled, text_layout);
+    let (effective_font_size, text_usage, visible_text) =
+        checks::check_text_fit(cx, styled, text_layout);
+    if let NodeKind::Math { latex } = &styled.node.kind {
+        checks::check_math_fit(cx, styled, text_layout, latex, effective_font_size);
+    }
     checks::check_smartart(cx, styled, rect);
     checks::check_line_categories(cx, styled, rect);
     media::warn_missing_assets(cx, styled);
@@ -135,15 +185,37 @@ pub(crate) fn extract_layout_node(
     }
     let (image_content_rect, image_src_rect) =
         media::image_geometry(cx, styled, rect, style.padding);
+    let mut node = styled.node.clone();
+    if !style.clip_polygon.is_empty() {
+        match media::picture_mask(
+            &style.clip_polygon,
+            rect,
+            image_content_rect.unwrap_or(rect),
+        ) {
+            Ok(Some(mask)) => {
+                node.attrs.insert("mask-polygon".into(), mask.attribute());
+            }
+            Ok(None) => style.display = presentlib_style::Display::None,
+            Err(()) => cx.diagnostic(
+                styled,
+                DiagnosticLevel::Advisory,
+                "unsupported CSS clip-path: the clipped polygon exceeds 1024 vertices".into(),
+            ),
+        }
+    }
     let children = extract_children(tree, node_id, styled, rect, cx);
     cx.allow_offslide = inherited_offslide;
     LayoutNode {
         rect,
-        node: styled.node.clone(),
+        node,
         style,
         effective_font_size,
+        group_rotation: None,
+        z_index_context: false,
+        transform_context: false,
         text_content_width,
         text_usage,
+        visible_text,
         table_row_heights_pt,
         image_src_rect,
         image_content_rect,
@@ -154,25 +226,9 @@ pub(crate) fn extract_layout_node(
     }
 }
 
-/// The node's absolute rect; an unavailable Taffy layout is reported and treated as empty.
-fn resolved_rect(
-    tree: &TaffyTree<MeasureCtx>,
-    node_id: NodeId,
-    styled: &StyledNode,
-    origin: (f32, f32),
-    cx: &mut ExtractCtx<'_>,
-) -> Rect {
-    let layout = match tree.layout(node_id) {
-        Ok(layout) => *layout,
-        Err(err) => {
-            cx.diagnostic(
-                styled,
-                DiagnosticLevel::Error,
-                format!("layout of <{}> is unavailable: {err}", styled.node.tag),
-            );
-            Layout::new()
-        }
-    };
+/// The node's absolute frame in slide coordinates.
+fn resolved_rect(tree: &LayoutTree, node_id: NodeId, origin: (f32, f32)) -> Rect {
+    let layout = tree.layout(node_id);
     Rect {
         x: origin.0 + layout.location.x,
         y: origin.1 + layout.location.y,
@@ -306,7 +362,7 @@ fn parse_declared_placeholder(spec: &str) -> Result<(Option<String>, Option<Stri
 
 /// Children come from compiling a `<diagram>`, or from the Taffy tree for every other node.
 fn extract_children(
-    tree: &TaffyTree<MeasureCtx>,
+    tree: &LayoutTree,
     node_id: NodeId,
     styled: &StyledNode,
     rect: Rect,
@@ -315,9 +371,7 @@ fn extract_children(
     if let NodeKind::Diagram { source } = &styled.node.kind {
         return diagram::diagram_children(source, styled, rect, cx);
     }
-    let Some(child_ids) = tree.children(node_id).ok() else {
-        return Vec::new();
-    };
+    let child_ids = tree.children(node_id).iter().copied();
     let mut in_source_order: Vec<_> = crate::taffy_style::layout_child_order(styled)
         .into_iter()
         .zip(child_ids)
@@ -330,9 +384,8 @@ fn extract_children(
             if !cx.allow_offslide
                 && !child.node.allows_offslide()
                 && styled.style.display != presentlib_style::Display::Stack
-                && tree.style(cid).is_ok_and(|style| {
-                    style.position != Position::Absolute && style.display != Display::None
-                })
+                && tree.style(cid).position != Position::Absolute
+                && tree.style(cid).display != Display::None
             {
                 checks::check_parent_height(
                     cx,

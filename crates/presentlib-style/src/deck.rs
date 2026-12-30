@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::cascade::{StyleCtx, style_node};
 use crate::computed::{Background, ComputedStyle, Position};
+use crate::layers::ordered_layers;
 use crate::selectors::SiblingPos;
 use crate::values::resolve_custom_properties;
 
@@ -39,6 +40,8 @@ pub struct StyledLayout {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StyledSlide {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     pub name: Option<String>,
     pub notes: Option<String>,
     #[serde(default)]
@@ -84,6 +87,13 @@ pub struct StyledDeck {
 
 /// Resolve CSS stylesheets, theme tokens, inline styles, and HTML attributes across an entire deck.
 pub fn style_deck(deck: &Deck) -> StyledDeck {
+    style_deck_with_container_widths(deck, &ContainerWidths::new())
+}
+
+pub type ContainerWidths = HashMap<(usize, Vec<usize>), f32>;
+
+/// Re-evaluate container conditions with content widths from a previous layout pass.
+pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -> StyledDeck {
     let mut theme = Theme::by_name(&deck.theme);
     if !deck.theme_explicit
         && let Some(tpl) = &deck.template_pkg
@@ -107,6 +117,8 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let animation_budget = crate::animation::AnimationBudget::new();
     let source_nodes = crate::native_text::SourceNodes::default();
     let has_generated = has_generated_rules(&deck.stylesheets);
+    let counters = RefCell::new(crate::counters::Counters::default());
+    let container_ancestors = RefCell::new(Vec::new());
 
     let root_default = root_default_for_deck(deck, &theme);
     let cx = StyleCtx {
@@ -120,37 +132,18 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
         generated: None,
         has_generated,
         generated_bytes: &generated_bytes,
+        counters: &counters,
+        container_ancestors: &container_ancestors,
+        container_widths: widths,
+        container_scope: 0,
+        count: has_generated,
         animation_budget: &animation_budget,
         source_nodes: &source_nodes,
         template: None,
     };
+    cx.initialize_deck_counters(&root_default);
 
-    // A slide on another master (or a layout with its own colour map) gets that layout's
-    // theme; one theme per layout, built the same way as the deck's.
-    let mut layout_themes: HashMap<String, Option<(Theme, ComputedStyle)>> = HashMap::new();
-    if let Some(tpl) = deck
-        .template_pkg
-        .as_deref()
-        .filter(|_| !deck.theme_explicit)
-    {
-        for s in &deck.slides {
-            let Some(layout) = tpl.resolve_slide_layout(s.layout.as_deref()) else {
-                continue;
-            };
-            layout_themes
-                .entry(layout.zip_path.clone())
-                .or_insert_with(|| {
-                    let mut own = Theme::by_name(&deck.theme);
-                    tpl.apply_layout_theme(Some(&layout.zip_path), &mut own);
-                    own.apply_css_vars(&root_vars);
-                    own.scale_text_styles(scale);
-                    (own != theme).then(|| {
-                        let default = root_default_for_deck(deck, &own);
-                        (own, default)
-                    })
-                });
-        }
-    }
+    let layout_themes = layout_themes(deck, &theme, &root_vars, scale);
     let slides = deck
         .slides
         .iter()
@@ -182,7 +175,17 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     let layouts = deck
         .layouts
         .iter()
-        .map(|lo| style_layout(lo, deck.size, &root_default, cx))
+        .enumerate()
+        .map(|(index, lo)| {
+            let counters = RefCell::new(crate::counters::Counters::default());
+            let cx = StyleCtx {
+                counters: &counters,
+                container_scope: deck.slides.len() + index,
+                ..cx
+            };
+            cx.initialize_deck_counters(&root_default);
+            style_layout(lo, deck.size, &root_default, cx)
+        })
         .collect();
 
     if animation_budget.exhausted() {
@@ -212,6 +215,39 @@ pub fn style_deck(deck: &Deck) -> StyledDeck {
     }
 }
 
+fn layout_themes(
+    deck: &Deck,
+    theme: &Theme,
+    root_vars: &HashMap<String, String>,
+    scale: f32,
+) -> HashMap<String, Option<(Theme, ComputedStyle)>> {
+    // A slide on another master (or a layout with its own colour map) gets that layout's
+    // theme; one theme per layout, built the same way as the deck's.
+    let mut themes = HashMap::new();
+    if let Some(tpl) = deck
+        .template_pkg
+        .as_deref()
+        .filter(|_| !deck.theme_explicit)
+    {
+        for slide in &deck.slides {
+            let Some(layout) = tpl.resolve_slide_layout(slide.layout.as_deref()) else {
+                continue;
+            };
+            themes.entry(layout.zip_path.clone()).or_insert_with(|| {
+                let mut own = Theme::by_name(&deck.theme);
+                tpl.apply_layout_theme(Some(&layout.zip_path), &mut own);
+                own.apply_css_vars(root_vars);
+                own.scale_text_styles(scale);
+                (own != *theme).then(|| {
+                    let default = root_default_for_deck(deck, &own);
+                    (own, default)
+                })
+            });
+        }
+    }
+    themes
+}
+
 fn collect_deck_root_inputs(
     deck: &Deck,
 ) -> (HashMap<String, String>, Vec<FontFaceRule>, Vec<Diagnostic>) {
@@ -219,29 +255,55 @@ fn collect_deck_root_inputs(
     let mut important = HashMap::new();
     let mut font_faces = Vec::new();
     let mut diagnostics = deck.diagnostics.clone();
-    for sheet in &deck.stylesheets {
+    let layers = ordered_layers(&deck.stylesheets);
+    let mut root_declarations = Vec::new();
+    for (sheet_idx, sheet) in deck.stylesheets.iter().enumerate() {
         if sheet.root_rules.is_empty() {
             vars.extend(sheet.root_vars.clone());
         }
         for rule in &sheet.root_rules {
-            if sheet
-                .sources
-                .get(rule.order)
-                .is_some_and(|src| !src.applies(deck.size.width_pt, deck.size.height_pt))
-            {
+            if sheet.sources.get(rule.order).is_some_and(|src| {
+                !src.applies(deck.size.width_pt, deck.size.height_pt)
+                    || !src.container_queries.is_empty()
+            }) {
                 continue;
             }
             for decl in &rule.declarations {
-                let target = if decl.important {
-                    &mut important
-                } else {
-                    &mut vars
+                let layer_order = match (decl.important, rule.layer.as_deref()) {
+                    (true, None) => 0,
+                    (false, None) => layers.len() + 1,
+                    (true, Some(layer)) => layers
+                        .iter()
+                        .position(|name| *name == layer)
+                        .map_or(layers.len(), |index| layers.len() - index),
+                    (false, Some(layer)) => layers
+                        .iter()
+                        .position(|name| *name == layer)
+                        .map_or(1, |index| index + 1),
                 };
-                target.insert(decl.name.clone(), decl.value.clone());
+                root_declarations.push((
+                    decl.important,
+                    layer_order,
+                    sheet_idx,
+                    rule.order,
+                    decl.name.clone(),
+                    decl.value.clone(),
+                ));
             }
         }
         font_faces.extend(sheet.font_faces.iter().cloned());
         diagnostics.extend(sheet.diagnostics.iter().cloned());
+    }
+    root_declarations.sort_by_key(|(important, layer_order, sheet_idx, rule_order, _, _)| {
+        (*important, *layer_order, *sheet_idx, *rule_order)
+    });
+    for (is_important, _, _, _, name, value) in root_declarations {
+        let target = if is_important {
+            &mut important
+        } else {
+            &mut vars
+        };
+        target.insert(name, value);
     }
     vars.extend(important);
     (vars, font_faces, diagnostics)
@@ -265,6 +327,7 @@ fn style_root(
         pos: only_child,
     };
     let mut styled = style_node(root, &[ancestor], only_child, root_default, cx);
+    styled.style.clear_explicit_size_math();
     styled.style.width = Length::Pt(size.width_pt);
     styled.style.height = Length::Pt(size.height_pt);
     styled
@@ -300,6 +363,7 @@ fn style_slide(
         .and_then(|layout| with_template_chrome(bound_root, layout, number));
     let cx = StyleCtx {
         template: tpl.map(|tpl| (tpl, s.layout.as_deref())),
+        container_scope: number - 1,
         ..cx
     };
     let mut root = style_root(
@@ -333,6 +397,7 @@ fn style_slide(
         apply_template_placeholders(&mut root, s.layout.as_deref(), tpl);
     }
     StyledSlide {
+        hidden: s.hidden,
         name: s.name.clone(),
         notes: s.notes.clone(),
         rich_notes: s.rich_notes.clone(),
@@ -445,6 +510,7 @@ pub(crate) fn apply_placeholder_text_base(style: &mut ComputedStyle, text: &Temp
     }
     if let Some(family) = &text.font_family {
         style.font_family.clone_from(family);
+        style.font_fallbacks.clear();
         // The placeholder inherits its face; the writer leaves it out.
         style.font_theme = None;
     }

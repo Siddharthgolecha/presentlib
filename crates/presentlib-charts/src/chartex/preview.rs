@@ -202,6 +202,9 @@ fn render_waterfall(
         .theme
         .resolve_color("text")
         .unwrap_or(Color::DEFAULT_TEXT);
+    let value_color = options
+        .label_color
+        .and_then(|color| text.theme.resolve_color(color));
     let connector_color = axis_line_color(text.theme).to_css();
     // The native ChartEx catScaling gapWidth is 0.5 times the bar width.
     let bar_w = group / 1.5;
@@ -240,7 +243,7 @@ fn render_waterfall(
                 ),
                 group - 2.0,
                 label_size.min(top),
-                label_color,
+                value_color.unwrap_or(label_color),
                 out,
             );
         }
@@ -333,7 +336,10 @@ fn render_funnel(
                 bar.center(),
                 width - 2.0,
                 label_size,
-                label_on_fill(color),
+                options
+                    .label_color
+                    .and_then(|value| text.theme.resolve_color(value))
+                    .unwrap_or_else(|| label_on_fill(color)),
                 out,
             );
         }
@@ -474,7 +480,10 @@ impl super::TreemapNode {
                     &label,
                     (tile.x, tile.y, tile.w, tile.h),
                     options.label_size(super::TREEMAP_LABEL_FONT_SZ as f32 / 100.0),
-                    label_on_fill(color),
+                    options
+                        .label_color
+                        .and_then(|value| text.theme.resolve_color(value))
+                        .unwrap_or_else(|| label_on_fill(color)),
                     out,
                 );
             } else {

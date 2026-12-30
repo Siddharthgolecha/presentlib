@@ -1,7 +1,8 @@
 //! Media nodes: raster images, inline SVG, icons and audio/video placeholders.
 
+use presentlib_ir::picture_mask::PictureMaskCommand;
 use presentlib_ir::{ImageFit, MediaKind, NodeKind};
-use presentlib_layout::{LayoutNode, Rect};
+use presentlib_layout::{LayoutNode, Rect, uncropped_image_rect};
 
 use crate::escape::{base64_encode, svg_escape};
 use crate::paint::{corner_path, preserve_aspect_ratio};
@@ -41,33 +42,12 @@ impl ImageElement<'_> {
     }
 }
 
-/// An image scaled up so that only its `[top, right, bottom, left]` crop fills `r`.
-fn cropped_image<'a>(
-    r: Rect,
-    href: &'a str,
-    [top, right, bottom, left]: [f32; 4],
-    clip_id: Option<&'a str>,
-) -> ImageElement<'a> {
-    let full_w = r.width / (1.0 - left - right).max(0.05);
-    let full_h = r.height / (1.0 - top - bottom).max(0.05);
-    ImageElement {
-        rect: Rect {
-            x: r.x - left * full_w,
-            y: r.y - top * full_h,
-            width: full_w,
-            height: full_h,
-        },
-        href,
-        preserve_aspect_ratio: "none",
-        clip_id,
-    }
-}
-
 impl SvgRenderer<'_> {
     /// Render an image, inline SVG, icon or media node; other kinds are ignored.
     pub(crate) fn emit_media_node(&mut self, ln: &LayoutNode, opacity: &str) {
         match &ln.node.kind {
             NodeKind::Image { src, fit, .. } => self.emit_image(ln, src, *fit),
+            NodeKind::Model3d { poster, .. } => self.emit_image(ln, poster, ImageFit::Stretch),
             NodeKind::Svg { raw_svg, .. } => self.emit_inline_svg(ln, raw_svg, opacity),
             NodeKind::Icon { name, stroke_width } => {
                 self.emit_icon(ln, name, *stroke_width, opacity);
@@ -91,52 +71,74 @@ impl SvgRenderer<'_> {
         let Some(href) = self.opts.asset_source().image_data_url(src) else {
             return;
         };
-        let r = ln.image_content_rect.unwrap_or(ln.rect);
+        let r = ln.picture_frame();
         if r.width <= 0.0 || r.height <= 0.0 {
             return;
         }
-        let fit = if ln.image_content_rect.is_some() {
-            ImageFit::Stretch
-        } else {
-            fit
-        };
         let rx = if ln.style.border_radius > 0.0 {
             ln.style.border_radius.min(r.width.min(r.height) * 0.5)
         } else {
             0.0
         };
-        let polygon = ln
-            .node
-            .attrs
-            .get("mask-polygon")
-            .and_then(|s| presentlib_ir::picture_mask::PictureMask::parse(s))
-            .map(|mask| {
-                let mut path = String::new();
-                for (index, (x, y)) in mask.points.iter().enumerate() {
-                    let command = if index == 0 { "M" } else { "L" };
-                    let x = r.x + r.width * (*x as f64 / mask.width as f64) as f32;
-                    let y = r.y + r.height * (*y as f64 / mask.height as f64) as f32;
-                    path.push_str(&format!("{command} {x} {y} "));
+        let mask_path = ln.picture_mask().map(|mask| {
+            let mut path = String::new();
+            let to_svg = |(x, y): (i64, i64)| {
+                (
+                    r.x + r.width * (x as f64 / mask.width as f64) as f32,
+                    r.y + r.height * (y as f64 / mask.height as f64) as f32,
+                )
+            };
+            for source in &mask.paths {
+                for command in &source.commands {
+                    match command {
+                        PictureMaskCommand::MoveTo(point) => {
+                            let (x, y) = to_svg(*point);
+                            path.push_str(&format!("M {x} {y} "));
+                        }
+                        PictureMaskCommand::LineTo(point) => {
+                            let (x, y) = to_svg(*point);
+                            path.push_str(&format!("L {x} {y} "));
+                        }
+                        PictureMaskCommand::QuadraticTo { control, to } => {
+                            let (cx, cy) = to_svg(*control);
+                            let (x, y) = to_svg(*to);
+                            path.push_str(&format!("Q {cx} {cy} {x} {y} "));
+                        }
+                        PictureMaskCommand::CubicTo {
+                            control_1,
+                            control_2,
+                            to,
+                        } => {
+                            let (x1, y1) = to_svg(*control_1);
+                            let (x2, y2) = to_svg(*control_2);
+                            let (x, y) = to_svg(*to);
+                            path.push_str(&format!("C {x1} {y1} {x2} {y2} {x} {y} "));
+                        }
+                        PictureMaskCommand::Close => path.push_str("Z "),
+                    }
                 }
-                path.push('Z');
-                path
-            });
-        let fit = if polygon.is_some() && ln.image_content_rect.is_none() {
+            }
+            path
+        });
+        let crop = ln.image_src_rect;
+        let fit = if crop.is_some() || mask_path.is_some() || ln.image_content_rect.is_some() {
             ImageFit::Stretch
         } else {
             fit
         };
-        let corner = polygon.or_else(|| corner_path(ln, r));
-        let clip_id = (ln.image_src_rect.is_some() || rx > 0.0 || corner.is_some())
-            .then(|| self.add_clip_path("img-clip", r, rx, corner.as_deref()));
-        let element = match ln.image_src_rect {
-            Some(crop) => cropped_image(r, &href, crop, clip_id.as_deref()),
-            None => ImageElement {
-                rect: r,
-                href: &href,
-                preserve_aspect_ratio: preserve_aspect_ratio(fit),
-                clip_id: clip_id.as_deref(),
-            },
+        let corner = mask_path.or_else(|| corner_path(ln, r));
+        let clip_id = (crop.is_some() || rx > 0.0 || corner.is_some()).then(|| {
+            if ln.picture_mask().is_some() {
+                self.add_clip_path_with_rule("img-clip", r, rx, corner.as_deref(), true)
+            } else {
+                self.add_clip_path("img-clip", r, rx, corner.as_deref())
+            }
+        });
+        let element = ImageElement {
+            rect: crop.map_or(r, |crop| uncropped_image_rect(r, crop)),
+            href: &href,
+            preserve_aspect_ratio: preserve_aspect_ratio(fit),
+            clip_id: clip_id.as_deref(),
         };
         self.out.push_str(&element.markup());
     }

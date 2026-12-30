@@ -294,6 +294,7 @@
   padding: 2px 8px;
   border-radius: var(--radius-sm);
   background-color: rgba(0, 0, 0, 0.55);
+  z-index: 2;
   opacity: 0;
   transition: opacity 300ms ease;
   pointer-events: none;

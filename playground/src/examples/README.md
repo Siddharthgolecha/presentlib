@@ -19,10 +19,16 @@ node scripts/check-examples-native.mjs
 npx vitest run tests/examples
 ```
 
-## Restrictions (WebAssembly build)
+## Restrictions for bundled examples
+
+The Playground itself can now run deck scripts in its QuickJS worker and use uploaded templates
+(see [docs/playground.md](../../../docs/playground.md#supported-subset)). Bundled examples stay
+simpler: each one is a set of text files loaded through `?raw` imports with no uploads, and keeps
+to what the direct WebAssembly exports compile without a script engine.
+`tests/examples/examples.test.ts` enforces the rules below.
 
 - No scripting: no `<script>`, `p-for`, `p-if`, `{{ }}` expressions or `<component>`.
-- No filesystem or network: no `<include>`, no `template=` .pptx, no external URLs, no image files.
+- No uploads or network: no `<include>`, no `template=` .pptx, no external URLs, no image files.
   Ship artwork as inline `<svg>` or CSS gradients.
 - No system fonts. Only Liberation Sans/Serif/Mono, Carlito and Caladea exist. Use Calibri, Arial,
   Georgia, Times New Roman, Menlo, Consolas, or the theme default.

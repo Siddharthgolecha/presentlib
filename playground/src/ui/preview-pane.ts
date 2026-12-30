@@ -6,7 +6,9 @@
  */
 
 import { AppStore, calculateZoomIn, calculateZoomOut } from "./state";
+import type { AppState } from "./state";
 import { sanitizeSvg } from "./lib/sanitize-svg";
+import { Model3dPreviewLayer } from "./model3d-preview";
 import { SlidePlayer } from "../../../crates/presentlib-cli/src/player/player.mjs";
 import type { LayerMode, PlaybackArtwork } from "../../../crates/presentlib-cli/src/player/player.mjs";
 import type { CompileResponse } from "../sdk/types";
@@ -20,6 +22,10 @@ export interface PreviewPaneCallbacks {
   onPlaybackError?(): void;
   /** Opens the problems panel from the stale-preview banner. */
   onShowProblems?(): void;
+}
+
+function previewResponse(state: Readonly<AppState>): CompileResponse | null {
+  return state.lastCompileResponse?.ok ? state.lastCompileResponse : state.lastSuccessfulResponse;
 }
 
 export class PreviewPane {
@@ -40,13 +46,18 @@ export class PreviewPane {
   private nextBtn!: HTMLElement;
   private fullscreenCounter!: HTMLElement;
   private readonly player: SlidePlayer;
+  private readonly model3dPreview: Model3dPreviewLayer;
   private presentation: CompileResponse | null = null;
+  private presentationShow: { response: CompileResponse; slideIndex: number; promise: Promise<void> } | null = null;
+  private presentationSettled: { response: CompileResponse; slideIndex: number } | null = null;
+  private staticSlide: { index: number; svg: string } | null = null;
   private forward = false;
   private fullscreenCounterTimer: ReturnType<typeof setTimeout> | null = null;
   /** Zoom factor the slide is drawn at in Fit mode, in the same units as `state.zoom`. */
   private fitZoom = 1;
   /** Slide width in points, for working out the fitted zoom. */
   private slideWidth = 720;
+  private slideAspectRatio = 16 / 9;
   /** The response the thumbnails were last built from. */
   private thumbsFor: CompileResponse | null = null;
 
@@ -60,6 +71,7 @@ export class PreviewPane {
     this.element.setAttribute("aria-label", "Slide preview");
 
     this.initDOM();
+    this.model3dPreview = new Model3dPreviewLayer();
     this.player = new SlidePlayer(this.slideContainer, {
       settings: index => this.presentation?.playback?.[index],
       links: index => this.presentation?.slideLinks?.[index],
@@ -318,12 +330,12 @@ export class PreviewPane {
     }, 1500);
   }
 
-  private getSlideCount(state: Readonly<import("./state").AppState>): number {
-    const res = state.lastCompileResponse?.ok ? state.lastCompileResponse : state.lastSuccessfulResponse;
+  private getSlideCount(state: Readonly<AppState>): number {
+    const res = previewResponse(state);
     return res ? (res.svgs.length || res.slideCount || 1) : 1;
   }
 
-  private updateCompilingBar(state: Readonly<import("./state").AppState>): void {
+  private updateCompilingBar(state: Readonly<AppState>): void {
     if (state.compilerStatus === "compiling") {
       this.compilingBar.classList.add("active");
     } else {
@@ -331,7 +343,7 @@ export class PreviewPane {
     }
   }
 
-  private updateToolbar(state: Readonly<import("./state").AppState>): void {
+  private updateToolbar(state: Readonly<AppState>): void {
     const total = this.getSlideCount(state);
     this.slideLabel.textContent = `${state.currentSlide} / ${total}`;
     this.fullscreenCounter.textContent = `${state.currentSlide} / ${total}`;
@@ -349,7 +361,7 @@ export class PreviewPane {
     this.boxesBtn.setAttribute("aria-pressed", String(state.showBoxes));
   }
 
-  private updateStaleBanner(state: Readonly<import("./state").AppState>): void {
+  private updateStaleBanner(state: Readonly<AppState>): void {
     if (state.isStale) {
       this.staleBanner.classList.add("visible");
       this.stage.classList.add("stale");
@@ -367,64 +379,139 @@ export class PreviewPane {
     return wrapper;
   }
 
-  private updatePreview(state: Readonly<import("./state").AppState>): void {
-    const res = state.lastCompileResponse?.ok
-      ? state.lastCompileResponse
-      : state.lastSuccessfulResponse;
+  private updatePreview(state: Readonly<AppState>): void {
+    const res = previewResponse(state);
 
-    if (!res || !res.svgs || res.svgs.length === 0) {
-      if (this.presentation) this.player.stop();
-      this.presentation = null;
-      const placeholder = document.createElement("div");
-      placeholder.className = "preview-placeholder";
-      const title = document.createElement("span");
-      title.className = "preview-placeholder-title";
-      if (state.compilerStatus === "failed") {
-        title.textContent = "The compiler failed to load.";
-        const detail = document.createElement("span");
-        detail.className = "preview-placeholder-detail";
-        detail.textContent = state.compilerFailMessage || "";
-        placeholder.append(title, detail);
-      } else {
-        title.textContent = "Compiling the presentation…";
-        placeholder.appendChild(title);
-      }
-      this.slideContainer.replaceChildren(placeholder);
+    if (!res?.svgs?.length) {
+      this.model3dPreview.update({}, [], {}, 0, this.slideContainer, false);
+      this.showPlaceholder(state);
       return;
     }
 
     const slideIndex = Math.min(state.currentSlide, res.svgs.length) - 1;
-    if (document.fullscreenElement === this.stage && res.ok && !state.isStale && state.compilerStatus !== "compiling") {
-      if (this.presentation !== res) this.player.stop();
-      this.presentation = res;
-      this.player.setDeck(res.revision ?? 0,res.svgs.length);
-      void this.player.show(slideIndex,this.forward);
+    const playing = document.fullscreenElement === this.stage
+      && res.ok && !state.isStale && state.compilerStatus !== "compiling";
+    let presentationReady: Promise<void> | null = null;
+    if (playing) {
+      presentationReady = this.showPresentation(res, slideIndex);
     } else {
-      if (this.presentation) this.player.stop();
-      this.presentation = null;
-      this.slideContainer.replaceChildren(this.svgLayer(res.svgs[slideIndex] ?? "",slideIndex));
+      this.showStaticSlide(res.svgs[slideIndex] ?? "", slideIndex);
     }
     this.forward = false;
+    this.sizePreview(res, state.zoom);
+    const previewVisible = !state.isStale
+      && state.compilerStatus !== "compiling"
+      && (!playing || this.presentationSettled?.response === res && this.presentationSettled.slideIndex === slideIndex);
+    this.updateModel3dPreview(state, res, slideIndex, previewVisible);
+    if (presentationReady) {
+      void presentationReady.then(() => {
+        const latest = this.store.getState();
+        if (
+          this.presentation === res
+          && document.fullscreenElement === this.stage
+          && latest.currentSlide === slideIndex + 1
+          && !latest.isStale
+          && latest.compilerStatus !== "compiling"
+        ) {
+          this.updateModel3dPreview(latest, res, slideIndex, true);
+        }
+      });
+    }
+  }
 
-    // Size aspect ratio
-    const width = res.width || 720;
-    const height = res.height || 405;
+  private updateModel3dPreview(
+    state: Readonly<AppState>,
+    response: CompileResponse,
+    slideIndex: number,
+    visible: boolean,
+  ): void {
+    this.model3dPreview.update(
+      response,
+      response.modelPreviews ?? [],
+      state.project.assets,
+      slideIndex,
+      this.slideContainer,
+      visible,
+    );
+  }
+
+  private showPresentation(response: CompileResponse, slideIndex: number): Promise<void> {
+    if (this.presentationShow?.response === response && this.presentationShow.slideIndex === slideIndex) {
+      return this.presentationShow.promise;
+    }
+    if (this.presentationSettled?.response !== response || this.presentationSettled.slideIndex !== slideIndex) {
+      this.presentationSettled = null;
+    }
+    this.staticSlide = null;
+    if (this.presentation !== response) this.player.stop();
+    this.presentation = response;
+    this.player.setDeck(response.revision ?? 0, response.svgs.length);
+    const promise = this.player.show(slideIndex, this.forward);
+    const current = { response, slideIndex, promise };
+    this.presentationShow = current;
+    void promise.then(() => {
+      if (this.presentationShow === current && this.presentation === response) {
+        this.presentationShow = null;
+        this.presentationSettled = { response, slideIndex };
+      }
+    });
+    return promise;
+  }
+
+  private stopPresentation(): void {
+    if (!this.presentation) return;
+    this.player.stop();
+    this.presentation = null;
+    this.presentationShow = null;
+    this.presentationSettled = null;
+  }
+
+  private showStaticSlide(svg: string, index: number): void {
+    this.stopPresentation();
+    // The sanitized slide can stay mounted while zoom, save status, or the toolbar changes.
+    if (this.staticSlide?.index === index && this.staticSlide.svg === svg) return;
+    this.slideContainer.replaceChildren(this.svgLayer(svg, index));
+    this.staticSlide = { svg, index };
+  }
+
+  private showPlaceholder(state: Readonly<AppState>): void {
+    this.stopPresentation();
+    this.staticSlide = null;
+    const placeholder = document.createElement("div");
+    placeholder.className = "preview-placeholder";
+    const title = document.createElement("span");
+    title.className = "preview-placeholder-title";
+    if (state.compilerStatus === "failed") {
+      title.textContent = "The compiler failed to load.";
+      const detail = document.createElement("span");
+      detail.className = "preview-placeholder-detail";
+      detail.textContent = state.compilerFailMessage || "";
+      placeholder.append(title, detail);
+    } else {
+      title.textContent = "Compiling the presentation…";
+      placeholder.appendChild(title);
+    }
+    this.slideContainer.replaceChildren(placeholder);
+  }
+
+  private sizePreview(response: CompileResponse, zoom: number): void {
+    const width = response.width || 720;
+    const height = response.height || 405;
     this.slideWidth = width;
-    const aspectRatio = width / height;
-
+    this.slideAspectRatio = width / height;
     this.slideContainer.style.aspectRatio = `${width} / ${height}`;
 
-    if (state.zoom === 0) {
-      this.applyFitZoom(aspectRatio);
+    if (zoom === 0) {
+      this.applyFitZoom();
     } else {
-      this.slideContainer.style.width = `${width * state.zoom * 1.2}px`;
-      this.slideContainer.style.height = `${height * state.zoom * 1.2}px`;
+      this.slideContainer.style.width = `${width * zoom * 1.2}px`;
+      this.slideContainer.style.height = `${height * zoom * 1.2}px`;
       this.slideContainer.style.maxWidth = "none";
       this.slideContainer.style.maxHeight = "none";
     }
   }
 
-  private applyFitZoom(aspectRatio?: number): void {
+  private applyFitZoom(): void {
     const stageWidth = this.stage.clientWidth - 32;
     const stageHeight = this.stage.clientHeight - 32;
     if (stageWidth <= 0 || stageHeight <= 0) return;
@@ -432,7 +519,7 @@ export class PreviewPane {
     this.slideContainer.style.maxWidth = "100%";
     this.slideContainer.style.maxHeight = "100%";
 
-    const ratio = aspectRatio || (16 / 9);
+    const ratio = this.slideAspectRatio;
     const fittedWidth = stageWidth / stageHeight > ratio ? stageHeight * ratio : stageWidth;
     this.slideContainer.style.width = `${fittedWidth}px`;
     this.slideContainer.style.height = `${fittedWidth / ratio}px`;
@@ -444,10 +531,8 @@ export class PreviewPane {
     }
   }
 
-  private updateThumbnails(state: Readonly<import("./state").AppState>): void {
-    const res = state.lastCompileResponse?.ok
-      ? state.lastCompileResponse
-      : state.lastSuccessfulResponse;
+  private updateThumbnails(state: Readonly<AppState>): void {
+    const res = previewResponse(state);
 
     if (!res || !res.svgs || res.svgs.length <= 1) {
       this.thumbnailsStrip.style.display = "none";

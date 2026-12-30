@@ -3,9 +3,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Args;
-use presentlib_layout::{LayoutOptions, layout_deck_with};
+use presentlib_layout::{LayoutOptions, resolve_deck_layout};
 use presentlib_parse::{native_host_options, parse_deck_file_with_options};
-use presentlib_style::style_deck;
 
 use crate::pipeline::CliResult;
 
@@ -29,24 +28,28 @@ pub(crate) fn run(args: InspectArgs) -> CliResult<ExitCode> {
         parse_deck_file_with_options(&args.input, &native_host_options(args.template.as_deref()))?;
     let json = if args.native {
         let templates = deck.template_pkg.as_ref().map(|package| &package.layouts);
-        let laid = layout_deck_with(
-            &style_deck(&deck),
+        let laid = resolve_deck_layout(
+            &deck,
             LayoutOptions {
                 base_dir: args.input.parent(),
                 ..Default::default()
             },
         );
         let features = super::native_report::authored_features(&laid);
-        serde_json::to_string_pretty(&serde_json::json!({
+        let mut result = serde_json::json!({
             "template_layouts": templates,
             "authored_native_attributes": super::native_report::count_authored(&features),
             "features": features,
             "diagnostics": laid.diagnostics,
-        }))?
+        });
+        let models = super::native_report::model3d::authored(&laid, args.input.parent());
+        if !models.is_empty() {
+            result["models3d"] = serde_json::to_value(models)?;
+        }
+        serde_json::to_string_pretty(&result)?
     } else if args.layout {
-        let styled = style_deck(&deck);
-        let laid = layout_deck_with(
-            &styled,
+        let laid = resolve_deck_layout(
+            &deck,
             LayoutOptions {
                 base_dir: args.input.parent(),
                 ..Default::default()

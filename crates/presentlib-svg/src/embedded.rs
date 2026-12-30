@@ -2,17 +2,12 @@
 //! SmartArt and math.
 
 use presentlib_ir::{NodeKind, TableCellOverlay};
-use presentlib_layout::{LayoutNode, Rect, table_cell_rectangles_with_heights};
-use presentlib_style::{Background, CaptionSide};
+use presentlib_layout::{LayoutNode, Rect, TableCaption, resolve_table_cell_frames};
+use presentlib_style::Background;
 
 use crate::codeblock::CodeBlockParams;
 use crate::renderer::SvgRenderer;
 use crate::table::{TableParams, emit_table_svg};
-
-/// Height reserved for a table caption, including its gap to the grid.
-const TABLE_CAPTION_RESERVED_PT: f32 = 22.0;
-/// Height of the caption text box.
-const TABLE_CAPTION_HEIGHT_PT: f32 = 18.0;
 
 impl SvgRenderer<'_> {
     pub(crate) fn emit_code_block_node(&mut self, ln: &LayoutNode) {
@@ -52,34 +47,31 @@ impl SvgRenderer<'_> {
             return;
         };
         let caption = caption.as_deref().filter(|paras| !paras.is_empty());
-        let caption_bottom = ln.style.caption_side == CaptionSide::Bottom;
-        let mut table_ln = ln.clone();
-        if caption.is_some() {
-            if !caption_bottom {
-                table_ln.rect.y += TABLE_CAPTION_RESERVED_PT;
-            }
-            table_ln.rect.height = (table_ln.rect.height - TABLE_CAPTION_RESERVED_PT).max(20.0);
-        }
+        let caption_geometry = TableCaption::new(ln.rect, ln.style.caption_side);
+        let captioned_table;
+        let table_ln = if caption.is_some() {
+            captioned_table = LayoutNode {
+                rect: caption_geometry.grid_rect(),
+                ..ln.clone()
+            };
+            &captioned_table
+        } else {
+            ln
+        };
         let params = TableParams {
             rows,
-            col_widths,
             borders: *borders,
             header_fill: header_fill.as_deref(),
             zebra: *zebra,
         };
-        emit_table_svg(&table_ln, &params, self);
+        let cell_frames = resolve_table_cell_frames(ln, rows, col_widths, table_ln.rect);
+        emit_table_svg(table_ln, &params, &cell_frames, self);
         if let Some(paragraphs) = caption {
-            self.emit_table_caption(ln, &table_ln, paragraphs, caption_bottom);
+            self.emit_table_caption(ln, caption_geometry.rect(table_ln.rect), paragraphs);
         }
-        let geometry = table_cell_rectangles_with_heights(
-            rows,
-            col_widths,
-            table_ln.rect,
-            &table_ln.table_row_heights_pt,
-        );
-        for (ri, row) in rows.iter().enumerate() {
-            for (ci, cell) in row.iter().enumerate() {
-                let Some(rect) = geometry.get(ri).and_then(|r| r.get(ci)).copied().flatten() else {
+        for (row, frames) in rows.iter().zip(cell_frames) {
+            for (cell, frame) in row.iter().zip(frames) {
+                let Some(rect) = frame else {
                     continue;
                 };
                 for overlay in &cell.overlays {
@@ -94,15 +86,11 @@ impl SvgRenderer<'_> {
     fn emit_table_caption(
         &mut self,
         ln: &LayoutNode,
-        table_ln: &LayoutNode,
+        rect: Rect,
         paragraphs: &[Vec<presentlib_ir::RichSpan>],
-        caption_bottom: bool,
     ) {
         let mut cap_ln = ln.clone();
-        cap_ln.rect.height = TABLE_CAPTION_HEIGHT_PT;
-        if caption_bottom {
-            cap_ln.rect.y = table_ln.rect.y + table_ln.rect.height + 4.0;
-        }
+        cap_ln.rect = rect;
         cap_ln.style.font_size = (ln.style.font_size * 0.85).max(10.0);
         self.emit_paragraphs_svg(&cap_ln, paragraphs, true);
     }
@@ -159,7 +147,7 @@ impl SvgRenderer<'_> {
     pub(crate) fn emit_math(&mut self, ln: &LayoutNode, latex: &str) {
         let r = ln.rect;
         let pad = &ln.style.padding;
-        presentlib_math::render_math_svg_with_text_font(
+        presentlib_math::render_math_svg_with_fonts(
             &presentlib_math::MathSvgParams {
                 latex,
                 x: r.x + pad.left,
@@ -170,7 +158,10 @@ impl SvgRenderer<'_> {
                 color_css: &ln.style.color.to_css(),
             },
             ln.style.text_align,
-            &ln.style.font_family,
+            (
+                &ln.style.font_family,
+                &presentlib_math::svg_math_font(self.theme.math_font.as_deref()),
+            ),
             &mut self.out,
         );
     }

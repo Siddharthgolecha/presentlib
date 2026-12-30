@@ -4,13 +4,14 @@ use std::collections::BTreeMap;
 
 use cosmic_text::FontSystem;
 use presentlib_ir::audio::AudioUse;
+use presentlib_ir::captions::{CaptionKind, valid_webvtt};
 use presentlib_ir::{SlideAdvance, Transition, TransitionKind};
 use presentlib_layout::{LayoutDeck, LayoutSlide, Rect};
 use resvg::usvg;
 use serde::{Deserialize, Serialize};
 
 use crate::SvgOptions;
-use crate::renderer::{RenderSlideInputs, render_slide_with_layers};
+use crate::renderer::{LayerRenderMode, RenderSlideInputs, render_layers};
 
 const MAX_AUDIO_PAYLOAD_BYTES: usize = 24 * 1024 * 1024;
 const MAX_ARTWORK_BYTES: usize = 8 * 1024 * 1024;
@@ -48,7 +49,10 @@ impl PlaybackSettings {
 
     pub fn for_slide(slide: &LayoutSlide) -> Self {
         let mut settings = Self::new(slide.transition, slide.advance);
-        settings.has_animations = !slide.animations.is_empty();
+        settings.has_animations = !slide.animations.is_empty()
+            || presentlib_layout::animation::target_nodes(&slide.root)
+                .iter()
+                .any(|(_, node)| captioned_video(node));
         let audio = &slide.root.style.slide_audio;
         settings.has_audio = audio.transition.is_some()
             || audio.background.is_some()
@@ -119,6 +123,19 @@ struct MediaArtwork {
     data: String,
     muted: bool,
     loop_playback: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    autoplay: bool,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    tracks: Vec<TrackArtwork>,
+}
+
+#[derive(Serialize)]
+struct TrackArtwork {
+    kind: CaptionKind,
+    label: String,
+    language: Option<String>,
+    default: bool,
+    data: String,
 }
 
 #[derive(Serialize)]
@@ -238,19 +255,7 @@ pub fn prepare_playback_slide(
         ..Default::default()
     };
     crate::zoom::share_fonts(fonts, outline_options.fontdb_mut());
-    let aliases: Vec<_> = deck
-        .loaded_fonts
-        .iter()
-        .map(|f| {
-            (
-                f.family.as_str(),
-                f.weight.numeric(),
-                f.italic,
-                f.bytes.as_slice(),
-            )
-        })
-        .collect();
-    install_font_aliases(&mut outline_options, aliases);
+    crate::install_font_aliases(&mut outline_options, &deck.loaded_fonts);
     let mut remaining = MAX_ARTWORK_BYTES;
     let mut standalone = |svg: &str| -> Result<String, String> {
         if svg.len() > MAX_ARTWORK_BYTES {
@@ -275,8 +280,12 @@ pub fn prepare_playback_slide(
             audio: None,
         });
     }
-    let layers =
-        render_slide_with_layers(&inputs, fonts, mode == LayerMode::Morph, MAX_ARTWORK_BYTES);
+    let render_mode = if mode == LayerMode::Morph {
+        LayerRenderMode::Morph
+    } else {
+        LayerRenderMode::Slide
+    };
+    let layers = render_layers(&inputs, fonts, render_mode, MAX_ARTWORK_BYTES);
     if layers.defs.len().saturating_add(layers.body.len()) > MAX_ARTWORK_BYTES {
         return Err("Slide artwork exceeds the playback byte limit".into());
     }
@@ -304,7 +313,12 @@ fn animation_artwork(
     fonts: &mut FontSystem,
 ) -> Result<PlaybackArtwork, String> {
     let slide = inputs.slide;
-    let layers = crate::renderer::render_animation_scene(inputs, fonts, MAX_ARTWORK_BYTES);
+    let layers = render_layers(
+        inputs,
+        fonts,
+        LayerRenderMode::ObjectAnimation,
+        MAX_ARTWORK_BYTES,
+    );
     if layers.defs.len().saturating_add(layers.body.len()) > MAX_ARTWORK_BYTES {
         return Err(ANIMATION_ARTWORK_LIMIT.into());
     }
@@ -345,11 +359,18 @@ fn animation_artwork(
         })
         .collect();
     let mut media = BTreeMap::new();
+    let mut timeline = slide.animations.clone();
     for (key, node) in presentlib_layout::animation::target_nodes(&slide.root) {
-        if slide.animations.targets.contains_key(&key)
+        if (timeline.targets.contains_key(&key) || captioned_video(node))
             && let Some(asset) = media_source(node, inputs.opts)
         {
-            let encoded_bytes = asset.bytes.len().div_ceil(3) * 4;
+            timeline.targets.entry(key).or_insert(node.rect);
+            let encoded_bytes = asset.bytes.len().div_ceil(3) * 4
+                + asset
+                    .tracks
+                    .iter()
+                    .map(|track| track.data.len())
+                    .sum::<usize>();
             remaining = remaining
                 .checked_sub(encoded_bytes)
                 .ok_or(ANIMATION_ARTWORK_LIMIT)?;
@@ -361,12 +382,14 @@ fn animation_artwork(
                     data: presentlib_ir::text::base64_encode(&asset.bytes),
                     muted: asset.muted,
                     loop_playback: asset.loop_playback,
+                    autoplay: asset.autoplay,
+                    tracks: asset.tracks,
                 },
             );
         }
     }
     let animation = AnimationArtwork {
-        timeline: slide.animations.clone(),
+        timeline,
         presets,
         width: slide.width_pt,
         height: slide.height_pt,
@@ -488,6 +511,14 @@ struct MediaSource {
     bytes: Vec<u8>,
     muted: bool,
     loop_playback: bool,
+    autoplay: bool,
+    tracks: Vec<TrackArtwork>,
+}
+
+pub(crate) fn captioned_video(node: &presentlib_layout::LayoutNode) -> bool {
+    matches!(&node.node.kind,
+        presentlib_ir::NodeKind::Media { kind: presentlib_ir::MediaKind::Video, tracks, .. }
+            if !tracks.is_empty() && !node.node.hidden)
 }
 
 fn media_source(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Option<MediaSource> {
@@ -497,6 +528,8 @@ fn media_source(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Opti
         src,
         muted,
         loop_playback,
+        autoplay,
+        tracks,
         ..
     } = &node.node.kind
     else {
@@ -520,12 +553,27 @@ fn media_source(node: &presentlib_layout::LayoutNode, opts: &SvgOptions) -> Opti
     if !presentlib_ir::security::validate_package_part(src, &bytes) {
         return None;
     }
+    let tracks: Vec<_> = tracks
+        .iter()
+        .filter_map(|track| {
+            let data = opts.asset_source().read(&track.src)?;
+            valid_webvtt(&data).then(|| TrackArtwork {
+                kind: track.kind,
+                label: track.label.clone(),
+                language: track.language.clone(),
+                default: track.default,
+                data: presentlib_ir::text::base64_encode(&data),
+            })
+        })
+        .collect();
     Some(MediaSource {
         kind: *kind,
         mime,
         bytes,
         muted: *muted,
         loop_playback: *loop_playback,
+        autoplay: *autoplay && !tracks.is_empty(),
+        tracks,
     })
 }
 
@@ -550,44 +598,4 @@ fn add_morph_artwork(
     base.push_str(&layers.body[offset..]);
     output.background = Some(outline(&layers.svg(&base))?);
     Ok(())
-}
-
-fn install_font_aliases<'a>(
-    opts: &mut usvg::Options<'a>,
-    aliases: Vec<(&'a str, u16, bool, &'a [u8])>,
-) {
-    if aliases.is_empty() {
-        return;
-    }
-    let ids: Vec<_> = aliases
-        .into_iter()
-        .flat_map(|(alias, weight, italic, bytes)| {
-            let db = opts.fontdb_mut();
-            db.load_font_source(usvg::fontdb::Source::Binary(std::sync::Arc::new(
-                bytes.to_vec(),
-            )))
-            .into_iter()
-            .map(move |id| (alias, weight, italic, id))
-        })
-        .collect();
-    let default_select = usvg::FontResolver::default_font_selector();
-    opts.font_resolver.select_font = Box::new(move |font, db| {
-        for family in font.families() {
-            let best = ids
-                .iter()
-                .filter(|(alias, _, _, _)| family.to_string().eq_ignore_ascii_case(alias))
-                .min_by_key(|(_, weight, italic, _)| {
-                    u32::from(weight.abs_diff(font.weight()))
-                        + if *italic == (font.style() != usvg::FontStyle::Normal) {
-                            0
-                        } else {
-                            1000
-                        }
-                });
-            if let Some((_, _, _, id)) = best {
-                return Some(*id);
-            }
-        }
-        default_select(font, db)
-    });
 }

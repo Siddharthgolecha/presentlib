@@ -124,6 +124,14 @@ pub(super) fn emit_leaf(
             asset_rel_path,
             fit,
         } => leaf.image(asset_rel_path, *fit),
+        ElementPayload::Model3d {
+            asset_rel_path,
+            poster_rel_path,
+            rotation,
+            view,
+        } => {
+            leaf.model3d(asset_rel_path, poster_rel_path, *rotation, *view);
+        }
         ElementPayload::Media {
             kind,
             asset_rel_path,
@@ -131,6 +139,8 @@ pub(super) fn emit_leaf(
             autoplay,
             loop_playback,
             muted,
+            caption_placement,
+            tracks,
         } => leaf.media(
             *kind,
             asset_rel_path,
@@ -138,6 +148,8 @@ pub(super) fn emit_leaf(
             *autoplay,
             *loop_playback,
             *muted,
+            *caption_placement,
+            tracks,
         ),
         ElementPayload::Divider {
             vertical,
@@ -215,8 +227,19 @@ fn emit_connector(
     };
     let mut attrs = String::new();
     for (index, (side, end)) in ["from", "to"].into_iter().zip(&connector.ends).enumerate() {
-        if let (Some(id), Some(anchor)) = (end.reference, end.anchor) {
-            put!(attrs, r##" {side}="#shape-{id}" {side}-anchor="{anchor}""##);
+        if let Some(id) = end
+            .reference
+            .filter(|_| end.site.is_some() || end.anchor.is_some())
+        {
+            put!(attrs, r##" {side}="#shape-{id}""##);
+            if let Some(anchor) = end.anchor {
+                put!(attrs, r##" {side}-anchor="{anchor}""##);
+            }
+            if let Some(site) = end.site {
+                put!(attrs, " {side}-site=\"{site}\"");
+                let (x, y) = (fmt_f(end.position.0 - ox), fmt_f(end.position.1 - oy));
+                put!(attrs, " x{}=\"{x}\" y{}=\"{y}\"", index + 1, index + 1);
+            }
         } else {
             let (x, y) = (fmt_f(end.position.0 - ox), fmt_f(end.position.1 - oy));
             let n = index + 1;
@@ -233,7 +256,7 @@ fn emit_connector(
         let points = connector
             .points
             .iter()
-            .map(|&(x, y)| format!("{},{}", fmt_f(x - ox), fmt_f(y - oy)))
+            .map(|&(x, y)| format!("{},{}", x - ox, y - oy))
             .collect::<Vec<_>>()
             .join(" ");
         put!(attrs, " points=\"{points}\"");
@@ -387,13 +410,41 @@ impl LeafEmitter<'_, '_> {
             let percent = self.el.style.border_radius_pt / min_side * 100.0;
             put!(adjustments, r#" corner-adjustment="{percent:.3}%""#);
         }
+        let freeform = self
+            .el
+            .style
+            .freeform
+            .as_deref()
+            .and_then(|geometry| serde_json::to_string(geometry).ok())
+            .map(|geometry| {
+                format!(
+                    " {}=\"{}\"",
+                    presentlib_ir::freeform::ATTRIBUTE,
+                    html_attr_escape(&geometry)
+                )
+            })
+            .unwrap_or_default();
+        let native_geometry = self
+            .el
+            .style
+            .native_geometry
+            .as_deref()
+            .and_then(|geometry| serde_json::to_string(geometry).ok())
+            .map(|geometry| {
+                format!(
+                    " {}=\"{}\"",
+                    presentlib_ir::freeform::NATIVE_ATTRIBUTE,
+                    html_attr_escape(&geometry)
+                )
+            })
+            .unwrap_or_default();
         let native = text.map(native_text_attrs).unwrap_or_default();
         let body = text
             .map(|tx| format_rich_paragraphs(&tx.paragraphs))
             .unwrap_or_default();
         putln!(
             self.out,
-            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}{adjustments}{native}>{body}</shape>"
+            "{pad}<shape kind=\"{kind_str}\"{cls_attr}{object_attrs}{adjustments}{freeform}{native_geometry}{native}>{body}</shape>"
         );
     }
 
@@ -411,7 +462,14 @@ impl LeafEmitter<'_, '_> {
             .style
             .picture_mask
             .as_ref()
-            .map(|mask| format!(" mask-polygon=\"{}\"", mask.attribute()))
+            .map(|mask| {
+                let (attribute, value) = if mask.is_polygon() {
+                    ("mask-polygon", mask.attribute())
+                } else {
+                    ("mask-path", mask.path_attribute())
+                };
+                format!(" {attribute}=\"{}\"", html_attr_escape(&value))
+            })
             .unwrap_or_default();
         let crop = self
             .el
@@ -428,6 +486,33 @@ impl LeafEmitter<'_, '_> {
         );
     }
 
+    fn model3d(
+        &mut self,
+        model: &str,
+        poster: &str,
+        rotation: presentlib_ir::model3d::ModelRotation,
+        view: Option<presentlib_ir::model3d::ModelView>,
+    ) {
+        use presentlib_ir::model3d::ANGLE_UNITS;
+        let pad = self.parts.pad();
+        let pitch = f64::from(rotation.pitch) / ANGLE_UNITS;
+        let yaw = f64::from(rotation.yaw) / ANGLE_UNITS;
+        let roll = f64::from(rotation.roll) / ANGLE_UNITS;
+        let native_view = view.map_or_else(String::new, |view| {
+            let json = serde_json::to_string(&view).expect("integer-only model view");
+            format!(" native-view=\"{}\"", html_attr_escape(&json))
+        });
+        putln!(
+            self.out,
+            "{pad}<model3d src=\"{}\" poster=\"{}\" pitch=\"{pitch}\" yaw=\"{yaw}\" roll=\"{roll}\"{native_view}{}{} />",
+            html_attr_escape(model),
+            html_attr_escape(poster),
+            self.parts.class_attr(),
+            self.parts.object_attrs,
+        );
+    }
+
+    #[allow(clippy::too_many_arguments)]
     fn media(
         &mut self,
         kind: MediaKind,
@@ -436,6 +521,8 @@ impl LeafEmitter<'_, '_> {
         autoplay: bool,
         loop_playback: bool,
         muted: bool,
+        caption_placement: presentlib_ir::captions::CaptionPlacement,
+        tracks: &[presentlib_ir::captions::CaptionTrack],
     ) {
         let pad = self.parts.pad();
         let tag = match kind {
@@ -447,9 +534,15 @@ impl LeafEmitter<'_, '_> {
         let poster_attr = poster_rel_path
             .map(|p| format!(" poster=\"{}\"", html_attr_escape(p)))
             .unwrap_or_default();
+        let placement_attr = if caption_placement.is_media() {
+            String::new()
+        } else {
+            format!(" caption-placement=\"{}\"", caption_placement.as_str())
+        };
+        let end = if tracks.is_empty() { " />" } else { ">" };
         putln!(
             self.out,
-            "{pad}<{tag} src=\"{}\"{poster_attr}{}{}{}{}{} />",
+            "{pad}<{tag} src=\"{}\"{poster_attr}{placement_attr}{}{}{}{}{}{end}",
             html_attr_escape(asset_rel_path),
             if autoplay { " autoplay" } else { "" },
             if loop_playback { " loop" } else { "" },
@@ -457,6 +550,24 @@ impl LeafEmitter<'_, '_> {
             self.parts.class_attr(),
             self.parts.object_attrs
         );
+        if !tracks.is_empty() {
+            for track in tracks {
+                let lang = track
+                    .language
+                    .as_deref()
+                    .map(|lang| format!(r#" srclang="{}""#, html_attr_escape(lang)))
+                    .unwrap_or_default();
+                let default = if track.default { " default" } else { "" };
+                putln!(
+                    self.out,
+                    r#"{pad}  <track kind="{}" src="{}" label="{}"{lang}{default} />"#,
+                    track.kind.as_str(),
+                    html_attr_escape(&track.src),
+                    html_attr_escape(&track.label)
+                );
+            }
+            putln!(self.out, "{pad}</{tag}>");
+        }
     }
 
     fn divider(&mut self, vertical: bool, thickness_pt: f32) {

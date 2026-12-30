@@ -78,6 +78,9 @@ fn take_card(
 
 /// A group element becomes a `<box group>`; its overlapping children stay absolute.
 fn group_node(el: &ParsedElement, children: &[ParsedElement], depth: usize) -> InferredNode {
+    if el.style.rotate_deg != 0.0 {
+        return super::build_exact_node(el.clone(), 0.0, 0.0);
+    }
     if children
         .iter()
         .any(|child| matches!(child.payload, ElementPayload::Connector(_)))
@@ -116,7 +119,8 @@ fn group_node(el: &ParsedElement, children: &[ParsedElement], depth: usize) -> I
 
 /// A filled or bordered rectangle without text that is big enough to hold content.
 fn is_card_background(el: &ParsedElement) -> bool {
-    !el.style.connector_target
+    el.style.freeform.is_none()
+        && !el.style.connector_target
         && el.style.animation_target.is_none()
         && el.style.animation_sequence.is_empty()
         && matches!(

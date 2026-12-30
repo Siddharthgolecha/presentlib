@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Numbering starts at 0, so the title slide is slide 0 and the first content slide is slide 1.
+     The conversions slide is hidden: the show skips it, but a link still reaches it. -->
+<deck title="Artemis II: re-entry and splashdown" author="presentlib examples" theme="default" size="16:9"
+      transition="fade" start-slide-number="0">
+  <script src="artemis.js"></script>
+  <style>
+    slide { padding: 30pt 48pt 24pt; gap: 12pt; }
+    h1 { font-size: 26pt; line-height: 1.15; }
+    h3 { font-size: 15pt; }
+    p, li { font-size: 13pt; line-height: 1.3; }
+    .lead { font-size: 15pt; color: muted; }
+    .card { background: surface; border-radius: 6pt; padding: 12pt 14pt; gap: 2pt; }
+    .stat { font-size: 24pt; font-weight: bold; line-height: 1.05; color: navy; }
+    .label { font-size: 12pt; color: muted; }
+  </style>
+
+  <footer>
+    <row align="center">
+      <caption color="muted">Figures from NASA's flight day 10 updates</caption>
+      <spacer />
+      <caption color="muted">Slide <slide-number /></caption>
+    </row>
+  </footer>
+
+  <!-- Slide 0: no footer, so no number on the title. -->
+  <slide name="Title" no-footer>
+    <spacer />
+    <h1 size="34pt">Integrity came home {{ fig.met }} after liftoff</h1>
+    <p class="lead">Splashdown at {{ A.splashdown.local }} on 10 April 2026, in {{ A.splashdown.place }}, at {{ fig.splashKmh }} km/h.</p>
+    <spacer />
+  </slide>
+
+  <!-- Slide 1 -->
+  <slide name="Re-entry" notes="If anyone asks how the metric figures were derived, follow the link to the hidden conversions slide.">
+    <h1>Orion slowed from Mach {{ A.entryFacts.mach }} to {{ fig.mainsKmh }} km/h in its last {{ fig.interfaceKm }} km</h1>
+    <grid columns="4" gap="12pt" flex="1">
+      <column class="card"><p class="stat">{{ fig.interfaceKm }} km</p><p class="label">entry interface altitude</p></column>
+      <column class="card"><p class="stat">Mach {{ A.entryFacts.mach }}</p><p class="label">speed at entry interface</p></column>
+      <column class="card"><p class="stat">{{ A.entryFacts.peakG }} g</p><p class="label">peak deceleration on the crew</p></column>
+      <column class="card"><p class="stat">{{ A.entryFacts.blackoutMinutes }} min</p><p class="label">communications blackout</p></column>
+      <column class="card"><p class="stat">{{ fig.heatShieldC }} °C</p><p class="label">heat shield, about</p></column>
+      <column class="card"><p class="stat">{{ fig.drogueKm }} km</p><p class="label">drogue parachutes open</p></column>
+      <column class="card"><p class="stat">{{ fig.mainsKm }} km</p><p class="label">three main parachutes open</p></column>
+      <column class="card"><p class="stat">{{ fig.splashKmh }} km/h</p><p class="label">at splashdown</p></column>
+    </grid>
+    <p class="label">NASA gave these figures in feet, miles per hour and degrees Fahrenheit. <a href="#Conversions">How they were converted</a>.</p>
+  </slide>
+
+  <!-- Slide 2, hidden: kept for questions, reached only through the link on slide 1. -->
+  <slide name="Conversions" hidden>
+    <h1>Every metric figure is NASA's published value times one factor</h1>
+    <row gap="10pt">
+      <column p-for="u in units" class="card" flex="1">
+        <p size="13pt" weight="bold">{{ u.from }} to {{ u.to }}</p>
+        <p class="label">× {{ u.factor }}</p>
+      </column>
+    </row>
+    <p class="label">The heat shield temperature is converted from {{ fmt(A.entryFacts.heatShieldF) }} °F and rounded to the nearest 50 °C.</p>
+    <spacer />
+    <p size="12pt"><a href="#Re-entry">Back to re-entry</a></p>
+  </slide>
+
+  <!-- Slide 3 -->
+  <slide name="Sources">
+    <h1>The figures come from NASA's flight day 10 updates</h1>
+    <p p-for="s in [src('fd10'), src('reentry')]" size="13pt">
+      <a href="{{ s.url }}">{{ s.title }}</a> <span color="muted">· {{ s.date }}</span>
+    </p>
+    <p class="credit" size="10.5pt" color="muted">Retrieved {{ A.retrieved }}. NASA does not endorse this deck.</p>
+    <spacer />
+  </slide>
+</deck>

@@ -9,8 +9,9 @@ import { PresentlibClient } from "../sdk/client";
 import type { Project } from "../sdk/types";
 import { encodeShare } from "./lib/share";
 import { examples } from "../examples";
-import { exportProjectZip, importProjectZip } from "./lib/archive";
+import { ARCHIVE_LIMITS, exportProjectZip, importProjectZip } from "./lib/archive";
 import { downloadBlob, readFileAsBytes } from "./lib/download";
+import { addProjectAsset } from "./lib/project-assets";
 import { utf8Length } from "./lib/encoding";
 import { zipSync, strToU8 } from "fflate";
 import { sanitizeSvg } from "./lib/sanitize-svg";
@@ -33,12 +34,13 @@ function trapFocus(dialog: HTMLElement, e: KeyboardEvent): void {
     first.focus();
   }
 }
-import { LIMITS, checkAddAssetFile, checkProjectPath, isTextPath, defaultProject, projectFromExample } from "./lib/project";
+import { LIMITS, checkAddTextFile, checkProjectPath, extensionOf, isSupportedAssetPath, defaultProject, projectFromExample } from "./lib/project";
 
 export class DialogManager {
   private readonly store: AppStore;
   private readonly client: PresentlibClient;
   private readonly toast: ToastManager;
+  private projectReplacement: Promise<boolean> | null = null;
 
   constructor(store: AppStore, client: PresentlibClient, toast: ToastManager) {
     this.store = store;
@@ -458,6 +460,7 @@ export class DialogManager {
   }
 
   showAssetsModal(): void {
+    const generation = this.store.getProjectGeneration();
     const state = this.store.getState();
     const assets = state.project.assets;
     const paths = Object.keys(assets).sort();
@@ -467,7 +470,7 @@ export class DialogManager {
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.multiple = true;
-    fileInput.accept = "image/*,.ttf,.otf";
+    fileInput.accept = "image/*,audio/*,video/*,.pptx,.potx,.glb,.vtt,.ttf,.otf,.js,.mjs,.csv,.json";
     fileInput.hidden = true;
     fileInput.addEventListener("change", async () => {
       const files = fileInput.files;
@@ -480,29 +483,24 @@ export class DialogManager {
             this.toast.show({ message: `Could not add "${f.name}": ${problem}`, type: "error" });
             continue;
           }
-          const bytes = await readFileAsBytes(f);
-          if (bytes) {
-            const curAssets = this.store.getState().project.assets;
-            const assetProblem = checkAddAssetFile({ ...this.store.getState().project, assets: curAssets }, f.name, bytes);
-            if (assetProblem) {
-              this.toast.show({ message: `Could not add "${f.name}": ${assetProblem}`, type: "error" });
-              continue;
-            }
+          if (!isSupportedAssetPath(f.name)) {
+            this.toast.show({ message: `Could not add "${f.name}": unsupported asset type`, type: "error" });
+            continue;
+          }
+          const bytes = await readFileAsBytes(f, LIMITS.maxAssetBytes);
+          if (!bytes) {
+            const reason = f.size > LIMITS.maxAssetBytes
+              ? `${f.name} exceeds 16 MiB per-asset limit`
+              : `Could not read "${f.name}"`;
+            this.toast.show({ message: reason, type: "error" });
+          } else {
             try {
-              if (f.name.endsWith(".ttf") || f.name.endsWith(".otf")) {
-                await this.client.addFont(bytes);
-              } else {
-                await this.client.addAsset(f.name, bytes);
-              }
+              if (!await addProjectAsset(this.store, this.client, generation, f.name, bytes)) return;
             } catch (err) {
               const reason = err instanceof Error ? err.message : String(err);
               this.toast.show({ message: `Could not add "${f.name}": ${reason}`, type: "error" });
               continue;
             }
-            const s = this.store.getState();
-            const nextAssets = { ...s.project.assets, [f.name]: bytes };
-            const nextProject = { ...s.project, assets: nextAssets, updatedAt: Date.now() };
-            this.store.setState({ project: nextProject });
           }
         }
       }
@@ -514,7 +512,7 @@ export class DialogManager {
     if (paths.length === 0) {
       const empty = document.createElement("p");
       empty.className = "modal-note";
-      empty.textContent = "This project has no images or fonts yet. Add them here, or drop .png, .jpg, .svg, .ttf or .otf files onto the editor.";
+      empty.textContent = "This project has no assets yet. Add images, media, PowerPoint templates or fonts here, or drop them onto the editor.";
       body.appendChild(empty);
     } else {
       const table = document.createElement("table");
@@ -553,14 +551,23 @@ export class DialogManager {
         btn.setAttribute("aria-label", `Remove ${p}`);
         btn.textContent = "Remove";
         btn.addEventListener("click", async () => {
-          await this.client.removeAsset(p);
-          const s = this.store.getState();
-          const nextAssets = { ...s.project.assets };
-          delete nextAssets[p];
-          const nextProject = { ...s.project, assets: nextAssets, updatedAt: Date.now() };
-          this.store.setState({ project: nextProject });
-          close();
-          this.showAssetsModal();
+          try {
+            const removed = await this.store.runProjectMutation(async () => {
+              if (this.store.getProjectGeneration() !== generation) return false;
+              await this.client.removeAsset(p);
+              const { project } = this.store.getState();
+              const assets = { ...project.assets };
+              delete assets[p];
+              this.store.setState({ project: { ...project, assets, updatedAt: Date.now() } });
+              return true;
+            });
+            if (removed) {
+              close();
+              this.showAssetsModal();
+            }
+          } catch (error) {
+            this.toast.show({ message: `Could not remove "${p}": ${String(error)}`, type: "error" });
+          }
         });
         tdAction.appendChild(btn);
 
@@ -574,7 +581,7 @@ export class DialogManager {
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.className = "btn";
-    addBtn.append(icon("plus", 14), document.createTextNode("Add image or font"));
+    addBtn.append(icon("plus", 14), document.createTextNode("Add assets"));
     addBtn.addEventListener("click", () => fileInput.click());
     footer.appendChild(addBtn);
     const spacer = document.createElement("span");
@@ -584,6 +591,7 @@ export class DialogManager {
   }
 
   async exportPptx(): Promise<void> {
+    await this.waitForProjectReplacement();
     const state = this.store.getState();
     const title = state.lastCompileResponse?.title || state.project.name || "presentation";
     const fileName = getExportFileName(title, "pptx");
@@ -685,14 +693,24 @@ export class DialogManager {
   }
 
   async importFile(file: File): Promise<void> {
+    const generation = this.store.getProjectGeneration();
     const name = file.name;
-    const bytes = await readFileAsBytes(file);
+    const isZip = name.toLowerCase().endsWith(".zip");
+    const isText = extensionOf(name) === "html" || extensionOf(name) === "htm";
+    if (!isZip && !isText) {
+      this.toast.show({ message: "Please select a .zip archive or .html/.htm file to import", type: "warning" });
+      return;
+    }
+    const maxBytes = isZip ? ARCHIVE_LIMITS.maxTotalBytes : LIMITS.maxTextBytes;
+    const bytes = await readFileAsBytes(file, maxBytes);
     if (!bytes) {
-      this.toast.show({ message: `Could not read ${name}`, type: "error" });
+      const limit = isZip ? "64 MiB archive" : "2 MiB text file";
+      const message = file.size > maxBytes ? `${name} exceeds the ${limit} limit` : `Could not read ${name}`;
+      this.toast.show({ message, type: "error" });
       return;
     }
 
-    if (name.endsWith(".zip")) {
+    if (isZip) {
       const result = importProjectZip(bytes);
       if ("error" in result) {
         this.toast.show({ message: `Import error: ${result.error}`, type: "error" });
@@ -707,11 +725,7 @@ export class DialogManager {
       return;
     }
 
-    if (isTextPath(name)) {
-      if (bytes.length > LIMITS.maxTextBytes) {
-        this.toast.show({ message: `${name} exceeds 2 MiB limit`, type: "error" });
-        return;
-      }
+    if (isText) {
       const decoder = new TextDecoder("utf-8", { fatal: true });
       let text: string;
       try {
@@ -725,46 +739,70 @@ export class DialogManager {
         return;
       }
 
+      if (this.store.getProjectGeneration() !== generation) return;
+      const project = this.store.getState().project;
+      const entry = project.entry;
+      const limitProblem = checkAddTextFile(project, project.entry, text);
+      if (limitProblem) {
+        this.toast.show({ message: limitProblem, type: "error" });
+        return;
+      }
+
       this.showConfirm({
         title: "Replace the entry file?",
-        message: `The contents of ${this.store.getState().project.entry} will be replaced with "${name}".`,
+        message: `The contents of ${entry} will be replaced with "${name}".`,
         confirmLabel: "Replace",
-        onConfirm: () => {
+        onConfirm: () => void this.store.runProjectMutation(() => {
           const state = this.store.getState();
-          const nextFiles = { ...state.project.files, [state.project.entry]: text };
+          if (this.store.getProjectGeneration() !== generation || state.project.entry !== entry) {
+            this.toast.show({ message: "The project entry changed. Import the file again to replace it.", type: "warning" });
+            return;
+          }
+          const currentLimitProblem = checkAddTextFile(state.project, entry, text);
+          if (currentLimitProblem) {
+            this.toast.show({ message: currentLimitProblem, type: "error" });
+            return;
+          }
+          const nextFiles = { ...state.project.files, [entry]: text };
           const nextProject = { ...state.project, files: nextFiles, updatedAt: Date.now() };
           this.store.setState({ project: nextProject });
           this.toast.show({ message: `Imported ${name} into ${state.project.entry}`, type: "success" });
-        },
+        }),
       });
       return;
     }
 
-    this.toast.show({ message: "Please select a .zip archive or .html file to import", type: "warning" });
+    this.toast.show({ message: "Please select a .zip archive or .html/.htm file to import", type: "warning" });
+  }
+
+  async waitForProjectReplacement(): Promise<void> {
+    while (this.projectReplacement) await this.projectReplacement;
+  }
+
+  replaceProject(project: Project): Promise<boolean> {
+    const replacement = this.store.runProjectMutation(() => this.applyProjectReplacement(project));
+    this.projectReplacement = replacement;
+    void replacement.then(() => {
+      if (this.projectReplacement === replacement) this.projectReplacement = null;
+    });
+    return replacement;
+  }
+
+  private async applyProjectReplacement(project: Project): Promise<boolean> {
+    try {
+      await this.client.replaceAssets(project.assets);
+    } catch (error) {
+      this.toast.show({ message: `Could not load project assets: ${String(error)}`, type: "error" });
+      return false;
+    }
+    this.store.installProject(project);
+    return true;
   }
 
   private async applyImportedProject(project: Project): Promise<void> {
-    const previous = this.store.getState().project;
-    const register = async (assets: Project["assets"]) => {
-      // Post the asset operations together so the WASM worker receives them in order.
-      await Promise.all([
-        this.client.clearAssets(),
-        ...Object.entries(assets).map(([path, bytes]) => this.client.addAsset(path, bytes)),
-      ]);
-    };
-    try {
-      await register(project.assets);
-    } catch (error) {
-      await register(previous.assets).catch(() => {});
-      this.toast.show({ message: `Could not import project assets: ${String(error)}`, type: "error" });
-      return;
+    if (await this.replaceProject(project)) {
+      this.toast.show({ message: `Imported project "${project.name}"`, type: "success" });
     }
-    this.store.setState({
-      project,
-      activeFile: project.entry,
-      currentSlide: 1,
-    });
-    this.toast.show({ message: `Imported project "${project.name}"`, type: "success" });
   }
 
   resetProject(): void {
@@ -773,7 +811,7 @@ export class DialogManager {
       message: "This puts back the example you started from, or the welcome deck, and discards your edits.",
       confirmLabel: "Reset",
       isDanger: true,
-      onConfirm: () => {
+      onConfirm: async () => {
         const state = this.store.getState();
         let targetProject = defaultProject();
         if (state.project.exampleId) {
@@ -782,12 +820,9 @@ export class DialogManager {
             targetProject = projectFromExample(ex);
           }
         }
-        this.store.setState({
-          project: targetProject,
-          activeFile: targetProject.entry,
-          currentSlide: 1,
-        });
-        this.toast.show({ message: "Project reset", type: "info" });
+        if (await this.replaceProject(targetProject)) {
+          this.toast.show({ message: "Project reset", type: "info" });
+        }
       },
     });
   }

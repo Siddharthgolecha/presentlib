@@ -13,14 +13,13 @@ use std::sync::Arc;
 use cosmic_text::FontSystem;
 use presentlib_fonts::{FontCatalog, FontFace, add_user_font, bundled_font_system, list_faces};
 use presentlib_ir::{
-    AssetLimits, AssetProvider, Deck, FontResolver, MemoryAssets, Node, NodeKind, SlideSize,
-    normalize_asset_path,
+    AssetLimits, AssetProvider, Deck, ExpandedNode, FontResolver, MemoryAssets, Node, NodeKind,
+    RawNode, SlideSize, normalize_asset_path, unpack_expanded_markup,
 };
 use presentlib_layout::slide_links::{SlideLink, slide_links};
-use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, layout_deck_with};
-use presentlib_parse::{parse_deck_with_assets, scan_markup};
+use presentlib_layout::{LayoutDeck, LayoutNode, LayoutOptions, resolve_deck_layout_observed};
+use presentlib_parse::{parse_deck_with_assets, parse_expanded_project_markup, scan_markup};
 use presentlib_pptx::{PptxOptions, render_pptx_bytes_with};
-use presentlib_style::style_deck;
 use presentlib_svg::playback::{
     LayerMode, PlaybackArtwork, PlaybackSettings, prepare_playback_slide,
 };
@@ -82,6 +81,7 @@ pub struct FontUse {
 pub struct Response {
     pub ok: bool,
     pub svgs: Vec<String>,
+    pub model_previews: Vec<ModelPreview>,
     pub diagnostics: Vec<Diagnostic>,
     pub slide_count: usize,
     pub playback: Vec<PlaybackSettings>,
@@ -92,6 +92,23 @@ pub struct Response {
     pub title: Option<String>,
     pub timings: Timings,
     pub fonts: FontUse,
+}
+
+/// Local model geometry and authored rotation for the browser-only 3D preview layer.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelPreview {
+    /// Zero-based slide index, matching `svgs`.
+    pub slide_index: usize,
+    pub src: String,
+    pub poster: String,
+    pub x: f32,
+    pub y: f32,
+    pub width: f32,
+    pub height: f32,
+    pub rotation: presentlib_ir::model3d::ModelRotation,
+    /// Native PowerPoint camera transforms are not yet mapped to the browser renderer.
+    pub native_view: bool,
 }
 
 /// One node of [`Inspection`], in slide points.
@@ -126,12 +143,15 @@ pub struct Inspection {
 /// native tests. Keeps `std::time::Instant`, which traps on `wasm32-unknown-unknown`, out of here.
 pub type Clock = Option<fn() -> f64>;
 
-/// Everything one pipeline run produces.
-struct Built {
+/// A laid out request, ready for rendering or inspection.
+struct LaidOut {
+    entry: String,
     deck: LayoutDeck,
     project: MemoryAssets,
     diagnostics: Vec<Diagnostic>,
     timings: Timings,
+    started_at: Option<f64>,
+    layout_finished_at: Option<f64>,
 }
 
 pub struct Session {
@@ -176,6 +196,10 @@ impl Session {
 
     pub fn clear_assets(&mut self) {
         self.assets.clear();
+    }
+
+    pub(crate) fn replace_assets(&mut self, assets: MemoryAssets) {
+        self.assets = assets;
     }
 
     pub fn asset_paths(&self) -> Vec<String> {
@@ -306,7 +330,7 @@ impl Session {
                     Diagnostic::error(
                         "unsupported-script",
                         format!(
-                            "<{}> needs the script engine, which is not available in the browser build; use the native CLI for scripted decks (see docs/playground.md)",
+                            "<{}> requires script expansion, which this static compiler does not perform. Use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK.",
                             element.tag
                         ),
                     )
@@ -321,7 +345,7 @@ impl Session {
                     Diagnostic::error(
                         "unsupported-script",
                         format!(
-                            "'{name}' needs the script engine, which is not available in the browser build; write the markup out literally or use the native CLI"
+                            "'{name}' requires script expansion, which this static compiler does not perform. Use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK."
                         ),
                     )
                     .at(entry, element.line, element.col),
@@ -333,7 +357,7 @@ impl Session {
                 out.push(
                     Diagnostic::warning(
                         "unsupported-script",
-                        "'{{ }}' expressions are not evaluated in the browser build and are printed literally",
+                        "'{{ }}' expressions are printed literally in static mode. To evaluate them, use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK.",
                     )
                     .at(entry, text.line, text.col),
                 );
@@ -342,33 +366,39 @@ impl Session {
         out
     }
 
-    fn build(
+    fn build_layout(
         &mut self,
         request: &Request,
-        want_svg: bool,
-    ) -> Result<(Built, Vec<String>), Vec<Diagnostic>> {
-        untrusted_options().run(|| self.build_inner(request, want_svg))
-    }
-
-    fn build_inner(
-        &mut self,
-        request: &Request,
-        want_svg: bool,
-    ) -> Result<(Built, Vec<String>), Vec<Diagnostic>> {
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<LaidOut, Vec<Diagnostic>> {
         let entry = Self::validate(request)?;
         let source = entry_source(request, &entry);
 
-        let mut diagnostics = Self::unsupported(&source, &entry);
+        let limits = ResourceLimits::untrusted();
+        let expanded = expanded_markup
+            .map(|markup| unpack_expanded_markup(markup, limits.template_nodes, limits.html_depth))
+            .transpose()
+            .map_err(|message| {
+                vec![Diagnostic::error("limit-exceeded", message).in_file(&entry)]
+            })?;
+        let mut diagnostics = if let Some(roots) = &expanded {
+            check_expanded_markup(roots, &entry)
+        } else {
+            Self::unsupported(&source, &entry)
+        };
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             return Err(diagnostics);
         }
 
         let project = self.project(request)?;
         let mut mark = self.now();
-        let total_start = mark;
+        let started_at = mark;
 
-        let deck = parse_deck_with_assets(&source, &project, &entry)
-            .map_err(|e| vec![diag::from_parse_error(&e, &entry)])?;
+        let deck = match expanded {
+            Some(roots) => parse_expanded_project_markup(roots, &project, &entry),
+            None => parse_deck_with_assets(&source, &project, &entry),
+        }
+        .map_err(|e| vec![diag::from_parse_error(&e, &entry)])?;
         let mut timings = Timings {
             parse_ms: self.lap(&mut mark),
             ..Timings::default()
@@ -379,71 +409,100 @@ impl Session {
             return Err(diagnostics);
         }
 
-        let styled = style_deck(&deck);
-        timings.style_ms = self.lap(&mut mark);
-
         let resolver: &dyn FontResolver = &self.catalog;
-        let laid = layout_deck_with(
-            &styled,
+        let clock = self.clock;
+        let laid = resolve_deck_layout_observed(
+            &deck,
             LayoutOptions {
                 font_system: Some(&mut self.fonts),
                 assets: Some(&project),
                 font_resolver: Some(resolver),
                 ..LayoutOptions::default()
             },
+            None,
+            |styling| {
+                if let Some(now) = clock.map(|clock| clock()) {
+                    let timing = if styling {
+                        &mut timings.style_ms
+                    } else {
+                        &mut timings.layout_ms
+                    };
+                    if let Some(start) = mark.replace(now) {
+                        *timing = Some(timing.unwrap_or_default() + now - start);
+                    }
+                }
+            },
         );
-        timings.layout_ms = self.lap(&mut mark);
         diagnostics.extend(laid.diagnostics.iter().map(|d| diag::from_core(d, &entry)));
 
-        let svgs = if want_svg && !diagnostics.iter().any(|d| d.severity == Severity::Error) {
-            match self.render_svgs(&laid, request.show_boxes, project.clone()) {
-                Ok(svgs) => svgs,
-                Err(message) => {
-                    diagnostics.push(Diagnostic::error("limit-exceeded", message).in_file(&entry));
-                    Vec::new()
-                }
-            }
-        } else {
-            Vec::new()
-        };
-        timings.svg_ms = self.lap(&mut mark);
-        timings.total_ms = self.now().zip(total_start).map(|(end, start)| end - start);
-
-        Ok((
-            Built {
-                deck: laid,
-                project,
-                diagnostics,
-                timings,
-            },
-            svgs,
-        ))
+        Ok(LaidOut {
+            entry,
+            deck: laid,
+            project,
+            diagnostics,
+            timings,
+            started_at,
+            layout_finished_at: mark,
+        })
     }
 
-    fn render_svgs(
+    fn build_preview(
         &mut self,
-        laid: &LayoutDeck,
-        show_boxes: bool,
-        project: MemoryAssets,
-    ) -> Result<Vec<String>, &'static str> {
-        render_deck_svgs_with_fonts_bounded(
-            laid,
-            &mut self.fonts,
-            SvgOptions {
-                show_boxes,
-                font_resolver: Some(Arc::new(self.catalog.clone())),
-                assets: Some(SharedAssets::new(project)),
-                ..SvgOptions::default()
-            },
-            DEFAULT_PREVIEW_BYTE_LIMIT,
-        )
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<(LaidOut, Vec<String>), Vec<Diagnostic>> {
+        let mut layout = self.build_layout(request, expanded_markup)?;
+        let mut svgs = Vec::new();
+        if !layout
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error)
+        {
+            let opts = SvgOptions {
+                show_boxes: request.show_boxes,
+                ..Self::svg_options(&self.catalog, layout.project.clone())
+            };
+            match render_deck_svgs_with_fonts_bounded(
+                &layout.deck,
+                &mut self.fonts,
+                opts,
+                DEFAULT_PREVIEW_BYTE_LIMIT,
+            ) {
+                Ok(rendered) => svgs = rendered,
+                Err(message) => layout
+                    .diagnostics
+                    .push(Diagnostic::error("limit-exceeded", message).in_file(&layout.entry)),
+            }
+        }
+        layout.timings.svg_ms = self.lap(&mut layout.layout_finished_at);
+        layout.timings.total_ms = self
+            .now()
+            .zip(layout.started_at)
+            .map(|(end, start)| end - start);
+        Ok((layout, svgs))
+    }
+
+    fn svg_options(catalog: &FontCatalog, project: MemoryAssets) -> SvgOptions {
+        SvgOptions {
+            font_resolver: Some(Arc::new(catalog.clone())),
+            assets: Some(SharedAssets::new(project)),
+            ..SvgOptions::default()
+        }
     }
 
     /// Compile to SVG. Every foreseeable failure is a diagnostic, never an error value.
     pub fn compile(&mut self, request: &Request) -> Response {
+        self.compile_with_markup(request, None)
+    }
+
+    pub(crate) fn compile_with_markup(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Response {
         self.playback_source = None;
         self.playback_revision = self.playback_revision.wrapping_add(1);
-        match self.build(request, true) {
+        match untrusted_options().run(|| self.build_preview(request, expanded_markup)) {
             Err(mut diagnostics) => {
                 diag::sort(&mut diagnostics);
                 Response {
@@ -459,6 +518,34 @@ impl Session {
                 let response = Response {
                     ok,
                     svgs: if ok { svgs } else { Vec::new() },
+                    model_previews: if ok {
+                        built
+                            .deck
+                            .slides
+                            .iter()
+                            .enumerate()
+                            .flat_map(|(slide_index, slide)| {
+                                let mut models = Vec::new();
+                                if let Some(layout) = slide.layout.as_ref().and_then(|name| {
+                                    built
+                                        .deck
+                                        .layouts
+                                        .iter()
+                                        .find(|layout| &layout.name == name)
+                                }) {
+                                    collect_layout_model_previews(
+                                        &layout.root,
+                                        slide_index,
+                                        &mut models,
+                                    );
+                                }
+                                collect_model_previews(&slide.root, slide_index, &mut models);
+                                models
+                            })
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
                     slide_count: built.deck.slides.len(),
                     playback: built
                         .deck
@@ -501,17 +588,8 @@ impl Session {
             .as_ref()
             .ok_or("No presentation artwork is available")?;
         untrusted_options().run(|| {
-            prepare_playback_slide(
-                deck,
-                index,
-                mode,
-                &mut self.fonts,
-                &SvgOptions {
-                    font_resolver: Some(Arc::new(self.catalog.clone())),
-                    assets: Some(SharedAssets::new(project.clone())),
-                    ..SvgOptions::default()
-                },
-            )
+            let opts = Self::svg_options(&self.catalog, project.clone());
+            prepare_playback_slide(deck, index, mode, &mut self.fonts, &opts)
         })
     }
 
@@ -521,22 +599,30 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn compile_pptx(&mut self, request: &Request) -> Result<Vec<u8>, Vec<Diagnostic>> {
-        untrusted_options().run(|| self.compile_pptx_inner(request))
+        self.compile_pptx_with_markup(request, None)
     }
 
-    fn compile_pptx_inner(&mut self, request: &Request) -> Result<Vec<u8>, Vec<Diagnostic>> {
-        let (built, _) = self.build_inner(request, false)?;
+    pub(crate) fn compile_pptx_with_markup(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<Vec<u8>, Vec<Diagnostic>> {
+        untrusted_options().run(|| self.compile_pptx_inner(request, expanded_markup))
+    }
+
+    fn compile_pptx_inner(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<Vec<u8>, Vec<Diagnostic>> {
+        let built = self.build_layout(request, expanded_markup)?;
         let mut diagnostics = built.diagnostics;
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             diag::sort(&mut diagnostics);
             return Err(diagnostics);
         }
-        let project = self.project(request)?;
-        let zoom_svg = SvgOptions {
-            font_resolver: Some(Arc::new(self.catalog.clone())),
-            assets: Some(SharedAssets::new(project.clone())),
-            ..SvgOptions::default()
-        };
+        let project = built.project;
+        let zoom_svg = Self::svg_options(&self.catalog, project.clone());
         render_pptx_bytes_with(
             &built.deck,
             PptxOptions {
@@ -561,7 +647,7 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn lint_core(&mut self, request: &Request) -> Result<String, Vec<Diagnostic>> {
-        let (built, _) = self.build(request, false)?;
+        let built = untrusted_options().run(|| self.build_layout(request, None))?;
         let diagnostics: Vec<_> = built
             .deck
             .diagnostics
@@ -585,7 +671,15 @@ impl Session {
     ///
     /// The diagnostics that stopped the build.
     pub fn inspect(&mut self, request: &Request) -> Result<Inspection, Vec<Diagnostic>> {
-        let (built, _) = self.build(request, false)?;
+        self.inspect_with_markup(request, None)
+    }
+
+    pub(crate) fn inspect_with_markup(
+        &mut self,
+        request: &Request,
+        expanded_markup: Option<Vec<ExpandedNode>>,
+    ) -> Result<Inspection, Vec<Diagnostic>> {
+        let built = untrusted_options().run(|| self.build_layout(request, expanded_markup))?;
         let slides = built
             .deck
             .slides
@@ -737,6 +831,52 @@ fn collect(node: &LayoutNode, out: &mut Vec<InspectNode>) {
     }
 }
 
+fn collect_model_previews(node: &LayoutNode, slide_index: usize, out: &mut Vec<ModelPreview>) {
+    collect_model_previews_inner(node, slide_index, out, false);
+}
+
+fn collect_layout_model_previews(
+    node: &LayoutNode,
+    slide_index: usize,
+    out: &mut Vec<ModelPreview>,
+) {
+    collect_model_previews_inner(node, slide_index, out, true);
+}
+
+fn collect_model_previews_inner(
+    node: &LayoutNode,
+    slide_index: usize,
+    out: &mut Vec<ModelPreview>,
+    omit_placeholders: bool,
+) {
+    if omit_placeholders && node.placeholder_match.is_some() {
+        return;
+    }
+    if let NodeKind::Model3d {
+        src,
+        poster,
+        rotation,
+        view,
+        ..
+    } = &node.node.kind
+    {
+        out.push(ModelPreview {
+            slide_index,
+            src: src.clone(),
+            poster: poster.clone(),
+            x: node.rect.x,
+            y: node.rect.y,
+            width: node.rect.width,
+            height: node.rect.height,
+            rotation: *rotation,
+            native_view: view.is_some(),
+        });
+    }
+    for child in &node.children {
+        collect_model_previews_inner(child, slide_index, out, omit_placeholders);
+    }
+}
+
 fn kind_name(node: &Node) -> &'static str {
     match &node.kind {
         NodeKind::Row { .. }
@@ -750,6 +890,34 @@ fn kind_name(node: &Node) -> &'static str {
         _ if has_text(node) => "text",
         _ => "other",
     }
+}
+
+fn check_expanded_markup(roots: &[RawNode], entry: &str) -> Vec<Diagnostic> {
+    let mut pending = vec![roots];
+    while let Some(nodes) = pending.pop() {
+        for node in nodes {
+            if let RawNode::Element(element) = node {
+                if element.tag == "review-kpi" || element.attrs.contains_key("p-extension") {
+                    let file = element
+                        .source_file
+                        .as_deref()
+                        .and_then(std::path::Path::to_str)
+                        .unwrap_or(entry);
+                    return vec![
+                        Diagnostic::error(
+                            "unsupported-extension",
+                            format!("<{}> requires a native extension host", element.tag),
+                        )
+                        .at(file, element.span.line, element.span.col),
+                    ];
+                }
+                if !element.children.is_empty() {
+                    pending.push(&element.children);
+                }
+            }
+        }
+    }
+    Vec::new()
 }
 
 fn untrusted_options() -> CompileOptions {

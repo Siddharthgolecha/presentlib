@@ -93,12 +93,18 @@ describe("downloadBlob", () => {
 
 describe("readFileAsBytes", () => {
   it("reads a File/Blob", async () => {
-    const bytes = await readFileAsBytes(new Blob([new Uint8Array([1, 2, 3])]) as File);
+    const bytes = await readFileAsBytes(new Blob([new Uint8Array([1, 2, 3])]) as File, 3);
     expect([...bytes!]).toEqual([1, 2, 3]);
+  });
+  it("rejects a file over budget before requesting its contents", async () => {
+    const arrayBuffer = vi.fn(async () => new ArrayBuffer(4));
+    const oversized = { size: 4, arrayBuffer } as unknown as File;
+    expect(await readFileAsBytes(oversized, 3)).toBeNull();
+    expect(arrayBuffer).not.toHaveBeenCalled();
   });
   it("returns null on failure instead of rejecting", async () => {
     const bad = { arrayBuffer: () => Promise.reject(new Error("io")) } as unknown as File;
-    expect(await readFileAsBytes(bad)).toBeNull();
+    expect(await readFileAsBytes(bad, 10)).toBeNull();
   });
 });
 

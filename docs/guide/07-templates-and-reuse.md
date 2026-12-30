@@ -74,7 +74,7 @@ Read my-deck/template/TEMPLATE.md before writing slides.
 | File | What it holds | In git |
 |---|---|---|
 | `template/` | A copy of the template; `TEMPLATE.md`, the brief; `template.json`, the same brief as JSON; `previews/index.html`, a contact sheet of every layout | Ignored, because it is derived from the template. `--commit-template` tracks it. |
-| `template-policy.json` | The template revisions the project accepts (by sha256), font sizes approved per placeholder type, and sample slides approved for reuse | Tracked |
+| `template-policy.json` | The template revisions the project accepts (by sha256), the default `fidelity_profile` (`"guided"` for a new project), font sizes approved per placeholder type, and sample slides approved for reuse | Tracked |
 | `deck.html` | `template=`, `bind="auto"` and `footers="template"`, and one starter slide per layout family | Tracked |
 | `theme.css` | A stub for colours the template lacks | Tracked |
 
@@ -321,10 +321,28 @@ The chart fills its 380 pt placeholder. The table takes the placeholder's positi
 
 ## Conformance
 
+Use `--fidelity=strict` to gate all enforceable template rules, `--fidelity=guided`
+to keep brand and master requirements while treating layout departures as
+advisories, or `--fidelity=brand-only` to check just palette, fonts and required
+footers. The report separates Theme, Typography, Layout, and Master/Footer and
+counts accepted exceptions separately. The profile comes from `--fidelity` when
+you give it, otherwise `strict` under `--strict`, otherwise the
+`fidelity_profile` in `template-policy.json` (`"strict"`, `"guided"` or
+`"brand-only"`). `init --template` writes `"guided"`, so new template projects
+use guided mode without `--strict`; existing `--strict` invocations still use
+strict fidelity unless you explicitly select another profile. `--fidelity`
+cannot be combined with `--no-template-fidelity`, or on `lint` with
+`--template-fidelity`.
+
+An intentional diagram or chart that does not fit a stock frame should use a
+wider stock layout if one exists, then an extended layout if the pattern will
+repeat. For a one-off departure, use a scoped `template-exception` with a reason
+rather than disabling correctness checks or shrinking the content to fit.
+
 `lint --strict` and `build --strict` check every slide of a templated deck against its template, and end with a summary. For the example deck:
 
 ```text
-template conformance: 5/5 slides conform; exceptions: color 4, size 2; objects: A 3 inheriting, B 7 with own values, C 29 theme-linked, D 4 literal, E 7 template-supplied, F 1 reused slides
+template conformance: 5/5 slides conform; exceptions: color 4, size 2; fidelity strict; dimensions: Theme accepted deviations only (4 exception(s)), Typography accepted deviations only (2 exception(s)), Layout passed (0 exception(s)), Master/Footer passed (0 exception(s)); objects: A 3 inheriting, B 7 with own values, C 29 theme-linked, D 4 literal, E 7 template-supplied, F 1 reused slides
 ```
 
 Each finding starts with the id of its rule:
@@ -560,7 +578,7 @@ Migrating from fixture-rev1.potx to fixture-rev2.potx:
   edit part.html: slide 4 layout="Two Content" -> "Two Columns"
   edit deck.html: the deck's template template="fixture-rev1.potx" -> "fixture-rev2.potx"
   keeps its own value (class B): slide 2 <h1>: size
-on the new revision: template conformance: 3/4 slides conform; objects: A 5 inheriting, B 1 with own values, C 0 theme-linked, D 0 literal, E 8 template-supplied, F 0 reused slides (1 finding)
+on the new revision: template conformance: 3/4 slides conform; fidelity strict; dimensions: Theme passed (0 exception(s)), Typography failed: 1 (0 exception(s)), Layout passed (0 exception(s)), Master/Footer passed (0 exception(s)); objects: A 5 inheriting, B 1 with own values, C 0 theme-linked, D 0 literal, E 8 template-supplied, F 0 reused slides (1 finding)
   [size] placeholder 'title' sets font-size 28pt but layout 'Title Only' uses 32pt; remove the font-size, approve the size in template-policy.json, or declare template-exception="size: why"
 contact sheet: ./build/migrate/index.html
 dry run: nothing written. Run again with --write to apply the edits above
@@ -648,6 +666,7 @@ Besides text, shapes, pictures, tables, charts, SmartArt and groups, the decompi
 - Preset shape adjustments, such as the corner of a rounded rectangle (`corner-adjustment`).
 - Slide transitions, including Morph names, object animations and legacy paragraph builds.
 - Sounds: animation cues, transition sounds and background music, as `transition-sound`, `background-audio` and the related attributes, with the audio files in `assets/`.
+- Hidden slides and the first slide number, as `<slide hidden>` and `<deck start-slide-number>`; WebVTT caption tracks; 3D models with their view; literal freeform paths as `freeform-geometry`; and picture masks as `mask-polygon` or `mask-path`. See the [HTML reference](../html-reference.md#shapes-images-dividers-math) for what each one cannot recover.
 
 - **Layout and master shapes.** Decompile writes the native masters, layouts and their assets to `assets/template.pptx` when slides use inherited artwork or placeholder bindings. Keep this asset with the generated HTML and CSS. Each slide references its original layout. Use PowerPoint's Slide Master view on the rebuilt deck to edit shared artwork.
 - **Placeholder bindings.** Decompile adds `placeholder` attributes to the corresponding elements and retains their slide positions. The report names any binding it could not restore. If it cannot carry the native template, it reports the reason and flattens supported inherited artwork onto the slides.
@@ -939,7 +958,7 @@ conflict-demo.html fails as intended: HTML layout 'portfolio-page' cannot be use
 - **Empty reused slides:** A `<slide pptx="...">` tag must not contain child markup. Any child text or elements trigger a parse error.
 - **Preview required for direct export:** Reused slides require a valid `preview` attribute pointing to an existing image file (SVG, PNG, JPEG, WebP) when compiling with `--svg`, `--png`, `--pdf`, or running Studio.
 - **Previews of template decks:** Native CLI SVG, PNG and PDF previews draw supported template layout and master shapes behind authored slide content.
-- **WebAssembly limitations:** The WebAssembly build cannot use corporate templates or reused slides, even when the `.pptx` is supplied as a project asset. A template fails with `corporate .pptx templates are not supported for in-memory projects`, and a reused slide fails when the `.pptx` is written. WebAssembly decks should use HTML `<layout>` definitions instead.
+- **WebAssembly templates:** Registered project assets can supply a corporate `.potx` or `.pptx`. The Playground supports native placeholders, automatic binding, and template footers in the export. Native CLI previews additionally draw supported inherited artwork. Verbatim slide reuse via `<slide pptx>` requires the native CLI.
 - **`.potx` templates:** A PowerPoint template file (`.potx`) works wherever a `.pptx` template does, in `template="..."` and `--template`. The output is always a `.pptx` presentation. A reused slide's `pptx="..."` accepts either extension when the source contains the selected slide.
 
 ## See also
