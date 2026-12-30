@@ -565,6 +565,42 @@ mod tests {
     }
 
     #[test]
+    fn supports_rejects_invalid_box_sizing_value() {
+        let condition = SupportsCondition::Declaration {
+            property: "box-sizing".into(),
+            value: "bogus".into(),
+        };
+        assert!(!cascade::supports_condition(
+            &condition,
+            &presentlib_ir::Theme::default_theme()
+        ));
+    }
+
+    #[test]
+    fn revert_layer_shorthand_reverts_overlapping_longhands() {
+        for important in [false, true] {
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("margin-top", "3pt")], 0);
+            base.layer = Some("base".into());
+            let mut same_layer = class_rule("target", vec![decl("margin-top", "9pt")], 1);
+            same_layer.layer = Some("theme".into());
+            let mut revert = class_rule("target", vec![decl("margin", "revert-layer")], 2);
+            revert.layer = Some("theme".into());
+            for rule in [&mut base, &mut same_layer, &mut revert] {
+                rule.declarations[0].important = important;
+            }
+            sheet.rules.extend([base, same_layer, revert]);
+
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            let margin_top = styled.slides[0].root.children[0].style.margin.top;
+            assert_eq!(margin_top, 3.0, "important={important}");
+        }
+    }
+
+    #[test]
     fn revert_layer_restores_ordinary_and_custom_values() {
         let mut sheet = Stylesheet {
             layer_order: vec!["base".into(), "theme".into()],

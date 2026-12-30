@@ -377,7 +377,7 @@ fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
         "box-sizing" => match v.to_ascii_lowercase().as_str() {
             "border-box" => style.content_box = false,
             "content-box" => style.content_box = true,
-            _ => {}
+            _ => return false,
         },
         _ => return false,
     }

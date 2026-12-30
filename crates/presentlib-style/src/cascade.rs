@@ -100,31 +100,65 @@ fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) ->
 }
 
 fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl<'a>> {
-    let mut winners = HashMap::new();
+    let mut reverted: Vec<(bool, Option<&str>, String)> = Vec::new();
     for declaration in &matched {
-        let key = (
-            declaration.important,
-            declaration.layer,
-            declaration.decl.name.as_str(),
-        );
-        winners.insert(
-            key,
-            declaration.decl.value.eq_ignore_ascii_case("revert-layer"),
-        );
+        if declaration.decl.value.eq_ignore_ascii_case("revert-layer") {
+            for property in affected_properties(&declaration.decl.name) {
+                let key = (
+                    declaration.important,
+                    declaration.layer,
+                    property.to_owned(),
+                );
+                if !reverted.contains(&key) {
+                    reverted.push(key);
+                }
+            }
+        }
     }
     matched
         .into_iter()
-        .filter(|declaration| {
-            !winners
-                .get(&(
-                    declaration.important,
-                    declaration.layer,
-                    declaration.decl.name.as_str(),
-                ))
-                .copied()
-                .unwrap_or(false)
-        })
+        .filter(|declaration| !is_reverted(declaration, &reverted))
         .collect()
+}
+
+fn is_reverted(declaration: &MatchedDecl<'_>, reverted: &[(bool, Option<&str>, String)]) -> bool {
+    let properties = affected_properties(&declaration.decl.name);
+    reverted.iter().any(|(important, layer, property)| {
+        *important == declaration.important
+            && *layer == declaration.layer
+            && properties.contains(&property.as_str())
+    })
+}
+
+/// Property names directly set by a shorthand. Keep this list limited to the
+/// shorthand families whose computed values have independently addressable fields.
+fn affected_properties(name: &str) -> Vec<&str> {
+    match name {
+        "margin" => vec!["margin-top", "margin-right", "margin-bottom", "margin-left"],
+        "padding" => vec![
+            "padding-top",
+            "padding-right",
+            "padding-bottom",
+            "padding-left",
+        ],
+        "inset" => vec!["top", "right", "bottom", "left"],
+        "border" => vec![
+            "border-width",
+            "border-style",
+            "border-color",
+            "border-top",
+            "border-right",
+            "border-bottom",
+            "border-left",
+        ],
+        "border-top" | "border-right" | "border-bottom" | "border-left" => {
+            vec![name, "border-width", "border-style", "border-color"]
+        }
+        "gap" => vec!["row-gap", "column-gap"],
+        "flex" => vec!["flex-grow", "flex-shrink", "flex-basis"],
+        "flex-flow" => vec!["flex-direction", "flex-wrap"],
+        _ => vec![name],
+    }
 }
 
 pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -> bool {
