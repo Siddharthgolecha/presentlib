@@ -574,6 +574,39 @@ mod tests {
             &condition,
             &presentlib_ir::Theme::default_theme()
         ));
+        for (property, value) in [
+            ("z-index", "bogus"),
+            ("margin", "1pt 2pt 3pt 4pt 5pt"),
+            ("padding-top", "bogus"),
+        ] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unexpected support for {property}: {value}"
+            );
+        }
+        for (property, value) in [
+            ("z-index", "12"),
+            ("z-index", "auto"),
+            ("margin", "1pt 2pt"),
+            ("box-sizing", "border-box"),
+        ] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "failed support for {property}: {value}"
+            );
+        }
     }
 
     #[test]
@@ -598,6 +631,56 @@ mod tests {
             let margin_top = styled.slides[0].root.children[0].style.margin.top;
             assert_eq!(margin_top, 3.0, "important={important}");
         }
+    }
+
+    #[test]
+    fn revert_layer_preserves_later_same_layer_declarations() {
+        for important_value in [false, true] {
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("margin-top", "3pt")], 0);
+            base.layer = Some("base".into());
+            let mut theme = class_rule("target", vec![decl("margin", "revert-layer")], 1);
+            theme.layer = Some("theme".into());
+            let mut later = class_rule("target", vec![decl("margin-top", "9pt")], 2);
+            later.layer = Some("theme".into());
+            base.order = 0;
+            theme.order = 1;
+            later.order = 2;
+            if important_value {
+                base.declarations[0].important = true;
+                theme.declarations[0].important = true;
+                later.declarations[0].important = true;
+            }
+            sheet.rules.extend([base, theme, later]);
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            assert_eq!(
+                styled.slides[0].root.children[0].style.margin.top,
+                if important_value { 3.0 } else { 9.0 }
+            );
+        }
+    }
+
+    #[test]
+    fn inline_revert_layer_restores_stylesheet_value_across_shorthand_overlap() {
+        let mut sheet = Stylesheet::default();
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("margin-top", "3pt")], 0));
+        let mut node = class_node("p", "target");
+        node.inline_style = vec![decl("margin-top", "9pt"), decl("margin", "revert-layer")];
+        let styled = style_deck(&deck_with_sheet(sheet, node));
+        assert_eq!(styled.slides[0].root.children[0].style.margin.top, 3.0);
+
+        let mut node = class_node("p", "target");
+        node.inline_style = vec![
+            important("margin-top", "9pt"),
+            important("margin", "revert-layer"),
+        ];
+        let styled = style_deck(&deck_with_sheet(Stylesheet::default(), node));
+        assert_eq!(styled.slides[0].root.children[0].style.margin.top, 0.0);
     }
 
     #[test]

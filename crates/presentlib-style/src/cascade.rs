@@ -63,6 +63,7 @@ struct MatchedDecl<'a> {
     specificity: (u32, u32, u32),
     sheet_idx: usize,
     rule_order: usize,
+    declaration_order: usize,
     layer: Option<&'a str>,
     decl: &'a Declaration,
     origin: Option<&'a str>,
@@ -100,34 +101,74 @@ fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) ->
 }
 
 fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl<'a>> {
-    let mut reverted: Vec<(bool, Option<&str>, String)> = Vec::new();
-    for declaration in &matched {
-        if declaration.decl.value.eq_ignore_ascii_case("revert-layer") {
-            for property in affected_properties(&declaration.decl.name) {
-                let key = (
-                    declaration.important,
-                    declaration.layer,
-                    property.to_owned(),
-                );
-                if !reverted.contains(&key) {
-                    reverted.push(key);
+    let mut active = vec![true; matched.len()];
+    loop {
+        let mut reverts = Vec::new();
+        for property in matched
+            .iter()
+            .flat_map(|declaration| affected_properties(&declaration.decl.name))
+        {
+            for important in [false, true] {
+                let winner = matched
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, declaration)| {
+                        active[*index]
+                            && declaration.important == important
+                            && affected_properties(&declaration.decl.name).contains(&property)
+                    })
+                    .max_by_key(|(_, declaration)| cascade_rank(declaration, property));
+                if let Some((index, winner)) = winner
+                    && winner.decl.value.eq_ignore_ascii_case("revert-layer")
+                {
+                    reverts.push((index, winner.important, winner.layer, property));
                 }
             }
+        }
+        if reverts.is_empty() {
+            break;
+        }
+        let mut changed = false;
+        for (revert_index, important, layer, property) in reverts {
+            for (index, declaration) in matched.iter().enumerate() {
+                if active[index]
+                    && declaration.important == important
+                    && declaration.layer == layer
+                    && affected_properties(&declaration.decl.name).contains(&property)
+                    && cascade_rank(declaration, property)
+                        <= cascade_rank(&matched[revert_index], property)
+                {
+                    active[index] = false;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
         }
     }
     matched
         .into_iter()
-        .filter(|declaration| !is_reverted(declaration, &reverted))
+        .zip(active)
+        .filter_map(|(declaration, active)| active.then_some(declaration))
         .collect()
 }
 
-fn is_reverted(declaration: &MatchedDecl<'_>, reverted: &[(bool, Option<&str>, String)]) -> bool {
-    let properties = affected_properties(&declaration.decl.name);
-    reverted.iter().any(|(important, layer, property)| {
-        *important == declaration.important
-            && *layer == declaration.layer
-            && properties.contains(&property.as_str())
-    })
+fn cascade_rank(
+    declaration: &MatchedDecl<'_>,
+    property: &str,
+) -> (usize, (u32, u32, u32), usize, usize, usize, usize) {
+    (
+        declaration.layer_order,
+        declaration.specificity,
+        declaration.sheet_idx,
+        declaration.rule_order,
+        declaration.declaration_order,
+        affected_properties(&declaration.decl.name)
+            .iter()
+            .position(|candidate| *candidate == property)
+            .unwrap_or(0),
+    )
 }
 
 /// Property names directly set by a shorthand. Keep this list limited to the
@@ -167,6 +208,9 @@ pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -
             if property.starts_with("--") {
                 return property.len() > 2 && !value.trim().is_empty();
             }
+            if !valid_supports_declaration(property, value) {
+                return false;
+            }
             let mut style = ComputedStyle::root_default(theme);
             apply_declaration(property, value, &mut style, theme)
         }
@@ -177,6 +221,50 @@ pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -
         SupportsCondition::Or(conditions) => conditions
             .iter()
             .any(|condition| supports_condition(condition, theme)),
+    }
+}
+
+/// Reject malformed values before probing the declaration handlers. Some handlers recognize a
+/// property but deliberately return success for unknown values after leaving the style unchanged.
+fn valid_supports_declaration(property: &str, value: &str) -> bool {
+    let value = value.trim();
+    if value.is_empty() {
+        return false;
+    }
+    if matches!(
+        value.to_ascii_lowercase().as_str(),
+        "inherit" | "initial" | "unset" | "revert" | "revert-layer"
+    ) {
+        return true;
+    }
+    match property {
+        "z-index" => value.eq_ignore_ascii_case("auto") || value.parse::<i32>().is_ok(),
+        "margin" | "padding" => {
+            let tokens: Vec<_> = value.split_whitespace().collect();
+            !tokens.is_empty()
+                && tokens.len() <= 4
+                && tokens
+                    .iter()
+                    .all(|token| presentlib_ir::units::parse_length(token).is_ok())
+        }
+        "margin-top" | "margin-right" | "margin-bottom" | "margin-left" | "padding-top"
+        | "padding-right" | "padding-bottom" | "padding-left" | "top" | "right" | "bottom"
+        | "left" | "width" | "height" | "min-width" | "max-width" | "min-height" | "max-height" => {
+            presentlib_ir::units::parse_length(value).is_ok()
+                || matches!(
+                    value.to_ascii_lowercase().as_str(),
+                    "auto" | "min-content" | "max-content"
+                )
+        }
+        "box-sizing" => matches!(
+            value.to_ascii_lowercase().as_str(),
+            "border-box" | "content-box"
+        ),
+        "position" => matches!(
+            value.to_ascii_lowercase().as_str(),
+            "absolute" | "relative" | "static"
+        ),
+        _ => true,
     }
 }
 
@@ -246,6 +334,7 @@ impl StyleCtx<'_> {
                             specificity,
                             sheet_idx,
                             rule_order: rule.order,
+                            declaration_order: index,
                             layer: rule.layer.as_deref(),
                             decl,
                             origin: sheet.origin.as_deref(),
@@ -262,6 +351,7 @@ impl StyleCtx<'_> {
                 m.specificity,
                 m.sheet_idx,
                 m.rule_order,
+                m.declaration_order,
             )
         });
         without_reverted_layers(matched)
@@ -653,21 +743,23 @@ impl StyleCtx<'_> {
 }
 
 fn without_reverted_inline(declarations: &[Declaration]) -> Vec<&Declaration> {
-    let mut winners = HashMap::new();
-    for declaration in declarations {
-        winners.insert(
-            (declaration.important, declaration.name.as_str()),
-            declaration.value.eq_ignore_ascii_case("revert-layer"),
-        );
-    }
     declarations
         .iter()
-        .filter(|declaration| {
-            !winners
-                .get(&(declaration.important, declaration.name.as_str()))
-                .copied()
-                .unwrap_or(false)
+        .enumerate()
+        .filter(|(index, declaration)| {
+            !declarations
+                .iter()
+                .enumerate()
+                .any(|(revert_index, revert)| {
+                    revert.value.eq_ignore_ascii_case("revert-layer")
+                        && revert.important == declaration.important
+                        && *index <= revert_index
+                        && affected_properties(&declaration.name)
+                            .iter()
+                            .any(|property| affected_properties(&revert.name).contains(property))
+                })
         })
+        .map(|(_, declaration)| declaration)
         .collect()
 }
 
