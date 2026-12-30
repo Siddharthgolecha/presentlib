@@ -279,6 +279,37 @@ fn static_parts_are_stable() {
 }
 
 #[test]
+fn custom_show_list_precedes_inherited_default_text_style() {
+    let mut template = template_with_masters();
+    template.default_text_style = Some("<p:defaultTextStyle/>".into());
+    let regular = font("Example", Weight::Regular, false, true);
+    let (pres, _) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
+        slide_count: 1,
+        first_slide_num: 1,
+        width_pt: 960.0,
+        height_pt: 540.0,
+        sections: &[section("Intro", 0, 1)],
+        custom_shows: &[presentlib_ir::CustomShow {
+            name: "Executive".into(),
+            slides: vec![0],
+        }],
+        embeddable_fonts: &[&regular],
+        template: Some(&template),
+    });
+    let positions = [
+        "<p:embeddedFontLst",
+        "<p:custShowLst",
+        "<p:defaultTextStyle",
+        "<p:extLst",
+    ]
+    .map(|tag| {
+        pres.find(tag)
+            .unwrap_or_else(|| panic!("missing {tag}: {pres}"))
+    });
+    assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{pres}");
+}
+
+#[test]
 fn inherited_layout_ids_are_reserved_across_masters() {
     let mut template = template_with_masters();
     for entry in &mut template.preserved_entries {
