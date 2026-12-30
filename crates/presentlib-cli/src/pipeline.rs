@@ -300,6 +300,7 @@ fn unsupported_input(message: &str) -> bool {
         "Invalid mask-polygon on picture",
     ];
     PREFIXES.iter().any(|prefix| message.starts_with(prefix))
+        || (message.starts_with("Unknown name='") && message.contains("' on <icon>"))
         || (message.starts_with("HTML ")
             && (message.contains(" is not natively supported")
                 || message.contains(" was lowered as a generic box")))

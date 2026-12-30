@@ -7,6 +7,29 @@ pub fn icon_svg_inner(name: &str) -> Option<&'static str> {
     ICONS.iter().find(|(k, _)| *k == key).map(|(_, svg)| *svg)
 }
 
+pub fn icon_typo_suggestion(name: &str) -> Option<&'static str> {
+    let normalized = name.trim().to_ascii_lowercase().replace('_', "-");
+    let actual = normalized.as_bytes();
+    ICONS.iter().find_map(|&(candidate, _)| {
+        let expected = candidate.as_bytes();
+        if actual.len() != expected.len() {
+            return None;
+        }
+        let first = actual
+            .iter()
+            .zip(expected)
+            .position(|(given, known)| given != known)?;
+        let actual_tail = &actual[first..];
+        let expected_tail = &expected[first..];
+        (actual_tail[1..] == expected_tail[1..]
+            || (actual_tail.len() > 1
+                && actual_tail[0] == expected_tail[1]
+                && actual_tail[1] == expected_tail[0]
+                && actual_tail[2..] == expected_tail[2..]))
+            .then_some(candidate)
+    })
+}
+
 /// Render a standalone `<svg>` document for `name`, colored with `stroke_hex` (`#RRGGBB`).
 pub fn render_icon_svg(
     name: &str,
