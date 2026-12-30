@@ -38,6 +38,9 @@ pub(crate) struct BuildArgs {
     /// PNG raster scale (1 = 96 DPI CSS pixels; default: 1)
     #[arg(long, default_value = "1")]
     png_scale: f32,
+    /// Target density for responsive picture source selection (default: 1)
+    #[arg(long, default_value = "1")]
+    image_density: f32,
     /// Optional output path for a multi-page vector PDF
     #[arg(long)]
     pdf: Option<PathBuf>,
@@ -69,6 +72,9 @@ pub(crate) struct BuildArgs {
 pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     let started = Instant::now();
     validate_png_scale(args.png_scale)?;
+    if !args.image_density.is_finite() || args.image_density <= 0.0 {
+        return Err("--image-density must be a finite number greater than zero".into());
+    }
     let host = DiagramHost::load(args.diagram_config.as_deref())?;
     let mut laid = compile_layout_with(
         DeckSource {
@@ -78,6 +84,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
         },
         LayoutOptions {
             base_dir: args.input.parent(),
+            image_density: Some(args.image_density),
             ..Default::default()
         },
         Some(&host),
