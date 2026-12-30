@@ -63,6 +63,21 @@ pub(super) fn lower_element(el: &Element) -> Result<Option<Node>, ParseError> {
         "col" | "column" => lower_container(el, "column", |children| NodeKind::Column { children }),
         "grid" => lower_grid(el).map(Some),
         "stack" => lower_container(el, "stack", |children| NodeKind::Stack { children }),
+        "details" if el.attrs.contains_key("static") && !el.attrs.contains_key("open") => {
+            let summary = el.children.iter().find_map(|child| match child {
+                DomNode::Element(summary) if summary.tag == "summary" => Some(summary),
+                _ => None,
+            });
+            let children = match summary {
+                Some(summary) => lower_element(summary)?.into_iter().collect(),
+                None => lower_text_node("Details").into_iter().collect(),
+            };
+            Ok(Some(build_ir_node(
+                el,
+                "details",
+                NodeKind::Box { children },
+            )))
+        }
         "box" | "div" | "card" | "section" | "group" | "header" | "footer" | "main" | "article"
         | "aside" | "nav" | "figure" | "blockquote" | "dl" | "address" => lower_box(el).map(Some),
         "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "text" | "span" | "subtitle"
