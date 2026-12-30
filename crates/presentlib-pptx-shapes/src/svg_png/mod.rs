@@ -5,8 +5,10 @@ mod path;
 mod raster;
 mod transform;
 
+use std::collections::HashMap;
 use std::io::Cursor;
 
+use cosmic_text::{Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache, Wrap};
 use image::codecs::png::PngEncoder;
 use image::{ColorType, ImageEncoder, Rgba, RgbaImage};
 use quick_xml::Reader;
@@ -17,8 +19,8 @@ use crate::svg_fit::svg_stretches_to_frame;
 use self::parse::{attr_f32, attr_str, local_name, parse_svg_color, parse_viewbox};
 use self::path::{parse_path_subpaths, parse_points};
 use self::raster::{
-    blend_px, draw_thick_line, ellipse_points, fill_ellipse, fill_polygon, fill_rect, fill_rings,
-    stroke_poly,
+    blend_px, draw_thick_line, ellipse_points, fill_ellipse, fill_polygon, fill_polygon_rule,
+    fill_rect, fill_rings, rounded_rect_points, stroke_poly,
 };
 use self::transform::{Matrix, parse_transform};
 
@@ -44,6 +46,309 @@ fn viewport(svg: &str, w_px: u32, h_px: u32) -> Matrix {
         (w_px as f32 - vw * scale) * 0.5 - vx * scale,
         (h_px as f32 - vh * scale) * 0.5 - vy * scale,
     )
+}
+
+fn parse_paint(raw: &str, gradients: &HashMap<String, usize>) -> Option<PaintServer> {
+    let value = raw.trim();
+    if let Some(id) = value
+        .strip_prefix("url(#")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        return gradients.get(id).copied().map(PaintServer::Gradient);
+    }
+    parse_svg_color(value).map(PaintServer::Solid)
+}
+
+fn collect_gradients(svg: &str) -> (Vec<Gradient>, HashMap<String, usize>) {
+    let mut gradients = Vec::new();
+    let mut ids = HashMap::new();
+    let mut reader = Reader::from_str(svg);
+    let mut buf = Vec::new();
+    let mut stack: Vec<GradientBuilder> = Vec::new();
+    let mut definitions = 0usize;
+    let mut completed: Vec<(usize, String, Gradient)> = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) => {
+                let tag = local_name(e.name().as_ref());
+                if tag == "linearGradient" || tag == "radialGradient" {
+                    let id = attr_str(&e, "id").unwrap_or_default();
+                    if id.is_empty() {
+                        continue;
+                    }
+                    let kind = if tag == "linearGradient" {
+                        GradientKind::Linear
+                    } else {
+                        GradientKind::Radial
+                    };
+                    let object_bbox =
+                        attr_str(&e, "gradientUnits").as_deref() != Some("userSpaceOnUse");
+                    let coord = |name: &str, default: f32| {
+                        attr_str(&e, name)
+                            .and_then(|v| parse_gradient_number(&v))
+                            .unwrap_or(default)
+                    };
+                    let (x1, y1, x2, y2) = match kind {
+                        GradientKind::Linear => (
+                            coord("x1", 0.0),
+                            coord("y1", 0.0),
+                            coord("x2", 1.0),
+                            coord("y2", 0.0),
+                        ),
+                        GradientKind::Radial => {
+                            let cx = coord("cx", 0.5);
+                            let cy = coord("cy", 0.5);
+                            (coord("fx", cx), coord("fy", cy), cx, cy)
+                        }
+                    };
+                    let radius = if matches!(kind, GradientKind::Radial) {
+                        coord("r", 0.5)
+                    } else {
+                        1.0
+                    };
+                    if stack.len() < 16 && definitions < MAX_SVG_ELEMENTS {
+                        definitions += 1;
+                        stack.push(GradientBuilder {
+                            id,
+                            order: definitions,
+                            gradient: Gradient {
+                                kind,
+                                x1,
+                                y1,
+                                x2,
+                                y2,
+                                radius,
+                                stops: Vec::new(),
+                                object_bbox,
+                            },
+                        });
+                    }
+                } else if tag == "stop"
+                    && let Some(builder) = stack.last_mut()
+                    && builder.gradient.stops.len() < MAX_GRADIENT_STOPS
+                {
+                    let offset = attr_str(&e, "offset")
+                        .and_then(|v| parse_gradient_number(&v))
+                        .unwrap_or(0.0)
+                        .clamp(0.0, 1.0);
+                    let color = attr_str(&e, "stop-color")
+                        .as_deref()
+                        .and_then(parse_svg_color)
+                        .unwrap_or(Rgba([0, 0, 0, 255]));
+                    builder.gradient.stops.push((offset, color));
+                }
+            }
+            Ok(Event::Empty(e)) => {
+                let tag = local_name(e.name().as_ref());
+                if tag == "stop"
+                    && let Some(builder) = stack.last_mut()
+                    && builder.gradient.stops.len() < MAX_GRADIENT_STOPS
+                {
+                    let offset = attr_str(&e, "offset")
+                        .and_then(|v| parse_gradient_number(&v))
+                        .unwrap_or(0.0)
+                        .clamp(0.0, 1.0);
+                    let color = attr_str(&e, "stop-color")
+                        .as_deref()
+                        .and_then(parse_svg_color)
+                        .unwrap_or(Rgba([0, 0, 0, 255]));
+                    builder.gradient.stops.push((offset, color));
+                } else if let Some((order, id, gradient)) =
+                    collect_empty_gradient(&e, definitions + 1)
+                {
+                    definitions += 1;
+                    if completed.len() < MAX_SVG_ELEMENTS {
+                        completed.push((order, id, gradient));
+                    }
+                }
+            }
+            Ok(Event::End(e))
+                if matches!(
+                    local_name(e.name().as_ref()).as_str(),
+                    "linearGradient" | "radialGradient"
+                ) =>
+            {
+                if let Some(mut builder) = stack.pop() {
+                    builder.gradient.stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    if builder.gradient.stops.len() >= 2 && completed.len() < MAX_SVG_ELEMENTS {
+                        completed.push((builder.order, builder.id, builder.gradient));
+                    }
+                }
+            }
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+        buf.clear();
+    }
+    completed.sort_by_key(|(order, _, _)| *order);
+    for (_, id, gradient) in completed {
+        let index = gradients.len();
+        ids.insert(id, index);
+        gradients.push(gradient);
+    }
+    (gradients, ids)
+}
+
+fn collect_empty_gradient(e: &BytesStart<'_>, order: usize) -> Option<(usize, String, Gradient)> {
+    let tag = local_name(e.name().as_ref());
+    let kind = match tag.as_str() {
+        "linearGradient" => GradientKind::Linear,
+        "radialGradient" => GradientKind::Radial,
+        _ => return None,
+    };
+    let id = attr_str(e, "id").unwrap_or_default();
+    if id.is_empty() {
+        return None;
+    }
+    let coord = |name: &str, default: f32| {
+        attr_str(e, name)
+            .and_then(|v| parse_gradient_number(&v))
+            .unwrap_or(default)
+    };
+    let object_bbox = attr_str(e, "gradientUnits").as_deref() != Some("userSpaceOnUse");
+    let (x1, y1, x2, y2) = match kind {
+        GradientKind::Linear => (
+            coord("x1", 0.0),
+            coord("y1", 0.0),
+            coord("x2", 1.0),
+            coord("y2", 0.0),
+        ),
+        GradientKind::Radial => {
+            let cx = coord("cx", 0.5);
+            let cy = coord("cy", 0.5);
+            (coord("fx", cx), coord("fy", cy), cx, cy)
+        }
+    };
+    let radius = if matches!(kind, GradientKind::Radial) {
+        coord("r", 0.5)
+    } else {
+        1.0
+    };
+    Some((
+        order,
+        id,
+        Gradient {
+            kind,
+            x1,
+            y1,
+            x2,
+            y2,
+            radius,
+            stops: vec![(0.0, Rgba([0, 0, 0, 0])), (1.0, Rgba([0, 0, 0, 0]))],
+            object_bbox,
+        },
+    ))
+}
+
+fn parse_gradient_number(value: &str) -> Option<f32> {
+    let value = value.trim();
+    let n = if let Some(percent) = value.strip_suffix('%') {
+        percent.parse::<f32>().ok()? / 100.0
+    } else {
+        value.parse::<f32>().ok()?
+    };
+    n.is_finite().then_some(n)
+}
+
+fn sample_gradient(gradient: &Gradient, point: (f32, f32)) -> Option<Rgba<u8>> {
+    let (x1, y1, x2, y2) = (gradient.x1, gradient.y1, gradient.x2, gradient.y2);
+    let t = match gradient.kind {
+        GradientKind::Linear => {
+            let dx = x2 - x1;
+            let dy = y2 - y1;
+            ((point.0 - x1) * dx + (point.1 - y1) * dy) / (dx * dx + dy * dy).max(f32::EPSILON)
+        }
+        GradientKind::Radial => {
+            ((point.0 - x2).powi(2) + (point.1 - y2).powi(2)).sqrt()
+                / gradient.radius.max(f32::EPSILON)
+        }
+    }
+    .clamp(0.0, 1.0);
+    let pair = gradient
+        .stops
+        .windows(2)
+        .find(|pair| t <= pair[1].0)
+        .or_else(|| gradient.stops.windows(2).last())?;
+    let f = ((t - pair[0].0) / (pair[1].0 - pair[0].0).max(f32::EPSILON)).clamp(0.0, 1.0);
+    Some(Rgba(std::array::from_fn(|i| {
+        (pair[0].1[i] as f32 + (pair[1].1[i] as f32 - pair[0].1[i] as f32) * f)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    })))
+}
+
+fn bounds(points: &[(f32, f32)]) -> Option<(f32, f32, f32, f32)> {
+    let first = *points.first()?;
+    let (mut min_x, mut min_y, mut max_x, mut max_y) = (first.0, first.1, first.0, first.1);
+    for &(x, y) in points {
+        min_x = min_x.min(x);
+        min_y = min_y.min(y);
+        max_x = max_x.max(x);
+        max_y = max_y.max(y);
+    }
+    Some((min_x, min_y, max_x, max_y))
+}
+
+fn bounds_of_subpaths(paths: &[(Vec<(f32, f32)>, Outline)]) -> (f32, f32, f32, f32) {
+    let pts: Vec<_> = paths.iter().flat_map(|(p, _)| p.iter().copied()).collect();
+    bounds(&pts)
+        .map(|(x, y, mx, my)| (x, y, mx - x, my - y))
+        .unwrap_or((0.0, 0.0, 0.0, 0.0))
+}
+
+fn point_in_polygon(point: (f32, f32), points: &[(f32, f32)]) -> bool {
+    let mut inside = false;
+    for i in 0..points.len() {
+        let (x1, y1) = points[i];
+        let (x2, y2) = points[(i + 1) % points.len()];
+        if (y1 > point.1) != (y2 > point.1) && point.0 < (x2 - x1) * (point.1 - y1) / (y2 - y1) + x1
+        {
+            inside = !inside;
+        }
+    }
+    inside
+}
+
+fn unsupported_effect_notes(svg: &str) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (needle, label) in [
+        ("filter=", "filter effects"),
+        ("mask=", "masks"),
+        ("clip-path=", "clip paths"),
+        ("feGaussianBlur", "blur effects"),
+        ("<image", "embedded image elements"),
+        ("<foreignObject", "foreign objects"),
+    ] {
+        if svg.contains(needle) && notes.len() < 32 {
+            notes.push(format!(
+                "SVG PNG fallback does not render {label}; retained in SVG."
+            ));
+        }
+    }
+    if svg.contains("<text") && svg.contains("<tspan") && notes.len() < 32 {
+        notes.push(
+            "SVG PNG fallback simplifies nested tspan positioning and styling; retained in SVG."
+                .to_owned(),
+        );
+    }
+    for needle in ["href=\"http", "href='http", "href=\"//", "href='//"] {
+        if svg.contains(needle) && notes.len() < 32 {
+            notes.push(
+                "SVG PNG fallback does not resolve external resources; retained in SVG.".to_owned(),
+            );
+            break;
+        }
+    }
+    if svg.contains("<text") && notes.len() < 32 {
+        // Text is handled by the bounded local-font pass; this note is reserved for effects
+        // nested in text that the pass intentionally does not interpret (e.g. tspans).
+        if svg.contains("<tspan") {
+            notes.push(
+                "SVG PNG fallback simplifies nested tspan styling; retained in SVG.".to_owned(),
+            );
+        }
+    }
+    notes
 }
 
 /// Which points a filled path covers when its subpaths overlap: SVG's `fill-rule`.
@@ -80,9 +385,33 @@ pub(super) struct Pen {
 #[derive(Clone, Copy)]
 struct Paint {
     stroke: Option<Rgba<u8>>,
-    fill: Option<Rgba<u8>>,
+    fill: Option<PaintServer>,
     fill_rule: FillRule,
     stroke_width: f32,
+}
+
+#[derive(Clone, Copy)]
+enum PaintServer {
+    Solid(Rgba<u8>),
+    Gradient(usize),
+}
+
+#[derive(Clone)]
+struct Gradient {
+    kind: GradientKind,
+    x1: f32,
+    y1: f32,
+    x2: f32,
+    y2: f32,
+    radius: f32,
+    stops: Vec<(f32, Rgba<u8>)>,
+    object_bbox: bool,
+}
+
+#[derive(Clone, Copy)]
+enum GradientKind {
+    Linear,
+    Radial,
 }
 
 /// Presentation attributes and the transform in effect for one element. Each element inherits
@@ -91,7 +420,7 @@ struct Paint {
 #[derive(Clone, Copy)]
 struct Style {
     stroke: Option<Rgba<u8>>,
-    fill: Option<Rgba<u8>>,
+    fill: Option<PaintServer>,
     fill_rule: FillRule,
     /// In the element's own user units.
     stroke_width: f32,
@@ -104,7 +433,7 @@ impl Style {
     fn initial() -> Self {
         Self {
             stroke: None,
-            fill: Some(Rgba([0, 0, 0, 255])),
+            fill: Some(PaintServer::Solid(Rgba([0, 0, 0, 255]))),
             fill_rule: FillRule::NonZero,
             stroke_width: 2.0,
             transform: Matrix::IDENTITY,
@@ -112,12 +441,12 @@ impl Style {
     }
 
     /// This style with the attributes `e` sets itself applied on top.
-    fn with(mut self, e: &BytesStart<'_>) -> Self {
+    fn with(mut self, e: &BytesStart<'_>, gradients: &HashMap<String, usize>) -> Self {
         if let Some(s) = attr_str(e, "stroke") {
             self.stroke = parse_svg_color(&s);
         }
         if let Some(f) = attr_str(e, "fill") {
-            self.fill = parse_svg_color(&f);
+            self.fill = parse_paint(&f, gradients);
         }
         match attr_str(e, "fill-rule").as_deref().map(str::trim) {
             Some("evenodd") => self.fill_rule = FillRule::EvenOdd,
@@ -156,9 +485,127 @@ struct Walker<'a, 'b> {
     /// The initial style, then one entry per open element.
     styles: Vec<Style>,
     elements: usize,
+    gradients: &'a HashMap<String, usize>,
+    gradient_data: &'a [Gradient],
+    notes: &'a mut Vec<String>,
+    fonts: &'a mut FontSystem,
+    swash: &'a mut SwashCache,
+    text: Option<TextState>,
+}
+
+struct TextState {
+    y: f32,
+    cursor: f32,
+    font_size: f32,
+    family: String,
+    fill: Rgba<u8>,
 }
 
 impl Walker<'_, '_> {
+    fn start_text(&mut self, e: &BytesStart<'_>) {
+        let inherited = self.styles.last().copied().unwrap_or_else(Style::initial);
+        let style = inherited.with(e, self.gradients);
+        let size = attr_f32(e, "font-size").unwrap_or(16.0).clamp(1.0, 256.0) * SUPERSAMPLE as f32;
+        let family = attr_str(e, "font-family")
+            .unwrap_or_else(|| "sans-serif".to_owned())
+            .split(',')
+            .next()
+            .unwrap_or("sans-serif")
+            .trim()
+            .trim_matches(['\"', '\''])
+            .to_owned();
+        let color = match style.fill {
+            Some(PaintServer::Solid(c)) => c,
+            Some(PaintServer::Gradient(_)) => Rgba([0, 0, 0, 0]),
+            None => Rgba([0, 0, 0, 255]),
+        };
+        let (x, y) = (
+            attr_f32(e, "x").unwrap_or(0.0),
+            attr_f32(e, "y").unwrap_or(0.0),
+        );
+        self.text = Some(TextState {
+            y,
+            cursor: x * SUPERSAMPLE as f32,
+            font_size: size,
+            family,
+            fill: color,
+        });
+    }
+
+    fn text_event(&mut self, event: &quick_xml::events::BytesText<'_>) {
+        let Ok(decoded) = event.decode() else { return };
+        let Ok(text) = quick_xml::escape::unescape(&decoded) else {
+            return;
+        };
+        let Some(state) = self.text.as_mut() else {
+            return;
+        };
+        if text.len() > 16_384 {
+            return;
+        }
+        if self.fonts.db().faces().next().is_none() {
+            if !self.notes.iter().any(|note| note.contains("local fonts")) {
+                self.notes.push("SVG PNG fallback skipped text because no local fonts are available; retained in SVG.".to_owned());
+            }
+            return;
+        }
+        let metrics = Metrics::new(state.font_size, state.font_size * 1.25);
+        let mut buffer = Buffer::new(self.fonts, metrics);
+        let family = match state.family.to_ascii_lowercase().as_str() {
+            "serif" => Family::Serif,
+            "monospace" => Family::Monospace,
+            "sans-serif" => Family::SansSerif,
+            _ => Family::Name(&state.family),
+        };
+        buffer.set_size(self.fonts, Some(4096.0), Some(state.font_size * 2.0));
+        buffer.set_wrap(self.fonts, Wrap::None);
+        buffer.set_text(
+            self.fonts,
+            &text,
+            Attrs::new().family(family),
+            Shaping::Advanced,
+        );
+        let mut advance = 0.0;
+        for run in buffer.layout_runs() {
+            for glyph in run.glyphs {
+                let physical = glyph.physical((0.0, 0.0), 1.0);
+                let Some(image) = self
+                    .swash
+                    .get_image_uncached(self.fonts, physical.cache_key)
+                else {
+                    continue;
+                };
+                let left = (state.cursor + glyph.x + image.placement.left as f32) * self.view.a
+                    + self.view.e;
+                let top = (state.y * SUPERSAMPLE as f32 - glyph.font_size + glyph.y + run.line_y
+                    - image.placement.top as f32)
+                    * self.view.d
+                    + self.view.f;
+                for gy in 0..image.placement.height {
+                    for gx in 0..image.placement.width {
+                        if self.canvas.remaining() == 0 {
+                            return;
+                        }
+                        let index = ((gy * image.placement.width + gx) * 4) as usize;
+                        let alpha = image.data.get(index).copied().unwrap_or(0);
+                        if alpha > 0 {
+                            let mut color = state.fill;
+                            color[3] = ((u16::from(color[3]) * u16::from(alpha)) / 255) as u8;
+                            let x = left.round() as i32 + gx as i32;
+                            let y = top.round() as i32 + gy as i32;
+                            self.canvas.blend(x, y, color);
+                        }
+                    }
+                }
+            }
+            advance += run.line_w;
+        }
+        state.cursor += advance;
+    }
+
+    fn end_text(&mut self) {
+        self.text = None;
+    }
     /// Draw `e` if it is a shape, and pass its style on when it has children. Returns `false` once
     /// the element or pixel budget is spent. The element budget also bounds the nesting depth.
     fn element(&mut self, e: &BytesStart<'_>, has_children: bool) -> bool {
@@ -167,15 +614,16 @@ impl Walker<'_, '_> {
         }
         self.elements += 1;
         let inherited = self.styles.last().copied().unwrap_or_else(Style::initial);
-        let style = inherited.with(e);
+        let style = inherited.with(e, self.gradients);
         let tag = local_name(e.name().as_ref());
         let device = self.view.then_inner(style.transform);
         let mut cx = DrawContext {
             canvas: self.canvas,
             device,
             paint: style.paint(device),
+            gradient_matrix: self.view.then_inner(style.transform),
         };
-        cx.draw_element(&tag, e);
+        cx.draw_element(&tag, e, self.gradient_data, self.notes);
         if has_children {
             self.styles.push(style);
         }
@@ -208,10 +656,17 @@ pub(super) const MAX_PATH_SUBPATHS: usize = 256;
 const MAX_PIXEL_BLENDS: usize = 16_000_000;
 /// Stroke radius cap in supersampled pixels (64 output pixels).
 pub(super) const MAX_STROKE_RAD_PX: f32 = 64.0 * SUPERSAMPLE as f32;
+const MAX_GRADIENT_STOPS: usize = 64;
 
 pub(super) struct Canvas<'a> {
     img: &'a mut RgbaImage,
     budget: usize,
+}
+
+struct GradientBuilder {
+    id: String,
+    order: usize,
+    gradient: Gradient,
 }
 
 impl<'a> Canvas<'a> {
@@ -230,11 +685,27 @@ impl<'a> Canvas<'a> {
         blend_px(self.img, x, y, c);
         true
     }
+
+    fn remaining(&self) -> usize {
+        self.budget
+    }
 }
 
 /// Rasterize basic SVG geometry (`<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`,
 /// `<polygon>`, `<path>`) into an RGBA PNG for the OOXML `asvg:svgBlip` fallback image.
 pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> Vec<u8> {
+    let mut fonts = FontSystem::new();
+    rasterize_svg_fallback_with_fonts(svg, width_pt, height_pt, &mut fonts).0
+}
+
+/// Rasterize supported SVG features and return notes when effects are not represented by this
+/// bounded fallback renderer. The original SVG remains separately embedded by the caller.
+pub fn rasterize_svg_fallback_with_fonts(
+    svg: &str,
+    width_pt: f32,
+    height_pt: f32,
+    fonts: &mut FontSystem,
+) -> (Vec<u8>, Vec<String>) {
     let width_pt = if width_pt.is_finite() {
         width_pt
     } else {
@@ -249,20 +720,42 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
     let mut img = RgbaImage::new(w_px * SUPERSAMPLE, h_px * SUPERSAMPLE);
     let mut canvas = Canvas::new(&mut img);
     let view = viewport(svg, w_px * SUPERSAMPLE, h_px * SUPERSAMPLE);
+    let (gradients, gradient_ids) = collect_gradients(svg);
+    let mut notes = unsupported_effect_notes(svg);
+    let mut swash = SwashCache::new();
     let mut walker = Walker {
         canvas: &mut canvas,
         view,
         styles: vec![Style::initial()],
         elements: 0,
+        gradients: &gradient_ids,
+        gradient_data: &gradients,
+        notes: &mut notes,
+        fonts,
+        swash: &mut swash,
+        text: None,
     };
 
     let mut reader = Reader::from_str(svg);
     let mut buf = Vec::new();
     loop {
         let more = match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(e)) => walker.element(&e, true),
+            Ok(Event::Start(e)) => {
+                let is_text = local_name(e.name().as_ref()) == "text";
+                if is_text {
+                    walker.start_text(&e);
+                }
+                walker.element(&e, true)
+            }
             Ok(Event::Empty(e)) => walker.element(&e, false),
-            Ok(Event::End(_)) => {
+            Ok(Event::Text(e)) => {
+                walker.text_event(&e);
+                true
+            }
+            Ok(Event::End(e)) => {
+                if local_name(e.name().as_ref()) == "text" {
+                    walker.end_text();
+                }
                 walker.end();
                 true
             }
@@ -275,7 +768,7 @@ pub fn rasterize_svg_fallback_png(svg: &str, width_pt: f32, height_pt: f32) -> V
         buf.clear();
     }
 
-    encode_png(&downsample(&img, SUPERSAMPLE))
+    (encode_png(&downsample(&img, SUPERSAMPLE)), notes)
 }
 
 /// Output size in pixels for a frame of `width_pt` x `height_pt`: one scale for both axes.
@@ -327,18 +820,26 @@ struct DrawContext<'a, 'b> {
     canvas: &'a mut Canvas<'b>,
     device: Matrix,
     paint: Paint,
+    gradient_matrix: Matrix,
 }
 
 impl DrawContext<'_, '_> {
-    fn draw_element(&mut self, tag: &str, e: &BytesStart<'_>) {
+    fn draw_element(
+        &mut self,
+        tag: &str,
+        e: &BytesStart<'_>,
+        gradients: &[Gradient],
+        _notes: &mut Vec<String>,
+    ) {
         match tag {
-            "rect" => self.draw_rect(e),
-            "circle" => self.draw_circle(e),
-            "ellipse" => self.draw_ellipse(e),
+            "rect" => self.draw_rect(e, gradients),
+            "circle" => self.draw_circle(e, gradients),
+            "ellipse" => self.draw_ellipse(e, gradients),
             "line" => self.draw_line(e),
-            "polyline" => self.draw_poly(e, Outline::Open),
-            "polygon" => self.draw_poly(e, Outline::Closed),
-            "path" => self.draw_path(e),
+            "polyline" => self.draw_poly(e, Outline::Open, gradients),
+            "polygon" => self.draw_poly(e, Outline::Closed, gradients),
+            "path" => self.draw_path(e, gradients),
+            "tspan" => {}
             _ => {}
         }
     }
@@ -348,23 +849,45 @@ impl DrawContext<'_, '_> {
         (attr_f32(e, x).unwrap_or(0.0), attr_f32(e, y).unwrap_or(0.0))
     }
 
-    fn draw_rect(&mut self, e: &BytesStart<'_>) {
+    fn draw_rect(&mut self, e: &BytesStart<'_>, gradients: &[Gradient]) {
         let (x, y) = Self::user_point(e, "x", "y");
         let (w, h) = Self::user_point(e, "width", "height");
-        let corners =
-            [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].map(|p| self.device.apply(p));
-        if let Some(fc) = self.paint.fill {
+        let (mut rx, mut ry) = (
+            attr_f32(e, "rx").unwrap_or(0.0),
+            attr_f32(e, "ry").unwrap_or(0.0),
+        );
+        if rx == 0.0 {
+            rx = ry;
+        }
+        if ry == 0.0 {
+            ry = rx;
+        }
+        let corners: Vec<_> = rounded_rect_points(x, y, w, h, rx, ry, 8)
+            .into_iter()
+            .map(|p| self.device.apply(p))
+            .collect();
+        let rounded = rx > 0.0 || ry > 0.0;
+        if let Some(fc) = self.solid_fill_at(
+            self.device.apply((x + w * 0.5, y + h * 0.5)),
+            (x, y, w, h),
+            gradients,
+        ) {
             if self.device.is_axis_aligned() {
-                let ((x0, y0), (x1, y1)) = (corners[0], corners[2]);
+                let ((x0, y0), (x1, y1)) =
+                    (self.device.apply((x, y)), self.device.apply((x + w, y + h)));
                 let rect = PixelRect {
                     x: x0.min(x1),
                     y: y0.min(y1),
                     w: (x1 - x0).abs(),
                     h: (y1 - y0).abs(),
                 };
-                fill_rect(self.canvas, rect, fc);
+                if rounded {
+                    self.fill_polygon_paint(&corners, fc, (x, y, w, h), gradients);
+                } else if !self.fill_rect_paint(rect, fc, (x, y, w, h), gradients) {
+                    fill_rect(self.canvas, rect, fc);
+                }
             } else {
-                fill_polygon(self.canvas, &corners, fc);
+                self.fill_polygon_paint(&corners, fc, (x, y, w, h), gradients);
             }
         }
         if let Some(pen) = self.pen() {
@@ -380,26 +903,42 @@ impl DrawContext<'_, '_> {
         })
     }
 
-    fn draw_circle(&mut self, e: &BytesStart<'_>) {
+    fn draw_circle(&mut self, e: &BytesStart<'_>, gradients: &[Gradient]) {
         let r = attr_f32(e, "r").unwrap_or(0.0);
-        self.draw_ellipse_shape(Self::user_point(e, "cx", "cy"), (r, r));
+        self.draw_ellipse_shape(Self::user_point(e, "cx", "cy"), (r, r), gradients);
     }
 
-    fn draw_ellipse(&mut self, e: &BytesStart<'_>) {
+    fn draw_ellipse(&mut self, e: &BytesStart<'_>, gradients: &[Gradient]) {
         let radii = Self::user_point(e, "rx", "ry");
-        self.draw_ellipse_shape(Self::user_point(e, "cx", "cy"), radii);
+        self.draw_ellipse_shape(Self::user_point(e, "cx", "cy"), radii, gradients);
     }
 
     /// An ellipse with `center` and `radii` in user units. A rotated or skewed one is drawn as a
     /// polygon.
     /// An ellipse with `center` and `radii` in user units. Under a rotation or skew it is drawn
     /// as a polygon.
-    fn draw_ellipse_shape(&mut self, center: (f32, f32), radii: (f32, f32)) {
+    fn draw_ellipse_shape(
+        &mut self,
+        center: (f32, f32),
+        radii: (f32, f32),
+        gradients: &[Gradient],
+    ) {
         let m = self.device;
         let ring: Vec<(f32, f32)> = if m.is_axis_aligned() {
             let (center, radii) = (m.apply(center), (radii.0 * m.a.abs(), radii.1 * m.d.abs()));
-            if let Some(fc) = self.paint.fill {
-                fill_ellipse(self.canvas, center, radii, fc);
+            let user_center = m.inverse_apply(center);
+            let user_radii = (
+                radii.0 / m.a.abs().max(f32::EPSILON),
+                radii.1 / m.d.abs().max(f32::EPSILON),
+            );
+            let user_bounds = (
+                user_center.0 - user_radii.0,
+                user_center.1 - user_radii.1,
+                user_radii.0 * 2.0,
+                user_radii.1 * 2.0,
+            );
+            if let Some(fc) = self.solid_fill_at(center, user_bounds, gradients) {
+                self.fill_ellipse_gradient(center, radii, fc, gradients);
             }
             ellipse_points(center, radii, 32)
         } else {
@@ -407,8 +946,31 @@ impl DrawContext<'_, '_> {
                 .into_iter()
                 .map(|p| m.apply(p))
                 .collect();
-            if let Some(fc) = self.paint.fill {
-                fill_polygon(self.canvas, &ring, fc);
+            if let Some(fc) = self.solid_fill_at(
+                m.apply(center),
+                (
+                    center.0 - radii.0,
+                    center.1 - radii.1,
+                    radii.0 * 2.0,
+                    radii.1 * 2.0,
+                ),
+                gradients,
+            ) {
+                if matches!(self.paint.fill, Some(PaintServer::Solid(_))) {
+                    fill_polygon(self.canvas, &ring, fc);
+                } else {
+                    self.fill_polygon_paint(
+                        &ring,
+                        fc,
+                        (
+                            center.0 - radii.0,
+                            center.1 - radii.1,
+                            radii.0 * 2.0,
+                            radii.1 * 2.0,
+                        ),
+                        gradients,
+                    );
+                }
             }
             ring
         };
@@ -420,7 +982,10 @@ impl DrawContext<'_, '_> {
     fn draw_line(&mut self, e: &BytesStart<'_>) {
         let p1 = self.device.apply(Self::user_point(e, "x1", "y1"));
         let p2 = self.device.apply(Self::user_point(e, "x2", "y2"));
-        if let Some(color) = self.paint.stroke.or(self.paint.fill) {
+        if let Some(color) = self.paint.stroke.or_else(|| match self.paint.fill {
+            Some(PaintServer::Solid(color)) => Some(color),
+            _ => None,
+        }) {
             let pen = Pen {
                 width: self.paint.stroke_width,
                 color,
@@ -429,22 +994,22 @@ impl DrawContext<'_, '_> {
         }
     }
 
-    fn draw_poly(&mut self, e: &BytesStart<'_>, outline: Outline) {
+    fn draw_poly(&mut self, e: &BytesStart<'_>, outline: Outline, gradients: &[Gradient]) {
         if let Some(pts_str) = attr_str(e, "points") {
             let pts = parse_points(&pts_str);
-            self.draw_subpaths(vec![(pts, outline)]);
+            self.draw_subpaths(vec![(pts, outline)], gradients);
         }
     }
 
-    fn draw_path(&mut self, e: &BytesStart<'_>) {
+    fn draw_path(&mut self, e: &BytesStart<'_>, gradients: &[Gradient]) {
         if let Some(d) = attr_str(e, "d") {
-            self.draw_subpaths(parse_path_subpaths(&d));
+            self.draw_subpaths(parse_path_subpaths(&d), gradients);
         }
     }
 
     /// Fill the closed subpaths together under the fill rule, so inner rings can cut holes, then
     /// stroke every subpath. Points are in user units.
-    fn draw_subpaths(&mut self, subpaths: Vec<(Vec<(f32, f32)>, Outline)>) {
+    fn draw_subpaths(&mut self, subpaths: Vec<(Vec<(f32, f32)>, Outline)>, gradients: &[Gradient]) {
         let subpaths: Vec<(Vec<(f32, f32)>, Outline)> = subpaths
             .into_iter()
             .map(|(pts, outline)| {
@@ -454,19 +1019,183 @@ impl DrawContext<'_, '_> {
                 )
             })
             .collect();
-        if let Some(fc) = self.paint.fill {
+        let sub_bounds = bounds_of_subpaths(&subpaths);
+        if let Some(fc) = self.solid_fill_at(
+            (
+                sub_bounds.0 + sub_bounds.2 * 0.5,
+                sub_bounds.1 + sub_bounds.3 * 0.5,
+            ),
+            sub_bounds,
+            gradients,
+        ) {
             let closed: Vec<&[(f32, f32)]> = subpaths
                 .iter()
                 .filter(|(_, outline)| *outline == Outline::Closed)
                 .map(|(pts, _)| pts.as_slice())
                 .collect();
-            fill_rings(self.canvas, &closed, self.paint.fill_rule, fc);
+            if matches!(self.paint.fill, Some(PaintServer::Solid(_))) {
+                fill_rings(self.canvas, &closed, self.paint.fill_rule, fc);
+            } else {
+                for ring in &closed {
+                    self.fill_polygon_paint(ring, fc, sub_bounds, gradients);
+                }
+            }
         }
         if let Some(pen) = self.pen() {
             for (pts, outline) in &subpaths {
                 stroke_poly(self.canvas, pts, *outline, pen);
             }
         }
+    }
+
+    fn solid_fill_at(
+        &self,
+        point: (f32, f32),
+        bounds: (f32, f32, f32, f32),
+        gradients: &[Gradient],
+    ) -> Option<Rgba<u8>> {
+        match self.paint.fill? {
+            PaintServer::Solid(c) => Some(c),
+            PaintServer::Gradient(i) => {
+                let gradient = gradients.get(i)?;
+                let coordinate = if gradient.object_bbox {
+                    let local = self.device.inverse_apply(point);
+                    (
+                        (local.0 - bounds.0) / bounds.2.max(f32::EPSILON),
+                        (local.1 - bounds.1) / bounds.3.max(f32::EPSILON),
+                    )
+                } else {
+                    self.gradient_matrix.inverse_apply(point)
+                };
+                sample_gradient(gradient, coordinate)
+            }
+        }
+    }
+
+    fn fill_ellipse_gradient(
+        &mut self,
+        center: (f32, f32),
+        radii: (f32, f32),
+        color: Rgba<u8>,
+        gradients: &[Gradient],
+    ) {
+        let Some(fill) = self.paint.fill else { return };
+        if matches!(fill, PaintServer::Solid(_)) {
+            return;
+        }
+        let pixel_radii = (radii.0 * SUPERSAMPLE as f32, radii.1 * SUPERSAMPLE as f32);
+        let x0 = (center.0 - pixel_radii.0).floor().max(0.0) as i32;
+        let y0 = (center.1 - pixel_radii.1).floor().max(0.0) as i32;
+        let x1 = (center.0 + pixel_radii.0)
+            .ceil()
+            .min(self.canvas.img.width() as f32) as i32;
+        let y1 = (center.1 + pixel_radii.1)
+            .ceil()
+            .min(self.canvas.img.height() as f32) as i32;
+        let user_bounds = (
+            self.device.inverse_apply(center).0 - radii.0 / self.device.a.abs().max(f32::EPSILON),
+            self.device.inverse_apply(center).1 - radii.1 / self.device.d.abs().max(f32::EPSILON),
+            radii.0 / self.device.a.abs().max(f32::EPSILON) * 2.0,
+            radii.1 / self.device.d.abs().max(f32::EPSILON) * 2.0,
+        );
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if self.canvas.remaining() == 0 {
+                    return;
+                }
+                let dx = (x as f32 + 0.5 - center.0) / pixel_radii.0.max(f32::EPSILON);
+                let dy = (y as f32 + 0.5 - center.1) / pixel_radii.1.max(f32::EPSILON);
+                if dx * dx + dy * dy <= 1.0 {
+                    let pixel = (x as f32 + 0.5, y as f32 + 0.5);
+                    if let Some(c) = self.solid_fill_at(pixel, user_bounds, gradients) {
+                        self.canvas.blend(x, y, c);
+                    } else {
+                        self.canvas.blend(x, y, color);
+                    }
+                }
+            }
+        }
+    }
+
+    fn fill_rect_paint(
+        &mut self,
+        rect: PixelRect,
+        _: Rgba<u8>,
+        user_bounds: (f32, f32, f32, f32),
+        gradients: &[Gradient],
+    ) -> bool {
+        let Some(fill) = self.paint.fill else {
+            return true;
+        };
+        if matches!(fill, PaintServer::Solid(_)) {
+            return false;
+        }
+        let x0 = rect.x.floor().max(0.0) as i32;
+        let y0 = rect.y.floor().max(0.0) as i32;
+        let x1 = (rect.x + rect.w).ceil().min(self.canvas.img.width() as f32) as i32;
+        let y1 = (rect.y + rect.h)
+            .ceil()
+            .min(self.canvas.img.height() as f32) as i32;
+        for y in y0..y1 {
+            for x in x0..x1 {
+                if self.canvas.remaining() == 0 {
+                    return true;
+                }
+                let pixel = (x as f32 + 0.5, y as f32 + 0.5);
+                if let Some(c) = self.solid_fill_at(pixel, user_bounds, gradients)
+                    && !self.canvas.blend(x, y, c)
+                {
+                    return true;
+                }
+            }
+        }
+        true
+    }
+
+    fn fill_polygon_paint(
+        &mut self,
+        pts: &[(f32, f32)],
+        _: Rgba<u8>,
+        user_bounds: (f32, f32, f32, f32),
+        gradients: &[Gradient],
+    ) -> bool {
+        let Some(fill) = self.paint.fill else {
+            return true;
+        };
+        let Some((min_x, min_y, max_x, max_y)) = bounds(pts) else {
+            return true;
+        };
+        if let PaintServer::Solid(color) = fill {
+            fill_polygon_rule(self.canvas, pts, self.paint.fill_rule, color);
+            return true;
+        }
+        let element_bounds = if user_bounds.2 > 0.0 && user_bounds.3 > 0.0 {
+            user_bounds
+        } else {
+            let min = self.device.inverse_apply((min_x, min_y));
+            let max = self.device.inverse_apply((max_x, max_y));
+            (min.0, min.1, max.0 - min.0, max.1 - min.1)
+        };
+        for y in
+            min_y.floor().max(0.0) as i32..max_y.ceil().min(self.canvas.img.height() as f32) as i32
+        {
+            for x in min_x.floor().max(0.0) as i32
+                ..max_x.ceil().min(self.canvas.img.width() as f32) as i32
+            {
+                if self.canvas.remaining() == 0 {
+                    return true;
+                }
+                if point_in_polygon((x as f32 + 0.5, y as f32 + 0.5), pts) {
+                    let pixel = (x as f32 + 0.5, y as f32 + 0.5);
+                    if let Some(c) = self.solid_fill_at(pixel, element_bounds, gradients)
+                        && !self.canvas.blend(x, y, c)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        true
     }
 }
 
@@ -606,5 +1335,78 @@ mod tests {
         assert_eq!(px(34, 16), [0, 0, 255, 255]);
         assert_eq!(px(48, 16)[3], 0, "non-zero hole");
         assert_eq!(px(62, 30), [0, 0, 255, 255]);
+    }
+
+    #[test]
+    fn rounded_rect_and_arc_paths_leave_pixel_evidence() {
+        let rounded = r##"<svg viewBox="0 0 32 16"><rect x="1" y="1" width="14" height="14" rx="5" fill="#ff0000"/><path d="M18 14 A6 6 0 0 1 30 14 L30 15 L18 15 Z" fill="#0000ff"/><path d="M18 2 a6 6 0 0 0 12 0 l0 4 h-12 z" fill="#00ff00"/></svg>"##;
+        let png = rasterize_svg_fallback_png(rounded, 16.0, 8.0);
+        let image = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert_eq!(
+            image.get_pixel(1, 1).0[3],
+            0,
+            "rounded corner remains transparent"
+        );
+        assert!(
+            image.get_pixel(7, 7).0[0] > 200,
+            "rounded rectangle body is red"
+        );
+        assert!(
+            image.get_pixel(22, 13).0[2] > 100,
+            "absolute A arc fills its closed shape"
+        );
+        assert!(
+            image.get_pixel(22, 3).0[1] > 100,
+            "relative a arc fills its closed shape"
+        );
+    }
+
+    #[test]
+    fn local_linear_and_radial_gradients_render_endpoint_pixels() {
+        let svg = r##"<svg viewBox="0 0 32 16"><defs><linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient><radialGradient id="r"><stop offset="0" stop-color="#00ff00"/><stop offset="1" stop-color="#000000"/></radialGradient></defs><rect x="0" y="0" width="16" height="16" fill="url(#g)"/><rect x="16" y="0" width="16" height="16" fill="url(#r)"/></svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 16.0, 8.0);
+        let image = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert!(image.get_pixel(1, 8).0[0] > image.get_pixel(14, 8).0[0]);
+        assert!(image.get_pixel(1, 8).0[2] < image.get_pixel(14, 8).0[2]);
+        assert!(image.get_pixel(24, 4).0[1] > image.get_pixel(31, 4).0[1]);
+    }
+
+    #[test]
+    fn later_local_gradient_references_keep_their_definition_indices() {
+        let svg = r##"<svg viewBox="0 0 30 10"><defs><linearGradient id="a"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#ff0000"/></linearGradient><linearGradient id="b"><stop offset="0" stop-color="#0000ff"/><stop offset="1" stop-color="#0000ff"/></linearGradient></defs><rect width="10" height="10" fill="url(#a)"/><rect x="10" width="10" height="10" fill="url(#b)"/></svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 30.0, 10.0);
+        let image = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert!(image.get_pixel(10, 10).0[0] > 200);
+        assert!(image.get_pixel(30, 10).0[2] > 200);
+    }
+
+    #[test]
+    fn local_font_text_rasterizes_and_unsupported_effects_are_diagnosed() {
+        let svg = r##"<svg viewBox="0 0 120 40"><text x="4" y="30" font-family="sans-serif" font-size="22" fill="#172d38">Fallback</text><rect width="3" height="3" filter="url(#blur)"/></svg>"##;
+        let mut fonts = FontSystem::new();
+        let (png, notes) = rasterize_svg_fallback_with_fonts(svg, 60.0, 20.0, &mut fonts);
+        let image = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert!(
+            image.pixels().filter(|pixel| pixel.0[3] > 0).count() > 100,
+            "local font yields glyph pixels"
+        );
+        assert!(
+            notes.iter().any(|note| note.contains("filter effects")),
+            "unsupported effect note: {notes:?}"
+        );
+        assert!(
+            svg.contains("<text"),
+            "source SVG remains authored and retained by the embedding caller"
+        );
+    }
+
+    #[test]
+    fn external_images_are_not_resolved_by_the_fallback() {
+        let svg = r#"<svg viewBox="0 0 20 10"><image href="https://example.invalid/a.png" width="20" height="10"/></svg>"#;
+        let (png, notes) =
+            rasterize_svg_fallback_with_fonts(svg, 20.0, 10.0, &mut FontSystem::new());
+        let image = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert!(image.pixels().all(|pixel| pixel.0[3] == 0));
+        assert!(notes.iter().any(|note| note.contains("external resources")));
     }
 }

@@ -65,6 +65,18 @@ impl Matrix {
         )
     }
 
+    pub(super) fn inverse_apply(self, (x, y): (f32, f32)) -> (f32, f32) {
+        let det = self.a * self.d - self.b * self.c;
+        if !det.is_finite() || det.abs() <= f32::EPSILON {
+            return (0.0, 0.0);
+        }
+        let (x, y) = (x - self.e, y - self.f);
+        (
+            (self.d * x - self.c * y) / det,
+            (-self.b * x + self.a * y) / det,
+        )
+    }
+
     /// Whether the map keeps axis-aligned rectangles axis-aligned (no rotation or skew).
     pub(super) fn is_axis_aligned(self) -> bool {
         self.b == 0.0 && self.c == 0.0

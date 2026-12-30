@@ -1475,6 +1475,7 @@ name = "presentlib-pptx-shapes"
 version = "0.11.0"
 dependencies = [
  "base64",
+ "cosmic-text",
  "image",
  "presentlib-charts",
  "presentlib-ir",

@@ -41,6 +41,39 @@ pub(super) fn fill_rect(canvas: &mut Canvas<'_>, rect: PixelRect, c: Rgba<u8>) {
     }
 }
 
+/// Antialiased rounded rectangle formed from straight sides and quarter-ellipse samples.
+pub(super) fn rounded_rect_points(
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    rx: f32,
+    ry: f32,
+    steps: usize,
+) -> Vec<(f32, f32)> {
+    let rx = rx.max(0.0).min(w.abs() * 0.5);
+    let ry = ry.max(0.0).min(h.abs() * 0.5);
+    if rx <= 0.0 || ry <= 0.0 {
+        return vec![(x, y), (x + w, y), (x + w, y + h), (x, y + h)];
+    }
+    let steps = steps.clamp(2, 16);
+    let corners = [
+        ((x + w - rx, y + ry), -std::f32::consts::FRAC_PI_2),
+        ((x + w - rx, y + h - ry), 0.0),
+        ((x + rx, y + h - ry), std::f32::consts::FRAC_PI_2),
+        ((x + rx, y + ry), std::f32::consts::PI),
+    ];
+    let mut points = Vec::with_capacity(steps * 4);
+    for (center, start_angle) in corners {
+        for step in 0..steps {
+            let angle =
+                start_angle + std::f32::consts::FRAC_PI_2 * step as f32 / (steps - 1) as f32;
+            points.push((center.0 + rx * angle.cos(), center.1 + ry * angle.sin()));
+        }
+    }
+    points
+}
+
 pub(super) fn fill_ellipse(
     canvas: &mut Canvas<'_>,
     center: (f32, f32),
@@ -184,7 +217,16 @@ pub(super) fn stroke_poly(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], outline: 
 }
 
 pub(super) fn fill_polygon(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], c: Rgba<u8>) {
-    fill_rings(canvas, &[pts], FillRule::EvenOdd, c);
+    fill_polygon_rule(canvas, pts, FillRule::EvenOdd, c)
+}
+
+pub(super) fn fill_polygon_rule(
+    canvas: &mut Canvas<'_>,
+    pts: &[(f32, f32)],
+    rule: FillRule,
+    c: Rgba<u8>,
+) {
+    fill_rings(canvas, &[pts], rule, c);
 }
 
 /// A ring to fill and its vertical extent, so a scanline only visits the rings it crosses.

@@ -15,6 +15,7 @@ mod shapes;
 mod smartart;
 mod svg_fit;
 mod svg_png;
+pub use svg_png::{rasterize_svg_fallback_png, rasterize_svg_fallback_with_fonts};
 mod table;
 mod text_body;
 mod widgets;
