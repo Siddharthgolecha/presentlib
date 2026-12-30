@@ -333,6 +333,55 @@ mod tests {
     }
 
     #[test]
+    fn decompiles_core_custom_show_markup_from_independent_package() {
+        use std::io::Write;
+
+        let entries = [
+            (
+                "ppt/presentation.xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="901" r:id="rId1"/><p:sldId id="777" r:id="rId2"/><p:sldId id="1200" r:id="rId3"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/><p:notesSz cx="6858000" cy="9144000"/><p:custShowLst><p:custShow name="Executive" id="8"><p:sldLst><p:sld r:id="rId3"/><p:sld r:id="rId1"/><p:sld r:id="rId2"/></p:sldLst></p:custShow><p:custShow name="Appendix" id="19"><p:sldLst><p:sld r:id="rId2"/></p:sldLst></p:custShow></p:custShowLst></p:presentation>"#,
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/></Relationships>"#,
+            ),
+            (
+                "ppt/slides/slide1.xml",
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sld>"#,
+            ),
+            (
+                "ppt/slides/slide2.xml",
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sld>"#,
+            ),
+            (
+                "ppt/slides/slide3.xml",
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sld>"#,
+            ),
+        ];
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, contents) in entries {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(contents.as_bytes()).unwrap();
+        }
+        let pptx = zip.finish().unwrap().into_inner();
+
+        let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"<custom-show name="Executive" slides="3,1,2" />"#)
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"<custom-show name="Appendix" slides="2" />"#)
+        );
+    }
+
+    #[test]
     fn in_memory_pptx_entrypoints_enforce_the_input_byte_budget() {
         let options = CompileOptions {
             limits: ResourceLimits {

@@ -155,6 +155,10 @@ fn presentation_bundle_xml_is_stable() {
         vec![section("Intro", 0, 2), section("Body <&> more", 2, 3)],
         vec![section("Out of range", 9, 4), section("Overlap", 0, 99)],
     ];
+    let custom_shows = [presentlib_ir::CustomShow {
+        name: "Executive".into(),
+        slides: vec![1, 0],
+    }];
     let mut log = String::new();
     for slides in [0, 1, 5] {
         for (w, h) in [(960.0, 540.0), (720.0, 540.0)] {
@@ -168,7 +172,7 @@ fn presentation_bundle_xml_is_stable() {
                                 width_pt: w,
                                 height_pt: h,
                                 sections,
-                                custom_shows: &[],
+                                custom_shows: if slides == 2 { &custom_shows } else { &[] },
                                 embeddable_fonts: fonts,
                                 template: tpl,
                             });
@@ -193,7 +197,7 @@ fn presentation_bundle_xml_is_stable() {
         width_pt: 960.0,
         height_pt: 540.0,
         sections: &section_sets[1],
-        custom_shows: &[],
+        custom_shows: &custom_shows,
         embeddable_fonts: &font_sets[2],
         template: Some(&template),
     });

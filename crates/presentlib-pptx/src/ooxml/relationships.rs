@@ -19,8 +19,6 @@ pub(super) const REL_BASE: &str =
 
 /// PowerPoint 2010 extension namespace (section lists).
 const NS_P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
-/// Extension URI identifying custom shows inside `<p:extLst>`.
-const CUSTOM_SHOW_EXTENSION_URI: &str = "{ECAAB8C8-7F5B-4A2A-8D4D-7E7D2F42A70A}";
 /// Extension URI identifying the PowerPoint 2010 section list inside `<p:extLst>`.
 const SECTION_EXTENSION_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
 /// First slide id PowerPoint accepts is 256.
@@ -141,13 +139,11 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     if let Some(style) = template.and_then(|tpl| tpl.default_text_style.as_deref()) {
         pres = pres.raw(style);
     }
-    if !sections.is_empty() || !custom_shows.is_empty() {
-        pres = pres.child(presentation_extensions(
-            sections,
-            custom_shows,
-            slide_count,
-            &slide_rids,
-        ));
+    if !custom_shows.is_empty() {
+        pres = pres.child(custom_show_list(custom_shows, slide_count, &slide_rids));
+    }
+    if !sections.is_empty() {
+        pres = pres.child(presentation_extensions(sections, slide_count));
     }
     (pres.to_document(), relationships_document(rels))
 }
@@ -303,28 +299,14 @@ fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
     font_lst
 }
 
-/// PowerPoint 2010 sections and custom shows, wrapped in presentation extensions.
-fn presentation_extensions(
-    sections: &[SlideSection],
-    custom_shows: &[CustomShow],
-    slide_count: usize,
-    slide_rids: &[String],
-) -> El {
+/// PowerPoint 2010 sections, wrapped in presentation extensions.
+fn presentation_extensions(sections: &[SlideSection], slide_count: usize) -> El {
     let mut extensions = Vec::new();
-    if !sections.is_empty() {
-        extensions.push(
-            El::new("p:ext")
-                .attr("uri", SECTION_EXTENSION_URI)
-                .child(section_list(sections, slide_count)),
-        );
-    }
-    if !custom_shows.is_empty() {
-        extensions.push(
-            El::new("p:ext")
-                .attr("uri", CUSTOM_SHOW_EXTENSION_URI)
-                .child(custom_show_list(custom_shows, slide_count, slide_rids)),
-        );
-    }
+    extensions.push(
+        El::new("p:ext")
+            .attr("uri", SECTION_EXTENSION_URI)
+            .child(section_list(sections, slide_count)),
+    );
     El::new("p:extLst").children(extensions)
 }
 
@@ -371,21 +353,19 @@ fn section_node(name: &str, number: usize, slides: Range<usize>) -> El {
 }
 
 fn custom_show_list(shows: &[CustomShow], slide_count: usize, slide_rids: &[String]) -> El {
-    El::new("p14:custShowLst")
-        .attr("xmlns:p14", NS_P14)
-        .children(shows.iter().enumerate().map(|(index, show)| {
-            El::new("p14:custShow")
-                .attr("name", &show.name)
-                .attr("id", index + 1)
-                .child(
-                    El::new("p14:sldLst").children(
-                        show.slides
-                            .iter()
-                            .filter(|&&slide_index| slide_index < slide_count)
-                            .map(|&slide_index| {
-                                El::new("p14:sld").attr("r:id", &slide_rids[slide_index])
-                            }),
-                    ),
-                )
-        }))
+    El::new("p:custShowLst").children(shows.iter().enumerate().map(|(index, show)| {
+        El::new("p:custShow")
+            .attr("name", &show.name)
+            .attr("id", index + 1)
+            .child(
+                El::new("p:sldLst").children(
+                    show.slides
+                        .iter()
+                        .filter(|&&slide_index| slide_index < slide_count)
+                        .map(|&slide_index| {
+                            El::new("p:sld").attr("r:id", &slide_rids[slide_index])
+                        }),
+                ),
+            )
+    }))
 }
