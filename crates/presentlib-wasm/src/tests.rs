@@ -143,6 +143,81 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
 }
 
 #[test]
+fn static_component_props_and_slots_compile_without_the_script_worker() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <style>.custom { color: #cc1122; }</style>
+      <component name="card"><box class="base" title="default"><slot /></box></component>
+      <slide><card class="custom" title="Quarterly review"><p>Slotted content</p></card></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    let response = session.compile(&request(html));
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(
+        response.svgs[0].contains("Slotted content"),
+        "{}",
+        response.svgs[0]
+    );
+    assert!(
+        response.svgs[0].contains("fill=\"#cc1122\""),
+        "{}",
+        response.svgs[0]
+    );
+}
+
+#[test]
+fn dynamic_component_props_are_rejected_in_direct_wasm_mode() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <component name="card"><box><slot /></box></component>
+      <slide><card bind:title="{{ title }}"><p>Slotted content</p></card></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    let response = session.compile(&request(html));
+    assert!(!response.ok);
+    assert!(
+        codes(&response).contains(&"unsupported-script"),
+        "{:?}",
+        response.diagnostics
+    );
+    assert!(
+        response
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("dynamic component"))
+    );
+}
+
+#[test]
+fn dynamic_component_slot_content_is_rejected_in_direct_wasm_mode() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <component name="card"><box><slot /></box></component>
+      <slide><card><p>{{ heading }}</p></card></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    let response = session.compile(&request(html));
+    assert!(!response.ok);
+    assert!(
+        codes(&response).contains(&"unsupported-script"),
+        "{:?}",
+        response.diagnostics
+    );
+    assert!(
+        response
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("dynamic component slot"))
+    );
+}
+
+#[test]
 fn missing_stylesheet_and_image_are_missing_asset() {
     let mut session = Session::default();
     let css = session.compile(&request(

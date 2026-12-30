@@ -112,23 +112,128 @@ impl<'js> Expander<'_, 'js> {
         frame: ExpansionFrame<'_, 'js>,
     ) -> Result<Vec<RawNode>, ScriptError> {
         let mut out = Vec::new();
-        for node in nodes {
-            self.charge(1)?;
-            match node {
-                RawNode::Text(t) => {
-                    let expanded = self.interpolate(t, frame.scope)?;
-                    out.push(RawNode::Text(expanded));
+        let mut index = 0;
+        while index < nodes.len() {
+            let RawNode::Element(element) = &nodes[index] else {
+                self.charge(1)?;
+                let RawNode::Text(text) = &nodes[index] else {
+                    unreachable!()
+                };
+                out.push(RawNode::Text(self.interpolate(text, frame.scope)?));
+                index += 1;
+                continue;
+            };
+            if element.attrs.contains_key("p-else-if") {
+                return Err(ScriptError::Js(
+                    "orphan p-else-if branch (expected an adjacent p-if branch)".into(),
+                )
+                .at_element(element));
+            }
+            if element.attrs.contains_key("p-else") {
+                return Err(ScriptError::Js(
+                    "orphan p-else branch (expected an adjacent p-if branch)".into(),
+                )
+                .at_element(element));
+            }
+            if !element.attrs.contains_key("p-if") {
+                self.charge(1)?;
+                self.expand_element_at(element, frame, &mut out)?;
+                index += 1;
+                continue;
+            }
+
+            let mut branches = vec![index];
+            let mut separators = Vec::new();
+            let mut cursor = index;
+            loop {
+                let mut candidate = cursor + 1;
+                while candidate < nodes.len()
+                    && matches!(&nodes[candidate], RawNode::Text(text) if text.trim().is_empty())
+                {
+                    candidate += 1;
                 }
-                RawNode::Element(el) => {
-                    let inside_slide = self.inside_slide.get();
-                    self.inside_slide.set(inside_slide || el.tag == "slide");
-                    let result = self.expand_element(el, frame, &mut out);
-                    self.inside_slide.set(inside_slide);
-                    result.map_err(|error| error.at_element(el))?;
+                let is_else_branch = matches!(nodes.get(candidate), Some(RawNode::Element(el))
+                    if el.attrs.contains_key("p-else-if") || el.attrs.contains_key("p-else"));
+                if !is_else_branch {
+                    break;
+                }
+                separators.extend(cursor + 1..candidate);
+                branches.push(candidate);
+                cursor = candidate;
+                if matches!(&nodes[cursor], RawNode::Element(el) if el.attrs.contains_key("p-else"))
+                {
+                    break;
                 }
             }
+
+            if branches.len() == 1 {
+                self.charge(1)?;
+                self.expand_element_at(element, frame, &mut out)?;
+                index += 1;
+                continue;
+            }
+
+            let mut selected = None;
+            for &branch_index in &branches {
+                let RawNode::Element(branch) = &nodes[branch_index] else {
+                    unreachable!()
+                };
+                let condition = branch
+                    .attrs
+                    .get("p-if")
+                    .or_else(|| branch.attrs.get("p-else-if"));
+                let matches = match condition {
+                    Some(expression) => {
+                        eval_bool(expression, self.ctx, self.timed_out, frame.scope)
+                            .map_err(|error| error.at_element(branch))?
+                    }
+                    None => true,
+                };
+                if matches {
+                    selected = Some(branch_index);
+                    break;
+                }
+            }
+
+            for separator in separators {
+                self.charge(1)?;
+                let RawNode::Text(text) = &nodes[separator] else {
+                    unreachable!()
+                };
+                self.charge_bytes(text.len())?;
+                out.push(RawNode::Text(text.clone()));
+            }
+            for &branch_index in &branches {
+                self.charge(1)?;
+                if selected != Some(branch_index) {
+                    continue;
+                }
+                let RawNode::Element(branch) = &nodes[branch_index] else {
+                    unreachable!()
+                };
+                let mut selected_branch = branch.clone();
+                selected_branch.attrs.remove("p-if");
+                selected_branch.attrs.remove("p-else-if");
+                selected_branch.attrs.remove("p-else");
+                self.expand_element_at(&selected_branch, frame, &mut out)?;
+            }
+            index = branches.last().copied().unwrap_or(index) + 1;
         }
         Ok(out)
+    }
+
+    fn expand_element_at(
+        &self,
+        element: &RawElement,
+        frame: ExpansionFrame<'_, 'js>,
+        out: &mut Vec<RawNode>,
+    ) -> Result<(), ScriptError> {
+        let inside_slide = self.inside_slide.get();
+        self.inside_slide
+            .set(inside_slide || element.tag == "slide");
+        let result = self.expand_element(element, frame, out);
+        self.inside_slide.set(inside_slide);
+        result.map_err(|error| error.at_element(element))
     }
 
     fn interpolate(&self, text: &str, scope: &Scope<'js>) -> Result<String, ScriptError> {
@@ -200,14 +305,17 @@ impl<'js> Expander<'_, 'js> {
 
         let interpolated = self.interpolate_attrs(el, frame.scope)?;
         if let Some(comp_def) = self.components.get(&el.tag) {
-            out.extend(self.expand_component(
-                comp_def,
-                el,
-                &interpolated.attrs,
-                &interpolated.bindings,
-                &interpolated.style_vars,
-                frame,
-            )?);
+            let expanded = self
+                .expand_component(
+                    comp_def,
+                    el,
+                    &interpolated.attrs,
+                    &interpolated.bindings,
+                    &interpolated.style_vars,
+                    frame,
+                )
+                .map_err(|error| error.at_component_use(el))?;
+            out.extend(expanded);
             return Ok(());
         }
         if !interpolated.bindings.is_empty() {
@@ -381,7 +489,12 @@ impl<'js> Expander<'_, 'js> {
         let mut bindings = HashMap::new();
         let mut style_vars = HashSet::new();
         for (k, v) in &el.attrs {
-            if k == "p-if" || k == "p-for" || k == "p-style-vars" {
+            if k == "p-if"
+                || k == "p-else-if"
+                || k == "p-else"
+                || k == "p-for"
+                || k == "p-style-vars"
+            {
                 continue;
             }
             if let Some(name) = k.strip_prefix("bind:") {

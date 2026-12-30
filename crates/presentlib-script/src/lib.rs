@@ -50,7 +50,7 @@ pub enum ScriptError {
 impl ScriptError {
     fn at_element(self, element: &RawElement) -> Self {
         let Self::Js(message) = self else { return self };
-        if message.starts_with("element at ") {
+        if has_source_location(&message) {
             return Self::Js(message);
         }
         let file = element
@@ -62,6 +62,26 @@ impl ScriptError {
             element.span.line, element.span.col
         ))
     }
+
+    fn at_component_use(self, element: &RawElement) -> Self {
+        let Self::Js(message) = self else { return self };
+        let file = element
+            .source_file
+            .as_deref()
+            .map_or_else(|| "<deck>".to_owned(), |path| path.display().to_string());
+        let use_site = format!("{file}:{}:{}", element.span.line, element.span.col);
+        if has_source_location(&message) {
+            Self::Js(format!("{message} (component use at {use_site})"))
+        } else {
+            Self::Js(format!("element at {use_site}: {message}"))
+        }
+    }
+}
+
+fn has_source_location(message: &str) -> bool {
+    message.starts_with("element at ")
+        || message.starts_with("source at ")
+        || message.starts_with("script at ")
 }
 
 /// Quick check to avoid spinning up QuickJS when a deck is purely static primitives.
@@ -82,6 +102,8 @@ pub fn needs_expansion(nodes: &[RawNode], known_components: &[&str]) -> bool {
                 }
                 if el.attrs.contains_key("p-for")
                     || el.attrs.contains_key("p-if")
+                    || el.attrs.contains_key("p-else-if")
+                    || el.attrs.contains_key("p-else")
                     || el.attrs.contains_key("p-style-vars")
                     || el.attrs.keys().any(|name| name.starts_with("bind:"))
                 {
@@ -193,6 +215,23 @@ mod tests {
             span: SourceSpan::default(),
             source_file: None,
         })
+    }
+
+    fn el_at(
+        tag: &str,
+        attrs: &[(&str, &str)],
+        children: Vec<RawNode>,
+        file: &str,
+        line: usize,
+        col: usize,
+    ) -> RawNode {
+        let mut node = el(tag, attrs, children);
+        let RawNode::Element(element) = &mut node else {
+            unreachable!()
+        };
+        element.source_file = Some(file.into());
+        element.span = SourceSpan { line, col };
+        node
     }
 
     #[test]
@@ -406,6 +445,176 @@ mod tests {
         } else {
             panic!("expected element");
         }
+    }
+
+    #[test]
+    fn adjacent_else_if_chain_is_lazy_and_uses_loop_scope() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const items = ['first', 'middle', 'last']; let touched = 0; function shouldNotRun() { touched++; return false; }".into(),
+                )],
+            ),
+            el(
+                "section",
+                &[],
+                vec![
+                    el("p", &[("p-for", "item in items")], vec![
+                        el("i", &[("p-if", "item === 'first'")], vec![RawNode::Text("first".into())]),
+                        RawNode::Text(" \n  ".into()),
+                        el("i", &[("p-else-if", "item === 'middle'")], vec![RawNode::Text("{{ item }}".into())]),
+                        RawNode::Text("\n".into()),
+                        el("i", &[("p-else-if", "shouldNotRun()")], vec![RawNode::Text("wrong".into())]),
+                        RawNode::Text("\n".into()),
+                        el("b", &[("p-else", "")], vec![RawNode::Text("fallback".into())]),
+                    ])
+                ],
+            ),
+            RawNode::Text("{{ touched }}".into()),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let text = format!("{expanded:?}");
+        assert!(text.contains("first"), "{text}");
+        assert!(text.contains("middle"), "{text}");
+        assert!(text.contains("fallback"), "{text}");
+        assert!(text.contains("Text(\"1\")"), "{text}");
+        assert!(!text.contains("wrong"), "{text}");
+        assert!(!text.contains("p-else-if"), "{text}");
+    }
+
+    #[test]
+    fn orphan_else_if_and_else_are_rejected() {
+        for branch in [
+            el("p", &[("p-else-if", "ready")], vec![]),
+            el("p", &[("p-else", "")], vec![]),
+        ] {
+            let error = expand_dom(&[branch], None).unwrap_err().to_string();
+            assert!(error.contains("orphan"), "{error}");
+        }
+    }
+
+    #[test]
+    fn csv_preserves_selected_identifiers_multiline_escaped_quotes_and_crlf() {
+        let base = std::env::temp_dir().join(format!("presentlib-csv-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("data")).unwrap();
+        std::fs::write(
+            base.join("data/records.csv"),
+            b"account_id,amount,note\r\n00001234567890123456,42,\"first line\r\nsecond line with \"\"quotes\"\"\"\r\n",
+        )
+        .unwrap();
+        let nodes = [
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const row = loadCSV('data/records.csv', { strings: ['account_id'] })[0]; const result = typeof row.account_id + '|' + row.account_id + '|' + typeof row.amount + '|' + row.amount + '|' + row.note;".into(),
+                )],
+            ),
+            RawNode::Text("{{ result }}".into()),
+        ];
+        let expanded = expand_dom(&nodes, Some(&base)).unwrap();
+        let RawNode::Text(result) = &expanded[0] else {
+            panic!("expected result text")
+        };
+        assert_eq!(
+            result,
+            "string|00001234567890123456|number|42|first line\r\nsecond line with \"quotes\""
+        );
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn csv_reports_duplicate_headers_and_malformed_record_location() {
+        let base =
+            std::env::temp_dir().join(format!("presentlib-csv-errors-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(base.join("duplicate.csv"), b"id,name,id\n1,a,2\n").unwrap();
+        std::fs::write(base.join("malformed.csv"), b"id,note\n1,\"open\nquote\n").unwrap();
+        for (path, expected) in [
+            ("duplicate.csv", "duplicate.csv"),
+            ("malformed.csv", "malformed.csv record 2"),
+        ] {
+            let nodes = [el(
+                "script",
+                &[],
+                vec![RawNode::Text(format!("loadCSV('{path}');"))],
+            )];
+            let error = expand_dom(&nodes, Some(&base)).unwrap_err().to_string();
+            assert!(error.contains(expected), "{error}");
+            if path == "duplicate.csv" {
+                assert!(error.contains("header 'id'"), "{error}");
+                assert!(error.contains("columns 1 and 3"), "{error}");
+            }
+        }
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn component_expression_error_keeps_definition_source_and_use_site() {
+        let nodes = [
+            el_at(
+                "component",
+                &[("name", "card")],
+                vec![el_at(
+                    "p",
+                    &[],
+                    vec![RawNode::Text("{{ missing.value }}".into())],
+                    "components/card.html",
+                    8,
+                    5,
+                )],
+                "components/card.html",
+                2,
+                1,
+            ),
+            el_at("card", &[], vec![], "slides/deck.html", 20, 7),
+        ];
+        let error = expand_dom(&nodes, None).unwrap_err().to_string();
+        assert!(error.contains("components/card.html:8:5"), "{error}");
+        assert!(error.contains("slides/deck.html:20:7"), "{error}");
+    }
+
+    #[test]
+    fn nested_module_runtime_error_reports_the_imported_file_and_line() {
+        let base =
+            std::env::temp_dir().join(format!("presentlib-module-error-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(
+            base.join("main.mjs"),
+            "import { nested } from './nested.mjs';\nexport const result = nested();\n",
+        )
+        .unwrap();
+        std::fs::write(
+            base.join("nested.mjs"),
+            "export function nested() {\n  const value = 1;\n  return missing.value;\n}\n",
+        )
+        .unwrap();
+        let nodes = [el(
+            "script",
+            &[("type", "module"), ("src", "main.mjs")],
+            vec![],
+        )];
+        let error = expand_dom(&nodes, Some(&base)).unwrap_err().to_string();
+        assert!(error.contains("nested.mjs:3:"), "{error}");
+        assert!(error.contains("missing is not defined"), "{error}");
+        std::fs::remove_dir_all(base).unwrap();
+    }
+
+    #[test]
+    fn inline_script_error_maps_back_to_original_deck_line_and_column() {
+        let node = el_at(
+            "script",
+            &[],
+            vec![RawNode::Text("\nconst safe = 1;\nmissing.value;".into())],
+            "slides/deck.html",
+            4,
+            3,
+        );
+        let error = expand_dom(&[node], None).unwrap_err().to_string();
+        assert!(error.contains("slides/deck.html:6:"), "{error}");
+        assert!(error.contains("missing is not defined"), "{error}");
     }
 
     #[test]

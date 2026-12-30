@@ -314,6 +314,22 @@ impl Session {
             return Vec::new();
         };
         let mut out = Vec::new();
+        let component_names: BTreeSet<_> = scan
+            .elements
+            .iter()
+            .filter(|element| matches!(element.tag.as_str(), "component" | "template"))
+            .filter_map(|element| {
+                element
+                    .attrs
+                    .iter()
+                    .find(|(name, _)| name == "name" || (element.tag == "template" && name == "id"))
+                    .map(|(_, value)| value.to_ascii_lowercase())
+            })
+            .collect();
+        let has_component_use = scan
+            .elements
+            .iter()
+            .any(|element| component_names.contains(&element.tag));
         for element in &scan.elements {
             if element.tag == "review-kpi"
                 || element.attrs.iter().any(|(name, _)| name == "p-extension")
@@ -325,7 +341,31 @@ impl Session {
                     )
                     .at(entry, element.line, element.col),
                 );
-            } else if element.tag == "script" || element.tag == "component" {
+            } else if matches!(element.tag.as_str(), "component" | "template") {
+                if let Some((name, _)) = element.attrs.iter().find(|(name, value)| {
+                    name.starts_with("bind:") || name.starts_with("p-") || value.contains("{{")
+                }) {
+                    out.push(
+                        Diagnostic::error(
+                            "unsupported-script",
+                            format!("dynamic component definition attribute '{name}' requires script expansion"),
+                        )
+                        .at(entry, element.line, element.col),
+                    );
+                }
+            } else if component_names.contains(&element.tag) {
+                if let Some((name, _)) = element.attrs.iter().find(|(name, value)| {
+                    name.starts_with("bind:") || name.starts_with("p-") || value.contains("{{")
+                }) {
+                    out.push(
+                        Diagnostic::error(
+                            "unsupported-script",
+                            format!("dynamic component prop or slot attribute '{name}' requires script expansion"),
+                        )
+                        .at(entry, element.line, element.col),
+                    );
+                }
+            } else if element.tag == "script" {
                 out.push(
                     Diagnostic::error(
                         "unsupported-script",
@@ -350,17 +390,44 @@ impl Session {
                     )
                     .at(entry, element.line, element.col),
                 );
+            } else if let Some((name, _)) = element
+                .attrs
+                .iter()
+                .find(|(name, _)| name.starts_with("bind:"))
+            {
+                out.push(
+                    Diagnostic::error(
+                        "unsupported-script",
+                        format!("dynamic attribute '{name}' requires script expansion"),
+                    )
+                    .at(entry, element.line, element.col),
+                );
+            } else if let Some((name, _)) =
+                element.attrs.iter().find(|(_, value)| value.contains("{{"))
+            {
+                out.push(
+                    Diagnostic::error(
+                        "unsupported-script",
+                        format!("dynamic attribute '{name}' requires script expansion"),
+                    )
+                    .at(entry, element.line, element.col),
+                );
             }
         }
         for text in &scan.texts {
             if text.text.contains("{{") {
-                out.push(
+                let diagnostic = if has_component_use {
+                    Diagnostic::error(
+                        "unsupported-script",
+                        "dynamic component slot content requires script expansion",
+                    )
+                } else {
                     Diagnostic::warning(
                         "unsupported-script",
                         "'{{ }}' expressions are printed literally in static mode. To evaluate them, use the Playground's script worker or set scriptMode to \"isolated\" in the browser SDK.",
                     )
-                    .at(entry, text.line, text.col),
-                );
+                };
+                out.push(diagnostic.at(entry, text.line, text.col));
             }
         }
         out
