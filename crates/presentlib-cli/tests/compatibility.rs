@@ -51,6 +51,8 @@ fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
         r#"<deck><link rel="stylesheet" href="deck.css" />
         <slide>
           <card class="card"><unknown>Label</unknown></card>
+          <icon name="rocekt" />
+          <icon name="arrow_right" />
         </slide>
         </deck>"#,
     )
@@ -92,6 +94,14 @@ fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
             stderr.contains("error [slide 1 (3:") && stderr.contains("<unknown>"),
             "{stderr}"
         );
+        assert!(
+            stderr
+                .lines()
+                .any(|line| line.starts_with("error [slide 1 (4:")
+                    && line.contains("Did you mean 'rocket'?")),
+            "{stderr}"
+        );
+        assert!(!stderr.contains("arrow_right"), "{stderr}");
         assert!(!pptx.exists());
     }
 }

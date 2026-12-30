@@ -2,7 +2,8 @@
 
 use presentlib_ir::{
     Diagnostic, DiagnosticLevel, RawElement, RawNode, ShapeKind, SlideSize, SmartArtColorScheme,
-    SmartArtKind, SmartArtQuickStyle, Theme, icons::icon_svg_inner,
+    SmartArtKind, SmartArtQuickStyle, Theme,
+    icons::{icon_svg_inner, icon_typo_suggestion},
 };
 
 use super::chart::{chart_kind_attribute, parse_chart_ex_name, parse_chart_kind};
@@ -148,13 +149,17 @@ fn check_element(
                 );
             }
         }
-        "icon" => check_value(
-            first_attribute(el, &["name"]),
-            tag,
-            "the icon will not render",
-            |v| icon_svg_inner(v).is_some(),
-            &mut report,
-        ),
+        "icon" => {
+            if let Some((_, name)) = first_attribute(el, &["name"])
+                && icon_svg_inner(name).is_none()
+            {
+                let hint = icon_typo_suggestion(name)
+                    .map_or_else(String::new, |known| format!(". Did you mean '{known}'?"));
+                report(format!(
+                    "Unknown name='{name}' on <icon> (the icon will not render){hint}"
+                ));
+            }
+        }
         _ => {}
     }
     check_value(
