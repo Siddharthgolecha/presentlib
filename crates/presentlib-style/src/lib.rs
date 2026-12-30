@@ -25,6 +25,7 @@ mod tests {
     use presentlib_ir::{
         Color, ComplexSelector, CompoundSelector, ContainerQuery, ContainerSizeTest, Deck,
         Declaration, Length, Node, NodeKind, Slide, StyleRule, StyleRuleSource, Stylesheet,
+        SupportsCondition,
     };
 
     #[test]
@@ -501,6 +502,162 @@ mod tests {
             value: value.into(),
             important: false,
         }
+    }
+
+    fn important(name: &str, value: &str) -> Declaration {
+        Declaration {
+            important: true,
+            ..decl(name, value)
+        }
+    }
+
+    #[test]
+    fn supports_queries_use_declaration_capabilities() {
+        let supported = SupportsCondition::And(vec![
+            SupportsCondition::Declaration {
+                property: "display".into(),
+                value: "grid".into(),
+            },
+            SupportsCondition::Not(Box::new(SupportsCondition::Declaration {
+                property: "display".into(),
+                value: "masonry".into(),
+            })),
+            SupportsCondition::Or(vec![
+                SupportsCondition::Declaration {
+                    property: "display".into(),
+                    value: "masonry".into(),
+                },
+                SupportsCondition::Declaration {
+                    property: "display".into(),
+                    value: "block".into(),
+                },
+            ]),
+        ]);
+        assert!(cascade::supports_condition(
+            &supported,
+            &presentlib_ir::Theme::default_theme()
+        ));
+
+        let mut sheet = Stylesheet::default();
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("color", "#00AA00")], 0));
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("color", "#FF0000")], 1));
+        sheet.sources.resize_with(2, StyleRuleSource::default);
+        sheet.sources[0].supports.push(supported);
+        sheet.sources[1].supports.push(SupportsCondition::Or(vec![
+            SupportsCondition::Declaration {
+                property: "display".into(),
+                value: "masonry".into(),
+            },
+            SupportsCondition::Declaration {
+                property: "unknown-property".into(),
+                value: "anything".into(),
+            },
+        ]));
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+        assert_eq!(
+            styled.slides[0].root.children[0].style.color,
+            Color::rgb(0, 170, 0)
+        );
+    }
+
+    #[test]
+    fn revert_layer_restores_ordinary_and_custom_values() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule(
+            "target",
+            vec![
+                decl("width", "10pt"),
+                important("color", "#FF0000"),
+                decl("--tone", "#FF0000"),
+                important("--critical", "#FF0000"),
+            ],
+            0,
+        );
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("width", "20pt"),
+                important("color", "#0000FF"),
+                decl("--tone", "#00AA00"),
+                important("--critical", "#00AA00"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([
+            base,
+            theme,
+            class_rule(
+                "target",
+                vec![
+                    decl("width", "revert-layer"),
+                    important("color", "revert-layer"),
+                    decl("--tone", "revert-layer"),
+                    important("--critical", "revert-layer"),
+                    decl("background", "var(--tone)"),
+                    decl("border-color", "var(--critical)"),
+                ],
+                2,
+            ),
+        ]);
+
+        let root_rule = |layer: Option<&str>, declarations, order| StyleRule {
+            selectors: Vec::new(),
+            declarations,
+            order,
+            layer: layer.map(str::to_owned),
+        };
+        sheet.root_rules.extend([
+            root_rule(None, vec![decl("--root-tone", "#FF0000")], 0),
+            root_rule(Some("theme"), vec![decl("--root-tone", "#00AA00")], 1),
+            root_rule(None, vec![decl("--root-tone", "revert-layer")], 2),
+            root_rule(None, vec![important("--root-critical", "#FF0000")], 3),
+            root_rule(
+                Some("theme"),
+                vec![important("--root-critical", "#00AA00")],
+                4,
+            ),
+            root_rule(None, vec![important("--root-critical", "revert-layer")], 5),
+        ]);
+        sheet.rules.push(class_rule(
+            "root-use",
+            vec![
+                decl("color", "var(--root-tone)"),
+                decl("background", "var(--root-critical)"),
+            ],
+            3,
+        ));
+        sheet.sources.resize_with(4, StyleRuleSource::default);
+
+        let root = node_with_class(
+            "div",
+            "parent",
+            vec![class_node("p", "target"), class_node("p", "root-use")],
+        );
+        let styled = style_deck(&deck_with_sheet(sheet, root));
+        let target = &styled.slides[0].root.children[0].children[0];
+        assert_eq!(target.style.width, Length::Pt(20.0));
+        assert_eq!(target.style.color, Color::rgb(255, 0, 0));
+        assert_eq!(
+            target.style.background,
+            Some(Background::Solid(Color::rgb(0, 170, 0)))
+        );
+        assert_eq!(target.style.border_color, Some(Color::rgb(255, 0, 0)));
+
+        let root_use = &styled.slides[0].root.children[0].children[1];
+        assert_eq!(root_use.style.color, Color::rgb(0, 170, 0));
+        assert_eq!(
+            root_use.style.background,
+            Some(Background::Solid(Color::rgb(0, 170, 0)))
+        );
     }
 
     fn class_rule(class: &str, declarations: Vec<Declaration>, order: usize) -> StyleRule {

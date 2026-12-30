@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use presentlib_ir::{
     ContainerQuery, Declaration, Diagnostic, DiagnosticLevel, GeneratedSide, Length, Node,
-    NodeKind, SlideSize, SourceSpan, Stylesheet, Theme,
+    NodeKind, SlideSize, SourceSpan, Stylesheet, SupportsCondition, Theme,
 };
 
 use crate::animation::{AnimationBudget, AnimationDeclarations};
@@ -63,6 +63,7 @@ struct MatchedDecl<'a> {
     specificity: (u32, u32, u32),
     sheet_idx: usize,
     rule_order: usize,
+    layer: Option<&'a str>,
     decl: &'a Declaration,
     origin: Option<&'a str>,
     span: Option<SourceSpan>,
@@ -95,6 +96,53 @@ fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) ->
         layers.len() - index
     } else {
         index + 1
+    }
+}
+
+fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl<'a>> {
+    let mut winners = HashMap::new();
+    for declaration in &matched {
+        let key = (
+            declaration.important,
+            declaration.layer,
+            declaration.decl.name.as_str(),
+        );
+        winners.insert(
+            key,
+            declaration.decl.value.eq_ignore_ascii_case("revert-layer"),
+        );
+    }
+    matched
+        .into_iter()
+        .filter(|declaration| {
+            !winners
+                .get(&(
+                    declaration.important,
+                    declaration.layer,
+                    declaration.decl.name.as_str(),
+                ))
+                .copied()
+                .unwrap_or(false)
+        })
+        .collect()
+}
+
+pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -> bool {
+    match condition {
+        SupportsCondition::Declaration { property, value } => {
+            if property.starts_with("--") {
+                return property.len() > 2 && !value.trim().is_empty();
+            }
+            let mut style = ComputedStyle::root_default(theme);
+            apply_declaration(property, value, &mut style, theme)
+        }
+        SupportsCondition::Not(condition) => !supports_condition(condition, theme),
+        SupportsCondition::And(conditions) => conditions
+            .iter()
+            .all(|condition| supports_condition(condition, theme)),
+        SupportsCondition::Or(conditions) => conditions
+            .iter()
+            .any(|condition| supports_condition(condition, theme)),
     }
 }
 
@@ -139,6 +187,14 @@ impl StyleCtx<'_> {
                     }
                 }
                 if let Some(specificity) = best_spec {
+                    if source.is_some_and(|source| {
+                        !source
+                            .supports
+                            .iter()
+                            .all(|condition| supports_condition(condition, self.theme))
+                    }) {
+                        continue;
+                    }
                     let mut audio_spans =
                         source.into_iter().flat_map(|s| &s.audio_spans).peekable();
                     for (index, decl) in rule.declarations.iter().enumerate() {
@@ -156,6 +212,7 @@ impl StyleCtx<'_> {
                             specificity,
                             sheet_idx,
                             rule_order: rule.order,
+                            layer: rule.layer.as_deref(),
                             decl,
                             origin: sheet.origin.as_deref(),
                             span,
@@ -173,7 +230,7 @@ impl StyleCtx<'_> {
                 m.rule_order,
             )
         });
-        matched
+        without_reverted_layers(matched)
     }
 
     fn apply(
@@ -369,9 +426,9 @@ impl StyleCtx<'_> {
             })
         };
         let inline_styles = if self.generated.is_some() {
-            &[]
+            Vec::new()
         } else {
-            node.inline_style.as_slice()
+            without_reverted_inline(&node.inline_style)
         };
         let normal_rules = matched
             .iter()
@@ -383,9 +440,21 @@ impl StyleCtx<'_> {
             .map(|m| Some(m.source()));
         normal_rules
             .chain(std::iter::once(None)) // Presentational attributes.
-            .chain(inline_styles.iter().filter(|d| !d.important).map(inline))
+            .chain(
+                inline_styles
+                    .iter()
+                    .copied()
+                    .filter(|d| !d.important)
+                    .map(inline),
+            )
             .chain(important_rules)
-            .chain(inline_styles.iter().filter(|d| d.important).map(inline))
+            .chain(
+                inline_styles
+                    .iter()
+                    .copied()
+                    .filter(|d| d.important)
+                    .map(inline),
+            )
             .collect()
     }
 
@@ -547,6 +616,25 @@ impl StyleCtx<'_> {
         counters.apply(&style.counter_reset, &style.counter_increment);
         counters.enter();
     }
+}
+
+fn without_reverted_inline(declarations: &[Declaration]) -> Vec<&Declaration> {
+    let mut winners = HashMap::new();
+    for declaration in declarations {
+        winners.insert(
+            (declaration.important, declaration.name.as_str()),
+            declaration.value.eq_ignore_ascii_case("revert-layer"),
+        );
+    }
+    declarations
+        .iter()
+        .filter(|declaration| {
+            !winners
+                .get(&(declaration.important, declaration.name.as_str()))
+                .copied()
+                .unwrap_or(false)
+        })
+        .collect()
 }
 
 #[derive(Clone, Copy)]
