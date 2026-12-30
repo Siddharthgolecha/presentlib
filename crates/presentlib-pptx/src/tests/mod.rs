@@ -15,6 +15,35 @@ fn lay_out(html: &str) -> LayoutDeck {
     layout_deck(&style_deck(&deck))
 }
 
+#[test]
+fn custom_shows_emit_native_membership_in_requested_order() {
+    let mut archive = render_archive(
+        r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"#,
+    );
+    let pres = read_entry(&mut archive, "ppt/presentation.xml");
+    let rels = read_entry(&mut archive, "ppt/_rels/presentation.xml.rels");
+    assert!(
+        pres.contains("p14:custShowLst") && pres.contains("name=\"Executive\""),
+        "{pres}"
+    );
+    assert_eq!(pres.matches("<p14:sld r:id=").count(), 3, "{pres}");
+    let positions: Vec<_> = [3, 1, 2]
+        .iter()
+        .filter_map(|number| {
+            let target = format!("Target=\"slides/slide{number}.xml\"");
+            let at = rels.find(&target)?;
+            let id_start = rels[..at].rfind("Id=\"")? + 4;
+            let id_end = rels[id_start..].find('\"')? + id_start;
+            pres.find(&format!("<p14:sld r:id=\"{}\"", &rels[id_start..id_end]))
+        })
+        .collect();
+    assert_eq!(positions.len(), 3);
+    assert!(
+        positions[0] < positions[1] && positions[1] < positions[2],
+        "{pres}"
+    );
+}
+
 fn open_zip(bytes: Vec<u8>) -> Archive {
     zip::ZipArchive::new(Cursor::new(bytes)).unwrap()
 }

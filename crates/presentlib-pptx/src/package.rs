@@ -6,7 +6,7 @@ use std::io::{Cursor, Write};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-use presentlib_ir::{DeckMetadata, SlideSection, TemplatePackage};
+use presentlib_ir::{CustomShow, DeckMetadata, SlideSection, TemplatePackage};
 use presentlib_layout::LoadedFont;
 
 use crate::PptxError;
@@ -23,6 +23,7 @@ pub(crate) struct PackageContents<'a> {
     pub title: &'a str,
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
+    pub custom_shows: &'a [CustomShow],
     pub loaded_fonts: &'a [LoadedFont],
     pub template: Option<&'a TemplatePackage>,
     pub theme: &'a presentlib_ir::Theme,
@@ -138,6 +139,7 @@ fn write_package_skeleton(
         width_pt: c.width_pt,
         height_pt: c.height_pt,
         sections: c.sections,
+        custom_shows: c.custom_shows,
         embeddable_fonts: &embeddable_fonts,
         template: c.template,
     });

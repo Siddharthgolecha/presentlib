@@ -155,6 +155,7 @@ fn decompile_project(
     let title = pkg.read_title();
     let metadata = pkg.read_metadata();
     let sections = pkg.read_sections();
+    let custom_shows = pkg.read_custom_shows();
     let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
     let zoom_targets = pkg.read_zoom_targets(&slide_paths, &sections);
     let theme = PptxTheme::load_from_package(&mut pkg);
@@ -212,6 +213,7 @@ fn decompile_project(
         template: template_asset.as_ref().map(|asset| asset.rel_path.as_str()),
         metadata: &metadata,
         sections: &sections,
+        custom_shows: &custom_shows,
         slide_w,
         slide_h,
         theme: &theme,
@@ -293,9 +295,42 @@ mod tests {
     use crate::xml_util::parse_xml;
     use presentlib_ir::security::{CompileOptions, ResourceLimits};
     use presentlib_layout::layout_deck;
-    use presentlib_parse::parse_deck_str;
+    use presentlib_parse::{parse_deck_str, parse_deck_with_assets};
     use presentlib_pptx::render_pptx_bytes;
     use presentlib_style::style_deck;
+
+    #[test]
+    fn custom_shows_survive_native_decompile_and_rebuild() {
+        let deck = parse_deck_str(r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"#, None).unwrap();
+        let pptx = render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap();
+        let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"<custom-show name="Executive" slides="3,1,2" />"#),
+            "{}",
+            project.files.deck_html
+        );
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert("styles.css", project.files.styles_css.as_bytes().to_vec())
+            .unwrap();
+        for asset in &project.assets {
+            assets.insert(&asset.rel_path, asset.bytes.clone()).unwrap();
+        }
+        let rebuilt_deck =
+            parse_deck_with_assets(&project.files.deck_html, &assets, "deck.html").unwrap();
+        assert_eq!(rebuilt_deck.custom_shows[0].slides, [2, 0, 1]);
+        let rebuilt = render_pptx_bytes(&layout_deck(&style_deck(&rebuilt_deck)), None).unwrap();
+        let rebuilt_project = decompile_pptx_bytes(&rebuilt, &DecompileOptions::default()).unwrap();
+        assert!(
+            rebuilt_project
+                .files
+                .deck_html
+                .contains(r#"slides="3,1,2""#)
+        );
+    }
 
     #[test]
     fn in_memory_pptx_entrypoints_enforce_the_input_byte_budget() {

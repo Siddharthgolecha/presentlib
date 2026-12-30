@@ -91,6 +91,7 @@ pub(crate) fn layout_with_fonts(
         title: styled.title.clone(),
         metadata: styled.metadata.clone(),
         sections: styled.sections.clone(),
+        custom_shows: styled.custom_shows.clone(),
         loaded_fonts,
         template_pkg: styled.template_pkg.clone(),
         theme_overrides_template: styled.theme_overrides_template,

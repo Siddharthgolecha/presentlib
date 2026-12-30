@@ -168,6 +168,7 @@ fn presentation_bundle_xml_is_stable() {
                                 width_pt: w,
                                 height_pt: h,
                                 sections,
+                                custom_shows: &[],
                                 embeddable_fonts: fonts,
                                 template: tpl,
                             });
@@ -192,6 +193,7 @@ fn presentation_bundle_xml_is_stable() {
         width_pt: 960.0,
         height_pt: 540.0,
         sections: &section_sets[1],
+        custom_shows: &[],
         embeddable_fonts: &font_sets[2],
         template: Some(&template),
     });
@@ -289,6 +291,7 @@ fn inherited_layout_ids_are_reserved_across_masters() {
         width_pt: 960.0,
         height_pt: 540.0,
         sections: &[],
+        custom_shows: &[],
         embeddable_fonts: &[],
         template: Some(&template),
     });

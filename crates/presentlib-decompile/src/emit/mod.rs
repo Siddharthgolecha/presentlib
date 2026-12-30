@@ -42,7 +42,7 @@ use crate::layout_infer::InferredSlide;
 use crate::theme::PptxTheme;
 use crate::{DecompileOptions, LayoutMode};
 
-use presentlib_ir::{DeckMetadata, SlideSection};
+use presentlib_ir::{CustomShow, DeckMetadata, SlideSection};
 
 use self::styles::StyleCollector;
 
@@ -89,6 +89,7 @@ pub struct ProjectEmitInputs<'a> {
     pub template: Option<&'a str>,
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
+    pub custom_shows: &'a [CustomShow],
     pub slide_w: f32,
     pub slide_h: f32,
     pub theme: &'a PptxTheme,
@@ -126,6 +127,7 @@ pub fn emit_project(inputs: &ProjectEmitInputs<'_>) -> EmittedFiles {
         template: inputs.template,
         metadata: inputs.metadata,
         sections: inputs.sections,
+        custom_shows: inputs.custom_shows,
         size_attr: format::format_slide_size(inputs.slide_w, inputs.slide_h),
         has_overrides_css: exact_overrides_css.is_some(),
         has_data_js: data_js.is_some(),
