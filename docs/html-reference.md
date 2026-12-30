@@ -467,7 +467,7 @@ In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `as
 | `color` | Stroke colour (theme token or hex), inherited from text colour | text colour |
 | `width`, `height` | Size | `24pt` |
 
-About 80 icons are built in (arrows, chevrons, status, charts, files, people, devices, commerce). An unknown name renders nothing. Icons are MIT-licensed [Lucide](https://lucide.dev) glyphs.
+About 80 icons are built in (arrows, chevrons, status, charts, files, people, devices, commerce). An unknown name renders nothing and produces an advisory with its source location and a suggested name when available. `--fail-on-unsupported` treats it as an error. Icons are MIT-licensed [Lucide](https://lucide.dev) glyphs.
 
 ### `<model3d>`
 
