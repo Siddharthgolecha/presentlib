@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Select a responsive picture density for PPTX and preview exports with `build --image-density`; the default remains 1×.
+- Use `<details static>` to show only a disclosure summary, or add `open` to include its body in the exported slide.
 
 ### Fixed
 

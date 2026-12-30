@@ -888,6 +888,7 @@ The parser accepts almost anything, so mistakes often produce a slide that build
 | Mistake | What happens | Fix |
 |---|---|---|
 | Unsupported HTML tag (such as `<canvas>`, `<iframe>`, `<form>`, `<select>`, `<input type="text">`) | Lowered as a generic box and reports a non-fatal `advisory` diagnostic with line/column | Use a supported native element from the [index](#element-index) |
+| `<details>` | Unmarked details render expanded, with an advisory. `<details static>` renders only its first `<summary>` (or “Details” if omitted); `<details static open>` includes the body. | Choose the state at build time; there is no slide-show toggle. |
 | `<style>` or `<script>` inside a `<slide>` | Advisory. The style is ignored. Scripts use the shared deck scope. | Put `<style>` and `<script>` at deck level |
 | `size` or `theme` on `<slide>` | Advisory. The deck settings apply. | Put them on `<deck>` |
 | `align="center"` expecting centred text | Aligns children across the container | Use `text-align="center"` for text |
