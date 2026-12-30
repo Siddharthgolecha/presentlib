@@ -250,7 +250,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 
 - The linear angle is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0).
 - A radial gradient centre is `at <x>% <y>%` (or `center`, `left`, `right`, `top`, `bottom`); the default is `50% 50%`. It maps to `<a:path path="circle">` in PPTX and `<radialGradient>` in SVG.
-- A stop is a colour with an optional `%` position. Stops without a position are spread evenly. Any number of stops (two or more) is allowed.
+- A stop is a colour with an optional `%` position. Unpositioned endpoints default to `0%` and `100%`. Other unpositioned stops are spread evenly between their nearest positioned neighbors, and a descending explicit position is raised to the preceding position. Any number of stops (two or more) is allowed.
 - Write colours as tokens, hex, `var()`, or `rgb()`/`rgba()`.
 
 ```css
