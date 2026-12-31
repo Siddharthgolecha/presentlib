@@ -61,6 +61,7 @@ fn reset_text_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle
             style.line_height_pt = unset.line_height_pt;
         }
         "white-space" => style.white_space = unset.white_space,
+        "text-wrap" => style.text_wrap_balance = unset.text_wrap_balance,
         "text-overflow" => style.text_overflow = unset.text_overflow,
         "line-clamp" => style.line_clamp = unset.line_clamp,
         "content" => style.generated_content.clone_from(&unset.generated_content),
