@@ -270,6 +270,7 @@ pub(crate) mod output;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pipeline::{DeckSource, compile_layout_with};
     use image::{ImageBuffer, Rgba};
     use presentlib_layout::LayoutOptions;
     use presentlib_svg::render_deck_svgs;
