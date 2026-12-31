@@ -88,7 +88,7 @@ fn has_source_location(message: &str) -> bool {
 pub fn needs_expansion(nodes: &[RawNode], known_components: &[&str]) -> bool {
     for n in nodes {
         match n {
-            RawNode::Text(t) => {
+            RawNode::Text(t) | RawNode::LocatedText { text: t, .. } => {
                 if t.contains("{{") && t.contains("}}") {
                     return true;
                 }
@@ -543,11 +543,39 @@ mod tests {
         ];
         let expanded = expand_dom(&nodes, None).unwrap();
         let text = format!("{expanded:?}");
-        assert!(text.contains("X-0") && !text.contains("Y-1"), "{text}");
+        assert!(text.contains("X-0") && text.contains("Y-1"), "{text}");
         assert!(
             text.contains("undefined"),
             "branch loop variable leaked: {text}"
         );
+    }
+
+    #[test]
+    fn secondary_conditional_p_for_expands_all_items_in_branch_scope() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const primary = [{ show: false }]; const alternatives = ['A', 'B'];".into(),
+                )],
+            ),
+            el(
+                "p",
+                &[("p-if", "row.show"), ("p-for", "row in primary")],
+                vec![RawNode::Text("primary".into())],
+            ),
+            el(
+                "p",
+                &[("p-else", ""), ("p-for", "(choice, index) in alternatives")],
+                vec![RawNode::Text("{{ choice }}{{ index }}".into())],
+            ),
+            el("p", &[], vec![RawNode::Text("{{ typeof choice }}".into())]),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let text = format!("{expanded:?}");
+        assert!(text.contains("A0") && text.contains("B1"), "{text}");
+        assert!(text.contains("undefined"), "branch variable leaked: {text}");
     }
 
     #[test]

@@ -67,7 +67,7 @@ fn resolve_nested(
                 })?,
         );
         match node {
-            DomNode::Text(_) => {
+            DomNode::Text(_) | DomNode::LocatedText { .. } => {
                 out.push(node.clone());
             }
             DomNode::Element(el) => {
@@ -228,8 +228,8 @@ fn load_and_resolve_included_file(
         });
     }
     let loaded = files.read(src)?;
-    let mut parser = HtmlParser::from_file(&loaded.content, &loaded.path)
-        .with_max_depth(remaining_depth);
+    let mut parser =
+        HtmlParser::from_file(&loaded.content, &loaded.path).with_max_depth(remaining_depth);
     let logging_text = scan_texts.is_some();
     if logging_text {
         parser = parser.with_source_text_log();
@@ -238,15 +238,19 @@ fn load_and_resolve_included_file(
         .parse_nodes(None)
         .map_err(|error| in_file(error, &loaded.path, files.is_project()))?;
     if let Some(texts) = scan_texts.as_deref_mut() {
-        texts.extend(parser.take_source_text_log().into_iter().zip(parser.take_text_positions()).map(
-            |((line, col, text, file), _position)| super::ScannedText {
-                text,
-                line,
-                col,
-                file: Some(file),
-                ancestors: ancestors.clone(),
-            },
-        ));
+        texts.extend(
+            parser
+                .take_source_text_log()
+                .into_iter()
+                .zip(parser.take_text_positions())
+                .map(|((line, col, text, file), _position)| super::ScannedText {
+                    text,
+                    line,
+                    col,
+                    file: Some(file),
+                    ancestors: ancestors.clone(),
+                }),
+        );
     }
     let resolved = resolve_nested(
         &sub_nodes,

@@ -50,6 +50,7 @@ pub(super) struct HtmlParser<'a> {
     text_log: Option<Vec<(usize, usize, String)>>,
     source_text_log: Option<Vec<(usize, usize, String, String)>>,
     text_positions: Option<Vec<(usize, usize)>>,
+    source_text_positions: Option<Vec<(usize, usize)>>,
 }
 
 impl<'a> HtmlParser<'a> {
@@ -66,6 +67,7 @@ impl<'a> HtmlParser<'a> {
             text_log: None,
             source_text_log: None,
             text_positions: None,
+            source_text_positions: None,
         }
     }
 
@@ -84,9 +86,13 @@ impl<'a> HtmlParser<'a> {
         self.text_positions.take().unwrap_or_default()
     }
 
+    pub(super) fn take_source_text_positions(&mut self) -> Vec<(usize, usize)> {
+        self.source_text_positions.take().unwrap_or_default()
+    }
+
     pub(super) fn with_source_text_log(mut self) -> Self {
         self.source_text_log = Some(Vec::new());
-        self.text_positions = Some(Vec::new());
+        self.source_text_positions = Some(Vec::new());
         self
     }
 
@@ -221,7 +227,17 @@ impl<'a> HtmlParser<'a> {
                     if let Some(log) = &mut self.text_positions {
                         log.push((line, col));
                     }
-                    nodes.push(DomNode::Text(decode_markup_entities(&text)));
+                    if let Some(log) = &mut self.source_text_positions {
+                        log.push((line, col));
+                        nodes.push(DomNode::LocatedText {
+                            text: decode_markup_entities(&text),
+                            line,
+                            col,
+                            file: self.source_file.map(Path::to_path_buf),
+                        });
+                    } else {
+                        nodes.push(DomNode::Text(decode_markup_entities(&text)));
+                    }
                 }
             }
         }
@@ -558,7 +574,7 @@ pub(super) fn restore_literal_braces(nodes: &mut [DomNode]) {
     let mut pending: Vec<&mut DomNode> = nodes.iter_mut().collect();
     while let Some(node) = pending.pop() {
         match node {
-            DomNode::Text(text) => restore(text),
+            DomNode::Text(text) | DomNode::LocatedText { text, .. } => restore(text),
             DomNode::Element(el) => {
                 el.attrs.values_mut().for_each(restore);
                 pending.extend(el.children.iter_mut());

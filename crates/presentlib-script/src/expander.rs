@@ -92,7 +92,9 @@ impl<'js> Expander<'_, 'js> {
         for node in nodes {
             self.charge(1)?;
             match node {
-                RawNode::Text(t) => self.charge_bytes(t.len())?,
+                RawNode::Text(t) | RawNode::LocatedText { text: t, .. } => {
+                    self.charge_bytes(t.len())?
+                }
                 RawNode::Element(el) => {
                     if depth >= max_depth {
                         return Err(ScriptError::ExpansionLimit("nesting depth"));
@@ -116,10 +118,12 @@ impl<'js> Expander<'_, 'js> {
         while index < nodes.len() {
             let RawNode::Element(element) = &nodes[index] else {
                 self.charge(1)?;
-                let RawNode::Text(text) = &nodes[index] else {
-                    unreachable!()
-                };
-                out.push(RawNode::Text(self.interpolate(text, frame.scope)?));
+                match &nodes[index] {
+                    RawNode::Text(text) | RawNode::LocatedText { text, .. } => {
+                        out.push(RawNode::Text(self.interpolate(text, frame.scope)?));
+                    }
+                    RawNode::Element(_) => unreachable!(),
+                }
                 index += 1;
                 continue;
             };
@@ -308,7 +312,6 @@ impl<'js> Expander<'_, 'js> {
                 let RawNode::Element(branch) = &nodes[branch_index] else {
                     unreachable!()
                 };
-                let mut selected_scope = scope.clone();
                 if branch_index != first
                     && let Some(expression) = branch.attrs.get("p-for")
                 {
@@ -319,24 +322,42 @@ impl<'js> Expander<'_, 'js> {
                     let values = self
                         .loop_values(source, limit)
                         .map_err(|error| error.at_element(branch))?;
-                    let Some((branch_value, branch_key)) = values.first() else {
-                        continue;
+                    let template = {
+                        let mut emitted = branch.clone();
+                        emitted.attrs.remove("p-if");
+                        emitted.attrs.remove("p-else-if");
+                        emitted.attrs.remove("p-else");
+                        emitted.attrs.remove("p-for");
+                        vec![RawNode::Element(emitted)]
                     };
-                    selected_scope.insert(
-                        branch_item.to_string(),
-                        ScopeValue::Live(branch_value.clone()),
-                    );
-                    if let Some(name) = branch_index_name {
-                        let value = branch_key.as_ref().map_or_else(
-                            || rquickjs::Value::new_number(self.ctx.clone(), 0.0),
-                            |key| {
-                                rquickjs::String::from_str(self.ctx.clone(), key)
-                                    .unwrap()
-                                    .into_value()
-                            },
+                    for (branch_index, (branch_value, branch_key)) in values.iter().enumerate() {
+                        let mut branch_scope = scope.clone();
+                        branch_scope.insert(
+                            branch_item.to_string(),
+                            ScopeValue::Live(branch_value.clone()),
                         );
-                        selected_scope.insert(name.to_string(), ScopeValue::Live(value));
+                        if let Some(name) = branch_index_name {
+                            let value = branch_key.as_ref().map_or_else(
+                                || {
+                                    rquickjs::Value::new_number(
+                                        self.ctx.clone(),
+                                        branch_index as f64,
+                                    )
+                                },
+                                |key| {
+                                    rquickjs::String::from_str(self.ctx.clone(), key)
+                                        .unwrap()
+                                        .into_value()
+                                },
+                            );
+                            branch_scope.insert(name.to_string(), ScopeValue::Live(value));
+                        }
+                        self.charge(1)?;
+                        let mut expanded =
+                            self.expand_nodes(&template, &branch_scope, frame.slot_children)?;
+                        out.append(&mut expanded);
                     }
+                    continue;
                 }
                 let mut emitted = branch.clone();
                 emitted.attrs.remove("p-if");
@@ -347,7 +368,7 @@ impl<'js> Expander<'_, 'js> {
                 self.expand_element_at(
                     &emitted,
                     ExpansionFrame {
-                        scope: &selected_scope,
+                        scope,
                         ..frame
                     },
                     out,
@@ -829,7 +850,7 @@ impl<'js> Expander<'_, 'js> {
             self.expand_nodes(&comp_def.children, &comp_scope, Some(&expanded_slot))?;
         let mut element_roots = expanded.iter().filter_map(|node| match node {
             RawNode::Element(element) => Some(element),
-            RawNode::Text(_) => None,
+            RawNode::Text(_) | RawNode::LocatedText { .. } => None,
         });
         if let Some(root) = element_roots.next()
             && element_roots.next().is_none()
