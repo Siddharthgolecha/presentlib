@@ -295,7 +295,7 @@ fn collect_inline_span(
     paragraphs: &mut Vec<Vec<RichSpan>>,
 ) {
     match node {
-        DomNode::Text(raw) => {
+        DomNode::Text(raw) | DomNode::LocatedText { text: raw, .. } => {
             let collapsed = collapse_inline_whitespace(raw);
             if !collapsed.is_empty() {
                 let mut span = ctx.span(collapsed);
@@ -468,8 +468,9 @@ pub(super) fn trim_spans(spans: &mut Vec<RichSpan>) {
 pub(super) fn collect_raw_text(nodes: &[DomNode]) -> String {
     let mut out = String::new();
     for n in nodes {
-        if let DomNode::Text(t) = n {
-            out.push_str(t);
+        match n {
+            DomNode::Text(t) | DomNode::LocatedText { text: t, .. } => out.push_str(t),
+            DomNode::Element(_) => {}
         }
     }
     out
@@ -479,7 +480,7 @@ pub(super) fn collect_plain_text(nodes: &[DomNode]) -> String {
     let mut out = String::new();
     for n in nodes {
         match n {
-            DomNode::Text(t) => out.push_str(t),
+            DomNode::Text(t) | DomNode::LocatedText { text: t, .. } => out.push_str(t),
             DomNode::Element(el) => out.push_str(&collect_plain_text(&el.children)),
         }
     }

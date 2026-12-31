@@ -240,7 +240,9 @@ fn check_output(nodes: &[RawNode]) -> Result<(usize, u64)> {
             return Err("extension output exceeds node or depth budget".into());
         }
         match node {
-            RawNode::Text(text) => bytes = bytes.saturating_add(text.len() as u64),
+            RawNode::Text(text) | RawNode::LocatedText { text, .. } => {
+                bytes = bytes.saturating_add(text.len() as u64)
+            }
             RawNode::Element(element) => {
                 bytes = bytes.saturating_add(element.tag.len() as u64);
                 for (name, value) in &element.attrs {

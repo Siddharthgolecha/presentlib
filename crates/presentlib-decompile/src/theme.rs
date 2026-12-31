@@ -261,6 +261,7 @@ impl PptxTheme {
                     return Some(Background::Gradient(Gradient {
                         kind: GradientKind::Radial { cx, cy },
                         angle: 0.0,
+                        corner: None,
                         stops,
                     }));
                 }
@@ -272,6 +273,7 @@ impl PptxTheme {
                 return Some(Background::Gradient(Gradient {
                     kind: GradientKind::Linear,
                     angle,
+                    corner: None,
                     stops,
                 }));
             }

@@ -304,6 +304,7 @@ impl SvgRenderer<'_> {
             }
             svg_fill(
                 &Background::Gradient(gradient.clone()),
+                Some(ln.rect),
                 &mut self.defs,
                 &mut self.def_counter,
             )

@@ -92,7 +92,9 @@ impl<'js> Expander<'_, 'js> {
         for node in nodes {
             self.charge(1)?;
             match node {
-                RawNode::Text(t) => self.charge_bytes(t.len())?,
+                RawNode::Text(t) | RawNode::LocatedText { text: t, .. } => {
+                    self.charge_bytes(t.len())?
+                }
                 RawNode::Element(el) => {
                     if depth >= max_depth {
                         return Err(ScriptError::ExpansionLimit("nesting depth"));
@@ -112,23 +114,317 @@ impl<'js> Expander<'_, 'js> {
         frame: ExpansionFrame<'_, 'js>,
     ) -> Result<Vec<RawNode>, ScriptError> {
         let mut out = Vec::new();
-        for node in nodes {
-            self.charge(1)?;
-            match node {
-                RawNode::Text(t) => {
-                    let expanded = self.interpolate(t, frame.scope)?;
-                    out.push(RawNode::Text(expanded));
+        let mut index = 0;
+        while index < nodes.len() {
+            let RawNode::Element(element) = &nodes[index] else {
+                self.charge(1)?;
+                match &nodes[index] {
+                    RawNode::Text(text) | RawNode::LocatedText { text, .. } => {
+                        out.push(RawNode::Text(self.interpolate(text, frame.scope)?));
+                    }
+                    RawNode::Element(_) => unreachable!(),
                 }
-                RawNode::Element(el) => {
-                    let inside_slide = self.inside_slide.get();
-                    self.inside_slide.set(inside_slide || el.tag == "slide");
-                    let result = self.expand_element(el, frame, &mut out);
-                    self.inside_slide.set(inside_slide);
-                    result.map_err(|error| error.at_element(el))?;
+                index += 1;
+                continue;
+            };
+            if element.attrs.contains_key("p-else-if") {
+                return Err(ScriptError::Js(
+                    "orphan p-else-if branch (expected an adjacent p-if branch)".into(),
+                )
+                .at_element(element));
+            }
+            if element.attrs.contains_key("p-else") {
+                return Err(ScriptError::Js(
+                    "orphan p-else branch (expected an adjacent p-if branch)".into(),
+                )
+                .at_element(element));
+            }
+            if !element.attrs.contains_key("p-if") {
+                self.charge(1)?;
+                self.expand_element_at(element, frame, &mut out)?;
+                index += 1;
+                continue;
+            }
+
+            let mut branches = vec![index];
+            let mut separators = Vec::new();
+            let mut cursor = index;
+            loop {
+                let mut candidate = cursor + 1;
+                while candidate < nodes.len()
+                    && matches!(&nodes[candidate], RawNode::Text(text) | RawNode::LocatedText { text, .. } if text.trim().is_empty())
+                {
+                    candidate += 1;
+                }
+                let is_else_branch = matches!(nodes.get(candidate), Some(RawNode::Element(el))
+                    if el.attrs.contains_key("p-else-if") || el.attrs.contains_key("p-else"));
+                if !is_else_branch {
+                    break;
+                }
+                separators.extend(cursor + 1..candidate);
+                branches.push(candidate);
+                cursor = candidate;
+                if matches!(&nodes[cursor], RawNode::Element(el) if el.attrs.contains_key("p-else"))
+                {
+                    break;
                 }
             }
+
+            if branches.len() > 1 {
+                self.expand_conditional_branches(nodes, index, &branches, frame, &mut out)?;
+                for separator in separators {
+                    self.charge(1)?;
+                    if let RawNode::Text(text) | RawNode::LocatedText { text, .. } =
+                        &nodes[separator]
+                    {
+                        self.charge_bytes(text.len())?;
+                        out.push(RawNode::Text(text.clone()));
+                    }
+                }
+                index = branches.last().copied().unwrap_or(index) + 1;
+                continue;
+            }
+
+            self.charge(1)?;
+            self.expand_element_at(element, frame, &mut out)?;
+            index += 1;
         }
         Ok(out)
+    }
+
+    fn expand_conditional_branches(
+        &self,
+        nodes: &[RawNode],
+        first: usize,
+        branches: &[usize],
+        frame: ExpansionFrame<'_, 'js>,
+        out: &mut Vec<RawNode>,
+    ) -> Result<(), ScriptError> {
+        let limit = presentlib_ir::security::limits().template_iterations;
+        let root = match &nodes[first] {
+            RawNode::Element(root) => root,
+            _ => unreachable!(),
+        };
+        let loop_items = if let Some(for_expr) = root.attrs.get("p-for") {
+            let (_, _, list_expr) = parse_p_for(for_expr)?;
+            let source = eval_value(list_expr, self.ctx, self.timed_out, frame.scope)?;
+            self.loop_values(source, limit)?
+        } else {
+            vec![(rquickjs::Value::new_undefined(self.ctx.clone()), None)]
+        };
+        let loop_vars = root
+            .attrs
+            .get("p-for")
+            .map(|for_expr| parse_p_for(for_expr))
+            .transpose()?;
+        let (item_var, idx_var) =
+            loop_vars.map_or((None, None), |(item, index, _)| (Some(item), index));
+        for (index, (item, key)) in loop_items.iter().enumerate() {
+            let mut scope = frame.scope.clone();
+            if let Some(item_var) = item_var {
+                scope.insert(item_var.to_string(), ScopeValue::Live(item.clone()));
+            }
+            if let Some(name) = idx_var {
+                let value = key.as_ref().map_or_else(
+                    || rquickjs::Value::new_number(self.ctx.clone(), index as f64),
+                    |key| {
+                        rquickjs::String::from_str(self.ctx.clone(), key)
+                            .unwrap()
+                            .into_value()
+                    },
+                );
+                scope.insert(name.to_string(), ScopeValue::Live(value));
+            }
+            let mut selected_secondary_values = None;
+            let mut selected = None;
+            for &branch_index in branches {
+                let RawNode::Element(branch) = &nodes[branch_index] else {
+                    unreachable!()
+                };
+                if branch.attrs.contains_key("p-else") {
+                    selected = Some(branch_index);
+                    break;
+                }
+                let condition = branch
+                    .attrs
+                    .get("p-if")
+                    .or_else(|| branch.attrs.get("p-else-if"))
+                    .map(String::as_str)
+                    .unwrap_or("false");
+                if branch_index != first
+                    && let Some(expression) = branch.attrs.get("p-for")
+                {
+                    let (branch_item, index_var, list_expr) =
+                        parse_p_for(expression).map_err(|error| error.at_element(branch))?;
+                    let source = eval_value(list_expr, self.ctx, self.timed_out, &scope)
+                        .map_err(|error| error.at_element(branch))?;
+                    let branch_values = self
+                        .loop_values(source, limit)
+                        .map_err(|error| error.at_element(branch))?;
+                    let mut matches_for_branch = Vec::new();
+                    for (branch_loop_index, (value, key)) in branch_values.iter().enumerate() {
+                        let mut branch_scope = scope.clone();
+                        branch_scope
+                            .insert(branch_item.to_string(), ScopeValue::Live(value.clone()));
+                        if let Some(name) = index_var {
+                            let index_value = key.as_ref().map_or_else(
+                                || {
+                                    rquickjs::Value::new_number(
+                                        self.ctx.clone(),
+                                        branch_loop_index as f64,
+                                    )
+                                },
+                                |key| {
+                                    rquickjs::String::from_str(self.ctx.clone(), key)
+                                        .unwrap()
+                                        .into_value()
+                                },
+                            );
+                            branch_scope.insert(name.to_string(), ScopeValue::Live(index_value));
+                        }
+                        let matches = eval_bool(condition, self.ctx, self.timed_out, &branch_scope)
+                            .map_err(|error| error.at_element(branch))?;
+                        if matches {
+                            matches_for_branch.push(branch_scope);
+                        }
+                    }
+                    if !matches_for_branch.is_empty() {
+                        selected_secondary_values = Some(matches_for_branch);
+                        selected = Some(branch_index);
+                    }
+                } else if eval_bool(condition, self.ctx, self.timed_out, &scope)
+                    .map_err(|error| error.at_element(branch))?
+                {
+                    selected = Some(branch_index);
+                }
+                if selected.is_some() {
+                    break;
+                }
+            }
+            if let Some(branch_index) = selected {
+                let RawNode::Element(branch) = &nodes[branch_index] else {
+                    unreachable!()
+                };
+                if branch_index == first && branch.attrs.contains_key("p-for") {
+                    let mut template = branch.clone();
+                    template.attrs.remove("p-if");
+                    template.attrs.remove("p-else-if");
+                    template.attrs.remove("p-else");
+                    template.attrs.remove("p-for");
+                    self.charge(1)?;
+                    self.expand_element_at(
+                        &template,
+                        ExpansionFrame {
+                            scope: &scope,
+                            ..frame
+                        },
+                        out,
+                    )?;
+                    continue;
+                }
+                if let Some(scopes) = selected_secondary_values {
+                    let mut emitted = branch.clone();
+                    emitted.attrs.remove("p-if");
+                    emitted.attrs.remove("p-else-if");
+                    emitted.attrs.remove("p-else");
+                    emitted.attrs.remove("p-for");
+                    for branch_scope in &scopes {
+                        self.charge(1)?;
+                        self.expand_element_at(
+                            &emitted,
+                            ExpansionFrame {
+                                scope: branch_scope,
+                                ..frame
+                            },
+                            out,
+                        )?;
+                    }
+                    continue;
+                }
+                let mut emitted = branch.clone();
+                emitted.attrs.remove("p-if");
+                emitted.attrs.remove("p-else-if");
+                emitted.attrs.remove("p-else");
+                self.charge(1)?;
+                self.expand_element_at(
+                    &emitted,
+                    ExpansionFrame {
+                        scope: &scope,
+                        ..frame
+                    },
+                    out,
+                )?;
+            }
+        }
+        Ok(())
+    }
+
+    fn loop_values(
+        &self,
+        source: rquickjs::Value<'js>,
+        limit: u64,
+    ) -> Result<Vec<(rquickjs::Value<'js>, Option<String>)>, ScriptError> {
+        if let Some(array) = source.as_array() {
+            let length = array.len();
+            if length as u64 > limit {
+                return Err(ScriptError::ExpansionLimit("p-for array length"));
+            }
+            return (0..length)
+                .map(|index| {
+                    array
+                        .get(index)
+                        .map(|item| (item, None))
+                        .map_err(|error| format_js_err(self.ctx, error, self.timed_out))
+                })
+                .collect();
+        }
+        if let Some(count) = source
+            .as_number()
+            .filter(|count| count.is_finite() && *count >= 0.0 && count.fract() == 0.0)
+        {
+            if count > limit as f64 {
+                return Err(ScriptError::ExpansionLimit("p-for iteration count"));
+            }
+            return Ok((0..count as usize)
+                .map(|index| {
+                    (
+                        rquickjs::Value::new_number(self.ctx.clone(), index as f64),
+                        None,
+                    )
+                })
+                .collect());
+        }
+        if source.is_object() {
+            if let Some((object, keys)) =
+                self.plain_object_keys(source, Some((limit as usize, "p-for object length")))?
+            {
+                return keys
+                    .into_iter()
+                    .enumerate()
+                    .map(|(_index, key)| {
+                        object
+                            .get::<_, rquickjs::Value<'js>>(key.as_str())
+                            .map(|item| (item, Some(key)))
+                            .map_err(|error| format_js_err(self.ctx, error, self.timed_out))
+                    })
+                    .collect();
+            }
+        }
+        Err(ScriptError::UnsupportedForInput("unsupported".into()))
+    }
+
+    fn expand_element_at(
+        &self,
+        element: &RawElement,
+        frame: ExpansionFrame<'_, 'js>,
+        out: &mut Vec<RawNode>,
+    ) -> Result<(), ScriptError> {
+        let inside_slide = self.inside_slide.get();
+        self.inside_slide
+            .set(inside_slide || element.tag == "slide");
+        let result = self.expand_element(element, frame, out);
+        self.inside_slide.set(inside_slide);
+        result.map_err(|error| error.at_element(element))
     }
 
     fn interpolate(&self, text: &str, scope: &Scope<'js>) -> Result<String, ScriptError> {
@@ -200,14 +496,17 @@ impl<'js> Expander<'_, 'js> {
 
         let interpolated = self.interpolate_attrs(el, frame.scope)?;
         if let Some(comp_def) = self.components.get(&el.tag) {
-            out.extend(self.expand_component(
-                comp_def,
-                el,
-                &interpolated.attrs,
-                &interpolated.bindings,
-                &interpolated.style_vars,
-                frame,
-            )?);
+            let expanded = self
+                .expand_component(
+                    comp_def,
+                    el,
+                    &interpolated.attrs,
+                    &interpolated.bindings,
+                    &interpolated.style_vars,
+                    frame,
+                )
+                .map_err(|error| error.at_component_use(el))?;
+            out.extend(expanded);
             return Ok(());
         }
         if !interpolated.bindings.is_empty() {
@@ -381,7 +680,12 @@ impl<'js> Expander<'_, 'js> {
         let mut bindings = HashMap::new();
         let mut style_vars = HashSet::new();
         for (k, v) in &el.attrs {
-            if k == "p-if" || k == "p-for" || k == "p-style-vars" {
+            if k == "p-if"
+                || k == "p-else-if"
+                || k == "p-else"
+                || k == "p-for"
+                || k == "p-style-vars"
+            {
                 continue;
             }
             if let Some(name) = k.strip_prefix("bind:") {
@@ -527,7 +831,7 @@ impl<'js> Expander<'_, 'js> {
             self.expand_nodes(&comp_def.children, &comp_scope, Some(&expanded_slot))?;
         let mut element_roots = expanded.iter().filter_map(|node| match node {
             RawNode::Element(element) => Some(element),
-            RawNode::Text(_) => None,
+            RawNode::Text(_) | RawNode::LocatedText { .. } => None,
         });
         if let Some(root) = element_roots.next()
             && element_roots.next().is_none()

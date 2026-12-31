@@ -62,7 +62,7 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 
 `@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. A named import layer such as `@import "theme.css" layer(theme);` places the imported rules inside that layer; nested layers are prefixed beneath it. Normal declaration precedence follows layer order, and important declarations reverse that order. Import paths resolve relative to the importing file, which must be a linked or `--css` stylesheet; an `@import` inside an inline `<style>` is not resolved. Every `@import` must come before all style rules and `@layer` blocks; only a `@layer base, theme;` order statement may come before the first import, where it sets layer precedence across the imported files. Do not put layer statements between imports. A stylesheet can import at most 64 files. Remote and absolute paths, other import modifiers such as media lists, and cycles are not supported and are reported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
 
-Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Omit the name to query the nearest eligible ancestor. The compiler tests the laid-out content width, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. Conditions test `width`, `min-width`, `max-width` or the `inline-size` spellings in absolute units, joined with `and`; comma-separated alternatives and height or orientation tests are not supported. This is a width-query subset, not general CSS containment.
+Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Use `container-type: size` for `height` and `block-size` queries, for example `@container card (min-block-size: 120pt)`. An inline-size container cannot answer a height query, even if it has a fixed height. The compiler tests laid-out content sizes, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. Use absolute lengths, optional `min-` or `max-` prefixes, and `and` to combine conditions. This is a size-query subset, not general CSS containment; comma-separated alternatives and orientation tests are not supported.
 
 ### Counters
 
@@ -212,7 +212,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | Property | Values | Notes |
 |---|---|---|
 | `width`, `height` | length, `%`, `auto` | |
-| `min-width`, `max-width`, `min-height`, `max-height` | length, `%`, `min-content`, `max-content` | Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here. |
+| `min-width`, `max-width`, `min-height`, `max-height` | length, `%`, `min-content`, `max-content`, `fit-content(length or %)` | `fit-content()` clamps its argument between the measured min-content and max-content sizes. Percentages use the containing size for the corresponding axis. |
 | `padding`, `margin` | 1 to 4 lengths or percentages | `margin` also accepts `auto`. |
 | `aspect-ratio` | Positive ratio, such as `16 / 9` | Used during layout. |
 | `box-sizing` | `border-box`, `content-box` | Applies to layout padding. PresentLib's decorative strokes are drawn over the box edge. |
@@ -224,8 +224,8 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
 | `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |
-| `container-type` | `normal`, `inline-size` | Opt in to content-width `@container` queries. |
-| `container-name` | identifier list or `none` | Names an inline-size container for its descendants. |
+| `container-type` | `normal`, `inline-size`, `size` | Opt in to content-width queries with `inline-size`, or width and height queries with `size`. |
+| `container-name` | identifier list or `none` | Names a query container for its descendants. |
 
 ### Visual
 
@@ -241,14 +241,15 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `border-top`, `border-right`, `border-bottom`, `border-left` | `none`, or width/style/colour shorthand (plus `-width`, `-color`, `-style` longhands) | Per-side borders render as crisp edge lines. |
 | `border-radius`, `border-top-left-radius`, `border-top-right-radius`, `border-bottom-right-radius`, `border-bottom-left-radius` | Lengths and percentages; elliptical shorthand with `/` | Rectangular shapes, text boxes, and picture geometry can retain independent corner radii. |
 | `box-shadow` | One outer shadow and optionally one `inset` shadow | Each accepts offsets, optional blur and color, and zero spread. SVG uses filters and PowerPoint stores DrawingML effects. |
+| `filter` | `none`, or one `drop-shadow(x y [blur] [color])` | Supported on an opaque, solid-filled editable `<shape>` without `box-shadow`. The color defaults to `currentColor`. Image-alpha shadows and filter chains are diagnosed rather than approximated. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
 | `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped. |
-| `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon of 3 to 1024 points with percentage or length coordinates becomes an editable picture mask, intersected with any crop. `evenodd` fill is not supported, and on other elements `clip-path` is skipped with an advisory. |
+| `clip-path` | `inset()`, `polygon()`, `circle()`, or `ellipse()` on images | Rectangular insets use the native picture crop. Polygons and curves become editable masks intersected with the fitted picture. Circle and ellipse take explicit length or percentage radii, with an optional `at` position. Curves crossing the edge of the fitted picture use a bounded polygon approximation. `evenodd` fill and clipping non-picture elements are not supported. |
 | `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values, or three/four values with edge-relative offsets (for example, `right 12pt bottom 8pt`) | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
 **Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
 
-- The linear angle is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0).
+- The linear direction is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0). Diagonal corner directions accept either order, such as `to top right` or `to right top`; their angle is resolved against the painted box width and height, retaining CSS magic-corner colors on non-square shapes. PowerPoint keeps these as editable gradient fills, and SVG previews use the same box-aware direction.
 - A radial gradient centre is `at <x>% <y>%` (or `center`, `left`, `right`, `top`, `bottom`); the default is `50% 50%`. It maps to `<a:path path="circle">` in PPTX and `<radialGradient>` in SVG.
 - A stop is a colour with an optional `%` position. Unpositioned endpoints default to `0%` and `100%`. Other unpositioned stops are spread evenly between their nearest positioned neighbors, and a descending explicit position is raised to the preceding position. Any number of stops (two or more) is allowed.
 - Write colours as tokens, hex, `var()`, or `rgb()`/`rgba()`.
@@ -395,12 +396,12 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | Border sides and independent corner radii | Boxes and supported shapes, text and picture outlines | Strokes and paths | Editable lines or freeform geometry |
 | One outer and one inset `box-shadow` with zero spread | Supported shapes and boxes | SVG filters | Native editable effects |
 | `opacity` | Fills and strokes | Paint alpha | Native paint transparency |
-| `object-fit`, `object-position`, `clip-path: inset()` and `polygon()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and polygon mask |
+| `object-fit`, `object-position`, `clip-path: inset()`, `polygon()`, `circle()`, `ellipse()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and mask |
 | `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures, explicit groups and translated subtrees | Transformed geometry | Uniform scaling of explicit groups stays editable. Unsupported text scaling and shear are diagnosed. |
 | `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
 | `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
 | Project-local `@import`, including named `layer(name)`, and `@layer` | Stylesheet rules | Resolved during compilation | Editable styled objects |
-| `@container` width queries | Stylesheet rules | Resolved against the container's laid-out content width, including percentage, Flexbox and Grid sizes | Editable styled objects |
+| `@container` size queries | Stylesheet rules | Resolved against the container's laid-out content width or height, including percentage, Flexbox and Grid sizes | Editable styled objects |
 | `@supports`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
 | Other layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
 | Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |

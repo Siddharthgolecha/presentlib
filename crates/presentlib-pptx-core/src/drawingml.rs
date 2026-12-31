@@ -2,7 +2,7 @@
 
 use crate::parts::{PackageParts, SlideRel, add_rel, office_rel_type};
 use presentlib_ir::units::{OOXML_ANGLE_UNITS_PER_DEG, OOXML_PCT_UNITS, pt_to_emu};
-use presentlib_ir::{AssetSource, Color, GradientKind, ImageFit};
+use presentlib_ir::{AssetSource, Color, GradientCorner, GradientKind, ImageFit};
 use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect, image_dimensions_from_bytes};
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
 use presentlib_xml::El;
@@ -76,6 +76,11 @@ pub fn color_xml(c: Color, extra_opacity: f32) -> String {
 }
 
 pub fn fill_xml(bg: &Background, opacity: f32) -> String {
+    fill_xml_for_rect(bg, opacity, None)
+}
+
+/// Like [`fill_xml`], resolving CSS corner keywords against a shape's final dimensions.
+pub fn fill_xml_for_rect(bg: &Background, opacity: f32, rect: Option<Rect>) -> String {
     match bg {
         Background::Solid(c) => El::new("a:solidFill").child(color_el(*c, opacity)).to_xml(),
         Background::Gradient(g) => {
@@ -88,7 +93,18 @@ pub fn fill_xml(bg: &Background, opacity: f32) -> String {
             gf = match g.kind {
                 GradientKind::Linear => {
                     // CSS 0deg = bottom-to-top (270 in OOXML), 90deg = left-to-right (0 in OOXML), 180deg = top-to-bottom (90 in OOXML)
-                    let ooxml_deg = (g.angle - 90.0).rem_euclid(360.0);
+                    let angle = g.corner.map_or(g.angle, |corner| {
+                        let (width, height) = rect
+                            .map(|r| (r.width, r.height))
+                            .filter(|(w, h)| *w > 0.0 && *h > 0.0)
+                            .unwrap_or((1.0, 1.0));
+                        let ux = height * corner_x(corner);
+                        let uy = width * corner_y(corner);
+                        // CSS angles are measured clockwise from up: atan2(dx, -dy).
+                        let css_angle = ux.atan2(-uy).to_degrees().rem_euclid(360.0);
+                        css_angle
+                    });
+                    let ooxml_deg = (angle - 90.0).rem_euclid(360.0);
                     let ang = (ooxml_deg * ANGLE_UNITS_PER_DEG).round() as i32;
                     gf.child(El::new("a:lin").attr("ang", ang).attr("scaled", 1))
                 }
@@ -110,6 +126,20 @@ pub fn fill_xml(bg: &Background, opacity: f32) -> String {
             };
             gf.to_xml()
         }
+    }
+}
+
+fn corner_x(corner: GradientCorner) -> f32 {
+    match corner {
+        GradientCorner::TopLeft | GradientCorner::BottomLeft => -1.0,
+        GradientCorner::TopRight | GradientCorner::BottomRight => 1.0,
+    }
+}
+
+fn corner_y(corner: GradientCorner) -> f32 {
+    match corner {
+        GradientCorner::TopLeft | GradientCorner::TopRight => -1.0,
+        GradientCorner::BottomLeft | GradientCorner::BottomRight => 1.0,
     }
 }
 
@@ -192,18 +222,31 @@ pub fn fill_or_none(style: &ComputedStyle) -> String {
         .unwrap_or_else(no_fill_xml)
 }
 
+/// The node's fill resolved using its final layout dimensions.
+pub fn fill_or_none_for_node(node: &LayoutNode) -> String {
+    node.style
+        .background
+        .as_ref()
+        .map(|bg| fill_xml_for_rect(bg, node.style.opacity, Some(node.rect)))
+        .unwrap_or_else(no_fill_xml)
+}
+
 pub fn no_fill_xml() -> String {
     no_fill_el().to_xml()
 }
 
 /// `<p:bg>` element for a slide or layout root, or an empty string when it has no background.
 pub fn background_xml(style: &ComputedStyle) -> String {
+    background_xml_for_rect(style, None)
+}
+
+pub fn background_xml_for_rect(style: &ComputedStyle, rect: Option<Rect>) -> String {
     style
         .background
         .as_ref()
         .map(|bg| {
             let bg_pr = El::new("p:bgPr")
-                .raw(fill_xml(bg, 1.0))
+                .raw(fill_xml_for_rect(bg, 1.0, rect))
                 .child(El::new("a:effectLst"));
             format!("    {}\n", El::new("p:bg").child(bg_pr))
         })

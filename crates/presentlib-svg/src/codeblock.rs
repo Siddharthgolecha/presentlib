@@ -75,7 +75,7 @@ impl SvgRenderer<'_> {
             .style
             .background
             .as_ref()
-            .map(|bg| svg_fill(bg, &mut self.defs, &mut self.def_counter))
+            .map(|bg| svg_fill(bg, Some(ln.rect), &mut self.defs, &mut self.def_counter))
             .unwrap_or_else(|| palette.bg.to_css());
         let (stroke_clr, stroke_w) = if ln.style.border_width > 0.0
             && let Some(c) = ln.style.border_color

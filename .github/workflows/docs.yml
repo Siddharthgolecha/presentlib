@@ -118,6 +118,7 @@ jobs:
           echo "custom=$custom" >> "$GITHUB_OUTPUT"
           echo "mode=$mode" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        id: python
         with:
           python-version: '3.13'
       - name: Install visual comparison test dependencies
@@ -143,7 +144,7 @@ jobs:
         if: steps.version.outputs.mode != 'legacy'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          PYO3_PYTHON: python3.12
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |
           cargo doc --workspace --no-deps --locked
           cp -R target/doc "site/$VERSION/api"
@@ -163,7 +164,7 @@ jobs:
         if: steps.version.outputs.mode == 'legacy'
         env:
           VERSION: ${{ steps.version.outputs.version }}
-          PYO3_PYTHON: python3.12
+          PYO3_PYTHON: ${{ steps.python.outputs.python-path }}
           # The old crates are built with today's stable rustdoc; do not let a
           # new lint fail a rebuild of a release that cannot change.
           RUSTDOCFLAGS: ''

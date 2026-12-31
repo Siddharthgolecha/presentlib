@@ -58,7 +58,12 @@ impl Failure {
                 }
                 let location = message
                     .strip_prefix("JavaScript error: ")
-                    .map(|value| value.strip_prefix("element at ").unwrap_or(value))
+                    .map(|value| {
+                        value
+                            .strip_prefix("element at ")
+                            .or_else(|| value.strip_prefix("source at "))
+                            .unwrap_or(value)
+                    })
                     .and_then(|value| value.split_once(": ").map(|(location, _)| location))
                     .map(|value| {
                         value
@@ -217,5 +222,50 @@ mod tests {
                 ]
             );
         }
+    }
+
+    #[test]
+    fn nested_component_error_keeps_the_definition_as_primary_location() {
+        let source = "<deck>\n  <component name=\"card\">\n    <p>{{ missing.value }}</p>\n  </component>\n  <slide><card /></slide>\n</deck>";
+        let request = serde_json::json!({
+            "entry": "deck.html",
+            "files": { "deck.html": source },
+        });
+        let encoded = serde_json::to_vec(&request).unwrap();
+        let failure = run(&encoded).unwrap_err();
+        assert_eq!(failure.file.as_deref(), Some("deck.html"));
+        assert_eq!(failure.line, Some(3));
+        assert_eq!(failure.column, Some(5));
+        assert!(
+            failure.error.contains("component use at deck.html:5:10"),
+            "{}",
+            failure.error
+        );
+    }
+
+    #[test]
+    fn conditional_branches_skip_html_comments_and_keep_loop_scope() {
+        let source = r#"<deck>
+          <script>const items = ['first', 'middle', 'last'];</script>
+          <slide><div p-for="item in items">
+            <p p-if="item === 'first'">first</p>
+            <!-- comments do not break the branch chain -->
+            <p p-else-if="item === 'middle'">{{ item }}</p>
+            <!-- nor does a comment before else -->
+            <p p-else>fallback</p>
+          </div></slide>
+        </deck>"#;
+        let request = serde_json::json!({
+            "entry": "deck.html",
+            "files": { "deck.html": source },
+        });
+        let encoded = serde_json::to_vec(&request).unwrap();
+        let roots = run(&encoded).unwrap_or_else(|failure| panic!("{}", failure.error));
+        let mut text = String::new();
+        collect_markup(&roots, &mut text, &mut Vec::new());
+        for expected in ["first", "middle", "fallback"] {
+            assert!(text.contains(expected), "{text}");
+        }
+        assert_eq!(text.matches("fallback").count(), 1, "{text}");
     }
 }

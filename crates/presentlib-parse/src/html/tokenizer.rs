@@ -48,6 +48,8 @@ pub(super) struct HtmlParser<'a> {
     remaining: usize,
     /// Position of every ordinary text run, recorded only when a host asked for a scan.
     text_log: Option<Vec<(usize, usize, String)>>,
+    locate_source_text: bool,
+    text_positions: Option<Vec<(usize, usize)>>,
 }
 
 impl<'a> HtmlParser<'a> {
@@ -62,17 +64,29 @@ impl<'a> HtmlParser<'a> {
             max_depth: presentlib_ir::security::limits().html_depth.min(128),
             remaining: presentlib_ir::security::limits().html_nodes,
             text_log: None,
+            locate_source_text: false,
+            text_positions: None,
         }
     }
 
     /// Record `(line, col, text)` of every ordinary text run (see [`Self::take_text_log`]).
     pub(super) fn with_text_log(mut self) -> Self {
         self.text_log = Some(Vec::new());
+        self.text_positions = Some(Vec::new());
         self
     }
 
     pub(super) fn take_text_log(&mut self) -> Vec<(usize, usize, String)> {
         self.text_log.take().unwrap_or_default()
+    }
+
+    pub(super) fn take_text_positions(&mut self) -> Vec<(usize, usize)> {
+        self.text_positions.take().unwrap_or_default()
+    }
+
+    pub(super) fn with_located_text(mut self) -> Self {
+        self.locate_source_text = true;
+        self
     }
 
     /// Reject elements nested deeper than `max_depth` instead of recursing without bound.
@@ -192,7 +206,21 @@ impl<'a> HtmlParser<'a> {
                     if let Some(log) = &mut self.text_log {
                         log.push((line, col, text.clone()));
                     }
-                    nodes.push(DomNode::Text(decode_markup_entities(&text)));
+                    if let Some(log) = &mut self.text_positions {
+                        log.push((line, col));
+                    }
+                    if self.locate_source_text {}
+                    let text = decode_markup_entities(&text);
+                    if self.locate_source_text {
+                        nodes.push(DomNode::LocatedText {
+                            text,
+                            line,
+                            col,
+                            file: self.source_file.map(Path::to_path_buf),
+                        });
+                    } else {
+                        nodes.push(DomNode::Text(text));
+                    }
                 }
             }
         }
@@ -529,7 +557,7 @@ pub(super) fn restore_literal_braces(nodes: &mut [DomNode]) {
     let mut pending: Vec<&mut DomNode> = nodes.iter_mut().collect();
     while let Some(node) = pending.pop() {
         match node {
-            DomNode::Text(text) => restore(text),
+            DomNode::Text(text) | DomNode::LocatedText { text, .. } => restore(text),
             DomNode::Element(el) => {
                 el.attrs.values_mut().for_each(restore);
                 pending.extend(el.children.iter_mut());

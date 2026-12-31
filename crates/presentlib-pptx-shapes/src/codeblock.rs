@@ -8,8 +8,8 @@ use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
 use presentlib_layout::LayoutNode;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    Insets, RECT_GEOM, color_xml, effect_xml, fill_xml, line_xml, no_fill_xml, node_name,
-    prst_geom_xml, solid_line_xml, sp_xml,
+    Insets, RECT_GEOM, color_xml, effect_xml, fill_xml, fill_xml_for_rect, line_xml, no_fill_xml,
+    node_name, prst_geom_xml, solid_line_xml, sp_xml,
 };
 use presentlib_style::Background;
 use presentlib_xml::El;
@@ -125,7 +125,7 @@ fn emit_card(em: &mut SlideEmitter<'_>, ln: &LayoutNode, palette: &CodePalette) 
         .style
         .background
         .as_ref()
-        .map(|bg| fill_xml(bg, ln.style.opacity))
+        .map(|bg| fill_xml_for_rect(bg, ln.style.opacity, Some(r)))
         .unwrap_or_else(|| fill_xml(&Background::Solid(palette.bg), ln.style.opacity));
     let card_line = if ln.style.border_authored
         || (ln.style.border_width > 0.0 && ln.style.border_color.is_some())

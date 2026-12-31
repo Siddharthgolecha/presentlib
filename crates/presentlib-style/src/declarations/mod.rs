@@ -195,7 +195,10 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.z_index = unset.z_index;
             style.z_index_declared = unset.z_index_declared;
         }
-        "container-type" => style.container_inline_size = unset.container_inline_size,
+        "container-type" => {
+            style.container_inline_size = unset.container_inline_size;
+            style.container_block_size = unset.container_block_size;
+        }
         "container-name" => style.container_names.clone_from(&unset.container_names),
         _ => return false,
     }
@@ -237,9 +240,11 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
             style.border_sides = unset.border_sides;
         }
         "box-shadow" => style.box_shadow = unset.box_shadow,
+        "filter" => style.filter_shadow = unset.filter_shadow,
         "clip-path" => {
             style.clip_inset = unset.clip_inset;
             style.clip_polygon.clone_from(&unset.clip_polygon);
+            style.clip_ellipse = unset.clip_ellipse;
         }
         "rotate" => style.rotate_deg = unset.rotate_deg,
         "flip-v" => style.flip_v = unset.flip_v,

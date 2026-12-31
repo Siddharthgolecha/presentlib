@@ -89,13 +89,23 @@ pub struct StyledDeck {
 
 /// Resolve CSS stylesheets, theme tokens, inline styles, and HTML attributes across an entire deck.
 pub fn style_deck(deck: &Deck) -> StyledDeck {
-    style_deck_with_container_widths(deck, &ContainerWidths::new())
+    style_deck_with_container_sizes(deck, &ContainerSizes::new())
 }
 
 pub type ContainerWidths = HashMap<(usize, Vec<usize>), f32>;
+pub type ContainerSizes = HashMap<(usize, Vec<usize>), (f32, Option<f32>)>;
 
 /// Re-evaluate container conditions with content widths from a previous layout pass.
 pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -> StyledDeck {
+    let sizes = widths
+        .iter()
+        .map(|(key, width)| (key.clone(), (*width, None)))
+        .collect();
+    style_deck_with_container_sizes(deck, &sizes)
+}
+
+/// Re-evaluate container conditions with content sizes from a previous layout pass.
+pub fn style_deck_with_container_sizes(deck: &Deck, sizes: &ContainerSizes) -> StyledDeck {
     let mut theme = Theme::by_name(&deck.theme);
     if !deck.theme_explicit
         && let Some(tpl) = &deck.template_pkg
@@ -136,7 +146,7 @@ pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -
         generated_bytes: &generated_bytes,
         counters: &counters,
         container_ancestors: &container_ancestors,
-        container_widths: widths,
+        container_sizes: sizes,
         container_scope: 0,
         count: has_generated,
         animation_budget: &animation_budget,

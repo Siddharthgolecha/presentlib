@@ -49,7 +49,7 @@ pub(super) fn attr_pt(el: &Element, key: &str) -> Option<f32> {
 
 pub(super) fn lower_node(dom: &DomNode) -> Result<Option<Node>, ParseError> {
     match dom {
-        DomNode::Text(t) => Ok(lower_text_node(t)),
+        DomNode::Text(t) | DomNode::LocatedText { text: t, .. } => Ok(lower_text_node(t)),
         DomNode::Element(el) => lower_element(el),
     }
 }

@@ -1,0 +1,32 @@
+<!doctype html>
+<deck title="Mission briefing: sunrise from orbit" theme="default" size="16:9">
+  <style>
+    slide { padding: 42pt; gap: 14pt; background: #f3f6fa; }
+    h1 { font-size: 36pt; color: #102743; }
+    .intro { font-size: 17pt; color: #465870; }
+    .briefing { gap: 28pt; align-items: center; }
+    .field { width: 450pt; height: 270pt; padding: 27pt; gap: 10pt;
+             background: linear-gradient(to top right, #122b49, #285e80 60%, #40747a); }
+    .field p { color: #ffffff; }
+    .eyebrow { font-size: 13pt; font-weight: bold; letter-spacing: 1pt; }
+    .headline { font-size: 28pt; font-weight: bold; }
+    .summary { font-size: 16pt; }
+    .badge { width: 220pt; height: 40pt; background: #ffffff; color: #102743;
+             filter: drop-shadow(0pt 3pt 3pt #0b2038); }
+    img { width: 335pt; height: 250pt; object-fit: cover;
+          clip-path: ellipse(49% 47% at 50% 50%); }
+  </style>
+  <slide name="Sunrise briefing">
+    <h1>Mission briefing: sunrise from orbit</h1>
+    <p class="intro">Use the Earth’s limb as a visual reference during the observation briefing.</p>
+    <row class="briefing">
+      <column class="field">
+        <p class="eyebrow">OBSERVATION CUE</p>
+        <p class="headline">Follow the horizon</p>
+        <p class="summary">Notice the narrow band of dawn between Earth’s dark surface and the black of space.</p>
+        <shape class="badge" kind="rect">Reference frame · ISS</shape>
+      </column>
+      <img src="assets/iss-sunrise-limb.jpg" alt="Sunrise tracing the Earth’s limb from the International Space Station" />
+    </row>
+  </slide>
+</deck>

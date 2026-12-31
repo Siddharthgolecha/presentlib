@@ -114,12 +114,21 @@ pub enum GridBreadth {
     Fr(f32),
 }
 
-/// An intrinsic sizing keyword on a min/max width or height declaration.
+/// An intrinsic sizing value on a min/max width or height declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IntrinsicSize {
     MinContent,
     MaxContent,
+    FitContent(Length),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PictureEllipseClip {
+    pub radii: [Length; 2],
+    pub circle: bool,
+    pub center: [Length; 2],
+    pub center_from_end: [bool; 2],
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -428,6 +437,8 @@ pub struct ComputedStyle {
     /// This node can answer the supported `@container` inline-size queries.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub container_inline_size: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub container_block_size: bool,
     /// Names assigned by `container-name`; container properties are not inherited.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub container_names: Vec<String>,
@@ -435,9 +446,13 @@ pub struct ComputedStyle {
     #[serde(skip)]
     pub container_query_inline_size: Option<f32>,
     #[serde(skip)]
+    pub container_query_block_size: Option<f32>,
+    #[serde(skip)]
     pub container_query_key: Option<(usize, Vec<usize>)>,
     #[serde(skip)]
     pub container_measured_inline_size: Option<f32>,
+    #[serde(skip)]
+    pub container_measured_block_size: Option<f32>,
     pub height: Length,
     pub min_width: Option<Length>,
     pub max_width: Option<Length>,
@@ -486,6 +501,8 @@ pub struct ComputedStyle {
     #[serde(default)]
     pub corner_radii: [Option<[Length; 2]>; 4],
     pub box_shadow: Option<Shadow>,
+    #[serde(skip)]
+    pub filter_shadow: Option<(Shadow, bool)>,
     #[serde(default)]
     pub inner_shadow: Option<Shadow>,
     pub opacity: f32,
@@ -506,6 +523,8 @@ pub struct ComputedStyle {
     pub clip_inset: Option<[Length; 4]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clip_polygon: Vec<[Length; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip_ellipse: Option<PictureEllipseClip>,
     /// Optional CSS-triggered SmartArt conversion (e.g. `smartart: chevron;`).
     pub smartart: Option<String>,
     /// Optional CSS SmartArt QuickStyle (e.g. `smartart-style: gradient;`).
@@ -748,10 +767,13 @@ impl ComputedStyle {
             layout_math: None,
             width: Length::Auto,
             container_inline_size: false,
+            container_block_size: false,
             container_names: Vec::new(),
             container_query_inline_size: None,
+            container_query_block_size: None,
             container_query_key: None,
             container_measured_inline_size: None,
+            container_measured_block_size: None,
             height: Length::Auto,
             min_width: None,
             max_width: None,
@@ -784,6 +806,7 @@ impl ComputedStyle {
             border_radius: 0.0,
             corner_radii: [None; 4],
             box_shadow: None,
+            filter_shadow: None,
             inner_shadow: None,
             opacity: 1.0,
             rotate_deg: 0.0,
@@ -795,6 +818,7 @@ impl ComputedStyle {
             object_position_from_end: [false; 2],
             clip_inset: None,
             clip_polygon: Vec::new(),
+            clip_ellipse: None,
             smartart: None,
             smartart_style: None,
             smartart_colors: None,
