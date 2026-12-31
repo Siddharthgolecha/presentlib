@@ -493,6 +493,8 @@ pub struct ComputedStyle {
     #[serde(default)]
     pub corner_radii: [Option<[Length; 2]>; 4],
     pub box_shadow: Option<Shadow>,
+    #[serde(skip)]
+    pub filter_shadow: Option<(Shadow, bool)>,
     #[serde(default)]
     pub inner_shadow: Option<Shadow>,
     pub opacity: f32,
@@ -787,6 +789,7 @@ impl ComputedStyle {
             border_radius: 0.0,
             corner_radii: [None; 4],
             box_shadow: None,
+            filter_shadow: None,
             inner_shadow: None,
             opacity: 1.0,
             rotate_deg: 0.0,
