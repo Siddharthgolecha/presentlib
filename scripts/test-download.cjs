@@ -14,7 +14,7 @@ test('Windows detects OS and links the installer from the latest release', async
   const e = await page('Windows NT 10.0; Win64; x64', ['presentlib-x86_64-pc-windows-gnu-setup.exe']);
   assert.equal(e.platform.value, 'windows'); assert.equal(e.arch.value, 'x64');
   assert.match(e.instructions.innerHTML, /v1\.2\.3\/presentlib-x86_64-pc-windows-gnu-setup.exe/);
-  assert.match(e.instructions.innerHTML, /LOCALAPPDATA/);
+  assert.match(e.instructions.innerHTML, /new PowerShell/);
 });
 test('macOS asks for processor and allows manual selection', async () => {
   const e = await page('Macintosh; Intel Mac OS X', ['presentlib-aarch64-apple-darwin.pkg']);

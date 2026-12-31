@@ -108,10 +108,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $installer = Start-Process -FilePath target/dist/presentlib-x86_64-pc-windows-gnu-setup.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=$env:RUNNER_TEMP\presentlib-test" -Wait -PassThru
-          if ($installer.ExitCode -ne 0) { throw "Installer exited $($installer.ExitCode)" }
-          & "$env:RUNNER_TEMP\presentlib-test\presentlib.exe" --version
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/test-install.ps1 target/dist/presentlib-x86_64-pc-windows-gnu-setup.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-${{ matrix.target }}

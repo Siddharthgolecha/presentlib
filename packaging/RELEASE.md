@@ -74,3 +74,22 @@ in desktop PowerPoint. Check that you can edit freeform points, rotate the group
 without losing the connector, toggle captions, and rotate each model from its
 initial view. Save copies and reopen them. Package tests alone do not qualify
 these controls.
+
+## Signing on trusted build hosts
+
+Run these steps on the corresponding native build host after compilation and
+before verification and artifact upload. The default candidate jobs build unsigned
+artifacts. Keep signing keys in the host certificate store or keychain.
+
+- On each Mac set MAC_APP_IDENTITY and MAC_INSTALLER_IDENTITY to the Developer ID
+  Application and Installer identities and NOTARY_PROFILE to the saved notarytool
+  profile. Run bash scripts/sign-macos.sh before creating the tarball so both
+  formats contain the same signed binary. Recreate the tarball from the signed
+  executable if it already exists.
+- On Windows set PRESENTLIB_VERSION as in the candidate workflow, point
+  WINDOWS_CERT_THUMBPRINT at the current user's signing certificate, and set
+  WINDOWS_TIMESTAMP_URL to the issuer's timestamp server. With the SDK signtool
+  on PATH run packaging/windows/sign.ps1 before creating the ZIP.
+
+Run the native verification steps against these outputs and collect them with
+scripts/check-binaries.py collect to generate the final checksums.

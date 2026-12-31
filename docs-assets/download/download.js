@@ -31,7 +31,7 @@
       html = '<h2>Install on Windows</h2>';
       if (cpu === 'arm64') html += '<p>Windows ARM is not currently supported. <a href="https://github.com/Siddharthgolecha/presentlib/blob/main/docs/api-reference.md#command-line">Build from source</a>.</p>';
       else if (cpu === 'x64') {
-        if (asset('presentlib-x86_64-pc-windows-gnu-setup.exe')) html += link('presentlib-x86_64-pc-windows-gnu-setup.exe', 'Download Windows installer') + '<p>Open the downloaded installer and follow the prompts. Then run <code>&amp; "$env:LOCALAPPDATA\\Programs\\presentlib\\presentlib.exe" --version</code> in PowerShell. Add that directory to your PATH to use the command from any folder.</p>';
+        if (asset('presentlib-x86_64-pc-windows-gnu-setup.exe')) html += link('presentlib-x86_64-pc-windows-gnu-setup.exe', 'Download Windows installer') + '<p>Open the downloaded installer and follow the prompts. Open a new PowerShell window and run <code>presentlib --version</code>.</p>';
         else html += link('presentlib-x86_64-pc-windows-gnu.zip', 'Download Windows ZIP') + '<p>Extract the ZIP, then run <code>.\\presentlib.exe --version</code> in PowerShell from the extracted folder.</p>';
       }
       else html += '<p>Choose your processor to see the installer.</p>';
