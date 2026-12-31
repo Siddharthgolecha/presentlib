@@ -26,3 +26,6 @@ pyo3.workspace = true
 
 [dev-dependencies]
 zip.workspace = true
+
+[dependencies.presentlib-sdk]
+path = "../presentlib-sdk"

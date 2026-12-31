@@ -1,0 +1,24 @@
+name: SDK conformance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: cargo test --locked -p presentlib-sdk -p presentlib-wasm --lib
+      - run: cargo build --locked -p presentlib-node -p presentlib-py --features presentlib-py/extension-module
+      - run: |
+          cp target/debug/libpresentlib_node.so crates/presentlib-node/presentlib_node.node
+          cp target/debug/libpresentlib_rs.so target/debug/presentlib_rs.so
+          node examples/sdk/results.cjs
+          mv results.pptx target/node.pptx
+          PYTHONPATH=target/debug python examples/sdk/results.py
+          python examples/sdk/compare.py target/node.pptx results.pptx

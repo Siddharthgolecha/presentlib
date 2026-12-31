@@ -208,7 +208,7 @@ export class PresentlibClient {
   /**
    * Compiles HTML into a binary PowerPoint (.pptx) file.
    */
-  async exportPptx(req: CompileRequest): Promise<{ bytes: Uint8Array; diagnostics: Diagnostic[] }> {
+  async exportPptx(req: CompileRequest | { document: unknown }): Promise<{ bytes: Uint8Array; diagnostics: Diagnostic[] }> {
     if (this.isDisposed) throw new Error("Client is disposed");
     if (this._status === "loading" || this._status === "recovering") {
       await this.ready();

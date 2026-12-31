@@ -1,0 +1,8 @@
+{
+  "name": "@presentlib/native",
+  "version": "0.11.0",
+  "private": true,
+  "main": "index.cjs",
+  "types": "index.d.ts",
+  "files": ["index.cjs", "index.d.ts", "presentlib_node.node"]
+}

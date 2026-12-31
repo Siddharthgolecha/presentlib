@@ -175,8 +175,72 @@ fn options(profile: &str) -> PyResult<CompileOptions> {
     })
 }
 
+#[pyfunction]
+fn build_document(json: &str) -> PyResult<Vec<u8>> {
+    presentlib_sdk::build_document(json).map_err(PyValueError::new_err)
+}
+
+/// An ordered deck of version-one slide dictionaries.
+#[pyclass(module = "presentlib_rs")]
+struct Presentation {
+    deck: presentlib_sdk::Presentation,
+}
+
+#[pymethods]
+impl Presentation {
+    #[new]
+    fn new(title: String) -> Self {
+        Self {
+            deck: presentlib_sdk::Presentation::new(title),
+        }
+    }
+
+    fn add_slide(&mut self, slide: &Bound<'_, pyo3::types::PyDict>) -> PyResult<()> {
+        let json: String = slide
+            .py()
+            .import("json")?
+            .call_method1("dumps", (slide,))?
+            .extract()?;
+        let parsed = presentlib_sdk::parse_slide(&json).map_err(PyValueError::new_err)?;
+        self.deck.slides.push(parsed);
+        Ok(())
+    }
+
+    #[pyo3(signature = (strict=false))]
+    fn pptx_bytes(&self, py: Python<'_>, strict: bool) -> PyResult<Vec<u8>> {
+        py.detach(|| {
+            let mut session = presentlib_sdk::session::Session::new(None);
+            let mut compiled = self
+                .deck
+                .compile(&mut session, strict)
+                .map_err(|e| PyValueError::new_err(format!("{e:?}")))?;
+            compiled
+                .pptx_bytes()
+                .map_err(|e| PyValueError::new_err(format!("{e:?}")))
+        })
+    }
+}
+
+#[pyfunction]
+#[pyo3(signature = (json, strict=false))]
+fn export_project(py: Python<'_>, json: &str, strict: bool) -> PyResult<Vec<u8>> {
+    py.detach(|| presentlib_sdk::export_project(json, strict))
+        .map_err(PyValueError::new_err)
+}
+
+#[pyfunction]
+#[pyo3(signature = (json, strict=false))]
+fn preview_project(py: Python<'_>, json: &str, strict: bool) -> PyResult<Vec<String>> {
+    py.detach(|| presentlib_sdk::preview_project(json, strict))
+        .map_err(PyValueError::new_err)
+}
+
 #[pymodule]
 fn presentlib_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<Presentation>()?;
+    m.add_function(wrap_pyfunction!(export_project, m)?)?;
+    m.add_function(wrap_pyfunction!(preview_project, m)?)?;
+    m.add_function(wrap_pyfunction!(build_document, m)?)?;
     m.add_function(wrap_pyfunction!(build_file, m)?)?;
     m.add_function(wrap_pyfunction!(build_str, m)?)?;
     m.add_function(wrap_pyfunction!(render_svgs, m)?)?;

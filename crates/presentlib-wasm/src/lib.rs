@@ -14,8 +14,7 @@
 //! host must treat a trap as fatal and recreate the module. Foreseeable failures never reach that
 //! point; they are returned as diagnostics.
 
-pub mod diag;
-pub mod session;
+pub use presentlib_sdk::{diag, session};
 
 use std::cell::{Cell, RefCell};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -321,6 +320,19 @@ impl Compiler {
 
     /// Compile a request to native editable `.pptx` bytes. On failure throws a string holding a
     /// JSON `Diagnostic[]`.
+    #[wasm_bindgen(js_name = compileDocument)]
+    pub fn compile_document(&mut self, json: &str) -> Result<Vec<u8>, JsValue> {
+        let request = presentlib_sdk::document_request(json).map_err(|e| {
+            diagnostics_error(&[Diagnostic::new(
+                diag::Severity::Error,
+                "invalid-document",
+                e,
+            )])
+        })?;
+        self.compile_pptx(&to_json(&request))
+    }
+
+    /// Export a source project.
     #[wasm_bindgen(js_name = compilePptx)]
     pub fn compile_pptx(&mut self, request_json: &str) -> Result<Vec<u8>, JsValue> {
         let payload = parse_request(request_json).map_err(|d| diagnostics_error(&[*d]))?;

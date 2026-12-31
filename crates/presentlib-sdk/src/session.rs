@@ -1,5 +1,5 @@
 //! The compiler session behind the playground, free of any `wasm_bindgen` types so every path is
-//! unit-testable natively. [`crate::Compiler`] is a thin shell over [`Session`].
+//! unit-testable natively. The WASM compiler is a thin shell over [`Session`].
 //!
 //! A session owns the expensive, reusable state: the bundled-font [`FontSystem`], the
 //! [`FontCatalog`] derived from it, and the in-memory binary assets. Text files travel in each
@@ -45,7 +45,7 @@ const MAX_SLIDE_PT: f32 = 5000.0;
 const DEFAULT_ENTRY: &str = "deck.html";
 
 /// A compile or export request (`CompileRequest` in `playground/src/sdk/types.ts`).
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Request {
     pub entry: String,
@@ -198,7 +198,7 @@ impl Session {
         self.assets.clear();
     }
 
-    pub(crate) fn replace_assets(&mut self, assets: MemoryAssets) {
+    pub fn replace_assets(&mut self, assets: MemoryAssets) {
         self.assets = assets;
     }
 
@@ -495,7 +495,7 @@ impl Session {
         self.compile_with_markup(request, None)
     }
 
-    pub(crate) fn compile_with_markup(
+    pub fn compile_with_markup(
         &mut self,
         request: &Request,
         expanded_markup: Option<Vec<ExpandedNode>>,
@@ -602,12 +602,32 @@ impl Session {
         self.compile_pptx_with_markup(request, None)
     }
 
-    pub(crate) fn compile_pptx_with_markup(
+    pub fn compile_pptx_with_markup(
         &mut self,
         request: &Request,
         expanded_markup: Option<Vec<ExpandedNode>>,
     ) -> Result<Vec<u8>, Vec<Diagnostic>> {
         untrusted_options().run(|| self.compile_pptx_inner(request, expanded_markup))
+    }
+
+    pub fn prepare(
+        &mut self,
+        request: &Request,
+        strict: bool,
+    ) -> Result<CompiledPresentation<'_>, Vec<Diagnostic>> {
+        let layout = untrusted_options().run(|| self.build_layout(request, None))?;
+        if layout
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error || (strict && d.severity == Severity::Warning))
+        {
+            return Err(layout.diagnostics);
+        }
+        Ok(CompiledPresentation {
+            session: self,
+            layout,
+            show_boxes: request.show_boxes,
+        })
     }
 
     fn compile_pptx_inner(
@@ -616,12 +636,16 @@ impl Session {
         expanded_markup: Option<Vec<ExpandedNode>>,
     ) -> Result<Vec<u8>, Vec<Diagnostic>> {
         let built = self.build_layout(request, expanded_markup)?;
-        let mut diagnostics = built.diagnostics;
+        self.export_layout(&built)
+    }
+
+    fn export_layout(&mut self, built: &LaidOut) -> Result<Vec<u8>, Vec<Diagnostic>> {
+        let mut diagnostics = built.diagnostics.clone();
         if diagnostics.iter().any(|d| d.severity == Severity::Error) {
             diag::sort(&mut diagnostics);
             return Err(diagnostics);
         }
-        let project = built.project;
+        let project = built.project.clone();
         let zoom_svg = Self::svg_options(&self.catalog, project.clone());
         render_pptx_bytes_with(
             &built.deck,
@@ -674,7 +698,7 @@ impl Session {
         self.inspect_with_markup(request, None)
     }
 
-    pub(crate) fn inspect_with_markup(
+    pub fn inspect_with_markup(
         &mut self,
         request: &Request,
         expanded_markup: Option<Vec<ExpandedNode>>,
@@ -925,5 +949,39 @@ fn untrusted_options() -> CompileOptions {
         security: SecurityPolicy::untrusted(),
         limits: ResourceLimits::untrusted(),
         ..CompileOptions::default()
+    }
+}
+
+/// Reuse one validated layout for multiple native exports.
+pub struct CompiledPresentation<'a> {
+    session: &'a mut Session,
+    layout: LaidOut,
+    show_boxes: bool,
+}
+
+impl CompiledPresentation<'_> {
+    pub fn diagnostics(&self) -> &[Diagnostic] {
+        &self.layout.diagnostics
+    }
+
+    pub fn pptx_bytes(&mut self) -> Result<Vec<u8>, Vec<Diagnostic>> {
+        untrusted_options().run(|| self.session.export_layout(&self.layout))
+    }
+
+    pub fn svgs(&mut self) -> Result<Vec<String>, Vec<Diagnostic>> {
+        let options = SvgOptions {
+            show_boxes: self.show_boxes,
+            ..Session::svg_options(&self.session.catalog, self.layout.project.clone())
+        };
+        untrusted_options()
+            .run(|| {
+                render_deck_svgs_with_fonts_bounded(
+                    &self.layout.deck,
+                    &mut self.session.fonts,
+                    options,
+                    DEFAULT_PREVIEW_BYTE_LIMIT,
+                )
+            })
+            .map_err(|e| vec![Diagnostic::error("svg-export", format!("{e:?}"))])
     }
 }

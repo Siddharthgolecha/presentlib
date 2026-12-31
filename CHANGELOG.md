@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Added an experimental [version 1 document API](docs/sdk/public-contract.md) for Rust, Python, native Node and the Playground worker. Rust can export SVG and PPTX from a shared layout.
+
 ### Added
 
 - The [download page](https://siddharthgolecha.github.io/presentlib/download/) detects your operating system and lets you choose a different platform or processor. It links directly to files in the latest stable release and shows installation instructions for Windows, macOS and Linux.
