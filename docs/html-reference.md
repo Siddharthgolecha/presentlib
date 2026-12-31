@@ -144,6 +144,8 @@ Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` t
 
 Use `<custom-show name="Executive" slides="decision,intro" />` directly inside `<deck>` to define a named subset for PowerPoint playback. List unique slide names or 1-based physical slide numbers in playback order. Show names must be unique. Unknown or ambiguous references fail the build. Decompile writes the show with physical slide numbers. Links to custom shows are not supported.
 
+Try the [supplier decision deck](../examples/guide/06-structure-and-presentation/custom-show.html): its Executive show plays Decision and then Next steps, skipping Analysis without removing it from the deck.
+
 ### Reuse slides from PowerPoint
 
 Use `<slide pptx="approved.pptx" slide-number="2" name="Policy" />` to reuse a
