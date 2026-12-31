@@ -40,10 +40,14 @@
         <p class="panel-title">Where shipments go</p>
         <chart kind="sunburst" width="246pt" height="205pt"
                alt="Local shipments account for 70 of 100 shipments, with North the largest local route.">
-          <item path="Local/North" value="42" />
-          <item path="Local/South" value="28" />
-          <item path="Regional/Coast" value="18" />
-          <item path="Regional/Inland" value="12" />
+          <item label="Local">
+            <item label="North" value="42" />
+            <item label="South" value="28" />
+          </item>
+          <item label="Regional">
+            <item label="Coast" value="18" />
+            <item label="Inland" value="12" />
+          </item>
         </chart>
         <p class="caption">Check the busiest routes first when reviewing staffing.</p>
       </column>

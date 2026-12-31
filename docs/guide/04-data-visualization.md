@@ -646,15 +646,19 @@ Add one `<item>` for each raw observation. Repeat its `label` for observations i
 
 ### Sunburst
 
-Use `path` to name each level from the root group to the leaf. The native ChartEx series aggregates parent values from the editable leaf values; the preview draws the same hierarchy as concentric rings.
+Nest `<item>` elements to name groups and assign a `value` only to leaves. The native ChartEx series aggregates parent values from the editable leaf values; the preview draws the same hierarchy as concentric rings. You can also write a flat series of leaves with slash-delimited paths such as `path="Food/Fruit/Apples"`. Use one form per chart.
 
 ```html
 <chart kind="sunburst" title="Sales mix" show-values
        alt="Sales split by department, category and product.">
-  <item path="Food/Fruit/Apples" value="12" />
-  <item path="Food/Fruit/Pears" value="8" />
-  <item path="Food/Vegetables/Carrots" value="6" />
-  <item path="Drink/Tea/Black" value="9" />
+  <item label="Food">
+    <item label="Fruit">
+      <item label="Apples" value="12" />
+      <item label="Pears" value="8" />
+    </item>
+    <item label="Vegetables"><item label="Carrots" value="6" /></item>
+  </item>
+  <item label="Drink"><item label="Tea"><item label="Black" value="9" /></item></item>
 </chart>
 ```
 
