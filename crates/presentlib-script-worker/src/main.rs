@@ -171,7 +171,9 @@ mod tests {
     fn collect_markup(nodes: &[RawNode], text: &mut String, styles: &mut Vec<String>) {
         for node in nodes {
             match node {
-                RawNode::Text(value) => text.push_str(value),
+                RawNode::Text(value) | RawNode::LocatedText { text: value, .. } => {
+                    text.push_str(value);
+                }
                 RawNode::Element(element) => {
                     if let Some(style) = element.attrs.get("style") {
                         styles.push(style.clone());

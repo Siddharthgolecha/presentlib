@@ -1,0 +1,52 @@
+<!doctype html>
+<deck title="Dispatch review" theme="default" size="16:9">
+  <style>
+    slide { padding: 34pt 42pt; gap: 12pt; background: #f4f6f8; }
+    h1 { font-size: 33pt; color: #182e42; }
+    .lead { font-size: 17pt; color: #3e5368; }
+    .panels { gap: 15pt; }
+    .panel { flex: 1; background: #ffffff; padding: 13pt; gap: 8pt; }
+    .panel-title { font-size: 16pt; font-weight: bold; color: #182e42; }
+    .caption { font-size: 12pt; color: #3e5368; }
+  </style>
+  <slide name="Dispatch review">
+    <h1>Dispatch review: investigate the evening tail</h1>
+    <p class="lead">Illustrative depot data · Queue times and shipment mix</p>
+    <row class="panels">
+      <column class="panel">
+        <p class="panel-title">Queue time, minutes</p>
+        <chart kind="histogram" width="246pt" height="205pt" bin-width="5"
+               alt="Most queue observations fall below 15 minutes; one reaches 27 minutes.">
+          <series name="Minutes" values="3,4,5,5,6,7,8,8,9,10,11,11,12,14,17,27" />
+        </chart>
+        <p class="caption">Use the five-minute bins to see how often queues run long.</p>
+      </column>
+      <column class="panel">
+        <p class="panel-title">Queue time by shift</p>
+        <chart kind="box-whisker" width="246pt" height="205pt" quartile-method="inclusive"
+               alt="The evening shift has one outlier at 27 minutes.">
+          <item label="Day" value="3" /><item label="Day" value="4" />
+          <item label="Day" value="5" /><item label="Day" value="5" />
+          <item label="Day" value="6" /><item label="Day" value="7" />
+          <item label="Day" value="8" /><item label="Day" value="8" />
+          <item label="Evening" value="9" /><item label="Evening" value="10" />
+          <item label="Evening" value="11" /><item label="Evening" value="11" />
+          <item label="Evening" value="12" /><item label="Evening" value="14" />
+          <item label="Evening" value="17" /><item label="Evening" value="27" />
+        </chart>
+        <p class="caption">Start with the 27-minute evening observation.</p>
+      </column>
+      <column class="panel">
+        <p class="panel-title">Where shipments go</p>
+        <chart kind="sunburst" width="246pt" height="205pt"
+               alt="Local shipments account for 70 of 100 shipments, with North the largest local route.">
+          <item path="Local/North" value="42" />
+          <item path="Local/South" value="28" />
+          <item path="Regional/Coast" value="18" />
+          <item path="Regional/Inland" value="12" />
+        </chart>
+        <p class="caption">Check the busiest routes first when reviewing staffing.</p>
+      </column>
+    </row>
+  </slide>
+</deck>

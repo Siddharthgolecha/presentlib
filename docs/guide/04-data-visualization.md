@@ -12,7 +12,7 @@ This chapter covers the three native ways to show structured information: charts
 - [Before and after: a table against a chart](#before-and-after-a-table-against-a-chart)
 - [In-cell visuals](#in-cell-visuals)
 - [SmartArt](#smartart)
-- [ChartEx kinds: waterfall, funnel and treemap](#chartex-kinds-waterfall-funnel-and-treemap)
+- [ChartEx kinds: waterfalls, funnels, treemaps and statistical charts](#chartex-kinds)
 - [Full example: an operations review](#full-example-an-operations-review)
 - [Previewing and checking](#previewing-and-checking)
 - [Edge cases](#edge-cases)
@@ -659,6 +659,10 @@ Use `path` to name each level from the root group to the leaf. The native ChartE
 ```
 
 All three kinds compile to native ChartEx parts with editable workbooks. As with waterfall, funnel and treemap, recent PowerPoint versions support them; older PowerPoint versions and some other viewers may show a placeholder.
+
+The [dispatch review example](../../examples/guide/04-data-visualization/dispatch-review.html) uses the same illustrative queue observations in a histogram and a box-and-whisker plot, then shows shipment volume by destination in a sunburst.
+
+![Dispatch review slide with a queue-time histogram, a box-and-whisker plot by shift, and a shipment mix sunburst](../images/guide/04-data-visualization/dispatch-review.png)
 
 ![Preview of the UK generation waterfall slide](../images/guide/04-data-visualization/waterfall.png)
 *Slide preview rendered by presentlib: a waterfall from 382.1 TWh of UK generation in 2010 to 293.7 TWh in 2025, with falls in coal, gas and nuclear and rises in wind, bioenergy and solar, beside the totals for fossil fuels, nuclear and renewables.*

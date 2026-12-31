@@ -45,8 +45,9 @@ pub enum ExpandedNode {
 pub fn pack_expanded_markup(roots: Vec<RawNode>) -> Vec<ExpandedNode> {
     fn pack(node: RawNode, out: &mut Vec<ExpandedNode>) {
         match node {
-            RawNode::Text(text) => out.push(ExpandedNode::Text(text)),
-            RawNode::LocatedText { text, .. } => out.push(ExpandedNode::Text(text)),
+            RawNode::Text(text) | RawNode::LocatedText { text, .. } => {
+                out.push(ExpandedNode::Text(text));
+            }
             RawNode::Element(element) => {
                 let child_count = element.children.len();
                 for child in element.children {

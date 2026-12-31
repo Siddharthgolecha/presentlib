@@ -914,14 +914,13 @@ impl ChartExSpec {
         } else if self.bin_width.is_some() {
             return Err("bin-width is only supported for ChartEx histograms".into());
         }
-        if self.kind == ChartExKind::BoxWhisker {
-            if self
+        if self.kind == ChartExKind::BoxWhisker
+            && self
                 .entries
                 .iter()
                 .any(|entry| entry.label.trim().is_empty())
-            {
-                return Err("box-and-whisker observations require a sample name".into());
-            }
+        {
+            return Err("box-and-whisker observations require a sample name".into());
         }
         Ok(())
     }

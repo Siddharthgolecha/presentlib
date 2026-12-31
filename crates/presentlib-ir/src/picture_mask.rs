@@ -36,6 +36,7 @@ fn arc_swept_within_bounds(
     width: i64,
     height: i64,
 ) -> bool {
+    const QUADRANT_ANGLE: i64 = 5_400_000;
     if width_radius <= 0
         || height_radius <= 0
         || width_radius > MAX_COORDINATE
@@ -62,7 +63,6 @@ fn arc_swept_within_bounds(
 
     let sweep_end = start_angle + sweep_angle;
     let (sweep_start, sweep_end) = (start_angle.min(sweep_end), start_angle.max(sweep_end));
-    const QUADRANT_ANGLE: i64 = 5_400_000;
     for quadrant in -8_i64..=8 {
         if !(sweep_start..=sweep_end).contains(&(quadrant * QUADRANT_ANGLE)) {
             continue;
