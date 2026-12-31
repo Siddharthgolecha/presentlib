@@ -3,6 +3,11 @@
   const arch = document.getElementById('arch');
   const status = document.getElementById('status');
   const instructions = document.getElementById('instructions');
+  const cards = document.querySelectorAll('[data-os]');
+  const primary = document.getElementById('primary');
+  const action = document.getElementById('action');
+  const install = document.getElementById('install');
+  const verify = document.getElementById('verify');
   const releasePage = 'https://github.com/Siddharthgolecha/presentlib/releases/latest';
   const ua = navigator.userAgent;
   if (/Windows/i.test(ua)) platform.value = 'windows';
@@ -54,6 +59,22 @@
       } else html += '<p>Choose your processor to see packages and instructions.</p>';
     } else html = '<p>Choose your operating system to see installation instructions.</p>';
     instructions.innerHTML = html;
+    for (const card of cards) {
+      card.setAttribute('aria-pressed', String(card.dataset.os === os));
+    }
+    verify.hidden = !(os === 'mac' || (os === 'linux' && instructions.querySelector('.button')));
+    const download = instructions.querySelector('.button');
+    primary.href = os === 'windows' && download ? download.href : os ? '#install' : '#platforms';
+    action.textContent = os === 'windows' && download ? download.textContent :
+      ({mac: 'Install on macOS', linux: 'Install on Linux', windows: 'Install on Windows'})[os] || 'Choose your platform';
+  }
+  for (const card of cards) {
+    card.addEventListener('click', () => {
+      platform.value = card.dataset.os;
+      render();
+      install.focus({preventScroll: true});
+      install.scrollIntoView({block: 'start'});
+    });
   }
   platform.addEventListener('change', render); arch.addEventListener('change', render);
   render();

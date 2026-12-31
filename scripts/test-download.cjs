@@ -6,7 +6,9 @@ const source = fs.readFileSync('docs-assets/download/download.js', 'utf8');
 async function page(ua, assets, fail = false) {
   const elements = Object.fromEntries(['platform', 'arch', 'status', 'instructions'].map(id => [id, {value: '', textContent: '', innerHTML: '', addEventListener(type, fn) { this.change = fn; }}]));
   const fetch = async () => { if (fail) throw Error('offline'); return {ok: true, json: async () => ({tag_name: 'v1.2.3', assets: assets.map(name => ({name}))})}; };
-  vm.runInNewContext(source, {document: {getElementById: id => elements[id]}, navigator: {userAgent: ua}, fetch, encodeURIComponent});
+  for (const id of ['primary', 'action', 'install', 'verify']) elements[id] = {};
+  elements.instructions.querySelector = () => null;
+  vm.runInNewContext(source, {document: {getElementById: id => elements[id], querySelectorAll: () => []}, navigator: {userAgent: ua}, fetch, encodeURIComponent});
   await new Promise(resolve => setImmediate(resolve));
   return elements;
 }
