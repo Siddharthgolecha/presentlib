@@ -225,6 +225,33 @@ fn nested_auto_placed_subgrids_stay_in_their_resolved_parent_cells() {
 }
 
 #[test]
+fn subgrid_proxies_do_not_backfill_a_sparse_auto_flow_hole() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:320pt; grid-template-columns:100pt 100pt 100pt; gap:10pt; }
+        #before { grid-column:span 2; height:20pt; }
+        #subgrid { display:grid; grid-template-columns:subgrid; grid-column:span 2; }
+        #descendant { grid-column:1; height:20pt; }
+        #after { height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="subgrid"><box id="descendant"></box></box>
+            <box id="after"></box>
+        </box></slide></deck>"#,
+    );
+    let before = &parent.children[0].rect;
+    let subgrid = &parent.children[1];
+    let after = &parent.children[2].rect;
+    assert_close(before.x, 0.0, "preceding two-column item x");
+    assert_close(before.y, 0.0, "preceding two-column item y");
+    assert_close(subgrid.rect.x, 0.0, "two-column subgrid x");
+    assert_close(subgrid.rect.y, 30.0, "two-column subgrid y");
+    assert_close(after.x, 220.0, "following sibling x");
+    assert_close(after.y, 30.0, "following sibling must remain after subgrid");
+}
+
+#[test]
 fn column_subgrid_descendants_contribute_intrinsic_track_sizes() {
     let parent = first_container(
         r#"<deck><style>

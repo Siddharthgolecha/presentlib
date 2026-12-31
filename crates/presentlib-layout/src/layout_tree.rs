@@ -572,13 +572,6 @@ impl LayoutTree {
                 );
                 continue;
             }
-            // Definite sizing proxies are placed before auto-placed items. Pin
-            // both axes of the real subgrid to its initial resolved cell so the
-            // proxies cannot occupy that cell and move the subgrid elsewhere.
-            let child_style = &mut self.entry_mut(child).style;
-            child_style.grid_column =
-                grid_lines(parent_placement.column_start, parent_placement.column_end);
-            child_style.grid_row = grid_lines(parent_placement.row_start, parent_placement.row_end);
             let Some(subgrid_info) = self.entry(child).grid_info.clone() else {
                 push_subgrid_issue(
                     issues,
@@ -637,6 +630,18 @@ impl LayoutTree {
                     grid_lines(parent_placement.row_start, parent_placement.row_end);
                 let snapshot = self.snapshot_subtree(descendant);
                 additions.push((snapshot, proxy_style));
+            }
+        }
+        if !additions.is_empty() {
+            // Definite sizing proxies are placed before auto-placed items. Pin
+            // every real in-flow item to its initial resolved cell so proxy
+            // placement cannot move a subgrid or make a later item backfill an
+            // earlier auto-flow hole. Auto-fit grids without subgrid proxies
+            // keep their ordinary placement and track-collapse behavior.
+            for (child, placement) in in_flow.iter().zip(parent_info.items.iter()) {
+                let child_style = &mut self.entry_mut(*child).style;
+                child_style.grid_column = grid_lines(placement.column_start, placement.column_end);
+                child_style.grid_row = grid_lines(placement.row_start, placement.row_end);
             }
         }
         for (snapshot, style) in additions {
