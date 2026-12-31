@@ -199,7 +199,29 @@ fn picture_mask(
                 "close" if points.is_empty() => {
                     commands.push(presentlib_ir::picture_mask::PictureMaskCommand::Close);
                 }
-                "arcTo" => return Err("arc paths are unsupported"),
+                "arcTo" => {
+                    let width_radius = command
+                        .attr_i64("wR")
+                        .ok_or("arc width radius is not a literal integer")?;
+                    let height_radius = command
+                        .attr_i64("hR")
+                        .ok_or("arc height radius is not a literal integer")?;
+                    let start_angle = command
+                        .attr_i64("stAng")
+                        .ok_or("arc start angle is not a literal integer")?;
+                    let sweep_angle = command
+                        .attr_i64("swAng")
+                        .ok_or("arc sweep angle is not a literal integer")?;
+                    if !points.is_empty() {
+                        return Err("arc path command contains child elements");
+                    }
+                    commands.push(presentlib_ir::picture_mask::PictureMaskCommand::ArcTo {
+                        width_radius,
+                        height_radius,
+                        start_angle,
+                        sweep_angle,
+                    });
+                }
                 "moveTo" | "lnTo" | "quadBezTo" | "cubicBezTo" => {
                     return Err("path command has an invalid point count");
                 }
@@ -537,13 +559,7 @@ mod tests {
             mask.path_attribute(),
             "200,100| M 100,0 L 200,50 C 180,70 120,80 100,100 Z| M 40,30 L 160,30 L 160,70 L 40,70 Z"
         );
-        assert!(
-            parse(&xml.replace(
-                "<a:cubicBezTo>",
-                "<a:arcTo wR=\"1\" hR=\"1\" stAng=\"0\" swAng=\"1\"/><a:cubicBezTo>"
-            ))
-            .is_err()
-        );
+        assert!(parse(&xml.replace("<a:cubicBezTo>", "<a:unknown/><a:cubicBezTo>")).is_err());
         assert!(
             parse(&xml.replace(
                 "<a:gdLst/>",
@@ -552,6 +568,20 @@ mod tests {
             .is_err()
         );
         assert!(parse(&xml.replace("<a:close/>", "")).is_err());
+    }
+
+    #[test]
+    fn picture_mask_imports_numeric_elliptical_arc_to_and_rejects_invalid_numbers() {
+        let xml = r#"<a:custGeom><a:avLst/><a:gdLst/><a:pathLst><a:path w="200" h="100"><a:moveTo><a:pt x="100" y="0"/></a:moveTo><a:arcTo wR="100" hR="50" stAng="0" swAng="5400000"/><a:lnTo><a:pt x="0" y="50"/></a:lnTo><a:lnTo><a:pt x="0" y="0"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#;
+        let parse = |xml: &str| picture_mask(&crate::xml_util::parse_xml(xml).unwrap());
+        assert_eq!(
+            parse(xml).unwrap().path_attribute(),
+            "200,100| M 100,0 A 100,50,0,5400000 L 0,50 L 0,0 Z"
+        );
+        assert!(parse(&xml.replace(" swAng=\"5400000\"", "")).is_err());
+        assert!(parse(&xml.replace("swAng=\"5400000\"", "swAng=\"90.5\"")).is_err());
+        assert!(parse(&xml.replace("wR=\"100\"", "wR=\"-100\"")).is_err());
+        assert!(parse(&xml.replace("swAng=\"5400000\"", "swAng=\"10800000\"")).is_err());
     }
 
     #[test]

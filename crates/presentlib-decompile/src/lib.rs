@@ -299,6 +299,14 @@ mod tests {
     use presentlib_pptx::render_pptx_bytes;
     use presentlib_style::style_deck;
 
+    const TEST_PNG: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+
     #[test]
     fn custom_shows_survive_native_decompile_and_rebuild() {
         let deck = parse_deck_str(r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"#, None).unwrap();
@@ -762,14 +770,7 @@ mod tests {
     fn test_roundtrip_visuals_svg_gradients_rounded_img_and_media() {
         let dir = std::env::temp_dir().join(format!("presentlib-v021-dec-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let tiny_png = [
-            0x89u8, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48,
-            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00,
-            0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78,
-            0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
-            0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
-        ];
-        std::fs::write(dir.join("p.png"), tiny_png).unwrap();
+        std::fs::write(dir.join("p.png"), TEST_PNG).unwrap();
         std::fs::write(dir.join("v.mp4"), b"fake-video").unwrap();
 
         let src = r##"<!doctype html>
@@ -1077,8 +1078,7 @@ mod tests {
         let dir =
             std::env::temp_dir().join(format!("presentlib-picture-polygon-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let png = include_bytes!("../../../examples/assets/sample.png");
-        std::fs::write(dir.join("picture.png"), png).unwrap();
+        std::fs::write(dir.join("picture.png"), TEST_PNG).unwrap();
         let html = r#"<deck><slide><img src="picture.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-polygon="200,100 100,0 200,50 100,100 0,50"/><img src="picture.png" x="300pt" y="60pt" width="100pt" height="100pt" style="border-radius:50pt"/></slide></deck>"#;
         let deck = parse_deck_str(html, Some(&dir)).unwrap();
         let layout = presentlib_layout::layout_deck_with(
@@ -1137,6 +1137,75 @@ mod tests {
         );
         assert!(xml.contains(r#"<a:path w="200" h="100">"#), "{xml}");
         assert!(xml.contains(r#"<a:prstGeom prst="ellipse""#), "{xml}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn numeric_picture_arc_masks_round_trip_sweep_crop_and_native_editability() {
+        let dir =
+            std::env::temp_dir().join(format!("presentlib-picture-arcto-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("picture.png"), TEST_PNG).unwrap();
+        let html = r#"<deck><slide><img src="picture.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 100,0 A 100,50,0,5400000 L 0,50 L 0,0 Z"/><img src="picture.png" x="300pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 200,50 A 100,50,0,-5400000 L 100,0 L 100,100 Z"/><img src="picture.png" x="550pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 200,50 A 100,50,0,21600000 Z"/></slide></deck>"#;
+        let deck = parse_deck_str(html, Some(&dir)).unwrap();
+        let layout = presentlib_layout::layout_deck_with(
+            &style_deck(&deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+        let original = render_pptx_bytes(&layout, Some(&dir)).unwrap();
+        let original_xml = slide_xml(&original, 1);
+        assert!(original_xml.contains(r#"<a:arcTo wR="100" hR="50" stAng="0" swAng="5400000"/>"#));
+        assert!(original_xml.contains(r#"<a:arcTo wR="100" hR="50" stAng="0" swAng="-5400000"/>"#));
+        assert!(original_xml.contains(r#"<a:arcTo wR="100" hR="50" stAng="0" swAng="21600000"/>"#));
+
+        let project = decompile_pptx_bytes(
+            &original,
+            &DecompileOptions {
+                layout_mode: LayoutMode::Exact,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            !project
+                .report
+                .warnings
+                .iter()
+                .any(|warning| warning.ooxml_tag == "a:custGeom"),
+            "{:?}",
+            project.report.warnings
+        );
+        assert!(project.files.deck_html.contains("A 100,50,0,5400000"));
+        assert!(project.files.deck_html.contains("A 100,50,0,-5400000"));
+        assert!(project.files.deck_html.contains("A 100,50,0,21600000"));
+
+        for asset in &project.assets {
+            let path = dir.join(&asset.rel_path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, &asset.bytes).unwrap();
+        }
+        let source = project.files.deck_html.replace(
+            r#"<link rel="stylesheet" href="styles.css" />"#,
+            &format!("<style>{}</style>", project.files.styles_css),
+        );
+        let deck = parse_deck_str(&source, Some(&dir)).unwrap();
+        let layout = presentlib_layout::layout_deck_with(
+            &style_deck(&deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+        let rebuilt = render_pptx_bytes(&layout, Some(&dir)).unwrap();
+        let rebuilt_xml = slide_xml(&rebuilt, 1);
+        assert_eq!(rebuilt_xml.matches("<p:pic>").count(), 3, "{rebuilt_xml}");
+        assert!(rebuilt_xml.contains(r#"<a:srcRect l="12000" t="5000" r="23000" b="7000"/>"#));
+        assert!(rebuilt_xml.contains(r#"<a:arcTo wR="100" hR="50" stAng="0" swAng="5400000"/>"#));
+        assert!(rebuilt_xml.contains(r#"<a:arcTo wR="100" hR="50" stAng="0" swAng="-5400000"/>"#));
+        assert!(rebuilt_xml.contains(r#"<a:arcTo wR="100" hR="50" stAng="0" swAng="21600000"/>"#));
         let _ = std::fs::remove_dir_all(dir);
     }
 
