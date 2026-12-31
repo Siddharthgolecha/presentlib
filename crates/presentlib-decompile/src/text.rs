@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use presentlib_ir::{
     BulletItem, BulletMarker, Color, HAlign, NoteBlock, OrderedListType, RichSpan, VAlign, Weight,
+    links::{format_custom_show_href, parse_custom_show_action},
 };
 
 use crate::package::Relationship;
@@ -228,6 +229,7 @@ struct RunContext<'a> {
     theme: &'a PptxTheme,
     clr_map_ovr: Option<&'a HashMap<String, String>>,
     rels: &'a HashMap<String, Relationship>,
+    custom_show_names: &'a HashMap<usize, String>,
 }
 
 fn is_xml_true(value: &str) -> bool {
@@ -262,7 +264,7 @@ fn parse_run(
     apply_highlight(&mut span, rpr, cx);
     apply_color(&mut span, rpr, dominant, cx);
     apply_baseline(&mut span, rpr);
-    span.href = resolve_hyperlink(rpr, cx.rels);
+    span.href = resolve_hyperlink(rpr, cx.rels, cx.custom_show_names);
     span.abbr = rpr
         .child("hlinkMouseOver")
         .and_then(|link| link.attr("tooltip"))
@@ -382,8 +384,17 @@ fn explicit_typeface(rpr: &XmlNode) -> Option<String> {
     (!tf.is_empty() && !tf.starts_with('+')).then(|| tf.to_string())
 }
 
-fn resolve_hyperlink(rpr: &XmlNode, rels: &HashMap<String, Relationship>) -> Option<String> {
+fn resolve_hyperlink(
+    rpr: &XmlNode,
+    rels: &HashMap<String, Relationship>,
+    custom_show_names: &HashMap<usize, String>,
+) -> Option<String> {
     let hlink = rpr.child("hlinkClick")?;
+    if let Some((id, show_and_return)) = hlink.attr("action").and_then(parse_custom_show_action)
+        && let Some(name) = custom_show_names.get(&id)
+    {
+        return Some(format_custom_show_href(name, show_and_return));
+    }
     let rid = hlink.attr("r:id").or_else(|| hlink.attr_local("id"))?;
     let rel = rels.get(rid)?;
     if rel.external {
@@ -414,10 +425,12 @@ pub fn parse_notes_blocks(
     theme: &PptxTheme,
     rels: &HashMap<String, Relationship>,
 ) -> Vec<NoteBlock> {
+    let custom_show_names = HashMap::new();
     let cx = RunContext {
         theme,
         clr_map_ovr: None,
         rels,
+        custom_show_names: &custom_show_names,
     };
     let mut blocks: Vec<NoteBlock> = Vec::new();
     for p in tx_body.children_named("p") {
@@ -639,8 +652,16 @@ pub fn parse_text_body(
     theme: &PptxTheme,
     clr_map_ovr: Option<&HashMap<String, String>>,
     rels: &HashMap<String, Relationship>,
+    custom_show_names: &HashMap<usize, String>,
 ) -> ParsedTextBody {
-    parse_text_body_inheriting(tx_body, theme, clr_map_ovr, rels, &ListBullets::default())
+    parse_text_body_inheriting(
+        tx_body,
+        theme,
+        clr_map_ovr,
+        rels,
+        &ListBullets::default(),
+        custom_show_names,
+    )
 }
 
 /// Parse a text body whose paragraphs inherit `inherited` bullets (from the layout and master
@@ -651,6 +672,7 @@ pub fn parse_text_body_inheriting(
     clr_map_ovr: Option<&HashMap<String, String>>,
     rels: &HashMap<String, Relationship>,
     inherited: &ListBullets,
+    custom_show_names: &HashMap<usize, String>,
 ) -> ParsedTextBody {
     let body = BodyProps::parse(tx_body);
     let own_bullets = list_bullets(tx_body.child("lstStyle"));
@@ -658,6 +680,7 @@ pub fn parse_text_body_inheriting(
         theme,
         clr_map_ovr,
         rels,
+        custom_show_names,
     };
     let mut dominant = DominantStyle::default();
     let mut paragraphs: Vec<Vec<RichSpan>> = Vec::new();

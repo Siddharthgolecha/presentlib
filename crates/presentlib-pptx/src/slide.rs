@@ -95,6 +95,7 @@ pub(crate) struct LayoutRenderInputs<'a> {
     pub theme: &'a Theme,
     pub assets: AssetSource<'a>,
     pub slide_targets: &'a HashMap<String, usize>,
+    pub custom_show_targets: &'a HashMap<String, usize>,
 }
 
 /// Render a custom slide layout (`slideLayout2..N`); layout 1 is the built-in blank layout.
@@ -118,6 +119,7 @@ pub(crate) fn render_layout(
                 theme: inputs.theme,
                 assets: inputs.assets,
                 slide_targets: inputs.slide_targets,
+                custom_show_targets: inputs.custom_show_targets,
             },
             parts,
             master,
@@ -145,6 +147,7 @@ pub(crate) struct SlideRenderInputs<'a> {
     pub theme: &'a Theme,
     pub assets: AssetSource<'a>,
     pub slide_targets: &'a HashMap<String, usize>,
+    pub custom_show_targets: &'a HashMap<String, usize>,
 }
 
 pub(crate) fn render_slide(
@@ -166,6 +169,7 @@ pub(crate) fn render_slide(
                 theme: inputs.theme,
                 assets: inputs.assets,
                 slide_targets: inputs.slide_targets,
+                custom_show_targets: inputs.custom_show_targets,
             },
             parts,
             layout_rel,

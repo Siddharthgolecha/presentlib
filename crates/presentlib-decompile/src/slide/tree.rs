@@ -7,6 +7,7 @@ use super::sp::parse_sp;
 use super::transform::GroupTransform;
 use super::types::ParsedElement;
 use crate::xml_util::XmlNode;
+use presentlib_ir::links::{format_custom_show_href, parse_custom_show_action};
 
 pub(super) fn parse_sp_tree_children(
     container: &XmlNode,
@@ -129,7 +130,17 @@ fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &
             .attr("tooltip")
             .filter(|t| !t.trim().is_empty())
             .map(String::from);
-        if let Some(rid) = hlink.attr_local("id")
+        let custom_show_href = hlink
+            .attr("action")
+            .and_then(parse_custom_show_action)
+            .and_then(|(id, show_and_return)| {
+                ctx.custom_show_names
+                    .get(&id)
+                    .map(|name| format_custom_show_href(name, show_and_return))
+            });
+        if custom_show_href.is_some() {
+            element.style.href = custom_show_href;
+        } else if let Some(rid) = hlink.attr_local("id")
             && let Some(rel) = scope.rels.get(rid)
         {
             if rel.rel_type.ends_with("/hyperlink")
