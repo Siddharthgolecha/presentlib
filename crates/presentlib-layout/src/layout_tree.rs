@@ -572,11 +572,13 @@ impl LayoutTree {
                 );
                 continue;
             }
-            // Sizing proxies overlap the subgrid's occupied cells. Preserve the
-            // auto-placed row resolved by the initial pass so those proxies do
-            // not make the real subgrid auto-place into a following row.
-            self.entry_mut(child).style.grid_row =
-                grid_lines(parent_placement.row_start, parent_placement.row_end);
+            // Definite sizing proxies are placed before auto-placed items. Pin
+            // both axes of the real subgrid to its initial resolved cell so the
+            // proxies cannot occupy that cell and move the subgrid elsewhere.
+            let child_style = &mut self.entry_mut(child).style;
+            child_style.grid_column =
+                grid_lines(parent_placement.column_start, parent_placement.column_end);
+            child_style.grid_row = grid_lines(parent_placement.row_start, parent_placement.row_end);
             let Some(subgrid_info) = self.entry(child).grid_info.clone() else {
                 push_subgrid_issue(
                     issues,

@@ -180,6 +180,51 @@ fn column_subgrid_aligns_to_parent_tracks_and_inherits_the_parent_gap() {
 }
 
 #[test]
+fn auto_placed_subgrid_does_not_move_into_a_sizing_proxy_cell() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:320pt; grid-template-columns:100pt 100pt 100pt; column-gap:10pt; }
+        #before { height:20pt; }
+        #child { grid-column:1; height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="subgrid" style="display:grid; grid-template-columns:subgrid">
+                <box id="child"></box>
+            </box>
+        </box></slide></deck>"#,
+    );
+    let subgrid = &parent.children[1];
+    assert_close(subgrid.rect.x, 110.0, "auto-placed subgrid column");
+    assert_close(subgrid.children[0].rect.x, 110.0, "subgrid child column");
+}
+
+#[test]
+fn nested_auto_placed_subgrids_stay_in_their_resolved_parent_cells() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:320pt; grid-template-columns:100pt 100pt 100pt; column-gap:10pt; }
+        #outer { grid-column:2; }
+        #before { height:20pt; }
+        #nested-child { grid-column:1; height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="outer" style="display:grid; grid-template-columns:subgrid">
+                <box id="inner" style="display:grid; grid-template-columns:subgrid">
+                    <box id="nested-child"></box>
+                </box>
+            </box>
+        </box></slide></deck>"#,
+    );
+    let outer = &parent.children[1];
+    let inner = &outer.children[0];
+    assert_close(outer.rect.x, 110.0, "explicit outer subgrid column");
+    assert_close(inner.rect.x, 110.0, "inner auto-placed subgrid column");
+    assert_close(inner.children[0].rect.x, 110.0, "nested descendant column");
+}
+
+#[test]
 fn column_subgrid_descendants_contribute_intrinsic_track_sizes() {
     let parent = first_container(
         r#"<deck><style>
