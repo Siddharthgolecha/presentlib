@@ -37,6 +37,8 @@ Both decks are in the cookbook and build from their source with one command. The
 
 ### Install the CLI
 
+Visit the [download page](https://siddharthgolecha.github.io/presentlib/download/) for platform-specific downloads and installation instructions.
+
 On macOS (Apple Silicon or Intel), install presentlib with Homebrew.
 
 ```bash

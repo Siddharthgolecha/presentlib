@@ -13,7 +13,7 @@ gh run list --workflow release-candidate.yml --limit 3
 
 Use the run ID for the exact candidate SHA. Wait for a green run. Each job builds
 with the locked dependencies on its own hosted machine (Apple Silicon, Intel Mac,
-or Windows x64 GNU). It extracts the archive, checks the CLI version, builds the
+Windows x64 GNU, or Linux x64 and ARM64). It checks the CLI version, builds the
 hello deck in strict mode, decompiles it and rebuilds it. Both PowerPoint packages
 must contain readable presentation and slide XML. The Windows test strips developer
 tools from PATH. The Mac test checks the architecture and linked libraries.
@@ -41,7 +41,7 @@ and creates no tag or public release.
 1. Tag the verified SHA with an annotated tag (`v0.11.0`) and push
    that tag. The Docs workflow builds the tagged site.
 2. From the downloaded directory, run
-   `gh release create v0.11.0 --repo Siddharthgolecha/presentlib --verify-tag --draft --title "Presentlib v0.11.0" --notes-file notes.md presentlib-*.tar.gz presentlib-*.zip SHA256SUMS`.
+   `gh release create v0.11.0 --repo Siddharthgolecha/presentlib --verify-tag --draft --title "Presentlib v0.11.0" --notes-file notes.md presentlib-*.tar.gz presentlib-*.zip presentlib-*.pkg presentlib-*.exe presentlib-*.deb presentlib-*.rpm SHA256SUMS`.
    Inspect the draft, check the downloads against SHA256SUMS and publish it.
    Use the tested archives unchanged. Publishing triggers release-note sync.
 3. Once both Mac URLs work, update the version and both SHA-256 values in
@@ -52,6 +52,13 @@ and creates no tag or public release.
 
 These CLI checks do not launch Microsoft PowerPoint. For a visual check, open a
 generated deck on a device with PowerPoint before publishing.
+
+The macOS packages and Windows installer produced by this workflow are unsigned;
+the operating systems may warn or block them. Set up signing and macOS
+notarization and verify the signed artifacts before presenting them as trusted
+installers. Linux binaries target glibc 2.39 or newer; test both package formats
+on the intended distributions before release. Publish only the exact verified
+artifacts and update the checksums after any signing step.
 
 ## Native editability checks
 

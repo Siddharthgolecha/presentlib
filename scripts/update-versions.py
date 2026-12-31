@@ -123,6 +123,10 @@ def publish_branding(site, versions, latest):
     if re.search(r"@@[A-Z_]+@@", template):
         raise ValueError("unresolved landing-page placeholder")
     (site / "index.html").write_text(template, encoding="utf-8")
+    download = site / "download"
+    download.mkdir(exist_ok=True)
+    for name in ("index.html", "download.js"):
+        shutil.copyfile(ROOT / "docs-assets" / "download" / name, download / name)
 
     for version in versions:
         folder = site / version
