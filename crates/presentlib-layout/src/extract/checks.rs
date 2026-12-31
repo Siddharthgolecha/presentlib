@@ -192,7 +192,11 @@ pub(super) fn check_text_fit(
     } else {
         layout.size.width - layout.padding.left - layout.padding.right
     };
-    if let Some(indent) = resolved_text_indent(&styled.style, indent_basis) {
+    if matches!(
+        &styled.node.kind,
+        NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }
+    ) && let Some(indent) = resolved_text_indent(&styled.style, indent_basis)
+    {
         flow.indent = indent;
     }
     let native_flow =
