@@ -38,6 +38,10 @@ jobs:
             target: x86_64-apple-darwin
           - runner: windows-2022
             target: x86_64-pc-windows-gnu
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -53,6 +57,7 @@ jobs:
           export RUSTUP_TOOLCHAIN=stable
           rustc -vV | grep -Fx "host: ${{ matrix.target }}"
           bash scripts/package-macos.sh
+          bash scripts/package-installers.sh
       - name: Build Windows release ZIP
         if: runner.os == 'Windows'
         shell: pwsh
@@ -68,8 +73,42 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force target/dist | Out-Null
           Compress-Archive -Path target/release/presentlib.exe -DestinationPath target/dist/presentlib-${{ matrix.target }}.zip
+          $env:PRESENTLIB_VERSION = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages | Where-Object name -eq presentlib-cli | Select-Object -ExpandProperty version
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/presentlib.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang libclang-dev ruby ruby-dev rpm
+          sudo gem install fpm --no-document
+          rustc -vV | grep -Fx "host: ${{ matrix.target }}"
+          bash scripts/package-installers.sh
       - name: Test the extracted release binary
+        if: runner.os != 'Linux'
         run: python scripts/check-binaries.py ${{ matrix.target }}
+      - name: Verify Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          arch=${{ matrix.target }}; arch=${arch%%-*}
+          mkdir -p /tmp/presentlib-deb /tmp/presentlib-rpm
+          dpkg-deb -x "target/dist/presentlib-$arch-linux-gnu.deb" /tmp/presentlib-deb
+          (cd /tmp/presentlib-rpm && rpm2cpio "$GITHUB_WORKSPACE/target/dist/presentlib-$arch-linux-gnu.rpm" | cpio -id)
+          cmp target/release/presentlib /tmp/presentlib-deb/usr/bin/presentlib
+          cmp target/release/presentlib /tmp/presentlib-rpm/usr/bin/presentlib
+          /tmp/presentlib-deb/usr/bin/presentlib --version
+          /tmp/presentlib-deb/usr/bin/presentlib build examples/hello.html --strict -o /tmp/presentlib-linux.pptx
+      - name: Verify macOS installer
+        if: runner.os == 'macOS'
+        run: |
+          sudo installer -pkg target/dist/presentlib-${{ matrix.target }}.pkg -target /
+          cmp /usr/local/bin/presentlib target/${{ matrix.target }}/release/presentlib
+          /usr/local/bin/presentlib --version
+      - name: Verify Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/test-install.ps1 target/dist/presentlib-x86_64-pc-windows-gnu-setup.exe
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-${{ matrix.target }}
