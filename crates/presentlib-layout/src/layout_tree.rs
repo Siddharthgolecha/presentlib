@@ -1017,7 +1017,7 @@ impl LayoutTree {
         }
         let in_flow = self.in_flow_children(parent);
         let children = self.children(parent).to_vec();
-        for child in children {
+        for child in children.iter().copied() {
             if self.entry(parent).explicit_columns
                 && self.entry(child).subgrid_columns
                 && self.entry(child).style.display == Display::Grid
