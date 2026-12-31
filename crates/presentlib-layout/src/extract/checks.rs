@@ -340,7 +340,7 @@ pub(super) fn check_text_fit(
             balance_diagnostic = Some(
                 "text-wrap: balance requires a wrapped, single-column, unrotated h1–h6 or title placeholder without autofit, clamping, margins, or indentation",
             );
-        } else if !matches!(paragraphs, [para] if matches!(para.as_slice(), [span]
+        } else if !matches!(paragraphs.as_slice(), [para] if matches!(para.as_slice(), [span]
             if !span.text.contains(['\n', '\r', '\t'])
                 && span.math.is_none()
                 && !span.display_math
@@ -349,7 +349,7 @@ pub(super) fn check_text_fit(
             balance_diagnostic = Some(
                 "text-wrap: balance requires one paragraph with one plain text run and no authored line breaks",
             );
-        } else if let [para] = paragraphs
+        } else if let [para] = paragraphs.as_slice()
             && let [span] = para.as_slice()
         {
             match text.balance_heading(
