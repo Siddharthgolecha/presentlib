@@ -464,7 +464,7 @@ mod tests {
     #[test]
     fn reports_svg_fallback_gradient_opacity_and_spread() {
         let svg = r##"<svg><defs><linearGradient id="paint" spreadMethod="repeat"><stop offset="0" stop-color="#123456" stop-opacity="0.25"/></linearGradient></defs><rect width="10" height="10" fill="url(#paint)"/></svg>"##;
-        let notes = super::svg_fallback_notes(svg);
+        let notes = svg_fallback_notes(svg);
         assert!(
             notes.iter().any(|note| note.contains("opacity attributes")),
             "{notes:?}"
