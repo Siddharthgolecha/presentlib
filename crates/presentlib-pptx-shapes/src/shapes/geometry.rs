@@ -785,21 +785,37 @@ fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
             }
         }))
     });
-    let mut custom = El::new("a:custGeom");
-    if let Some(native) = native.as_ref() {
-        if !native.adjustments.is_empty() {
-            custom = custom.child(guide_list("a:avLst", &native.adjustments));
+    let mut custom =
+        El::new("a:custGeom").children(native_geometry_elements(native.as_ref(), false));
+    let has_text_rectangle = native
+        .as_ref()
+        .is_some_and(|metadata| metadata.text_rectangle.is_some());
+    if !has_text_rectangle {
+        custom = custom.child(default_text_rectangle());
+    }
+    Some(custom.child(El::new("a:pathLst").children(paths)).to_xml())
+}
+
+/// DrawingML custom-geometry metadata shared by freeform shapes and picture masks. Pictures
+/// request empty list elements too because their standard shape properties include all lists.
+pub(super) fn native_geometry_elements(
+    native: Option<&NativeGeometryMetadata>,
+    include_empty_lists: bool,
+) -> Vec<El> {
+    let mut elements = Vec::new();
+    if let Some(native) = native {
+        if include_empty_lists || !native.adjustments.is_empty() {
+            elements.push(guide_list("a:avLst", &native.adjustments));
         }
-        if !native.guides.is_empty() {
-            custom = custom.child(guide_list("a:gdLst", &native.guides));
+        if include_empty_lists || !native.guides.is_empty() {
+            elements.push(guide_list("a:gdLst", &native.guides));
         }
-        if !native.handles.is_empty() {
-            custom =
-                custom.child(El::new("a:ahLst").children(native.handles.iter().map(handle_xml)));
+        if include_empty_lists || !native.handles.is_empty() {
+            elements.push(El::new("a:ahLst").children(native.handles.iter().map(handle_xml)));
         }
-        if !native.connection_sites.is_empty() {
-            custom = custom.child(El::new("a:cxnLst").children(
-                native.connection_sites.iter().map(|site| {
+        if include_empty_lists || !native.connection_sites.is_empty() {
+            elements.push(
+                El::new("a:cxnLst").children(native.connection_sites.iter().map(|site| {
                     El::new("a:cxn")
                         .attr_opt("ang", site.angle.as_deref())
                         .child(
@@ -807,34 +823,38 @@ fn freeform_geometry(ln: &LayoutNode) -> Option<String> {
                                 .attr("x", &site.position.x)
                                 .attr("y", &site.position.y),
                         )
-                }),
-            ));
+                })),
+            );
         }
+        if let Some(rect) = native.text_rectangle.as_ref() {
+            elements.push(
+                El::new("a:rect")
+                    .attr("l", &rect.left)
+                    .attr("t", &rect.top)
+                    .attr("r", &rect.right)
+                    .attr("b", &rect.bottom),
+            );
+        }
+    } else if include_empty_lists {
+        elements.extend([
+            El::new("a:avLst"),
+            El::new("a:gdLst"),
+            El::new("a:ahLst"),
+            El::new("a:cxnLst"),
+        ]);
     }
-    let text_rectangle = native
-        .as_ref()
-        .and_then(|metadata| metadata.text_rectangle.as_ref());
-    Some(
-        custom
-            .child(text_rectangle.map_or_else(
-                || {
-                    El::new("a:rect")
-                        .attr("l", "l")
-                        .attr("t", "t")
-                        .attr("r", "r")
-                        .attr("b", "b")
-                },
-                |rect| {
-                    El::new("a:rect")
-                        .attr("l", &rect.left)
-                        .attr("t", &rect.top)
-                        .attr("r", &rect.right)
-                        .attr("b", &rect.bottom)
-                },
-            ))
-            .child(El::new("a:pathLst").children(paths))
-            .to_xml(),
-    )
+    if include_empty_lists && native.is_none_or(|metadata| metadata.text_rectangle.is_none()) {
+        elements.push(default_text_rectangle());
+    }
+    elements
+}
+
+fn default_text_rectangle() -> El {
+    El::new("a:rect")
+        .attr("l", "l")
+        .attr("t", "t")
+        .attr("r", "r")
+        .attr("b", "b")
 }
 
 fn guide_list(tag: &'static str, guides: &[GeometryGuide]) -> El {

@@ -7,6 +7,7 @@ use presentlib_ir::captions::{
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 
+use presentlib_ir::freeform::{NATIVE_ATTRIBUTE, NativeGeometryMetadata};
 use presentlib_ir::picture_mask::PictureMaskCommand;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
@@ -83,18 +84,16 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
                 },
             )
         });
+        let native = ln
+            .node
+            .attrs
+            .get(NATIVE_ATTRIBUTE)
+            .and_then(|value| NativeGeometryMetadata::parse(value));
         return El::new("a:custGeom")
-            .child(El::new("a:avLst"))
-            .child(El::new("a:gdLst"))
-            .child(El::new("a:ahLst"))
-            .child(El::new("a:cxnLst"))
-            .child(
-                El::new("a:rect")
-                    .attr("l", "l")
-                    .attr("t", "t")
-                    .attr("r", "r")
-                    .attr("b", "b"),
-            )
+            .children(super::geometry::native_geometry_elements(
+                native.as_ref(),
+                true,
+            ))
             .child(El::new("a:pathLst").children(paths))
             .to_xml();
     }

@@ -201,7 +201,7 @@ When either deck has hidden slides or a nondefault first slide number, native JS
 | `--verify-roundtrip` | off | Recompile the result and report text retention and position drift |
 | `--strict` | off | Fail if any unsupported OOXML warning is reported |
 
-Decompilation preserves supported closed picture paths and crops as editable PowerPoint geometry. Simple polygons use `mask-polygon="width,height x,y x,y ..."`; Bézier or compound paths use `mask-path`. SVG previews use even-odd holes for compound paths. PowerPoint knockout behavior can differ and is diagnosed. Formula-driven or otherwise unsupported masks still produce an `a:custGeom` diagnostic and use their bounding rectangle. Use `presentlib decompile input.pptx --report report.json --strict` to catch reported losses before rebuilding.
+Decompilation preserves supported closed picture paths, crops, adjustment values, guides, and XY or polar handles as editable PowerPoint geometry. Simple polygons use `mask-polygon="width,height x,y x,y ..."`; Bézier or compound paths use `mask-path`. SVG previews use even-odd holes for compound paths and render literal paths with native guides. PowerPoint knockout behavior can differ and is diagnosed. Formula-driven path vertices or arc parameters are unsupported: decompile reports the formula construct and uses the picture bounds for its mask. Use `presentlib decompile input.pptx --report report.json --strict` to catch reported losses before rebuilding.
 
 For an optional visual comparison, install LibreOffice, Pillow and PyMuPDF (`python -m pip install Pillow PyMuPDF`), then run:
 

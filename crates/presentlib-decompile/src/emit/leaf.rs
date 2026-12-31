@@ -477,9 +477,23 @@ impl LeafEmitter<'_, '_> {
             .picture_crop
             .map(|[t, r, b, l]| format!(" crop=\"{t} {r} {b} {l}\""))
             .unwrap_or_default();
+        let native_geometry = self
+            .el
+            .style
+            .native_geometry
+            .as_deref()
+            .and_then(|geometry| serde_json::to_string(geometry).ok())
+            .map(|geometry| {
+                format!(
+                    " {}=\"{}\"",
+                    presentlib_ir::freeform::NATIVE_ATTRIBUTE,
+                    html_attr_escape(&geometry)
+                )
+            })
+            .unwrap_or_default();
         putln!(
             self.out,
-            "{pad}<img src=\"{}\" fit=\"{fit_str}\"{mask}{crop}{}{} />",
+            "{pad}<img src=\"{}\" fit=\"{fit_str}\"{mask}{crop}{native_geometry}{}{} />",
             html_attr_escape(asset_rel_path),
             self.parts.class_attr(),
             self.parts.object_attrs
