@@ -323,7 +323,7 @@ mod tests {
             include_bytes!("../../presentlib-pptx/testdata/transparent-crop.png"),
         )
         .unwrap();
-        let html = r##"<deck><slide><img src="transparent-crop.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.1 0.2 0.1 0.2" style="filter:drop-shadow(3pt 4pt 2pt #123456)"/></slide></deck>"##;
+        let html = r##"<deck><slide><img src="transparent-crop.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.1 0.2 0.1 0.2" style="filter:drop-shadow(3pt 4pt 2pt #123456);box-shadow:inset 3pt 4pt 2pt #654321"/></slide></deck>"##;
         let deck = parse_deck_str(html, Some(&dir)).unwrap();
         let layout = presentlib_layout::layout_deck_with(
             &style_deck(&deck),
@@ -337,7 +337,7 @@ mod tests {
         let original_xml = slide_xml(&original, 1);
         assert_eq!(original_xml.matches("<p:pic>").count(), 1, "{original_xml}");
         assert!(
-            original_xml.contains("<a:effectLst><a:outerShdw"),
+            original_xml.contains("<a:innerShdw") && original_xml.contains("<a:outerShdw"),
             "{original_xml}"
         );
         assert!(
@@ -369,6 +369,7 @@ mod tests {
             "{}",
             project.files.styles_css
         );
+        assert!(project.files.styles_css.contains("box-shadow: inset"));
         for asset in &project.assets {
             let path = dir.join(&asset.rel_path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -390,7 +391,7 @@ mod tests {
         let rebuilt_xml = slide_xml(&rebuilt, 1);
         assert_eq!(rebuilt_xml.matches("<p:pic>").count(), 1, "{rebuilt_xml}");
         assert!(
-            rebuilt_xml.contains("<a:effectLst><a:outerShdw"),
+            rebuilt_xml.contains("<a:innerShdw") && rebuilt_xml.contains("<a:outerShdw"),
             "{rebuilt_xml}"
         );
         assert!(
