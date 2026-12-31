@@ -10,7 +10,7 @@ This records implementation and verification separately. A native package or rou
 | 4 | Container height queries | `21fb98b3` | Two focused size and inline-size tests passed. |
 | 5 | Column `subgrid` | `6d62e820` | Layout tests include intrinsic tracks, sparse placement and leading implicit rows; SVG and PPTX geometry compared with a browser reference. |
 | 6 | `fit-content()` bounds | `bfe8c260` | Focused style and layout regressions passed. |
-| 7 | Diagonal gradients | `7ec95e3c` | Non-square native fill and preview checks; desktop rendering not recorded. |
+| 7 | Diagonal gradients | `7ec95e3c` | On 360 × 160 pt panels, all four directions place the first and last stops at the expected opposing corners in both a desktop PowerPoint PDF export and the Presentlib preview. |
 | 8 | Edge-relative picture position | `7659cf93` | Focused native crop test passed. |
 | 9 | Editable `drop-shadow()` | `bfc89ffe` | Native outer shadow and unsupported-input regressions passed. |
 | 10 | Circular and elliptical picture clips | `cdee4245` | Editable native crop and mask regression passed. |
@@ -24,8 +24,8 @@ This records implementation and verification separately. A native package or rou
 | 18 | CSV identifier preservation | `c920e1ac` | CSV loader regressions are in the script suite. |
 | 19 | Quoted CSV records | `c920e1ac` | Multiline records, escaped quotes and location regressions are in the script suite. |
 | 20 | Duplicate CSV headers | `c920e1ac` | Duplicate-column diagnostics are in the script suite. |
-| 21 | Source-located template failures | `c920e1ac` | Source-location parser and WASI worker tests passed; browser parity requires release qualification. |
-| 22 | Direct WASM static components | `c920e1ac` | WASM target check passed on an integration head; browser/layout parity requires release qualification. |
+| 21 | Source-located template failures | `c920e1ac` | CLI and Chromium Playground agree on both the defining file, line and column and the component use site for a failed expression in an included component. The primary column identifies the enclosing element. |
+| 22 | Direct WASM static components | `c920e1ac` | Static slot text and SVG geometry match CLI output in Chromium. Font fallback order can differ. A dynamic slot control is rejected as `unsupported-script`. |
 | 23 | PowerPoint custom shows | `570312d5` | PowerPoint played the requested subset and retained it after save/reopen. |
 | 24 | Editable text warp | `28c5e37b` | PowerPoint edited and reopened both presets with the adjustment guide retained. |
 | 25 | Picture-mask arcs | `ee8f105f`, `dc40f8ee` | PowerPoint moved the editable picture by 7 pt. Reopen retained the move, crop, arc radii, start angle and sweep. |
