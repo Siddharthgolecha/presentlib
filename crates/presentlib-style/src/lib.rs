@@ -574,7 +574,7 @@ mod tests {
             &condition,
             &presentlib_ir::Theme::default_theme()
         ));
-        for value in ["inherit", "unset", "revert"] {
+        for value in ["revert"] {
             assert!(
                 !cascade::supports_condition(
                     &SupportsCondition::Declaration {
@@ -586,7 +586,7 @@ mod tests {
                 "unsupported contextual CSS-wide behavior accepted for {value}"
             );
         }
-        for value in ["initial", "revert-layer"] {
+        for value in ["inherit", "initial", "unset", "revert-layer"] {
             assert!(
                 cascade::supports_condition(
                     &SupportsCondition::Declaration {
@@ -771,6 +771,69 @@ mod tests {
         assert_eq!(margin.right, 10.0);
         assert_eq!(margin.bottom, 11.0);
         assert_eq!(margin.left, 12.0);
+    }
+
+    #[test]
+    fn cascade_resets_intrinsic_and_container_flags_and_uses_parent_for_inherit() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "parent",
+            vec![decl("color", "#123456"), decl("width", "240pt")],
+            0,
+        ));
+        sheet.rules.push(class_rule(
+            "child",
+            vec![
+                decl("color", "unset"),
+                decl("width", "inherit"),
+                decl("max-width", "fit-content(10pt)"),
+                decl("max-width", "initial"),
+                decl("container-type", "size"),
+                decl("container-type", "initial"),
+            ],
+            1,
+        ));
+        let parent = node_with_class("div", "parent", vec![class_node("p", "child")]);
+        let styled = style_deck(&deck_with_sheet(sheet, parent));
+        let style = &styled.slides[0].root.children[0].children[0].style;
+        assert_eq!(style.color, Color::from_hex("#123456").unwrap());
+        assert_eq!(style.width, Length::Pt(240.0));
+        assert_eq!(style.max_width_intrinsic, None);
+        assert!(!style.container_inline_size && !style.container_block_size);
+    }
+
+    #[test]
+    fn layer_rollback_preserves_grid_end_and_lower_flex_content() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule(
+            "target",
+            vec![decl("grid-column", "1 / 3"), decl("flex-basis", "content")],
+            0,
+        );
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("grid-column", "2 / 4"),
+                decl("grid-column-start", "revert-layer"),
+                decl("flex", "2 0 50pt"),
+                decl("flex-basis", "revert-layer"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([base, theme]);
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("div", "target")));
+        let style = &styled.slides[0].root.children[0].style;
+        assert_eq!(
+            style.grid_column,
+            Some([GridLine::Line(1), GridLine::Line(4)])
+        );
+        assert!(style.flex_basis_content);
+        assert_eq!(style.flex_grow, 2.0);
     }
 
     #[test]

@@ -29,6 +29,7 @@ pub(super) fn apply_decoration_declaration(
                 | "border-radius"
                 | "opacity"
                 | "box-shadow"
+                | "filter"
                 | "clip-path"
                 | "object-fit"
                 | "object-position"

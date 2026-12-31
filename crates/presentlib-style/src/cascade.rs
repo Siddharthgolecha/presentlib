@@ -90,6 +90,7 @@ struct CascadeInput<'a> {
     node: &'a Node,
     vars: &'a VarScope<'a>,
     inherited_font: f32,
+    parent: &'a ComputedStyle,
 }
 
 fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) -> usize {
@@ -217,6 +218,8 @@ fn affected_properties(name: &str) -> Vec<&str> {
             vec![name, "border-width", "border-style", "border-color"]
         }
         "gap" => vec!["row-gap", "column-gap"],
+        "grid-column" => vec!["grid-column-start", "grid-column-end"],
+        "grid-row" => vec!["grid-row-start", "grid-row-end"],
         "flex" => vec!["flex-grow", "flex-shrink", "flex-basis"],
         "flex-flow" => vec!["flex-direction", "flex-wrap"],
         "background" => vec!["background-color", "background-image"],
@@ -344,6 +347,7 @@ impl StyleCtx<'_> {
         node: &Node,
         style: &mut ComputedStyle,
         unset: &ComputedStyle,
+        parent: &ComputedStyle,
         cx: AttrContext<'_>,
         animations: &mut AnimationDeclarations,
     ) -> bool {
@@ -372,6 +376,9 @@ impl StyleCtx<'_> {
             return reset;
         }
         if let Some(value) = &value
+            && !["inherit", "unset", "initial", "revert", "revert-layer"]
+                .iter()
+                .any(|keyword| value.eq_ignore_ascii_case(keyword))
             && let Some(applied) =
                 crate::layout_math::apply_layout_math(&decl.name, value, env, style, cx.theme)
         {
@@ -404,6 +411,27 @@ impl StyleCtx<'_> {
             return has_vars
                 && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         };
+        let reset = if value.eq_ignore_ascii_case("inherit") {
+            Some(parent)
+        } else if value.eq_ignore_ascii_case("unset") {
+            Some(unset)
+        } else {
+            None
+        };
+        if let Some(reset) = reset
+            && !animation
+        {
+            let before = (entry.reverted_components != 0).then(|| style.clone());
+            if crate::declarations::apply_unset_declaration(&decl.name, style, reset) {
+                restore_reverted_components(
+                    &decl.name,
+                    style,
+                    before.as_ref(),
+                    entry.reverted_components,
+                );
+                return true;
+            }
+        }
         if decl.name == "font-size" {
             value = env.resolve_font_percentage(value);
         }
@@ -439,7 +467,9 @@ impl StyleCtx<'_> {
                 && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         }
         if decl.name == "filter"
-            && !value.eq_ignore_ascii_case("none")
+            && value
+                .get(..12)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("drop-shadow("))
             && !matches!(node.kind, NodeKind::Shape { .. })
         {
             self.notice(entry, "unsupported CSS filter: drop-shadow() requires an opaque editable shape; image-alpha and other filters are not supported".into());
@@ -623,7 +653,15 @@ impl StyleCtx<'_> {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
                         && pass.includes(name)
-                        && self.apply(entry, input.node, style, unset, attr_cx, &mut animations)
+                        && self.apply(
+                            entry,
+                            input.node,
+                            style,
+                            unset,
+                            input.parent,
+                            attr_cx,
+                            &mut animations,
+                        )
                     {
                         on_declaration(name);
                     }
@@ -688,6 +726,7 @@ impl StyleCtx<'_> {
             node: site.node,
             vars: scoped.as_ref().unwrap_or(self.vars),
             inherited_font,
+            parent: inherited_style,
         };
         let unset = ComputedStyle::inherit_from(inherited_style);
         self.apply_ordered(&ordered, input, style, &unset, on_declaration);
@@ -726,6 +765,7 @@ impl StyleCtx<'_> {
                 node: &deck,
                 vars: self.vars,
                 inherited_font: base.font_size,
+                parent: base,
             },
             &mut style,
             &unset,
@@ -781,14 +821,23 @@ fn apply_declaration_with_reverted_components(
     if !apply_declaration(name, value, style, theme) {
         return false;
     }
+    restore_reverted_components(name, style, before.as_ref(), reverted_components);
+    true
+}
+
+fn restore_reverted_components(
+    name: &str,
+    style: &mut ComputedStyle,
+    before: Option<&ComputedStyle>,
+    reverted_components: u16,
+) {
     if let Some(before) = before {
         for (component, property) in affected_properties(name).iter().enumerate() {
             if reverted_components & (1 << component) != 0 {
-                crate::declarations::apply_unset_declaration(property, style, &before);
+                crate::declarations::apply_unset_declaration(property, style, before);
             }
         }
     }
-    true
 }
 
 #[derive(Clone, Copy)]
@@ -1211,6 +1260,7 @@ fn style_chart_typography(
                     node: &node,
                     vars: scoped.as_ref().unwrap_or(cx.vars),
                     inherited_font: style.font_size,
+                    parent: style,
                 },
                 &mut child,
                 &unset,

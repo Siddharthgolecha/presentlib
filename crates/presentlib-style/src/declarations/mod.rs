@@ -39,7 +39,7 @@ pub(crate) fn apply_unset_declaration(
     if reset_border_side(name, style, unset) {
         return true;
     }
-    style.clear_layout_math_property(name);
+    style.copy_layout_math_property(name, unset);
     reset_text_unset(name, style, unset)
         || reset_layout_unset(name, style, unset)
         || reset_decoration_unset(name, style, unset)
@@ -104,10 +104,14 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.flex_grow = unset.flex_grow;
             style.flex_shrink = unset.flex_shrink;
             style.flex_basis = unset.flex_basis;
+            style.flex_basis_content = unset.flex_basis_content;
         }
         "flex-grow" => style.flex_grow = unset.flex_grow,
         "flex-shrink" => style.flex_shrink = unset.flex_shrink,
-        "flex-basis" => style.flex_basis = unset.flex_basis,
+        "flex-basis" => {
+            style.flex_basis = unset.flex_basis;
+            style.flex_basis_content = unset.flex_basis_content;
+        }
         "order" => style.order = unset.order,
         "align-items" => style.align_items = unset.align_items,
         "align-self" => style.align_self = unset.align_self,
@@ -131,10 +135,22 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
         }
         "width" => style.width = unset.width,
         "height" => style.height = unset.height,
-        "min-width" => style.min_width = unset.min_width,
-        "max-width" => style.max_width = unset.max_width,
-        "min-height" => style.min_height = unset.min_height,
-        "max-height" => style.max_height = unset.max_height,
+        "min-width" => {
+            style.min_width = unset.min_width;
+            style.min_width_intrinsic = unset.min_width_intrinsic;
+        }
+        "max-width" => {
+            style.max_width = unset.max_width;
+            style.max_width_intrinsic = unset.max_width_intrinsic;
+        }
+        "min-height" => {
+            style.min_height = unset.min_height;
+            style.min_height_intrinsic = unset.min_height_intrinsic;
+        }
+        "max-height" => {
+            style.max_height = unset.max_height;
+            style.max_height_intrinsic = unset.max_height_intrinsic;
+        }
         "aspect-ratio" => style.aspect_ratio = unset.aspect_ratio,
         "box-sizing" => style.content_box = unset.content_box,
         "grid-template-columns" => {
@@ -162,22 +178,24 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
         }
         "grid-row-start" | "grid-row-end" => {
             let index = usize::from(name.ends_with("-end"));
-            style.grid_row.get_or_insert([crate::GridLine::Auto; 2])[index] = crate::GridLine::Auto;
+            style.grid_row.get_or_insert([crate::GridLine::Auto; 2])[index] = unset
+                .grid_row
+                .map_or(crate::GridLine::Auto, |lines| lines[index]);
         }
         "grid-column-start" | "grid-column-end" => {
             let index = usize::from(name.ends_with("-end"));
-            style.grid_column.get_or_insert([crate::GridLine::Auto; 2])[index] =
-                crate::GridLine::Auto;
+            style.grid_column.get_or_insert([crate::GridLine::Auto; 2])[index] = unset
+                .grid_column
+                .map_or(crate::GridLine::Auto, |lines| lines[index]);
         }
         "position" => {
             style.position = unset.position;
             style.position_declared = unset.position_declared;
         }
         "inset" => {
-            style.clear_layout_math_property("top");
-            style.clear_layout_math_property("right");
-            style.clear_layout_math_property("bottom");
-            style.clear_layout_math_property("left");
+            for side in ["top", "right", "bottom", "left"] {
+                style.copy_layout_math_property(side, unset);
+            }
             style.top = unset.top;
             style.right = unset.right;
             style.bottom = unset.bottom;
@@ -342,14 +360,13 @@ pub(crate) fn apply_declaration(
 /// proxy for contextual CSS-wide keyword behavior.
 pub(crate) fn supports_declaration(name: &str, value: &str, theme: &Theme) -> bool {
     let value = value.trim();
-    if ["inherit", "unset", "revert"]
-        .iter()
-        .any(|keyword| value.eq_ignore_ascii_case(keyword))
-    {
-        // The cascade does not yet resolve these keywords against inherited values or origins.
+    if value.eq_ignore_ascii_case("revert") {
         return false;
     }
     let mut style = ComputedStyle::root_default(theme);
+    if value.eq_ignore_ascii_case("inherit") || value.eq_ignore_ascii_case("unset") {
+        return apply_unset_declaration(name, &mut style, &ComputedStyle::root_default(theme));
+    }
     apply_layout_declaration(name, value, &mut style)
         || apply_box_model_declaration(name, value, &mut style)
         || apply_decoration_declaration(name, value, &mut style, theme)
@@ -373,6 +390,9 @@ fn apply_css_wide_keyword(
         // Layer semantics are resolved by the cascade before declarations are applied. Direct
         // callers still need this to count as an accepted value for a recognized property.
         return property_supported(name, theme);
+    }
+    if !value.eq_ignore_ascii_case("initial") {
+        return false;
     }
     if !property_supported(name, theme) {
         return false;

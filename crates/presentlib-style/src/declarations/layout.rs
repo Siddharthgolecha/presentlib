@@ -106,6 +106,12 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
                 | "grid-area"
                 | "grid-row"
                 | "grid-column"
+                | "grid-column-start"
+                | "grid-column-end"
+                | "grid-row-start"
+                | "grid-row-end"
+                | "container-type"
+                | "container-name"
         )
     {
         return true;
