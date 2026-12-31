@@ -34,4 +34,5 @@ playground-wasm-build
 rust-api
 extending
 changelog
+features/v012-qualification
 ```

@@ -29,10 +29,10 @@ This records implementation and verification separately. A native package or rou
 | 23 | PowerPoint custom shows | `570312d5` | PowerPoint played the requested subset and retained it after save/reopen. |
 | 24 | Editable text warp | `28c5e37b` | PowerPoint edited and reopened both presets with the adjustment guide retained. |
 | 25 | Picture-mask arcs | `ee8f105f`, `dc40f8ee` | The desktop fixture opened as a picture. Its saved copy has the original crop and numeric arc; complete edit/reopen evidence is outstanding. |
-| 26 | Guided picture masks | `2a7211df` | Three native tests passed; desktop handle movement remains unverified. |
-| 27 | Native 3D lighting | `13280a6a` | Decompiler namespace and round-trip tests passed; desktop save/reopen remains unverified. |
-| 28 | Histogram | `5f6537bb` | Chart package and workbook tests passed; standalone and combined desktop fixtures required repair. |
-| 29 | Box-and-whisker | `5f6537bb` | Chart package and workbook tests passed; the repaired combined fixture lost its charts. |
-| 30 | Sunburst | `5f6537bb`, `e5c922a6` | Path-form package and workbook tests and nested parser tests passed; desktop acceptance remains under qualification. |
+| 26 | Guided picture masks | `2a7211df` | PowerPoint changed the adjustment from approximately 0.8333 to 0.5; save/reopen retained the new value, both handles and the crop. Decompile retained the updated guide. |
+| 27 | Native 3D lighting | `13280a6a` | Decompiler namespace and round-trip tests passed; PowerPoint saved a slide text edit while retaining the modified ambient color, illuminance and point intensity. |
+| 28 | Histogram | `5f6537bb`, `cf9e4e3c` | After the bin-size encoding fix, PowerPoint opened and reopened the chart without repair, retaining its bin size and embedded workbook. |
+| 29 | Box-and-whisker | `5f6537bb` | PowerPoint opened and reopened the chart with the combined deck; its workbook was retained. |
+| 30 | Sunburst | `5f6537bb`, `e5c922a6` | Nested and path-form checks passed. PowerPoint reopened the combined deck with the sunburst and its workbook intact. |
 
-The combined ChartEx fixture was saved after repair and contained no chart or workbook parts. A pre-existing waterfall control opened without repair as a chart in the same PowerPoint installation. This is a release blocker, not a supported fallback.
+The original histogram used text content for `binSize`, causing PowerPoint to repair the combined deck and remove the charts. The writer now uses the Office `val` attribute, while the importer still accepts the old form. The rebuilt dispatch deck opened with three native chart shapes; after a slide text edit, save and reopen retained all three charts and workbooks. Direct workbook edits were not exercised in that desktop pass.
