@@ -235,7 +235,14 @@ pub(super) fn parse_sp(
         .child("txBody")
         .map(|tb| {
             let bullets = inherited_bullets(sp, inheritance);
-            parse_text_body_inheriting(tb, ctx.theme, clr_ovr, rels, &bullets)
+            parse_text_body_inheriting(
+                tb,
+                ctx.theme,
+                clr_ovr,
+                rels,
+                &bullets,
+                ctx.custom_show_names,
+            )
         })
         .filter(|tb| !tb.is_empty());
     if parsed_tx.as_ref().is_some_and(|tx| tx.unsupported_math) {

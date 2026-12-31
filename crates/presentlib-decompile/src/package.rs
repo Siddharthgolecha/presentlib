@@ -243,9 +243,9 @@ impl<'a> PptxPackage<'a> {
         sections
     }
 
-    pub fn read_custom_shows(&mut self) -> Vec<CustomShow> {
+    pub fn read_custom_shows(&mut self) -> (Vec<CustomShow>, HashMap<usize, String>) {
         let Ok(Some(pres)) = self.read_xml("ppt/presentation.xml") else {
-            return Vec::new();
+            return (Vec::new(), HashMap::new());
         };
         let rels = self.read_rels_for("ppt/presentation.xml");
         let id_to_index: HashMap<String, usize> = pres
@@ -262,9 +262,20 @@ impl<'a> PptxPackage<'a> {
             })
             .collect();
         let Some(list) = pres.find_descendant("custShowLst") else {
-            return Vec::new();
+            return (Vec::new(), HashMap::new());
         };
-        list.children_named("custShow")
+        let names = list
+            .children_named("custShow")
+            .filter_map(|show| {
+                show.child("sldLst")?;
+                Some((
+                    show.attr("id")?.parse().ok()?,
+                    show.attr("name")?.to_owned(),
+                ))
+            })
+            .collect();
+        let shows = list
+            .children_named("custShow")
             .filter_map(|show| {
                 let name = show.attr("name")?.to_owned();
                 let slides = show
@@ -278,7 +289,8 @@ impl<'a> PptxPackage<'a> {
                     .collect();
                 Some(CustomShow { name, slides })
             })
-            .collect()
+            .collect();
+        (shows, names)
     }
 
     pub(crate) fn read_zoom_targets(

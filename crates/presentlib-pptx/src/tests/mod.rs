@@ -94,6 +94,32 @@ fn custom_shows_emit_native_membership_in_requested_order() {
 }
 
 #[test]
+fn custom_show_links_emit_native_actions_for_shapes_and_text() {
+    let mut archive = render_archive(
+        r##"<deck>
+          <slide name="agenda">
+            <a href="#show:Executive?return=true"><shape kind="rect" width="100pt" height="40pt"/></a>
+            <p><a href="#show:executive">Run subset</a></p>
+          </slide>
+          <slide name="decision"/>
+          <custom-show name="Executive" slides="decision" />
+        </deck>"##,
+    );
+    let slide = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(
+        slide.contains(r#"action="ppaction://customshow?id=1&amp;return=true""#),
+        "{slide}"
+    );
+    assert!(
+        slide.contains(r#"action="ppaction://customshow?id=1""#),
+        "{slide}"
+    );
+    assert_eq!(slide.matches("r:id=\"\"").count(), 2, "{slide}");
+    let rels = read_entry(&mut archive, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(!rels.contains("/hyperlink"), "{rels}");
+}
+
+#[test]
 fn native_corner_gradient_uses_slide_and_codeblock_dimensions() {
     for (corner, expected_angle) in [
         ("bottom right", 63.435_f32),

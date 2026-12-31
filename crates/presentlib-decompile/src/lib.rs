@@ -155,7 +155,7 @@ fn decompile_project(
     let title = pkg.read_title();
     let metadata = pkg.read_metadata();
     let sections = pkg.read_sections();
-    let custom_shows = pkg.read_custom_shows();
+    let (custom_shows, custom_show_names) = pkg.read_custom_shows();
     let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
     let zoom_targets = pkg.read_zoom_targets(&slide_paths, &sections);
     let theme = PptxTheme::load_from_package(&mut pkg);
@@ -183,6 +183,7 @@ fn decompile_project(
             stats: &mut stats,
             warnings: &mut warnings,
             zoom_targets: &zoom_targets,
+            custom_show_names: &custom_show_names,
         };
         if let Some(mut slide) =
             parse_slide(idx, spath, (slide_w, slide_h), inherited_only, &mut ctx)
@@ -309,7 +310,7 @@ mod tests {
 
     #[test]
     fn custom_shows_survive_native_decompile_and_rebuild() {
-        let deck = parse_deck_str(r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"#, None).unwrap();
+        let deck = parse_deck_str(r##"<deck><slide name="intro"><a href="#show:Executive?return=true"><shape kind="rect" width="100pt" height="40pt"/></a><p><a href="#show:Executive?return=false">Run and continue</a> · <a href="#show:Executive">Run</a></p></slide><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"##, None).unwrap();
         let pptx = render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap();
         let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
         assert!(
@@ -317,6 +318,24 @@ mod tests {
                 .files
                 .deck_html
                 .contains(r#"<custom-show name="Executive" slides="3,1,2" />"#),
+            "{}",
+            project.files.deck_html
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r##"href="#show:Executive?return=true""##),
+            "{}",
+            project.files.deck_html
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .matches(r##"href="#show:Executive""##)
+                .count()
+                >= 2,
             "{}",
             project.files.deck_html
         );
@@ -338,6 +357,22 @@ mod tests {
                 .deck_html
                 .contains(r#"slides="3,1,2""#)
         );
+        assert!(
+            rebuilt_project
+                .files
+                .deck_html
+                .contains(r##"href="#show:Executive?return=true""##),
+            "{}",
+            rebuilt_project.files.deck_html
+        );
+        assert!(
+            rebuilt_project
+                .files
+                .deck_html
+                .contains(r##"href="#show:Executive""##),
+            "{}",
+            rebuilt_project.files.deck_html
+        );
     }
 
     #[test]
@@ -355,7 +390,7 @@ mod tests {
             ),
             (
                 "ppt/slides/slide1.xml",
-                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sld>"#,
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="Run Executive"><a:hlinkClick r:id="" action="ppaction://customshow?id=8&amp;return=true"/></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="500000" cy="300000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr lang="en-US"><a:hlinkClick r:id="" action="ppaction://customshow?id=19"/></a:rPr><a:t>Appendix</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#,
             ),
             (
                 "ppt/slides/slide2.xml",
@@ -386,6 +421,22 @@ mod tests {
                 .files
                 .deck_html
                 .contains(r#"<custom-show name="Appendix" slides="2" />"#)
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r##"href="#show:Executive?return=true""##),
+            "{}",
+            project.files.deck_html
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r##"href="#show:Appendix""##),
+            "{}",
+            project.files.deck_html
         );
     }
 

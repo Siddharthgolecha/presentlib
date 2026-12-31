@@ -111,6 +111,7 @@ pub fn parse_table(
     theme: &PptxTheme,
     clr_map_ovr: Option<&HashMap<String, String>>,
     rels: &HashMap<String, Relationship>,
+    custom_show_names: &HashMap<usize, String>,
 ) -> ParsedTable {
     let first_row_header = tbl
         .child("tblPr")
@@ -128,7 +129,7 @@ pub fn parse_table(
         for tc in tr.children_named("tc") {
             let parsed_tx = tc
                 .child("txBody")
-                .map(|tb| parse_text_body(tb, theme, clr_map_ovr, rels));
+                .map(|tb| parse_text_body(tb, theme, clr_map_ovr, rels, custom_show_names));
 
             let spans = parsed_tx
                 .as_ref()

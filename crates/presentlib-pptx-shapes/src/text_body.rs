@@ -9,6 +9,7 @@ use presentlib_ir::text::{inline_code_font_size, span_highlight_color};
 use presentlib_ir::units::{pt_to_emu, pt_to_hundredths};
 use presentlib_ir::{
     Color, HAlign, NoteBlock, RichSpan, TemplateTextStyle, TextField, Theme, ThemeFont, VAlign,
+    links::{format_custom_show_action, resolve_custom_show_target},
 };
 use presentlib_layout::LayoutNode;
 
@@ -46,6 +47,8 @@ pub(crate) struct RunStyle<'a> {
     pub slide: Option<SlideCtx>,
     /// Slide anchor lookup (`#slide-N` / `#SlideName`) for internal slide-jump links.
     pub slide_targets: Option<&'a HashMap<String, usize>>,
+    /// Lowercase custom-show names mapped to their one-based native PowerPoint IDs.
+    pub custom_show_targets: Option<&'a HashMap<String, usize>>,
     /// Text style inherited from a template placeholder; run properties equal to it are left
     /// out so PowerPoint applies the layout's values.
     pub inherited: Option<&'a TemplateTextStyle>,
@@ -77,6 +80,7 @@ impl<'a> RunStyle<'a> {
             align: ln.style.text_align,
             slide,
             slide_targets: None,
+            custom_show_targets: None,
             inherited: None,
             authored: ln.style.authored_text,
         }
@@ -379,11 +383,20 @@ fn field_run_xml(field: TextField, slide: SlideCtx, style: &RunStyle<'_>, face: 
 fn hyperlink_rel(
     href: Option<&str>,
     slide_targets: Option<&HashMap<String, usize>>,
+    custom_show_targets: Option<&HashMap<String, usize>>,
     rels: &mut Vec<SlideRel>,
-) -> (Option<String>, Option<&'static str>) {
+) -> (Option<String>, Option<String>) {
     let Some(href) = href.filter(|href| presentlib_ir::security::safe_hyperlink(href)) else {
         return (None, None);
     };
+    if let Some(targets) = custom_show_targets
+        && let Some((show_id, show_and_return)) = resolve_custom_show_target(href, targets)
+    {
+        return (
+            Some(String::new()),
+            Some(format_custom_show_action(show_id, show_and_return)),
+        );
+    }
     if href.trim_start().starts_with('#')
         && let Some(targets) = slide_targets
         && let Some(slide_num) = resolve_slide_target(href, targets)
@@ -394,7 +407,7 @@ fn hyperlink_rel(
             format!("slide{slide_num}.xml"),
             false,
         );
-        return (Some(rid), Some("ppaction://hlinksldjump"));
+        return (Some(rid), Some("ppaction://hlinksldjump".into()));
     }
     if href.starts_with('#') {
         return (None, None);
@@ -505,7 +518,12 @@ pub(crate) fn build_rich_run_xml(
         return field_run_xml(field, slide, style, face);
     }
 
-    let (rid, action) = hyperlink_rel(span.href.as_deref(), style.slide_targets, rels);
+    let (rid, action) = hyperlink_rel(
+        span.href.as_deref(),
+        style.slide_targets,
+        style.custom_show_targets,
+        rels,
+    );
     let highlight = span_highlight_color(span, theme);
     let (font_family_override, font_size_override) = if span.code {
         (
@@ -536,7 +554,7 @@ pub(crate) fn build_rich_run_xml(
         font_theme_override: if span.code { None } else { span.font_theme },
         font_size_override,
         hyperlink_rid: rid.as_deref(),
-        hyperlink_action: action,
+        hyperlink_action: action.as_deref(),
         hyperlink_tooltip: span.tooltip.as_deref(),
         abbr: span.abbr.as_deref(),
         lang: span.lang.as_deref(),
@@ -575,6 +593,7 @@ pub(crate) fn build_run_xml_at_level(
 ) -> String {
     let mut style = RunStyle::for_node(ln, Some(em.sctx));
     style.slide_targets = Some(em.slide_targets);
+    style.custom_show_targets = Some(em.custom_show_targets);
     style.inherited = inherited_text(ln);
     if depth > 0
         && let Some(level) = ln
@@ -808,6 +827,7 @@ pub fn build_notes_tx_body(
         align: HAlign::Left,
         slide: None,
         slide_targets: None,
+        custom_show_targets: None,
         inherited: None,
         authored: AuthoredText::default(),
     };

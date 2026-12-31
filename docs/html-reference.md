@@ -142,7 +142,9 @@ Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` t
 
 ### `<custom-show>`
 
-Use `<custom-show name="Executive" slides="decision,intro" />` directly inside `<deck>` to define a named subset for PowerPoint playback. List unique slide names or 1-based physical slide numbers in playback order. Show names must be unique. Unknown or ambiguous references fail the build. Decompile writes the show with physical slide numbers. Links to custom shows are not supported.
+Use `<custom-show name="Executive" slides="decision,intro" />` directly inside `<deck>` to define a named subset for PowerPoint playback. List unique slide names or 1-based physical slide numbers in playback order. Show names must be unique. Unknown or ambiguous references fail the build. Decompile writes the show with physical slide numbers.
+
+Link to a show by name with `<a href="#show:Executive">Run the short version</a>`. Add `?return=true` to return to the slide containing the link after the custom show ends: `<a href="#show:Executive?return=true">Run and return</a>`. The name match is case-insensitive; an unknown show or invalid `return` value fails the build. Percent-encode reserved characters in a show name. PowerPoint's return behavior corresponds to [`Hyperlink.ShowAndReturn`](https://learn.microsoft.com/en-us/office/vba/api/powerpoint.hyperlink.showandreturn).
 
 Try the [supplier decision deck](../examples/guide/06-structure-and-presentation/custom-show.html): its Executive show plays Decision and then Next steps, skipping Analysis without removing it from the deck.
 

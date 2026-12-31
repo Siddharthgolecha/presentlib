@@ -170,6 +170,7 @@ struct TableRenderCtx<'a> {
     zebra: bool,
     palette: TablePalette,
     slide_targets: &'a HashMap<String, usize>,
+    custom_show_targets: &'a HashMap<String, usize>,
 }
 
 impl TableRenderCtx<'_> {
@@ -209,6 +210,7 @@ impl TableRenderCtx<'_> {
             align,
             slide: None,
             slide_targets: Some(self.slide_targets),
+            custom_show_targets: Some(self.custom_show_targets),
             inherited: None,
             authored: presentlib_style::AuthoredText::default(),
         }
@@ -459,6 +461,7 @@ pub fn emit_table(em: &mut SlideEmitter<'_>, ln: &LayoutNode, params: &TablePara
         zebra: params.zebra,
         palette: TablePalette::resolve(em.theme, params.header_fill),
         slide_targets: em.slide_targets,
+        custom_show_targets: em.custom_show_targets,
     };
     let tbl = build_table(em, &ctx, params, &frame);
 
