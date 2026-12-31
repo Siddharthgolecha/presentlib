@@ -320,6 +320,8 @@ pub struct LayoutDeck {
     pub sections: Vec<SlideSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom_shows: Vec<CustomShow>,
+    pub kiosk_mode: bool,
+    pub show_loop: bool,
     #[serde(skip)]
     pub loaded_fonts: Vec<LoadedFont>,
     #[serde(skip)]
