@@ -71,7 +71,7 @@ pub(super) fn lower_text_element(el: &Element) -> Node {
             }
         }
     }
-    build_ir_node(
+    let mut node = build_ir_node(
         el,
         el.tag.as_str(),
         NodeKind::Text {
@@ -80,7 +80,20 @@ pub(super) fn lower_text_element(el: &Element) -> Node {
             wrap,
             autofit,
         },
-    )
+    );
+    if let Some(value) = el.attrs.get("text-warp") {
+        if presentlib_ir::native_text::warp_preset(&value.to_ascii_lowercase()).is_some() {
+            node.attrs
+                .insert("text-warp".into(), value.to_ascii_lowercase());
+        }
+    }
+    if let Some(value) = el.attrs.get("text-warp-adjustment")
+        && presentlib_ir::native_text::warp_adjustments(value).is_some()
+    {
+        node.attrs
+            .insert("text-warp-adjustment".into(), value.clone());
+    }
+    node
 }
 
 fn default_text_style(tag: &str) -> &'static str {

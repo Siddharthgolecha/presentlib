@@ -18,6 +18,7 @@ pub fn support(node: &Node, name: &str, value: &str) -> Option<Support> {
     let list = matches!(node.kind, NodeKind::Bullets { .. });
     let connector = matches!(node.kind, NodeKind::Connector { .. });
     let valid = match name {
+        "text-warp-adjustment" => text && native_text::warp_adjustments(value).is_some(),
         "animate" => node.animate.is_some(),
         "animate-by" => {
             value == "paragraph"
@@ -29,6 +30,7 @@ pub fn support(node: &Node, name: &str, value: &str) -> Option<Support> {
         "show-master-artwork" => node.tag == "slide" && matches!(value, "true" | "false"),
         "text-columns" => text && native_text::column_count(value).is_some(),
         "text-writing" => text && native_text::writing_mode(value).is_some(),
+        "text-warp" => text && native_text::warp_preset(value).is_some(),
         "text-column-gap" | "paragraph-margin" | "hanging-indent" => {
             text && native_text::points(value, 0.0, 1000.0).is_some()
         }

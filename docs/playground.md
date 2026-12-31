@@ -131,6 +131,10 @@ differently. Check dense slides in PowerPoint.
 because PowerPoint draws its own versions. Treat the preview as a layout check and the `.pptx` as the
 deliverable.
 
+Text using `text-warp="arch-up"` or `text-warp="arch-down"` is emitted as editable PowerPoint text.
+The browser preview and exported SVG show the text without the warp and the compiler reports this
+difference as an advisory.
+
 **Exported SVG.** Downloaded SVG files contain the sanitised preview markup. They refer to font
 families by name and do not embed the font files.
 

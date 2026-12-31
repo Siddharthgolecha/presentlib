@@ -69,6 +69,49 @@ impl<'a> Paragraph<'a> {
 pub(super) fn read(body: &XmlNode, list: bool) -> NativeControls {
     let mut controls = NativeControls::default();
     if let Some(props) = body.child("bodyPr") {
+        if let Some(warp) = props.child("prstTxWarp") {
+            if let Some(preset) = warp
+                .attr("prst")
+                .and_then(presentlib_ir::native_text::warp_html_name)
+            {
+                controls.text("text-warp", preset);
+                if let Some(adjustments) = warp.child("avLst") {
+                    let mut supported_adjustments: Vec<(&str, String)> = Vec::new();
+                    for guide in adjustments.children_named("gd") {
+                        let (Some(name), Some(value)) = (
+                            guide.attr("name"),
+                            guide.attr("fmla").and_then(|f| f.strip_prefix("val ")),
+                        ) else {
+                            controls.incomplete = true;
+                            continue;
+                        };
+                        if !presentlib_ir::native_text::warp_adjustment_name(name)
+                            || supported_adjustments.iter().any(|(seen, _)| *seen == name)
+                        {
+                            controls.incomplete = true;
+                            continue;
+                        }
+                        match value.parse::<i64>() {
+                            Ok(value @ 0..=100_000) => supported_adjustments
+                                .push((name, format!("{}%", value as f64 / 1000.0))),
+                            _ => controls.incomplete = true,
+                        }
+                    }
+                    if !supported_adjustments.is_empty() {
+                        controls.attrs.push((
+                            "text-warp-adjustment",
+                            supported_adjustments
+                                .into_iter()
+                                .map(|(name, value)| format!("{name}={value}"))
+                                .collect::<Vec<_>>()
+                                .join(","),
+                        ));
+                    }
+                }
+            } else {
+                controls.incomplete = true;
+            }
+        }
         match props.attr_i64("numCol") {
             Some(count @ 1..=16) => controls.text("text-columns", &count.to_string()),
             Some(_) => controls.incomplete = true,

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Set editable PowerPoint text to the `arch-up` or `arch-down` warp preset. Decompile preserves named warp adjustment guides; SVG and browser previews show unwarped text and report the limit.
 - Use edge-relative CSS `object-position` values such as `right 12pt bottom 8pt` for native pictures and previews.
 - Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
 - Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
