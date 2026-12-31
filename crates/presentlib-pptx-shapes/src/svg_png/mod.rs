@@ -578,13 +578,14 @@ struct TextState {
     font_size: f32,
     family: String,
     fill: Rgba<u8>,
+    device: Matrix,
 }
 
 impl Walker<'_, '_> {
     fn start_text(&mut self, e: &BytesStart<'_>) {
         let inherited = self.styles.last().copied().unwrap_or_else(Style::initial);
         let style = inherited.with(e, self.gradients);
-        let size = attr_f32(e, "font-size").unwrap_or(16.0).clamp(1.0, 256.0) * SUPERSAMPLE as f32;
+        let size = attr_f32(e, "font-size").unwrap_or(16.0).clamp(1.0, 256.0);
         let family = attr_str(e, "font-family")
             .unwrap_or_else(|| "sans-serif".to_owned())
             .split(',')
@@ -604,10 +605,11 @@ impl Walker<'_, '_> {
         );
         self.text = Some(TextState {
             y,
-            cursor: x * SUPERSAMPLE as f32,
+            cursor: x,
             font_size: size,
             family,
             fill: color,
+            device: self.view.then_inner(style.transform),
         });
     }
 
@@ -628,7 +630,8 @@ impl Walker<'_, '_> {
             }
             return;
         }
-        let metrics = Metrics::new(state.font_size, state.font_size * 1.25);
+        let raster_font_size = state.font_size * SUPERSAMPLE as f32;
+        let metrics = Metrics::new(raster_font_size, raster_font_size * 1.25);
         let mut buffer = Buffer::new(self.fonts, metrics);
         let family = match state.family.to_ascii_lowercase().as_str() {
             "serif" => Family::Serif,
@@ -636,7 +639,7 @@ impl Walker<'_, '_> {
             "sans-serif" => Family::SansSerif,
             _ => Family::Name(&state.family),
         };
-        buffer.set_size(self.fonts, Some(4096.0), Some(state.font_size * 2.0));
+        buffer.set_size(self.fonts, Some(4096.0), Some(raster_font_size * 2.0));
         buffer.set_wrap(self.fonts, Wrap::None);
         buffer.set_text(
             self.fonts,
@@ -654,32 +657,68 @@ impl Walker<'_, '_> {
                 else {
                     continue;
                 };
-                let left = (state.cursor + glyph.x + image.placement.left as f32) * self.view.a
-                    + self.view.e;
-                let top = (state.y * SUPERSAMPLE as f32 - glyph.font_size + glyph.y + run.line_y
-                    - image.placement.top as f32)
-                    * self.view.d
-                    + self.view.f;
-                for gy in 0..image.placement.height {
-                    for gx in 0..image.placement.width {
-                        if self.canvas.remaining() == 0 {
+                let supersample = SUPERSAMPLE as f32;
+                let left = state.cursor + (glyph.x + image.placement.left as f32) / supersample;
+                let top = state.y - state.font_size
+                    + (glyph.y + run.line_y - image.placement.top as f32) / supersample;
+                let right = left + image.placement.width as f32 / supersample;
+                let bottom = top + image.placement.height as f32 / supersample;
+                let corners = [
+                    state.device.apply((left, top)),
+                    state.device.apply((right, top)),
+                    state.device.apply((left, bottom)),
+                    state.device.apply((right, bottom)),
+                ];
+                if !corners.iter().all(|(x, y)| x.is_finite() && y.is_finite()) {
+                    continue;
+                }
+                let min_x = corners
+                    .iter()
+                    .map(|point| point.0)
+                    .fold(f32::INFINITY, f32::min);
+                let max_x = corners
+                    .iter()
+                    .map(|point| point.0)
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let min_y = corners
+                    .iter()
+                    .map(|point| point.1)
+                    .fold(f32::INFINITY, f32::min);
+                let max_y = corners
+                    .iter()
+                    .map(|point| point.1)
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let x0 = min_x.floor().clamp(0.0, self.canvas.img.width() as f32) as i32;
+                let x1 = max_x.ceil().clamp(0.0, self.canvas.img.width() as f32) as i32;
+                let y0 = min_y.floor().clamp(0.0, self.canvas.img.height() as f32) as i32;
+                let y1 = max_y.ceil().clamp(0.0, self.canvas.img.height() as f32) as i32;
+                for y in y0..y1 {
+                    for x in x0..x1 {
+                        let local = state.device.inverse_apply((x as f32 + 0.5, y as f32 + 0.5));
+                        let gx = ((local.0 - left) * supersample).floor() as i32;
+                        let gy = ((local.1 - top) * supersample).floor() as i32;
+                        let alpha = if gx >= 0
+                            && gy >= 0
+                            && gx < image.placement.width as i32
+                            && gy < image.placement.height as i32
+                        {
+                            let index =
+                                ((gy as u32 * image.placement.width + gx as u32) * 4) as usize;
+                            image.data.get(index).copied().unwrap_or(0)
+                        } else {
+                            0
+                        };
+                        let mut color = state.fill;
+                        color[3] = ((u16::from(color[3]) * u16::from(alpha)) / 255) as u8;
+                        if !self.canvas.sample_blend(x, y, color) {
                             return;
-                        }
-                        let index = ((gy * image.placement.width + gx) * 4) as usize;
-                        let alpha = image.data.get(index).copied().unwrap_or(0);
-                        if alpha > 0 {
-                            let mut color = state.fill;
-                            color[3] = ((u16::from(color[3]) * u16::from(alpha)) / 255) as u8;
-                            let x = left.round() as i32 + gx as i32;
-                            let y = top.round() as i32 + gy as i32;
-                            self.canvas.blend(x, y, color);
                         }
                     }
                 }
             }
             advance += run.line_w;
         }
-        state.cursor += advance;
+        state.cursor += advance / SUPERSAMPLE as f32;
     }
 
     fn end_text(&mut self) {
@@ -729,7 +768,7 @@ const MAX_FALLBACK_PX: f32 = 1024.0;
 /// Samples per pixel along each axis. Geometry is drawn at this multiple and box-filtered down,
 /// which anti-aliases the hard-edged scanline fills.
 pub(super) const SUPERSAMPLE: u32 = 2;
-const MAX_SVG_ELEMENTS: usize = 2_048;
+const MAX_SVG_ELEMENTS: usize = presentlib_ir::security::SVG_FALLBACK_ELEMENT_LIMIT;
 pub(super) const MAX_POLY_POINTS: usize = 4_096;
 pub(super) const MAX_PATH_SUBPATHS: usize = 256;
 const MAX_PIXEL_BLENDS: usize = 16_000_000;
@@ -768,6 +807,18 @@ impl<'a> Canvas<'a> {
     fn remaining(&self) -> usize {
         self.budget
     }
+
+    /// Spend the shared raster budget for one sampled text pixel, including transparent samples.
+    fn sample_blend(&mut self, x: i32, y: i32, color: Rgba<u8>) -> bool {
+        let Some(next) = self.budget.checked_sub(1) else {
+            return false;
+        };
+        self.budget = next;
+        if color[3] > 0 {
+            blend_px(self.img, x, y, color);
+        }
+        true
+    }
 }
 
 /// Rasterize basic SVG geometry (`<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polyline>`,
@@ -785,6 +836,12 @@ pub fn rasterize_svg_fallback_with_fonts(
     height_pt: f32,
     fonts: &mut FontSystem,
 ) -> (Vec<u8>, Vec<String>) {
+    if svg.len() as u64 > presentlib_ir::security::limits().asset_bytes {
+        return (
+            encode_png(&RgbaImage::new(1, 1)),
+            vec!["SVG PNG fallback exceeds its input byte budget; retained in SVG.".into()],
+        );
+    }
     let width_pt = if width_pt.is_finite() {
         width_pt
     } else {
@@ -847,6 +904,9 @@ pub fn rasterize_svg_fallback_with_fonts(
         buf.clear();
     }
 
+    if walker.elements == MAX_SVG_ELEMENTS || walker.canvas.budget == 0 {
+        notes.push("SVG PNG fallback reached its rendering budget; retained in SVG.".into());
+    }
     (encode_png(&downsample(&img, SUPERSAMPLE)), notes)
 }
 
@@ -1577,6 +1637,40 @@ mod tests {
         assert!(
             svg.contains("<text"),
             "source SVG remains authored and retained by the embedding caller"
+        );
+    }
+
+    #[test]
+    fn text_element_transforms_move_glyph_pixels_in_the_png_fallback() {
+        fn alpha_bounds(png: &[u8]) -> (u32, u32, u32, u32) {
+            let image = image::load_from_memory(png).unwrap().to_rgba8();
+            let mut pixels = image
+                .enumerate_pixels()
+                .filter(|(_, _, pixel)| pixel.0[3] > 0)
+                .map(|(x, y, _)| (x, y));
+            let (first_x, first_y) = pixels.next().expect("text produces PNG pixels");
+            pixels.fold(
+                (first_x, first_y, first_x, first_y),
+                |(min_x, min_y, max_x, max_y), (x, y)| {
+                    (min_x.min(x), min_y.min(y), max_x.max(x), max_y.max(y))
+                },
+            )
+        }
+
+        let mut fonts = FontSystem::new();
+        let plain = r##"<svg viewBox="0 0 100 40" preserveAspectRatio="none"><text x="5" y="30" font-size="16" fill="#000">Glyph</text></svg>"##;
+        let moved = r##"<svg viewBox="0 0 100 40" preserveAspectRatio="none"><text transform="translate(10 0)" x="5" y="30" font-size="16" fill="#000">Glyph</text></svg>"##;
+        let (plain_png, _) = rasterize_svg_fallback_with_fonts(plain, 50.0, 20.0, &mut fonts);
+        let (moved_png, _) = rasterize_svg_fallback_with_fonts(moved, 50.0, 20.0, &mut fonts);
+        let plain = alpha_bounds(&plain_png);
+        let moved = alpha_bounds(&moved_png);
+
+        assert_eq!(moved.0, plain.0 + 10, "translated PNG ink left edge");
+        assert_eq!(moved.2, plain.2 + 10, "translated PNG ink right edge");
+        assert_eq!(
+            (moved.1, moved.3),
+            (plain.1, plain.3),
+            "vertical ink bounds"
         );
     }
 

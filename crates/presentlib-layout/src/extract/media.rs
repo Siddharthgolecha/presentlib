@@ -181,6 +181,9 @@ fn picture_coordinate(length: Length, offset: f32, basis: f32, fitted: f32) -> f
 pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) {
     let mut sources: Vec<(&str, &str)> = Vec::new();
     match &styled.node.kind {
+        NodeKind::Svg { raw_svg, .. } if styled.node.tag == "svg" => {
+            report_svg_fallback(cx, styled, raw_svg);
+        }
         NodeKind::Model3d { src, poster, .. } => {
             if let Err(message) = cx.env.assets.try_read(src).and_then(|bytes| {
                 presentlib_ir::model3d::glb_document(&bytes)
@@ -201,7 +204,17 @@ pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) 
                 );
             }
         }
-        NodeKind::Image { src, .. } => sources.push(("image", src)),
+        NodeKind::Image { src, .. } => {
+            sources.push(("image", src));
+            if std::path::Path::new(src)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
+                && let Ok(bytes) = cx.env.assets.try_read(src)
+                && let Ok(svg) = std::str::from_utf8(&bytes)
+            {
+                report_svg_fallback(cx, styled, svg);
+            }
+        }
         NodeKind::Media {
             kind,
             src,
@@ -260,5 +273,11 @@ pub(super) fn warn_missing_assets(cx: &mut ExtractCtx<'_>, styled: &StyledNode) 
                 format!("missing-asset: {what} '{src}' could not be read: {error}"),
             );
         }
+    }
+}
+
+fn report_svg_fallback(cx: &mut ExtractCtx<'_>, styled: &StyledNode, svg: &str) {
+    for note in presentlib_ir::security::svg_fallback_notes(svg) {
+        cx.diagnostic(styled, DiagnosticLevel::Advisory, note);
     }
 }

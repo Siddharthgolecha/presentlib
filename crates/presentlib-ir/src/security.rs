@@ -15,8 +15,9 @@ pub use policy::{
     allows_filesystem_assets, allows_scripts, compile_options, limits,
 };
 pub use xml::{
-    invalid_template_part, parse_safe_svg, safe_raster_data_url, safe_svg, validate_package_part,
-    validate_package_part_with_mime, validate_package_relationships,
+    SVG_FALLBACK_ELEMENT_LIMIT, invalid_template_part, parse_safe_svg, safe_raster_data_url,
+    safe_svg, svg_fallback_notes, validate_package_part, validate_package_part_with_mime,
+    validate_package_relationships,
 };
 
 /// Authored links may target a slide anchor or an explicit, approved URI scheme.

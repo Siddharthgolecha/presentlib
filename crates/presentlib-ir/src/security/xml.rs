@@ -30,6 +30,45 @@ pub fn safe_svg(svg: &str) -> bool {
     parse_safe_svg(svg).is_ok()
 }
 
+pub const SVG_FALLBACK_ELEMENT_LIMIT: usize = 2_048;
+
+pub fn svg_fallback_notes(svg: &str) -> Vec<String> {
+    let Ok(document) = parse_safe_svg(svg) else {
+        return vec!["SVG could not be rendered safely".into()];
+    };
+    let mut effects = [false; 6];
+    let mut element_count = 0;
+    for node in document.descendants().filter(Node::is_element) {
+        element_count += 1;
+        effects[0] |= node.attribute("filter").is_some();
+        effects[1] |= node.attribute("mask").is_some();
+        effects[2] |= node.attribute("clip-path").is_some();
+        let name = node.tag_name().name();
+        effects[3] |= name == "image";
+        effects[4] |= name == "tspan";
+        effects[5] |= name == "use";
+    }
+    let mut notes = effects
+        .into_iter()
+        .zip([
+            "filter effects",
+            "masks",
+            "clip paths",
+            "embedded images",
+            "tspan styling and positioning",
+            "use references",
+        ])
+        .filter(|(present, _)| *present)
+        .map(|(_, effect)| {
+            format!("SVG PNG fallback does not fully render {effect}; retained in SVG.")
+        })
+        .collect::<Vec<_>>();
+    if element_count > SVG_FALLBACK_ELEMENT_LIMIT {
+        notes.push("SVG PNG fallback exceeds its element budget; retained in SVG.".into());
+    }
+    notes
+}
+
 /// Parse a self-contained passive SVG for subsequent rendering.
 pub fn parse_safe_svg(svg: &str) -> Result<Document<'_>, String> {
     let document = bounded_xml(svg).ok_or("SVG is malformed or exceeds its resource limit")?;
