@@ -162,7 +162,11 @@ pub(super) fn ellipse_mask(
     }
     let step_count = ((horizontal.max(vertical) / 0.1).sqrt() * std::f32::consts::PI)
         .ceil()
-        .clamp(32.0, 512.0) as usize;
+        .max(32.0);
+    if step_count > 512.0 {
+        return Err(());
+    }
+    let step_count = step_count as usize;
     let polygon: Vec<_> = (0..step_count)
         .map(|index| {
             let angle = std::f32::consts::TAU * index as f32 / step_count as f32;

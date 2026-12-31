@@ -396,7 +396,7 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | Border sides and independent corner radii | Boxes and supported shapes, text and picture outlines | Strokes and paths | Editable lines or freeform geometry |
 | One outer and one inset `box-shadow` with zero spread | Supported shapes and boxes | SVG filters | Native editable effects |
 | `opacity` | Fills and strokes | Paint alpha | Native paint transparency |
-| `object-fit`, `object-position`, `clip-path: inset()` and `polygon()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and polygon mask |
+| `object-fit`, `object-position`, `clip-path: inset()`, `polygon()`, `circle()`, `ellipse()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and mask |
 | `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures, explicit groups and translated subtrees | Transformed geometry | Uniform scaling of explicit groups stays editable. Unsupported text scaling and shear are diagnosed. |
 | `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
 | `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |

@@ -217,7 +217,11 @@ pub(crate) fn extract_layout_node(
             Err(()) => cx.diagnostic(
                 styled,
                 DiagnosticLevel::Advisory,
-                "unsupported CSS clip-path: the clipped polygon exceeds 1024 vertices".into(),
+                if style.clip_ellipse.is_some() {
+                    "unsupported CSS clip-path: the clipped ellipse exceeds the mask approximation budget"
+                } else {
+                    "unsupported CSS clip-path: the clipped polygon exceeds 1024 vertices"
+                }.into(),
             ),
         }
     }
