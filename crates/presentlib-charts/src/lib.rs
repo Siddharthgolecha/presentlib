@@ -1041,7 +1041,7 @@ mod tests {
             ..Default::default()
         };
 
-        let package = build_ooxml_chartex(&spec, 1).unwrap();
+        let package = build_ooxml_chartex(&spec, 1, None).unwrap();
         assert!(
             package
                 .chart_xml
