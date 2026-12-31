@@ -1695,6 +1695,24 @@ mod tests {
     }
 
     #[test]
+    fn solid_and_gradient_scanlines_charge_edge_work_before_blending() {
+        let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
+        for gradient in [false, true] {
+            let mut image = RgbaImage::new(16, 16);
+            let mut canvas = Canvas::new(&mut image);
+            canvas.scan_work = 1;
+            let color = Rgba([90, 100, 110, 255]);
+            if gradient {
+                fill_gradient_rings(&mut canvas, &[&ring], FillRule::NonZero, |_| Some(color));
+            } else {
+                fill_rings(&mut canvas, &[&ring], FillRule::NonZero, color);
+            }
+            assert_eq!(canvas.remaining(), 0);
+            assert!(image.pixels().all(|pixel| pixel[3] == 0));
+        }
+    }
+
+    #[test]
     fn external_images_are_not_resolved_by_the_fallback() {
         let svg = r#"<svg viewBox="0 0 20 10"><image href="https://example.invalid/a.png" width="20" height="10"/></svg>"#;
         let (png, notes) =
