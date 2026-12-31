@@ -92,12 +92,16 @@ impl SheetParser<'_> {
                     .is_some_and(|keyword| keyword.eq_ignore_ascii_case("@import"))
                 {
                     if !self.saw_non_import_rule {
-                        if let Some(path) = parse_import(prelude[7..].trim()) {
+                        if let Some((path, layer)) = parse_import(prelude[7..].trim()) {
                             if self.sheet.imports.len() < 64 {
+                                if let Some(name) = &layer {
+                                    self.register_layer(name);
+                                }
                                 self.sheet.imports.push(CssImport {
                                     path,
                                     span: self.span(input),
                                     preceding_layers: self.sheet.layer_order.len(),
+                                    layer,
                                 });
                             } else {
                                 self.notice(input, "CSS stylesheet exceeds the import limit");
@@ -479,7 +483,7 @@ fn valid_container_name(name: &str) -> bool {
             .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '_' | '-'))
 }
 
-fn parse_import(input: &str) -> Option<String> {
+fn parse_import(input: &str) -> Option<(String, Option<String>)> {
     let input = input.trim();
     let (path, rest) = if input
         .get(..4)
@@ -496,15 +500,31 @@ fn parse_import(input: &str) -> Option<String> {
         let end = input[1..].find(quote)? + 1;
         (&input[1..end], input[end + 1..].trim())
     };
-    if !rest.is_empty()
-        || path.is_empty()
+    let layer = if rest.is_empty() {
+        None
+    } else {
+        if rest.len() < 7
+            || !rest
+                .get(..6)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("layer("))
+            || !rest.ends_with(')')
+        {
+            return None;
+        }
+        let name = rest.get(6..rest.len() - 1)?.trim();
+        if !valid_layer_name(name) {
+            return None;
+        }
+        Some(name.to_owned())
+    };
+    if path.is_empty()
         || path.contains(['\\', ':', '\0'])
         || Path::new(path).is_absolute()
         || path.starts_with('#')
     {
         return None;
     }
-    Some(path.to_owned())
+    Some((path.to_owned(), layer))
 }
 
 fn valid_layer_name(name: &str) -> bool {
@@ -1222,9 +1242,26 @@ mod tests {
         );
         assert_eq!(sheet.imports.len(), 1);
         assert_eq!(sheet.imports[0].path, "theme/base.css");
+        assert_eq!(sheet.imports[0].layer, None);
         assert_eq!(sheet.layer_order, ["reset", "theme"]);
         assert_eq!(sheet.rules[0].layer.as_deref(), Some("theme"));
         assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn parses_named_import_layers_and_rejects_other_modifiers() {
+        let sheet = parse_stylesheet(
+            "@import 'theme.css' LaYeR(theme); @import url('base.css') layer(reset.colors);",
+        );
+        assert_eq!(sheet.imports.len(), 2);
+        assert_eq!(sheet.imports[0].layer.as_deref(), Some("theme"));
+        assert_eq!(sheet.imports[1].layer.as_deref(), Some("reset.colors"));
+        assert_eq!(sheet.layer_order, ["theme", "reset", "reset.colors"]);
+        assert!(sheet.diagnostics.is_empty());
+
+        let invalid = parse_stylesheet("@import 'theme.css' layer(theme) screen;");
+        assert!(invalid.imports.is_empty());
+        assert_eq!(invalid.diagnostics.len(), 1);
     }
 
     #[test]
