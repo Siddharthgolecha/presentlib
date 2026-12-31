@@ -20,16 +20,22 @@ fn css_object_position_accepts_edge_offsets_and_keeps_transform_origin_pair_sema
         </slide></deck>"#,
     );
     let image = &laid.slides[0].root.children[0];
-    assert_eq!(image.style.object_position, Some([
-        presentlib_ir::Length::Pt(12.0),
-        presentlib_ir::Length::Pt(8.0),
-    ]));
+    assert_eq!(
+        image.style.object_position,
+        Some([
+            presentlib_ir::Length::Pt(12.0),
+            presentlib_ir::Length::Pt(8.0),
+        ])
+    );
     assert_eq!(image.style.object_position_from_end, [true, true]);
     let origin = &laid.slides[0].root.children[1];
-    assert_eq!(origin.style.transform_origin, Some([
-        presentlib_ir::Length::Percent(100.0),
-        presentlib_ir::Length::Pt(12.0),
-    ]));
+    assert_eq!(
+        origin.style.transform_origin,
+        Some([
+            presentlib_ir::Length::Percent(100.0),
+            presentlib_ir::Length::Pt(12.0),
+        ])
+    );
 }
 
 #[test]

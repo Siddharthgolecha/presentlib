@@ -366,8 +366,14 @@ fn edge_relative_picture_position_keeps_asymmetric_crop_in_svg_and_pptx() {
     assert_eq!(image_node.image_content_rect.unwrap().x, 0.0);
     assert_eq!(image_node.image_content_rect.unwrap().y, 0.0);
     let [top, right, bottom, left] = image_node.image_src_rect.expect("edge crop");
-    assert!((left - 0.51111114).abs() < 0.0001, "crop {top} {right} {bottom} {left}");
-    assert!((top - 0.31111112).abs() < 0.0001, "crop {top} {right} {bottom} {left}");
+    assert!(
+        (left - 0.51111114).abs() < 0.0001,
+        "crop {top} {right} {bottom} {left}"
+    );
+    assert!(
+        (top - 0.31111112).abs() < 0.0001,
+        "crop {top} {right} {bottom} {left}"
+    );
     assert!(right.abs() < 0.0001 && bottom.abs() < 0.0001);
 
     let previews = render_deck_svgs(
@@ -378,11 +384,18 @@ fn edge_relative_picture_position_keeps_asymmetric_crop_in_svg_and_pptx() {
         },
     );
     assert!(previews[0].contains("<image "), "{}", previews[0]);
-    assert!(previews[0].contains("x=\"-92.00\" y=\"-28.00\" width=\"180.00\" height=\"90.00\""), "{}", previews[0]);
+    assert!(
+        previews[0].contains("x=\"-92.00\" y=\"-28.00\" width=\"180.00\" height=\"90.00\""),
+        "{}",
+        previews[0]
+    );
 
     let pptx = render_pptx_bytes(&layout, Some(assets.path())).unwrap();
     let xml = part(&pptx, "ppt/slides/slide1.xml");
-    assert!(xml.contains(r#"<a:srcRect l="51111" t="31111" r="0" b="0"/>"#), "{xml}");
+    assert!(
+        xml.contains(r#"<a:srcRect l="51111" t="31111" r="0" b="0"/>"#),
+        "{xml}"
+    );
 }
 
 #[test]

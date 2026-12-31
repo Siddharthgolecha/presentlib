@@ -257,8 +257,11 @@ fn parse_object_position(value: &str) -> Option<([Length; 2], [bool; 2])> {
             _ => return None,
         };
         let length = parse_length(offset).ok()?;
-        matches!(length, Length::Pt(n) | Length::Percent(n) if n.is_finite())
-            .then_some((horizontal, matches!(edge, "right" | "bottom"), length))
+        matches!(length, Length::Pt(n) | Length::Percent(n) if n.is_finite()).then_some((
+            horizontal,
+            matches!(edge, "right" | "bottom"),
+            length,
+        ))
     }
 
     let mut x = None;
@@ -266,34 +269,32 @@ fn parse_object_position(value: &str) -> Option<([Length; 2], [bool; 2])> {
     let mut x_from_end = false;
     let mut y_from_end = false;
     let mut index = 0;
+    let mut centered = false;
     while index < tokens.len() {
         let edge = tokens[index].to_ascii_lowercase();
         if edge == "center" {
-            if index + 1 != tokens.len() {
+            if centered {
                 return None;
             }
-            // A third/fourth `center` fills the only axis not already specified.
-            match (x.is_some(), y.is_some()) {
-                (false, true) => x = Some(Length::Percent(50.0)),
-                (true, false) => y = Some(Length::Percent(50.0)),
-                _ => return None,
-            }
+            centered = true;
             index += 1;
             continue;
         }
         let edge = edge.as_str();
         let (horizontal, from_end, value, consumed) = match edge {
             "left" | "right" | "top" | "bottom" => {
-                if index + 1 == tokens.len() {
-                    return None;
-                }
-                let next = tokens[index + 1].to_ascii_lowercase();
-                if matches!(next.as_str(), "left" | "right" | "top" | "bottom" | "center") {
+                let next = tokens
+                    .get(index + 1)
+                    .map(|token| token.to_ascii_lowercase());
+                if let Some(next) = next
+                    .as_deref()
+                    .filter(|next| !matches!(*next, "left" | "right" | "top" | "bottom" | "center"))
+                {
+                    let (horizontal, from_end, value) = edge_offset(edge, next)?;
+                    (horizontal, from_end, value, 2)
+                } else {
                     let (horizontal, from_end, value) = edge_offset(edge, "0")?;
                     (horizontal, from_end, value, 1)
-                } else {
-                    let (horizontal, from_end, value) = edge_offset(edge, &next)?;
-                    (horizontal, from_end, value, 2)
                 }
             }
             _ => return None,
@@ -309,6 +310,9 @@ fn parse_object_position(value: &str) -> Option<([Length; 2], [bool; 2])> {
             y_from_end = from_end;
         }
         index += consumed;
+    }
+    if centered && (x.is_some() == y.is_some()) {
+        return None;
     }
     Some((
         [
@@ -415,7 +419,10 @@ mod position_tests {
         );
         assert_eq!(
             parse_object_position("right 25% bottom -10%"),
-            Some(([Length::Percent(25.0), Length::Percent(-10.0)], [true, true]))
+            Some((
+                [Length::Percent(25.0), Length::Percent(-10.0)],
+                [true, true]
+            ))
         );
         assert_eq!(
             parse_object_position("left 12pt top 8pt"),
@@ -430,17 +437,24 @@ mod position_tests {
         );
         assert_eq!(
             parse_object_position("25% 75%"),
-            Some(([Length::Percent(25.0), Length::Percent(75.0)], [false, false]))
+            Some((
+                [Length::Percent(25.0), Length::Percent(75.0)],
+                [false, false]
+            ))
         );
         assert_eq!(parse_object_position("right 12pt bottom 8pt extra"), None);
         assert_eq!(parse_object_position("right 12pt left 8pt"), None);
-        assert_eq!(parse_object_position("right 12pt bottom"), None);
+        assert_eq!(
+            parse_object_position("right 12pt bottom"),
+            Some(([Length::Pt(12.0), Length::Pt(0.0)], [true, true]))
+        );
+        assert_eq!(
+            parse_object_position("center top 8pt"),
+            Some(([Length::Percent(50.0), Length::Pt(8.0)], [false, false]))
+        );
         assert_eq!(
             parse_object_position("right 12pt center"),
-            Some((
-                [Length::Pt(12.0), Length::Percent(50.0)],
-                [true, false],
-            ))
+            Some(([Length::Pt(12.0), Length::Percent(50.0)], [true, false],))
         );
         assert_eq!(
             parse_position("right 12pt"),
