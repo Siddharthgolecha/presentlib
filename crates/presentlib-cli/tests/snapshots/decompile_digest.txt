@@ -180,45 +180,45 @@ crates/presentlib-cli/tests/fixtures/features/v060_features.html
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/charts_gallery.html
  hybrid split=false
-  deck.html: len=33723 hash=ac85668a5c99a415
+  deck.html: len=33846 hash=02ea65682a49d831
   styles.css: len=8038 hash=18608dbf4f96fc8f
-  data.js: len=9043 hash=ecce79f8bc7e3801
+  data.js: len=9136 hash=f6c5fad6347f7ac3
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid split=true
   deck.html: len=269 hash=cd91553a7b1f7b86
   styles.css: len=8038 hash=18608dbf4f96fc8f
-  data.js: len=9043 hash=ecce79f8bc7e3801
+  data.js: len=9136 hash=f6c5fad6347f7ac3
   slides/slide-01.html: len=9556 hash=8021e3f8cddded2f
-  slides/slide-02.html: len=12926 hash=bfeb9d98bbb6c8bf
-  slides/slide-03.html: len=10534 hash=47e4fbfd3c10d388
+  slides/slide-02.html: len=12965 hash=408f29996048f2f9
+  slides/slide-03.html: len=10612 hash=913b5f13230888d4
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=false
-  deck.html: len=33948 hash=15d60a4fa9104133
+  deck.html: len=34071 hash=724fa3b3ee125437
   styles.css: len=8038 hash=18608dbf4f96fc8f
   exact-overrides.css: len=12944 hash=405dc1a8a72b3dba
-  data.js: len=9043 hash=ecce79f8bc7e3801
+  data.js: len=9136 hash=f6c5fad6347f7ac3
   warnings: len=2 hash=09612b07b5ecb5a5
  hybrid+exact split=true
   deck.html: len=324 hash=83ddd45d9a52cae1
   styles.css: len=8038 hash=18608dbf4f96fc8f
   exact-overrides.css: len=12944 hash=405dc1a8a72b3dba
-  data.js: len=9043 hash=ecce79f8bc7e3801
+  data.js: len=9136 hash=f6c5fad6347f7ac3
   slides/slide-01.html: len=9589 hash=ed720cab7944b68c
-  slides/slide-02.html: len=12960 hash=d333bb8f232ab451
-  slides/slide-03.html: len=10637 hash=44e694d16d68a09c
+  slides/slide-02.html: len=12999 hash=3736f9e02a4bb91f
+  slides/slide-03.html: len=10715 hash=bbb017191ccc6b9c
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=false
-  deck.html: len=33084 hash=f7b07a28b467d44a
+  deck.html: len=33195 hash=b45c81e2fbc40972
   styles.css: len=13760 hash=bb81ae38a34e6da9
-  data.js: len=9043 hash=ecce79f8bc7e3801
+  data.js: len=9136 hash=f6c5fad6347f7ac3
   warnings: len=2 hash=09612b07b5ecb5a5
  exact split=true
   deck.html: len=269 hash=cd91553a7b1f7b86
   styles.css: len=13760 hash=bb81ae38a34e6da9
-  data.js: len=9043 hash=ecce79f8bc7e3801
+  data.js: len=9136 hash=f6c5fad6347f7ac3
   slides/slide-01.html: len=9451 hash=d0748022006e077b
-  slides/slide-02.html: len=12830 hash=672e5d1dd8ca7376
-  slides/slide-03.html: len=10172 hash=9d3c933e289d2808
+  slides/slide-02.html: len=12865 hash=24afb6ae00ac90c4
+  slides/slide-03.html: len=10242 hash=64cf483e8ed3c94c
   warnings: len=2 hash=09612b07b5ecb5a5
 examples/smartart_gallery.html
  hybrid split=false
