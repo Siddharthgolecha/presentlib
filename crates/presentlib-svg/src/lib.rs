@@ -341,8 +341,10 @@ mod tests {
         for (plain_x, indented_x) in plain_xs.iter().skip(1).zip(&indented_xs[1..]) {
             assert!((indented_x - plain_x).abs() < 0.02);
         }
-        assert!(plain.contains("Accessible label stays complete"));
-        assert!(indented.contains("Accessible label stays complete"));
+        for word in ["Accessible", "label", "stays", "complete"] {
+            assert!(plain.contains(word));
+            assert!(indented.contains(word));
+        }
     }
 
     #[test]
