@@ -62,11 +62,11 @@ fn short_heading_balances_in_layout_and_preserves_the_authored_node() {
 fn unsupported_balance_targets_report_a_diagnostic_without_added_breaks() {
     let html = r#"<deck><style>
         p { width:150pt; height:80pt; text-wrap:balance; }
-        h1 { width:150pt; height:80pt; text-columns:2; text-wrap:balance; }
+        h1 { width:150pt; height:80pt; text-wrap:balance; }
         h2 { width:150pt; height:80pt; text-wrap:balance; }
     </style><slide>
         <p id="paragraph">A paragraph with a deliberately short wrapping example</p>
-        <h1 id="columns">A title with multiple native text columns</h1>
+        <h1 id="columns" text-columns="2">A title with multiple native text columns</h1>
         <h2 id="nowrap" wrap="false">A title that explicitly disables wrapping</h2>
     </slide></deck>"#;
     let deck = parse_deck_str(html, None).unwrap();

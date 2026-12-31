@@ -1053,9 +1053,9 @@ fn balanced_headings_export_as_native_soft_breaks() {
     let heading = document
         .descendants()
         .find(|node| {
-            node.has_tag_name(("p", "sp"))
+            node.has_tag_name("sp")
                 && node.descendants().any(|child| {
-                    child.has_tag_name(("a", "t"))
+                    child.has_tag_name("t")
                         && child.text().is_some_and(|text| text.contains("alpha"))
                 })
         })
@@ -1063,9 +1063,9 @@ fn balanced_headings_export_as_native_soft_breaks() {
     let mut exported_text = String::new();
     let mut breaks = 0;
     for node in heading.descendants() {
-        if node.has_tag_name(("a", "t")) {
+        if node.has_tag_name("t") {
             exported_text.push_str(node.text().unwrap_or_default());
-        } else if node.has_tag_name(("a", "br")) {
+        } else if node.has_tag_name("br") {
             exported_text.push('\n');
             breaks += 1;
         }
