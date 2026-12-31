@@ -67,3 +67,10 @@ pre { overflow: auto; padding: 16px; font-size: 15px }
 @media (max-width: 900px) {
   .in { padding-bottom: 0 }
 }
+#choices { margin: auto; width: min(440px, 94vw); background: var(--frame); color: var(--ink); border: 1px solid var(--line); padding: 26px; line-height: 1.5 }
+#choices::backdrop { background: rgb(0 0 0 / 45%) }
+#choices form { float: right }
+#choices button { background: transparent; color: inherit; border: none; cursor: pointer; font-size: 24px; width: 32px }
+#choices h2 { font-size: 24px }
+#files > * { margin-top: 14px; display: block }
+#files a:not(.button) { text-decoration: underline }

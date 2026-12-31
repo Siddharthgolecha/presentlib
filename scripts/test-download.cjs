@@ -6,7 +6,7 @@ const source = fs.readFileSync('docs-assets/download/download.js', 'utf8');
 async function page(ua, assets, fail = false) {
   const elements = Object.fromEntries(['platform', 'arch', 'status', 'instructions'].map(id => [id, {value: '', textContent: '', innerHTML: '', addEventListener(type, fn) { this.change = fn; }}]));
   const fetch = async () => { if (fail) throw Error('offline'); return {ok: true, json: async () => ({tag_name: 'v1.2.3', assets: assets.map(name => ({name}))})}; };
-  for (const id of ['primary', 'action', 'install', 'verify']) elements[id] = {};
+  for (const id of ['primary', 'action', 'install', 'verify', 'choices', 'files']) elements[id] = {addEventListener() {}};
   elements.instructions.querySelector = () => null;
   vm.runInNewContext(source, {document: {getElementById: id => elements[id], querySelectorAll: () => []}, navigator: {userAgent: ua}, fetch, encodeURIComponent});
   await new Promise(resolve => setImmediate(resolve));
@@ -38,4 +38,12 @@ test('offline failure keeps platform selection and points to releases', async ()
   const e = await page('unknown', [], true);
   assert.match(e.status.textContent, /Could not load/);
   e.platform.value = 'mac'; e.platform.change(); assert.match(e.instructions.innerHTML, /brew install/);
+});
+test('the main Windows action targets a release file and prefers setup over ZIP', async () => {
+  const zip = 'presentlib-x86_64-pc-windows-gnu.zip';
+  const setup = 'presentlib-x86_64-pc-windows-gnu-setup.exe';
+  for (const assets of [[zip], [zip, setup]]) {
+    const e = await page('Windows Win64', assets);
+    assert.ok(e.primary.href.endsWith('/' + assets.at(-1)));
+  }
 });
