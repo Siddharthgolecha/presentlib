@@ -126,7 +126,7 @@ pub fn from_parse_error(error: &ParseError, entry: &str) -> Diagnostic {
 }
 
 /// Font substitutions are informational in both WASM diagnostic formats.
-pub(crate) fn core_level(diagnostic: &CoreDiagnostic) -> DiagnosticLevel {
+pub fn core_level(diagnostic: &CoreDiagnostic) -> DiagnosticLevel {
     if diagnostic.level == DiagnosticLevel::Warning
         && diagnostic.message.starts_with("missing-font:")
     {

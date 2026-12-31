@@ -1,0 +1,94 @@
+﻿name: SDK conformance
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  installed:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+        env:
+          GIT_DEFAULT_HASH: sha256
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: playground/package-lock.json
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          targets: wasm32-unknown-unknown, wasm32-wasip1
+      - run: cargo test --locked -p presentlib-sdk -p presentlib-wasm --lib
+      - run: cargo test --locked -p presentlib-sdk --test contract
+      - run: cargo build --locked -p presentlib-sdk --example conformance
+      - run: node examples/sdk/generate-types.cjs --check
+      - run: cargo build --locked -p presentlib-node
+      - name: Install wheel and platform-local npm tarball outside the checkout
+        run: |
+          mkdir -p "$RUNNER_TEMP/sdk"
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/sdk" crates/presentlib-py
+          python -m venv "$RUNNER_TEMP/sdk/py"
+          if [[ "$RUNNER_OS" = Windows ]]; then
+            cp target/debug/presentlib_node.dll crates/presentlib-node/presentlib_node.node
+            runner="$RUNNER_TEMP/sdk/py/Scripts/python.exe"
+          else
+            cp target/debug/libpresentlib_node.so crates/presentlib-node/presentlib_node.node
+            runner="$RUNNER_TEMP/sdk/py/bin/python"
+          fi
+          echo "SDK_PY=$runner" >> "$GITHUB_ENV"
+          npm pack ./crates/presentlib-node --pack-destination "$RUNNER_TEMP/sdk" --ignore-scripts
+          cd "$RUNNER_TEMP/sdk"
+          npm install --offline --ignore-scripts --no-audit --no-fund ./*.tgz
+          "$runner" -m pip install --no-index ./*.whl
+          cp "$GITHUB_WORKSPACE/examples/sdk/author.py" "$GITHUB_WORKSPACE/examples/sdk/wheel_smoke.py" "$GITHUB_WORKSPACE/examples/sdk/author.cjs" "$GITHUB_WORKSPACE/examples/sdk/author.ts" "$GITHUB_WORKSPACE/examples/sdk/native.ts" .
+          "$runner" -I author.py
+          "$runner" -I wheel_smoke.py
+          node author.cjs
+          node -e 'const {Presentation}=require("@presentlib/native");const d=new Presentation("Smoke");d.addSlide("overview").addTitle("heading","Editable text");if(d.pptxBytes().length<1000)process.exit(1)'
+          "$runner" "$GITHUB_WORKSPACE/examples/sdk/corpus.py" "$GITHUB_WORKSPACE/target/sdk-input"
+          SDK_NATIVE_ONLY=1 node "$GITHUB_WORKSPACE/examples/sdk/hosts.cjs" "$RUNNER_TEMP/sdk" "$GITHUB_WORKSPACE/target/sdk-input" "$GITHUB_WORKSPACE/target/sdk-parity"
+      - name: Check installed native packages against Rust
+        run: |
+          reference=target/debug/examples/conformance
+          if [[ "$RUNNER_OS" = Windows ]]; then
+            reference+=.exe
+          fi
+          "$SDK_PY" -I examples/sdk/parity.py --native-only target/sdk-input target/sdk-parity "$reference"
+      - name: Stage unpublished SDK packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: sdk-${{ runner.os }}-node-${{ matrix.node }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/sdk/*.whl
+            ${{ runner.temp }}/sdk/*.tgz
+      - name: Stage browser worker and check against clean packages
+        if: runner.os == 'Linux'
+        run: |
+          npm --prefix playground ci
+          python -m pip install -r playground/requirements-fonts.txt
+          npm --prefix playground run fonts
+          node playground/node_modules/@playwright/test/cli.js install --with-deps chromium
+          node playground/node_modules/typescript/bin/tsc --noEmit --strict --module node16 --target es2022 "$RUNNER_TEMP/sdk/author.ts" "$RUNNER_TEMP/sdk/native.ts"
+          cargo install wasm-bindgen-cli --version "$(python scripts/wasm-bindgen-version.py)" --locked
+          PLAYGROUND_DEBUG_HOOKS=1 bash scripts/build-wasm.sh
+          node playground/node_modules/typescript/bin/tsc --noEmit -p playground/tsconfig.json
+          node examples/sdk/hosts.cjs "$RUNNER_TEMP/sdk" target/sdk-input target/sdk-parity
+          "$SDK_PY" -I examples/sdk/parity.py target/sdk-input target/sdk-parity target/debug/examples/conformance
+      - name: Check static host security in the unified workspace
+        run: cargo test --locked -p presentlib-sdk --features native --test contract

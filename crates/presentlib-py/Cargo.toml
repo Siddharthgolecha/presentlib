@@ -16,6 +16,7 @@ extension-module = ["pyo3/extension-module"]
 workspace = true
 
 [dependencies]
+serde_json.workspace = true
 presentlib-ir.workspace = true
 presentlib-parse.workspace = true
 presentlib-style.workspace = true
@@ -26,3 +27,7 @@ pyo3.workspace = true
 
 [dev-dependencies]
 zip.workspace = true
+
+[dependencies.presentlib-sdk]
+path = "../presentlib-sdk"
+features = ["native"]

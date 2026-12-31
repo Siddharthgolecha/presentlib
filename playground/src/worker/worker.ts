@@ -158,8 +158,14 @@ async function handleMessage(event: MessageEvent<WorkerRequest>): Promise<void> 
         break;
       }
 
+      case "sdkCompile": {
+        postResponse({ type: "ok", id: req.id, data: JSON.parse(compiler.compileRequest(req.json)) });
+        break;
+      }
       case "pptx": {
-        const bytes = compiler.compilePptx(JSON.stringify(await scripts.expand(req.request)));
+        const bytes = "document" in req.request
+          ? compiler.compileDocument(JSON.stringify(req.request.document))
+          : compiler.compilePptx(JSON.stringify(await scripts.expand(req.request)));
         const copy = new Uint8Array(bytes.byteLength);
         copy.set(bytes);
         const buffer = copy.buffer as ArrayBuffer;

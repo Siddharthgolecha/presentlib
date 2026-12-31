@@ -115,7 +115,8 @@ export type CompileOutcome =
 export type WorkerRequest =
   | { type: "init"; id: number; wasmUrl?: string; debug?: boolean }
   | { type: "compile"; id: number; request: CompileRequest }
-  | { type: "pptx"; id: number; request: CompileRequest }
+  | { type: "sdkCompile"; id:number; json:string }
+  | { type: "pptx"; id: number; request: CompileRequest | { document: unknown } }
   | { type: "preparePlayback"; id: number; revision: number; index: number; mode: LayerMode }
   | { type: "addAsset"; id: number; path: string; bytes: ArrayBuffer }
   | { type: "removeAsset"; id: number; path: string }

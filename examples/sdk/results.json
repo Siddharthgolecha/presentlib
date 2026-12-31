@@ -1,0 +1,21 @@
+{"version":1,"title":"Quarterly results","slides":[
+  {"id":"overview","fade":true,"notes":"Review both metrics.","children":[
+    {"kind":"h1","id":"heading","text":"Quarterly results"},
+    {"kind":"row","id":"metrics","attrs":{"gap":"16pt"},"children":[
+      {"kind":"p","id":"revenue","attrs":{"flex":"1"},"text":"Revenue grew by 12%"},
+      {"kind":"p","id":"margin","attrs":{"flex":"1"},"text":"Operating margin increased"}
+    ]}
+  ]},
+  {"id":"details","children":[
+    {"kind":"h1","id":"detailHeading","attrs":{"animate":"fade"},"text":"Revenue by quarter"},
+    {"kind":"grid","id":"comparison","attrs":{"columns":"2","gap":"12pt","flex":"1"},"children":[
+      {"kind":"table","id":"data","children":[
+        {"kind":"tr","id":"quarters","children":[{"kind":"td","id":"q1","text":"Q1"},{"kind":"td","id":"q2","text":"Q2"}]},
+        {"kind":"tr","id":"totals","children":[{"kind":"td","id":"base","text":"100"},{"kind":"td","id":"current","text":"112"}]}
+      ]},
+      {"kind":"chart","id":"trend","attrs":{"kind":"column","categories":"Q1,Q2"},"children":[
+        {"kind":"series","id":"sales","attrs":{"name":"Sales","values":"100,112"}}
+      ]}
+    ]}
+  ]}
+]}

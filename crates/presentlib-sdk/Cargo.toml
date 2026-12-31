@@ -1,0 +1,31 @@
+[package]
+name = "presentlib-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared presentation compiler session and authoring API"
+[lints]
+workspace = true
+
+[features]
+default = []
+native = ["presentlib-parse/script"]
+
+[dependencies]
+base64 = "0.22"
+presentlib-ir.workspace = true
+presentlib-fonts.workspace = true
+# Raw path (not `workspace = true`): `default-features = false` drops the QuickJS `script`
+# feature, which cannot be built for the browser, and the workspace entry keeps defaults on.
+presentlib-parse = { path = "../presentlib-parse", default-features = false }
+presentlib-style.workspace = true
+presentlib-layout.workspace = true
+presentlib-pptx.workspace = true
+presentlib-svg.workspace = true
+cosmic-text.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+
+[dev-dependencies]
+zip.workspace = true

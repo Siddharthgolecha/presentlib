@@ -205,10 +205,18 @@ export class PresentlibClient {
     });
   }
 
+  /** Compile an isolated, versioned request inside the existing worker. */
+  async compileRequest(request: import("../../../crates/presentlib-node/spec").SdkRequest): Promise<import("../../../crates/presentlib-node/index").SdkResult> {
+    if (this.isDisposed) throw new Error("Client is disposed");
+    if (this._status === "loading" || this._status === "recovering") await this.ready();
+    if (this.isDisposed) throw new Error("Client is disposed");
+    return this.sendRequest({ type:"sdkCompile", json:JSON.stringify(request) });
+  }
+
   /**
    * Compiles HTML into a binary PowerPoint (.pptx) file.
    */
-  async exportPptx(req: CompileRequest): Promise<{ bytes: Uint8Array; diagnostics: Diagnostic[] }> {
+  async exportPptx(req: CompileRequest | { document: unknown }): Promise<{ bytes: Uint8Array; diagnostics: Diagnostic[] }> {
     if (this.isDisposed) throw new Error("Client is disposed");
     if (this._status === "loading" || this._status === "recovering") {
       await this.ready();

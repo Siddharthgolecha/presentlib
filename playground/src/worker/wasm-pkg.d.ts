@@ -23,6 +23,8 @@ declare module "*presentlib_wasm.js" {
     fonts(): string;
     compile(requestJson: string): string;
     preparePlayback(revision: number, index: number, modeJson: string): string;
+    compileRequest(json: string): string;
+    compileDocument(documentJson: string): Uint8Array;
     compilePptx(requestJson: string): Uint8Array;
     debugTrap?(): void;
     inspect(requestJson: string): string;
@@ -53,6 +55,8 @@ declare module "../wasm/pkg/presentlib_wasm.js" {
     fonts(): string;
     compile(requestJson: string): string;
     preparePlayback(revision: number, index: number, modeJson: string): string;
+    compileRequest(json: string): string;
+    compileDocument(documentJson: string): Uint8Array;
     compilePptx(requestJson: string): Uint8Array;
     debugTrap?(): void;
     inspect(requestJson: string): string;

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### SDK preview
+
+- Author slides from Rust, Python, Node.js/TypeScript, or the browser worker using the same Rust compiler. Static HTML/CSS and typed documents share a pipeline for editable PPTX, SVG previews, layout inspection, and lint diagnostics.
+- Build decks in the existing Python module with `Presentation`, `Slide`, and `Container`, including native tables, charts, notes, and virtual assets. The wheel includes type hints; existing source APIs remain available.
+- Compile [version 1 SDK requests](docs/sdk/public-contract.md) asynchronously through the private native Node addon or the existing browser worker. The [SDK examples](examples/sdk/README.md) cover local installation and migration.
+
 ### Added
 
 - Gate CSS rules with `@supports` declaration conditions and use `revert-layer` to recover lower-layer declarations and custom properties.

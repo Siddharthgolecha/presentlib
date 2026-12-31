@@ -12,6 +12,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+presentlib-sdk = {path = "../presentlib-sdk", features = ["native"]}
 presentlib-ir.workspace = true
 presentlib-parse.workspace = true
 presentlib-style.workspace = true

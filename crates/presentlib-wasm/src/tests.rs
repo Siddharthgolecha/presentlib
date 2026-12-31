@@ -896,3 +896,24 @@ fn legacy_lint_treats_font_substitution_as_informational() {
         diagnostic.code == "missing-font" && diagnostic.severity == Severity::Info
     }));
 }
+
+#[test]
+fn document_binding_matches_native_package_parts() {
+    let json = include_str!("../../../examples/sdk/results.json");
+    let mut compiler = crate::Compiler::new();
+    let bytes = compiler.compile_document(json).expect("worker export");
+    let native = presentlib_sdk::build_document(json).expect("native export");
+    let mut web = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut rust = zip::ZipArchive::new(Cursor::new(native)).unwrap();
+    assert_eq!(web.len(), rust.len());
+    for index in 0..web.len() {
+        let mut file = web.by_index(index).unwrap();
+        let part = file.name().unwrap().into_owned();
+        let mut a = Vec::new();
+        let mut b = Vec::new();
+        std::io::copy(&mut file, &mut a).unwrap();
+        std::io::copy(&mut rust.by_name(&part).unwrap(), &mut b).unwrap();
+
+        assert_eq!(a, b, "{part}");
+    }
+}

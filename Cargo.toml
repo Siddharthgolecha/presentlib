@@ -20,6 +20,8 @@ members = [
     "crates/presentlib-svg",
     "crates/presentlib-cli",
     "crates/presentlib-py",
+    "crates/presentlib-node",
+    "crates/presentlib-sdk",
     "crates/presentlib-wasm",
 ]
 
