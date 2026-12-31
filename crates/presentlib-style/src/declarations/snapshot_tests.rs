@@ -218,6 +218,7 @@ fn stable_style_dump(style: &ComputedStyle) -> String {
         .replace("grid_template_rows_subgrid: false, ", "")
         .replace("text_indent: None, ", "")
         .replace("text_wrap_balance: false, ", "")
+        .replace("picture_drop_shadow: None, ", "")
 }
 
 #[test]

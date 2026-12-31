@@ -25,13 +25,9 @@ fn drop_shadow_exports_as_native_effect_and_rejects_unsupported_filters() {
         #transparent { filter:drop-shadow(3pt 4pt); background:transparent; }
         img { filter:drop-shadow(3pt 4pt); }
     </style><slide><shape id="good"/><shape id="chain"/>
-        <shape id="transparent"/><img src="unused.png"/></slide></deck>"#;
+        <shape id="transparent"/><img id="image" src="unused.png"/></slide></deck>"#;
     let layout = lay_out(html);
-    for diagnostic in [
-        "drop-shadow() requires an opaque solid shape",
-        "image-alpha",
-        "blur(2pt)",
-    ] {
+    for diagnostic in ["drop-shadow() requires an opaque solid shape", "blur(2pt)"] {
         assert!(
             layout
                 .diagnostics
@@ -48,11 +44,68 @@ fn drop_shadow_exports_as_native_effect_and_rejects_unsupported_filters() {
         xml.contains(r#"<a:outerShdw blurRad="50800" dist="63500""#),
         "{xml}"
     );
+    assert!(
+        !layout.diagnostics.iter().any(|item| {
+            item.node_id.as_deref() == Some("image") && item.message.contains("drop-shadow")
+        }),
+        "image drop-shadow should be accepted: {:?}",
+        layout.diagnostics
+    );
     let svg = presentlib_svg::render_deck_svgs(&layout, Default::default());
     assert!(
         svg[0].contains(r#"stdDeviation="2.0000""#)
             && svg[0].contains(r##"flood-color="#123456""##)
     );
+}
+
+#[test]
+fn transparent_cropped_png_drop_shadow_filters_clipped_alpha_and_stays_a_picture() {
+    let dir = std::env::temp_dir().join(format!(
+        "presentlib-pptx-picture-drop-shadow-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("transparent-crop.png"),
+        include_bytes!("../../testdata/transparent-crop.png"),
+    )
+    .unwrap();
+    let html = r##"<deck><slide><img src="transparent-crop.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.1 0.2 0.1 0.2" style="filter:drop-shadow(3pt 4pt 2pt #123456)"/></slide></deck>"##;
+    let deck = parse_deck_str(html, Some(&dir)).unwrap();
+    let layout = presentlib_layout::layout_deck_with(
+        &style_deck(&deck),
+        presentlib_layout::LayoutOptions {
+            base_dir: Some(&dir),
+            ..Default::default()
+        },
+    );
+    let svg = presentlib_svg::render_deck_svgs(
+        &layout,
+        presentlib_svg::SvgOptions {
+            base_dir: Some(dir.clone()),
+            ..Default::default()
+        },
+    )
+    .remove(0);
+    let filter_group = svg.find("<g filter=\"url(#shadow-").unwrap();
+    let clip_group = svg.find("<g clip-path=\"url(#img-clip-").unwrap();
+    let image = svg.find("<image ").unwrap();
+    assert!(
+        filter_group < clip_group && clip_group < image,
+        "shadow must filter the already-clipped image: {svg}"
+    );
+    assert!(svg.contains("in=\"SourceAlpha\""), "{svg}");
+    assert!(svg.contains("flood-color=\"#123456\""), "{svg}");
+
+    let mut archive = open_zip(render_pptx_bytes(&layout, Some(&dir)).unwrap());
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert_eq!(xml.matches("<p:pic>").count(), 1, "{xml}");
+    assert!(xml.contains("<a:effectLst><a:outerShdw"), "{xml}");
+    assert!(
+        xml.contains(r#"<a:srcRect l="20000" t="10000" r="20000" b="10000"/>"#),
+        "{xml}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]

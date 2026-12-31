@@ -513,6 +513,7 @@ fn parse_image_style(
     ctx: &ParseContext<'_, '_>,
 ) -> (ElementStyle, bool) {
     let mut style = parse_shape_style(Some(sp_pr), ctx.theme, clr_ovr);
+    style.picture_drop_shadow = style.box_shadow.take();
     let (pic_shape, is_custom_geom) = detect_shape_kind(Some(sp_pr), &mut style, rect);
     if matches!(pic_shape, ShapeKind::Circle | ShapeKind::Ellipse) {
         style.border_radius_pt = rect.width.min(rect.height) * 0.5;

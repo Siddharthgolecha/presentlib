@@ -243,6 +243,20 @@ impl SvgRenderer<'_> {
     }
 
     pub(crate) fn shadow_filter(&mut self, ln: &LayoutNode) -> String {
+        self.shadow_filter_for(ln, ln.style.box_shadow, ln.style.inner_shadow)
+    }
+
+    /// Filter the already-clipped alpha of an image for CSS `drop-shadow()`.
+    pub(crate) fn picture_drop_shadow_filter(&mut self, ln: &LayoutNode) -> String {
+        self.shadow_filter_for(ln, ln.style.picture_drop_shadow, ln.style.inner_shadow)
+    }
+
+    fn shadow_filter_for(
+        &mut self,
+        ln: &LayoutNode,
+        outer: Option<presentlib_ir::Shadow>,
+        inner: Option<presentlib_ir::Shadow>,
+    ) -> String {
         use std::fmt::Write;
         const MAX_SHADOW_BLUR_PT: f32 = 256.0;
         const MAX_SHADOW_OFFSET_PT: f32 = 512.0;
@@ -265,10 +279,7 @@ impl SvgRenderer<'_> {
             };
             s
         };
-        let (outer, inner) = (
-            ln.style.box_shadow.map(clamp_shadow),
-            ln.style.inner_shadow.map(clamp_shadow),
-        );
+        let (outer, inner) = (outer.map(clamp_shadow), inner.map(clamp_shadow));
         if (outer.is_none() && inner.is_none())
             || !ln.rect.x.is_finite()
             || !ln.rect.y.is_finite()
