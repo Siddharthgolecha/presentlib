@@ -618,6 +618,10 @@ Rotation applies to text, shapes and pictures, and to an explicit `<group>` as a
 ![Slide 6 of the layout deck: a navy-to-blue linear gradient card with 657 million people without electricity, a teal-to-navy radial gradient card with 73.6% internet use, a white card with a drop shadow and a rotated orange tag reading Sub-Saharan Africa, and four border samples below](../images/guide/02-layout-and-styling/visual-styling.png)
 *Slide 6: gradients, a shadow, a rotated tag and four border styles. Each one is a native PowerPoint fill, outline or rotation.*
 
+The [sunrise briefing example](../../examples/guide/02-layout-and-styling/editable-paint.html) combines a diagonal gradient, `drop-shadow()` on a solid shape, and an elliptical crop on a photo. The fill, shadow, and picture mask remain editable in PowerPoint.
+
+![Sunrise briefing with a rectangular diagonal gradient, a shadow under a white label, and an elliptical image of Earth's horizon](../images/guide/02-layout-and-styling/editable-paint.png)
+
 ---
 
 ## Modern CSS
