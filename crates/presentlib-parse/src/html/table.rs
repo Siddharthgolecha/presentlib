@@ -813,6 +813,7 @@ fn collect_raw_table_rows(
     out: &mut Vec<Vec<RawCell>>,
 ) {
     let siblings = source_siblings(nodes);
+    let mut direct_group_start = None;
     for (index, el) in nodes.iter().filter_map(as_element).enumerate() {
         let mut source_path = ancestors.to_vec();
         source_path.push(SourceBranch {
@@ -820,8 +821,14 @@ fn collect_raw_table_rows(
             siblings: siblings.clone(),
         });
         match el.tag.as_str() {
-            "thead" | "tbody" | "tfoot" => collect_raw_table_rows(&el.children, &source_path, out),
+            "thead" | "tbody" | "tfoot" => {
+                resolve_zero_rowspans(out, direct_group_start.take());
+                let group_start = out.len();
+                collect_raw_table_rows(&el.children, &source_path, out);
+                resolve_zero_rowspans(out, Some(group_start));
+            }
             "tr" => {
+                direct_group_start.get_or_insert(out.len());
                 let cells = source_siblings(&el.children);
                 let row: Vec<_> = el
                     .children
@@ -838,11 +845,31 @@ fn collect_raw_table_rows(
                         parse_raw_cell(cell, path)
                     })
                     .collect();
-                if !row.is_empty() {
-                    out.push(row);
-                }
+                out.push(row);
             }
             _ => {}
+        }
+    }
+    resolve_zero_rowspans(out, direct_group_start);
+}
+
+/// Resolve HTML's `rowspan="0"` to the end of its row group, respecting the span cap.
+fn resolve_zero_rowspans(rows: &mut [Vec<RawCell>], group_start: Option<usize>) {
+    let Some(group_start) = group_start else {
+        return;
+    };
+    let group_end = rows.len();
+    for (row_index, row) in rows
+        .iter_mut()
+        .enumerate()
+        .take(group_end)
+        .skip(group_start)
+    {
+        let remaining_rows = (group_end - row_index).min(MAX_TABLE_SPAN);
+        for cell in row {
+            if cell.rowspan == 0 {
+                cell.rowspan = remaining_rows;
+            }
         }
     }
 }
@@ -896,12 +923,17 @@ fn parse_cell_padding(ce: &Element) -> Option<[f32; 4]> {
 }
 
 /// A `colspan`/`rowspan` attribute, clamped to `[1, MAX_TABLE_SPAN]`.
+/// Preserve zero for `rowspan`, where it means the end of the current row group.
 fn parse_span_attr(ce: &Element, key: &str) -> usize {
-    ce.attrs
+    let span = ce
+        .attrs
         .get(key)
-        .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(1)
-        .clamp(1, MAX_TABLE_SPAN)
+        .and_then(|v| v.trim().parse::<usize>().ok());
+    if key == "rowspan" && span == Some(0) {
+        0
+    } else {
+        span.unwrap_or(1).clamp(1, MAX_TABLE_SPAN)
+    }
 }
 
 /// A cell holds either a nested table or rich-text paragraphs.

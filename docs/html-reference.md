@@ -668,7 +668,7 @@ descriptions and conflicting attributes.
 | `zebra` | bare or `true` | off |
 | `col-widths` | comma-separated numbers | equal |
 
-Rows live in `tr` (inside `thead`, `tbody`, or `tfoot`, which sets PowerPoint `lastRow="1"`). `<caption>` adds an editable caption box above the table (or below with CSS `caption-side: bottom`). `<colgroup>` / `<col width="..." style="width: ...">` sets proportional column widths when `col-widths` is omitted. Cells are `th` (header, optional `scope="col|row"`) or `td`. Cells support `colspan`, `rowspan`, `bg` (fill), `color` (text color), `border-color`, and `align` (`left`, `center`, `right`). Cell content is inline markup in a single paragraph.
+Rows live in `tr` (inside `thead`, `tbody`, or `tfoot`, which sets PowerPoint `lastRow="1"`). `<caption>` adds an editable caption box above the table (or below with CSS `caption-side: bottom`). `<colgroup>` / `<col width="..." style="width: ...">` sets proportional column widths when `col-widths` is omitted. Cells are `th` (header, optional `scope="col|row"`) or `td`. Cells support `colspan`, `rowspan`, `bg` (fill), `color` (text color), `border-color`, and `align` (`left`, `center`, `right`). A cell with `rowspan="0"` extends through the remaining rows in its `thead`, `tbody`, or `tfoot` group, up to the 64-row span limit. Cell content is inline markup in a single paragraph.
 
 For richer tables, use `col-widths="auto"`, cell `padding` and `valign`,
 per-side `border-top-color`, `border-right-color`, `border-bottom-color`, and
