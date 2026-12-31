@@ -330,6 +330,7 @@ fn fill_gradient_rings(
     mut color_at: impl FnMut((f32, f32)) -> Option<Rgba<u8>>,
 ) {
     let mut crossings: Vec<(f32, i32)> = Vec::new();
+    let edges = rings.iter().map(|ring| ring.len()).sum();
     let min_y = rings
         .iter()
         .flat_map(|r| r.iter().map(|p| p.1))
@@ -343,6 +344,9 @@ fn fill_gradient_rings(
         .ceil()
         .min(canvas.img.height() as f32 - 1.0) as i32;
     for y in min_y..=max_y {
+        if !canvas.charge_scanline(edges) {
+            return;
+        }
         crossings.clear();
         let scan_y = y as f32 + 0.5;
         for ring in rings {
@@ -377,8 +381,9 @@ fn fill_gradient_rings(
                         if canvas.remaining() == 0 {
                             return;
                         }
-                        if let Some(color) = color_at((px as f32 + 0.5, scan_y)) {
-                            canvas.blend(px, y, color);
+                        let color = color_at((px as f32 + 0.5, scan_y)).unwrap_or(Rgba([0; 4]));
+                        if !canvas.sample_blend(px, y, color) {
+                            return;
                         }
                     }
                 }
@@ -772,6 +777,7 @@ const MAX_SVG_ELEMENTS: usize = presentlib_ir::security::SVG_FALLBACK_ELEMENT_LI
 pub(super) const MAX_POLY_POINTS: usize = 4_096;
 pub(super) const MAX_PATH_SUBPATHS: usize = 256;
 const MAX_PIXEL_BLENDS: usize = 16_000_000;
+const MAX_SCAN_WORK: usize = 16_000_000;
 /// Stroke radius cap in supersampled pixels (64 output pixels).
 pub(super) const MAX_STROKE_RAD_PX: f32 = 64.0 * SUPERSAMPLE as f32;
 const MAX_GRADIENT_STOPS: usize = 64;
@@ -779,6 +785,7 @@ const MAX_GRADIENT_STOPS: usize = 64;
 pub(super) struct Canvas<'a> {
     img: &'a mut RgbaImage,
     budget: usize,
+    scan_work: usize,
 }
 
 struct GradientBuilder {
@@ -792,6 +799,7 @@ impl<'a> Canvas<'a> {
         Self {
             img,
             budget: MAX_PIXEL_BLENDS,
+            scan_work: MAX_SCAN_WORK,
         }
     }
 
@@ -806,6 +814,16 @@ impl<'a> Canvas<'a> {
 
     fn remaining(&self) -> usize {
         self.budget
+    }
+
+    fn charge_scanline(&mut self, edges: usize) -> bool {
+        let work = edges.saturating_mul((usize::BITS - edges.leading_zeros() + 1) as usize);
+        let Some(remaining) = self.scan_work.checked_sub(work) else {
+            self.budget = 0;
+            return false;
+        };
+        self.scan_work = remaining;
+        true
     }
 
     /// Spend the shared raster budget for one sampled text pixel, including transparent samples.
@@ -1141,7 +1159,9 @@ impl DrawContext<'_, '_> {
     }
 
     fn draw_path(&mut self, e: &BytesStart<'_>, gradients: &[Gradient]) {
-        if let Some(d) = attr_str(e, "d") {
+        if let Some(d) = attr_str(e, "d")
+            && d.len() <= presentlib_ir::security::SVG_FALLBACK_PATH_BYTES
+        {
             self.draw_subpaths(parse_path_subpaths(&d), gradients);
         }
     }

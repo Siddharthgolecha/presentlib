@@ -31,12 +31,13 @@ pub fn safe_svg(svg: &str) -> bool {
 }
 
 pub const SVG_FALLBACK_ELEMENT_LIMIT: usize = 2_048;
+pub const SVG_FALLBACK_PATH_BYTES: usize = 64 * 1024;
 
 pub fn svg_fallback_notes(svg: &str) -> Vec<String> {
     let Ok(document) = parse_safe_svg(svg) else {
         return vec!["SVG could not be rendered safely".into()];
     };
-    let mut effects = [false; 6];
+    let mut effects = [false; 10];
     let mut element_count = 0;
     for node in document.descendants().filter(Node::is_element) {
         element_count += 1;
@@ -47,6 +48,18 @@ pub fn svg_fallback_notes(svg: &str) -> Vec<String> {
         effects[3] |= name == "image";
         effects[4] |= name == "tspan";
         effects[5] |= name == "use";
+        effects[6] |= ["opacity", "fill-opacity", "stroke-opacity"]
+            .iter()
+            .any(|attribute| node.attribute(*attribute).is_some());
+        effects[7] |= node.attribute("style").is_some() || name == "style";
+        effects[8] |= matches!(name, "linearGradient" | "radialGradient")
+            && node
+                .attributes()
+                .any(|attribute| matches!(attribute.name(), "gradientTransform" | "href"));
+        effects[9] |= name == "path"
+            && node
+                .attribute("d")
+                .is_some_and(|path| path.len() > SVG_FALLBACK_PATH_BYTES);
     }
     let mut notes = effects
         .into_iter()
@@ -57,6 +70,10 @@ pub fn svg_fallback_notes(svg: &str) -> Vec<String> {
             "embedded images",
             "tspan styling and positioning",
             "use references",
+            "opacity attributes",
+            "CSS styling inside SVG",
+            "gradient transforms or references",
+            "paths exceeding the fallback path budget",
         ])
         .filter(|(present, _)| *present)
         .map(|(_, effect)| {

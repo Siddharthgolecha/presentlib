@@ -268,8 +268,9 @@ pub(super) fn fill_rings(
     let min_y = top.floor().max(0.0) as i32;
     let max_y = bottom.ceil().min(canvas.img.height() as f32 - 1.0) as i32;
     let mut crossings: Vec<(f32, i32)> = Vec::new();
+    let edges = rings.iter().map(|ring| ring.pts.len()).sum();
     for py in min_y..=max_y {
-        if canvas.budget == 0 {
+        if canvas.budget == 0 || !canvas.charge_scanline(edges) {
             return;
         }
         let y = py as f32 + 0.5;
