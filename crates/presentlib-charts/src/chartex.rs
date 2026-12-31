@@ -421,7 +421,7 @@ fn chart_series_xml(
             "<cx:layoutPr><cx:parentLabelLayout val=\"banner\"/></cx:layoutPr>".into()
         }
         ChartExKind::Histogram => format!(
-            "<cx:layoutPr><cx:binning intervalClosed=\"l\"><cx:binSize>{}</cx:binSize></cx:binning></cx:layoutPr>",
+            "<cx:layoutPr><cx:binning intervalClosed=\"l\"><cx:binSize val=\"{}\"/></cx:binning></cx:layoutPr>",
             spec.bin_width.expect("validated histogram has a bin width")
         ),
         ChartExKind::BoxWhisker => format!(
