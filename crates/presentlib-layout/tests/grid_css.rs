@@ -347,6 +347,33 @@ fn row_subgrid_inherits_spanned_rows_and_gap_with_sparse_descendants() {
 }
 
 #[test]
+fn row_subgrid_resolves_a_span_before_the_end_line() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:300pt; grid-template-columns:150pt 150pt;
+                  grid-template-rows:20pt max-content max-content; row-gap:10pt; }
+        #subgrid { display:grid; grid-template-rows:subgrid; grid-row:span 2 / 4; grid-column:1; }
+        #short { grid-row:1; height:21pt; }
+        #tall { grid-row:2; height:55pt; }
+        #peer { grid-row:3; grid-column:2; }
+        </style><slide><box id="parent">
+          <box id="subgrid"><box id="short"/><box id="tall"/></box><box id="peer"/>
+        </box></slide></deck>"#,
+    );
+    let subgrid = &parent.children[0];
+    assert_close(
+        subgrid.children[1].rect.y,
+        parent.children[1].rect.y,
+        "second inherited row",
+    );
+    assert_close(
+        parent.children[1].rect.height,
+        55.0,
+        "second inherited intrinsic height",
+    );
+}
+
+#[test]
 fn unsupported_subgrid_contexts_report_advisories() {
     let laid = layout_deck(&style_deck(
         &parse_deck_str(
