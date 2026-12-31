@@ -1084,6 +1084,40 @@ mod tests {
         );
     }
 
+    #[test]
+    fn layer_rollback_handles_grid_area_and_inline_variables() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule(
+            "target",
+            vec![decl("grid-column-start", "1"), decl("--tone", "#123456")],
+            0,
+        );
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("grid-column-start", "2"),
+                decl("grid-area", "revert-layer"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([base, theme]);
+        let mut node = class_node("div", "target");
+        node.inline_style = vec![
+            decl("--tone", "#ffffff"),
+            decl("--tone", "revert-layer"),
+            decl("color", "var(--tone)"),
+        ];
+        let styled = style_deck(&deck_with_sheet(sheet, node));
+        let style = &styled.slides[0].root.children[0].style;
+        assert_eq!(style.grid_column, Some([GridLine::Line(1), GridLine::Auto]));
+        assert_eq!(style.color, Color::from_hex("#123456").unwrap());
+    }
+
     fn class_rule(class: &str, declarations: Vec<Declaration>, order: usize) -> StyleRule {
         StyleRule {
             selectors: vec![ComplexSelector {

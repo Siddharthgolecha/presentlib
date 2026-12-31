@@ -171,6 +171,7 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.grid_column = unset.grid_column;
             style.grid_span = unset.grid_span;
         }
+        "grid-area-name" => style.grid_area.clone_from(&unset.grid_area),
         "grid-row" => style.grid_row = unset.grid_row,
         "grid-column" => {
             style.grid_column = unset.grid_column;

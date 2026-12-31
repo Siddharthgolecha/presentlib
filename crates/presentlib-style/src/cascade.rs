@@ -262,6 +262,13 @@ fn affected_properties(name: &str) -> Vec<&str> {
         "gap" => vec!["row-gap", "column-gap"],
         "grid-column" => vec!["grid-column-start", "grid-column-end"],
         "grid-row" => vec!["grid-row-start", "grid-row-end"],
+        "grid-area" => vec![
+            "grid-area-name",
+            "grid-row-start",
+            "grid-column-start",
+            "grid-row-end",
+            "grid-column-end",
+        ],
         "flex" => vec!["flex-grow", "flex-shrink", "flex-basis"],
         "flex-flow" => vec!["flex-direction", "flex-wrap"],
         "background" => vec!["background-color", "background-image"],
@@ -659,6 +666,7 @@ impl StyleCtx<'_> {
             .iter()
             .flatten()
             .filter(|entry| entry.decl.name.starts_with("--"))
+            .filter(|entry| !entry.decl.value.eq_ignore_ascii_case("revert-layer"))
             .map(|entry| (entry.decl.name.clone(), entry.decl.value.clone()))
             .collect();
         (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local))
