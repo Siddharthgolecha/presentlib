@@ -869,7 +869,7 @@ impl SvgRenderer<'_> {
                     .filter_map(|&(s_start, s_end, span)| {
                         let lo = s_start.max(line_start);
                         let hi = s_end.min(line_end);
-                        (lo < hi).then_some((lo - line_start, hi - line_start, span))
+                        (lo < hi).then(|| (lo - line_start, hi - line_start, span))
                     })
                     .collect();
                 out.extend(self.shape_lines(ln, line_str, &line_ranges, config));
