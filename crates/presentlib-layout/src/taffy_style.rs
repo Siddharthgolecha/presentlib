@@ -482,12 +482,12 @@ fn initial_subgrid_column_count(style: &ComputedStyle, parent_columns: usize) ->
         GridLine::Auto | GridLine::Span(_) => None,
     };
     if let Some([start, end]) = style.grid_column {
-        let span = match (line(start), end) {
-            (Some(start), GridLine::Line(end)) => {
-                line(GridLine::Line(end)).and_then(|end| end.checked_sub(start))
+        let span = match (start, end) {
+            (GridLine::Line(_), GridLine::Line(_)) => {
+                line(start).and_then(|start| line(end).and_then(|end| end.checked_sub(start)))
             }
-            (Some(_), GridLine::Span(span)) | (None, GridLine::Span(span)) => Some(span as usize),
-            _ => None,
+            (GridLine::Span(span), _) | (_, GridLine::Span(span)) => Some(span as usize),
+            _ => Some(1),
         };
         if let Some(span) = span.filter(|span| *span > 0) {
             return span.min(parent_columns);
@@ -522,7 +522,7 @@ fn initial_subgrid_row_count(style: &ComputedStyle, parent_rows: usize) -> usize
             return span.min(parent_rows);
         }
     }
-    parent_rows
+    1
 }
 
 fn grid_template(

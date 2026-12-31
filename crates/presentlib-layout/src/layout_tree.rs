@@ -840,6 +840,7 @@ impl LayoutTree {
                 subgrid_children.into_iter().zip(subgrid_info.items.iter())
             {
                 if !valid_explicit_row_range(&subgrid_info, placement.row_start, placement.row_end)
+                    || placement.row_end > parent_placement.row_end - parent_placement.row_start + 1
                 {
                     push_subgrid_issue(
                         issues,
@@ -1017,7 +1018,7 @@ impl LayoutTree {
         }
         let in_flow = self.in_flow_children(parent);
         let children = self.children(parent).to_vec();
-        for child in children {
+        for child in children.iter().copied() {
             if self.entry(parent).explicit_columns
                 && self.entry(child).subgrid_columns
                 && self.entry(child).style.display == Display::Grid
