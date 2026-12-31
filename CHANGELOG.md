@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Position a non-repeating background image with CSS `background-position`, including under an existing gradient overlay.
+- Indent the first line of ordinary text boxes and labeled shapes with CSS `text-indent`; PowerPoint keeps the indent editable. SVG preview line breaks may differ.
+- Align nested grid children to explicit parent rows with `grid-template-rows: subgrid` in the supported direct-child layout subset.
+- Link to a named custom show with `#show:Name` and optional `?return=true`, or set kiosk and looping behavior with `<deck kiosk="true" show-loop="true">` for PowerPoint playback.
+- Read inert inline `application/json` data in scripts and template expressions with `loadJSONBlock(id)`.
 - Gate CSS rules with `@supports` declaration conditions and use `revert-layer` to recover lower-layer declarations and custom properties.
 - Set editable PowerPoint text to the `arch-up` or `arch-down` warp preset. Decompile preserves named warp adjustment guides; SVG and browser previews show unwarped text and report the limit.
 - Preserve supported PowerPoint 3D ambient, point, spot and directional lighting, including sRGB colors and numeric settings, in `native-view`. Native verification compares the imported light setup after rebuild; static previews continue to use the poster.
@@ -42,6 +47,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep legacy classic-script `export` handling from rewriting multiline string literals or comments.
+- Resolve HTML `rowspan="0"` through the end of the current table row group, within the existing span limit.
 - Render rounded corners, elliptical path arcs, basic local gradients, and transformed text in SVG-to-PNG PowerPoint fallbacks. Report omitted effects while preserving the source vector.
 - Report original file locations for failing template expressions and imported modules, with component use-site context where available.
 - Position implicit CSS gradient stops between their neighboring stops and keep descending explicit positions from reversing the stop order. SVG and editable PowerPoint fills use the same positions.

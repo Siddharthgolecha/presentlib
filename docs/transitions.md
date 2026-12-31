@@ -45,6 +45,8 @@ Set `kiosk="true"` to make the exported PowerPoint use full-screen kiosk mode, a
 
 These settings are written to `ppt/presProps.xml` as `p:showPr` with its `loop` attribute and, for kiosk mode, a `p:kiosk` child. Decompiling a PowerPoint file reads both values back into the deck attributes. Kiosk mode controls input and restart behavior in PowerPoint; browser playback does not apply kiosk mode or loop the presentation. See Microsoft's [ShowProperties](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.presentation.showproperties?view=openxml-3.0.1) and [KioskSlideMode](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.presentation.kioskslidemode?view=openxml-3.0.1) references for the PresentationML mapping.
 
+Try the [two-slide pilot status display](../examples/guide/06-structure-and-presentation/kiosk-loop.html).
+
 Use `transition-dir` for direction. The older `transition-direction` spelling is accepted. If both disagree, the compiler uses `transition-dir` and issues a warning. Invalid effects, settings, and duplicate Morph names fail a build in strict mode.
 
 ## Transition sounds and background music
