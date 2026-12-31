@@ -336,18 +336,18 @@ fn parse_media_payload(
     };
     let native_media = nv_pr.find_descendant("media");
     let media_rid = native_media
-        .and_then(|m| m.attr("r:embed").or_else(|| m.attr("embed")))
+        .and_then(|m| m.attr("r:embed").or_else(|| m.attr_local("embed")))
         .or_else(|| {
             nv_pr
                 .child("videoFile")
                 .or_else(|| nv_pr.child("audioFile"))
-                .and_then(|f| f.attr("r:link").or_else(|| f.attr("link")))
+                .and_then(|f| f.attr("r:link").or_else(|| f.attr_local("link")))
         })?;
     let asset_rel_path = extract_asset(media_rid, scope, ctx)?;
     let poster_rel_path = pic
         .child("blipFill")
         .and_then(|bf| bf.child("blip"))
-        .and_then(|b| b.attr("r:embed").or_else(|| b.attr("embed")))
+        .and_then(|b| b.attr("r:embed").or_else(|| b.attr_local("embed")))
         .and_then(|prid| extract_asset(prid, scope, ctx));
     let playback = spid
         .and_then(|id| scope.media.get(&id))
@@ -419,8 +419,8 @@ fn parse_caption_tracks(
     let mut tracks = Vec::new();
     for track in list.children_named("track") {
         let src = track
-            .attr("link")
-            .or_else(|| track.attr("embed"))
+            .attr_local("link")
+            .or_else(|| track.attr_local("embed"))
             .and_then(|rid| scope.rels.get(rid))
             .filter(|rel| rel.rel_type == TRACK_RELATIONSHIP)
             .filter(|rel| {
@@ -468,8 +468,8 @@ fn parse_caption_tracks(
 fn image_rel_id(blip: &XmlNode) -> Option<&str> {
     let svg_rid = blip
         .find_descendant("svgBlip")
-        .and_then(|s| s.attr("r:embed").or_else(|| s.attr("embed")));
-    svg_rid.or_else(|| blip.attr("r:embed").or_else(|| blip.attr("embed")))
+        .and_then(|s| s.attr("r:embed").or_else(|| s.attr_local("embed")));
+    svg_rid.or_else(|| blip.attr("r:embed").or_else(|| blip.attr_local("embed")))
 }
 
 /// Cropped pictures fill their box; uncropped ones are fitted inside it.

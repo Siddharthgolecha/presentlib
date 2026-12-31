@@ -1,7 +1,8 @@
 //! Office 2019 native 3D model frame with its backward-compatible picture.
 
 use presentlib_ir::model3d::{
-    ModelProjection, ModelRotation, ModelView, NAMESPACE, RELATIONSHIP, default_view, glb_document,
+    ModelDirectionalLight, ModelLight, ModelLighting, ModelPointLight, ModelProjection, ModelRatio,
+    ModelRotation, ModelSpotLight, ModelView, NAMESPACE, RELATIONSHIP, default_view, glb_document,
 };
 use presentlib_ir::units::pt_to_emu;
 use presentlib_layout::LayoutNode;
@@ -55,7 +56,9 @@ pub(crate) fn emit(
             pt_to_emu(rect.width.min(rect.height).max(1.0)) as u64,
         )
     });
-    let model_part = El::new("am3d:model3d")
+    let default_lighting = ModelLighting::presentlib_default();
+    let lighting = view.lighting.as_ref().unwrap_or(&default_lighting);
+    let mut model_part = El::new("am3d:model3d")
         .attr("r:embed", model_rid)
         .child(
             El::new("am3d:spPr")
@@ -66,8 +69,8 @@ pub(crate) fn emit(
                 )
                 .child(rectangle()),
         )
-        .child(camera(view))
-        .child(transform(rotation, view))
+        .child(camera(&view))
+        .child(transform(rotation, &view))
         .child(
             El::new("am3d:raster")
                 .attr("rName", "Office3DRenderer")
@@ -77,19 +80,17 @@ pub(crate) fn emit(
         .child(match view.viewport_size {
             Some(pixels) => El::new("am3d:objViewport").attr("viewportSz", pixels),
             None => El::new("am3d:winViewport"),
-        })
-        .child(
-            El::new("am3d:ambientLight").child(light_color()).child(
-                El::new("am3d:illuminance")
-                    .attr("n", 500_000)
-                    .attr("d", 1_000_000),
-            ),
-        )
-        .child(point_light([21_959_998, 70_920_001, 16_344_003], 9_765_625))
-        .child(point_light(
-            [-37_964_106, 51_130_435, 57_631_972],
-            12_250_000,
-        ));
+        });
+    if let Some(ambient) = lighting.ambient {
+        model_part = model_part.child(ambient_light(ambient));
+    }
+    for light in &lighting.lights {
+        model_part = model_part.child(match light {
+            ModelLight::Point(light) => point_light(*light),
+            ModelLight::Spot(light) => spot_light(*light),
+            ModelLight::Directional(light) => directional_light(*light),
+        });
+    }
     let frame = El::new("p:graphicFrame")
         .child(
             El::new("p:nvGraphicFramePr")
@@ -139,7 +140,7 @@ pub(crate) fn emit(
     );
 }
 
-fn camera(view: ModelView) -> El {
+fn camera(view: &ModelView) -> El {
     El::new("am3d:camera")
         .child(point("am3d:pos", view.position))
         .child(vector("am3d:up", view.up))
@@ -152,7 +153,7 @@ fn camera(view: ModelView) -> El {
         })
 }
 
-fn transform(rotation: ModelRotation, view: ModelView) -> El {
+fn transform(rotation: ModelRotation, view: &ModelView) -> El {
     let [n, d] = view.metres_per_unit;
     El::new("am3d:trans")
         .child(El::new("am3d:meterPerModelUnit").attr("n", n).attr("d", d))
@@ -184,18 +185,66 @@ fn ratio(name: &'static str, [n, d]: [i32; 2]) -> El {
     El::new(name).attr("n", n).attr("d", d)
 }
 
-fn light_color() -> El {
-    El::new("am3d:clr").child(El::new("a:srgbClr").attr("val", "FFFFFF"))
+fn lighting_ratio(name: &'static str, ratio: ModelRatio) -> El {
+    El::new(name)
+        .attr("n", ratio.numerator)
+        .attr("d", ratio.denominator)
 }
 
-fn point_light(position: [i64; 3], intensity: i32) -> El {
-    El::new("am3d:ptLight")
-        .attr("rad", 0)
-        .child(light_color())
-        .child(
-            El::new("am3d:intensity")
-                .attr("n", intensity)
-                .attr("d", 1_000_000),
-        )
-        .child(point("am3d:pos", position))
+fn light_color([red, green, blue]: [u8; 3]) -> El {
+    let value = format!("{red:02X}{green:02X}{blue:02X}");
+    El::new("am3d:clr").child(El::new("a:srgbClr").attr("val", value))
+}
+
+fn enabled(enabled: Option<bool>, element: El) -> El {
+    match enabled {
+        Some(true) => element.attr("enabled", "1"),
+        Some(false) => element.attr("enabled", "0"),
+        None => element,
+    }
+}
+
+fn ambient_light(light: presentlib_ir::model3d::ModelAmbientLight) -> El {
+    enabled(
+        light.enabled,
+        El::new("am3d:ambientLight")
+            .child(light_color(light.color))
+            .child(lighting_ratio("am3d:illuminance", light.illuminance)),
+    )
+}
+
+fn point_light(light: ModelPointLight) -> El {
+    enabled(
+        light.enabled,
+        El::new("am3d:ptLight")
+            .attr("rad", light.radius)
+            .child(light_color(light.color))
+            .child(lighting_ratio("am3d:intensity", light.intensity))
+            .child(point("am3d:pos", light.position)),
+    )
+}
+
+fn spot_light(light: ModelSpotLight) -> El {
+    enabled(
+        light.enabled,
+        El::new("am3d:spotLight")
+            .attr("rad", light.radius)
+            .attr("spotAng", light.spot_angle)
+            .child(light_color(light.color))
+            .child(lighting_ratio("am3d:intensity", light.intensity))
+            .child(point("am3d:pos", light.position))
+            .child(point("am3d:lookAt", light.look_at)),
+    )
+}
+
+fn directional_light(light: ModelDirectionalLight) -> El {
+    enabled(
+        light.enabled,
+        El::new("am3d:dirLight")
+            .attr("angularRad", light.angular_radius)
+            .child(light_color(light.color))
+            .child(lighting_ratio("am3d:illuminance", light.illuminance))
+            .child(point("am3d:pos", light.position))
+            .child(point("am3d:lookAt", light.look_at)),
+    )
 }

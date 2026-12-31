@@ -101,7 +101,7 @@ fn parse_chart_frame(
 ) -> FrameContent {
     let Some(rel) = chart_ref
         .attr("r:id")
-        .or_else(|| chart_ref.attr("id"))
+        .or_else(|| chart_ref.attr_local("id"))
         .and_then(|rid| scope.rels.get(rid))
     else {
         return Err(FrameFallback::Placeholder);

@@ -323,7 +323,7 @@ impl<'a> PptxPackage<'a> {
         let mut slide_paths = Vec::new();
         if let Some(sld_id_lst) = pres.child("sldIdLst") {
             for sld_id in sld_id_lst.children_named("sldId") {
-                if let Some(rid) = sld_id.attr("r:id").or_else(|| sld_id.attr("id"))
+                if let Some(rid) = sld_id.attr("r:id").or_else(|| sld_id.attr_local("id"))
                     && let Some(rel) = rels.get(rid)
                 {
                     if slide_paths.len() >= MAX_SLIDE_PATHS {

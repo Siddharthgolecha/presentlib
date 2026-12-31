@@ -185,7 +185,7 @@ Without `--native`, it writes the `.pptx` and runs `soffice --headless --convert
 
 Changed animation timelines include a list of per-effect field differences and target descriptions. For decks with presentation sounds, `verify --native --json` includes an `audio` array with the original and rebuilt cues and music settings for each affected slide. The report compares the embedded sound bytes, effect targets, background track range, looping, and playback options. Asset renames during extraction preserve identity.
 
-For native 3D models, `inspect --native deck.html` lists each model's slide, authored assets and angles, source byte count, and SHA-256. `verify --native` compares the native camera and transform, GLB bytes, and PNG poster through decompile and rebuild.
+For native 3D models, `inspect --native deck.html` lists each model's slide, authored assets and angles, source byte count, and SHA-256. `verify --native` compares the native camera and transform, supported ambient, point, spot and directional lighting, GLB bytes, and PNG poster through decompile and rebuild.
 
 When either deck has hidden slides or a nondefault first slide number, native JSON includes `slide_settings`. It reports which 1-based physical slide positions are hidden and the first displayed number before and after rebuilding.
 
