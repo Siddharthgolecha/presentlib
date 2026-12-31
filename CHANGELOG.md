@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Render rounded corners, elliptical path arcs, basic local gradients, and transformed text in SVG-to-PNG PowerPoint fallbacks. Report omitted effects while preserving the source vector.
 - Report original file locations for failing template expressions and imported modules, with component use-site context where available.
 - Position implicit CSS gradient stops between their neighboring stops and keep descending explicit positions from reversing the stop order. SVG and editable PowerPoint fills use the same positions.
 - Report unknown built-in icon names as errors with `--fail-on-unsupported` and suggest a known name for simple typos.
