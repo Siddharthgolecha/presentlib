@@ -242,7 +242,10 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
         "transform" => style.transforms.clone_from(&unset.transforms),
         "transform-origin" => style.transform_origin = unset.transform_origin,
         "object-fit" => style.object_fit = unset.object_fit,
-        "object-position" => style.object_position = unset.object_position,
+        "object-position" => {
+            style.object_position = unset.object_position;
+            style.object_position_from_end = unset.object_position_from_end;
+        }
         "caption-side" => style.caption_side = unset.caption_side,
         "accent-color" => style.accent_color = unset.accent_color,
         "smartart" | "-presentlib-smartart" | "smartart-layout" => {

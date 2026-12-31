@@ -244,7 +244,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `opacity` | `0` to `1` | Applied to fills and lines. |
 | `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped. |
 | `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon of 3 to 1024 points with percentage or length coordinates becomes an editable picture mask, intersected with any crop. `evenodd` fill is not supported, and on other elements `clip-path` is skipped with an advisory. |
-| `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
+| `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values, or three/four values with edge-relative offsets (for example, `right 12pt bottom 8pt`) | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
 **Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
 

@@ -156,10 +156,11 @@ fn apply_image_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bo
             });
         }
         "object-position" => {
-            let Some(position) = parse_position(v) else {
+            let Some((position, from_end)) = parse_object_position(v) else {
                 return false;
             };
             style.object_position = Some(position);
+            style.object_position_from_end = from_end;
         }
         _ => return false,
     }
@@ -235,6 +236,91 @@ pub(super) fn parse_position(value: &str) -> Option<[Length; 2]> {
         coordinate(x, "left", "right")?,
         coordinate(y, "top", "bottom")?,
     ])
+}
+
+/// Parse the edge-offset grammar used by `object-position` while retaining the
+/// computed percentage/length pair consumed by image placement. `transform-origin`
+/// deliberately continues using the simpler one/two-value position grammar.
+fn parse_object_position(value: &str) -> Option<([Length; 2], [bool; 2])> {
+    let tokens: Vec<_> = value.split_whitespace().collect();
+    if tokens.len() <= 2 {
+        return parse_position(value).map(|position| (position, [false; 2]));
+    }
+    if !(3..=4).contains(&tokens.len()) {
+        return None;
+    }
+
+    fn edge_offset(edge: &str, offset: &str) -> Option<(bool, bool, Length)> {
+        let horizontal = match edge {
+            "left" | "right" => true,
+            "top" | "bottom" => false,
+            _ => return None,
+        };
+        let length = parse_length(offset).ok()?;
+        matches!(length, Length::Pt(n) | Length::Percent(n) if n.is_finite()).then_some((
+            horizontal,
+            matches!(edge, "right" | "bottom"),
+            length,
+        ))
+    }
+
+    let mut x = None;
+    let mut y = None;
+    let mut x_from_end = false;
+    let mut y_from_end = false;
+    let mut index = 0;
+    let mut centered = false;
+    while index < tokens.len() {
+        let edge = tokens[index].to_ascii_lowercase();
+        if edge == "center" {
+            if centered {
+                return None;
+            }
+            centered = true;
+            index += 1;
+            continue;
+        }
+        let edge = edge.as_str();
+        let (horizontal, from_end, value, consumed) = match edge {
+            "left" | "right" | "top" | "bottom" => {
+                let next = tokens
+                    .get(index + 1)
+                    .map(|token| token.to_ascii_lowercase());
+                if let Some(next) = next
+                    .as_deref()
+                    .filter(|next| !matches!(*next, "left" | "right" | "top" | "bottom" | "center"))
+                {
+                    let (horizontal, from_end, value) = edge_offset(edge, next)?;
+                    (horizontal, from_end, value, 2)
+                } else {
+                    let (horizontal, from_end, value) = edge_offset(edge, "0")?;
+                    (horizontal, from_end, value, 1)
+                }
+            }
+            _ => return None,
+        };
+        let coordinate = if horizontal { &mut x } else { &mut y };
+        if coordinate.is_some() {
+            return None;
+        }
+        *coordinate = Some(value);
+        if horizontal {
+            x_from_end = from_end;
+        } else {
+            y_from_end = from_end;
+        }
+        index += consumed;
+    }
+    if centered && (x.is_some() == y.is_some()) {
+        return None;
+    }
+    Some((
+        [
+            x.unwrap_or(Length::Percent(50.0)),
+            y.unwrap_or(Length::Percent(50.0)),
+        ],
+        [x_from_end, y_from_end],
+    ))
 }
 
 fn parse_transforms(mut value: &str) -> Option<Vec<TransformOp>> {
@@ -319,6 +405,62 @@ fn parse_radii(value: &str) -> Option<[[Length; 2]; 4]> {
     let x = expand_radii(x)?;
     let y = expand_radii(y)?;
     Some(std::array::from_fn(|i| [x[i], y[i]]))
+}
+
+#[cfg(test)]
+mod position_tests {
+    use super::*;
+
+    #[test]
+    fn object_position_accepts_edge_offsets_without_changing_transform_origin() {
+        assert_eq!(
+            parse_object_position("right 12pt bottom 8pt"),
+            Some(([Length::Pt(12.0), Length::Pt(8.0)], [true, true]))
+        );
+        assert_eq!(
+            parse_object_position("right 25% bottom -10%"),
+            Some((
+                [Length::Percent(25.0), Length::Percent(-10.0)],
+                [true, true]
+            ))
+        );
+        assert_eq!(
+            parse_object_position("left 12pt top 8pt"),
+            Some(([Length::Pt(12.0), Length::Pt(8.0)], [false, false]))
+        );
+        assert_eq!(
+            parse_object_position("right bottom"),
+            Some((
+                [Length::Percent(100.0), Length::Percent(100.0)],
+                [false, false],
+            ))
+        );
+        assert_eq!(
+            parse_object_position("25% 75%"),
+            Some((
+                [Length::Percent(25.0), Length::Percent(75.0)],
+                [false, false]
+            ))
+        );
+        assert_eq!(parse_object_position("right 12pt bottom 8pt extra"), None);
+        assert_eq!(parse_object_position("right 12pt left 8pt"), None);
+        assert_eq!(
+            parse_object_position("right 12pt bottom"),
+            Some(([Length::Pt(12.0), Length::Pt(0.0)], [true, true]))
+        );
+        assert_eq!(
+            parse_object_position("center top 8pt"),
+            Some(([Length::Percent(50.0), Length::Pt(8.0)], [false, false]))
+        );
+        assert_eq!(
+            parse_object_position("right 12pt center"),
+            Some(([Length::Pt(12.0), Length::Percent(50.0)], [true, false],))
+        );
+        assert_eq!(
+            parse_position("right 12pt"),
+            Some([Length::Percent(100.0), Length::Pt(12.0)])
+        );
+    }
 }
 
 fn apply_accent_color(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
