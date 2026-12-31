@@ -9,14 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Query a layout container's content height with `@container (min-height: …)` or `block-size` conditions. Set `container-type: size` on the ancestor; `inline-size` containers still answer width queries only.
 - Use edge-relative CSS `object-position` values such as `right 12pt bottom 8pt` for native pictures and previews.
 - Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
 - Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
 - Select a responsive picture density for PPTX and preview exports with `build --image-density`; the default remains 1×.
 - Use `<details static>` to show only a disclosure summary, or add `open` to include its body in the exported slide.
+- Use adjacent `p-else-if` and `p-else` branches in templates, including inside loops. Direct WASM builds can expand static component props and slots without QuickJS.
+- Preserve CSV identifiers with `loadCSV(path, { strings: ["account_id"] })`. Duplicate headers and malformed quoting now report where the problem occurred.
 
 ### Fixed
 
+- Report original file locations for failing template expressions and imported modules, with component use-site context where available.
 - Position implicit CSS gradient stops between their neighboring stops and keep descending explicit positions from reversing the stop order. SVG and editable PowerPoint fills use the same positions.
 - Report unknown built-in icon names as errors with `--fail-on-unsupported` and suggest a known name for simple typos.
 
