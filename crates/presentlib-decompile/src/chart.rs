@@ -473,7 +473,7 @@ fn parse_chartex_space(root: &XmlNode, scope: ColorScope<'_>) -> Option<ChartSpe
         series: vec![ChartSeries {
             name: series_name,
             values: if kind == ChartExKind::Histogram {
-                values.clone()
+                values
             } else {
                 Vec::new()
             },

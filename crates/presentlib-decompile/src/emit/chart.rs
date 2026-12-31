@@ -38,6 +38,7 @@ pub(super) fn format_chart_data_js(idx: usize, spec: &ChartSpec) -> String {
     )
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) fn emit_chart(spec: &ChartSpec, parts: &LeafParts, out: &mut String) {
     let pad = parts.pad();
     push_chart_open_tag(spec, parts, &pad, out);

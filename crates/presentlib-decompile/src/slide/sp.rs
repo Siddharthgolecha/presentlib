@@ -164,6 +164,7 @@ fn recover_geometry_metadata(
     }
 }
 
+#[allow(clippy::too_many_lines)]
 pub(super) fn parse_sp(
     sp: &XmlNode,
     scope: &SlideScope<'_>,
