@@ -253,6 +253,38 @@ fn intrinsic_limits_measure_nested_layout_and_height() {
 }
 
 #[test]
+fn fit_content_bounds_clamp_lengths_and_resolve_grid_percentages() {
+    let deck = layout(
+        r#"<deck><style>
+        #flex { display:flex; width:360pt; height:60pt; }
+        #length, #floor, #minimum { width:210pt; flex:none; }
+        #length { max-width:fit-content(90pt); }
+        #floor { max-width:fit-content(0pt); }
+        #minimum { max-width:min-content; }
+        #grid { display:grid; width:320pt; grid-template-columns:200pt 120pt; }
+        #percentage { width:190pt; max-width:fit-content(50%); }
+        #height { width:100pt; height:140pt; max-height:fit-content(200pt); }
+        #height-child { height:42pt; flex:none; }
+    </style><slide><box id="flex">
+        <shape id="length">One short word after another fills the available width</shape>
+        <shape id="floor">One short word after another fills the available width</shape>
+        <shape id="minimum">One short word after another fills the available width</shape>
+    </box><box id="grid">
+        <shape id="percentage">One short word after another fills the available width</shape>
+        <box id="height"><shape id="height-child">Text</shape></box>
+    </box></slide></deck>"#,
+    );
+    let root = &deck.slides[0].root;
+    assert_eq!(by_id(root, "length").rect.width, 90.0);
+    assert_eq!(
+        by_id(root, "floor").rect.width,
+        by_id(root, "minimum").rect.width
+    );
+    assert_eq!(by_id(root, "percentage").rect.width, 100.0);
+    assert_eq!(by_id(root, "height").rect.height, 42.0);
+}
+
+#[test]
 fn explicit_intrinsic_probe_uses_min_content_for_copied_descendant_text() {
     let deck = layout(
         r#"<deck><style>
