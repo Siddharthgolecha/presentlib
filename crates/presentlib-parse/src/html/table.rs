@@ -850,7 +850,7 @@ fn collect_raw_table_rows(
 fn as_element(node: &DomNode) -> Option<&Element> {
     match node {
         DomNode::Element(el) => Some(el),
-        DomNode::Text(_) => None,
+        DomNode::Text(_) | DomNode::LocatedText { .. } => None,
     }
 }
 

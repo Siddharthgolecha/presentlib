@@ -786,7 +786,7 @@ fn lower_reused_slide(el: &Element) -> Result<Slide, ParseError> {
     if el
         .children
         .iter()
-        .any(|node| !matches!(node, DomNode::Text(text) if text.trim().is_empty()))
+        .any(|node| !matches!(node, DomNode::Text(text) | DomNode::LocatedText { text, .. } if text.trim().is_empty()))
     {
         return Err(error("a reused slide must be empty"));
     }

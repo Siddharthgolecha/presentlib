@@ -16,8 +16,16 @@ use presentlib_ir::security::limits;
 pub(super) fn resolve_includes(
     nodes: &[DomNode],
     files: &Files<'_>,
+    locate_text: bool,
 ) -> Result<Vec<DomNode>, ParseError> {
-    resolve_nested(nodes, files, 0, 0, &Cell::new(limits().html_nodes))
+    resolve_nested(
+        nodes,
+        files,
+        0,
+        0,
+        &Cell::new(limits().html_nodes),
+        locate_text,
+    )
 }
 
 fn resolve_nested(
@@ -26,6 +34,7 @@ fn resolve_nested(
     include_depth: usize,
     element_depth: usize,
     remaining: &Cell<usize>,
+    locate_text: bool,
 ) -> Result<Vec<DomNode>, ParseError> {
     let max_depth = limits().include_depth.min(16);
     if include_depth > max_depth {
@@ -55,7 +64,9 @@ fn resolve_nested(
                 })?,
         );
         match node {
-            DomNode::Text(_) => out.push(node.clone()),
+            DomNode::Text(_) | DomNode::LocatedText { .. } => {
+                out.push(node.clone());
+            }
             DomNode::Element(el) => {
                 out.extend(resolve_element_includes(
                     el,
@@ -63,6 +74,7 @@ fn resolve_nested(
                     include_depth,
                     element_depth,
                     remaining,
+                    locate_text,
                 )?);
             }
         }
@@ -76,11 +88,19 @@ fn resolve_element_includes(
     include_depth: usize,
     element_depth: usize,
     remaining: &Cell<usize>,
+    locate_text: bool,
 ) -> Result<Vec<DomNode>, ParseError> {
     if el.tag == "include"
         && let Some(src) = el.attrs.get("src")
     {
-        return load_and_resolve_included_file(src, files, include_depth, element_depth, remaining);
+        return load_and_resolve_included_file(
+            src,
+            files,
+            include_depth,
+            element_depth,
+            remaining,
+            locate_text,
+        );
     }
     if el.tag == "slide"
         && let Some(src) = el.attrs.get("src")
@@ -93,6 +113,7 @@ fn resolve_element_includes(
                 include_depth,
                 element_depth,
                 remaining,
+                locate_text,
             },
         );
     }
@@ -102,6 +123,7 @@ fn resolve_element_includes(
         include_depth,
         element_depth + 1,
         remaining,
+        locate_text,
     )?;
     Ok(vec![DomNode::Element(Element {
         tag: el.tag.clone(),
@@ -116,6 +138,7 @@ struct IncludeBudget<'a> {
     include_depth: usize,
     element_depth: usize,
     remaining: &'a Cell<usize>,
+    locate_text: bool,
 }
 
 fn resolve_slide_include(
@@ -130,6 +153,7 @@ fn resolve_slide_include(
         budget.include_depth,
         budget.element_depth + 1,
         budget.remaining,
+        budget.locate_text,
     )?;
     let has_slide_root = resolved
         .iter()
@@ -176,6 +200,7 @@ fn load_and_resolve_included_file(
     include_depth: usize,
     element_depth: usize,
     remaining: &Cell<usize>,
+    locate_text: bool,
 ) -> Result<Vec<DomNode>, ParseError> {
     let remaining_depth = files.max_depth().saturating_sub(element_depth);
     if remaining_depth == 0 {
@@ -186,8 +211,12 @@ fn load_and_resolve_included_file(
         });
     }
     let loaded = files.read(src)?;
-    let sub_nodes = HtmlParser::from_file(&loaded.content, &loaded.path)
-        .with_max_depth(remaining_depth)
+    let mut parser =
+        HtmlParser::from_file(&loaded.content, &loaded.path).with_max_depth(remaining_depth);
+    if locate_text {
+        parser = parser.with_located_text();
+    }
+    let sub_nodes = parser
         .parse_nodes(None)
         .map_err(|error| in_file(error, &loaded.path, files.is_project()))?;
     resolve_nested(
@@ -196,6 +225,7 @@ fn load_and_resolve_included_file(
         include_depth + 1,
         element_depth,
         remaining,
+        locate_text,
     )
 }
 
