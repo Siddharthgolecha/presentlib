@@ -351,6 +351,121 @@ mod tests {
     }
 
     #[test]
+    fn nested_sunburst_parses_two_levels_and_reports_invalid_hierarchies() {
+        let mut deep = String::new();
+        for _ in 0..=presentlib_ir::MAX_TREEMAP_DEPTH {
+            deep.push_str(r#"<item label="Level">"#);
+        }
+        deep.push_str(r#"<item label="Leaf" value="1"/>"#);
+        for _ in 0..=presentlib_ir::MAX_TREEMAP_DEPTH {
+            deep.push_str("</item>");
+        }
+
+        let mut many = String::new();
+        for value in 0..4096 {
+            many.push_str(&format!(r#"<item label="Leaf{value}" value="1"/>"#));
+        }
+        let deep_path = std::iter::repeat_n("Level", presentlib_ir::MAX_TREEMAP_DEPTH + 1)
+            .collect::<Vec<_>>()
+            .join("/");
+        let html = format!(
+            r#"<deck><slide>
+              <chart kind="sunburst" id="nested"><item label="Region"><item label="City" value="2"/></item></chart>
+              <chart kind="sunburst" id="paths"><item path="Region/City" value="3"/></chart>
+              <chart kind="sunburst" id="mixed"><item label="Group"><item label="Leaf" value="4"/></item><item path="Other/Leaf" value="5"/></chart>
+              <chart kind="sunburst" id="interior"><item label="Group" value="9"><item label="Leaf" value="4"/></item></chart>
+              <chart kind="sunburst" id="deep">{deep}</chart>
+              <chart kind="sunburst" id="overdeep-paths"><item path="{deep_path}" value="9"/><item path="North/City" value="2"/></chart>
+              <chart kind="sunburst" id="many"><item label="Group">{many}</item></chart>
+            </slide></deck>"#
+        );
+        let deck = parse_deck_str(&html, None).unwrap();
+        let charts: Vec<_> = deck.slides[0]
+            .root
+            .children()
+            .iter()
+            .filter_map(|node| match &node.kind {
+                NodeKind::Chart(spec) => Some((node.id.as_deref().unwrap_or(""), spec)),
+                _ => None,
+            })
+            .collect();
+
+        let nested = charts.iter().find(|(id, _)| *id == "nested").unwrap().1;
+        let entries = &nested.chart_ex.as_ref().unwrap().entries;
+        assert_eq!(
+            entries,
+            &[presentlib_ir::ChartExEntry {
+                label: "City".into(),
+                value: 2.0,
+                total: false,
+                path: vec!["Region".into(), "City".into()],
+            }]
+        );
+
+        let paths = charts.iter().find(|(id, _)| *id == "paths").unwrap().1;
+        assert_eq!(
+            paths.chart_ex.as_ref().unwrap().entries,
+            [presentlib_ir::ChartExEntry {
+                label: String::new(),
+                value: 3.0,
+                total: false,
+                path: vec!["Region".into(), "City".into()],
+            }]
+        );
+
+        let mixed = charts.iter().find(|(id, _)| *id == "mixed").unwrap().1;
+        assert_eq!(
+            mixed.chart_ex.as_ref().unwrap().entries,
+            [presentlib_ir::ChartExEntry {
+                label: "Leaf".into(),
+                value: 4.0,
+                total: false,
+                path: vec!["Group".into(), "Leaf".into()],
+            }]
+        );
+        assert!(mixed.validate_native_features().is_ok());
+        assert!(deck.diagnostics.iter().any(|diagnostic| {
+            diagnostic.node_id.as_deref() == Some("mixed")
+                && diagnostic.message.contains("path= entries were ignored")
+        }));
+        assert!(deck.diagnostics.iter().any(|diagnostic| {
+            diagnostic.node_id.as_deref() == Some("interior")
+                && diagnostic.message.contains("interior items")
+        }));
+        assert!(deck.diagnostics.iter().any(|diagnostic| {
+            diagnostic.node_id.as_deref() == Some("deep")
+                && diagnostic.message.contains("depth exceeds")
+        }));
+
+        let overdeep_paths = charts
+            .iter()
+            .find(|(id, _)| *id == "overdeep-paths")
+            .unwrap()
+            .1;
+        assert_eq!(
+            overdeep_paths.chart_ex.as_ref().unwrap().entries,
+            [presentlib_ir::ChartExEntry {
+                label: String::new(),
+                value: 2.0,
+                total: false,
+                path: vec!["North".into(), "City".into()],
+            }]
+        );
+        assert!(overdeep_paths.validate_native_features().is_ok());
+        assert!(deck.diagnostics.iter().any(|diagnostic| {
+            diagnostic.node_id.as_deref() == Some("overdeep-paths")
+                && diagnostic.message.contains("depth exceeds")
+        }));
+
+        let many_chart = charts.iter().find(|(id, _)| *id == "many").unwrap().1;
+        assert!(many_chart.chart_ex.as_ref().unwrap().entries.len() < 4096);
+        assert!(deck.diagnostics.iter().any(|diagnostic| {
+            diagnostic.node_id.as_deref() == Some("many")
+                && diagnostic.message.contains("item limit")
+        }));
+    }
+
+    #[test]
     fn parses_richer_transitions_and_animations() {
         use presentlib_ir::{
             AnimationKind, AnimationTrigger, Direction, TransitionKind, TransitionOption,

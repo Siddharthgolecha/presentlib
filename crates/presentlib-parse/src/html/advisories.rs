@@ -110,13 +110,22 @@ fn check_element(
         "script" => {
             report("<script> inside <slide> has no slide scope. Move it to deck level.".into());
         }
-        "chart" => check_value(
-            chart_kind_attribute(el),
-            tag,
-            "using column",
-            |v| parse_chart_kind(v).is_some() || parse_chart_ex_name(v).is_some(),
-            &mut report,
-        ),
+        "chart" => {
+            check_value(
+                chart_kind_attribute(el),
+                tag,
+                "using column",
+                |v| parse_chart_kind(v).is_some() || parse_chart_ex_name(v).is_some(),
+                &mut report,
+            );
+            if chart_kind_attribute(el).is_some_and(|(_, kind)| {
+                parse_chart_ex_name(kind) == Some(presentlib_ir::ChartExKind::Sunburst)
+            }) {
+                for message in super::chart::sunburst_diagnostics(el) {
+                    report(message.into());
+                }
+            }
+        }
         "smartart" => {
             check_value(
                 first_attribute(el, &["type", "kind", "layout"]),
