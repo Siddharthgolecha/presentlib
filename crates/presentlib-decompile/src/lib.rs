@@ -548,6 +548,34 @@ mod tests {
     }
 
     #[test]
+    fn rowspan_zero_survives_native_table_decompile_and_rebuild() {
+        let src = r#"<deck><slide><table>
+          <tbody>
+            <tr><td rowspan="0">Group</td><td colspan="2">First row</td></tr>
+            <tr><td colspan="2">Second row</td></tr>
+          </tbody>
+        </table></slide></deck>"#;
+        let original = compile_source(src);
+        let original_xml = slide_xml(&original, 1);
+        assert!(original_xml.contains("rowSpan=\"2\""), "{original_xml}");
+        assert!(original_xml.contains("gridSpan=\"2\""), "{original_xml}");
+
+        let project = decompile_pptx_bytes(&original, &DecompileOptions::default()).unwrap();
+        assert!(project.files.deck_html.contains("rowspan=\"2\""));
+        let html = project
+            .files
+            .deck_html
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("<link") && !line.contains("<script src"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let rebuilt = compile_source(&html);
+        let rebuilt_xml = slide_xml(&rebuilt, 1);
+        assert!(rebuilt_xml.contains("rowSpan=\"2\""), "{rebuilt_xml}");
+        assert!(rebuilt_xml.contains("gridSpan=\"2\""), "{rebuilt_xml}");
+    }
+
+    #[test]
     fn test_roundtrip_native_chartex_kinds_and_waterfall_totals() {
         use std::io::Read;
         let src = r##"<!doctype html><deck title="ChartEx"><slide name="Ex">

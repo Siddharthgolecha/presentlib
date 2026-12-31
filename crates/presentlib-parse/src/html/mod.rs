@@ -760,6 +760,65 @@ mod tests {
     }
 
     #[test]
+    fn rowspan_zero_ends_at_each_table_row_group_and_keeps_span_limits() {
+        let deck = parse_deck(
+            r#"<deck><slide><table>
+              <thead>
+                <tr><th rowspan="0" colspan="2">Header</th><th>H0</th></tr>
+                <tr><th>H1</th></tr>
+              </thead>
+              <tbody>
+                <tr><td rowspan="0">Body</td><td colspan="2">B0</td></tr>
+                <tr><td colspan="2">B1</td></tr>
+              </tbody>
+              <tbody><tr><td>Next group</td><td>G2</td><td>G3</td></tr></tbody>
+              <tfoot>
+                <tr><td rowspan="0">Footer</td><td colspan="2">F0</td></tr>
+                <tr><td colspan="2">F1</td></tr>
+              </tfoot>
+            </table></slide></deck>"#,
+            None,
+        )
+        .unwrap();
+        let NodeKind::Table { rows, .. } = &deck.slides[0].root.children()[0].kind else {
+            panic!("table expected")
+        };
+
+        assert_eq!(rows[0][0].rowspan, 2);
+        assert!(rows[0][1].merged_h);
+        assert!(rows[1][0].merged_v && rows[1][1].merged_v);
+        assert_eq!(rows[1][2].spans[0].text, "H1");
+
+        assert_eq!(rows[2][0].rowspan, 2);
+        assert!(rows[3][0].merged_v);
+        assert_eq!(rows[3][1].colspan, 2);
+        assert!(rows[3][2].merged_h);
+
+        assert!(!rows[4][0].merged_v);
+        assert_eq!(rows[4][0].spans[0].text, "Next group");
+        assert_eq!(rows[5][0].rowspan, 2);
+        assert!(rows[6][0].merged_v);
+        assert_eq!(rows[6][1].colspan, 2);
+        assert!(rows[6][2].merged_h);
+
+        let mut capped = String::from("<deck><slide><table>");
+        for row in 0..65 {
+            if row == 0 {
+                capped.push_str(r#"<tr><td rowspan="0">Span</td></tr>"#);
+            } else {
+                capped.push_str("<tr><td>Row</td></tr>");
+            }
+        }
+        capped.push_str("</table></slide></deck>");
+        let deck = parse_deck(&capped, None).unwrap();
+        let NodeKind::Table { rows, .. } = &deck.slides[0].root.children()[0].kind else {
+            panic!("table expected")
+        };
+        assert_eq!(rows[0][0].rowspan, 64);
+        assert!(!rows[64][0].merged_v);
+    }
+
+    #[test]
     fn parses_deck_with_style_and_slide() {
         let html = r#"
         <!doctype html>
