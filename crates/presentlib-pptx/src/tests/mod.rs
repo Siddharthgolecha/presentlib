@@ -164,6 +164,48 @@ fn open_zip(bytes: Vec<u8>) -> Archive {
     zip::ZipArchive::new(Cursor::new(bytes)).unwrap()
 }
 
+#[test]
+fn circular_and_elliptical_clips_preserve_native_picture_crop() {
+    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for (clip, geometry) in [
+        ("circle(22% at 50% 50%)", "cubicBezTo"),
+        ("ellipse(60% 35pt at right 10pt top 35pt)", "lnTo"),
+    ] {
+        let html = format!(
+            r#"<deck><style>img {{ width:140pt; height:70pt; object-fit:cover; clip-path:{clip}; }}</style>
+            <slide><img src="assets/sample.png"/></slide></deck>"#
+        );
+        let deck = parse_deck_str(&html, Some(&base)).unwrap();
+        let layout = presentlib_layout::layout_deck_with(
+            &style_deck(&deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&base),
+                ..Default::default()
+            },
+        );
+        let node = &layout.slides[0].root.children[0];
+        assert!(
+            node.picture_mask().is_some(),
+            "{clip}: {:?}",
+            layout.diagnostics
+        );
+        assert!(
+            node.image_src_rect
+                .unwrap()
+                .iter()
+                .any(|value| *value > 0.0)
+        );
+        let mut archive = open_zip(render_pptx_bytes(&layout, Some(&base)).unwrap());
+        let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+        assert!(
+            xml.contains("<p:pic>")
+                && xml.contains("<a:srcRect")
+                && xml.contains(&format!("<a:{geometry}>")),
+            "{clip}: {xml}"
+        );
+    }
+}
+
 fn read_entry(archive: &mut Archive, path: &str) -> String {
     let mut text = String::new();
     archive

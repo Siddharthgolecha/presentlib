@@ -1,8 +1,8 @@
 //! Image and media extraction: CSS object fitting and missing-asset warnings.
 
-use presentlib_ir::picture_mask::PictureMask;
+use presentlib_ir::picture_mask::{PictureMask, PictureMaskCommand, PictureMaskPath, from_paths};
 use presentlib_ir::{DiagnosticLevel, ImageFit, Length, NodeKind, Spacing};
-use presentlib_style::{ObjectFit, StyledNode};
+use presentlib_style::{ObjectFit, PictureEllipseClip, StyledNode};
 
 use super::ExtractCtx;
 use crate::Rect;
@@ -25,6 +25,7 @@ pub(super) fn image_geometry(
     let css_geometry = style.object_fit.is_some()
         || style.object_position.is_some()
         || style.clip_inset.is_some()
+        || style.clip_ellipse.is_some()
         || !style.clip_polygon.is_empty();
     if css_geometry || *fit == ImageFit::Contain {
         if let Some(dims) = probe_image_dims(src, cx.env.assets, cx.img_cache) {
@@ -69,6 +70,109 @@ pub(super) fn image_geometry(
             cx.img_cache,
         ),
     )
+}
+
+pub(super) fn ellipse_mask(
+    ellipse: PictureEllipseClip,
+    border_box: Rect,
+    picture: Rect,
+) -> Result<Option<PictureMask>, ()> {
+    if picture.width <= 0.0 || picture.height <= 0.0 {
+        return Ok(None);
+    }
+    let dimensions = [border_box.width, border_box.height];
+    let center: [f32; 2] = std::array::from_fn(|axis| {
+        let basis = dimensions[axis];
+        let offset = ellipse.center[axis]
+            .resolve_pt(Some(basis))
+            .unwrap_or_default();
+        if ellipse.center_from_end[axis] {
+            basis - offset
+        } else {
+            offset
+        }
+    });
+    let bases = if ellipse.circle {
+        [border_box.width.hypot(border_box.height) * std::f32::consts::FRAC_1_SQRT_2; 2]
+    } else {
+        dimensions
+    };
+    let radii: [f32; 2] = std::array::from_fn(|axis| {
+        ellipse.radii[axis]
+            .resolve_pt(Some(bases[axis]))
+            .unwrap_or_default()
+    });
+    let [horizontal, vertical] = radii;
+    if radii
+        .iter()
+        .any(|value| !value.is_finite() || *value <= 0.0)
+    {
+        return Ok(None);
+    }
+    let [x, y] = center;
+    let origin_x = picture.x - border_box.x;
+    let origin_y = picture.y - border_box.y;
+    if x - horizontal >= origin_x
+        && y - vertical >= origin_y
+        && x + horizontal <= origin_x + picture.width
+        && y + vertical <= origin_y + picture.height
+    {
+        const SCALE: i64 = 1_000_000;
+        let point = |px: f32, py: f32| {
+            let convert = |value: f32, origin: f32, extent: f32| {
+                (((value - origin) / extent).clamp(0.0, 1.0) * SCALE as f32).round() as i64
+            };
+            (
+                convert(px, origin_x, picture.width),
+                convert(py, origin_y, picture.height),
+            )
+        };
+        let dx = horizontal * 0.552_284_8;
+        let dy = vertical * 0.552_284_8;
+        let cubic = |first, second, to| PictureMaskCommand::CubicTo {
+            control_1: first,
+            control_2: second,
+            to,
+        };
+        let commands = vec![
+            PictureMaskCommand::MoveTo(point(x + horizontal, y)),
+            cubic(
+                point(x + horizontal, y + dy),
+                point(x + dx, y + vertical),
+                point(x, y + vertical),
+            ),
+            cubic(
+                point(x - dx, y + vertical),
+                point(x - horizontal, y + dy),
+                point(x - horizontal, y),
+            ),
+            cubic(
+                point(x - horizontal, y - dy),
+                point(x - dx, y - vertical),
+                point(x, y - vertical),
+            ),
+            cubic(
+                point(x + dx, y - vertical),
+                point(x + horizontal, y - dy),
+                point(x + horizontal, y),
+            ),
+            PictureMaskCommand::Close,
+        ];
+        return Ok(from_paths(SCALE, SCALE, vec![PictureMaskPath { commands }]));
+    }
+    let step_count = ((horizontal.max(vertical) / 0.1).sqrt() * std::f32::consts::PI)
+        .ceil()
+        .clamp(32.0, 512.0) as usize;
+    let polygon: Vec<_> = (0..step_count)
+        .map(|index| {
+            let angle = std::f32::consts::TAU * index as f32 / step_count as f32;
+            [
+                Length::Pt(x + horizontal * angle.cos()),
+                Length::Pt(y + vertical * angle.sin()),
+            ]
+        })
+        .collect();
+    picture_mask(&polygon, border_box, picture)
 }
 
 /// `rect` shrunk by `padding`.
