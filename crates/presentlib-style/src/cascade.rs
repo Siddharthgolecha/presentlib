@@ -133,8 +133,8 @@ fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl
             for (index, declaration) in matched.iter().enumerate() {
                 if active[index]
                     && declaration.important == important
-                    && declaration.layer == layer
                     && affected_properties(&declaration.decl.name).contains(&property)
+                    && declaration.layer == layer
                     && cascade_rank(declaration, property)
                         <= cascade_rank(&matched[revert_index], property)
                 {
@@ -198,6 +198,7 @@ fn affected_properties(name: &str) -> Vec<&str> {
         "gap" => vec!["row-gap", "column-gap"],
         "flex" => vec!["flex-grow", "flex-shrink", "flex-basis"],
         "flex-flow" => vec!["flex-direction", "flex-wrap"],
+        "background" => vec!["background-color", "background-image"],
         _ => vec![name],
     }
 }
@@ -207,9 +208,6 @@ pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -
         SupportsCondition::Declaration { property, value } => {
             if property.starts_with("--") {
                 return property.len() > 2 && !value.trim().is_empty();
-            }
-            if !valid_supports_declaration(property, value) {
-                return false;
             }
             let mut style = ComputedStyle::root_default(theme);
             apply_declaration(property, value, &mut style, theme)
@@ -221,50 +219,6 @@ pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -
         SupportsCondition::Or(conditions) => conditions
             .iter()
             .any(|condition| supports_condition(condition, theme)),
-    }
-}
-
-/// Reject malformed values before probing the declaration handlers. Some handlers recognize a
-/// property but deliberately return success for unknown values after leaving the style unchanged.
-fn valid_supports_declaration(property: &str, value: &str) -> bool {
-    let value = value.trim();
-    if value.is_empty() {
-        return false;
-    }
-    if matches!(
-        value.to_ascii_lowercase().as_str(),
-        "inherit" | "initial" | "unset" | "revert" | "revert-layer"
-    ) {
-        return true;
-    }
-    match property {
-        "z-index" => value.eq_ignore_ascii_case("auto") || value.parse::<i32>().is_ok(),
-        "margin" | "padding" => {
-            let tokens: Vec<_> = value.split_whitespace().collect();
-            !tokens.is_empty()
-                && tokens.len() <= 4
-                && tokens
-                    .iter()
-                    .all(|token| presentlib_ir::units::parse_length(token).is_ok())
-        }
-        "margin-top" | "margin-right" | "margin-bottom" | "margin-left" | "padding-top"
-        | "padding-right" | "padding-bottom" | "padding-left" | "top" | "right" | "bottom"
-        | "left" | "width" | "height" | "min-width" | "max-width" | "min-height" | "max-height" => {
-            presentlib_ir::units::parse_length(value).is_ok()
-                || matches!(
-                    value.to_ascii_lowercase().as_str(),
-                    "auto" | "min-content" | "max-content"
-                )
-        }
-        "box-sizing" => matches!(
-            value.to_ascii_lowercase().as_str(),
-            "border-box" | "content-box"
-        ),
-        "position" => matches!(
-            value.to_ascii_lowercase().as_str(),
-            "absolute" | "relative" | "static"
-        ),
-        _ => true,
     }
 }
 

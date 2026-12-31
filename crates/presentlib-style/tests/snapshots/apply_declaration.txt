@@ -2,7 +2,7 @@ align: 60 values, 0 change the style, hash 4cbd1fe3dc6bc1ca
 align-items: 60 values, 3 change the style, hash bfb671aee9ea4d77
 align-self: 60 values, 4 change the style, hash 44038c768f0c8807
 background: 60 values, 7 change the style, hash eb8115727243b672
-background-color: 60 values, 7 change the style, hash eb8115727243b672
+background-color: 60 values, 5 change the style, hash 46ba19098229fd14
 background-image: 60 values, 1 change the style, hash 885b4327368f88ba
 background-size: 60 values, 1 change the style, hash 2d84213fc8f57804
 bg: 60 values, 0 change the style, hash 4cbd1fe3dc6bc1ca

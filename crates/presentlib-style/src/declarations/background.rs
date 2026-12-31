@@ -10,6 +10,16 @@ pub(super) fn apply_background_declaration(
     style: &mut ComputedStyle,
     theme: &Theme,
 ) -> bool {
+    if ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| v.eq_ignore_ascii_case(keyword))
+        && matches!(
+            name,
+            "background" | "background-color" | "background-image" | "background-size"
+        )
+    {
+        return true;
+    }
     if matches!(name, "background" | "background-image")
         && let [overlay, image] = split_top_level_commas(v).as_slice()
         && let Some(gradient) = parse_gradient(overlay, theme)
@@ -29,8 +39,14 @@ pub(super) fn apply_background_declaration(
                     style.background_image = None;
                 }
             } else if let Some(src) = parse_css_url(v) {
+                if name == "background-color" {
+                    return false;
+                }
                 set_background_image(style, src, None);
             } else if let Some(grad) = parse_gradient(v, theme) {
+                if name == "background-color" {
+                    return false;
+                }
                 clear_layered_image(name, style);
                 style.background = Some(Background::Gradient(grad));
             } else if let Some(c) = theme.resolve_color(v) {

@@ -13,6 +13,33 @@ pub(super) fn apply_decoration_declaration(
     style: &mut ComputedStyle,
     theme: &Theme,
 ) -> bool {
+    if ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| v.eq_ignore_ascii_case(keyword))
+        && matches!(
+            name,
+            "border"
+                | "border-top"
+                | "border-right"
+                | "border-bottom"
+                | "border-left"
+                | "border-width"
+                | "border-style"
+                | "border-color"
+                | "border-radius"
+                | "opacity"
+                | "box-shadow"
+                | "clip-path"
+                | "object-fit"
+                | "object-position"
+                | "transform"
+                | "transform-origin"
+                | "accent-color"
+                | "caption-side"
+        )
+    {
+        return true;
+    }
     apply_background_declaration(name, v, style, theme)
         || apply_border_declaration(name, v, style, theme)
         || apply_corner_declaration(name, v, style)

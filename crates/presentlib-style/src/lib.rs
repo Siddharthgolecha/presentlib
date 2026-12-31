@@ -591,6 +591,42 @@ mod tests {
             );
         }
         for (property, value) in [
+            ("flex-grow", "garbage"),
+            ("flex-grow", "-1"),
+            ("flex", "not-a-flex-value"),
+            ("grid-auto-flow", "masonry"),
+            ("grid-template-areas", "not-a-template"),
+        ] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unexpected support for {property}: {value}"
+            );
+        }
+        for (property, value) in [
+            ("display", "revert-layer"),
+            ("flex-grow", "revert-layer"),
+            ("background-color", "revert-layer"),
+            ("unknown-property", "revert-layer"),
+        ] {
+            assert_eq!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                property != "unknown-property",
+                "unexpected revert-layer support for {property}"
+            );
+        }
+        for (property, value) in [
             ("z-index", "12"),
             ("z-index", "auto"),
             ("margin", "1pt 2pt"),
@@ -607,6 +643,33 @@ mod tests {
                 "failed support for {property}: {value}"
             );
         }
+    }
+
+    #[test]
+    fn invalid_flex_grow_is_rejected_without_mutating_the_style() {
+        let theme = presentlib_ir::Theme::default_theme();
+        let mut style = ComputedStyle::root_default(&theme);
+        assert!(declarations::apply_declaration(
+            "flex-grow",
+            "2",
+            &mut style,
+            &theme
+        ));
+        let before = style.clone();
+        assert!(!declarations::apply_declaration(
+            "flex-grow",
+            "not-a-number",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.flex_grow, before.flex_grow);
+        assert!(!declarations::apply_declaration(
+            "background-color",
+            "url(x.png)",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.background, before.background);
     }
 
     #[test]
@@ -681,6 +744,60 @@ mod tests {
         ];
         let styled = style_deck(&deck_with_sheet(Stylesheet::default(), node));
         assert_eq!(styled.slides[0].root.children[0].style.margin.top, 0.0);
+    }
+
+    #[test]
+    fn background_revert_layer_overlaps_background_color_in_both_directions() {
+        for important_value in [false, true] {
+            // A winning shorthand reverts the earlier longhand and restores the lower layer.
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("background-color", "#FF0000")], 0);
+            base.layer = Some("base".into());
+            let mut theme = class_rule("target", vec![decl("background-color", "#0000FF")], 1);
+            theme.layer = Some("theme".into());
+            let mut revert = class_rule("target", vec![decl("background", "revert-layer")], 2);
+            revert.layer = Some("theme".into());
+            for rule in [&mut base, &mut theme] {
+                rule.declarations[0].important = important_value;
+            }
+            revert.declarations[0].important = important_value;
+            sheet.rules.extend([base, theme, revert]);
+            sheet.sources.resize_with(3, StyleRuleSource::default);
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            assert_eq!(
+                styled.slides[0].root.children[0].style.background,
+                Some(Background::Solid(Color::rgb(255, 0, 0))),
+                "shorthand winner, important={important_value}"
+            );
+
+            // A winning longhand reverts an earlier shorthand's color effect while retaining
+            // the lower layer's value for the color field.
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("background-color", "#008000")], 0);
+            base.layer = Some("base".into());
+            let mut theme = class_rule("target", vec![decl("background", "#0000FF")], 1);
+            theme.layer = Some("theme".into());
+            let mut revert =
+                class_rule("target", vec![decl("background-color", "revert-layer")], 2);
+            revert.layer = Some("theme".into());
+            for rule in [&mut base, &mut theme, &mut revert] {
+                rule.declarations[0].important = important_value;
+            }
+            sheet.rules.extend([base, theme, revert]);
+            sheet.sources.resize_with(3, StyleRuleSource::default);
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            assert_eq!(
+                styled.slides[0].root.children[0].style.background,
+                Some(Background::Solid(Color::rgb(0, 128, 0))),
+                "longhand winner, important={important_value}"
+            );
+        }
     }
 
     #[test]

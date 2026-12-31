@@ -204,7 +204,16 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
             style.background = unset.background.clone();
             style.background_image = unset.background_image.clone();
         }
-        "background-color" => style.background = unset.background.clone(),
+        "background-color" => {
+            style.background = unset.background.clone();
+            if style
+                .background_image
+                .as_ref()
+                .is_some_and(|image| image.overlay.is_none())
+            {
+                style.background_image = unset.background_image.clone();
+            }
+        }
         "background-image" => style.background_image = unset.background_image.clone(),
         "background-size" => {
             if let Some(current) = &mut style.background_image {
@@ -305,9 +314,53 @@ pub(crate) fn apply_declaration(
     theme: &Theme,
 ) -> bool {
     let v = value.trim();
-    apply_layout_declaration(name, v, style)
-        || apply_box_model_declaration(name, v, style)
-        || apply_decoration_declaration(name, v, style, theme)
-        || apply_text_declaration(name, v, style, theme)
-        || apply_smartart_declaration(name, v, style)
+    if is_css_wide_keyword(v) {
+        return apply_css_wide_keyword(name, v, style, theme);
+    }
+    let mut candidate = style.clone();
+    if apply_layout_declaration(name, v, &mut candidate)
+        || apply_box_model_declaration(name, v, &mut candidate)
+        || apply_decoration_declaration(name, v, &mut candidate, theme)
+        || apply_text_declaration(name, v, &mut candidate, theme)
+        || apply_smartart_declaration(name, v, &mut candidate)
+    {
+        *style = candidate;
+        true
+    } else {
+        false
+    }
+}
+
+fn is_css_wide_keyword(value: &str) -> bool {
+    ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
+}
+
+fn apply_css_wide_keyword(
+    name: &str,
+    value: &str,
+    style: &mut ComputedStyle,
+    theme: &Theme,
+) -> bool {
+    if value.eq_ignore_ascii_case("revert-layer") {
+        // Layer semantics are resolved by the cascade before declarations are applied. Direct
+        // callers still need this to count as an accepted value for a recognized property.
+        return property_supported(name, theme);
+    }
+    if !property_supported(name, theme) {
+        return false;
+    }
+    let reset = ComputedStyle::root_default(theme);
+    apply_unset_declaration(name, style, &reset)
+}
+
+fn property_supported(name: &str, theme: &Theme) -> bool {
+    // Use the same source property acceptance path as ordinary declarations.
+    let mut style = ComputedStyle::root_default(theme);
+    apply_layout_declaration(name, "revert-layer", &mut style)
+        || apply_box_model_declaration(name, "revert-layer", &mut style)
+        || apply_decoration_declaration(name, "revert-layer", &mut style, theme)
+        || apply_text_declaration(name, "revert-layer", &mut style, theme)
+        || apply_smartart_declaration(name, "revert-layer", &mut style)
 }
