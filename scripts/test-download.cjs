@@ -25,6 +25,12 @@ test('Linux packages and missing assets are reported', async () => {
   const e = await page('Linux aarch64', ['presentlib-aarch64-linux-gnu.deb']);
   assert.match(e.instructions.innerHTML, /presentlib-aarch64-linux-gnu.deb/);
   assert.match(e.instructions.innerHTML, /Download .rpm is not available/);
+  assert.doesNotMatch(e.instructions.innerHTML, /sudo dnf/);
+});
+test('Windows uses the portable build for releases predating setup', async () => {
+  const e = await page('Windows Win64', ['presentlib-x86_64-pc-windows-gnu.zip']);
+  assert.match(e.instructions.innerHTML, /Download Windows ZIP/);
+  assert.match(e.instructions.innerHTML, /Extract the ZIP/);
 });
 test('offline failure keeps platform selection and points to releases', async () => {
   const e = await page('unknown', [], true);
