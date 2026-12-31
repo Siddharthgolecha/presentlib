@@ -27,6 +27,59 @@ pub fn arc_geometry(
     (center, endpoint)
 }
 
+fn arc_swept_within_bounds(
+    current: (f64, f64),
+    width_radius: i64,
+    height_radius: i64,
+    start_angle: i64,
+    sweep_angle: i64,
+    width: i64,
+    height: i64,
+) -> bool {
+    if width_radius <= 0
+        || height_radius <= 0
+        || width_radius > MAX_COORDINATE
+        || height_radius > MAX_COORDINATE
+        || !(-21_600_000..=21_600_000).contains(&start_angle)
+        || !(-21_600_000..=21_600_000).contains(&sweep_angle)
+    {
+        return false;
+    }
+
+    let in_bounds = |(x, y): (f64, f64)| {
+        x >= -1e-7 && y >= -1e-7 && x <= width as f64 + 1e-7 && y <= height as f64 + 1e-7
+    };
+    let (center, endpoint) = arc_geometry(
+        current,
+        width_radius,
+        height_radius,
+        start_angle,
+        sweep_angle,
+    );
+    if !in_bounds(current) || !in_bounds(endpoint) {
+        return false;
+    }
+
+    let sweep_end = start_angle + sweep_angle;
+    let (sweep_start, sweep_end) = (start_angle.min(sweep_end), start_angle.max(sweep_end));
+    const QUADRANT_ANGLE: i64 = 5_400_000;
+    for quadrant in -8_i64..=8 {
+        if !(sweep_start..=sweep_end).contains(&(quadrant * QUADRANT_ANGLE)) {
+            continue;
+        }
+        let point = match quadrant.rem_euclid(4) {
+            0 => (center.0 + width_radius as f64, center.1),
+            1 => (center.0, center.1 + height_radius as f64),
+            2 => (center.0 - width_radius as f64, center.1),
+            _ => (center.0, center.1 - height_radius as f64),
+        };
+        if !in_bounds(point) {
+            return false;
+        }
+    }
+    true
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PictureMaskCommand {
     MoveTo(Point),
@@ -239,9 +292,6 @@ pub fn from_paths(width: i64, height: i64, paths: Vec<PictureMaskPath>) -> Optio
         let mut subpath_start = (0.0, 0.0);
         for command in &path.commands {
             let valid = |(x, y): Point| (0..=width).contains(&x) && (0..=height).contains(&y);
-            let in_bounds = |(x, y): (f64, f64)| {
-                x >= -1e-7 && y >= -1e-7 && x <= width as f64 + 1e-7 && y <= height as f64 + 1e-7
-            };
             let invalid = match command {
                 PictureMaskCommand::MoveTo(point) => {
                     current = (point.0 as f64, point.1 as f64);
@@ -270,23 +320,24 @@ pub fn from_paths(width: i64, height: i64, paths: Vec<PictureMaskPath>) -> Optio
                     start_angle,
                     sweep_angle,
                 } => {
+                    let arc_start = current;
                     let (_, endpoint) = arc_geometry(
-                        current,
+                        arc_start,
                         *width_radius,
                         *height_radius,
                         *start_angle,
                         *sweep_angle,
                     );
                     current = endpoint;
-                    *width_radius <= 0
-                        || *height_radius <= 0
-                        || *width_radius > MAX_COORDINATE
-                        || *height_radius > MAX_COORDINATE
-                        || !(-21_600_000..=21_600_000).contains(start_angle)
-                        || !(-21_600_000..=21_600_000).contains(sweep_angle)
-                        || !endpoint.0.is_finite()
-                        || !endpoint.1.is_finite()
-                        || !in_bounds(endpoint)
+                    !arc_swept_within_bounds(
+                        arc_start,
+                        *width_radius,
+                        *height_radius,
+                        *start_angle,
+                        *sweep_angle,
+                        width,
+                        height,
+                    )
                 }
                 PictureMaskCommand::Close => {
                     current = subpath_start;
@@ -377,5 +428,12 @@ mod tests {
         assert!(PictureMask::parse_path("100,100|M 50,50 A 25,25,0,21600001 L 0,0 Z").is_none());
         assert!(PictureMask::parse_path("100,100|M 50,50 A 50,50,0,10800000 L 0,0 Z").is_none());
         assert!(PictureMask::parse_path("100,100|M 50,50 A 25,25,0,1,2 L 0,0 Z").is_none());
+    }
+
+    #[test]
+    fn rejects_arcs_whose_swept_extrema_escape_mask_bounds() {
+        assert!(PictureMask::parse_path("100,100|M 0,50 A 50,50,0,21600000 L 0,0 Z").is_none());
+        assert!(PictureMask::parse_path("100,100|M 50,0 A 50,50,0,10800000 L 0,100 Z").is_none());
+        assert!(PictureMask::parse_path("100,100|M 100,50 A 50,50,0,21600000 L 0,0 Z").is_some());
     }
 }
