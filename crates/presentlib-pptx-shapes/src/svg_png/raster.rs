@@ -217,7 +217,7 @@ pub(super) fn stroke_poly(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], outline: 
 }
 
 pub(super) fn fill_polygon(canvas: &mut Canvas<'_>, pts: &[(f32, f32)], c: Rgba<u8>) {
-    fill_polygon_rule(canvas, pts, FillRule::EvenOdd, c)
+    fill_polygon_rule(canvas, pts, FillRule::EvenOdd, c);
 }
 
 pub(super) fn fill_polygon_rule(

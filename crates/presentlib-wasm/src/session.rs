@@ -305,6 +305,8 @@ impl Session {
     ///
     /// Empty when the parser was built with the script engine (a native workspace build, where
     /// Cargo feature unification can enable it); the real browser build never has it.
+    // Keep document-order diagnostics together in this intentionally comprehensive scan.
+    #[allow(clippy::too_many_lines)]
     fn unsupported(project: &MemoryAssets, source: &str, entry: &str) -> Vec<Diagnostic> {
         if presentlib_parse::SCRIPT_ENGINE {
             return Vec::new();

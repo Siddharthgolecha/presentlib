@@ -59,6 +59,8 @@ fn parse_paint(raw: &str, gradients: &HashMap<String, usize>) -> Option<PaintSer
     parse_svg_color(value).map(PaintServer::Solid)
 }
 
+// Keep gradient definition, stop, and ID collection in document order in one pass.
+#[allow(clippy::too_many_lines)]
 fn collect_gradients(svg: &str) -> (Vec<Gradient>, HashMap<String, usize>) {
     let mut gradients = Vec::new();
     let mut ids = HashMap::new();
@@ -996,7 +998,6 @@ impl DrawContext<'_, '_> {
             "polyline" => self.draw_poly(e, Outline::Open, gradients),
             "polygon" => self.draw_poly(e, Outline::Closed, gradients),
             "path" => self.draw_path(e, gradients),
-            "tspan" => {}
             _ => {}
         }
     }
@@ -1139,7 +1140,7 @@ impl DrawContext<'_, '_> {
     fn draw_line(&mut self, e: &BytesStart<'_>) {
         let p1 = self.device.apply(Self::user_point(e, "x1", "y1"));
         let p2 = self.device.apply(Self::user_point(e, "x2", "y2"));
-        if let Some(color) = self.paint.stroke.or_else(|| match self.paint.fill {
+        if let Some(color) = self.paint.stroke.or(match self.paint.fill {
             Some(PaintServer::Solid(color)) => Some(color),
             _ => None,
         }) {

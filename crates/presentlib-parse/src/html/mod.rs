@@ -78,6 +78,33 @@ pub struct MarkupScan {
 /// # Errors
 ///
 /// The tokenizer's [`ParseError::Html`] for malformed markup.
+fn collect_text_ancestry(
+    nodes: &[DomNode],
+    ancestors: &mut Vec<String>,
+    texts: &mut [ScannedText],
+    positions: &mut std::collections::VecDeque<(usize, usize)>,
+) {
+    for node in nodes {
+        match node {
+            DomNode::Text(_) => {
+                if let Some((line, col)) = positions.pop_front()
+                    && let Some(text) = texts.iter_mut().find(|text| {
+                        text.line == line && text.col == col && text.ancestors.is_empty()
+                    })
+                {
+                    text.ancestors.clone_from(ancestors);
+                }
+            }
+            DomNode::LocatedText { .. } => {}
+            DomNode::Element(element) => {
+                ancestors.push(element.tag.clone());
+                collect_text_ancestry(&element.children, ancestors, texts, positions);
+                ancestors.pop();
+            }
+        }
+    }
+}
+
 pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
     let mut parser = HtmlParser::new(source)
         .with_max_depth(MAX_ELEMENT_DEPTH)
@@ -118,32 +145,6 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
             ancestors: Vec::new(),
         });
         pending.extend(el.children.iter().rev());
-    }
-    fn collect_text_ancestry(
-        nodes: &[DomNode],
-        ancestors: &mut Vec<String>,
-        texts: &mut [ScannedText],
-        positions: &mut std::collections::VecDeque<(usize, usize)>,
-    ) {
-        for node in nodes {
-            match node {
-                DomNode::Text(_) => {
-                    if let Some((line, col)) = positions.pop_front()
-                        && let Some(text) = texts.iter_mut().find(|text| {
-                            text.line == line && text.col == col && text.ancestors.is_empty()
-                        })
-                    {
-                        text.ancestors.clone_from(ancestors);
-                    }
-                }
-                DomNode::LocatedText { .. } => {}
-                DomNode::Element(element) => {
-                    ancestors.push(element.tag.clone());
-                    collect_text_ancestry(&element.children, ancestors, texts, positions);
-                    ancestors.pop();
-                }
-            }
-        }
     }
     collect_text_ancestry(
         &nodes,
@@ -250,6 +251,49 @@ pub fn scan_project_markup(
     scan_project_markup_inner(source, assets, entry)
 }
 
+fn visit_project_markup(nodes: &[DomNode], scan: &mut MarkupScan, ancestors: &mut Vec<String>) {
+    for node in nodes {
+        let DomNode::Element(el) = node else {
+            if let DomNode::LocatedText {
+                text,
+                line,
+                col,
+                file,
+            } = node
+            {
+                scan.texts.push(ScannedText {
+                    text: text.clone(),
+                    line: *line,
+                    col: *col,
+                    file: file.as_ref().map(|path| path.display().to_string()),
+                    ancestors: ancestors.clone(),
+                });
+            }
+            continue;
+        };
+        let mut attrs: Vec<_> = el
+            .attrs
+            .iter()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        attrs.sort();
+        scan.elements.push(ScannedElement {
+            tag: el.tag.clone(),
+            attrs,
+            line: el.span.line,
+            col: el.span.col,
+            file: el
+                .source_file
+                .as_ref()
+                .map(|path| path.display().to_string()),
+            ancestors: ancestors.clone(),
+        });
+        ancestors.push(el.tag.clone());
+        visit_project_markup(&el.children, scan, ancestors);
+        ancestors.pop();
+    }
+}
+
 fn scan_project_markup_inner(
     source: &str,
     assets: &dyn presentlib_ir::AssetProvider,
@@ -262,50 +306,8 @@ fn scan_project_markup_inner(
         .with_located_text();
     let roots = parser.parse_nodes(None)?;
     let mut scan = MarkupScan::default();
-    fn visit(nodes: &[DomNode], scan: &mut MarkupScan, ancestors: &mut Vec<String>) {
-        for node in nodes {
-            let DomNode::Element(el) = node else {
-                if let DomNode::LocatedText {
-                    text,
-                    line,
-                    col,
-                    file,
-                } = node
-                {
-                    scan.texts.push(ScannedText {
-                        text: text.clone(),
-                        line: *line,
-                        col: *col,
-                        file: file.as_ref().map(|path| path.display().to_string()),
-                        ancestors: ancestors.clone(),
-                    });
-                }
-                continue;
-            };
-            let mut attrs: Vec<_> = el
-                .attrs
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect();
-            attrs.sort();
-            scan.elements.push(ScannedElement {
-                tag: el.tag.clone(),
-                attrs,
-                line: el.span.line,
-                col: el.span.col,
-                file: el
-                    .source_file
-                    .as_ref()
-                    .map(|path| path.display().to_string()),
-                ancestors: ancestors.clone(),
-            });
-            ancestors.push(el.tag.clone());
-            visit(&el.children, scan, ancestors);
-            ancestors.pop();
-        }
-    }
     let roots = resolve_includes(&roots, &files, true)?;
-    visit(&roots, &mut scan, &mut Vec::new());
+    visit_project_markup(&roots, &mut scan, &mut Vec::new());
     Ok(scan)
 }
 

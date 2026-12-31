@@ -6,6 +6,7 @@ use presentlib_layout::layout_deck;
 use presentlib_parse::parse_deck_str;
 use presentlib_style::style_deck;
 use std::io::{Cursor, Read};
+use std::path::Path;
 use template_fixture::corporate_template_bytes;
 
 type Archive = zip::ZipArchive<Cursor<Vec<u8>>>;
@@ -166,7 +167,7 @@ fn open_zip(bytes: Vec<u8>) -> Archive {
 
 #[test]
 fn circular_and_elliptical_clips_preserve_native_picture_crop() {
-    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     for (clip, geometry) in [
         ("circle(22% at 50% 50%)", "cubicBezTo"),
         ("ellipse(60% 35pt at right 10pt top 35pt)", "lnTo"),

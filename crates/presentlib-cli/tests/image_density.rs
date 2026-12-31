@@ -1,3 +1,4 @@
+use base64::Engine;
 use std::io::Read;
 use std::process::Command;
 
@@ -26,7 +27,7 @@ fn build_selects_responsive_image_density_for_native_and_svg_exports() {
             command.args(["--image-density", density]);
         }
         let result = command.output().unwrap();
-        assert!(result.status.success(), "{:?}", result);
+        assert!(result.status.success(), "{result:?}");
         let mut archive = zip::ZipArchive::new(std::fs::File::open(pptx).unwrap()).unwrap();
         let asset = archive
             .file_names()
@@ -45,7 +46,6 @@ fn build_selects_responsive_image_density_for_native_and_svg_exports() {
         let svg = std::fs::read_to_string(preview.path()).unwrap();
         let encoded = svg.split_once("data:image/svg+xml;base64,").unwrap().1;
         let encoded = encoded.split('"').next().unwrap();
-        use base64::Engine;
         assert_eq!(
             base64::engine::general_purpose::STANDARD
                 .decode(encoded)
@@ -108,7 +108,6 @@ fn assert_svg_embeds(path: &std::path::Path, expected: &str) {
         .split('"')
         .next()
         .unwrap();
-    use base64::Engine;
     assert_eq!(
         base64::engine::general_purpose::STANDARD
             .decode(encoded)

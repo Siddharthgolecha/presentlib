@@ -390,6 +390,9 @@ impl StyleCtx<'_> {
         without_reverted_layers(matched)
     }
 
+    // Preserve declaration processing order across var resolution, CSS-wide
+    // keywords, rollback, animations, and property-specific handlers.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
     fn apply(
         &self,
         entry: DeclarationSource<'_>,
@@ -955,6 +958,9 @@ fn takes_lengths(name: &str) -> bool {
         )
 }
 
+// Node styling intentionally keeps the ordered cascade and recursive tree
+// construction together so inherited and generated state stays synchronized.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn style_node(
     node: &Node,
     ancestors: &[AncestorRef<'_>],

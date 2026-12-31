@@ -93,7 +93,7 @@ impl<'js> Expander<'_, 'js> {
             self.charge(1)?;
             match node {
                 RawNode::Text(t) | RawNode::LocatedText { text: t, .. } => {
-                    self.charge_bytes(t.len())?
+                    self.charge_bytes(t.len())?;
                 }
                 RawNode::Element(el) => {
                     if depth >= max_depth {
@@ -192,6 +192,8 @@ impl<'js> Expander<'_, 'js> {
         Ok(out)
     }
 
+    // Keep branch selection, per-branch loops, and fallback ordering together.
+    #[allow(clippy::too_many_lines)]
     fn expand_conditional_branches(
         &self,
         nodes: &[RawNode],
@@ -394,21 +396,19 @@ impl<'js> Expander<'_, 'js> {
                 })
                 .collect());
         }
-        if source.is_object() {
-            if let Some((object, keys)) =
+        if source.is_object()
+            && let Some((object, keys)) =
                 self.plain_object_keys(source, Some((limit as usize, "p-for object length")))?
-            {
-                return keys
-                    .into_iter()
-                    .enumerate()
-                    .map(|(_index, key)| {
-                        object
-                            .get::<_, rquickjs::Value<'js>>(key.as_str())
-                            .map(|item| (item, Some(key)))
-                            .map_err(|error| format_js_err(self.ctx, error, self.timed_out))
-                    })
-                    .collect();
-            }
+        {
+            return keys
+                .into_iter()
+                .map(|key| {
+                    object
+                        .get::<_, rquickjs::Value<'js>>(key.as_str())
+                        .map(|item| (item, Some(key)))
+                        .map_err(|error| format_js_err(self.ctx, error, self.timed_out))
+                })
+                .collect();
         }
         Err(ScriptError::UnsupportedForInput("unsupported".into()))
     }

@@ -175,10 +175,10 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
 
     let render_previews = args.svg.is_some() || args.png.is_some() || args.pdf.is_some();
     if render_previews {
-        check_reused_previews(&laid, args.input.parent())?;
+        check_reused_previews(laid, args.input.parent())?;
     }
 
-    write_pptx_file(&laid, &out_path, args.input.parent())?;
+    write_pptx_file(laid, &out_path, args.input.parent())?;
     println!(
         "wrote {} ({} slides in {:.1}ms)",
         out_path.display(),
@@ -196,7 +196,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
             base_dir: args.input.parent().map(PathBuf::from),
             ..Default::default()
         };
-        let svgs = render_deck_svgs_bounded(&laid, opts, DEFAULT_PREVIEW_BYTE_LIMIT)?;
+        let svgs = render_deck_svgs_bounded(laid, opts, DEFAULT_PREVIEW_BYTE_LIMIT)?;
         if let Some(svg_dir) = args.svg {
             write_svgs(&svgs, &svg_dir)?;
         }
@@ -210,7 +210,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
             write_pngs(&svgs, &png_dir, export)?;
         }
         if let Some(pdf_path) = args.pdf {
-            write_pdf(&laid, &svgs, &pdf_path, asset_dir.as_deref())?;
+            write_pdf(laid, &svgs, &pdf_path, asset_dir.as_deref())?;
         }
     }
     Ok(ExitCode::SUCCESS)
