@@ -301,14 +301,8 @@ impl Session {
         }
     }
 
-    /// Constructs the browser build cannot honour and the parser would otherwise ignore silently.
-    ///
-    /// Empty when the parser was built with the script engine (a native workspace build, where
-    /// Cargo feature unification can enable it); the real browser build never has it.
+    /// Static projects have the same restrictions even when another crate enables scripting.
     fn unsupported(source: &str, entry: &str) -> Vec<Diagnostic> {
-        if presentlib_parse::SCRIPT_ENGINE {
-            return Vec::new();
-        }
         let Ok(scan) = scan_markup(source) else {
             // Malformed markup is reported by the real parser with its own position.
             return Vec::new();
@@ -615,7 +609,16 @@ impl Session {
         request: &Request,
         strict: bool,
     ) -> Result<CompiledPresentation<'_>, Vec<Diagnostic>> {
-        let layout = untrusted_options().run(|| self.build_layout(request, None))?;
+        self.prepare_input(request, None, strict)
+    }
+
+    pub(crate) fn prepare_input(
+        &mut self,
+        request: &Request,
+        markup: Option<Vec<ExpandedNode>>,
+        strict: bool,
+    ) -> Result<CompiledPresentation<'_>, Vec<Diagnostic>> {
+        let layout = untrusted_options().run(|| self.build_layout(request, markup))?;
         if layout
             .diagnostics
             .iter()
@@ -704,23 +707,7 @@ impl Session {
         expanded_markup: Option<Vec<ExpandedNode>>,
     ) -> Result<Inspection, Vec<Diagnostic>> {
         let built = untrusted_options().run(|| self.build_layout(request, expanded_markup))?;
-        let slides = built
-            .deck
-            .slides
-            .iter()
-            .enumerate()
-            .map(|(i, slide)| {
-                let mut nodes = Vec::new();
-                collect(&slide.root, &mut nodes);
-                InspectSlide {
-                    index: i + 1,
-                    width: slide.width_pt,
-                    height: slide.height_pt,
-                    nodes,
-                }
-            })
-            .collect();
-        Ok(Inspection { slides })
+        Ok(inspection(&built))
     }
 
     fn font_use(&self, deck: &LayoutDeck) -> FontUse {
@@ -960,6 +947,10 @@ pub struct CompiledPresentation<'a> {
 }
 
 impl CompiledPresentation<'_> {
+    pub fn slide_count(&self) -> usize {
+        self.layout.deck.slides.len()
+    }
+
     pub fn diagnostics(&self) -> &[Diagnostic] {
         &self.layout.diagnostics
     }
@@ -983,5 +974,31 @@ impl CompiledPresentation<'_> {
                 )
             })
             .map_err(|e| vec![Diagnostic::error("svg-export", format!("{e:?}"))])
+    }
+}
+
+fn inspection(built: &LaidOut) -> Inspection {
+    let slides = built
+        .deck
+        .slides
+        .iter()
+        .enumerate()
+        .map(|(i, slide)| {
+            let mut nodes = Vec::new();
+            collect(&slide.root, &mut nodes);
+            InspectSlide {
+                index: i + 1,
+                width: slide.width_pt,
+                height: slide.height_pt,
+                nodes,
+            }
+        })
+        .collect();
+    Inspection { slides }
+}
+
+impl CompiledPresentation<'_> {
+    pub fn inspection(&self) -> Inspection {
+        inspection(&self.layout)
     }
 }

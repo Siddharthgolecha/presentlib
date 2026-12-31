@@ -7,7 +7,12 @@ description = "Shared presentation compiler session and authoring API"
 [lints]
 workspace = true
 
+[features]
+default = []
+native = ["presentlib-parse/script"]
+
 [dependencies]
+base64 = "0.22"
 presentlib-ir.workspace = true
 presentlib-fonts.workspace = true
 # Raw path (not `workspace = true`): `default-features = false` drops the QuickJS `script`

@@ -3,12 +3,10 @@
 use std::path::{Path, PathBuf};
 
 use clap::ValueEnum;
-use presentlib_ir::{Deck, Diagnostic, DiagnosticLevel, TemplateFidelityProfile};
+use presentlib_ir::{Diagnostic, DiagnosticLevel, TemplateFidelityProfile};
 use presentlib_layout::diagram::DiagramProvider;
-use presentlib_layout::{LayoutDeck, LayoutOptions, resolve_deck_layout_with};
-use presentlib_parse::{
-    native_host_options, parse_deck_file_with_options, parse_stylesheet_with_imports,
-};
+use presentlib_layout::{LayoutDeck, LayoutOptions};
+pub(crate) use presentlib_sdk::native::{FileProject as DeckSource, append_extra_css};
 
 pub(crate) type CliResult<T> = Result<T, Box<dyn std::error::Error>>;
 
@@ -33,25 +31,6 @@ impl From<FidelityProfileArg> for TemplateFidelityProfile {
 pub(crate) struct TemplateConformanceRun {
     pub(crate) summary: String,
     pub(crate) failed: bool,
-}
-
-/// Parse extra `.css` / `.pcss` files and append them to the deck's stylesheets.
-pub(crate) fn append_extra_css(deck: &mut Deck, css_files: &[PathBuf]) -> CliResult<()> {
-    for path in css_files {
-        let raw =
-            presentlib_ir::security::asset_text(path, presentlib_ir::security::read_input(path)?)?;
-        deck.stylesheets
-            .extend(parse_stylesheet_with_imports(&raw, path));
-    }
-    Ok(())
-}
-
-/// The files a deck is compiled from: the deck itself, extra stylesheets and an optional template.
-#[derive(Clone, Copy)]
-pub(crate) struct DeckSource<'a> {
-    pub(crate) input: &'a Path,
-    pub(crate) extra_css: &'a [PathBuf],
-    pub(crate) template: Option<&'a Path>,
 }
 
 /// Parse `input`, apply `extra_css` and optional `template`, then style and lay out the deck.
@@ -79,10 +58,7 @@ pub(crate) fn compile_layout_with(
     options: LayoutOptions<'_>,
     provider: Option<&dyn DiagramProvider>,
 ) -> CliResult<LayoutDeck> {
-    let mut deck =
-        parse_deck_file_with_options(source.input, &native_host_options(source.template))?;
-    append_extra_css(&mut deck, source.extra_css)?;
-    Ok(resolve_deck_layout_with(&deck, options, provider))
+    presentlib_sdk::native::layout_file_in_scope(source, options, provider)
 }
 
 /// The project's `template-policy.json`, next to the deck, when there is one.
