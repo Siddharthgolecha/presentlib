@@ -32,6 +32,19 @@ New effects use the defaults measured in the PowerPoint for Mac gallery, includi
 
 Click advance defaults to enabled. Set `advance-after="3s"` for timed advance or `advance-after="none"` to clear a deck timer. `advance-on-click="false"` disables clicks on the presentation stage. Keyboard and toolbar navigation remain available. The timer starts after the incoming transition. Object animations run during that interval. Effects still running when it fires are cut off; `presentlib lint` warns when a slide's automatic effects outlast its timer. Browser playback pauses while the tab is hidden, and reduced motion skips the transition while keeping the advance timer.
 
+### Kiosk mode and slideshow loop
+
+Set `kiosk="true"` to make the exported PowerPoint use full-screen kiosk mode, and `show-loop="true"` to restart the slide show after its last slide:
+
+```html
+<deck kiosk="true" show-loop="true">
+  <slide advance-after="8s"><h1>Welcome</h1></slide>
+  <slide advance-after="8s"><h1>Visit the information desk</h1></slide>
+</deck>
+```
+
+These settings are written to `ppt/presProps.xml` as `p:showPr` with its `loop` attribute and, for kiosk mode, a `p:kiosk` child. Decompiling a PowerPoint file reads both values back into the deck attributes. Kiosk mode controls input and restart behavior in PowerPoint; browser playback does not apply kiosk mode or loop the presentation. See Microsoft's [ShowProperties](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.presentation.showproperties?view=openxml-3.0.1) and [KioskSlideMode](https://learn.microsoft.com/en-us/dotnet/api/documentformat.openxml.presentation.kioskslidemode?view=openxml-3.0.1) references for the PresentationML mapping.
+
 Use `transition-dir` for direction. The older `transition-direction` spelling is accepted. If both disagree, the compiler uses `transition-dir` and issues a warning. Invalid effects, settings, and duplicate Morph names fail a build in strict mode.
 
 ## Transition sounds and background music

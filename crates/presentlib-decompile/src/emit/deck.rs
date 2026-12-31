@@ -16,6 +16,8 @@ pub(super) struct DeckHtmlInputs<'a> {
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
     pub custom_shows: &'a [CustomShow],
+    pub kiosk_mode: bool,
+    pub show_loop: bool,
     pub size_attr: String,
     pub has_overrides_css: bool,
     pub has_data_js: bool,
@@ -89,6 +91,12 @@ fn push_deck_head(deck_html: &mut String, inputs: &DeckHtmlInputs<'_>) {
     }
     if let Some(number) = metadata.start_slide_number {
         put!(deck_html, " start-slide-number=\"{number}\"");
+    }
+    if inputs.kiosk_mode {
+        deck_html.push_str(r#" kiosk="true""#);
+    }
+    if inputs.show_loop {
+        deck_html.push_str(r#" show-loop="true""#);
     }
     putln!(deck_html, " size=\"{}\">", inputs.size_attr);
     putln!(

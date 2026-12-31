@@ -340,6 +340,16 @@ fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: 
             .get("template-fidelity")
             .and_then(|v| advisories::parse_switch(v))
             .is_some_and(|on| !on);
+        deck.kiosk_mode = el
+            .attrs
+            .get("kiosk")
+            .and_then(|v| advisories::parse_switch(v))
+            .unwrap_or(false);
+        deck.show_loop = el
+            .attrs
+            .get("show-loop")
+            .and_then(|v| advisories::parse_switch(v))
+            .unwrap_or(false);
         deck.metadata.author = el.attrs.get("author").cloned();
         deck.metadata.start_slide_number = el
             .attrs

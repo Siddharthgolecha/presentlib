@@ -281,6 +281,27 @@ impl<'a> PptxPackage<'a> {
             .collect()
     }
 
+    /// Read kiosk and loop behavior from the presentation properties part, when present.
+    pub fn read_show_settings(&mut self) -> Result<(bool, bool), DecompileError> {
+        let rels = self.read_rels_for("ppt/presentation.xml");
+        let Some(path) = rels
+            .values()
+            .find(|rel| !rel.external && rel.rel_type.ends_with("/presProps"))
+            .map(|rel| resolve_rel_target("ppt/presentation.xml", &rel.target))
+        else {
+            return Ok((false, false));
+        };
+        let Some(properties) = self.read_xml(&path)? else {
+            return Ok((false, false));
+        };
+        let Some(show) = properties.find_descendant("showPr") else {
+            return Ok((false, false));
+        };
+        let show_loop = matches!(show.attr("loop"), Some("1" | "true"));
+        let kiosk_mode = show.child("kiosk").is_some();
+        Ok((kiosk_mode, show_loop))
+    }
+
     pub(crate) fn read_zoom_targets(
         &mut self,
         paths: &[String],

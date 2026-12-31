@@ -264,6 +264,15 @@ pub(super) fn check_deck_attributes(el: &RawElement, out: &mut Vec<Diagnostic>) 
         |v| parse_switch(v).is_some(),
         &mut report,
     );
+    for name in ["kiosk", "show-loop"] {
+        check_value(
+            el.attrs.get(name).map(|value| (name, value.as_str())),
+            "deck",
+            "use true or false",
+            |value| parse_switch(value).is_some(),
+            &mut report,
+        );
+    }
     check_attributes(el, &mut report);
 }
 
@@ -321,7 +330,7 @@ readonly rel required reversed role routing row-gap row_gap rows rowspan rtl sca
 padding-block padding-block-end padding-block-start padding-inline padding-inline-end padding-inline-start
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
-start-slide-number stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
+start-slide-number stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity kiosk show-loop text text-align
 text-column-gap text-columns text-style text-writing text-warp text-warp-adjustment theme thickness tick-direction tip-adjustment
 title to to-anchor to-site top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values

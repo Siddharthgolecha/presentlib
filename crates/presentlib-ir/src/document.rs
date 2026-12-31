@@ -1093,6 +1093,12 @@ pub struct Deck {
     pub sections: Vec<SlideSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom_shows: Vec<CustomShow>,
+    /// `<deck kiosk="true">`: run the PowerPoint slide show in full-screen kiosk mode.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub kiosk_mode: bool,
+    /// `<deck show-loop="true">`: restart the PowerPoint slide show after its last slide.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub show_loop: bool,
     pub stylesheets: Vec<Stylesheet>,
     #[serde(default)]
     pub layouts: Vec<SlideLayoutDef>,
@@ -1123,6 +1129,8 @@ impl PartialEq for Deck {
             && self.metadata == other.metadata
             && self.sections == other.sections
             && self.custom_shows == other.custom_shows
+            && self.kiosk_mode == other.kiosk_mode
+            && self.show_loop == other.show_loop
             && self.stylesheets == other.stylesheets
             && self.layouts == other.layouts
             && self.default_transition == other.default_transition
@@ -1149,6 +1157,8 @@ impl Default for Deck {
             metadata: DeckMetadata::default(),
             sections: Vec::new(),
             custom_shows: Vec::new(),
+            kiosk_mode: false,
+            show_loop: false,
             stylesheets: Vec::new(),
             layouts: Vec::new(),
             default_transition: None,
