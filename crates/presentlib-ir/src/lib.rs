@@ -56,15 +56,15 @@ pub use chart::{
 pub use css::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
     ContainerQuery, ContainerSizeTest, CssImport, Declaration, FontFaceRule, GeneratedSide,
-    Gradient, GradientKind, GradientStop, MediaTest, PseudoClass, RelativeSelector, Shadow,
-    StyleRule, StyleRuleSource, Stylesheet,
+    Gradient, GradientCorner, GradientKind, GradientStop, MediaTest, PseudoClass, RelativeSelector,
+    Shadow, StyleRule, StyleRuleSource, Stylesheet, SupportsCondition,
 };
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
-    ConnectorRoute, ConnectorRouting, Deck, DeckMetadata, Diagnostic, DiagnosticLevel, Direction,
-    HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, OrderedListType, RichSpan,
-    ShapeKind, Slide, SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder, TableCell,
-    TableCellOverlay, TextDir, TextField, VAlign, ZoomKind,
+    ConnectorRoute, ConnectorRouting, CustomShow, Deck, DeckMetadata, Diagnostic, DiagnosticLevel,
+    Direction, HAlign, ImageFit, Justify, MediaKind, Node, NodeKind, NoteBlock, OrderedListType,
+    RichSpan, ShapeKind, Slide, SlideLayoutDef, SlideSection, SlideSize, SourceSpan, TableBorder,
+    TableCell, TableCellOverlay, TextDir, TextField, VAlign, ZoomKind,
 };
 pub use document::{SourceBranch, SourceElement};
 pub use dom::{ExpandedNode, RawElement, RawNode, pack_expanded_markup, unpack_expanded_markup};

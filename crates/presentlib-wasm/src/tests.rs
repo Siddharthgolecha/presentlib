@@ -143,6 +143,178 @@ fn unsupported_script_constructs_are_reported_not_ignored() {
 }
 
 #[test]
+fn static_component_props_and_slots_compile_without_the_script_worker() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <style>.custom { color: #cc1122; }</style>
+      <component name="card"><box class="base" title="default"><slot /></box></component>
+      <slide><card class="custom" title="Quarterly review"><p>Slotted content</p></card></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    let response = session.compile(&request(html));
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(
+        response.svgs[0].contains("Slotted content"),
+        "{}",
+        response.svgs[0]
+    );
+    assert!(
+        response.svgs[0].contains("fill=\"#cc1122\""),
+        "{}",
+        response.svgs[0]
+    );
+}
+
+#[test]
+fn dynamic_component_props_are_rejected_in_direct_wasm_mode() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <component name="card"><box><slot /></box></component>
+      <slide><card bind:title="{{ title }}"><p>Slotted content</p></card></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    let response = session.compile(&request(html));
+    assert!(!response.ok);
+    assert!(
+        codes(&response).contains(&"unsupported-script"),
+        "{:?}",
+        response.diagnostics
+    );
+    assert!(
+        response
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("dynamic component"))
+    );
+}
+
+#[test]
+fn dynamic_component_slot_content_is_rejected_in_direct_wasm_mode() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <component name="card"><box><slot /></box></component>
+      <slide><card><p>{{ heading }}</p></card></slide>
+    </deck>"#;
+    let mut session = Session::default();
+    let response = session.compile(&request(html));
+    assert!(!response.ok);
+    assert!(
+        codes(&response).contains(&"unsupported-script"),
+        "{:?}",
+        response.diagnostics
+    );
+    assert!(
+        response
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("dynamic component slot"))
+    );
+}
+
+#[test]
+fn direct_wasm_dynamic_text_requires_actual_component_slot_ancestry() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <component name="card"><box><slot /></box></component>
+      {{ outside_literal }}
+      <slide><card><p>{{ heading }}</p></card><p>{{ literal }}</p></slide>
+    </deck>"#;
+    let response = Session::default().compile(&request(html));
+    assert!(!response.ok, "{:?}", response.diagnostics);
+    assert!(
+        response
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Error && d.message.contains("dynamic component slot"))
+    );
+    assert!(
+        response
+            .diagnostics
+            .iter()
+            .any(|d| d.severity == Severity::Warning && d.message.contains("static mode"))
+    );
+}
+
+#[test]
+fn direct_wasm_self_closing_component_does_not_capture_following_text() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <component name="card"><box><slot /></box></component>
+      <slide><card />{{ literal_after_component }}</slide>
+    </deck>"#;
+    let response = Session::default().compile(&request(html));
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(
+        response.diagnostics.iter().any(|d| {
+            d.code == "unsupported-script"
+                && d.severity == Severity::Warning
+                && d.message.contains("printed literally")
+        }),
+        "{:?}",
+        response.diagnostics
+    );
+    assert!(
+        !response.diagnostics.iter().any(|d| {
+            d.code == "unsupported-script" && d.message.contains("dynamic component slot")
+        }),
+        "{:?}",
+        response.diagnostics
+    );
+}
+
+#[test]
+fn direct_wasm_scans_dynamic_text_in_include_and_slide_src_files() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let request = Request {
+        entry: "deck.html".into(),
+        files: [
+            (
+                "deck.html".into(),
+                "<deck><include src=\"parts/one.html\"/><slide src=\"slides/two.html\"/></deck>"
+                    .into(),
+            ),
+            (
+                "parts/one.html".into(),
+                "<slide><p>{{ from_include }}</p></slide>".into(),
+            ),
+            ("slides/two.html".into(), "<p>{{ from_slide }}</p>".into()),
+        ]
+        .into(),
+        show_boxes: false,
+    };
+    let response = Session::default().compile(&request);
+    assert!(response.ok, "{:?}", response.diagnostics);
+    let files: Vec<_> = response
+        .diagnostics
+        .iter()
+        .filter(|d| d.code == "unsupported-script")
+        .filter_map(|d| d.file.as_deref())
+        .collect();
+    assert!(
+        files.contains(&"parts/one.html"),
+        "{:?}",
+        response.diagnostics
+    );
+    assert!(
+        files.contains(&"slides/two.html"),
+        "{:?}",
+        response.diagnostics
+    );
+}
+
+#[test]
 fn missing_stylesheet_and_image_are_missing_asset() {
     let mut session = Session::default();
     let css = session.compile(&request(

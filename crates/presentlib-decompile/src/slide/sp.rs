@@ -256,6 +256,19 @@ pub(super) fn parse_sp(
             "Some paragraph or text-body settings cannot be represented together in one HTML element".into(),
         );
     }
+    if parsed_tx.as_ref().is_some_and(|tx| {
+        tx.native_controls
+            .attrs
+            .iter()
+            .any(|(name, _)| *name == "text-warp")
+    }) {
+        scope.warn(
+            ctx,
+            name.clone(),
+            "a:prstTxWarp",
+            "Editable PowerPoint text warp is preserved; SVG previews do not warp text".into(),
+        );
+    }
 
     let animate = scope.animation_for(spid, ctx);
     let has_visual_box = style.background.is_some()

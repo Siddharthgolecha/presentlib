@@ -1,7 +1,7 @@
 //! Fills, strokes and backing rectangles.
 
 use crate::escape::svg_escape;
-use presentlib_ir::{GradientKind, ImageFit};
+use presentlib_ir::{GradientCorner, GradientKind, ImageFit};
 use presentlib_layout::LayoutNode;
 use presentlib_style::{Background, BackgroundImage, BorderStyle, ComputedStyle};
 
@@ -43,7 +43,12 @@ pub(crate) fn stroke_attrs(style: &ComputedStyle) -> String {
 }
 
 /// CSS paint for a background; gradients are registered in `defs` and referenced by `url(#id)`.
-pub(crate) fn svg_fill(bg: &Background, defs: &mut String, counter: &mut usize) -> String {
+pub(crate) fn svg_fill(
+    bg: &Background,
+    rect: Option<presentlib_layout::Rect>,
+    defs: &mut String,
+    counter: &mut usize,
+) -> String {
     match bg {
         Background::Solid(c) => c.to_css(),
         Background::Gradient(g) => {
@@ -51,11 +56,31 @@ pub(crate) fn svg_fill(bg: &Background, defs: &mut String, counter: &mut usize) 
             let id = format!("grad_{}", *counter);
             match g.kind {
                 GradientKind::Linear => {
-                    let rad = (g.angle - 90.0).to_radians();
-                    let x1 = 50.0 - 50.0 * rad.cos();
-                    let y1 = 50.0 - 50.0 * rad.sin();
-                    let x2 = 50.0 + 50.0 * rad.cos();
-                    let y2 = 50.0 + 50.0 * rad.sin();
+                    let (x1, y1, x2, y2) = if let Some(corner) = g.corner {
+                        let (width, height) = rect
+                            .map(|r| (r.width, r.height))
+                            .filter(|(w, h)| *w > 0.0 && *h > 0.0)
+                            .unwrap_or((1.0, 1.0));
+                        // CSS corner directions use the perpendicular to the line between
+                        // the two adjacent corners. Its screen-space direction is (H, W).
+                        let ux = height * corner_x(corner);
+                        let uy = width * corner_y(corner);
+                        let norm = (ux * ux + uy * uy).sqrt();
+                        let nx = ux / norm;
+                        let ny = uy / norm;
+                        // Half the CSS gradient-line length for this box and angle.
+                        let half_length = width * height / norm;
+                        let dx = nx * half_length / width * 100.0;
+                        let dy = ny * half_length / height * 100.0;
+                        (50.0 - dx, 50.0 - dy, 50.0 + dx, 50.0 + dy)
+                    } else {
+                        let rad = (g.angle - 90.0).to_radians();
+                        let x1 = 50.0 - 50.0 * rad.cos();
+                        let y1 = 50.0 - 50.0 * rad.sin();
+                        let x2 = 50.0 + 50.0 * rad.cos();
+                        let y2 = 50.0 + 50.0 * rad.sin();
+                        (x1, y1, x2, y2)
+                    };
                     defs.push_str(&format!(
                         "    <linearGradient id=\"{id}\" x1=\"{x1:.1}%\" y1=\"{y1:.1}%\" x2=\"{x2:.1}%\" y2=\"{y2:.1}%\">\n"
                     ));
@@ -86,6 +111,20 @@ pub(crate) fn svg_fill(bg: &Background, defs: &mut String, counter: &mut usize) 
             }
             format!("url(#{id})")
         }
+    }
+}
+
+fn corner_x(corner: GradientCorner) -> f32 {
+    match corner {
+        GradientCorner::TopLeft | GradientCorner::BottomLeft => -1.0,
+        GradientCorner::TopRight | GradientCorner::BottomRight => 1.0,
+    }
+}
+
+fn corner_y(corner: GradientCorner) -> f32 {
+    match corner {
+        GradientCorner::TopLeft | GradientCorner::TopRight => -1.0,
+        GradientCorner::BottomLeft | GradientCorner::BottomRight => 1.0,
     }
 }
 
@@ -161,7 +200,7 @@ impl SvgRenderer<'_> {
         ln.style
             .background
             .as_ref()
-            .map(|bg| svg_fill(bg, &mut self.defs, &mut self.def_counter))
+            .map(|bg| svg_fill(bg, Some(ln.rect), &mut self.defs, &mut self.def_counter))
             .unwrap_or_else(|| "none".to_string())
     }
 
@@ -284,6 +323,7 @@ impl SvgRenderer<'_> {
         if let Some(gradient) = overlay {
             let fill = svg_fill(
                 &Background::Gradient(gradient.clone()),
+                Some(ln.rect),
                 &mut self.defs,
                 &mut self.def_counter,
             );

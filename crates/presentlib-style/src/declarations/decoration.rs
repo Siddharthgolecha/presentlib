@@ -3,8 +3,8 @@ use presentlib_ir::{Length, Theme};
 
 use super::background::apply_background_declaration;
 use super::border::apply_border_declaration;
-use crate::values::{function_end, parse_shadow, split_top_level_commas};
-use crate::{ComputedStyle, ObjectFit, TransformOp};
+use crate::values::{function_end, parse_shadow, split_top_level_commas, split_top_level_ws};
+use crate::{ComputedStyle, ObjectFit, PictureEllipseClip, TransformOp};
 
 /// Background, border, shadow, opacity and transform properties.
 pub(super) fn apply_decoration_declaration(
@@ -13,6 +13,34 @@ pub(super) fn apply_decoration_declaration(
     style: &mut ComputedStyle,
     theme: &Theme,
 ) -> bool {
+    if ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| v.eq_ignore_ascii_case(keyword))
+        && matches!(
+            name,
+            "border"
+                | "border-top"
+                | "border-right"
+                | "border-bottom"
+                | "border-left"
+                | "border-width"
+                | "border-style"
+                | "border-color"
+                | "border-radius"
+                | "opacity"
+                | "box-shadow"
+                | "filter"
+                | "clip-path"
+                | "object-fit"
+                | "object-position"
+                | "transform"
+                | "transform-origin"
+                | "accent-color"
+                | "caption-side"
+        )
+    {
+        return true;
+    }
     apply_background_declaration(name, v, style, theme)
         || apply_border_declaration(name, v, style, theme)
         || apply_corner_declaration(name, v, style)
@@ -70,6 +98,7 @@ fn apply_corner_radius(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
 fn apply_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
     match name {
         "box-shadow" => return apply_box_shadow(v, style, theme),
+        "filter" => return apply_filter(v, style, theme),
         "opacity" => {
             let Ok(opacity) = v.parse::<f32>() else {
                 return false;
@@ -82,6 +111,59 @@ fn apply_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle, them
         "clip-path" => return apply_clip_path(v, style),
         _ => return false,
     }
+    true
+}
+
+fn apply_filter(value: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
+    let value = value.trim();
+    if value.eq_ignore_ascii_case("none") {
+        style.filter_shadow = None;
+        return true;
+    }
+    let Some(args) = value
+        .get(..12)
+        .filter(|prefix| prefix.eq_ignore_ascii_case("drop-shadow("))
+        .and_then(|_| value.get(12..))
+    else {
+        return false;
+    };
+    let Some(end) = function_end(args).filter(|end| *end + 1 == args.len()) else {
+        return false;
+    };
+    let mut lengths = Vec::with_capacity(3);
+    let mut color = None;
+    let mut has_color = false;
+    for token in split_top_level_ws(&args[..end]) {
+        if let Ok(points) = parse_pt(token)
+            && points.is_finite()
+        {
+            lengths.push(points);
+        } else if !has_color {
+            has_color = true;
+            if !token.eq_ignore_ascii_case("currentcolor") {
+                let Some(parsed) = theme.resolve_color(token) else {
+                    return false;
+                };
+                color = Some(parsed);
+            }
+        } else {
+            return false;
+        }
+    }
+    let (x, y, blur) = match lengths.as_slice() {
+        [x, y] => (*x, *y, 0.0),
+        [x, y, blur] if *blur >= 0.0 => (*x, *y, *blur),
+        _ => return false,
+    };
+    style.filter_shadow = Some((
+        presentlib_ir::Shadow {
+            x: x.clamp(-512.0, 512.0),
+            y: y.clamp(-512.0, 512.0),
+            blur: (blur * 2.0).clamp(0.0, 256.0),
+            color: color.unwrap_or(style.color),
+        },
+        color.is_none(),
+    ));
     true
 }
 
@@ -108,6 +190,7 @@ fn apply_clip_path(v: &str, style: &mut ComputedStyle) -> bool {
     if v.eq_ignore_ascii_case("none") {
         style.clip_inset = None;
         style.clip_polygon.clear();
+        style.clip_ellipse = None;
     } else if let Some(inset) = v
         .strip_prefix("inset(")
         .and_then(|args| args.strip_suffix(')'))
@@ -115,15 +198,58 @@ fn apply_clip_path(v: &str, style: &mut ComputedStyle) -> bool {
     {
         style.clip_inset = Some(edges);
         style.clip_polygon.clear();
+        style.clip_ellipse = None;
     } else if let Some(polygon) = v.strip_prefix("polygon(").and_then(|v| v.strip_suffix(')'))
         && let Some(points) = parse_polygon(polygon)
     {
         style.clip_inset = None;
         style.clip_polygon = points;
+        style.clip_ellipse = None;
+    } else if let Some(ellipse) = parse_ellipse_clip(v) {
+        style.clip_inset = None;
+        style.clip_polygon.clear();
+        style.clip_ellipse = Some(ellipse);
     } else {
         return false;
     }
     true
+}
+
+fn parse_ellipse_clip(value: &str) -> Option<PictureEllipseClip> {
+    let (function, args) = value.split_once('(')?;
+    let circle = function.eq_ignore_ascii_case("circle");
+    if !circle && !function.eq_ignore_ascii_case("ellipse") {
+        return None;
+    }
+    let args = args.strip_suffix(')')?;
+    let words: Vec<_> = args.split_whitespace().collect();
+    let split = words
+        .iter()
+        .position(|word| word.eq_ignore_ascii_case("at"));
+    let radius_words = split.map_or(words.as_slice(), |index| &words[..index]);
+    let radius = |word| match parse_length(word).ok()? {
+        length @ (Length::Pt(value) | Length::Percent(value))
+            if value.is_finite() && value >= 0.0 =>
+        {
+            Some(length)
+        }
+        _ => None,
+    };
+    let radii = match radius_words {
+        [single] if circle => [radius(single)?; 2],
+        [horizontal, vertical] if !circle => [radius(horizontal)?, radius(vertical)?],
+        _ => return None,
+    };
+    let (center, center_from_end) = match split {
+        Some(index) => parse_object_position(&words[index + 1..].join(" "))?,
+        None => ([Length::Percent(50.0); 2], [false; 2]),
+    };
+    Some(PictureEllipseClip {
+        radii,
+        circle,
+        center,
+        center_from_end,
+    })
 }
 
 fn parse_polygon(value: &str) -> Option<Vec<[Length; 2]>> {
@@ -156,10 +282,11 @@ fn apply_image_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bo
             });
         }
         "object-position" => {
-            let Some(position) = parse_position(v) else {
+            let Some((position, from_end)) = parse_object_position(v) else {
                 return false;
             };
             style.object_position = Some(position);
+            style.object_position_from_end = from_end;
         }
         _ => return false,
     }
@@ -235,6 +362,91 @@ pub(super) fn parse_position(value: &str) -> Option<[Length; 2]> {
         coordinate(x, "left", "right")?,
         coordinate(y, "top", "bottom")?,
     ])
+}
+
+/// Parse the edge-offset grammar used by `object-position` while retaining the
+/// computed percentage/length pair consumed by image placement. `transform-origin`
+/// deliberately continues using the simpler one/two-value position grammar.
+fn parse_object_position(value: &str) -> Option<([Length; 2], [bool; 2])> {
+    let tokens: Vec<_> = value.split_whitespace().collect();
+    if tokens.len() <= 2 {
+        return parse_position(value).map(|position| (position, [false; 2]));
+    }
+    if !(3..=4).contains(&tokens.len()) {
+        return None;
+    }
+
+    fn edge_offset(edge: &str, offset: &str) -> Option<(bool, bool, Length)> {
+        let horizontal = match edge {
+            "left" | "right" => true,
+            "top" | "bottom" => false,
+            _ => return None,
+        };
+        let length = parse_length(offset).ok()?;
+        matches!(length, Length::Pt(n) | Length::Percent(n) if n.is_finite()).then_some((
+            horizontal,
+            matches!(edge, "right" | "bottom"),
+            length,
+        ))
+    }
+
+    let mut x = None;
+    let mut y = None;
+    let mut x_from_end = false;
+    let mut y_from_end = false;
+    let mut index = 0;
+    let mut centered = false;
+    while index < tokens.len() {
+        let edge = tokens[index].to_ascii_lowercase();
+        if edge == "center" {
+            if centered {
+                return None;
+            }
+            centered = true;
+            index += 1;
+            continue;
+        }
+        let edge = edge.as_str();
+        let (horizontal, from_end, value, consumed) = match edge {
+            "left" | "right" | "top" | "bottom" => {
+                let next = tokens
+                    .get(index + 1)
+                    .map(|token| token.to_ascii_lowercase());
+                if let Some(next) = next
+                    .as_deref()
+                    .filter(|next| !matches!(*next, "left" | "right" | "top" | "bottom" | "center"))
+                {
+                    let (horizontal, from_end, value) = edge_offset(edge, next)?;
+                    (horizontal, from_end, value, 2)
+                } else {
+                    let (horizontal, from_end, value) = edge_offset(edge, "0")?;
+                    (horizontal, from_end, value, 1)
+                }
+            }
+            _ => return None,
+        };
+        let coordinate = if horizontal { &mut x } else { &mut y };
+        if coordinate.is_some() {
+            return None;
+        }
+        *coordinate = Some(value);
+        if horizontal {
+            x_from_end = from_end;
+        } else {
+            y_from_end = from_end;
+        }
+        index += consumed;
+    }
+    if centered && (x.is_some() == y.is_some()) {
+        return None;
+    }
+    Some((
+        [
+            x.unwrap_or(Length::Percent(50.0)),
+            y.unwrap_or(Length::Percent(50.0)),
+        ],
+        [x_from_end, y_from_end],
+    ))
 }
 
 fn parse_transforms(mut value: &str) -> Option<Vec<TransformOp>> {
@@ -319,6 +531,62 @@ fn parse_radii(value: &str) -> Option<[[Length; 2]; 4]> {
     let x = expand_radii(x)?;
     let y = expand_radii(y)?;
     Some(std::array::from_fn(|i| [x[i], y[i]]))
+}
+
+#[cfg(test)]
+mod position_tests {
+    use super::*;
+
+    #[test]
+    fn object_position_accepts_edge_offsets_without_changing_transform_origin() {
+        assert_eq!(
+            parse_object_position("right 12pt bottom 8pt"),
+            Some(([Length::Pt(12.0), Length::Pt(8.0)], [true, true]))
+        );
+        assert_eq!(
+            parse_object_position("right 25% bottom -10%"),
+            Some((
+                [Length::Percent(25.0), Length::Percent(-10.0)],
+                [true, true]
+            ))
+        );
+        assert_eq!(
+            parse_object_position("left 12pt top 8pt"),
+            Some(([Length::Pt(12.0), Length::Pt(8.0)], [false, false]))
+        );
+        assert_eq!(
+            parse_object_position("right bottom"),
+            Some((
+                [Length::Percent(100.0), Length::Percent(100.0)],
+                [false, false],
+            ))
+        );
+        assert_eq!(
+            parse_object_position("25% 75%"),
+            Some((
+                [Length::Percent(25.0), Length::Percent(75.0)],
+                [false, false]
+            ))
+        );
+        assert_eq!(parse_object_position("right 12pt bottom 8pt extra"), None);
+        assert_eq!(parse_object_position("right 12pt left 8pt"), None);
+        assert_eq!(
+            parse_object_position("right 12pt bottom"),
+            Some(([Length::Pt(12.0), Length::Pt(0.0)], [true, true]))
+        );
+        assert_eq!(
+            parse_object_position("center top 8pt"),
+            Some(([Length::Percent(50.0), Length::Pt(8.0)], [false, false]))
+        );
+        assert_eq!(
+            parse_object_position("right 12pt center"),
+            Some(([Length::Pt(12.0), Length::Percent(50.0)], [true, false],))
+        );
+        assert_eq!(
+            parse_position("right 12pt"),
+            Some([Length::Percent(100.0), Length::Pt(12.0)])
+        );
+    }
 }
 
 fn apply_accent_color(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {

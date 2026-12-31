@@ -180,7 +180,17 @@ impl SvgRenderer<'_> {
             .and_then(|l| l.root.style.background.as_ref())
             .or(slide.root.style.background.as_ref());
         if let Some(bg) = bg_opt {
-            let fill = svg_fill(bg, &mut self.defs, &mut self.def_counter);
+            let fill = svg_fill(
+                bg,
+                Some(presentlib_layout::Rect {
+                    x: 0.0,
+                    y: 0.0,
+                    width: slide.width_pt,
+                    height: slide.height_pt,
+                }),
+                &mut self.defs,
+                &mut self.def_counter,
+            );
             self.out.push_str(&format!(
                 "  <rect x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" fill=\"{}\"/>\n",
                 slide.width_pt, slide.height_pt, fill

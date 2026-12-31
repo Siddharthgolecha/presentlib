@@ -104,6 +104,7 @@ Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (r
 | `--initial-preview` | off | Hide entrance-animated objects in SVG, PNG and PDF previews |
 | `--png DIR` | none | Also write per-slide PNG files |
 | `--png-scale N` | `1` | Raster scale relative to 96 dpi |
+| `--image-density N` | `1` | Target density for selecting responsive picture assets in PPTX and preview exports; independent of PNG raster scale |
 | `--pdf FILE` | none | Also write a multi-page PDF |
 | `--diagram-config FILE` | none | Configure local diagram providers |
 | `--show-boxes` | off | Draw dashed layout boxes in the SVG files |

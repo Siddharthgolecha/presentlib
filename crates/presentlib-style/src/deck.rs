@@ -7,13 +7,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use presentlib_ir::{
-    Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NodeKind, NoteBlock, RichSpan,
-    SlideSection, Spacing, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout,
+    CustomShow, Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NodeKind, NoteBlock,
+    RichSpan, SlideSection, Spacing, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout,
     TemplateTextStyle, TextField, Theme, Transition, Weight,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::cascade::{StyleCtx, style_node};
+use crate::cascade::{StyleCtx, style_node, supports_condition};
 use crate::computed::{Background, ComputedStyle, Position};
 use crate::layers::ordered_layers;
 use crate::selectors::SiblingPos;
@@ -65,6 +65,8 @@ pub struct StyledDeck {
     pub metadata: DeckMetadata,
     #[serde(default)]
     pub sections: Vec<SlideSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_shows: Vec<CustomShow>,
     #[serde(default)]
     pub font_faces: Vec<FontFaceRule>,
     #[serde(skip)]
@@ -87,13 +89,23 @@ pub struct StyledDeck {
 
 /// Resolve CSS stylesheets, theme tokens, inline styles, and HTML attributes across an entire deck.
 pub fn style_deck(deck: &Deck) -> StyledDeck {
-    style_deck_with_container_widths(deck, &ContainerWidths::new())
+    style_deck_with_container_sizes(deck, &ContainerSizes::new())
 }
 
 pub type ContainerWidths = HashMap<(usize, Vec<usize>), f32>;
+pub type ContainerSizes = HashMap<(usize, Vec<usize>), (f32, Option<f32>)>;
 
 /// Re-evaluate container conditions with content widths from a previous layout pass.
 pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -> StyledDeck {
+    let sizes = widths
+        .iter()
+        .map(|(key, width)| (key.clone(), (*width, None)))
+        .collect();
+    style_deck_with_container_sizes(deck, &sizes)
+}
+
+/// Re-evaluate container conditions with content sizes from a previous layout pass.
+pub fn style_deck_with_container_sizes(deck: &Deck, sizes: &ContainerSizes) -> StyledDeck {
     let mut theme = Theme::by_name(&deck.theme);
     if !deck.theme_explicit
         && let Some(tpl) = &deck.template_pkg
@@ -134,7 +146,7 @@ pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -
         generated_bytes: &generated_bytes,
         counters: &counters,
         container_ancestors: &container_ancestors,
-        container_widths: widths,
+        container_sizes: sizes,
         container_scope: 0,
         count: has_generated,
         animation_budget: &animation_budget,
@@ -202,6 +214,7 @@ pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -
         title: deck.title.clone(),
         metadata: deck.metadata.clone(),
         sections: deck.sections.clone(),
+        custom_shows: deck.custom_shows.clone(),
         font_faces,
         template_pkg: deck.template_pkg.clone(),
         theme_overrides_template: deck.theme_explicit && deck.template_pkg.is_some(),
@@ -256,6 +269,7 @@ fn collect_deck_root_inputs(
     let mut font_faces = Vec::new();
     let mut diagnostics = deck.diagnostics.clone();
     let layers = ordered_layers(&deck.stylesheets);
+    let supports_theme = Theme::by_name(&deck.theme);
     let mut root_declarations = Vec::new();
     for (sheet_idx, sheet) in deck.stylesheets.iter().enumerate() {
         if sheet.root_rules.is_empty() {
@@ -265,6 +279,10 @@ fn collect_deck_root_inputs(
             if sheet.sources.get(rule.order).is_some_and(|src| {
                 !src.applies(deck.size.width_pt, deck.size.height_pt)
                     || !src.container_queries.is_empty()
+                    || !src
+                        .supports
+                        .iter()
+                        .all(|condition| supports_condition(condition, &supports_theme))
             }) {
                 continue;
             }
@@ -286,6 +304,7 @@ fn collect_deck_root_inputs(
                     layer_order,
                     sheet_idx,
                     rule.order,
+                    rule.layer.clone(),
                     decl.name.clone(),
                     decl.value.clone(),
                 ));
@@ -294,10 +313,24 @@ fn collect_deck_root_inputs(
         font_faces.extend(sheet.font_faces.iter().cloned());
         diagnostics.extend(sheet.diagnostics.iter().cloned());
     }
-    root_declarations.sort_by_key(|(important, layer_order, sheet_idx, rule_order, _, _)| {
+    root_declarations.sort_by_key(|(important, layer_order, sheet_idx, rule_order, _, _, _)| {
         (*important, *layer_order, *sheet_idx, *rule_order)
     });
-    for (is_important, _, _, _, name, value) in root_declarations {
+    let mut root_winners = HashMap::new();
+    for (is_important, _, _, _, layer, name, value) in &root_declarations {
+        root_winners.insert(
+            (*is_important, layer.clone(), name.clone()),
+            value.eq_ignore_ascii_case("revert-layer"),
+        );
+    }
+    for (is_important, _, _, _, layer, name, value) in root_declarations {
+        if root_winners
+            .get(&(is_important, layer, name.clone()))
+            .copied()
+            .unwrap_or(false)
+        {
+            continue;
+        }
         let target = if is_important {
             &mut important
         } else {

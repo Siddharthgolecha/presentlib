@@ -525,6 +525,7 @@ pub(crate) struct ImageFitting {
 pub(crate) struct ObjectPlacement {
     pub fit: ObjectFit,
     pub position: [Length; 2],
+    pub from_end: [bool; 2],
 }
 
 /// Resolve the `[top, right, bottom, left]` source crop for an image laid out in a
@@ -569,7 +570,11 @@ pub(crate) fn fit_css_object(
     clip: Rect,
     (pixels_w, pixels_h): (u32, u32),
     original_crop: Option<[f32; 4]>,
-    ObjectPlacement { fit, position }: ObjectPlacement,
+    ObjectPlacement {
+        fit,
+        position,
+        from_end,
+    }: ObjectPlacement,
 ) -> (Rect, Option<[f32; 4]>) {
     let original = original_crop.unwrap_or([0.0; 4]);
     let (w, h) = cropped_pixel_size(pixels_w, pixels_h, original);
@@ -596,22 +601,23 @@ pub(crate) fn fit_css_object(
             None,
         );
     }
-    let x = bounds.x
-        + position[0]
-            .resolve_pt(Some(bounds.width - width))
+    let free_space = [bounds.width - width, bounds.height - height];
+    let offsets: [f32; 2] = std::array::from_fn(|axis| {
+        let edge_offset = position[axis]
+            .resolve_pt(Some(free_space[axis]))
             .unwrap_or_default();
-    let y = bounds.y
-        + position[1]
-            .resolve_pt(Some(bounds.height - height))
-            .unwrap_or_default();
-    let left = x.max(bounds.x).max(clip.x);
-    let top = y.max(bounds.y).max(clip.y);
-    let right = (x + width)
-        .min(bounds.x + bounds.width)
-        .min(clip.x + clip.width);
-    let bottom = (y + height)
-        .min(bounds.y + bounds.height)
-        .min(clip.y + clip.height);
+        if from_end[axis] {
+            free_space[axis] - edge_offset
+        } else {
+            edge_offset
+        }
+    });
+    let x = bounds.x + offsets[0];
+    let y = bounds.y + offsets[1];
+    let left = x.max(clip.x);
+    let top = y.max(clip.y);
+    let right = (x + width).min(clip.x + clip.width);
+    let bottom = (y + height).min(clip.y + clip.height);
     if right <= left || bottom <= top {
         return (
             Rect {
@@ -678,6 +684,51 @@ mod tests {
         );
         assert_eq!(image_dimensions_from_bytes(svg, "logo.txt"), None);
         assert_eq!(image_dimensions_from_bytes(b"nope", "a.png"), None);
+    }
+
+    #[test]
+    fn edge_relative_position_uses_signed_free_space_on_both_sides() {
+        let bounds = Rect {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 100.0,
+        };
+        let place = |position, from_end| {
+            fit_css_object(
+                bounds,
+                bounds,
+                (200, 200),
+                None,
+                ObjectPlacement {
+                    fit: ObjectFit::None,
+                    position,
+                    from_end,
+                },
+            )
+            .0
+        };
+        // A 200 px source is 150 pt at natural size, leaving -50 pt free space;
+        let right_bottom = place([Length::Pt(12.0), Length::Pt(8.0)], [true, true]);
+        assert_eq!((right_bottom.x, right_bottom.y), (10.0, 20.0));
+        let negative_offsets = place([Length::Pt(-12.0), Length::Pt(-8.0)], [true, true]);
+        assert_eq!((negative_offsets.x, negative_offsets.y), (10.0, 20.0));
+
+        // On positive free space (the source is smaller than the box), percentages
+        // still resolve against the signed free-space interval.
+        let small = fit_css_object(
+            bounds,
+            bounds,
+            (80, 80),
+            None,
+            ObjectPlacement {
+                fit: ObjectFit::None,
+                position: [Length::Percent(100.0), Length::Percent(50.0)],
+                from_end: [false; 2],
+            },
+        )
+        .0;
+        assert_eq!((small.x, small.y), (50.0, 40.0));
     }
 
     #[test]

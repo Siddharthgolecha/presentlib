@@ -39,7 +39,7 @@ pub(crate) fn apply_unset_declaration(
     if reset_border_side(name, style, unset) {
         return true;
     }
-    style.clear_layout_math_property(name);
+    style.copy_layout_math_property(name, unset);
     reset_text_unset(name, style, unset)
         || reset_layout_unset(name, style, unset)
         || reset_decoration_unset(name, style, unset)
@@ -77,6 +77,10 @@ fn reset_text_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle
         }
         "letter-spacing" => style.letter_spacing = unset.letter_spacing,
         "text-transform" => style.text_transform = unset.text_transform,
+        "text-warp" => style.text_warp.clone_from(&unset.text_warp),
+        "text-warp-adjustment" => style
+            .text_warp_adjustments
+            .clone_from(&unset.text_warp_adjustments),
         "text-decoration" => style.text_decoration = unset.text_decoration,
         "list-style" | "list-style-type" => style.list_style_type = unset.list_style_type,
         _ => return false,
@@ -104,10 +108,14 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.flex_grow = unset.flex_grow;
             style.flex_shrink = unset.flex_shrink;
             style.flex_basis = unset.flex_basis;
+            style.flex_basis_content = unset.flex_basis_content;
         }
         "flex-grow" => style.flex_grow = unset.flex_grow,
         "flex-shrink" => style.flex_shrink = unset.flex_shrink,
-        "flex-basis" => style.flex_basis = unset.flex_basis,
+        "flex-basis" => {
+            style.flex_basis = unset.flex_basis;
+            style.flex_basis_content = unset.flex_basis_content;
+        }
         "order" => style.order = unset.order,
         "align-items" => style.align_items = unset.align_items,
         "align-self" => style.align_self = unset.align_self,
@@ -131,10 +139,22 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
         }
         "width" => style.width = unset.width,
         "height" => style.height = unset.height,
-        "min-width" => style.min_width = unset.min_width,
-        "max-width" => style.max_width = unset.max_width,
-        "min-height" => style.min_height = unset.min_height,
-        "max-height" => style.max_height = unset.max_height,
+        "min-width" => {
+            style.min_width = unset.min_width;
+            style.min_width_intrinsic = unset.min_width_intrinsic;
+        }
+        "max-width" => {
+            style.max_width = unset.max_width;
+            style.max_width_intrinsic = unset.max_width_intrinsic;
+        }
+        "min-height" => {
+            style.min_height = unset.min_height;
+            style.min_height_intrinsic = unset.min_height_intrinsic;
+        }
+        "max-height" => {
+            style.max_height = unset.max_height;
+            style.max_height_intrinsic = unset.max_height_intrinsic;
+        }
         "aspect-ratio" => style.aspect_ratio = unset.aspect_ratio,
         "box-sizing" => style.content_box = unset.content_box,
         "grid-template-columns" => {
@@ -155,6 +175,7 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.grid_column = unset.grid_column;
             style.grid_span = unset.grid_span;
         }
+        "grid-area-name" => style.grid_area.clone_from(&unset.grid_area),
         "grid-row" => style.grid_row = unset.grid_row,
         "grid-column" => {
             style.grid_column = unset.grid_column;
@@ -162,22 +183,24 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
         }
         "grid-row-start" | "grid-row-end" => {
             let index = usize::from(name.ends_with("-end"));
-            style.grid_row.get_or_insert([crate::GridLine::Auto; 2])[index] = crate::GridLine::Auto;
+            style.grid_row.get_or_insert([crate::GridLine::Auto; 2])[index] = unset
+                .grid_row
+                .map_or(crate::GridLine::Auto, |lines| lines[index]);
         }
         "grid-column-start" | "grid-column-end" => {
             let index = usize::from(name.ends_with("-end"));
-            style.grid_column.get_or_insert([crate::GridLine::Auto; 2])[index] =
-                crate::GridLine::Auto;
+            style.grid_column.get_or_insert([crate::GridLine::Auto; 2])[index] = unset
+                .grid_column
+                .map_or(crate::GridLine::Auto, |lines| lines[index]);
         }
         "position" => {
             style.position = unset.position;
             style.position_declared = unset.position_declared;
         }
         "inset" => {
-            style.clear_layout_math_property("top");
-            style.clear_layout_math_property("right");
-            style.clear_layout_math_property("bottom");
-            style.clear_layout_math_property("left");
+            for side in ["top", "right", "bottom", "left"] {
+                style.copy_layout_math_property(side, unset);
+            }
             style.top = unset.top;
             style.right = unset.right;
             style.bottom = unset.bottom;
@@ -191,7 +214,10 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.z_index = unset.z_index;
             style.z_index_declared = unset.z_index_declared;
         }
-        "container-type" => style.container_inline_size = unset.container_inline_size,
+        "container-type" => {
+            style.container_inline_size = unset.container_inline_size;
+            style.container_block_size = unset.container_block_size;
+        }
         "container-name" => style.container_names.clone_from(&unset.container_names),
         _ => return false,
     }
@@ -204,7 +230,16 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
             style.background = unset.background.clone();
             style.background_image = unset.background_image.clone();
         }
-        "background-color" => style.background = unset.background.clone(),
+        "background-color" => {
+            style.background = unset.background.clone();
+            if style
+                .background_image
+                .as_ref()
+                .is_some_and(|image| image.overlay.is_none())
+            {
+                style.background_image = unset.background_image.clone();
+            }
+        }
         "background-image" => style.background_image = unset.background_image.clone(),
         "background-size" => {
             if let Some(current) = &mut style.background_image {
@@ -233,16 +268,21 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
             style.border_sides = unset.border_sides;
         }
         "box-shadow" => style.box_shadow = unset.box_shadow,
+        "filter" => style.filter_shadow = unset.filter_shadow,
         "clip-path" => {
             style.clip_inset = unset.clip_inset;
             style.clip_polygon.clone_from(&unset.clip_polygon);
+            style.clip_ellipse = unset.clip_ellipse;
         }
         "rotate" => style.rotate_deg = unset.rotate_deg,
         "flip-v" => style.flip_v = unset.flip_v,
         "transform" => style.transforms.clone_from(&unset.transforms),
         "transform-origin" => style.transform_origin = unset.transform_origin,
         "object-fit" => style.object_fit = unset.object_fit,
-        "object-position" => style.object_position = unset.object_position,
+        "object-position" => {
+            style.object_position = unset.object_position;
+            style.object_position_from_end = unset.object_position_from_end;
+        }
         "caption-side" => style.caption_side = unset.caption_side,
         "accent-color" => style.accent_color = unset.accent_color,
         "smartart" | "-presentlib-smartart" | "smartart-layout" => {
@@ -287,7 +327,13 @@ fn reset_border_side(name: &str, style: &mut ComputedStyle, unset: &ComputedStyl
             .unwrap_or(presentlib_ir::Color::DEFAULT_BORDER),
     };
     let baseline = baseline.unwrap_or(base);
-    let current = current.get_or_insert(baseline);
+    let current = current.get_or_insert(BorderSide {
+        width: style.border_width,
+        style: style.border_style,
+        color: style
+            .border_color
+            .unwrap_or(presentlib_ir::Color::DEFAULT_BORDER),
+    });
     match component {
         "width" => current.width = baseline.width,
         "color" => current.color = baseline.color,
@@ -305,9 +351,74 @@ pub(crate) fn apply_declaration(
     theme: &Theme,
 ) -> bool {
     let v = value.trim();
-    apply_layout_declaration(name, v, style)
-        || apply_box_model_declaration(name, v, style)
-        || apply_decoration_declaration(name, v, style, theme)
-        || apply_text_declaration(name, v, style, theme)
-        || apply_smartart_declaration(name, v, style)
+    if is_css_wide_keyword(v) {
+        return apply_css_wide_keyword(name, v, style, theme);
+    }
+    let mut candidate = style.clone();
+    if apply_layout_declaration(name, v, &mut candidate)
+        || apply_box_model_declaration(name, v, &mut candidate)
+        || apply_decoration_declaration(name, v, &mut candidate, theme)
+        || apply_text_declaration(name, v, &mut candidate, theme)
+        || apply_smartart_declaration(name, v, &mut candidate)
+    {
+        *style = candidate;
+        true
+    } else {
+        false
+    }
+}
+
+/// Check whether a declaration's value is handled without using a synthetic root style as a
+/// proxy for contextual CSS-wide keyword behavior.
+pub(crate) fn supports_declaration(name: &str, value: &str, theme: &Theme) -> bool {
+    let value = value.trim();
+    if value.eq_ignore_ascii_case("revert") {
+        return false;
+    }
+    let mut style = ComputedStyle::root_default(theme);
+    if value.eq_ignore_ascii_case("inherit") || value.eq_ignore_ascii_case("unset") {
+        return apply_unset_declaration(name, &mut style, &ComputedStyle::root_default(theme));
+    }
+    apply_layout_declaration(name, value, &mut style)
+        || apply_box_model_declaration(name, value, &mut style)
+        || apply_decoration_declaration(name, value, &mut style, theme)
+        || apply_text_declaration(name, value, &mut style, theme)
+        || apply_smartart_declaration(name, value, &mut style)
+}
+
+fn is_css_wide_keyword(value: &str) -> bool {
+    ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
+}
+
+fn apply_css_wide_keyword(
+    name: &str,
+    value: &str,
+    style: &mut ComputedStyle,
+    theme: &Theme,
+) -> bool {
+    if value.eq_ignore_ascii_case("revert-layer") {
+        // Layer semantics are resolved by the cascade before declarations are applied. Direct
+        // callers still need this to count as an accepted value for a recognized property.
+        return property_supported(name, theme);
+    }
+    if !value.eq_ignore_ascii_case("initial") {
+        return false;
+    }
+    if !property_supported(name, theme) {
+        return false;
+    }
+    let reset = ComputedStyle::root_default(theme);
+    apply_unset_declaration(name, style, &reset)
+}
+
+fn property_supported(name: &str, theme: &Theme) -> bool {
+    // Use the same source property acceptance path as ordinary declarations.
+    let mut style = ComputedStyle::root_default(theme);
+    apply_layout_declaration(name, "revert-layer", &mut style)
+        || apply_box_model_declaration(name, "revert-layer", &mut style)
+        || apply_decoration_declaration(name, "revert-layer", &mut style, theme)
+        || apply_text_declaration(name, "revert-layer", &mut style, theme)
+        || apply_smartart_declaration(name, "revert-layer", &mut style)
 }

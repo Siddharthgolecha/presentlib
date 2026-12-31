@@ -1012,6 +1012,13 @@ pub struct SlideSection {
     pub slide_count: usize,
 }
 
+/// A named PowerPoint custom show. Slides are zero-based physical slide indexes, in show order.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomShow {
+    pub name: String,
+    pub slides: Vec<usize>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum NoteBlock {
@@ -1084,6 +1091,8 @@ pub struct Deck {
     pub metadata: DeckMetadata,
     #[serde(default)]
     pub sections: Vec<SlideSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_shows: Vec<CustomShow>,
     pub stylesheets: Vec<Stylesheet>,
     #[serde(default)]
     pub layouts: Vec<SlideLayoutDef>,
@@ -1113,6 +1122,7 @@ impl PartialEq for Deck {
             && self.no_template_fidelity == other.no_template_fidelity
             && self.metadata == other.metadata
             && self.sections == other.sections
+            && self.custom_shows == other.custom_shows
             && self.stylesheets == other.stylesheets
             && self.layouts == other.layouts
             && self.default_transition == other.default_transition
@@ -1138,6 +1148,7 @@ impl Default for Deck {
             no_template_fidelity: false,
             metadata: DeckMetadata::default(),
             sections: Vec::new(),
+            custom_shows: Vec::new(),
             stylesheets: Vec::new(),
             layouts: Vec::new(),
             default_transition: None,

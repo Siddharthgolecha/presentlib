@@ -15,8 +15,195 @@ fn lay_out(html: &str) -> LayoutDeck {
     layout_deck(&style_deck(&deck))
 }
 
+#[test]
+fn drop_shadow_exports_as_native_effect_and_rejects_unsupported_filters() {
+    let html = r#"<deck><style>
+        shape { width:100pt; height:40pt; background:#fff; }
+        #good { filter:drop-shadow(3pt 4pt 2pt); color:#123456; }
+        #chain { filter:drop-shadow(3pt 4pt) blur(2pt); }
+        #transparent { filter:drop-shadow(3pt 4pt); background:transparent; }
+        img { filter:drop-shadow(3pt 4pt); }
+    </style><slide><shape id="good"/><shape id="chain"/>
+        <shape id="transparent"/><img src="unused.png"/></slide></deck>"#;
+    let layout = lay_out(html);
+    for diagnostic in [
+        "drop-shadow() requires an opaque solid shape",
+        "image-alpha",
+        "blur(2pt)",
+    ] {
+        assert!(
+            layout
+                .diagnostics
+                .iter()
+                .any(|item| item.message.contains(diagnostic)),
+            "{diagnostic}: {:?}",
+            layout.diagnostics
+        );
+    }
+    let mut archive = render_archive(html);
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert_eq!(xml.matches("<a:outerShdw").count(), 1, "{xml}");
+    assert!(
+        xml.contains(r#"<a:outerShdw blurRad="50800" dist="63500""#),
+        "{xml}"
+    );
+    let svg = presentlib_svg::render_deck_svgs(&layout, Default::default());
+    assert!(
+        svg[0].contains(r#"stdDeviation="2.0000""#)
+            && svg[0].contains(r##"flood-color="#123456""##)
+    );
+}
+
+#[test]
+fn custom_shows_emit_native_membership_in_requested_order() {
+    let mut archive = render_archive(
+        r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"#,
+    );
+    let pres = read_entry(&mut archive, "ppt/presentation.xml");
+    let rels = read_entry(&mut archive, "ppt/_rels/presentation.xml.rels");
+    assert!(
+        pres.contains("<p:custShowLst><p:custShow name=\"Executive\" id=\"1\">")
+            && pres.contains("<p:sldLst>")
+            && !pres.contains("p14:custShow"),
+        "{pres}"
+    );
+    assert_eq!(pres.matches("<p:sld r:id=").count(), 3, "{pres}");
+    let custom_show_at = pres.find("<p:custShowLst").unwrap();
+    if let Some(font_at) = pres.find("<p:embeddedFontLst") {
+        assert!(font_at < custom_show_at, "{pres}");
+    }
+    if let Some(ext_at) = pres.find("<p:extLst") {
+        assert!(custom_show_at < ext_at, "{pres}");
+    }
+    let positions: Vec<_> = [3, 1, 2]
+        .iter()
+        .filter_map(|number| {
+            let target = format!("Target=\"slides/slide{number}.xml\"");
+            let at = rels.find(&target)?;
+            let id_start = rels[..at].rfind("Id=\"")? + 4;
+            let id_end = rels[id_start..].find('\"')? + id_start;
+            pres.find(&format!("<p:sld r:id=\"{}\"", &rels[id_start..id_end]))
+        })
+        .collect();
+    assert_eq!(positions.len(), 3);
+    assert!(
+        positions[0] < positions[1] && positions[1] < positions[2],
+        "{pres}"
+    );
+}
+
+#[test]
+fn native_corner_gradient_uses_slide_and_codeblock_dimensions() {
+    for (corner, expected_angle) in [
+        ("bottom right", 63.435_f32),
+        ("bottom left", 116.565),
+        ("top left", 243.435),
+        ("top right", 296.565),
+    ] {
+        let html = format!(
+            r#"<deck size="400x200"><style>
+            slide {{ padding: 0; background: linear-gradient(to {corner}, #ff0000, #0000ff); }}
+            codeblock {{ width: 240pt; height: 120pt; flex-shrink: 0;
+                         background: linear-gradient(to {corner}, #ff0000, #0000ff); }}
+        </style><slide><codeblock>let value = 1;</codeblock></slide></deck>"#
+        );
+        let deck = lay_out(&html);
+        assert_eq!((deck.width_pt, deck.height_pt), (400.0, 200.0));
+        let xml = read_entry(
+            &mut open_zip(render_pptx_bytes(&deck, None).unwrap()),
+            "ppt/slides/slide1.xml",
+        );
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        for scope in ["bg", "sp"] {
+            let angles: Vec<f32> = doc
+                .descendants()
+                .filter(|node| {
+                    node.tag_name().name() == "lin"
+                        && node
+                            .ancestors()
+                            .any(|ancestor| ancestor.tag_name().name() == scope)
+                })
+                .map(|node| node.attribute("ang").unwrap().parse::<f32>().unwrap() / 60_000.0)
+                .collect();
+            assert_eq!(angles.len(), 1, "{corner} {scope}: {angles:?}");
+            assert!(
+                (angles[0] - expected_angle).abs() < 0.01,
+                "{corner} {scope}: {angles:?}"
+            );
+        }
+
+        let codeblock = doc
+            .descendants()
+            .find(|node| {
+                node.tag_name().name() == "sp"
+                    && node.descendants().any(|descendant| {
+                        descendant.tag_name().name() == "cNvPr"
+                            && descendant.attribute("name") == Some("codeblock")
+                    })
+                    && node
+                        .descendants()
+                        .any(|descendant| descendant.tag_name().name() == "gradFill")
+            })
+            .expect("editable codeblock gradient shape");
+        let ext = codeblock
+            .descendants()
+            .find(|node| node.tag_name().name() == "ext")
+            .expect("codeblock shape extent");
+        assert_eq!(
+            ext.attribute("cx").unwrap().parse::<i64>().unwrap(),
+            240 * 12_700
+        );
+        assert_eq!(
+            ext.attribute("cy").unwrap().parse::<i64>().unwrap(),
+            120 * 12_700
+        );
+    }
+}
+
 fn open_zip(bytes: Vec<u8>) -> Archive {
     zip::ZipArchive::new(Cursor::new(bytes)).unwrap()
+}
+
+#[test]
+fn circular_and_elliptical_clips_preserve_native_picture_crop() {
+    let base = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
+    for (clip, geometry) in [
+        ("circle(22% at 50% 50%)", "cubicBezTo"),
+        ("ellipse(60% 35pt at right 10pt top 35pt)", "lnTo"),
+    ] {
+        let html = format!(
+            r#"<deck><style>img {{ width:140pt; height:70pt; object-fit:cover; clip-path:{clip}; }}</style>
+            <slide><img src="assets/sample.png"/></slide></deck>"#
+        );
+        let deck = parse_deck_str(&html, Some(&base)).unwrap();
+        let layout = presentlib_layout::layout_deck_with(
+            &style_deck(&deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&base),
+                ..Default::default()
+            },
+        );
+        let node = &layout.slides[0].root.children[0];
+        assert!(
+            node.picture_mask().is_some(),
+            "{clip}: {:?}",
+            layout.diagnostics
+        );
+        assert!(
+            node.image_src_rect
+                .unwrap()
+                .iter()
+                .any(|value| *value > 0.0)
+        );
+        let mut archive = open_zip(render_pptx_bytes(&layout, Some(&base)).unwrap());
+        let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+        assert!(
+            xml.contains("<p:pic>")
+                && xml.contains("<a:srcRect")
+                && xml.contains(&format!("<a:{geometry}>")),
+            "{clip}: {xml}"
+        );
+    }
 }
 
 fn read_entry(archive: &mut Archive, path: &str) -> String {
@@ -59,6 +246,31 @@ fn emits_valid_pptx_zip_archive() {
     assert!(xml.contains("Hello "));
     assert!(xml.contains("presentlib"));
     assert!(xml.contains("Native OOXML from Rust."));
+}
+
+#[test]
+fn authored_text_warp_emits_editable_drawingml_and_preview_advisory() {
+    let laid = lay_out(
+        r#"<deck><style>.warp { text-warp:arch-up; text-warp-adjustment:adj=42%,adj2=77%; }</style><slide><p class="warp" width="240pt" height="80pt">Curved title</p><p text-warp-adjustment="adj=50%">Unwarped</p></slide></deck>"#,
+    );
+    let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(xml.contains(r#"<a:prstTxWarp prst="textArchUp"><a:avLst><a:gd name="adj" fmla="val 42000"/><a:gd name="adj2" fmla="val 77000"/></a:avLst></a:prstTxWarp>"#), "{xml}");
+    assert!(xml.contains("</a:prstTxWarp><a:noAutofit/>"), "{xml}");
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("without a text-warp preset"))
+    );
+    assert!(
+        laid.diagnostics
+            .iter()
+            .any(|d| d.message.contains("SVG previews do not warp text")),
+        "{:?}",
+        laid.diagnostics
+    );
+    let svg = presentlib_svg::render_deck_svgs(&laid, Default::default()).join("\n");
+    assert!(svg.contains("Curved title"), "{svg}");
 }
 
 #[test]

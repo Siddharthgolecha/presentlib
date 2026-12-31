@@ -1432,6 +1432,7 @@ version = "0.11.0"
 dependencies = [
  "presentlib-ir",
  "presentlib-script",
+ "presentlib-style",
  "quick-xml",
  "regex",
  "serde_json",

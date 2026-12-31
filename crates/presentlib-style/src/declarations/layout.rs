@@ -23,8 +23,18 @@ pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut Computed
 fn apply_container_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "container-type" => match v.trim().to_ascii_lowercase().as_str() {
-            "normal" => style.container_inline_size = false,
-            "inline-size" => style.container_inline_size = true,
+            "normal" => {
+                style.container_inline_size = false;
+                style.container_block_size = false;
+            }
+            "inline-size" => {
+                style.container_inline_size = true;
+                style.container_block_size = false;
+            }
+            "size" => {
+                style.container_inline_size = true;
+                style.container_block_size = true;
+            }
             _ => return false,
         },
         "container-name" => {
@@ -58,6 +68,54 @@ fn valid_container_name(name: &str) -> bool {
 
 /// `display` and the flex container/item properties.
 fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
+    if is_css_wide_keyword(v)
+        && matches!(
+            name,
+            "display"
+                | "flex-direction"
+                | "flex-wrap"
+                | "flex-flow"
+                | "flex"
+                | "flex-basis"
+                | "flex-grow"
+                | "flex-shrink"
+                | "order"
+                | "align-items"
+                | "align-self"
+                | "justify-items"
+                | "justify-self"
+                | "align-content"
+                | "justify-content"
+                | "gap"
+                | "row-gap"
+                | "column-gap"
+                | "width"
+                | "height"
+                | "min-width"
+                | "max-width"
+                | "min-height"
+                | "max-height"
+                | "aspect-ratio"
+                | "box-sizing"
+                | "grid-template-columns"
+                | "grid-template-rows"
+                | "grid-auto-columns"
+                | "grid-auto-rows"
+                | "grid-auto-flow"
+                | "grid-template-areas"
+                | "grid-area"
+                | "grid-row"
+                | "grid-column"
+                | "grid-column-start"
+                | "grid-column-end"
+                | "grid-row-start"
+                | "grid-row-end"
+                | "container-type"
+                | "container-name"
+        )
+    {
+        return true;
+    }
     match name {
         "display" => {
             style.display = match v.to_ascii_lowercase().as_str() {
@@ -83,7 +141,18 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
             wrap.apply(style);
         }
         "flex-flow" => return apply_flex_flow(v, style),
-        "flex" => apply_flex_shorthand(v, style),
+        "flex" => {
+            return if v.eq_ignore_ascii_case("inherit")
+                || v.eq_ignore_ascii_case("initial")
+                || v.eq_ignore_ascii_case("unset")
+                || v.eq_ignore_ascii_case("revert")
+                || v.eq_ignore_ascii_case("revert-layer")
+            {
+                true
+            } else {
+                apply_flex_shorthand(v, style)
+            };
+        }
         "flex-basis" => {
             if v.trim().eq_ignore_ascii_case("content") {
                 style.flex_basis_content = true;
@@ -91,26 +160,37 @@ fn apply_flex_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
             } else if let Some(basis) = parse_basis(v) {
                 style.flex_basis_content = false;
                 style.flex_basis = Some(basis);
+            } else {
+                return false;
             }
         }
         "flex-grow" => {
-            if let Some(n) = nonnegative_number(v) {
-                style.flex_grow = n;
-            }
+            let Some(n) = nonnegative_number(v) else {
+                return false;
+            };
+            style.flex_grow = n;
         }
         "flex-shrink" => {
-            if let Some(n) = nonnegative_number(v) {
-                style.flex_shrink = n;
-            }
+            let Some(n) = nonnegative_number(v) else {
+                return false;
+            };
+            style.flex_shrink = n;
         }
         "order" => {
-            if let Ok(order) = v.parse() {
-                style.order = order;
-            }
+            let Ok(order) = v.parse() else {
+                return false;
+            };
+            style.order = order;
         }
         _ => return false,
     }
     true
+}
+
+fn is_css_wide_keyword(value: &str) -> bool {
+    ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
 }
 
 fn apply_flex_flow(v: &str, style: &mut ComputedStyle) -> bool {
@@ -241,7 +321,7 @@ fn parse_basis(value: &str) -> Option<Length> {
     }
 }
 
-fn apply_flex_shorthand(value: &str, style: &mut ComputedStyle) {
+fn apply_flex_shorthand(value: &str, style: &mut ComputedStyle) -> bool {
     let parts = split_top_level_whitespace(value);
     let parsed = match parts.as_slice() {
         ["auto"] => Some((1.0, 1.0, Length::Auto, false)),
@@ -253,7 +333,7 @@ fn apply_flex_shorthand(value: &str, style: &mut ComputedStyle) {
                 style.flex_grow = grow;
                 style.flex_basis = None;
                 style.flex_basis_content = false;
-                return;
+                return true;
             }
             parse_flex_basis(one).map(|(basis, content)| (1.0, 1.0, basis, content))
         }
@@ -275,6 +355,9 @@ fn apply_flex_shorthand(value: &str, style: &mut ComputedStyle) {
         style.flex_shrink = shrink;
         style.flex_basis_content = content;
         style.flex_basis = (!content).then_some(basis);
+        true
+    } else {
+        false
     }
 }
 
@@ -377,7 +460,7 @@ fn apply_size_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
         "box-sizing" => match v.to_ascii_lowercase().as_str() {
             "border-box" => style.content_box = false,
             "content-box" => style.content_box = true,
-            _ => {}
+            _ => return false,
         },
         _ => return false,
     }
@@ -394,6 +477,20 @@ fn set_size(
         Some(IntrinsicSize::MinContent)
     } else if value.eq_ignore_ascii_case("max-content") {
         Some(IntrinsicSize::MaxContent)
+    } else if value
+        .get(..12)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("fit-content("))
+    {
+        let Some(basis) = value[12..]
+            .strip_suffix(')')
+            .and_then(|argument| parse_basis(argument.trim()))
+        else {
+            return false;
+        };
+        if basis == Length::Auto {
+            return false;
+        }
+        Some(IntrinsicSize::FitContent(basis))
     } else {
         None
     };
@@ -445,13 +542,15 @@ fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) 
             ["column"] => style.grid_flow = GridFlow::Column,
             ["dense"] | ["row", "dense"] | ["dense", "row"] => style.grid_flow = GridFlow::RowDense,
             ["column", "dense"] | ["dense", "column"] => style.grid_flow = GridFlow::ColumnDense,
-            _ => {}
+            _ => return false,
         },
         "grid-template-areas" => {
             if v.eq_ignore_ascii_case("none") {
                 style.grid_areas = Default::default();
             } else if let Some(areas) = parse_grid_areas(v) {
                 style.grid_areas = areas;
+            } else {
+                return false;
             }
         }
         _ => return false,
@@ -462,36 +561,38 @@ fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) 
 /// Where an item sits in the grid: `grid-area`, `grid-row`, `grid-column` and their edges.
 fn apply_grid_placement_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
-        "grid-area" => apply_grid_area(v, style),
+        "grid-area" => return apply_grid_area(v, style),
         "grid-row" | "grid-column" => {
-            if let Some(lines) = parse_grid_placement(v) {
-                if name == "grid-row" {
-                    style.grid_row = Some(lines);
-                } else {
-                    if let [GridLine::Span(n), GridLine::Auto] = lines {
-                        style.grid_span = usize::from(n);
-                    }
-                    style.grid_column = Some(lines);
+            let Some(lines) = parse_grid_placement(v) else {
+                return false;
+            };
+            if name == "grid-row" {
+                style.grid_row = Some(lines);
+            } else {
+                if let [GridLine::Span(n), GridLine::Auto] = lines {
+                    style.grid_span = usize::from(n);
                 }
+                style.grid_column = Some(lines);
             }
         }
         "grid-row-start" | "grid-row-end" | "grid-column-start" | "grid-column-end" => {
-            if let Some(line) = parse_grid_line(v) {
-                let placement = if name.starts_with("grid-row") {
-                    &mut style.grid_row
-                } else {
-                    &mut style.grid_column
-                };
-                let index = usize::from(name.ends_with("-end"));
-                placement.get_or_insert([GridLine::Auto; 2])[index] = line;
-            }
+            let Some(line) = parse_grid_line(v) else {
+                return false;
+            };
+            let placement = if name.starts_with("grid-row") {
+                &mut style.grid_row
+            } else {
+                &mut style.grid_column
+            };
+            let index = usize::from(name.ends_with("-end"));
+            placement.get_or_insert([GridLine::Auto; 2])[index] = line;
         }
         _ => return false,
     }
     true
 }
 
-fn apply_grid_area(v: &str, style: &mut ComputedStyle) {
+fn apply_grid_area(v: &str, style: &mut ComputedStyle) -> bool {
     if v.eq_ignore_ascii_case("auto") {
         style.grid_area = None;
         style.grid_row = Some([GridLine::Auto; 2]);
@@ -504,7 +605,10 @@ fn apply_grid_area(v: &str, style: &mut ComputedStyle) {
         style.grid_area = None;
         style.grid_row = Some([lines[0], lines[2]]);
         style.grid_column = Some([lines[1], lines[3]]);
+    } else {
+        return false;
     }
+    true
 }
 
 /// The `row-start / column-start / row-end / column-end` lines of a `grid-area` shorthand;
@@ -525,6 +629,7 @@ fn parse_grid_area_lines(v: &str) -> Option<[GridLine; 4]> {
 mod tests {
     use super::{ComputedStyle, FlexDirection, apply_flex_declaration, apply_size_declaration};
     use crate::IntrinsicSize;
+    use presentlib_ir::Length;
 
     #[test]
     fn flex_flow_applies_direction_and_wrap_without_partial_updates_on_invalid_input() {
@@ -549,11 +654,19 @@ mod tests {
     }
 
     #[test]
-    fn min_max_size_properties_accept_both_intrinsic_keywords() {
+    fn min_max_size_properties_accept_intrinsic_bounds() {
         for name in ["min-width", "max-width", "min-height", "max-height"] {
             for (value, expected) in [
                 ("min-content", IntrinsicSize::MinContent),
                 ("max-content", IntrinsicSize::MaxContent),
+                (
+                    "fit-content(60pt)",
+                    IntrinsicSize::FitContent(Length::Pt(60.0)),
+                ),
+                (
+                    "fit-content(50%)",
+                    IntrinsicSize::FitContent(Length::Percent(50.0)),
+                ),
             ] {
                 let mut style = ComputedStyle::root_default(&presentlib_ir::Theme::default_theme());
                 assert!(apply_size_declaration(name, value, &mut style));
@@ -574,5 +687,15 @@ mod tests {
             "fit-content",
             &mut style
         ));
+        for invalid in [
+            "fit-content(auto)",
+            "fit-content(-10pt)",
+            "fit-content(10pt, 20pt)",
+        ] {
+            assert!(
+                !apply_size_declaration("min-width", invalid, &mut style),
+                "{invalid}"
+            );
+        }
     }
 }

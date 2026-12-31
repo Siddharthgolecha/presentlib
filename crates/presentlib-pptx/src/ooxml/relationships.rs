@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 use presentlib_ir::units::pt_to_emu;
-use presentlib_ir::{SlideSection, TemplatePackage};
+use presentlib_ir::{CustomShow, SlideSection, TemplatePackage};
 use presentlib_layout::LoadedFont;
 use presentlib_pptx_core::parts::section_guid;
 use presentlib_xml::El;
@@ -21,7 +21,6 @@ pub(super) const REL_BASE: &str =
 const NS_P14: &str = "http://schemas.microsoft.com/office/powerpoint/2010/main";
 /// Extension URI identifying the PowerPoint 2010 section list inside `<p:extLst>`.
 const SECTION_EXTENSION_URI: &str = "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}";
-
 /// First slide id PowerPoint accepts is 256.
 const FIRST_SLIDE_ID: usize = 256;
 /// Standard notes page size (EMU), 7.5in x 10in portrait.
@@ -85,6 +84,7 @@ pub struct PresentationParams<'a> {
     pub width_pt: f32,
     pub height_pt: f32,
     pub sections: &'a [SlideSection],
+    pub custom_shows: &'a [CustomShow],
     pub embeddable_fonts: &'a [&'a LoadedFont],
     pub template: Option<&'a TemplatePackage>,
 }
@@ -96,6 +96,7 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
         width_pt,
         height_pt,
         sections,
+        custom_shows,
         embeddable_fonts,
         template,
     } = *params;
@@ -106,6 +107,9 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     property_relationships(&mut rids, &mut rels);
     let font_families = font_relationships(embeddable_fonts, &mut rids, &mut rels);
     let slide_ids = slide_relationships(slide_count, &mut rids, &mut rels);
+    let slide_rids: Vec<String> = (0..slide_count)
+        .map(|index| format!("rId{}", rids.next - slide_count + index))
+        .collect();
 
     let mut pres = root_with_office_namespaces("p:presentation").attr("saveSubsetFonts", 1);
     if first_slide_num != 1 {
@@ -131,12 +135,14 @@ pub fn presentation_bundle_xml(params: &PresentationParams<'_>) -> (String, Stri
     if !font_families.is_empty() {
         pres = pres.child(embedded_font_list(font_families));
     }
-    // Schema order: after `p:embeddedFontLst`, before `p:extLst` (the sections).
+    if !custom_shows.is_empty() {
+        pres = pres.child(custom_show_list(custom_shows, slide_count, &slide_rids));
+    }
     if let Some(style) = template.and_then(|tpl| tpl.default_text_style.as_deref()) {
         pres = pres.raw(style);
     }
     if !sections.is_empty() {
-        pres = pres.child(section_extension(sections, slide_count));
+        pres = pres.child(presentation_extensions(sections, slide_count));
     }
     (pres.to_document(), relationships_document(rels))
 }
@@ -292,8 +298,19 @@ fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
     font_lst
 }
 
-/// PowerPoint 2010 section list, wrapped in the presentation extension.
-fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
+/// PowerPoint 2010 sections, wrapped in presentation extensions.
+fn presentation_extensions(sections: &[SlideSection], slide_count: usize) -> El {
+    let mut extensions = Vec::new();
+    extensions.push(
+        El::new("p:ext")
+            .attr("uri", SECTION_EXTENSION_URI)
+            .child(section_list(sections, slide_count)),
+    );
+    El::new("p:extLst").children(extensions)
+}
+
+/// PowerPoint 2010 section list.
+fn section_list(sections: &[SlideSection], slide_count: usize) -> El {
     let mut sec_lst = El::new("p14:sectionLst").attr("xmlns:p14", NS_P14);
     let mut covered = 0;
     let mut next_default_id = sections.len() + 1;
@@ -320,11 +337,7 @@ fn section_extension(sections: &[SlideSection], slide_count: usize) -> El {
             covered..slide_count,
         ));
     }
-    El::new("p:extLst").child(
-        El::new("p:ext")
-            .attr("uri", SECTION_EXTENSION_URI)
-            .child(sec_lst),
-    )
+    sec_lst
 }
 
 fn section_node(name: &str, number: usize, slides: Range<usize>) -> El {
@@ -336,4 +349,22 @@ fn section_node(name: &str, number: usize, slides: Range<usize>) -> El {
                 slides.map(|index| El::new("p14:sldId").attr("id", FIRST_SLIDE_ID + index)),
             ),
         )
+}
+
+fn custom_show_list(shows: &[CustomShow], slide_count: usize, slide_rids: &[String]) -> El {
+    El::new("p:custShowLst").children(shows.iter().enumerate().map(|(index, show)| {
+        El::new("p:custShow")
+            .attr("name", &show.name)
+            .attr("id", index + 1)
+            .child(
+                El::new("p:sldLst").children(
+                    show.slides
+                        .iter()
+                        .filter(|&&slide_index| slide_index < slide_count)
+                        .map(|&slide_index| {
+                            El::new("p:sld").attr("r:id", &slide_rids[slide_index])
+                        }),
+                ),
+            )
+    }))
 }

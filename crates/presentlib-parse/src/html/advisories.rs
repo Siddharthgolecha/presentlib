@@ -30,6 +30,27 @@ fn collect_html_advisories(
         let RawNode::Element(el) = node else {
             continue;
         };
+        if el.tag == "details" && el.attrs.contains_key("static") {
+            check_attributes(el, &mut |message| {
+                out.push(advisory(slide_index, el, message))
+            });
+            let mut summary_seen = false;
+            for child in &el.children {
+                if let RawNode::Element(summary) = child
+                    && summary.tag == "summary"
+                    && !summary_seen
+                {
+                    summary_seen = true;
+                    check_attributes(summary, &mut |message| {
+                        out.push(advisory(slide_index, summary, message));
+                    });
+                    collect_html_advisories(&summary.children, slide_index, out, theme);
+                } else if el.attrs.contains_key("open") {
+                    collect_html_advisories(std::slice::from_ref(child), slide_index, out, theme);
+                }
+            }
+            continue;
+        }
         check_element(el, slide_index, out, theme);
         if !matches!(
             el.tag.as_str(),
@@ -290,7 +311,7 @@ padding-block padding-block-end padding-block-start padding-inline padding-inlin
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
 start-slide-number stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
-text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
+text-column-gap text-columns text-style text-writing text-warp text-warp-adjustment theme thickness tick-direction tip-adjustment
 title to to-anchor to-site top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values
 variant vertical vertical-align viewbox visible w weight width wrap x x-axis x-axis-labels
@@ -331,6 +352,7 @@ const CSS_PROPERTIES_NOT_HTML_ATTRIBUTES: &[&str] = &[
 
 fn unknown_attribute(tag: &str, name: &str) -> Option<Option<&'static str>> {
     match (tag, name) {
+        ("details", "open" | "static") => return None,
         ("chart", "data-labels") => return Some(Some("show-values")),
         ("axis", "ticks") => return Some(Some("major-interval")),
         ("series", "bar") => return Some(Some("kind")),
@@ -460,6 +482,7 @@ const KNOWN_TAGS: &[&str] = &[
     "deck",
     "slide",
     "section",
+    "custom-show",
     "layout",
     "slot",
     "style",

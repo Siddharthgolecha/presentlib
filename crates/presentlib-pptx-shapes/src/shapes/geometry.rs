@@ -14,10 +14,10 @@ use presentlib_xml::El;
 use crate::text_body::build_tx_body;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    GROUP_CLOSE_XML, RECT_GEOM, color_xml, effect_xml, embed_background_fill, fill_or_none,
-    fill_xml, group_open_for_rect, line_xml, no_fill_xml, node_name, prst_geom_xml,
-    rounded_custom_geom, shape_with_properties, shape_xfrm_xml, solid_line_xml, sp_xml,
-    styled_line_xml, xfrm_xml_at,
+    GROUP_CLOSE_XML, RECT_GEOM, color_xml, effect_xml, embed_background_fill,
+    fill_or_none_for_node, fill_xml_for_rect, group_open_for_rect, line_xml, no_fill_xml,
+    node_name, prst_geom_xml, rounded_custom_geom, shape_with_properties, shape_xfrm_xml,
+    solid_line_xml, sp_xml, styled_line_xml, xfrm_xml_at,
 };
 
 /// Rotation (in 60000ths of a degree) that turns a right brace into an up-pointing brace.
@@ -47,7 +47,7 @@ pub(super) fn rect_sp_pr(
         if inherits && ln.style.background.is_none() {
             String::new()
         } else {
-            fill_or_none(&ln.style)
+            fill_or_none_for_node(ln)
         }
     });
     let line = if inherits && !ln.style.resolved_borders().has_any() {
@@ -149,7 +149,7 @@ fn geom_fill(ln: &LayoutNode, kind: ShapeKind) -> String {
     if is_brace(kind) || kind == ShapeKind::Line {
         no_fill_xml()
     } else {
-        fill_or_none(&ln.style)
+        fill_or_none_for_node(ln)
     }
 }
 
@@ -216,7 +216,11 @@ pub(super) fn emit_layered_fill(
         emit_top(em, id, None);
         return;
     };
-    let overlay = fill_xml(&Background::Gradient(gradient.clone()), ln.style.opacity);
+    let overlay = fill_xml_for_rect(
+        &Background::Gradient(gradient.clone()),
+        ln.style.opacity,
+        Some(ln.rect),
+    );
     let image_fill = embed_background_fill(ln, ln.style.opacity, em.assets, em.parts, &mut em.rels);
     if image_fill.is_none() && ln.style.background.is_none() {
         emit_top(em, id, Some(overlay));
@@ -251,7 +255,10 @@ pub(super) fn emit_layered_fill(
             .push_str(&shape_with_properties(props, false, None, &sp_pr, ""));
     };
     if let Some(base) = &ln.style.background {
-        emit_fill("Background fill", &fill_xml(base, ln.style.opacity));
+        emit_fill(
+            "Background fill",
+            &fill_xml_for_rect(base, ln.style.opacity, Some(ln.rect)),
+        );
     }
     if let Some(image) = image_fill {
         emit_fill("Background picture", &image);

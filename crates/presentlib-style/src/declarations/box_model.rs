@@ -8,6 +8,24 @@ pub(super) fn apply_box_model_declaration(
     value: &str,
     style: &mut ComputedStyle,
 ) -> bool {
+    if ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
+        && matches!(
+            name,
+            "margin"
+                | "padding"
+                | "inset"
+                | "position"
+                | "top"
+                | "right"
+                | "bottom"
+                | "left"
+                | "z-index"
+        )
+    {
+        return true;
+    }
     if let Some(side) = name.strip_prefix("padding") {
         return apply_spacing(
             side,
@@ -60,6 +78,8 @@ pub(super) fn apply_box_model_declaration(
             } else if let Ok(z) = value.parse() {
                 style.z_index = z;
                 style.z_index_declared = true;
+            } else {
+                return false;
             }
             return true;
         }
@@ -201,9 +221,10 @@ fn apply_spacing(
     let Some(edge) = Edge::from_suffix(side) else {
         return false;
     };
-    if let Some(length) = spacing_length(value, margin) {
-        set_spacing(edge.point_mut(points), &mut lengths[edge.index()], length);
-    }
+    let Some(length) = spacing_length(value, margin) else {
+        return false;
+    };
+    set_spacing(edge.point_mut(points), &mut lengths[edge.index()], length);
     true
 }
 

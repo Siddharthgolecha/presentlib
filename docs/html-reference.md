@@ -140,6 +140,12 @@ Wrap slides in `<section name="Part 1">...</section>` directly inside `<deck>` t
 </deck>
 ```
 
+### `<custom-show>`
+
+Use `<custom-show name="Executive" slides="decision,intro" />` directly inside `<deck>` to define a named subset for PowerPoint playback. List unique slide names or 1-based physical slide numbers in playback order. Show names must be unique. Unknown or ambiguous references fail the build. Decompile writes the show with physical slide numbers. Links to custom shows are not supported.
+
+Try the [supplier decision deck](../examples/guide/06-structure-and-presentation/custom-show.html): its Executive show plays Decision and then Next steps, skipping Analysis without removing it from the deck.
+
 ### Reuse slides from PowerPoint
 
 Use `<slide pptx="approved.pptx" slide-number="2" name="Policy" />` to reuse a
@@ -431,7 +437,7 @@ becomes the picture's bounding rectangle with a warning, which `--strict` reject
 
 ### `<picture>` and `<source>`
 
-`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) whose optional `media` query matches the slide size. Use width, height, and orientation conditions as in CSS `@media`. The chosen source's `srcset` can specify width (`480w`) or density (`2x`) candidates, but not both. Presentlib picks the smallest candidate that meets the target, or the largest if none does, regardless of source order. Width selection uses `sizes` when present or the resolved picture width. Export defaults to 1×; Rust callers can set the density through `LayoutOptions`. The child `<img>` provides a fallback and supplies `alt`, `fit`, and `crop`.
+`<picture>` selects the first supported `<source>` (`image/svg+xml`, `image/png`, `image/jpeg`, `image/webp`) whose optional `media` query matches the slide size. Use width, height, and orientation conditions as in CSS `@media`. The chosen source's `srcset` can specify width (`480w`) or density (`2x`) candidates, but not both. Presentlib picks the smallest candidate that meets the target, or the largest if none does, regardless of source order. Width selection uses `sizes` when present or the resolved picture width. Export defaults to 1×. Use `presentlib build --image-density 2` or set `LayoutOptions::image_density` in Rust to select assets for a higher density. The child `<img>` provides a fallback and supplies `alt`, `fit`, and `crop`.
 
 ## HTML5 widgets
 
@@ -888,6 +894,7 @@ The parser accepts almost anything, so mistakes often produce a slide that build
 | Mistake | What happens | Fix |
 |---|---|---|
 | Unsupported HTML tag (such as `<canvas>`, `<iframe>`, `<form>`, `<select>`, `<input type="text">`) | Lowered as a generic box and reports a non-fatal `advisory` diagnostic with line/column | Use a supported native element from the [index](#element-index) |
+| `<details>` | Unmarked details render expanded, with an advisory. `<details static>` renders only its first `<summary>` (or “Details” if omitted); `<details static open>` includes the body. | Choose the state at build time; there is no slide-show toggle. |
 | `<style>` or `<script>` inside a `<slide>` | Advisory. The style is ignored. Scripts use the shared deck scope. | Put `<style>` and `<script>` at deck level |
 | `size` or `theme` on `<slide>` | Advisory. The deck settings apply. | Put them on `<deck>` |
 | `align="center"` expecting centred text | Aligns children across the container | Use `text-align="center"` for text |
@@ -904,6 +911,7 @@ Run `presentlib lint deck.html --strict` to catch text overflow and elements out
 |---|---|
 | Text and lists | `paragraph-margin`, `first-line-indent`, and `hanging-indent` accept point lengths. `tab-stops="48pt:left,120pt:decimal"` sets native tab positions. `bullet-char` takes one character or `none`. `numbering` accepts `decimal`, `decimal-paren`, `lower-alpha`, `upper-alpha`, `lower-roman`, or `upper-roman` with optional `numbering-start`. |
 | Text boxes and lists | `text-columns="2"` and `text-column-gap="16pt"` set native column flow. `text-writing` accepts `vertical`, `vertical-270`, and `stacked`. Give native text boxes an explicit height when setting column flow. |
+| Text warp | Set `text-warp="arch-up"` or `text-warp="arch-down"` on editable text to write a native DrawingML warp. `text-warp-adjustment="adj=42%,adj2=77%"` sets or preserves named guide values in PowerPoint's 0–100 percent range. PowerPoint renders the warp; SVG and browser previews keep the text unwarped and report that difference as an advisory. |
 | Animations | Use `animate-sequence` for a JSON array of ordered effects. See [object animations](animations.md) for CSS presets, object triggers and motion paths. Legacy `animate-by="paragraph"` and `animate-group="name"` still work. |
 | Corporate layouts | `show-master-artwork="false"` toggles master artwork on a slide. Use a placeholder type or `idx:N` to bind a specific slot. `presentlib inspect --native` lists the template layouts and placeholder bounds. |
 | Preset shapes | Set `corner-adjustment` on rounded rectangles up to 50%, `tip-adjustment` on chevrons and block arrows, and `shaft-adjustment` on block arrows up to 100%. Use a percentage. |

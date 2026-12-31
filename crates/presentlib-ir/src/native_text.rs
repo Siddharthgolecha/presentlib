@@ -2,6 +2,60 @@
 
 use std::collections::HashMap;
 
+/// Built-in editable DrawingML text warp presets currently supported by presentlib.
+pub fn warp_preset(value: &str) -> Option<&'static str> {
+    match value {
+        "arch-up" => Some("textArchUp"),
+        "arch-down" => Some("textArchDown"),
+        _ => None,
+    }
+}
+
+/// An adjustment value in DrawingML's 100000ths convention.
+pub fn warp_adjustment(value: &str) -> Option<i64> {
+    let raw = value
+        .trim()
+        .strip_suffix('%')
+        .unwrap_or(value.trim())
+        .trim();
+    let percentage: f64 = raw.parse().ok()?;
+    (percentage.is_finite() && (0.0..=100.0).contains(&percentage))
+        .then(|| (percentage * 1000.0).round() as i64)
+}
+
+pub fn warp_adjustment_name(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+}
+
+/// Parse a comma-separated list of uniquely named DrawingML warp guide adjustments.
+pub fn warp_adjustments(value: &str) -> Option<Vec<(&str, i64)>> {
+    let mut adjustments = Vec::new();
+    for entry in value.split(',') {
+        if adjustments.len() == 32 {
+            return None;
+        }
+        let (name, value) = entry.trim().split_once('=')?;
+        let name = name.trim();
+        if !warp_adjustment_name(name) || adjustments.iter().any(|(seen, _)| *seen == name) {
+            return None;
+        }
+        adjustments.push((name, warp_adjustment(value)?));
+    }
+    (!adjustments.is_empty()).then_some(adjustments)
+}
+
+pub fn warp_html_name(preset: &str) -> Option<&'static str> {
+    match preset {
+        "textArchUp" => Some("arch-up"),
+        "textArchDown" => Some("arch-down"),
+        _ => None,
+    }
+}
+
 pub fn points(value: &str, min: f32, max: f32) -> Option<f32> {
     let value = value.trim();
     let pt = value.strip_suffix("pt").unwrap_or(value).parse().ok()?;

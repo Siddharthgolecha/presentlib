@@ -21,12 +21,25 @@ pub enum GradientKind {
     },
 }
 
+/// A CSS `to <side> [<side>]` linear-gradient direction, retained until export knows the box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GradientCorner {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
     #[serde(default)]
     pub kind: GradientKind,
     /// CSS angle in degrees (0 = to top, 90 = to right, 180 = to bottom).
     pub angle: f32,
+    /// A keyword corner direction resolved against the painted box at export time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corner: Option<GradientCorner>,
     pub stops: Vec<GradientStop>,
 }
 
@@ -231,21 +244,38 @@ impl MediaTest {
     }
 }
 
-/// A fixed inline-size test in the supported subset of CSS container queries.
+/// A fixed content-size test in the supported subset of CSS container queries.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContainerSizeTest {
     MinWidth(f32),
     MaxWidth(f32),
     Width(f32),
+    MinHeight(f32),
+    MaxHeight(f32),
+    Height(f32),
 }
 
 impl ContainerSizeTest {
     pub fn matches(self, width: f32) -> bool {
+        self.matches_sizes(Some(width), None)
+    }
+
+    pub fn requires_height(self) -> bool {
+        matches!(
+            self,
+            Self::MinHeight(_) | Self::MaxHeight(_) | Self::Height(_)
+        )
+    }
+
+    pub fn matches_sizes(self, width: Option<f32>, height: Option<f32>) -> bool {
         match self {
-            Self::MinWidth(value) => width >= value,
-            Self::MaxWidth(value) => width <= value,
-            Self::Width(value) => width == value,
+            Self::MinWidth(value) => width.is_some_and(|width| width >= value),
+            Self::MaxWidth(value) => width.is_some_and(|width| width <= value),
+            Self::Width(value) => width.is_some_and(|width| width == value),
+            Self::MinHeight(value) => height.is_some_and(|height| height >= value),
+            Self::MaxHeight(value) => height.is_some_and(|height| height <= value),
+            Self::Height(value) => height.is_some_and(|height| height == value),
         }
     }
 }
@@ -258,9 +288,29 @@ pub struct ContainerQuery {
     pub tests: Vec<ContainerSizeTest>,
 }
 
+/// A declaration feature test in an `@supports` rule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind", content = "condition")]
+pub enum SupportsCondition {
+    Declaration { property: String, value: String },
+    Not(Box<SupportsCondition>),
+    And(Vec<SupportsCondition>),
+    Or(Vec<SupportsCondition>),
+}
+
 impl ContainerQuery {
     pub fn matches(&self, width: f32) -> bool {
-        self.tests.iter().all(|test| test.matches(width))
+        self.matches_sizes(Some(width), None)
+    }
+
+    pub fn requires_height(&self) -> bool {
+        self.tests.iter().any(|test| test.requires_height())
+    }
+
+    pub fn matches_sizes(&self, width: Option<f32>, height: Option<f32>) -> bool {
+        self.tests
+            .iter()
+            .all(|test| test.matches_sizes(width, height))
     }
 }
 
@@ -275,6 +325,9 @@ pub struct StyleRuleSource {
     /// Nested `@container` conditions; every condition must match its nearest eligible ancestor.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub container_queries: Vec<ContainerQuery>,
+    /// Nested declaration feature tests; each condition must be supported.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supports: Vec<SupportsCondition>,
 }
 
 impl StyleRuleSource {
@@ -313,6 +366,9 @@ pub struct CssImport {
     pub span: SourceSpan,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub preceding_layers: usize,
+    /// Named cascade layer applied to the imported stylesheet subtree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<String>,
 }
 
 fn is_zero(value: &usize) -> bool {

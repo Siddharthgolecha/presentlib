@@ -9,7 +9,8 @@ use presentlib_xml::El;
 use crate::text_body::{body_pr, build_run_xml, build_tx_body, mixed_line_spacing};
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    Insets, RECT_GEOM, fill_or_none, line_xml, node_name, shape_with_properties, shape_xfrm_xml,
+    Insets, RECT_GEOM, fill_or_none_for_node, line_xml, node_name, shape_with_properties,
+    shape_xfrm_xml,
 };
 
 use super::geometry::{box_geometry, emit_layered_fill, emit_with_side_borders, rect_sp_pr};
@@ -96,7 +97,7 @@ pub fn emit_math_shape(em: &mut SlideEmitter<'_>, id: u32, ln: &LayoutNode, late
             let sp_pr = format!(
                 "{xfrm}{RECT_GEOM}{fill}{line}",
                 xfrm = shape_xfrm_xml(ln),
-                fill = overlay.unwrap_or_else(|| fill_or_none(&ln.style)),
+                fill = overlay.unwrap_or_else(|| fill_or_none_for_node(ln)),
                 line = line_xml(&ln.style),
             );
             let props = em.shape_props(sid, node_name(ln, "math"), ln);

@@ -155,6 +155,7 @@ fn decompile_project(
     let title = pkg.read_title();
     let metadata = pkg.read_metadata();
     let sections = pkg.read_sections();
+    let custom_shows = pkg.read_custom_shows();
     let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
     let zoom_targets = pkg.read_zoom_targets(&slide_paths, &sections);
     let theme = PptxTheme::load_from_package(&mut pkg);
@@ -212,6 +213,7 @@ fn decompile_project(
         template: template_asset.as_ref().map(|asset| asset.rel_path.as_str()),
         metadata: &metadata,
         sections: &sections,
+        custom_shows: &custom_shows,
         slide_w,
         slide_h,
         theme: &theme,
@@ -293,9 +295,91 @@ mod tests {
     use crate::xml_util::parse_xml;
     use presentlib_ir::security::{CompileOptions, ResourceLimits};
     use presentlib_layout::layout_deck;
-    use presentlib_parse::parse_deck_str;
+    use presentlib_parse::{parse_deck_str, parse_deck_with_assets};
     use presentlib_pptx::render_pptx_bytes;
     use presentlib_style::style_deck;
+
+    #[test]
+    fn custom_shows_survive_native_decompile_and_rebuild() {
+        let deck = parse_deck_str(r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"#, None).unwrap();
+        let pptx = render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap();
+        let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"<custom-show name="Executive" slides="3,1,2" />"#),
+            "{}",
+            project.files.deck_html
+        );
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert("styles.css", project.files.styles_css.as_bytes().to_vec())
+            .unwrap();
+        for asset in &project.assets {
+            assets.insert(&asset.rel_path, asset.bytes.clone()).unwrap();
+        }
+        let rebuilt_deck =
+            parse_deck_with_assets(&project.files.deck_html, &assets, "deck.html").unwrap();
+        assert_eq!(rebuilt_deck.custom_shows[0].slides, [2, 0, 1]);
+        let rebuilt = render_pptx_bytes(&layout_deck(&style_deck(&rebuilt_deck)), None).unwrap();
+        let rebuilt_project = decompile_pptx_bytes(&rebuilt, &DecompileOptions::default()).unwrap();
+        assert!(
+            rebuilt_project
+                .files
+                .deck_html
+                .contains(r#"slides="3,1,2""#)
+        );
+    }
+
+    #[test]
+    fn decompiles_core_custom_show_markup_from_independent_package() {
+        use std::io::Write;
+
+        let entries = [
+            (
+                "ppt/presentation.xml",
+                r#"<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="901" r:id="rId1"/><p:sldId id="777" r:id="rId2"/><p:sldId id="1200" r:id="rId3"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/><p:notesSz cx="6858000" cy="9144000"/><p:custShowLst><p:custShow name="Executive" id="8"><p:sldLst><p:sld r:id="rId3"/><p:sld r:id="rId1"/><p:sld r:id="rId2"/></p:sldLst></p:custShow><p:custShow name="Appendix" id="19"><p:sldLst><p:sld r:id="rId2"/></p:sldLst></p:custShow></p:custShowLst></p:presentation>"#,
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide3.xml"/></Relationships>"#,
+            ),
+            (
+                "ppt/slides/slide1.xml",
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sld>"#,
+            ),
+            (
+                "ppt/slides/slide2.xml",
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sld>"#,
+            ),
+            (
+                "ppt/slides/slide3.xml",
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/></p:spTree></p:cSld></p:sld>"#,
+            ),
+        ];
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, contents) in entries {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(contents.as_bytes()).unwrap();
+        }
+        let pptx = zip.finish().unwrap().into_inner();
+
+        let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"<custom-show name="Executive" slides="3,1,2" />"#)
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"<custom-show name="Appendix" slides="2" />"#)
+        );
+    }
 
     #[test]
     fn in_memory_pptx_entrypoints_enforce_the_input_byte_budget() {
@@ -618,6 +702,29 @@ mod tests {
     }
 
     #[test]
+    fn text_warp_presets_and_adjustments_survive_roundtrip() {
+        for (preset, drawingml) in [("arch-up", "textArchUp"), ("arch-down", "textArchDown")] {
+            let source = format!(
+                r#"<deck><slide><p text-warp="{preset}" text-warp-adjustment="adj=42%">Warped title</p></slide></deck>"#
+            );
+            let original = compile_source(&source);
+            let original_xml = slide_xml(&original, 1);
+            assert!(original_xml.contains(&format!(r#"<a:prstTxWarp prst="{drawingml}">"#)));
+            assert!(original_xml.contains(r#"<a:gd name="adj" fmla="val 42000"/>"#));
+
+            let project = decompile_pptx_bytes(&original, &DecompileOptions::default()).unwrap();
+            let warp_attr = format!(r#"text-warp="{preset}""#);
+            let adjustment_attr = r#"text-warp-adjustment="adj=42%""#;
+            assert_eq!(project.files.deck_html.matches(&warp_attr).count(), 1);
+            assert_eq!(project.files.deck_html.matches(adjustment_attr).count(), 1);
+
+            let rebuilt_xml = slide_xml(&rebuild(&project), 1);
+            assert!(rebuilt_xml.contains(&format!(r#"<a:prstTxWarp prst="{drawingml}">"#)));
+            assert!(rebuilt_xml.contains(r#"<a:gd name="adj" fmla="val 42000"/>"#));
+        }
+    }
+
+    #[test]
     fn test_roundtrip_sections_notes_and_metadata() {
         let src = r##"<!doctype html>
 <deck title="Meta Deck" author="Bob" company="Widgets Inc" subject="Roadmap" size="16:9">
@@ -730,6 +837,57 @@ mod tests {
     fn compile_source(html: &str) -> Vec<u8> {
         let deck = parse_deck_str(html, None).unwrap();
         render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap()
+    }
+
+    #[test]
+    fn imported_text_warp_and_adjustments_round_trip_from_independent_ooxml_fixture() {
+        use std::io::Write;
+        let entries = [
+            (
+                "[Content_Types].xml",
+                r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/><Override PartName="/ppt/slides/slide1.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/></Types>"#,
+            ),
+            (
+                "_rels/.rels",
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="ppt/presentation.xml"/></Relationships>"#,
+            ),
+            (
+                "ppt/presentation.xml",
+                r#"<p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="5143500"/></p:presentation>"#,
+            ),
+            (
+                "ppt/_rels/presentation.xml.rels",
+                r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide1.xml"/></Relationships>"#,
+            ),
+            (
+                "ppt/slides/slide1.xml",
+                r#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id="2" name="Arched title"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="914400" y="914400"/><a:ext cx="3657600" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square"><a:prstTxWarp prst="textArchDown"><a:avLst><a:gd name="adj" fmla="val 42000"/><a:gd name="adj2" fmla="val 77000"/></a:avLst></a:prstTxWarp></a:bodyPr><a:lstStyle/><a:p><a:r><a:rPr lang="en-US" sz="1800"/><a:t>Imported curve</a:t></a:r><a:endParaRPr lang="en-US"/></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"#,
+            ),
+        ];
+        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, contents) in entries {
+            zip.start_file(name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            zip.write_all(contents.as_bytes()).unwrap();
+        }
+        let original = zip.finish().unwrap().into_inner();
+        let project = decompile_pptx_bytes(&original, &DecompileOptions::default()).unwrap();
+        assert!(
+            project.files.deck_html.contains(r#"text-warp="arch-down""#),
+            "{}",
+            project.files.deck_html
+        );
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"text-warp-adjustment="adj=42%,adj2=77%""#),
+            "{}",
+            project.files.deck_html
+        );
+        let rebuilt = rebuild(&project);
+        let xml = slide_xml(&rebuilt, 1);
+        assert!(xml.contains(r#"<a:prstTxWarp prst="textArchDown"><a:avLst><a:gd name="adj" fmla="val 42000"/><a:gd name="adj2" fmla="val 77000"/></a:avLst></a:prstTxWarp>"#), "{xml}");
     }
 
     fn slide_xml(pptx: &[u8], slide: usize) -> String {

@@ -7,12 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Gate CSS rules with `@supports` declaration conditions and use `revert-layer` to recover lower-layer declarations and custom properties.
+- Set editable PowerPoint text to the `arch-up` or `arch-down` warp preset. Decompile preserves named warp adjustment guides; SVG and browser previews show unwarped text and report the limit.
+- Query a layout container's content height with `@container (min-height: …)` or `block-size` conditions. Set `container-type: size` on the ancestor; `inline-size` containers still answer width queries only.
+- Use `fit-content(length or %)` in min/max width and height to clamp a limit between the measured intrinsic sizes.
+- Use a single `filter: drop-shadow(...)` on an opaque solid-filled shape. PowerPoint stores it as an editable outer shadow; image-alpha shadows and filter chains are diagnosed.
+- Use diagonal CSS gradient directions such as `to top right`. The direction accounts for the painted box's aspect ratio in SVG previews and editable PowerPoint fills.
+- Clip a picture with `circle()` or `ellipse()` using explicit radii and an optional center. The crop and mask remain editable in PowerPoint.
+- Use edge-relative CSS `object-position` values such as `right 12pt bottom 8pt` for native pictures and previews.
+- Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
+- Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
+- Select a responsive picture density for PPTX and preview exports with `build --image-density`; the default remains 1×.
+- Use `<details static>` to show only a disclosure summary, or add `open` to include its body in the exported slide.
+- Use adjacent `p-else-if` and `p-else` branches in templates, including inside loops. Direct WASM builds can expand static component props and slots without QuickJS.
+- Preserve CSV identifiers with `loadCSV(path, { strings: ["account_id"] })`. Duplicate headers and malformed quoting now report where the problem occurred.
+
 ### Fixed
 
+- Report original file locations for failing template expressions and imported modules, with component use-site context where available.
 - Position implicit CSS gradient stops between their neighboring stops and keep descending explicit positions from reversing the stop order. SVG and editable PowerPoint fills use the same positions.
 - Report unknown built-in icon names as errors with `--fail-on-unsupported` and suggest a known name for simple typos.
 
-## [0.11.0] - 2026-12-30
+## [0.11.0] - 2026-12-31
 
 ### Added
 

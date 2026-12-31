@@ -43,6 +43,9 @@ pub struct ScannedElement {
     /// 1-based position of the `<`.
     pub line: usize,
     pub col: usize,
+    pub file: Option<String>,
+    /// Ancestor tags from the document root to the element's parent.
+    pub ancestors: Vec<String>,
 }
 
 /// One run of ordinary text found by [`scan_markup`] (not raw bodies such as `<style>`).
@@ -52,6 +55,10 @@ pub struct ScannedText {
     /// 1-based position of the first character.
     pub line: usize,
     pub col: usize,
+    /// Project file containing the text, when markup came from a resolved include.
+    pub file: Option<String>,
+    /// Ancestor tags from the document root to the text's containing element.
+    pub ancestors: Vec<String>,
 }
 
 /// What [`scan_markup`] found.
@@ -77,14 +84,20 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
         .with_text_log();
     let mut nodes = parser.parse_nodes(None)?;
     tokenizer::restore_literal_braces(&mut nodes);
-    let mut scan = MarkupScan {
-        texts: parser
-            .take_text_log()
-            .into_iter()
-            .map(|(line, col, text)| ScannedText { text, line, col })
-            .collect(),
-        ..MarkupScan::default()
-    };
+    let mut source_texts: Vec<ScannedText> = parser
+        .take_text_log()
+        .into_iter()
+        .map(|(line, col, text)| ScannedText {
+            text,
+            line,
+            col,
+            file: None,
+            ancestors: Vec::new(),
+        })
+        .collect();
+    let mut text_positions: std::collections::VecDeque<(usize, usize)> =
+        parser.take_text_positions().into();
+    let mut scan = MarkupScan::default();
     let mut pending: Vec<&DomNode> = nodes.iter().rev().collect();
     while let Some(node) = pending.pop() {
         let DomNode::Element(el) = node else {
@@ -101,9 +114,44 @@ pub fn scan_markup(source: &str) -> Result<MarkupScan, ParseError> {
             attrs,
             line: el.span.line,
             col: el.span.col,
+            file: None,
+            ancestors: Vec::new(),
         });
         pending.extend(el.children.iter().rev());
     }
+    fn collect_text_ancestry(
+        nodes: &[DomNode],
+        ancestors: &mut Vec<String>,
+        texts: &mut [ScannedText],
+        positions: &mut std::collections::VecDeque<(usize, usize)>,
+    ) {
+        for node in nodes {
+            match node {
+                DomNode::Text(_) => {
+                    if let Some((line, col)) = positions.pop_front()
+                        && let Some(text) = texts.iter_mut().find(|text| {
+                            text.line == line && text.col == col && text.ancestors.is_empty()
+                        })
+                    {
+                        text.ancestors.clone_from(ancestors);
+                    }
+                }
+                DomNode::LocatedText { .. } => {}
+                DomNode::Element(element) => {
+                    ancestors.push(element.tag.clone());
+                    collect_text_ancestry(&element.children, ancestors, texts, positions);
+                    ancestors.pop();
+                }
+            }
+        }
+    }
+    collect_text_ancestry(
+        &nodes,
+        &mut Vec::new(),
+        &mut source_texts,
+        &mut text_positions,
+    );
+    scan.texts = source_texts;
     Ok(scan)
 }
 
@@ -166,7 +214,7 @@ pub(crate) fn expand_source_roots(
         )
         .with_max_depth(files.max_depth());
     let parsed_roots = parser.parse_nodes(None)?;
-    let raw_roots = resolve_includes(&parsed_roots, files)?;
+    let raw_roots = resolve_includes(&parsed_roots, files, false)?;
     #[cfg(feature = "script")]
     let mut roots = if security::allows_scripts() {
         let empty = presentlib_script::ExtensionRegistry::default();
@@ -191,6 +239,74 @@ pub(crate) fn expand_source_roots(
     // Braces written as character references were kept out of template expansion; restore them.
     tokenizer::restore_literal_braces(&mut roots);
     Ok(roots)
+}
+
+/// Scan project markup after resolving `<include>` and `<slide src>` sources.
+pub fn scan_project_markup(
+    source: &str,
+    assets: &dyn presentlib_ir::AssetProvider,
+    entry: &str,
+) -> Result<MarkupScan, ParseError> {
+    scan_project_markup_inner(source, assets, entry)
+}
+
+fn scan_project_markup_inner(
+    source: &str,
+    assets: &dyn presentlib_ir::AssetProvider,
+    entry: &str,
+) -> Result<MarkupScan, ParseError> {
+    let files = Files::project(assets, entry);
+    files.charge_source_bytes(source.len())?;
+    let mut parser = HtmlParser::from_file(source, Path::new(entry))
+        .with_max_depth(files.max_depth())
+        .with_located_text();
+    let roots = parser.parse_nodes(None)?;
+    let mut scan = MarkupScan::default();
+    fn visit(nodes: &[DomNode], scan: &mut MarkupScan, ancestors: &mut Vec<String>) {
+        for node in nodes {
+            let DomNode::Element(el) = node else {
+                if let DomNode::LocatedText {
+                    text,
+                    line,
+                    col,
+                    file,
+                } = node
+                {
+                    scan.texts.push(ScannedText {
+                        text: text.clone(),
+                        line: *line,
+                        col: *col,
+                        file: file.as_ref().map(|path| path.display().to_string()),
+                        ancestors: ancestors.clone(),
+                    });
+                }
+                continue;
+            };
+            let mut attrs: Vec<_> = el
+                .attrs
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect();
+            attrs.sort();
+            scan.elements.push(ScannedElement {
+                tag: el.tag.clone(),
+                attrs,
+                line: el.span.line,
+                col: el.span.col,
+                file: el
+                    .source_file
+                    .as_ref()
+                    .map(|path| path.display().to_string()),
+                ancestors: ancestors.clone(),
+            });
+            ancestors.push(el.tag.clone());
+            visit(&el.children, scan, ancestors);
+            ancestors.pop();
+        }
+    }
+    let roots = resolve_includes(&roots, &files, true)?;
+    visit(&roots, &mut scan, &mut Vec::new());
+    Ok(scan)
 }
 
 fn populate_deck_metadata(deck: &mut Deck, deck_el: Option<&DomElement>, roots: &[DomNode]) {
@@ -324,8 +440,117 @@ fn apply_template(
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use crate::parse_deck_str as parse_deck;
     use presentlib_ir::{NodeKind, TextField};
+
+    #[test]
+    fn ordinary_include_resolution_does_not_log_text_for_scanning() {
+        let markup = r#"<deck><include src="part.html" /></deck>"#;
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert("part.html", b"<slide>{{ included }}</slide>".to_vec())
+            .unwrap();
+        let files = super::Files::project(&assets, "deck.html");
+        let mut parser = super::HtmlParser::from_file(markup, Path::new("deck.html"))
+            .with_max_depth(files.max_depth());
+        let parsed = parser.parse_nodes(None).unwrap();
+        let resolved = super::resolve_includes(&parsed, &files, false).unwrap();
+        assert!(
+            matches!(&resolved[0], presentlib_ir::RawNode::Element(element)
+            if element.tag == "deck" && !element.children.is_empty())
+        );
+    }
+
+    #[test]
+    fn project_scan_keeps_included_text_source_and_actual_component_ancestry() {
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert("part.html", b"<card>{{ included }}</card>".to_vec())
+            .unwrap();
+        let scan = crate::scan_project_markup(
+            "<deck><component name=\"card\"><slot /></component><slide><include src=\"part.html\" /></slide></deck>",
+            &assets,
+            "deck.html",
+        )
+        .unwrap();
+        let text = scan
+            .texts
+            .iter()
+            .find(|text| text.text.contains("included"))
+            .unwrap_or_else(|| panic!("scan contained: {:#?}", scan.texts));
+        assert_eq!(text.file.as_deref(), Some("part.html"));
+        assert_eq!(text.ancestors, ["deck", "slide", "card"]);
+    }
+
+    #[test]
+    fn project_scan_anchors_entry_text_before_resolving_prior_include() {
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert("parts/before.html", b"<p>before</p>".to_vec())
+            .unwrap();
+        let scan = crate::scan_project_markup(
+            "<include src=\"parts/before.html\"/><card>{{ heading }}</card>",
+            &assets,
+            "deck.html",
+        )
+        .unwrap();
+        let heading = scan
+            .texts
+            .iter()
+            .find(|text| text.text.contains("heading"))
+            .unwrap();
+        assert_eq!(heading.file.as_deref(), Some("deck.html"));
+        assert_eq!(heading.ancestors, ["card"]);
+    }
+
+    #[test]
+    fn project_scan_locates_entry_and_nested_include_text_by_file_and_span() {
+        let mut assets = presentlib_ir::MemoryAssets::new();
+        assets
+            .insert(
+                "parts/outer.html",
+                b"<section>outer<include src=\"inner.html\"/></section>".to_vec(),
+            )
+            .unwrap();
+        assets
+            .insert("parts/inner.html", b"<b>inner</b>".to_vec())
+            .unwrap();
+        let scan = crate::scan_project_markup(
+            "<deck>entry<include src=\"parts/outer.html\"/>tail</deck>",
+            &assets,
+            "deck.html",
+        )
+        .unwrap();
+        for (needle, file, ancestry) in [
+            ("entry", "deck.html", vec!["deck"]),
+            ("outer", "parts/outer.html", vec!["deck", "section"]),
+            ("inner", "parts/inner.html", vec!["deck", "section", "b"]),
+            ("tail", "deck.html", vec!["deck"]),
+        ] {
+            let text = scan
+                .texts
+                .iter()
+                .find(|text| text.text.contains(needle))
+                .unwrap();
+            assert_eq!(text.file.as_deref(), Some(file), "{needle}: {text:?}");
+            assert_eq!(text.ancestors, ancestry, "{needle}: {text:?}");
+        }
+    }
+
+    #[test]
+    fn custom_show_members_keep_order_and_invalid_references_fail() {
+        let deck = parse_deck(r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="decision,intro,kpis" /></deck>"#, None).unwrap();
+        assert_eq!(deck.custom_shows[0].slides, [2, 0, 1]);
+        assert!(parse_deck(r##"<deck><slide name="intro"><a href="#show:Executive">Run</a></slide><custom-show name="Executive" slides="intro"/></deck>"##, None).is_err());
+        for source in [
+            r#"<deck><slide name="intro"/><custom-show name="Executive" slides="intro,missing"/></deck>"#,
+            r#"<deck><slide name="intro"/><custom-show name="Executive" slides="intro"/><custom-show name="executive" slides="intro"/></deck>"#,
+        ] {
+            assert!(parse_deck(source, None).is_err());
+        }
+    }
 
     #[test]
     fn selects_local_media_sources_in_order_without_losing_captions() {
