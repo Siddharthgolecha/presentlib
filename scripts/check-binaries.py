@@ -20,6 +20,12 @@ TARGETS = {
     "x86_64-apple-darwin": ("Darwin", "x86_64"),
     "x86_64-pc-windows-gnu": ("Windows", "amd64"),
 }
+INSTALLERS = [
+    "presentlib-aarch64-apple-darwin.pkg",
+    "presentlib-x86_64-apple-darwin.pkg",
+    "presentlib-x86_64-pc-windows-gnu-setup.exe",
+    *[f"presentlib-{arch}-linux-gnu.{ext}" for arch in ("x86_64", "aarch64") for ext in ("deb", "rpm")],
+]
 
 
 def filename(target):
@@ -82,14 +88,15 @@ def verify(target, tmp):
 def collect():
     out = ROOT / "candidate"
     out.mkdir()
-    for target in TARGETS:
-        archive, = (ROOT / "incoming").rglob(filename(target))
+    names = [*(filename(target) for target in TARGETS), *INSTALLERS]
+    for name in names:
+        archive, = (ROOT / "incoming").rglob(name)
         shutil.copyfile(archive, out / archive.name)
     (out / "COMMIT").write_text(os.environ["GITHUB_SHA"] + "\n", encoding="ascii")
     notes = subprocess.check_output([sys.executable, ROOT / "scripts/extract-release-notes.py", f"v{VERSION}"])
     (out / "notes.md").write_bytes(notes)
     with (out / "SHA256SUMS").open("wb") as sums:
-        subprocess.run(["sha256sum", *sorted(filename(t) for t in TARGETS)], cwd=out, stdout=sums, check=True)
+        subprocess.run(["sha256sum", *sorted(names)], cwd=out, stdout=sums, check=True)
 
 
 if __name__ == "__main__":

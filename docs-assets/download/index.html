@@ -1,0 +1,75 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Download presentlib</title>
+  <link rel="icon" href="../assets/landing/favicon.svg">
+  @@THEME_INIT@@
+  <style>@@SITE_CSS@@
+@@DOWNLOAD_CSS@@</style>
+  <script src="download.js" defer></script>
+</head>
+<body>
+<header class="frame">
+  <div class="in">
+  @@SITE_HEADER@@
+  <div class="hero">
+    <h1>Download presentlib<span aria-hidden="true" style="color:var(--accent)">.</span></h1>
+    <p class="lead">Turn HTML and CSS into editable PowerPoint slides from your command line.</p>
+    <a class="button primary" id="primary" href="#platforms">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+      <span id="action">Choose your platform</span>
+    </a>
+  </div>
+  </div>
+</header>
+<main class="frame">
+  <div class="in">
+  <div id="platforms" role="group" aria-label="Choose your operating system">
+    <button data-os="windows" aria-pressed="false" aria-controls="choices">
+      <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M2 5l8.5-1.2v7.4H2zm10-1.4L22 2v9.2H12zM2 12.8h8.5v7.4L2 19zm10 0h10V22l-10-1.6z"/></svg></span>
+      <small>Intel / AMD 64-bit</small><strong>Windows</strong>
+      <span>Get the installer or portable ZIP.</span>
+      <span class="pill">Install on Windows <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></span>
+    </button>
+    <button data-os="mac" aria-pressed="false" aria-controls="choices">
+      <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M12 6c0-3 2-5 5-5 0 3-2 5-5 5ZM20 8c-4 3-3 7 1 8-1 3-3 7-5 6-4-2-5 1-8 0C4 20 1 11 5 8c3-3 6 0 8-1 3-1 5-1 7 1Z"/></svg></span>
+      <small>Apple Silicon / Intel</small><strong>macOS</strong>
+      <span>Use Homebrew or download a Mac build.</span>
+      <span class="pill">Install on macOS <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></span>
+    </button>
+    <button data-os="linux" aria-pressed="false" aria-controls="choices">
+      <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg></span>
+      <small>x86-64 / ARM64</small><strong>Linux</strong>
+      <span>Choose a DEB or RPM package for your distribution.</span>
+      <span class="pill">Install on Linux <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></span>
+    </button>
+  </div>
+  <section id="install" tabindex="-1">
+    <input type="hidden" id="platform">
+    <div class="options">
+      <label>Processor
+        <select id="arch">
+          <option value="">Choose your processor</option>
+          <option value="x64">Intel / AMD 64-bit</option>
+          <option value="arm64">ARM 64-bit / Apple Silicon</option>
+        </select>
+      </label>
+      <span id="status" role="status">Checking the latest stable release&hellip;</span>
+    </div>
+    <div id="instructions" aria-live="polite"></div>
+    <noscript>Enable JavaScript for platform detection or <a href="https://github.com/Siddharthgolecha/presentlib/releases/latest">browse downloads</a>.</noscript>
+    <p id="verify">After installation, open a new terminal and run <code>presentlib --version</code>.</p>
+    <a href="https://github.com/Siddharthgolecha/presentlib/releases/latest">Release notes and checksums &nearr;</a>
+  </section>
+  </div>
+</main>
+<dialog id="choices" aria-labelledby="choice-title">
+  <form method="dialog"><button aria-label="Close">&times;</button></form>
+  <h2 id="choice-title">Download presentlib</h2>
+  <div id="files"></div>
+</dialog>
+
+</body>
+</html>

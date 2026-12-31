@@ -27,6 +27,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use `<details static>` to show only a disclosure summary, or add `open` to include its body in the exported slide.
 - Use adjacent `p-else-if` and `p-else` branches in templates, including inside loops. Direct WASM builds can expand static component props and slots without QuickJS.
 - Preserve CSV identifiers with `loadCSV(path, { strings: ["account_id"] })`. Duplicate headers and malformed quoting now report where the problem occurred.
+- The [download page](https://siddharthgolecha.github.io/presentlib/download/) detects your operating system and lets you choose a different platform or processor. It links directly to files in the latest stable release and shows installation instructions for Windows, macOS and Linux.
+- The release workflow now builds a Windows x64 installer that adds presentlib to your user PATH, macOS packages for Apple Silicon and Intel, and Linux DEB and RPM packages for x86-64 and ARM64.
+
+### Changed
+
+- The homepage and download page share navigation, typography and light, dark and system theme settings.
 
 ### Fixed
 
