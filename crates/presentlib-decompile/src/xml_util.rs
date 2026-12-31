@@ -5,6 +5,8 @@ use quick_xml::name::ResolveResult;
 use quick_xml::{NsReader, XmlVersion};
 
 const DRAWINGML_MAIN_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const REL_NS: &[u8] = b"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const STRICT_REL_NS: &[u8] = b"http://purl.oclc.org/ooxml/officeDocument/relationships";
 
 #[derive(Debug, Clone)]
 pub struct XmlNode {
@@ -213,7 +215,13 @@ fn element_from_bytes(
     let mut compatible_choice = false;
     let mut attrs = Vec::new();
     for attr in e.attributes().flatten() {
-        let key = String::from_utf8_lossy(attr.key.as_ref()).into_owned();
+        let (namespace, local) = reader.resolver().resolve_attribute(attr.key);
+        let key = if matches!(namespace, ResolveResult::Bound(uri) if matches!(uri.as_ref(), REL_NS | STRICT_REL_NS))
+        {
+            format!("r:{}", String::from_utf8_lossy(local.as_ref()))
+        } else {
+            String::from_utf8_lossy(attr.key.as_ref()).into_owned()
+        };
         let val = attr
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
             .map(|c| c.into_owned())
@@ -259,6 +267,14 @@ mod tests {
         assert_eq!(node.attr("rad"), None);
         assert_eq!(node.attr_i64("rad"), None);
         assert_eq!(node.attr_local("rad"), Some("22000"));
+    }
+
+    #[test]
+    fn smartart_relationship_attributes_accept_alternate_prefixes() {
+        let node = parse_xml(r#"<relIds xmlns:q="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:foreign" x:dm="wrong" q:dm="rId2" q:cs="rId3"/>"#).unwrap();
+        assert_eq!(node.attr("r:dm"), Some("rId2"));
+        assert_eq!(node.attr("r:cs"), Some("rId3"));
+        assert_eq!(node.attr("dm"), None);
     }
 
     #[test]
