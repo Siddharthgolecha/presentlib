@@ -582,7 +582,7 @@ Picture layouts draw each item's `img`. The path resolves relative to the deck f
 ![Preview of the picture layouts slide](../images/guide/04-data-visualization/smartart-picture-layouts.png)
 *Slide preview rendered by presentlib: captioned pictures, picture strips and picture accent layouts, each showing previews of this chapter's chart, table and in-cell visual slides.*
 
-## ChartEx kinds: waterfall, funnel and treemap
+## ChartEx kinds
 
 Three kinds use `<item>` children instead of series. The seventh slide of `charts-tables.html` bridges UK generation from 2010 to 2025 by source:
 
@@ -616,6 +616,49 @@ The operations review adds a funnel and a treemap:
 - **Labels and formats.** Waterfalls and funnels label their values by default. `format` sets the number format of those labels, in PowerPoint and the previews: the operations review sets `format="#,##0"`, so 45861 reads 45,861. PowerPoint leaves out a funnel value that is wider than its bar, and so does the preview: the funnel's twelve-hour stage has no label. `show-values` on a treemap adds each value to its tile's label, as in "Lothian · 264,060" in the preview.
 - **Viewer compatibility.** These kinds compile to ChartEx parts. The built operations review contains `chartEx3.xml`, `chartEx4.xml` and `chartEx5.xml`, and the built `charts-tables.html` contains `chartEx12.xml`, each with an embedded workbook. Recent PowerPoint versions show native charts with an embedded workbook, and earlier versions display a placeholder. Other viewers may not draw them. Check support in the viewer that will present the deck, and keep a standalone table or an ordinary bar chart as a fallback for reports that must open anywhere.
 - The SVG and PNG previews use the deck accents and body font. Waterfalls show values, a value axis and running-total connectors. Funnels show stage names and values. Treemaps show group headers and labelled, coloured leaf tiles.
+
+### Histogram
+
+Give a histogram one raw value series and a positive `bin-width`. The workbook stores one observation per row. The native ChartEx part uses the `clusteredColumn` layout with its `binning` property, so PowerPoint can recalculate the bins when the workbook changes. The preview shows interval boundaries and counts.
+
+```html
+<chart kind="histogram" title="Travel time in minutes" bin-width="5"
+       alt="Travel times grouped into five-minute intervals.">
+  <series name="Minutes" values="-2, 0, 1, 5, 9, 10" />
+</chart>
+```
+
+### Box and whisker
+
+Add one `<item>` for each raw observation. Repeat its `label` for observations in the same named sample. PowerPoint calculates quartiles and outliers from the editable measurements; `quartile-method` accepts `inclusive` (the default) or `exclusive`.
+
+```html
+<chart kind="box-whisker" title="Response times by ward" quartile-method="inclusive"
+       alt="Response-time distributions for Ward A and Ward B, including outliers.">
+  <item label="Ward A" value="10" /><item label="Ward A" value="11" />
+  <item label="Ward A" value="12" /><item label="Ward A" value="13" />
+  <item label="Ward A" value="14" /><item label="Ward A" value="15" />
+  <item label="Ward A" value="100" />
+  <item label="Ward B" value="3" /><item label="Ward B" value="5" />
+  <item label="Ward B" value="7" />
+</chart>
+```
+
+### Sunburst
+
+Use `path` to name each level from the root group to the leaf. The native ChartEx series aggregates parent values from the editable leaf values; the preview draws the same hierarchy as concentric rings.
+
+```html
+<chart kind="sunburst" title="Sales mix" show-values
+       alt="Sales split by department, category and product.">
+  <item path="Food/Fruit/Apples" value="12" />
+  <item path="Food/Fruit/Pears" value="8" />
+  <item path="Food/Vegetables/Carrots" value="6" />
+  <item path="Drink/Tea/Black" value="9" />
+</chart>
+```
+
+All three kinds compile to native ChartEx parts with editable workbooks. As with waterfall, funnel and treemap, recent PowerPoint versions support them; older PowerPoint versions and some other viewers may show a placeholder.
 
 ![Preview of the UK generation waterfall slide](../images/guide/04-data-visualization/waterfall.png)
 *Slide preview rendered by presentlib: a waterfall from 382.1 TWh of UK generation in 2010 to 293.7 TWh in 2025, with falls in coal, gas and nuclear and rises in wind, bioenergy and solar, beside the totals for fossil fuels, nuclear and renewables.*

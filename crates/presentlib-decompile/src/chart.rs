@@ -3,9 +3,10 @@
 use std::collections::HashMap;
 
 use presentlib_ir::{
-    AxisPos, AxisScale, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartKind, ChartLegend,
-    ChartSeries, ChartSpec, DataLabels, ErrorBarDirection, ErrorBarKind, ErrorBars, LegendPos,
-    MarkerStyle, ReferenceLine, SeriesKind, TickMark, TrendlineKind, TrendlineSpec,
+    AxisPos, AxisScale, ChartAxis, ChartExEntry, ChartExKind, ChartExQuartileMethod, ChartExSpec,
+    ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarDirection, ErrorBarKind,
+    ErrorBars, LegendPos, MarkerStyle, ReferenceLine, SeriesKind, TickMark, TrendlineKind,
+    TrendlineSpec,
 };
 
 use crate::theme::{ColorScope, PptxTheme};
@@ -390,12 +391,20 @@ fn parse_error_bars(
 /// Parse native MS-ODRAWXML ChartEx cached dimensions and waterfall subtotal indices.
 fn parse_chartex_space(root: &XmlNode, scope: ColorScope<'_>) -> Option<ChartSpec> {
     let data = root.child("chartData")?.children_named("data").next()?;
-    let labels = chartex_label_levels(data.child("strDim")?)?;
-    let numeric = data.child("numDim")?.child("lvl")?;
+    let layout = root
+        .child("chart")?
+        .child("plotArea")?
+        .child("plotAreaRegion")?
+        .child("series")?;
+    let kind = chartex_kind(layout.attr("layoutId")?)?;
+    let labels = data
+        .child("strDim")
+        .and_then(chartex_label_levels)
+        .unwrap_or_default();
+    let numeric_dim = data.child("numDim")?;
+    let numeric = numeric_dim.child("lvl")?;
     let values = chartex_values(numeric)?;
     let plot = root.child("chart")?.child("plotArea")?;
-    let layout = plot.child("plotAreaRegion")?.child("series")?;
-    let kind = chartex_kind(layout.attr("layoutId")?)?;
     let totals = chartex_subtotal_indices(layout);
     let columns = ChartExColumns {
         labels: &labels,
@@ -428,6 +437,25 @@ fn parse_chartex_space(root: &XmlNode, scope: ColorScope<'_>) -> Option<ChartSpe
             ..ChartAxis::default()
         })
     });
+    let bin_width = layout
+        .child("layoutPr")
+        .and_then(|properties| properties.child("binning"))
+        .and_then(|binning| binning.child("binSize"))
+        .and_then(|size| size.text_content().parse::<f64>().ok());
+    let quartile_method = match layout
+        .child("layoutPr")
+        .and_then(|properties| properties.child("statistics"))
+        .and_then(|statistics| statistics.attr("quartileMethod"))
+    {
+        Some("exclusive") => ChartExQuartileMethod::Exclusive,
+        _ => ChartExQuartileMethod::Inclusive,
+    };
+    let series_name = layout
+        .child("tx")
+        .and_then(|tx| tx.child("txData"))
+        .and_then(|data| data.child("v"))
+        .map(XmlNode::text_content)
+        .unwrap_or_default();
     Some(ChartSpec {
         title: chartex_title(root),
         axes: value_axis.into_iter().collect(),
@@ -439,7 +467,21 @@ fn parse_chartex_space(root: &XmlNode, scope: ColorScope<'_>) -> Option<ChartSpe
             color: data_labels.and_then(|labels| label_color(labels, scope)),
             ..Default::default()
         },
-        chart_ex: Some(ChartExSpec { kind, entries }),
+        series: vec![ChartSeries {
+            name: series_name,
+            values: if kind == ChartExKind::Histogram {
+                values.clone()
+            } else {
+                Vec::new()
+            },
+            ..Default::default()
+        }],
+        chart_ex: Some(ChartExSpec {
+            kind,
+            entries,
+            bin_width,
+            quartile_method,
+        }),
         ..Default::default()
     })
 }
@@ -488,6 +530,10 @@ fn chartex_kind(layout_id: &str) -> Option<ChartExKind> {
         "waterfall" => Some(ChartExKind::Waterfall),
         "funnel" => Some(ChartExKind::Funnel),
         "treemap" => Some(ChartExKind::Treemap),
+        // ChartEx histograms use clusteredColumn with CT_Binning properties.
+        "clusteredColumn" => Some(ChartExKind::Histogram),
+        "boxWhisker" => Some(ChartExKind::BoxWhisker),
+        "sunburst" => Some(ChartExKind::Sunburst),
         _ => None,
     }
 }
@@ -527,7 +573,7 @@ fn chartex_entry(index: usize, value: f64, columns: &ChartExColumns<'_>) -> Char
         label,
         value,
         total: columns.totals.contains(&index),
-        path: if columns.kind == ChartExKind::Treemap {
+        path: if matches!(columns.kind, ChartExKind::Treemap | ChartExKind::Sunburst) {
             path
         } else {
             Vec::new()

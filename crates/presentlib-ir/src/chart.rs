@@ -621,18 +621,32 @@ pub struct ChartSpec {
     pub data_table: bool,
     #[serde(default)]
     pub callouts: Vec<ChartCallout>,
-    /// Native Office ChartEx layout and data. Present only for waterfall, funnel, and treemap.
+    /// Native Office ChartEx layout and data.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chart_ex: Option<ChartExSpec>,
 }
 
 /// ChartEx uses a single value series and a layout-specific hierarchy of labeled entries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChartExKind {
+    #[default]
     Waterfall,
     Funnel,
     Treemap,
+    /// A native ChartEx clustered-column series with binning properties.
+    Histogram,
+    /// Raw, named observations grouped into native box-and-whisker samples.
+    BoxWhisker,
+    Sunburst,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartExQuartileMethod {
+    #[default]
+    Inclusive,
+    Exclusive,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -647,11 +661,17 @@ pub struct ChartExEntry {
     pub path: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChartExSpec {
     pub kind: ChartExKind,
     #[serde(default)]
     pub entries: Vec<ChartExEntry>,
+    /// Native histogram bin width. Required for `Histogram`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bin_width: Option<f64>,
+    /// Native box-and-whisker quartile convention.
+    #[serde(default)]
+    pub quartile_method: ChartExQuartileMethod,
 }
 
 impl Default for ChartSpec {
@@ -716,6 +736,12 @@ impl ChartSpec {
                     "ChartEx layouts do not support chart data tables, error bars, or callouts"
                         .into(),
                 );
+            }
+            if chart.kind == ChartExKind::Histogram && self.series.len() > 1 {
+                return Err("ChartEx histogram supports exactly one raw value series".into());
+            }
+            if chart.kind == ChartExKind::BoxWhisker && self.series.len() > 1 {
+                return Err("ChartEx box-and-whisker supports exactly one raw value series".into());
             }
             if chart.kind == ChartExKind::Waterfall
                 && let Some(axis) = self
@@ -825,6 +851,7 @@ impl ChartSpec {
 }
 
 pub const MAX_TREEMAP_DEPTH: usize = 16;
+const MAX_HISTOGRAM_BINS: usize = 4096;
 
 impl ChartExSpec {
     pub fn validate(&self) -> Result<(), String> {
@@ -834,24 +861,67 @@ impl ChartExSpec {
         if self.entries.iter().any(|entry| !entry.value.is_finite()) {
             return Err("ChartEx values must be finite numbers".into());
         }
-        if self.kind == ChartExKind::Treemap
+        if matches!(self.kind, ChartExKind::Treemap | ChartExKind::Sunburst)
             && self
                 .entries
                 .iter()
                 .any(|entry| entry.path.len() > MAX_TREEMAP_DEPTH)
         {
             return Err(format!(
-                "treemap hierarchy depth exceeds maximum of {MAX_TREEMAP_DEPTH}"
+                "ChartEx hierarchy depth exceeds maximum of {MAX_TREEMAP_DEPTH}"
             ));
         }
-        if matches!(self.kind, ChartExKind::Funnel | ChartExKind::Treemap)
-            && self.entries.iter().any(|entry| entry.value < 0.0)
+        if matches!(
+            self.kind,
+            ChartExKind::Funnel | ChartExKind::Treemap | ChartExKind::Sunburst
+        ) && self.entries.iter().any(|entry| entry.value < 0.0)
         {
-            return Err("funnel and treemap values must be nonnegative".into());
+            return Err("funnel, treemap, and sunburst values must be nonnegative".into());
         }
-        if self.kind == ChartExKind::Treemap && self.entries.iter().all(|entry| entry.value == 0.0)
+        if matches!(self.kind, ChartExKind::Treemap | ChartExKind::Sunburst)
+            && self.entries.iter().all(|entry| entry.value == 0.0)
         {
-            return Err("treemap values must have a positive total".into());
+            return Err("ChartEx hierarchy values must have a positive total".into());
+        }
+        if self.kind == ChartExKind::Histogram {
+            let Some(width) = self
+                .bin_width
+                .filter(|width| width.is_finite() && *width > 0.0)
+            else {
+                return Err("histogram bin-width must be a finite positive number".into());
+            };
+            let min = self
+                .entries
+                .iter()
+                .map(|entry| entry.value)
+                .fold(f64::INFINITY, f64::min);
+            let max = self
+                .entries
+                .iter()
+                .map(|entry| entry.value)
+                .fold(f64::NEG_INFINITY, f64::max);
+            let origin = (min / width).floor() * width;
+            let span = (max - origin) / width;
+            if !origin.is_finite()
+                || !span.is_finite()
+                || span < 0.0
+                || span >= MAX_HISTOGRAM_BINS as f64
+            {
+                return Err(format!(
+                    "histogram bin-width would create more than {MAX_HISTOGRAM_BINS} bins or non-finite boundaries"
+                ));
+            }
+        } else if self.bin_width.is_some() {
+            return Err("bin-width is only supported for ChartEx histograms".into());
+        }
+        if self.kind == ChartExKind::BoxWhisker {
+            if self
+                .entries
+                .iter()
+                .any(|entry| entry.label.trim().is_empty())
+            {
+                return Err("box-and-whisker observations require a sample name".into());
+            }
         }
         Ok(())
     }

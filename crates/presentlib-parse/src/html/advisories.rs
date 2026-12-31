@@ -289,7 +289,7 @@ const KNOWN_ATTRIBUTES: &str = "
 advance-after advance-on-click align align-items align-self allow-offslide alt animate
 animate-group aria-hidden aria-label arrow arrow-end arrow-end-length arrow-end-width arrow-start
 arrow-start-length arrow-start-width assistant author autofit autoplay autoscale axis background
-background-audio background-audio-loop background-audio-slides bg bind border border-bottom-color
+background-audio background-audio-loop background-audio-slides bg bin-width bind border border-bottom-color
 border-color border-left-color border-radius border-right-color border-top-color border-width borders
 bullet-char caption-placement categories cellpadding cellspacing chart-type checked cite class code-theme col-widths
 color color-scheme colors cols colspan column-gap column_gap columns company corner-adjustment
@@ -305,7 +305,7 @@ margin-block margin-block-end margin-block-start margin-inline margin-inline-end
 minor-gridlines minor-interval minor-tick minor-tick-direction minor-tick-mark minor-unit minus
 morph-id multiple muted name namespace no-footer no-header no-master no-return-to-zoom notes numbering
 native-geometry numbering-start opacity open optimum order orientation output padding paragraph-margin path period
-native-view pitch placeholder plus point points pos position poster pptx preset preview private quick-style radius roll
+native-view pitch placeholder plus point points pos position poster pptx preset preview private quartile-method quick-style radius roll
 readonly rel required reversed role routing row-gap row_gap rows rowspan rtl scale scale-mode
 padding-block padding-block-end padding-block-start padding-inline padding-inline-end padding-inline-start
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork

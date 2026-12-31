@@ -43,20 +43,39 @@ pub(super) fn emit_chart(spec: &ChartSpec, parts: &LeafParts, out: &mut String) 
     push_chart_open_tag(spec, parts, &pad, out);
 
     if let Some(cx) = &spec.chart_ex {
-        for entry in &cx.entries {
-            let path = if entry.path.is_empty() {
-                String::new()
-            } else {
-                format!(" path=\"{}\"", html_attr_escape(&entry.path.join("/")))
-            };
+        if cx.kind == presentlib_ir::ChartExKind::Histogram {
+            let name = spec
+                .series
+                .first()
+                .map_or("", |series| series.name.as_str());
+            let values = cx
+                .entries
+                .iter()
+                .map(|entry| entry.value.to_string())
+                .collect::<Vec<_>>()
+                .join(",");
             putln!(
                 out,
-                "{pad}  <item label=\"{}\" value=\"{}\" total=\"{}\"{}></item>",
-                html_attr_escape(&entry.label),
-                entry.value,
-                entry.total,
-                path
+                "{pad}  <series name=\"{}\" values=\"{}\"></series>",
+                html_attr_escape(name),
+                html_attr_escape(&values)
             );
+        } else {
+            for entry in &cx.entries {
+                let path = if entry.path.is_empty() {
+                    String::new()
+                } else {
+                    format!(" path=\"{}\"", html_attr_escape(&entry.path.join("/")))
+                };
+                putln!(
+                    out,
+                    "{pad}  <item label=\"{}\" value=\"{}\" total=\"{}\"{}></item>",
+                    html_attr_escape(&entry.label),
+                    entry.value,
+                    entry.total,
+                    path
+                );
+            }
         }
     } else if !spec.categories.is_empty() {
         putln!(
@@ -81,8 +100,14 @@ pub(super) fn emit_chart(spec: &ChartSpec, parts: &LeafParts, out: &mut String) 
             )
         );
     }
-    for series in &spec.series {
-        push_series(series, &pad, out);
+    if spec
+        .chart_ex
+        .as_ref()
+        .is_none_or(|cx| cx.kind != presentlib_ir::ChartExKind::Histogram)
+    {
+        for series in &spec.series {
+            push_series(series, &pad, out);
+        }
     }
     if let Some(pos) = spec.line_label_position {
         putln!(
@@ -150,6 +175,9 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
                 presentlib_ir::ChartExKind::Waterfall => "waterfall",
                 presentlib_ir::ChartExKind::Funnel => "funnel",
                 presentlib_ir::ChartExKind::Treemap => "treemap",
+                presentlib_ir::ChartExKind::Histogram => "histogram",
+                presentlib_ir::ChartExKind::BoxWhisker => "box-whisker",
+                presentlib_ir::ChartExKind::Sunburst => "sunburst",
             })
             .unwrap_or_else(|| chart_kind_name(spec.kind)),
         parts.class_attr(),
@@ -174,6 +202,14 @@ fn push_chart_open_tag(spec: &ChartSpec, parts: &LeafParts, pad: &str, out: &mut
     }
     if spec.chart_ex.is_some() && !spec.data_labels.visible {
         put!(out, " show-values=\"false\"");
+    }
+    if let Some(cx) = &spec.chart_ex {
+        if let Some(width) = cx.bin_width {
+            put!(out, " bin-width=\"{width}\"");
+        }
+        if cx.quartile_method == presentlib_ir::ChartExQuartileMethod::Exclusive {
+            put!(out, " quartile-method=\"exclusive\"");
+        }
     }
     if !spec.colors.is_empty() {
         put!(

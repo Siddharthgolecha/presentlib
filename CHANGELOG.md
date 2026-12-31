@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Preserve supported custom picture-mask adjustment values, guides, and XY or polar handles when decompiling and rebuilding native PowerPoint pictures. Literal mask paths remain available to SVG previews; formula-driven path vertices are diagnosed.
 - Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
 - Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
+- Build native ChartEx histograms from one editable raw-value series and bin width, named box-and-whisker samples with quartile and outlier settings, and hierarchical sunbursts from editable paths and values. Decompile round-trips the input data and previews show the computed distributions and rings.
 - Select a responsive picture density for PPTX and preview exports with `build --image-density`; the default remains 1×.
 - Use `<details static>` to show only a disclosure summary, or add `open` to include its body in the exported slide.
 - Use adjacent `p-else-if` and `p-else` branches in templates, including inside loops. Direct WASM builds can expand static component props and slots without QuickJS.

@@ -958,6 +958,7 @@ mod tests {
                         },
                     },
                 ],
+                ..Default::default()
             };
             let pkg = build_ooxml_chartex(&cx, 3, Some("Quarterly")).unwrap();
             assert!(
@@ -971,6 +972,9 @@ mod tests {
                     ChartExKind::Waterfall => "waterfall",
                     ChartExKind::Funnel => "funnel",
                     ChartExKind::Treemap => "treemap",
+                    ChartExKind::Histogram => "clusteredColumn",
+                    ChartExKind::BoxWhisker => "boxWhisker",
+                    ChartExKind::Sunburst => "sunburst",
                 }
             )));
             if kind == ChartExKind::Waterfall {
@@ -1033,6 +1037,7 @@ mod tests {
                         path: Vec::new(),
                     },
                 ],
+                ..Default::default()
             }),
             data_labels: DataLabels {
                 visible: true,
