@@ -28,9 +28,9 @@ This records implementation and verification separately. A native package or rou
 | 22 | Direct WASM static components | `c920e1ac` | WASM target check passed on an integration head; browser/layout parity requires release qualification. |
 | 23 | PowerPoint custom shows | `570312d5` | PowerPoint played the requested subset and retained it after save/reopen. |
 | 24 | Editable text warp | `28c5e37b` | PowerPoint edited and reopened both presets with the adjustment guide retained. |
-| 25 | Picture-mask arcs | `ee8f105f`, `dc40f8ee` | The desktop fixture opened as a picture. Its saved copy has the original crop and numeric arc; complete edit/reopen evidence is outstanding. |
+| 25 | Picture-mask arcs | `ee8f105f`, `dc40f8ee` | PowerPoint moved the editable picture by 7 pt. Reopen retained the move, crop, arc radii, start angle and sweep. |
 | 26 | Guided picture masks | `2a7211df` | PowerPoint changed the adjustment from approximately 0.8333 to 0.5; save/reopen retained the new value, both handles and the crop. Decompile retained the updated guide. |
-| 27 | Native 3D lighting | `13280a6a` | Decompiler namespace and round-trip tests passed; PowerPoint saved a slide text edit while retaining the modified ambient color, illuminance and point intensity. |
+| 27 | Native 3D lighting | `13280a6a` | Decompiler namespace and round-trip tests passed. After a PowerPoint slide edit, save and reopen retained the modified ambient color, illuminance and point intensity. |
 | 28 | Histogram | `5f6537bb`, `cf9e4e3c` | After the bin-size encoding fix, PowerPoint opened and reopened the chart without repair, retaining its bin size and embedded workbook. |
 | 29 | Box-and-whisker | `5f6537bb` | PowerPoint opened and reopened the chart with the combined deck; its workbook was retained. |
 | 30 | Sunburst | `5f6537bb`, `e5c922a6` | Nested and path-form checks passed. PowerPoint reopened the combined deck with the sunburst and its workbook intact. |
