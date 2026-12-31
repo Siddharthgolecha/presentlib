@@ -482,6 +482,7 @@ const KNOWN_TAGS: &[&str] = &[
     "deck",
     "slide",
     "section",
+    "custom-show",
     "layout",
     "slot",
     "style",

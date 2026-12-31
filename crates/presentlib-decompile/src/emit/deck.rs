@@ -8,13 +8,14 @@ use super::format::{html_attr_escape, html_text_escape};
 use super::node::emit_node;
 use crate::DecompileOptions;
 use crate::layout_infer::InferredSlide;
-use presentlib_ir::{DeckMetadata, NoteBlock, RichSpan, SlideSection, Transition};
+use presentlib_ir::{CustomShow, DeckMetadata, NoteBlock, RichSpan, SlideSection, Transition};
 
 pub(super) struct DeckHtmlInputs<'a> {
     pub title: Option<&'a str>,
     pub template: Option<&'a str>,
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
+    pub custom_shows: &'a [CustomShow],
     pub size_attr: String,
     pub has_overrides_css: bool,
     pub has_data_js: bool,
@@ -26,6 +27,23 @@ pub(super) struct DeckHtmlInputs<'a> {
 pub(super) fn build_deck_html(inputs: DeckHtmlInputs<'_>) -> (String, Vec<(String, String)>) {
     let mut deck_html = String::new();
     push_deck_head(&mut deck_html, &inputs);
+    for show in inputs.custom_shows {
+        let ids = show
+            .slides
+            .iter()
+            .map(|&index| format!("{}", index + 1))
+            .collect::<Vec<_>>()
+            .join(",");
+        putln!(
+            deck_html,
+            "  <custom-show name=\"{}\" slides=\"{}\" />",
+            html_attr_escape(&show.name),
+            html_attr_escape(&ids)
+        );
+    }
+    if !inputs.custom_shows.is_empty() {
+        putln!(deck_html);
+    }
 
     let mut slides = SlideSink {
         deck_html,

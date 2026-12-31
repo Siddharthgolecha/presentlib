@@ -246,6 +246,7 @@ pub fn render_pptx_bytes_with(
         title: deck.title.as_deref().unwrap_or(DEFAULT_TITLE),
         metadata: &deck.metadata,
         sections: &deck.sections,
+        custom_shows: &deck.custom_shows,
         loaded_fonts: &deck.loaded_fonts,
         template: deck.template_pkg.as_deref(),
         theme: &deck.theme,
