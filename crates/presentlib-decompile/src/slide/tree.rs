@@ -81,7 +81,7 @@ pub(super) fn parse_sp_tree_children(
                 continue;
             }
             if let Some(props) = child.children_elements().find_map(|nv| nv.child("cNvPr")) {
-                apply_non_visual_props(&mut element, props, scope);
+                apply_non_visual_props(&mut element, props, scope, ctx.custom_show_names);
             }
             element.style.placeholder = binding;
             out.push(element);
@@ -101,7 +101,12 @@ pub(super) fn parse_sp_tree_children(
 }
 
 /// Copy alt text, decorative flag, tooltip and link target from `p:cNvPr` onto the element style.
-fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &SlideScope<'_>) {
+fn apply_non_visual_props(
+    element: &mut ParsedElement,
+    props: &XmlNode,
+    scope: &SlideScope<'_>,
+    custom_show_names: &std::collections::HashMap<usize, String>,
+) {
     element.style.morph_id = props
         .attr("name")
         .and_then(|name| name.strip_prefix("!!"))
@@ -134,7 +139,7 @@ fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &
             .attr("action")
             .and_then(parse_custom_show_action)
             .and_then(|(id, show_and_return)| {
-                ctx.custom_show_names
+                custom_show_names
                     .get(&id)
                     .map(|name| format_custom_show_href(name, show_and_return))
             });
