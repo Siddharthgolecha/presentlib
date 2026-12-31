@@ -83,6 +83,7 @@ fn extract(
         title: Some("Recovered slide layouts".into()),
         metadata: Default::default(),
         sections: Vec::new(),
+        custom_shows: Vec::new(),
         loaded_fonts: Vec::new(),
         template_pkg: Some(Arc::clone(&template)),
         theme_overrides_template: false,

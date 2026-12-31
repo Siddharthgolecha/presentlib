@@ -94,10 +94,10 @@ impl SheetParser<'_> {
                 {
                     if !self.saw_non_import_rule {
                         if let Some((path, layer)) = parse_import(prelude[7..].trim()) {
-                            if let Some(name) = &layer {
-                                self.register_layer(name);
-                            }
                             if self.sheet.imports.len() < 64 {
+                                if let Some(name) = &layer {
+                                    self.register_layer(name);
+                                }
                                 self.sheet.imports.push(CssImport {
                                     path,
                                     span: self.span(input),

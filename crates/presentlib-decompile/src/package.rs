@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::io::Cursor;
 
 use presentlib_ir::units::EMU_PER_PT;
-use presentlib_ir::{DeckMetadata, SlideSection};
+use presentlib_ir::{CustomShow, DeckMetadata, SlideSection};
 use zip::ZipArchive;
 
 use crate::DecompileError;
@@ -222,6 +222,44 @@ impl<'a> PptxPackage<'a> {
             }
         }
         sections
+    }
+
+    pub fn read_custom_shows(&mut self) -> Vec<CustomShow> {
+        let Ok(Some(pres)) = self.read_xml("ppt/presentation.xml") else {
+            return Vec::new();
+        };
+        let rels = self.read_rels_for("ppt/presentation.xml");
+        let id_to_index: HashMap<String, usize> = pres
+            .child("sldIdLst")
+            .into_iter()
+            .flat_map(|list| list.children_named("sldId"))
+            .enumerate()
+            .filter_map(|(index, slide)| {
+                let rel = rels.get(slide.attr("r:id")?)?;
+                Some((
+                    resolve_rel_target("ppt/presentation.xml", &rel.target),
+                    index,
+                ))
+            })
+            .collect();
+        let Some(list) = pres.find_descendant("custShowLst") else {
+            return Vec::new();
+        };
+        list.children_named("custShow")
+            .filter_map(|show| {
+                let name = show.attr("name")?.to_owned();
+                let slides = show
+                    .child("sldLst")?
+                    .children_named("sld")
+                    .filter_map(|slide| {
+                        let rel = rels.get(slide.attr("r:id")?)?;
+                        let path = resolve_rel_target("ppt/presentation.xml", &rel.target);
+                        id_to_index.get(&path).copied()
+                    })
+                    .collect();
+                Some(CustomShow { name, slides })
+            })
+            .collect()
     }
 
     pub(crate) fn read_zoom_targets(

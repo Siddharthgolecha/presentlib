@@ -155,6 +155,10 @@ fn presentation_bundle_xml_is_stable() {
         vec![section("Intro", 0, 2), section("Body <&> more", 2, 3)],
         vec![section("Out of range", 9, 4), section("Overlap", 0, 99)],
     ];
+    let custom_shows = [presentlib_ir::CustomShow {
+        name: "Executive".into(),
+        slides: vec![1, 0],
+    }];
     let mut log = String::new();
     for slides in [0, 1, 5] {
         for (w, h) in [(960.0, 540.0), (720.0, 540.0)] {
@@ -168,6 +172,7 @@ fn presentation_bundle_xml_is_stable() {
                                 width_pt: w,
                                 height_pt: h,
                                 sections,
+                                custom_shows: if slides == 2 { &custom_shows } else { &[] },
                                 embeddable_fonts: fonts,
                                 template: tpl,
                             });
@@ -192,6 +197,7 @@ fn presentation_bundle_xml_is_stable() {
         width_pt: 960.0,
         height_pt: 540.0,
         sections: &section_sets[1],
+        custom_shows: &custom_shows,
         embeddable_fonts: &font_sets[2],
         template: Some(&template),
     });
@@ -273,6 +279,37 @@ fn static_parts_are_stable() {
 }
 
 #[test]
+fn custom_show_list_precedes_inherited_default_text_style() {
+    let mut template = template_with_masters();
+    template.default_text_style = Some("<p:defaultTextStyle/>".into());
+    let regular = font("Example", Weight::Regular, false, true);
+    let (pres, _) = ooxml::presentation_bundle_xml(&ooxml::PresentationParams {
+        slide_count: 1,
+        first_slide_num: 1,
+        width_pt: 960.0,
+        height_pt: 540.0,
+        sections: &[section("Intro", 0, 1)],
+        custom_shows: &[presentlib_ir::CustomShow {
+            name: "Executive".into(),
+            slides: vec![0],
+        }],
+        embeddable_fonts: &[&regular],
+        template: Some(&template),
+    });
+    let positions = [
+        "<p:embeddedFontLst",
+        "<p:custShowLst",
+        "<p:defaultTextStyle",
+        "<p:extLst",
+    ]
+    .map(|tag| {
+        pres.find(tag)
+            .unwrap_or_else(|| panic!("missing {tag}: {pres}"))
+    });
+    assert!(positions.windows(2).all(|pair| pair[0] < pair[1]), "{pres}");
+}
+
+#[test]
 fn inherited_layout_ids_are_reserved_across_masters() {
     let mut template = template_with_masters();
     for entry in &mut template.preserved_entries {
@@ -289,6 +326,7 @@ fn inherited_layout_ids_are_reserved_across_masters() {
         width_pt: 960.0,
         height_pt: 540.0,
         sections: &[],
+        custom_shows: &[],
         embeddable_fonts: &[],
         template: Some(&template),
     });

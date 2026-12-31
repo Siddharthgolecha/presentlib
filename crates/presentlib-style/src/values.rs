@@ -140,20 +140,31 @@ fn parse_gradient_stops(color_parts: &[&str], theme: &Theme) -> Option<Vec<Gradi
         return None;
     }
     let mut stops = Vec::with_capacity(color_parts.len());
-    let last = (color_parts.len() - 1) as f32;
-    for (idx, part) in color_parts.iter().enumerate() {
-        let mut toks = split_top_level_ws(part);
-        if toks.is_empty() {
-            return None;
-        }
-        let color = theme.resolve_color(toks.remove(0))?;
-        let pos = toks
-            .first()
+    let mut anchor = (0, 0.0_f32);
+    for (index, part) in color_parts.iter().enumerate() {
+        let tokens = split_top_level_ws(part);
+        let color = theme.resolve_color(tokens.first()?)?;
+        let position = tokens
+            .get(1)
             .and_then(|p| p.strip_suffix('%'))
             .and_then(|n| n.parse::<f32>().ok())
+            .filter(|n| n.is_finite())
             .map(|p| (p / 100.0).clamp(0.0, 1.0))
-            .unwrap_or_else(|| idx as f32 / last);
-        stops.push(GradientStop { color, pos });
+            .or_else(|| (index + 1 == color_parts.len()).then_some(1.0));
+        stops.push(GradientStop { color, pos: 0.0 });
+        if let Some(position) = position {
+            let (previous_index, previous_position) = anchor;
+            let position = position.max(previous_position);
+            if index > previous_index + 1 {
+                let distance = (index - previous_index) as f32;
+                for (offset, stop) in stops[previous_index + 1..index].iter_mut().enumerate() {
+                    let fraction = (offset + 1) as f32 / distance;
+                    stop.pos = previous_position + (position - previous_position) * fraction;
+                }
+            }
+            stops[index].pos = position;
+            anchor = (index, position);
+        }
     }
     Some(stops)
 }
@@ -514,6 +525,30 @@ pub(crate) fn function_end(input: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gradient_stops_follow_surrounding_positions_and_never_decrease() {
+        let theme = Theme::default_theme();
+        for (stops, expected) in [
+            ("#f00 20%, #0f0, #00f 90%", vec![0.2, 0.55, 0.9]),
+            (
+                "#f00, #0f0 75%, #00f, #fff 50%",
+                vec![0.0, 0.75, 0.75, 0.75],
+            ),
+            ("#f00 20%, #0f0, #00f 80%", vec![0.2, 0.5, 0.8]),
+            ("#f00 60%, #0f0, #00f", vec![0.6, 0.8, 1.0]),
+        ] {
+            for function in ["linear-gradient", "radial-gradient"] {
+                let gradient = parse_gradient(&format!("{function}({stops})"), &theme).unwrap();
+                let actual = gradient
+                    .stops
+                    .iter()
+                    .map(|stop| stop.pos)
+                    .collect::<Vec<_>>();
+                assert_eq!(actual, expected, "{function}({stops})");
+            }
+        }
+    }
 
     #[test]
     fn unused_fallbacks_still_contribute_variable_dependencies() {

@@ -2,9 +2,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use presentlib_ir::{
-    Deck, Diagnostic, Node, NodeKind, NoteBlock, RawElement as Element, RawNode as DomNode,
-    RichSpan, Slide, SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet, Theme, Transition,
-    security,
+    CustomShow, Deck, Diagnostic, Node, NodeKind, NoteBlock, RawElement as Element,
+    RawNode as DomNode, RichSpan, Slide, SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet,
+    Theme, Transition, security,
 };
 
 use crate::ParseError;
@@ -38,6 +38,7 @@ struct DeckCollectCtx<'a> {
     theme: Theme,
     lowered_nodes: usize,
     lowered_bytes: u64,
+    custom_show_ids: Vec<(String, Vec<String>, usize, usize)>,
 }
 
 pub(super) fn collect_deck_items(
@@ -56,8 +57,62 @@ pub(super) fn collect_deck_items(
         seen_stylesheets: HashSet::new(),
         lowered_nodes: 0,
         lowered_bytes: 0,
+        custom_show_ids: Vec::new(),
     };
-    collect_deck_nodes(nodes, &mut ctx)
+    collect_deck_nodes(nodes, &mut ctx)?;
+    for (name, ids, line, col) in std::mem::take(&mut ctx.custom_show_ids) {
+        let mut slides = Vec::with_capacity(ids.len());
+        for id in ids {
+            let matches: Vec<_> = ctx
+                .deck
+                .slides
+                .iter()
+                .enumerate()
+                .filter(|(index, slide)| {
+                    slide.name.as_deref() == Some(id.as_str())
+                        || id.parse::<usize>().ok() == Some(index + 1)
+                })
+                .map(|(index, _)| index)
+                .collect();
+            match matches.as_slice() {
+                [index] => slides.push(*index),
+                _ => {
+                    return Err(ParseError::Html {
+                        line,
+                        col,
+                        message: format!(
+                            "custom show '{name}' references unresolved or ambiguous slide ID '{id}'"
+                        ),
+                    });
+                }
+            }
+        }
+        ctx.deck.custom_shows.push(CustomShow { name, slides });
+    }
+    for (slide_index, slide) in ctx.deck.slides.iter().enumerate() {
+        if slide_custom_show_link(&slide.root).is_some() {
+            return Err(ParseError::Html {
+                line: 1,
+                col: 1,
+                message: format!(
+                    "hyperlinks to custom shows are unsupported (slide {})",
+                    slide_index + 1
+                ),
+            });
+        }
+    }
+    Ok(())
+}
+
+fn slide_custom_show_link(node: &Node) -> Option<&str> {
+    if let Some(href) = node.href.as_deref() {
+        if let Some(key) = href.strip_prefix('#') {
+            if let Some(name) = key.strip_prefix("show:") {
+                return (!name.is_empty()).then_some(name);
+            }
+        }
+    }
+    node.children().iter().find_map(slide_custom_show_link)
 }
 
 fn collect_deck_nodes(nodes: &[DomNode], ctx: &mut DeckCollectCtx<'_>) -> Result<(), ParseError> {
@@ -66,6 +121,41 @@ fn collect_deck_nodes(nodes: &[DomNode], ctx: &mut DeckCollectCtx<'_>) -> Result
             collect_deck_element(el, ctx)?;
         }
     }
+    Ok(())
+}
+
+fn collect_custom_show(el: &Element, ctx: &mut DeckCollectCtx<'_>) -> Result<(), ParseError> {
+    let (line, col) = (el.span.line, el.span.col);
+    let error = |message: String| ParseError::Html { line, col, message };
+    let name = el
+        .attrs
+        .get("name")
+        .map(String::as_str)
+        .unwrap_or("")
+        .trim();
+    if name.is_empty() {
+        return Err(error("<custom-show> requires a non-empty name".into()));
+    }
+    if ctx
+        .custom_show_ids
+        .iter()
+        .any(|(existing, _, _, _)| existing.eq_ignore_ascii_case(name))
+    {
+        return Err(error(format!("duplicate custom show name '{name}'")));
+    }
+    let slides_attr = el.attrs.get("slides").map(String::as_str).unwrap_or("");
+    let ids: Vec<_> = slides_attr.split(',').map(str::trim).collect();
+    if ids.is_empty() || ids.iter().any(|id| id.is_empty()) {
+        return Err(error(format!(
+            "custom show '{name}' requires a comma-separated slides list"
+        )));
+    }
+    ctx.custom_show_ids.push((
+        name.to_owned(),
+        ids.into_iter().map(str::to_owned).collect(),
+        line,
+        col,
+    ));
     Ok(())
 }
 
@@ -224,6 +314,7 @@ fn collect_deck_element(el: &Element, ctx: &mut DeckCollectCtx<'_>) -> Result<()
         "section" => {
             collect_section(el, ctx)?;
         }
+        "custom-show" => collect_custom_show(el, ctx)?,
         "slide" => {
             let slide_idx = ctx.deck.slides.len();
             collect_slide_advisories(el, slide_idx + 1, &mut ctx.deck.diagnostics, &ctx.theme);

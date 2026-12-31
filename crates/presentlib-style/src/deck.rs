@@ -7,8 +7,8 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use presentlib_ir::{
-    Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NodeKind, NoteBlock, RichSpan,
-    SlideSection, Spacing, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout,
+    CustomShow, Deck, DeckMetadata, Diagnostic, FontFaceRule, Length, Node, NodeKind, NoteBlock,
+    RichSpan, SlideSection, Spacing, TemplatePackage, TemplatePlaceholder, TemplateSlideLayout,
     TemplateTextStyle, TextField, Theme, Transition, Weight,
 };
 use serde::{Deserialize, Serialize};
@@ -65,6 +65,8 @@ pub struct StyledDeck {
     pub metadata: DeckMetadata,
     #[serde(default)]
     pub sections: Vec<SlideSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_shows: Vec<CustomShow>,
     #[serde(default)]
     pub font_faces: Vec<FontFaceRule>,
     #[serde(skip)]
@@ -202,6 +204,7 @@ pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -
         title: deck.title.clone(),
         metadata: deck.metadata.clone(),
         sections: deck.sections.clone(),
+        custom_shows: deck.custom_shows.clone(),
         font_faces,
         template_pkg: deck.template_pkg.clone(),
         theme_overrides_template: deck.theme_explicit && deck.template_pkg.is_some(),
