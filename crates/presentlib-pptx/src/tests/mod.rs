@@ -109,8 +109,7 @@ fn authored_text_warp_emits_editable_drawingml_and_preview_advisory() {
     assert!(xml.contains(r#"<a:prstTxWarp prst="textArchUp"><a:avLst><a:gd name="adj" fmla="val 42000"/><a:gd name="adj2" fmla="val 77000"/></a:avLst></a:prstTxWarp>"#), "{xml}");
     assert!(xml.contains("</a:prstTxWarp><a:noAutofit/>"), "{xml}");
     assert!(
-        layout
-            .diagnostics
+        laid.diagnostics
             .iter()
             .any(|diagnostic| diagnostic.message.contains("without a text-warp preset"))
     );
