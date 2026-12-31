@@ -530,6 +530,17 @@ fn paragraph_geometry(
     (inner_x, inner_h, inner_w, wrap_w, rtl, anchor, text_x)
 }
 
+fn first_line_indent_x(indent: f32, align: HAlign, rtl: bool) -> f32 {
+    let offset = if rtl { -indent } else { indent };
+    match align {
+        HAlign::Center => offset * 0.5,
+        HAlign::Right if rtl => offset,
+        HAlign::Left if !rtl => offset,
+        HAlign::Justify => offset,
+        _ => 0.0,
+    }
+}
+
 fn split_positioned_runs(
     run: &cosmic_text::LayoutRun<'_>,
     (start, end): (usize, usize),
@@ -1263,7 +1274,7 @@ impl SvgRenderer<'_> {
         {
             let dx = column as f32 * (inner_w + flow.gap)
                 + if *paragraph_line == 0 {
-                    flow.indent
+                    first_line_indent_x(flow.indent, ln.style.text_align, rtl)
                 } else {
                     0.0
                 };
@@ -1620,4 +1631,18 @@ fn text_style_extra_attrs(ln: &LayoutNode) -> String {
         TextDecoration::None => {}
     }
     s
+}
+
+#[cfg(test)]
+mod text_indent_tests {
+    use super::first_line_indent_x;
+    use presentlib_ir::HAlign;
+
+    #[test]
+    fn first_line_indent_follows_the_text_start_edge_and_alignment() {
+        assert_eq!(first_line_indent_x(12.0, HAlign::Left, false), 12.0);
+        assert_eq!(first_line_indent_x(12.0, HAlign::Right, false), 0.0);
+        assert_eq!(first_line_indent_x(12.0, HAlign::Center, false), 6.0);
+        assert_eq!(first_line_indent_x(12.0, HAlign::Right, true), -12.0);
+    }
 }

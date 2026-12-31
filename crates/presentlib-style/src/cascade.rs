@@ -941,6 +941,7 @@ fn takes_lengths(name: &str) -> bool {
                 | "border-width"
                 | "font-size"
                 | "line-height"
+                | "text-indent"
                 | "letter-spacing"
                 | "transform"
                 | "transform-origin"
