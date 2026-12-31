@@ -337,8 +337,17 @@ fn count_slide_signatures(
                             })
                             .collect::<Vec<_>>()
                             .join(";");
+                        let args = if command.has_tag_name("arcTo") {
+                            ["wR", "hR", "stAng", "swAng"]
+                                .map(|name| {
+                                    format!("{name}={}", command.attribute(name).unwrap_or(""))
+                                })
+                                .join(" ")
+                        } else {
+                            points
+                        };
                         let key = format!(
-                            "custGeom path[{path_index}] command[{command_index}] {} {points}",
+                            "custGeom path[{path_index}] command[{command_index}] {} {args}",
                             command.tag_name().name()
                         );
                         *counts.entry(key.clone()).or_default() += 1;
@@ -675,6 +684,14 @@ mod tests {
         assert_ne!(quadratic, changed);
         assert_ne!(quadratic, cubic);
         assert!(quadratic.contains_key("custGeom path[0] command[1] quadBezTo 100,20;200,100"));
+        let forward = signatures(r#"<arcTo wR="75" hR="25" stAng="0" swAng="5400000"/>"#);
+        let reverse = signatures(r#"<arcTo wR="75" hR="25" stAng="0" swAng="-5400000"/>"#);
+        assert_ne!(forward, reverse);
+        assert!(
+            forward.contains_key(
+                "custGeom path[0] command[1] arcTo wR=75 hR=25 stAng=0 swAng=5400000"
+            )
+        );
     }
 
     #[test]
