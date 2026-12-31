@@ -120,6 +120,7 @@ See the [CLI reference](docs/api-reference.md#command-line) for command options.
 - Compile PPTX and export SVG, PNG and PDF directly through the CLI; optional independent verification uses LibreOffice.
 - Decompile PPTX into source-like HTML, CSS and assets; fidelity varies.
 - Integrate via Rust crates, Python bindings and WebAssembly. The direct WebAssembly exports compile static decks; the Playground SDK adds an isolated script worker (see [WASM limitations](docs/api-reference.md#webassembly)).
+- Author a deck directly in [Python](examples/sdk/author.py), [Rust](crates/presentlib-sdk/examples/results.rs), [TypeScript](examples/sdk/author.ts) or the [browser worker](examples/sdk/worker.ts). See the [SDK installation guide](examples/sdk/README.md), [version 1 request contract](docs/sdk/public-contract.md) and [acceptance evidence](docs/sdk/phase-2-1-evidence.md).
 
 ## Why I created presentlib
 

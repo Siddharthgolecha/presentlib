@@ -1,25 +1,90 @@
-# Phase 2.1 local evidence
+﻿# Phase 2.1 verification and handoff
 
-Base and local origin/main were 7ce4e2eaf8fcf8e3b4f4086c9159893fc6a870cc1e27bbfb0b7c576416d12809. Work is on feat/phase-2-1-unified-rust-sdk. No publication or release.
+The installed Python wheel, staged Node addon, Rust compiler and browser worker processed the same 55 version-one requests on Windows x64. The parity gate covers **17 PPTX exports, one validation-only success and 37 rejected inputs**. Layout coordinates matched exactly on the measured cases. The checked-in application includes a clean-install smoke test and a reproducible reference corpus. Generated binaries stay in local staging directories.
 
-* WP0. Windows, Cargo 1.97.0. The baseline cargo test --locked --offline -p presentlib-wasm --lib passed 31 tests. The initial baseline covered that package only.
-* WP1–2. cargo test --locked --offline -p presentlib-sdk -p presentlib-wasm --lib passed 4 SDK and 29 adapter tests. Two diagnostics tests moved with the session. The two-slide example checks notes, transition, text, chart and table XML plus two SVG previews. The Rust example produced a 6509-byte file in target. Generated markup goes through the static parser. Direct IR lowering, complete versioned diagnostics and legacy CLI consolidation remain open.
-* WP3. cargo build --locked --offline -p presentlib-wasm --target wasm32-unknown-unknown and the Playground TypeScript project check passed. Browser execution, worker cancellation and size comparison remain unverified. Python loaded from a local debug .pyd using the repository virtual environment.
-* WP4. cargo build --locked --offline -p presentlib-node -p presentlib-py succeeded. Node 26.15.1 and Python Presentation builders exported the same quarterly fixture. All 23 uncompressed package parts matched. See examples/sdk/compare.py. Node-API registration required the approved local deny lint in the Node crate. Workspace forbid remains in effect elsewhere. Clean wheel and platform package installs are pending.
-* WP5. Targeted Clippy passed with --all-targets -- -D warnings for the SDK, WASM, Node and Python crates. The new workflow runs native comparisons on Linux. Hosted CI, native PowerPoint, LibreOffice, visual baselines, performance distributions and broader conformance remain unverified. No speed or visual fidelity claim is supported by the package checks.
+## Revisions and design gates
 
-## Further verification
+| Package | Local revision and evidence |
+|---|---|
+| WP0 | Local main and its tracking reference agreed at 7ce4e2eaf8fcf8e3b4f4086c9159893fc6a870cc1e27bbfb0b7c576416d12809. Before the extraction, 31 WASM library tests passed. A new directory under target containing git archive of that exact revision was independently built for the complete compatibility comparison. [ADR](adr-001-unified-sdk.md). |
+| WP1 | 293134eeb established the facade and initial adapter slice. 16f8de998 introduced shared native root and stylesheet parsing for the CLI and Python legacy APIs. The static session receives structured or source-mode inputs and shares geometry and export. The source example rendered one slide and 6,436 bytes plus SVG. Cargo documentation passed. |
+| WP2 | 16f8de998 replaced the prototype markup string with static expanded nodes. Stable IDs, recursive validation, optional templates and the frozen authoring snapshot lower through shared parser rules. Dual-input controls have identical normalized native slide parts and inspection. Seven contract tests passed, including full-workspace script isolation. |
+| WP3 | The wheel smoke accepted typed builder operations, independent output and all four original Python functions. Browser changes db31d0631 passed the concrete worker and compatibility checks. 7dc750c72 added host-level theme and layout knobs and real deck smoke checks. |
+| WP4 | c3a2d5246 stages generated declarations, builder objects and the NAPI job. A fresh platform tarball produced the example without filesystem access by the engine, DOM or the CLI. The example caller wrote the bytes. |
+| WP5 | Tested source through ea7a43f717c887fa5c26e44ce7e36a511a0edbc2a264109b969b028ffbbf88c1. [Corpus](../../examples/sdk/corpus.py), [export checks](../../examples/sdk/parity.py), [PowerPoint edit script](../../examples/sdk/powerpoint.ps1), [offline install CI](../../.github/workflows/sdk.yml), [benchmark](benchmark.md) and [migration](migration.md). The remaining evidence change is documentation only. |
 
-The full cargo test --workspace --offline --locked --no-fail-fast run recorded 754 passes, one failed socket test and two ignored cases. The Python test process could not load its DLL. The CLI asset route passed when rerun with local socket access and the Python test passed with the Python runtime directory on PATH. These two individual reruns bring the exercised passing count to 756. After adding the virtual project helpers and adapter parity test, the SDK and WASM library suites passed 34/34 including a host-side comparison of every exported package part. This exercises the binding in a native process. Browser execution remains pending. Node exported a one-slide virtual source project with one SVG and 6367 PPTX bytes.
+Branch, file and exact SHA audit: git log --oneline --reverse 7ce4e2eaf..HEAD and git diff --name-status 7ce4e2eaf..HEAD. No network publication, git push, PR, merge, tag, package registration or version increment was performed. Lockfile changes reflect actual compiler, binding and wire dependencies. The package workspace still reports 0.11.0. The distinct contract version is 1.
 
-## Local benchmark seed
+## Host checks
 
-Run examples/sdk/benchmark.py with the debug Python extension on PYTHONPATH. Windows x64, engine 0.11.0, bundled fonts on the SDK path, system font discovery on the legacy path. First call and median of five subsequent calls in milliseconds, including binding conversion and session creation. The process stays alive between rows. The machine was also running development tasks.
+- Windows 11 x64, Intel family 6 model 186, rustc 1.97.0, CPython 3.14.7, Node 26.15.1, Playwright 1.66.0. All static exports used the bundled compiler fonts, same compiled engine, source inputs, staged assets and fixture template. Full compiler controls use native system fallback where configured. Missing font information is retained when an authored family is unavailable. See [performance and memory](benchmark.md).
+- Python installed the 8,488,378-byte cp310 ABI3 Windows wheel via pip --no-index into an independent temporary virtual environment. The final script ran with -I. No checkout import path or module renaming was needed. PowerPoint opened its two-slide quarterly.pptx with seven first-slide and three second-slide objects. Its title and captions were editable. The second slide was text, a native chart and a table. Container handles survived reordering. A strict invalid asset left the legacy destination sentinel untouched.
+- Node packed a private 12,933,510-byte local Windows x64 tarball. Local clean installs outside the checkout ran under signed OpenJS Windows x64 Node 22.24.0 and 24.24.0, plus installed Node 26.15.1. Both LTS hosts exercised all 55 successes and rejections. Separate staged code compiled against strict TypeScript declarations and preserved expected negative type errors. The isolated synchronous check returned a 6,377-byte Buffer. Real worker-pool jobs allowed the timer to run during a 24-page export. The timer probe originally used one page and could finish in the same tick. The complete 24-page export makes this scheduling check measurable.
+- Edge ran the real Vite development worker against the browser requests. The isolated script control and all acceptance requests passed. Pinned headless Chromium also passed the full corpus. Static source echoed no JS execution. The separate QuickJS WASI worker evaluated the scripted control. Browser dependency inspection found no Node-API, Python, native QuickJS, CLI or DOM package in the static WASM Rust graph.
+- Cargo.lock pins the release toolchain inputs. The compiler built for wasm32-unknown-unknown. The separate worker built for wasm32-wasip1 with the pinned WASI SDK and Windows local libclang 18.1.1 headers. wasm-bindgen 0.2.130 produced the web glue. The wasm-release compiler was 10,450,605 bytes before optional wasm-opt and 3,946,331 bytes with gzip -9. The optimized Rust profile omitted a target-features metadata section, producing a bindgen notice. Actual module initialization and static, programmatic, template, asset and script-worker operations passed. Node and Python are excluded from this WASM build.
+- Browser compiler sessions add real assets and fonts under the existing virtual resource budgets. Structured request tests exercise unsupported capability rejection followed by success in one worker, object compilation, geometry, SVG and editable bytes. Existing client recovery tests exercise project loading, configuration replay, timeouts and isolated scripts.
 
-| Slides | Legacy PPTX | SDK project PPTX | SDK object PPTX | Legacy SVG | SDK project SVG | PPTX bytes | SVG bytes |
-|---|---|---|---|---|---|---|---|
-| 1 | 143/99 | 12/11 | 11/11 | 184/175 | 5/5 | 7720 | 792 |
-| 10 | 134/131 | 43/46 | 45/45 | 214/217 | 34/33 | 29313 | 7920 |
-| 50 | 283/285 | 201/200 | 197/201 | 383/383 | 159/158 | 125589 | 39600 |
+## Commands and outcome
 
-These measurements include different font and security defaults. Peak memory, isolated import time and cold-process comparisons remain open.
+| Local gate | Recorded result |
+|---|---|
+| cargo fmt --all -- --check | Pass |
+| cargo clippy --workspace --all-targets --locked -- -D warnings | Pass. The local run additionally used offline, two build jobs and pinned dependencies. |
+| cargo test --workspace --locked --no-fail-fast | 764 passed, 0 failed, 2 ignored in the final Windows run. The independent pre-change workspace had 754 passes, 0 failures, 2 ignored. The new suite adds ten test passes. The baseline executable did not come from the changed tree. |
+| cargo test --locked -p presentlib-sdk --features native --test contract | 7 passed, including static security with merged features, strict/no-output and snapshot semantics. |
+| cargo check -p presentlib-wasm --target wasm32-unknown-unknown --locked | Passed on the installed target, plus a release and separate debug-hooks build. |
+| cargo run -p presentlib-sdk --locked --example source and results | Both successful. Typed structure and static CSS source write native PPTX bytes. |
+| cargo doc -p presentlib-sdk --no-deps --all-features | Passed. The available APIs include the native-only file adapter. |
+| scripts/check-examples.sh | 60 of 60 as expected. Includes intentionally failing decks with their expected messages. |
+| scripts/check-skill.sh | Passed. Checked 9 files, 2 HTML samples, 11 commands and the revision fixture. |
+| cargo build -p presentlib-cli plus native CLI checks | Hello, strict corporate lint and build, corporate native validation and loss-checked Zoom round trip passed. All three cookbook scripts passed. These rebuilt the transit report from its data, two corporate templates with matching content and three languages with embedded fonts. |
+| Version and language metadata | Ten Python release tool tests passed. The metadata check matched 135 tags and 159 CSS properties. node examples/sdk/generate-types.cjs --check matched the checked-in declarations. |
+| npm run typecheck, npm test, npm run build in playground | Passed typecheck and production build. npm test initially recorded 565 passes with 17 optional native comparisons skipped. Reran the entire suite in CI mode with PL_BASELINE_BIN pointing at the independently compiled pre-change CLI. All 582 tests across 22 suites passed. No source-versus-WASM fixture difference. Vite warned about bundle chunks over 500 KiB. |
+| Full Playground release E2E | 95 passed, one debug-only case skipped. Scripted CLI parity ran with the CLI override enabled. Recovery, uploaded template, stale compile, chart and editable bytes, preview, motion, worker, hostile asset and model tests included. |
+| Full Playground debug-hooks E2E | 95 passed, one release-only case skipped. The worker restarted after a deliberate real trap. Both variants also ran their complementary compiler safety checks. |
+| Python staging | Maturin built via pip wheel. Installed and exercised examples from independent virtual environments. Stub and py.typed verified in the installed module. All Python smoke assertions passed including security and strict failure. |
+| npm staging | Offline tarball installation with lifecycle scripts disabled, editable native exports, promise staging, returned buffer and diagnostics, typed clean consumer tests including negative types passed. |
+| Installed host and browser conformance | 55 of 55 requests matched Rust, installed Python, staged Node and actual WASM. 37 denials had no partial artifacts. Max measured absolute geometry difference was 0 points, inside the 0.5 point gate. |
+| Native PowerPoint | All 17 valid PPTX results opened in Microsoft PowerPoint 16.0 build 20625 on Windows. 18 native slides exported. See the edit checks below. |
+
+### Failures and controls
+
+The opt-in ignored golden manifest is font-sensitive. Explicit cargo test -p presentlib-cli --test golden -- --ignored failed on this machine on both the base and updated builds. Comparing the added and removed SVG and slide-part lines found 96 lines in each diff with zero changes between the two ordered sequences. No golden was updated. The second ignored item is the pre-existing font-catalog documentation example. The independent 17-example native text gate passed.
+
+An early sandbox run restricted a loopback bind and could not find the Python DLL. A subsequent build also encountered a Windows executable lock while the old CLI was in use by the examples. The final workspace run completed after the example host finished, with local socket access and the Python DLL directory on PATH. The first Playground unit attempt lacked the font generator's Python dependencies. Running with the project environment fixed that problem. An initial Edge run failed a keyboard redo shortcut and six 3D tests. Windows uses Control+Y and the shipped favicon was missing from the same-origin expected asset set. Corrected those expectations. The fullscreen 3D case remained unreliable on Edge. It passed on the pinned Playwright Chromium release and hook runs. No production 3D control behavior changed.
+
+## Package and presentation evidence
+
+The [replay example](../../crates/presentlib-sdk/examples/conformance.rs) reads the same newline-delimited UTF-8 requests sent to the installed adapters. The browser uses the actual worker through a locally served Vite client. Cases include the change in title and body length, nested row and column, grid, styled text and shared tokens, fixed overlay, custom page size, chart series and editable workbook, native cells, cropped virtual bitmap and shapes. Fade, object timing, notes, layout master and a corporate template are authored through existing emitters. Source controls add native math, diagrams and silent embedded media. Lint-only verification returns zero artifacts.
+
+The normalizer checks ZIP integrity, types, relationship targets, IDs, timing references, natively editable content and embedded sheet data. It normalizes creation and modification times, orders relationship children and compares nested workbook parts. The structured and source hello decks have equal normalized slide XML, presentation XML, relationships and inspectable geometry. The absolute control's object is exactly at (96,72) with size (120,56) points. Grid, row and custom-page ordering and the custom 820 by 480 point canvas have independent assertions. All eligible requests compare diagnostics, every native part and any requested previews and geometry against Rust. PNG and SVG checks complement structural parity.
+
+The [Office runner](../../examples/sdk/powerpoint.ps1) opened generated copies, verified a real picture, custom-size page, native placeholder and object animation, edited the title, table cell and native chart series, saved, reopened and checked all three values. The edited file is separate from the compiler output. PowerPoint-rendered structured and HTML controls, and the paired corporate template controls, each differed at 0 of 921,600 pixels using RGB at 1280 by 720. The two-slide authored Python example was independently opened and inspected. Its editable native shapes, table and chart export correctly. The controls validate these decks and font settings only. No claim is made about other versions of Office or a pixel-identical slideshow on every system.
+
+## Further verification and limits
+
+[Run the clean host procedure](../../examples/sdk/README.md) or [the CI job](../../.github/workflows/sdk.yml). Test JSON and package archives belong in target. The clean-install fixture and request sources are committed instead of binaries. Generated packages stay private. The Node matrix stages checks on Windows x64 and Linux x64. Hosted executions, macOS and ARM64 installs remain unobserved. Only Windows x64 was available locally. No signed release, upload, external registry check or hosted workflow run is claimed. macOS, ARM and future package distribution stay outside this slice.
+
+Live UI authority, trusted scripts, filesystem projects, complex chart controls, provider diagrams, script expansion and late rendering remain policy-dependent operations. Full package-preserving editing, reverse compilation of arbitrary files without loss, provider visual parity across unpinned environments and third-party market benchmarks are deferred per the handoff. [Capabilities](hosts.md), [migration](migration.md), [performance](benchmark.md), the [ADR](adr-001-unified-sdk.md), [authoring guide](public-contract.md) and the [schema](v1.schema.json) define the local support boundary.
+
+## Reproducing the gate
+
+Use a clean interpreter with the wheel for SDK_PY and an absolute isolated directory containing the installed addon for STAGE. Start at the workspace root with an empty target/sdk-input directory. Build the WASM and script workers and install pinned browser dependencies as in the [staging workflow](../../.github/workflows/sdk.yml). On Windows add .exe to the example path if necessary.
+
+```sh
+cargo build --locked -p presentlib-sdk --example conformance
+node examples/sdk/generate-types.cjs --check
+"$SDK_PY" -I examples/sdk/corpus.py target/sdk-input
+node examples/sdk/hosts.cjs "$STAGE" target/sdk-input target/sdk-parity
+"$SDK_PY" -I examples/sdk/parity.py target/sdk-input target/sdk-parity target/debug/examples/conformance
+"$SDK_PY" -I examples/sdk/benchmark.py
+```
+
+On a Windows Office workstation use only the locally generated rust subdirectory as input:
+
+```powershell
+& ./examples/sdk/powerpoint.ps1 target/sdk-parity/rust
+& ./examples/sdk/visual-check.ps1 target/sdk-parity/rust
+```
+
+The first script renders the controls and saves an edited copy for reopening. The second compares decoded pixels on two native pairs. This verification needs the same build of PowerPoint and a consistent font set on both sides of each comparison. Geometry, native output structure, font metrics and visual identity remain separate assertions.

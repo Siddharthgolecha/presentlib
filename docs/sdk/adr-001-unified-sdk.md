@@ -1,7 +1,24 @@
-# ADR 001 · Shared compiler session
+# ADR 001. Shared compiler session
 
-At 7ce4e2e local main and origin/main agree. The CLI owns filesystem and script policy, Python has native layout helpers and the playground supplies virtual files and isolated script expansion. Native WASM library tests passed 31/31 with cargo test --locked --offline -p presentlib-wasm --lib.
+Kickoff branch main and the local origin/main tracking reference agreed at 7ce4e2e. The CLI owns filesystem and script policy, Python has native layout helpers and the playground supplies virtual files and isolated script expansion. Native WASM library tests passed 31/31 with cargo test --locked --offline -p presentlib-wasm --lib.
 
-Extract the host-independent playground session into presentlib-sdk. Keep the browser adapter and existing exports. Use a versioned JSON document lowered to escaped declarative markup in Rust so parser normalization and security checks apply equally. Keep internal Deck out of the wire contract. Bindings can pass JSON and receive bytes without depending on each other. Preserve legacy hosts for filesystem and script workflows. Native addon packaging and direct IR construction remain open.
+Extract the host-independent playground session into presentlib-sdk. Keep the browser adapter and existing exports. Construct expanded static nodes in Rust and pass them to the existing markup-to-IR lowerer and static session. This avoids a second parser in another language. Keep internal Deck out of the wire contract. Bindings can pass JSON and receive bytes without depending on each other. Preserve legacy hosts for filesystem and script workflows. Local wheel and native addon staging are implemented. Keep native path parsing behind the native feature.
 
-The maintainer approved deny for generated Node registration only after napi 3.18 failed with E0453 under forbid. Keep the crate free of handwritten unsafe code. Use the local platform binary for development and defer registry publication. V1 rejects unknown document fields. Future incompatible document shapes require an explicit new version.
+
+## Decision record
+
+The compiler, geometry, font catalog, security options and native export decisions live below the bindings. Parser, layout and exporter crates have no dependency on the SDK. The object builder supplies literal text, static style nodes and named elements directly to the parser's existing expanded-node entry. A shared adapter checks structure, virtual references and template binding. This avoids interpolating an HTML string and avoids a second chart, table or animation implementation. Source-mode and authored controls compare native XML and measured boxes.
+
+A reusable Rust context owns its fonts and byte maps. The validated layout borrows the context exclusively. Assets stay available while writing notes, images and embedded workbooks. All script, filesystem and diagram-provider decisions remain with the native host adapter. Native Python and CLI share the file and stylesheet adapter. Legacy Python retains its own warning text and output types. A font catalog, virtual input, policy, template, stylesheet or options change is a new compile. No remote caches or freshness claims.
+
+Each cross-host call uses a fresh session. The wire request never chooses a filesystem security profile. A host may expose fewer features than the native parser. Browser markup expansion continues through its separate script worker. Scope isolation outweighs the setup cost for short-lived requests. The async Node task receives an owned string and returns a serialized result. Python snapshots under a short lock and releases the interpreter while loading, measuring and exporting the authored deck. Synchronous calls return owned bytes. None of the versioned file outputs runs an executable.
+
+The v1 schema is deliberately distinct from layout and the internal Rust deck. Strict known-input decoding keeps unsupported features visible. Adapters may add convenience methods as long as they send the same intent. Add new optional results compatibly. For a new required field, changed units or changed object semantics increment the affected input version. Do not store wire version as the package version.
+
+### Rejected alternatives and extension points
+
+A native addon spawning the CLI would require a second installation, process bootstrapping and temporary files. A browser addon importing a platform library would pull native dependencies into the browser bundle. A second CSS or OOXML implementation would require four sets of correctness fixes. Existing HTML examples, project scripts and templates remain first-class inputs. Programmatic authoring is an explicit subset.
+
+The existing reverse compiler is a lossy reconstruction facility. Keep it in its native command for this milestone. A future package-preserving editing session must distinguish regenerated content from byte-preserving edits and handle signatures and active relationships explicitly. The snapshot API only freezes in-memory authored input. Publishing, wider authoring vocabulary and live Office automation remain later work.
+
+The Node package is private. The approval permits deny in this one addon for NAPI registration generated by the macro. The workspace still forbids unsafe code. Node-API compatibility and worker-pool semantics are tracked against [Node's interface specification](https://nodejs.org/api/n-api.html) and the pinned napi dependency. NAPI registration failed under forbid before the local lint change. No handwritten unsafe operation was added.

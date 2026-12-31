@@ -7,7 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Added an experimental [version 1 document API](docs/sdk/public-contract.md) for Rust, Python, native Node and the Playground worker. Rust can export SVG and PPTX from a shared layout.
+### SDK preview
+
+- Compile static source projects and authored objects using one validated document for PPTX, SVG, lint and inspection. Source requests retain host policy. The CLI and Python module reuse the native file adapter.
+- Build decks in the existing Python module using Presentation, Slide and Container, including native tables, charts, notes and virtual assets. The wheel includes type hints. See the [installed wheel example](examples/sdk/author.py).
+- Use the typed private Node addon or the existing browser worker to compile the [version-one contract](docs/sdk/public-contract.md). Node provides asynchronous exports. The [examples directory](examples/sdk/README.md) includes local installation and migration paths.
 
 ### Added
 
