@@ -262,7 +262,7 @@ fn bind_pictures(
             .child("spPr")
             .and_then(|shape| shape.child("blipFill"))
             .and_then(|fill| fill.child("blip"))
-            .and_then(|blip| blip.attr("r:embed").or_else(|| blip.attr("embed")));
+            .and_then(|blip| blip.attr("r:embed").or_else(|| blip.attr_local("embed")));
         if let (Some(item), Some(rid)) = (item, image)
             && item.image.is_none()
             && let Some(path) = extract_picture(rid)

@@ -115,7 +115,6 @@ pub(super) fn signatures(
         let mut view = String::new();
         for part in model.children().filter(|node| {
             node.is_element()
-                && node.tag_name().namespace() == Some(NAMESPACE)
                 && matches!(
                     node.tag_name().name(),
                     "camera"

@@ -24,18 +24,20 @@ pub enum XmlChild {
 
 impl XmlNode {
     pub fn attr(&self, key: &str) -> Option<&str> {
-        // Match exact name first, then local name (after ':')
-        for (k, v) in &self.attrs {
-            if k == key {
-                return Some(v.as_str());
-            }
-        }
-        for (k, v) in &self.attrs {
-            if strip_ns(k) == key {
-                return Some(v.as_str());
-            }
-        }
-        None
+        self.attrs
+            .iter()
+            .find(|(name, _)| name == key)
+            .map(|(_, value)| value.as_str())
+    }
+
+    /// Match by local name when the caller deliberately accepts any attribute prefix.
+    pub fn attr_local(&self, key: &str) -> Option<&str> {
+        self.attr(key).or_else(|| {
+            self.attrs
+                .iter()
+                .find(|(name, _)| strip_ns(name) == key)
+                .map(|(_, value)| value.as_str())
+        })
     }
 
     pub fn attr_i64(&self, key: &str) -> Option<i64> {
@@ -250,6 +252,14 @@ fn element_from_bytes(
 #[cfg(test)]
 mod tests {
     use super::parse_xml;
+
+    #[test]
+    fn unqualified_attribute_lookup_does_not_consume_prefixed_attributes() {
+        let node = parse_xml(r#"<ptLight xmlns:x="urn:foreign" x:rad="22000"/>"#).unwrap();
+        assert_eq!(node.attr("rad"), None);
+        assert_eq!(node.attr_i64("rad"), None);
+        assert_eq!(node.attr_local("rad"), Some("22000"));
+    }
 
     #[test]
     fn text_preserves_named_and_numeric_xml_references() {

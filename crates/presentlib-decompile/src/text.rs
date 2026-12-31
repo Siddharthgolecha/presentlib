@@ -384,7 +384,7 @@ fn explicit_typeface(rpr: &XmlNode) -> Option<String> {
 
 fn resolve_hyperlink(rpr: &XmlNode, rels: &HashMap<String, Relationship>) -> Option<String> {
     let hlink = rpr.child("hlinkClick")?;
-    let rid = hlink.attr("r:id").or_else(|| hlink.attr("id"))?;
+    let rid = hlink.attr("r:id").or_else(|| hlink.attr_local("id"))?;
     let rel = rels.get(rid)?;
     if rel.external {
         return (rel.rel_type.ends_with("/hyperlink")

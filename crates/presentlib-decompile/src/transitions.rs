@@ -23,7 +23,7 @@ fn candidate(node: &XmlNode) -> Option<EffectiveTransition<'_>> {
         .and_then(|action| action.child("stSnd"))
         .filter(|start| !matches!(start.attr("loop"), Some("1" | "true")))
         .and_then(|start| start.child("snd"))
-        .and_then(|sound| sound.attr("embed"));
+        .and_then(|sound| sound.attr_local("embed"));
     let advance = SlideAdvance {
         on_click: !matches!(node.attr("advClick"), Some("false" | "0")),
         after_ms: node.attr("advTm").and_then(|value| value.parse().ok()),

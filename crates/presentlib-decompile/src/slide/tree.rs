@@ -129,7 +129,7 @@ fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &
             .attr("tooltip")
             .filter(|t| !t.trim().is_empty())
             .map(String::from);
-        if let Some(rid) = hlink.attr("id")
+        if let Some(rid) = hlink.attr_local("id")
             && let Some(rel) = scope.rels.get(rid)
         {
             if rel.rel_type.ends_with("/hyperlink")

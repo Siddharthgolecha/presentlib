@@ -289,6 +289,11 @@ pub(super) fn print(report: &NativeReport) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::{Read, Write};
+    use std::path::Path;
+
+    use presentlib_ir::model3d::NAMESPACE as MODEL3D_NAMESPACE;
+    use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
     #[test]
     fn slide_settings_detect_changed_number_or_visibility() {
@@ -326,6 +331,63 @@ mod tests {
                 .unwrap()
                 .preserved,
             None
+        );
+    }
+
+    #[test]
+    fn fail_on_loss_detects_foreign_namespace_model3d_light_removed_on_rebuild() {
+        let example_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/model3d");
+        let source = example_dir.join("deck.html");
+        let layout = crate::pipeline::compile_layout(&source, &[], None).unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let base_pptx = temp.path().join("base.pptx");
+        presentlib_pptx::write_pptx_file(&layout, &base_pptx, Some(&example_dir)).unwrap();
+
+        let foreign_light_pptx = temp.path().join("foreign-light.pptx");
+        let mut input = ZipArchive::new(std::fs::File::open(&base_pptx).unwrap()).unwrap();
+        let mut output = ZipWriter::new(std::fs::File::create(&foreign_light_pptx).unwrap());
+        for index in 0..input.len() {
+            let mut entry = input.by_index(index).unwrap();
+            let name = entry.name().unwrap().into_owned();
+            if name == "ppt/slides/slide1.xml" {
+                let mut xml = String::new();
+                entry.read_to_string(&mut xml).unwrap();
+                let document = roxmltree::Document::parse(&xml).unwrap();
+                let model = document
+                    .descendants()
+                    .find(|node| node.has_tag_name((MODEL3D_NAMESPACE, "model3d")))
+                    .unwrap();
+                let insertion = model
+                    .children()
+                    .find(roxmltree::Node::is_element)
+                    .unwrap()
+                    .range()
+                    .start;
+                drop(document);
+                xml.insert_str(insertion, r#"<x:ptLight xmlns:x="urn:foreign-light"/>"#);
+                output
+                    .start_file(name, SimpleFileOptions::default())
+                    .unwrap();
+                output.write_all(xml.as_bytes()).unwrap();
+            } else {
+                output.raw_copy_file(entry).unwrap();
+            }
+        }
+        output.finish().unwrap();
+
+        let report = check(&foreign_light_pptx, layout).unwrap();
+        assert!(report.rebuild_error.is_none());
+        assert!(report.decompile_warnings.iter().any(|warning| {
+            warning
+                .message
+                .contains("Native 3D view contains unsupported")
+        }));
+        assert!(report.has_loss());
+        assert!(
+            report
+                .lost
+                .keys()
+                .any(|signature| signature.starts_with("model3d 1 "))
         );
     }
 }

@@ -155,7 +155,7 @@ fn write_limit(node: &XmlNode, out: &mut String) -> Option<()> {
 }
 
 fn guide<'a>(node: &'a XmlNode, props: &str, name: &str) -> Option<&'a str> {
-    node.child(props)?.child(name)?.attr("val")
+    node.child(props)?.child(name)?.attr_local("val")
 }
 
 fn write_aligned_row(row: &XmlNode, out: &mut String) -> Option<()> {
@@ -196,7 +196,7 @@ fn write_run(run: &XmlNode, out: &mut String) -> Option<()> {
     let text = run.child("t")?.text_content();
     let bold = run
         .children_named("rPr")
-        .any(|props| matches!(props.attr("b"), Some("1" | "true")));
+        .any(|props| matches!(props.attr_local("b"), Some("1" | "true")));
     if bold {
         out.push_str(r"\mathbf{");
     }
@@ -205,7 +205,7 @@ fn write_run(run: &XmlNode, out: &mut String) -> Option<()> {
         .any(|props| props.child("nor").is_some());
     let upright = run
         .children_named("rPr")
-        .any(|props| props.child("sty").and_then(|style| style.attr("val")) == Some("p"));
+        .any(|props| props.child("sty").and_then(|style| style.attr_local("val")) == Some("p"));
     let relation = match text.as_str() {
         " − " => Some("-"),
         " = " | " + " | " < " | " > " | " ≤ " | " ≥ " | " ≠ " | " ∧ " | " ∨ " => {

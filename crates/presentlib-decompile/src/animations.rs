@@ -418,7 +418,7 @@ fn is_legacy_effect(node: &XmlNode, class: &str) -> bool {
 fn effect_sound_relationship(node: &XmlNode) -> Option<&str> {
     node.child("subTnLst")?
         .find_descendant("sndTgt")?
-        .attr("embed")
+        .attr_local("embed")
 }
 
 fn parse_step(

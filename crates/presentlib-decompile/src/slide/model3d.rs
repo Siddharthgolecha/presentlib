@@ -37,7 +37,7 @@ pub(super) fn parse(
     )?;
     let embedded = |node: &XmlNode| {
         node.attr("r:embed")
-            .or_else(|| node.attr("embed"))
+            .or_else(|| node.attr_local("embed"))
             .map(ToOwned::to_owned)
     };
     let model_path = embedded(model)
@@ -473,6 +473,13 @@ mod tests {
         .unwrap();
         assert!(parse_lighting(&wrong_namespace).lights.is_empty());
         assert!(unsupported_view_properties(&wrong_namespace));
+
+        let namespaced_attribute = parse_xml(
+            r#"<am3d:model3d xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:x="urn:unexpected"><am3d:ptLight x:rad="22000"><am3d:clr><a:srgbClr val="AABBCC"/></am3d:clr><am3d:intensity n="3" d="2"/><am3d:pos x="1" y="2" z="3"/></am3d:ptLight></am3d:model3d>"#,
+        )
+        .unwrap();
+        assert!(parse_lighting(&namespaced_attribute).lights.is_empty());
+        assert!(unsupported_view_properties(&namespaced_attribute));
 
         let wrong_order = parse_xml(
             r#"<am3d:model3d xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><am3d:ptLight rad="1"><am3d:clr><a:srgbClr val="AABBCC"/></am3d:clr><am3d:pos x="1" y="2" z="3"/><am3d:intensity n="3" d="2"/></am3d:ptLight></am3d:model3d>"#,
