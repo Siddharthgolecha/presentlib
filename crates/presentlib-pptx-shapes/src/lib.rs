@@ -139,7 +139,7 @@ fn emit_node_kind(em: &mut SlideEmitter<'_>, ln: &LayoutNode) {
             rotation,
             view,
         } => {
-            model3d::emit(em, ln, src, poster, *rotation, *view);
+            model3d::emit(em, ln, src, poster, *rotation, view.clone());
         }
         NodeKind::Connector { .. } => emit_connector_node(em, ln),
         NodeKind::Spacer => {}

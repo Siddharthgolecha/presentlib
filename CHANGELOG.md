@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Preserve supported PowerPoint 3D ambient, point, spot and directional lighting, including sRGB colors and numeric settings, in `native-view`. Native verification compares the imported light setup after rebuild; static previews continue to use the poster.
 - Query a layout container's content height with `@container (min-height: …)` or `block-size` conditions. Set `container-type: size` on the ancestor; `inline-size` containers still answer width queries only.
 - Use `fit-content(length or %)` in min/max width and height to clamp a limit between the measured intrinsic sizes.
 - Use a single `filter: drop-shadow(...)` on an opaque solid-filled shape. PowerPoint stores it as an editable outer shadow; image-alpha shadows and filter chains are diagnosed.

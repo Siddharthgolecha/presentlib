@@ -1,0 +1,23 @@
+<am3d:model3d xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <am3d:ambientLight enabled="0">
+    <am3d:clr><a:srgbClr val="7C93A4"/></am3d:clr>
+    <am3d:illuminance n="175000" d="1250000"/>
+  </am3d:ambientLight>
+  <am3d:ptLight enabled="1" rad="1400">
+    <am3d:clr><a:srgbClr val="FFAA33"/></am3d:clr>
+    <am3d:intensity n="875000" d="250000"/>
+    <am3d:pos x="1234567" y="-7654321" z="41000"/>
+  </am3d:ptLight>
+  <am3d:spotLight enabled="0" rad="22000" spotAng="3600000">
+    <am3d:clr><a:srgbClr val="55A0E0"/></am3d:clr>
+    <am3d:intensity n="333333" d="700000"/>
+    <am3d:pos x="-100" y="200" z="300"/>
+    <am3d:lookAt x="400" y="500" z="600"/>
+  </am3d:spotLight>
+  <am3d:dirLight enabled="1" angularRad="45000">
+    <am3d:clr><a:srgbClr val="DDEEFF"/></am3d:clr>
+    <am3d:illuminance n="987654" d="123456"/>
+    <am3d:pos x="700" y="800" z="900"/>
+    <am3d:lookAt x="-1000" y="-1100" z="-1200"/>
+  </am3d:dirLight>
+</am3d:model3d>

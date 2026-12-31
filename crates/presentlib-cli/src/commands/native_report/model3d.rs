@@ -54,7 +54,7 @@ fn collect(node: &LayoutNode, slide: usize, assets: AssetSource<'_>, out: &mut V
             src: src.clone(),
             poster: poster.clone(),
             rotation: *rotation,
-            view: *view,
+            view: view.clone(),
             bytes: bytes.as_ref().map(Vec::len),
             sha256: bytes.map(|bytes| format!("{:x}", Sha256::digest(bytes))),
         });
@@ -112,19 +112,24 @@ pub(super) fn signatures(
                 .unwrap_or("0")
         };
         let [pitch, yaw, roll] = [angle("ax"), angle("ay"), angle("az")];
-        let views = [
-            child(model, "camera"),
-            transform,
-            child(model, "objViewport"),
-            child(model, "winViewport"),
-            child(model, "ambientLight"),
-        ];
         let mut view = String::new();
-        for part in views.into_iter().flatten().chain(
-            model
-                .children()
-                .filter(|n| n.has_tag_name((NAMESPACE, "ptLight"))),
-        ) {
+        for part in model.children().filter(|node| {
+            node.is_element()
+                && matches!(
+                    node.tag_name().name(),
+                    "camera"
+                        | "trans"
+                        | "objViewport"
+                        | "winViewport"
+                        | "ambientLight"
+                        | "ptLight"
+                        | "spotLight"
+                        | "dirLight"
+                        | "unkLight"
+                        | "extLst"
+                )
+                && node.tag_name().namespace() == Some(NAMESPACE)
+        }) {
             canonical(part, &mut view);
         }
         signatures.push(format!(
@@ -150,6 +155,7 @@ fn canonical(node: Node<'_, '_>, output: &mut String) {
         .collect();
     attrs.sort_unstable();
     for (name, value) in attrs {
+        let value = canonical_value(node.tag_name().name(), name, value);
         let _ = write!(output, " {name}={value}");
     }
     output.push('>');
@@ -157,6 +163,44 @@ fn canonical(node: Node<'_, '_>, output: &mut String) {
         canonical(child, output);
     }
     output.push_str("</>");
+}
+
+fn canonical_value(element: &str, attribute: &str, value: &str) -> String {
+    if element == "srgbClr" && attribute == "val" {
+        return value.to_ascii_uppercase();
+    }
+    if attribute == "enabled" {
+        return match value {
+            "true" | "1" => "1".into(),
+            "false" | "0" => "0".into(),
+            _ => value.into(),
+        };
+    }
+    if matches!(
+        attribute,
+        "n" | "d"
+            | "x"
+            | "y"
+            | "z"
+            | "dx"
+            | "dy"
+            | "dz"
+            | "rad"
+            | "spotAng"
+            | "angularRad"
+            | "fov"
+            | "viewportSz"
+            | "ax"
+            | "ay"
+            | "az"
+    ) {
+        return value
+            .parse::<i64>()
+            .map(|value| value.to_string())
+            .or_else(|_| value.parse::<u64>().map(|value| value.to_string()))
+            .unwrap_or_else(|_| value.into());
+    }
+    value.into()
 }
 
 fn asset_signature(
@@ -195,4 +239,27 @@ fn asset_signature(
     let signature = format!("{}B:{:x}", bytes.len(), Sha256::digest(&bytes));
     cache.insert(path, signature.clone());
     Ok(signature)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::canonical;
+    use roxmltree::Document;
+
+    #[test]
+    fn lighting_signature_normalizes_equivalent_xml_number_and_color_spellings() {
+        let first = Document::parse(
+            r#"<am3d:ptLight xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" enabled="true" rad="001"><am3d:clr><a:srgbClr val="ffaabb"/></am3d:clr><am3d:intensity n="000875" d="000250"/><am3d:pos x="+12" y="-7" z="0"/></am3d:ptLight>"#,
+        )
+        .unwrap();
+        let second = Document::parse(
+            r#"<am3d:ptLight xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" enabled="1" rad="1"><am3d:clr><a:srgbClr val="FFAABB"/></am3d:clr><am3d:intensity n="875" d="250"/><am3d:pos x="12" y="-7" z="0"/></am3d:ptLight>"#,
+        )
+        .unwrap();
+        let mut first_canonical = String::new();
+        let mut second_canonical = String::new();
+        canonical(first.root_element(), &mut first_canonical);
+        canonical(second.root_element(), &mut second_canonical);
+        assert_eq!(first_canonical, second_canonical);
+    }
 }

@@ -488,7 +488,9 @@ Embed a local, self-contained binary glTF 2.0 file as an editable PowerPoint 3D 
 
 Browser model animation is not supported, and static SVG exports always use the poster. `presentlib inspect --native deck.html` lists each model's identity, asset size and view, and `presentlib verify --native` compares them after a round trip.
 
-The editable object and its camera and placement survive decompilation and rebuild. Decompilation writes an optional `native-view` with the recovered PowerPoint view values. The decompiler reports view features it cannot preserve, such as custom lighting and model-specific animations.
+The editable object and its camera and placement survive decompilation and rebuild. Decompilation writes an optional `native-view` with the recovered PowerPoint view values and supported scene lighting. It retains ambient, point, spot and directional lights, including their sRGB colors, enabled state, intensity or illuminance ratios, positions, radii and direction angles. `verify --native` compares these settings after rebuilding. Unsupported color encodings, lighting extensions and model-specific animations are reported by the decompiler.
+
+The generated `native-view` JSON stores `lighting.ambient` and a `lighting.lights` array. Each light has a `type` (`point`, `spot` or `directional`), an optional `enabled` flag and its native integer settings. Point and spot lights use `intensity` and `radius`; spot lights also use `spot_angle` and `look_at`. Directional lights use `illuminance`, `angular_radius` and `look_at`. Ratios retain their `numerator` and `denominator`, while colors are three sRGB bytes in red, green, blue order. Static SVG previews continue to display the PNG poster.
 
 [Runnable cube example](../examples/model3d/deck.html)
 

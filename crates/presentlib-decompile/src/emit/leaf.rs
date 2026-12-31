@@ -130,7 +130,7 @@ pub(super) fn emit_leaf(
             rotation,
             view,
         } => {
-            leaf.model3d(asset_rel_path, poster_rel_path, *rotation, *view);
+            leaf.model3d(asset_rel_path, poster_rel_path, *rotation, view.clone());
         }
         ElementPayload::Media {
             kind,

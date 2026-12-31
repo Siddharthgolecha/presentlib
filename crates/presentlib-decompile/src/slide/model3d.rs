@@ -1,4 +1,8 @@
-use presentlib_ir::model3d::{ModelProjection, ModelRotation, ModelView, NAMESPACE, RELATIONSHIP};
+use presentlib_ir::model3d::{
+    ModelAmbientLight, ModelColor, ModelDirectionalLight, ModelLight, ModelLighting,
+    ModelPointLight, ModelProjection, ModelRatio, ModelRotation, ModelSpotLight, ModelView,
+    NAMESPACE, RELATIONSHIP,
+};
 
 use super::pic::extract_asset;
 use super::scope::{ParseContext, SlideScope};
@@ -79,7 +83,8 @@ pub(super) fn parse(
         );
         return None;
     };
-    let view = parse_view(model);
+    let lighting = parse_lighting(model);
+    let view = parse_view(model, lighting);
     if view.is_none() || unsupported_view_properties(model) {
         scope.warn(
             ctx,
@@ -105,7 +110,7 @@ pub(super) fn parse(
     })
 }
 
-fn parse_view(model: &XmlNode) -> Option<ModelView> {
+fn parse_view(model: &XmlNode, lighting: ModelLighting) -> Option<ModelView> {
     let camera = model.child("camera")?;
     let transform = model.child("trans")?;
     let projection = if let Some(perspective) = camera.child("perspective") {
@@ -159,44 +164,167 @@ fn parse_view(model: &XmlNode) -> Option<ModelView> {
         scale: [read_scale("sx")?, read_scale("sy")?, read_scale("sz")?],
         post_translation: read_vector(transform.child("postTrans")?)?,
         viewport_size,
+        lighting: Some(lighting),
     };
     view.is_valid().then_some(view)
 }
 
+fn parse_lighting(model: &XmlNode) -> ModelLighting {
+    let ambient = model.child("ambientLight").and_then(parse_ambient_light);
+    let lights = model.children_elements().filter_map(parse_light).collect();
+    ModelLighting { ambient, lights }
+}
+
+fn parse_ambient_light(light: &XmlNode) -> Option<ModelAmbientLight> {
+    Some(ModelAmbientLight {
+        enabled: parse_enabled(light)?,
+        color: parse_color(light)?,
+        illuminance: parse_ratio(light, "illuminance")?,
+    })
+}
+
+fn parse_light(light: &XmlNode) -> Option<ModelLight> {
+    match light.local_name.as_str() {
+        "ptLight" => Some(ModelLight::Point(ModelPointLight {
+            enabled: parse_enabled(light)?,
+            radius: u32::try_from(light.attr_i64("rad")?).ok()?,
+            color: parse_color(light)?,
+            intensity: parse_ratio(light, "intensity")?,
+            position: parse_point(light, "pos")?,
+        })),
+        "spotLight" => Some(ModelLight::Spot(ModelSpotLight {
+            enabled: parse_enabled(light)?,
+            radius: u32::try_from(light.attr_i64("rad")?).ok()?,
+            spot_angle: u32::try_from(light.attr_i64("spotAng")?).ok()?,
+            color: parse_color(light)?,
+            intensity: parse_ratio(light, "intensity")?,
+            position: parse_point(light, "pos")?,
+            look_at: parse_point(light, "lookAt")?,
+        })),
+        "dirLight" => Some(ModelLight::Directional(ModelDirectionalLight {
+            enabled: parse_enabled(light)?,
+            angular_radius: u32::try_from(light.attr_i64("angularRad")?).ok()?,
+            color: parse_color(light)?,
+            illuminance: parse_ratio(light, "illuminance")?,
+            position: parse_point(light, "pos")?,
+            look_at: parse_point(light, "lookAt")?,
+        })),
+        _ => None,
+    }
+}
+
+fn parse_enabled(node: &XmlNode) -> Option<Option<bool>> {
+    match node.attr("enabled") {
+        None => Some(None),
+        Some("true" | "1") => Some(Some(true)),
+        Some("false" | "0") => Some(Some(false)),
+        Some(_) => None,
+    }
+}
+
+fn parse_color(node: &XmlNode) -> Option<ModelColor> {
+    let color = node.child("clr")?;
+    if !color.attrs.is_empty() {
+        return None;
+    }
+    let children: Vec<_> = color.children_elements().collect();
+    let [rgb] = children.as_slice() else {
+        return None;
+    };
+    if rgb.local_name != "srgbClr" || rgb.children_elements().next().is_some() {
+        return None;
+    }
+    let value = rgb.attr("val")?;
+    if value.len() != 6
+        || !value.is_ascii()
+        || !value.bytes().all(|byte| byte.is_ascii_hexdigit())
+        || !rgb.attrs.iter().all(|(name, _)| name == "val")
+    {
+        return None;
+    }
+    Some([
+        u8::from_str_radix(&value[0..2], 16).ok()?,
+        u8::from_str_radix(&value[2..4], 16).ok()?,
+        u8::from_str_radix(&value[4..6], 16).ok()?,
+    ])
+}
+
+fn parse_ratio(node: &XmlNode, name: &str) -> Option<ModelRatio> {
+    let ratio = node.child(name)?;
+    if !attributes_are(ratio, &["n", "d"]) || ratio.children_elements().next().is_some() {
+        return None;
+    }
+    let ratio = ModelRatio {
+        numerator: ratio.attr("n")?.parse().ok()?,
+        denominator: ratio.attr("d")?.parse().ok()?,
+    };
+    ratio.is_valid().then_some(ratio)
+}
+
+fn parse_point(node: &XmlNode, name: &str) -> Option<[i64; 3]> {
+    let point = node.child(name)?;
+    if !attributes_are(point, &["x", "y", "z"]) || point.children_elements().next().is_some() {
+        return None;
+    }
+    Some([
+        point.attr_i64("x")?,
+        point.attr_i64("y")?,
+        point.attr_i64("z")?,
+    ])
+}
+
 fn unsupported_view_properties(model: &XmlNode) -> bool {
     let ambient = model.child("ambientLight");
-    let standard_ambient = ambient.is_some_and(|light| {
-        standard_light(light)
-            && light.child("illuminance").is_some_and(|ratio| {
-                ratio.attr("n") == Some("500000") && ratio.attr("d") == Some("1000000")
-            })
-    });
-    let expected_lights = [
-        ([21_959_998, 70_920_001, 16_344_003], "9765625"),
-        ([-37_964_106, 51_130_435, 57_631_972], "12250000"),
-    ];
-    let point_lights: Vec<_> = model.children_named("ptLight").collect();
-    let standard_points = point_lights.len() == expected_lights.len()
-        && point_lights
-            .iter()
-            .zip(expected_lights)
-            .all(|(light, ([x, y, z], intensity))| {
-                standard_light(light)
-                    && light.attr("rad") == Some("0")
-                    && light.child("intensity").is_some_and(|ratio| {
-                        ratio.attr("n") == Some(intensity) && ratio.attr("d") == Some("1000000")
-                    })
-                    && light.child("pos").is_some_and(|pos| {
-                        pos.attr_i64("x") == Some(x)
-                            && pos.attr_i64("y") == Some(y)
-                            && pos.attr_i64("z") == Some(z)
-                    })
+    let ambient_unsupported = ambient.is_some_and(|light| {
+        parse_ambient_light(light).is_none()
+            || !attributes_are(light, &["enabled"])
+            || !children_match(light, &["clr", "illuminance"])
+    }) || model.children_named("ambientLight").count() > 1;
+    let light_unsupported =
+        model
+            .children_elements()
+            .any(|light| match light.local_name.as_str() {
+                "ptLight" => {
+                    parse_light(light).is_none()
+                        || !attributes_are(light, &["enabled", "rad"])
+                        || !children_match(light, &["clr", "intensity", "pos"])
+                }
+                "spotLight" => {
+                    parse_light(light).is_none()
+                        || !attributes_are(light, &["enabled", "rad", "spotAng"])
+                        || !children_match(light, &["clr", "intensity", "pos", "lookAt"])
+                }
+                "dirLight" => {
+                    parse_light(light).is_none()
+                        || !attributes_are(light, &["enabled", "angularRad"])
+                        || !children_match(light, &["clr", "illuminance", "pos", "lookAt"])
+                }
+                "unkLight" => true,
+                _ => false,
             });
-    !standard_ambient
-        || !standard_points
-        || ["extLst", "spotLight", "dirLight", "unkLight", "attrSrcUrl"]
+    ambient_unsupported
+        || light_unsupported
+        || ["extLst", "attrSrcUrl"]
             .into_iter()
             .any(|name| model.child(name).is_some())
+        || model.children_elements().any(|node| {
+            ![
+                "spPr",
+                "camera",
+                "trans",
+                "attrSrcUrl",
+                "raster",
+                "extLst",
+                "objViewport",
+                "winViewport",
+                "ambientLight",
+                "ptLight",
+                "spotLight",
+                "dirLight",
+                "unkLight",
+            ]
+            .contains(&node.local_name.as_str())
+        })
         || ["camera", "trans"].into_iter().any(|name| {
             model
                 .child(name)
@@ -204,14 +332,87 @@ fn unsupported_view_properties(model: &XmlNode) -> bool {
         })
 }
 
-fn standard_light(light: &XmlNode) -> bool {
-    light
-        .attr("enabled")
-        .is_none_or(|value| matches!(value, "true" | "1"))
-        && light.child("extLst").is_none()
-        && light
-            .child("clr")
-            .and_then(|clr| clr.child("srgbClr"))
-            .and_then(|color| color.attr("val"))
-            == Some("FFFFFF")
+fn attributes_are(node: &XmlNode, names: &[&str]) -> bool {
+    node.attrs
+        .iter()
+        .all(|(name, _)| names.iter().any(|known| name == known))
+}
+
+fn children_match(node: &XmlNode, names: &[&str]) -> bool {
+    let children: Vec<_> = node.children_elements().collect();
+    children.len() == names.len()
+        && names.iter().all(|name| {
+            children
+                .iter()
+                .filter(|child| child.local_name == *name)
+                .count()
+                == 1
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{parse_lighting, unsupported_view_properties};
+    use crate::xml_util::parse_xml;
+    use presentlib_ir::model3d::{
+        ModelAmbientLight, ModelDirectionalLight, ModelLight, ModelLighting, ModelPointLight,
+        ModelRatio, ModelSpotLight,
+    };
+
+    #[test]
+    fn supported_powerpoint_light_settings_import_without_loss_warnings() {
+        let fixture = include_str!("fixtures/model3d_lighting.xml");
+        let model = parse_xml(fixture).unwrap();
+        let lighting = parse_lighting(&model);
+
+        assert_eq!(
+            lighting,
+            ModelLighting {
+                ambient: Some(ModelAmbientLight {
+                    enabled: Some(false),
+                    color: [124, 147, 164],
+                    illuminance: ModelRatio {
+                        numerator: 175_000,
+                        denominator: 1_250_000,
+                    },
+                }),
+                lights: vec![
+                    ModelLight::Point(ModelPointLight {
+                        enabled: Some(true),
+                        radius: 1_400,
+                        color: [255, 170, 51],
+                        intensity: ModelRatio {
+                            numerator: 875_000,
+                            denominator: 250_000,
+                        },
+                        position: [1_234_567, -7_654_321, 41_000],
+                    }),
+                    ModelLight::Spot(ModelSpotLight {
+                        enabled: Some(false),
+                        radius: 22_000,
+                        spot_angle: 3_600_000,
+                        color: [85, 160, 224],
+                        intensity: ModelRatio {
+                            numerator: 333_333,
+                            denominator: 700_000,
+                        },
+                        position: [-100, 200, 300],
+                        look_at: [400, 500, 600],
+                    }),
+                    ModelLight::Directional(ModelDirectionalLight {
+                        enabled: Some(true),
+                        angular_radius: 45_000,
+                        color: [221, 238, 255],
+                        illuminance: ModelRatio {
+                            numerator: 987_654,
+                            denominator: 123_456,
+                        },
+                        position: [700, 800, 900],
+                        look_at: [-1_000, -1_100, -1_200],
+                    }),
+                ],
+            }
+        );
+        assert!(!unsupported_view_properties(&model));
+    }
 }

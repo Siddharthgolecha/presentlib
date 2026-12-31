@@ -40,8 +40,148 @@ pub enum ModelProjection {
     Orthographic([u64; 2]),
 }
 
-/// Camera position and model placement from a native PowerPoint view.
+/// A positive DrawingML ratio, retained without converting its integer components.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelRatio {
+    pub numerator: u64,
+    pub denominator: u64,
+}
+
+impl ModelRatio {
+    pub fn is_valid(self) -> bool {
+        self.numerator > 0 && self.denominator > 0
+    }
+}
+
+/// An sRGB light color, in red, green, blue byte order.
+pub type ModelColor = [u8; 3];
+
+/// Ambient illumination applied to the entire 3D scene.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelAmbientLight {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    pub color: ModelColor,
+    pub illuminance: ModelRatio,
+}
+
+/// A local point source in a PowerPoint 3D light setup.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelPointLight {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    pub radius: u32,
+    pub color: ModelColor,
+    pub intensity: ModelRatio,
+    pub position: [i64; 3],
+}
+
+/// A focused local source, including its native cone angle and target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelSpotLight {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    pub radius: u32,
+    pub spot_angle: u32,
+    pub color: ModelColor,
+    pub intensity: ModelRatio,
+    pub position: [i64; 3],
+    pub look_at: [i64; 3],
+}
+
+/// A distant source with a direction and angular softness.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelDirectionalLight {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    pub angular_radius: u32,
+    pub color: ModelColor,
+    pub illuminance: ModelRatio,
+    pub position: [i64; 3],
+    pub look_at: [i64; 3],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ModelLight {
+    Point(ModelPointLight),
+    Spot(ModelSpotLight),
+    Directional(ModelDirectionalLight),
+}
+
+/// The ambient and local lights that make up a PowerPoint 3D light setup.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelLighting {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ambient: Option<ModelAmbientLight>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lights: Vec<ModelLight>,
+}
+
+impl ModelLighting {
+    /// Stock light setup used for newly authored models and older native-view JSON.
+    pub fn presentlib_default() -> Self {
+        Self {
+            ambient: Some(ModelAmbientLight {
+                enabled: None,
+                color: [255; 3],
+                illuminance: ModelRatio {
+                    numerator: 500_000,
+                    denominator: 1_000_000,
+                },
+            }),
+            lights: vec![
+                ModelLight::Point(ModelPointLight {
+                    enabled: None,
+                    radius: 0,
+                    color: [255; 3],
+                    intensity: ModelRatio {
+                        numerator: 9_765_625,
+                        denominator: 1_000_000,
+                    },
+                    position: [21_959_998, 70_920_001, 16_344_003],
+                }),
+                ModelLight::Point(ModelPointLight {
+                    enabled: None,
+                    radius: 0,
+                    color: [255; 3],
+                    intensity: ModelRatio {
+                        numerator: 12_250_000,
+                        denominator: 1_000_000,
+                    },
+                    position: [-37_964_106, 51_130_435, 57_631_972],
+                }),
+            ],
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
+        self.ambient
+            .is_none_or(|light| light.illuminance.is_valid())
+            && self.lights.iter().all(|light| match light {
+                ModelLight::Point(light) => {
+                    light.intensity.is_valid() && light.radius <= i32::MAX as u32
+                }
+                ModelLight::Spot(light) => {
+                    light.intensity.is_valid()
+                        && light.radius <= i32::MAX as u32
+                        && light.spot_angle <= 10_800_000
+                }
+                ModelLight::Directional(light) => {
+                    light.illuminance.is_valid() && light.angular_radius <= 5_400_000
+                }
+            })
+    }
+}
+
+/// Camera position and model placement from a native PowerPoint view.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ModelView {
     pub position: [i64; 3],
@@ -53,10 +193,13 @@ pub struct ModelView {
     pub scale: [[i32; 2]; 3],
     pub post_translation: [i64; 3],
     pub viewport_size: Option<u64>,
+    /// Absent means the standard Presentlib light setup; present values are imported native lights.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lighting: Option<ModelLighting>,
 }
 
 impl ModelView {
-    pub fn is_valid(self) -> bool {
+    pub fn is_valid(&self) -> bool {
         self.metres_per_unit.into_iter().all(|value| value > 0)
             && self.scale.iter().all(|scale| scale[1] != 0)
             && self.position != self.look_at
@@ -66,6 +209,7 @@ impl ModelView {
                 ModelProjection::Orthographic([n, d]) => n > 0 && d > 0,
             }
             && self.viewport_size != Some(0)
+            && self.lighting.as_ref().is_none_or(ModelLighting::is_valid)
     }
 }
 
@@ -241,6 +385,7 @@ pub fn default_view(document: &Value, frame_emu: u64) -> ModelView {
         scale: [[1_000_000, 1_000_000]; 3],
         post_translation: [0; 3],
         viewport_size: Some(frame_emu),
+        lighting: None,
     }
 }
 
