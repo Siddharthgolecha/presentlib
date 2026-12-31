@@ -252,6 +252,28 @@ fn subgrid_proxies_do_not_backfill_a_sparse_auto_flow_hole() {
 }
 
 #[test]
+fn subgrid_proxy_pinning_preserves_leading_implicit_row_placements() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:210pt; grid-template-columns:100pt 100pt; grid-template-rows:20pt 20pt; gap:10pt; }
+        #before { grid-column:1; grid-row:-4/-3; height:20pt; }
+        #subgrid { display:grid; grid-template-columns:subgrid; grid-column:1/3; }
+        #descendant { grid-column:1; height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="subgrid"><box id="descendant"></box></box>
+        </box></slide></deck>"#,
+    );
+    let before = &parent.children[0].rect;
+    let subgrid = &parent.children[1];
+    assert_close(parent.rect.height, 80.0, "leading implicit row is retained");
+    assert_close(before.y, 0.0, "negative-row sibling");
+    assert_close(subgrid.rect.y, 30.0, "subgrid after leading implicit row");
+    assert_close(subgrid.children[0].rect.y, 30.0, "subgrid descendant row");
+}
+
+#[test]
 fn column_subgrid_descendants_contribute_intrinsic_track_sizes() {
     let parent = first_container(
         r#"<deck><style>

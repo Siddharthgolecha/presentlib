@@ -530,6 +530,30 @@ impl LayoutTree {
         }
 
         let in_flow = self.in_flow_children(root);
+        let resolved_rows: Option<Vec<_>> = in_flow
+            .iter()
+            .zip(parent_info.items.iter())
+            .map(|(_, placement)| {
+                grid_lines_with_implicit_offset(
+                    placement.row_start,
+                    placement.row_end,
+                    parent_info.rows.negative_implicit_tracks,
+                    parent_info.rows.explicit_tracks,
+                )
+            })
+            .collect();
+        let Some(resolved_rows) = resolved_rows.filter(|rows| rows.len() == in_flow.len()) else {
+            for child in self.children(root).iter().copied() {
+                if self.entry(child).subgrid_columns {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(child).node,
+                        "column subgrid cannot preserve resolved parent row placements",
+                    );
+                }
+            }
+            return;
+        };
         let mut additions = Vec::new();
         let children = self.children(root).to_vec();
         for child in children {
@@ -626,8 +650,7 @@ impl LayoutTree {
                 *proxy_work -= work;
                 let mut proxy_style = self.entry(descendant).style.clone();
                 proxy_style.grid_column = grid_lines(column_start, column_end);
-                proxy_style.grid_row =
-                    grid_lines(parent_placement.row_start, parent_placement.row_end);
+                proxy_style.grid_row = resolved_rows[parent_item_index].clone();
                 let snapshot = self.snapshot_subtree(descendant);
                 additions.push((snapshot, proxy_style));
             }
@@ -638,10 +661,14 @@ impl LayoutTree {
             // placement cannot move a subgrid or make a later item backfill an
             // earlier auto-flow hole. Auto-fit grids without subgrid proxies
             // keep their ordinary placement and track-collapse behavior.
-            for (child, placement) in in_flow.iter().zip(parent_info.items.iter()) {
+            for ((child, placement), row) in in_flow
+                .iter()
+                .zip(parent_info.items.iter())
+                .zip(resolved_rows.iter())
+            {
                 let child_style = &mut self.entry_mut(*child).style;
                 child_style.grid_column = grid_lines(placement.column_start, placement.column_end);
-                child_style.grid_row = grid_lines(placement.row_start, placement.row_end);
+                child_style.grid_row = row.clone();
             }
         }
         for (snapshot, style) in additions {
@@ -924,6 +951,31 @@ fn grid_lines(start: u16, end: u16) -> Line<GridPlacement<String>> {
         start: line(i16::try_from(start).unwrap_or(i16::MAX)),
         end: line(i16::try_from(end).unwrap_or(i16::MAX)),
     }
+}
+
+fn grid_lines_with_implicit_offset(
+    start: u16,
+    end: u16,
+    negative_implicit_tracks: u16,
+    explicit_tracks: u16,
+) -> Option<Line<GridPlacement<String>>> {
+    // Taffy's detail lines index from the leading edge of all tracks. Convert
+    // through origin-zero coordinates so leading implicit tracks become signed
+    // CSS line numbers relative to the explicit grid.
+    let css_grid_line = |track_line: u16| {
+        let origin_zero_line = i32::from(track_line) - 1 - i32::from(negative_implicit_tracks);
+        let css_line = if origin_zero_line >= 0 {
+            origin_zero_line + 1
+        } else {
+            origin_zero_line - i32::from(explicit_tracks) - 1
+        };
+        i16::try_from(css_line).ok().filter(|line| *line != 0)
+    };
+
+    Some(Line {
+        start: line(css_grid_line(start)?),
+        end: line(css_grid_line(end)?),
+    })
 }
 
 struct Solver<'tree, 'measure> {
