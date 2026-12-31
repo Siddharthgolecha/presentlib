@@ -31,6 +31,7 @@ To build from source, run `cargo build --release -p presentlib-cli` from the rep
 ```bash
 presentlib init my-deck                      # scaffold deck.html + theme.css
 presentlib dev my-deck/deck.html             # live preview studio
+presentlib render my-deck/deck.html          # write SVG previews only
 presentlib build my-deck/deck.html --strict  # write my-deck/deck.pptx
 ```
 
@@ -38,6 +39,7 @@ presentlib build my-deck/deck.html --strict  # write my-deck/deck.pptx
 |---|---|
 | `init` | Create a starter project |
 | `dev` | Live-reloading SVG preview |
+| `render` | Write per-slide SVG previews without a `.pptx` |
 | `build` | Compile to `.pptx` and optionally export SVG, PNG or PDF |
 | `lint` | Check layout without writing output |
 | `inspect` | Dump the parsed or laid-out deck as JSON |
@@ -123,6 +125,31 @@ flowchart LR
 ```
 
 Layout warnings are printed to stderr. On success it prints `wrote <file> (N slides in X ms)`.
+
+### `render <INPUT>`
+
+Render one SVG per slide without writing a `.pptx`. By default, files go into
+`<input-stem>-preview/` beside the input; `-o` / `--output DIR` selects another directory.
+Responsive picture sources use a 1× target density by default. Set `--image-density 2` to select
+2× sources. This is independent of the raster scale used by `build --png-scale`.
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-o`, `--output DIR` | `<input-stem>-preview/` | Directory for `slide-1.svg`, `slide-2.svg`, and so on |
+| `--css FILE` | none | Extra stylesheet. Repeatable. |
+| `--template FILE` | none | Corporate `.pptx`/`.potx` template; any package needed to draw inherited artwork is temporary |
+| `--image-density N` | `1` | Target density for responsive picture source selection |
+| `--show-boxes` | off | Draw dashed layout boxes in SVG files |
+| `--initial-preview` | off | Hide entrance-animated objects in the SVG previews |
+| `--strict` | off | Exit with a failure if any layout warning is found |
+| `--fail-on-unsupported` | off | Fail for unsupported or lowered HTML and CSS |
+| `--no-template-fidelity` | off | Skip template conformance checks that `--strict` runs |
+| `--fidelity strict\|guided\|brand-only` | legacy behavior or project policy | Choose which template departures can fail the command |
+| `--diagram-config FILE` | none | Configure local diagram providers |
+
+`render` uses the same deck compilation, CSS, layout, diagram, diagnostics and template checks as
+`build`. It writes only SVG preview files; a temporary package is created and removed only when
+template artwork must be read for the preview.
 
 ### `lint <INPUT>`
 

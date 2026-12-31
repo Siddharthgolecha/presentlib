@@ -9,12 +9,89 @@ use clap::Args;
 use presentlib_pptx::write_pptx_file;
 use presentlib_svg::{DEFAULT_PREVIEW_BYTE_LIMIT, SvgOptions, render_deck_svgs_bounded};
 
-use crate::diagrams::DiagramHost;
-use crate::pipeline::{
-    CliResult, DeckSource, FidelityProfileArg, compile_layout_with, has_errors,
-    has_strict_diagnostics, print_diagnostics, selected_fidelity_profile,
-};
-use presentlib_layout::{LayoutDeck, LayoutOptions};
+use crate::pipeline::{CliResult, FidelityProfileArg};
+use presentlib_layout::LayoutDeck;
+
+pub(crate) struct PrepareArgs<'a> {
+    pub(crate) input: &'a std::path::Path,
+    pub(crate) css: &'a [PathBuf],
+    pub(crate) template: Option<&'a std::path::Path>,
+    pub(crate) image_density: f32,
+    pub(crate) diagram_config: Option<&'a std::path::Path>,
+    pub(crate) strict: bool,
+    pub(crate) fail_on_unsupported: bool,
+    pub(crate) no_template_fidelity: bool,
+    pub(crate) fidelity: Option<FidelityProfileArg>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum CompileFailure {
+    Errors,
+    TemplateConformance,
+    StrictWarnings,
+}
+
+pub(crate) struct PreparedDeck {
+    pub(crate) layout: LayoutDeck,
+    pub(crate) failure: Option<CompileFailure>,
+}
+
+/// Shared compilation and policy checks for native builds and preview-only renders.
+pub(crate) fn prepare(args: PrepareArgs<'_>) -> CliResult<PreparedDeck> {
+    if !args.image_density.is_finite() || args.image_density <= 0.0 {
+        return Err("--image-density must be a finite number greater than zero".into());
+    }
+    let host = crate::diagrams::DiagramHost::load(args.diagram_config)?;
+    let mut layout = crate::pipeline::compile_layout_with(
+        crate::pipeline::DeckSource {
+            input: args.input,
+            extra_css: args.css,
+            template: args.template,
+        },
+        presentlib_layout::LayoutOptions {
+            base_dir: args.input.parent(),
+            image_density: Some(args.image_density),
+            ..Default::default()
+        },
+        Some(&host),
+    )?;
+
+    super::lint::check_slide_links(&mut layout);
+    crate::pipeline::check_template_reuse(&mut layout, args.input)?;
+    let selected = crate::pipeline::selected_fidelity_profile(
+        args.input,
+        layout.template_pkg.is_some(),
+        args.fidelity,
+        args.strict,
+        false,
+        args.no_template_fidelity,
+    )?;
+    let conformance = if let Some((profile, explicit, _)) = selected {
+        crate::pipeline::run_template_conformance(&mut layout, args.input, explicit, profile)?
+    } else {
+        None
+    };
+    if args.fail_on_unsupported {
+        crate::pipeline::enforce_compatibility(&mut layout.diagnostics);
+    }
+    crate::pipeline::print_diagnostics(&layout.diagnostics);
+    if let Some(result) = &conformance {
+        println!("{}", result.summary);
+    }
+
+    let profile_failed = conformance.as_ref().is_some_and(|result| result.failed)
+        && selected.is_some_and(|(_, _, gate)| gate);
+    let failure = if crate::pipeline::has_errors(&layout.diagnostics) {
+        Some(CompileFailure::Errors)
+    } else if profile_failed {
+        Some(CompileFailure::TemplateConformance)
+    } else if args.strict && crate::pipeline::has_strict_diagnostics(&layout.diagnostics) {
+        Some(CompileFailure::StrictWarnings)
+    } else {
+        None
+    };
+    Ok(PreparedDeck { layout, failure })
+}
 
 #[derive(Args)]
 pub(crate) struct BuildArgs {
@@ -72,60 +149,23 @@ pub(crate) struct BuildArgs {
 pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     let started = Instant::now();
     validate_png_scale(args.png_scale)?;
-    if !args.image_density.is_finite() || args.image_density <= 0.0 {
-        return Err("--image-density must be a finite number greater than zero".into());
-    }
-    let host = DiagramHost::load(args.diagram_config.as_deref())?;
-    let mut laid = compile_layout_with(
-        DeckSource {
-            input: &args.input,
-            extra_css: &args.css,
-            template: args.template.as_deref(),
-        },
-        LayoutOptions {
-            base_dir: args.input.parent(),
-            image_density: Some(args.image_density),
-            ..Default::default()
-        },
-        Some(&host),
-    )?;
-
-    super::lint::check_slide_links(&mut laid);
-    crate::pipeline::check_template_reuse(&mut laid, &args.input)?;
-    let selected = selected_fidelity_profile(
-        &args.input,
-        laid.template_pkg.is_some(),
-        args.fidelity,
-        args.strict,
-        false,
-        args.no_template_fidelity,
-    )?;
-    let conformance = if let Some((profile, explicit, _)) = selected {
-        crate::pipeline::run_template_conformance(&mut laid, &args.input, explicit, profile)?
-    } else {
-        None
-    };
-    if args.fail_on_unsupported {
-        crate::pipeline::enforce_compatibility(&mut laid.diagnostics);
-    }
-    print_diagnostics(&laid.diagnostics);
-    if let Some(result) = &conformance {
-        println!("{}", result.summary);
-    }
-    let profile_failed = conformance.as_ref().is_some_and(|result| result.failed)
-        && selected.is_some_and(|(_, _, gate)| gate);
+    let mut prepared = prepare(PrepareArgs {
+        input: &args.input,
+        css: &args.css,
+        template: args.template.as_deref(),
+        image_density: args.image_density,
+        diagram_config: args.diagram_config.as_deref(),
+        strict: args.strict,
+        fail_on_unsupported: args.fail_on_unsupported,
+        no_template_fidelity: args.no_template_fidelity,
+        fidelity: args.fidelity,
+    })?;
+    let laid = &mut prepared.layout;
     let out_path = args
         .output
         .unwrap_or_else(|| args.input.with_extension("pptx"));
-    let strict_failed = args.strict && has_strict_diagnostics(&laid.diagnostics);
-    if has_errors(&laid.diagnostics) || profile_failed || strict_failed {
-        let reason = if has_errors(&laid.diagnostics) {
-            "errors"
-        } else if profile_failed {
-            "template conformance failed"
-        } else {
-            "--strict rejected warnings"
-        };
+    if let Some(failure) = prepared.failure {
+        let reason = failure.message();
         eprintln!(
             "error: build stopped ({reason}); no new PPTX was written to {}. Any existing file there is from a previous build.",
             out_path.display()
@@ -148,7 +188,7 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
 
     if render_previews {
         if laid.template_pkg.is_some() {
-            template_preview::add_artwork(&mut laid, &out_path)?;
+            template_preview::add_artwork(laid, &out_path)?;
         }
         let opts = SvgOptions {
             show_boxes: args.show_boxes,
@@ -176,7 +216,20 @@ pub(crate) fn run(args: BuildArgs) -> CliResult<ExitCode> {
     Ok(ExitCode::SUCCESS)
 }
 
-fn check_reused_previews(laid: &LayoutDeck, base_dir: Option<&std::path::Path>) -> CliResult<()> {
+impl CompileFailure {
+    pub(crate) fn message(self) -> &'static str {
+        match self {
+            Self::Errors => "errors",
+            Self::TemplateConformance => "template conformance failed",
+            Self::StrictWarnings => "--strict rejected warnings",
+        }
+    }
+}
+
+pub(crate) fn check_reused_previews(
+    laid: &LayoutDeck,
+    base_dir: Option<&std::path::Path>,
+) -> CliResult<()> {
     let base_dir = base_dir.unwrap_or_else(|| std::path::Path::new("."));
     for slide in &laid.slides {
         let attrs = &slide.root.node.attrs;
@@ -194,7 +247,7 @@ fn check_reused_previews(laid: &LayoutDeck, base_dir: Option<&std::path::Path>) 
     Ok(())
 }
 
-fn write_svgs(svgs: &[String], dir: &std::path::Path) -> CliResult<()> {
+pub(crate) fn write_svgs(svgs: &[String], dir: &std::path::Path) -> CliResult<()> {
     std::fs::create_dir_all(dir)?;
     for (idx, svg) in svgs.iter().enumerate() {
         let path = dir.join(format!("slide-{}.svg", idx + 1));

@@ -8,7 +8,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use presentlib_ir::security::{CompileOptions, ResourceLimits, SecurityPolicy};
 use std::path::PathBuf;
 
-use commands::{build, decompile, dev, init, inspect, lint, template, verify};
+use commands::{build, decompile, dev, init, inspect, lint, render, template, verify};
 use pipeline::CliResult;
 
 #[derive(Parser)]
@@ -50,6 +50,8 @@ enum Commands {
     Dev(dev::DevArgs),
     /// Compile an HTML slide deck to native .pptx (and optional SVG previews)
     Build(build::BuildArgs),
+    /// Render a deck to SVG previews without writing a .pptx
+    Render(render::RenderArgs),
     /// Check a slide deck for text overflow or out-of-bounds layout warnings
     Lint(lint::LintArgs),
     /// Inspect the compiled internal IR or resolved LayoutTree as JSON
@@ -101,6 +103,7 @@ fn run(cli: Cli) -> CliResult<ExitCode> {
     .run(|| match cli.command {
         Commands::Dev(args) => dev::run(args),
         Commands::Build(args) => build::run(args),
+        Commands::Render(args) => render::run(args),
         Commands::Lint(args) => lint::run(args),
         Commands::Inspect(args) => inspect::run(args),
         Commands::Init(args) => init::run(args),
