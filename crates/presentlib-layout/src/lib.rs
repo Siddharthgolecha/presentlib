@@ -45,7 +45,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cosmic_text::FontSystem;
-pub use image::{image_dimensions, image_dimensions_from_bytes, uncropped_image_rect};
+pub use image::{
+    fit_background_image, image_dimensions, image_dimensions_from_bytes, uncropped_image_rect,
+};
 use presentlib_ir::{
     AssetProvider, AssetSource, ConnectorRoute, CustomShow, DeckMetadata, Diagnostic, FontResolver,
     Node, NoteBlock, RichSpan, SlideSection, TemplatePackage, Theme, Transition, Weight,

@@ -8,6 +8,48 @@ use presentlib_ir::{AssetSource, ImageFit, Length, Node, NodeKind, is_external_r
 use crate::Rect;
 use presentlib_style::ObjectFit;
 
+/// Resolve the rectangle occupied by one CSS background image inside its positioning box.
+/// Percentages align the same point of the image and box; lengths offset the image from the
+/// box's left or top edge. The caller clips the image to `frame`.
+pub fn fit_background_image(
+    frame: Rect,
+    (pixels_w, pixels_h): (u32, u32),
+    fit: ImageFit,
+    position: [Length; 2],
+) -> Rect {
+    if pixels_w == 0 || pixels_h == 0 || frame.width <= 0.0 || frame.height <= 0.0 {
+        return frame;
+    }
+    let natural_w = pixels_w as f32 * 0.75;
+    let natural_h = pixels_h as f32 * 0.75;
+    let scale_x = frame.width / natural_w;
+    let scale_y = frame.height / natural_h;
+    let scale = match fit {
+        ImageFit::Cover => scale_x.max(scale_y),
+        ImageFit::Contain => scale_x.min(scale_y),
+        ImageFit::Stretch => {
+            return positioned_background_rect(frame, frame.width, frame.height, position);
+        }
+    };
+    positioned_background_rect(frame, natural_w * scale, natural_h * scale, position)
+}
+
+fn positioned_background_rect(frame: Rect, width: f32, height: f32, position: [Length; 2]) -> Rect {
+    let free_space = [frame.width - width, frame.height - height];
+    let offset = |axis: usize| {
+        position[axis]
+            .resolve_pt(Some(free_space[axis]))
+            .filter(|value| value.is_finite())
+            .unwrap_or_default()
+    };
+    Rect {
+        x: frame.x + offset(0),
+        y: frame.y + offset(1),
+        width,
+        height,
+    }
+}
+
 /// What probing one `src` found.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct ImageProbe {
@@ -666,6 +708,49 @@ mod tests {
             )
             .unwrap();
         bytes
+    }
+
+    #[test]
+    fn background_focal_position_tracks_landscape_and_portrait_cover_crops() {
+        let frame = Rect {
+            x: 10.0,
+            y: 20.0,
+            width: 100.0,
+            height: 100.0,
+        };
+        let left = fit_background_image(
+            frame,
+            (1600, 900),
+            ImageFit::Cover,
+            [Length::Percent(0.0), Length::Percent(0.0)],
+        );
+        let right = fit_background_image(
+            frame,
+            (1600, 900),
+            ImageFit::Cover,
+            [Length::Percent(100.0), Length::Percent(100.0)],
+        );
+        assert!((left.x - frame.x).abs() < 0.001);
+        assert!((right.x + right.width - (frame.x + frame.width)).abs() < 0.001);
+        assert!((left.width - 177.77777).abs() < 0.01);
+
+        let portrait = fit_background_image(
+            frame,
+            (900, 1600),
+            ImageFit::Cover,
+            [Length::Percent(100.0), Length::Percent(100.0)],
+        );
+        assert!((portrait.y + portrait.height - (frame.y + frame.height)).abs() < 0.001);
+        assert!((portrait.height - 177.77777).abs() < 0.01);
+
+        let contain = fit_background_image(
+            frame,
+            (1600, 900),
+            ImageFit::Contain,
+            [Length::Percent(100.0), Length::Percent(100.0)],
+        );
+        assert!((contain.y + contain.height - (frame.y + frame.height)).abs() < 0.001);
+        assert!((contain.height - 56.25).abs() < 0.001);
     }
 
     #[test]

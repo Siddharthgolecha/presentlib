@@ -2,11 +2,11 @@
 
 use cosmic_text::FontSystem;
 use presentlib_ir::{AssetSource, Theme};
-use presentlib_layout::{LayoutNode, LayoutSlide, LayoutTemplate, LoadedFont};
+use presentlib_layout::{LayoutNode, LayoutSlide, LayoutTemplate, LoadedFont, Rect};
 
 use crate::SvgOptions;
 use crate::escape::{FontCss, base64_encode, image_href, svg_escape};
-use crate::paint::{preserve_aspect_ratio, svg_fill};
+use crate::paint::svg_fill;
 
 /// Slide position within the deck, used by slide-number and slide-count text fields.
 #[derive(Clone, Copy)]
@@ -203,12 +203,22 @@ impl SvgRenderer<'_> {
             .as_ref()
             .filter(|b| !b.src.is_empty())
         {
+            let frame = Rect {
+                x: 0.0,
+                y: 0.0,
+                width: slide.width_pt,
+                height: slide.height_pt,
+            };
+            let (image_rect, aspect) =
+                self.background_image_geometry(frame, bg_img, slide.root.style.background_position);
             self.out.push_str(&format!(
-                "  <image x=\"0\" y=\"0\" width=\"{}\" height=\"{}\" href=\"{}\" preserveAspectRatio=\"{}\"/>\n",
-                slide.width_pt,
-                slide.height_pt,
+                "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{}\"/>\n",
+                image_rect.x,
+                image_rect.y,
+                image_rect.width,
+                image_rect.height,
                 self.href(&bg_img.src),
-                preserve_aspect_ratio(bg_img.fit)
+                aspect
             ));
         }
     }

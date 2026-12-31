@@ -73,6 +73,17 @@ pub struct BackgroundImage {
     pub overlay: Option<Gradient>,
 }
 
+/// Keep the existing centered crop unless a slide author chooses another focal point.
+pub const DEFAULT_BACKGROUND_POSITION: [Length; 2] = [Length::Percent(50.0); 2];
+
+fn default_background_position() -> [Length; 2] {
+    DEFAULT_BACKGROUND_POSITION
+}
+
+fn is_default_background_position(position: &[Length; 2]) -> bool {
+    *position == DEFAULT_BACKGROUND_POSITION
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Background {
@@ -492,6 +503,11 @@ pub struct ComputedStyle {
     pub background: Option<Background>,
     #[serde(default)]
     pub background_image: Option<BackgroundImage>,
+    #[serde(
+        default = "default_background_position",
+        skip_serializing_if = "is_default_background_position"
+    )]
+    pub background_position: [Length; 2],
     pub border_width: f32,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub border_authored: bool,
@@ -804,6 +820,7 @@ impl ComputedStyle {
             counter_increment: Vec::new(),
             background: None,
             background_image: None,
+            background_position: DEFAULT_BACKGROUND_POSITION,
             border_width: 0.0,
             border_authored: false,
             border_color: None,

@@ -2,8 +2,10 @@
 
 use crate::parts::{PackageParts, SlideRel, add_rel, office_rel_type};
 use presentlib_ir::units::{OOXML_ANGLE_UNITS_PER_DEG, OOXML_PCT_UNITS, pt_to_emu};
-use presentlib_ir::{AssetSource, Color, GradientCorner, GradientKind, ImageFit};
-use presentlib_layout::{LayoutNode, PlaceholderMatch, Rect, image_dimensions_from_bytes};
+use presentlib_ir::{AssetSource, Color, GradientCorner, GradientKind, ImageFit, Length};
+use presentlib_layout::{
+    LayoutNode, PlaceholderMatch, Rect, fit_background_image, image_dimensions_from_bytes,
+};
 use presentlib_style::{Background, BorderStyle, ComputedStyle};
 use presentlib_xml::El;
 
@@ -157,15 +159,21 @@ pub fn embed_background_fill(
         .filter(|image| !image.src.is_empty())?;
     let part = parts.embed_image(assets, &image.src)?;
     let rid = add_rel(rels, office_rel_type("image"), part.slide_target(), false);
-    let dims = (image.fit != ImageFit::Stretch)
-        .then(|| image_dimensions_from_bytes(&part.bytes, &image.src))
-        .flatten();
-    Some(blip_fill_xml(&rid, image.fit, opacity, node.rect, dims))
+    let dims = image_dimensions_from_bytes(&part.bytes, &image.src);
+    Some(blip_fill_xml(
+        &rid,
+        image.fit,
+        node.style.background_position,
+        opacity,
+        node.rect,
+        dims,
+    ))
 }
 
 fn blip_fill_xml(
     rid: &str,
     fit: ImageFit,
+    position: [Length; 2],
     opacity: f32,
     rect: Rect,
     dims: Option<(u32, u32)>,
@@ -180,36 +188,58 @@ fn blip_fill_xml(
         .attr("dpi", 0)
         .attr("rotWithShape", 1)
         .child(blip);
-    let mut dest = El::new("a:fillRect");
+    let mut source_crop = None;
+    let mut destination_crop = None;
     if let Some((width, height)) = dims
         && width > 0
         && height > 0
         && rect.width > 0.0
         && rect.height > 0.0
     {
-        let relative_aspect = (width as f32 / height as f32) / (rect.width / rect.height);
-        match fit {
-            ImageFit::Cover => {
-                fill = fill.child(centered_image_rect("a:srcRect", relative_aspect));
+        let image_rect = fit_background_image(rect, (width, height), fit, position);
+        let visible_left = image_rect.x.max(rect.x);
+        let visible_top = image_rect.y.max(rect.y);
+        let visible_right = (image_rect.x + image_rect.width).min(rect.x + rect.width);
+        let visible_bottom = (image_rect.y + image_rect.height).min(rect.y + rect.height);
+        if visible_right > visible_left && visible_bottom > visible_top {
+            let source = [
+                (visible_top - image_rect.y) / image_rect.height,
+                (image_rect.x + image_rect.width - visible_right) / image_rect.width,
+                (image_rect.y + image_rect.height - visible_bottom) / image_rect.height,
+                (visible_left - image_rect.x) / image_rect.width,
+            ];
+            if source.iter().any(|value| value.abs() > f32::EPSILON) {
+                source_crop = Some(source);
             }
-            ImageFit::Contain => {
-                dest = centered_image_rect("a:fillRect", relative_aspect.recip());
+            let destination = [
+                (visible_top - rect.y) / rect.height,
+                (rect.x + rect.width - visible_right) / rect.width,
+                (rect.y + rect.height - visible_bottom) / rect.height,
+                (visible_left - rect.x) / rect.width,
+            ];
+            if destination.iter().any(|value| value.abs() > f32::EPSILON) {
+                destination_crop = Some(destination);
             }
-            ImageFit::Stretch => {}
+        } else {
+            destination_crop = Some([1.0; 4]);
         }
     }
+    if let Some([top, right, bottom, left]) = source_crop {
+        fill = fill.child(percent_rect("a:srcRect", [top, right, bottom, left]));
+    }
+    let dest = destination_crop.map_or_else(
+        || El::new("a:fillRect"),
+        |crop| percent_rect("a:fillRect", crop),
+    );
     fill.child(El::new("a:stretch").child(dest)).to_xml()
 }
 
-fn centered_image_rect(tag: &'static str, aspect: f32) -> El {
-    let half_pct = PCT_UNITS / 2.0;
-    let x = ((1.0 - aspect.recip()).max(0.0) * half_pct).round() as i32;
-    let y = ((1.0 - aspect).max(0.0) * half_pct).round() as i32;
+fn percent_rect(tag: &'static str, [top, right, bottom, left]: [f32; 4]) -> El {
     El::new(tag)
-        .attr("l", x)
-        .attr("t", y)
-        .attr("r", x)
-        .attr("b", y)
+        .attr("l", (left.clamp(0.0, 1.0) * PCT_UNITS).round() as i32)
+        .attr("t", (top.clamp(0.0, 1.0) * PCT_UNITS).round() as i32)
+        .attr("r", (right.clamp(0.0, 1.0) * PCT_UNITS).round() as i32)
+        .attr("b", (bottom.clamp(0.0, 1.0) * PCT_UNITS).round() as i32)
 }
 
 /// The node's background fill, or `<a:noFill/>` when it has none.
