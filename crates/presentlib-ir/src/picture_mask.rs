@@ -6,6 +6,27 @@ const MAX_COMMANDS: usize = 2048;
 
 pub type Point = (i64, i64);
 
+/// Geometry implied by a numeric DrawingML `arcTo` command at the current pen position.
+/// DrawingML angles are measured in 60,000ths of a degree, clockwise in path coordinates.
+pub fn arc_geometry(
+    current: (f64, f64),
+    width_radius: i64,
+    height_radius: i64,
+    start_angle: i64,
+    sweep_angle: i64,
+) -> ((f64, f64), (f64, f64)) {
+    let start = (start_angle as f64 / 60_000.0).to_radians();
+    let end = ((start_angle as f64 + sweep_angle as f64) / 60_000.0).to_radians();
+    let (rx, ry) = (width_radius as f64, height_radius as f64);
+    let center = (current.0 - rx * start.cos(), current.1 - ry * start.sin());
+    let endpoint = if sweep_angle % 21_600_000 == 0 {
+        current
+    } else {
+        (center.0 + rx * end.cos(), center.1 + ry * end.sin())
+    };
+    (center, endpoint)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PictureMaskCommand {
     MoveTo(Point),
@@ -18,6 +39,12 @@ pub enum PictureMaskCommand {
         control_1: Point,
         control_2: Point,
         to: Point,
+    },
+    ArcTo {
+        width_radius: i64,
+        height_radius: i64,
+        start_angle: i64,
+        sweep_angle: i64,
     },
     Close,
 }
@@ -45,7 +72,8 @@ impl PictureMask {
         from_polygon(width, height, points)
     }
 
-    /// Parse `width,height|M x,y L x,y Q x,y x,y C x,y x,y x,y Z|...` mask-path notation.
+    /// Parse `width,height|M x,y L x,y Q x,y x,y C x,y x,y x,y A wR,hR,stAng,swAng Z|...`
+    /// mask-path notation. Arc angles use DrawingML's 60,000ths of a degree.
     pub fn parse_path(raw: &str) -> Option<Self> {
         let mut sections = raw.split('|');
         let (width, height) = pair(sections.next()?.trim())?;
@@ -66,6 +94,16 @@ impl PictureMask {
                         control_2: pair(tokens.next()?)?,
                         to: pair(tokens.next()?)?,
                     },
+                    "A" => {
+                        let (width_radius, height_radius, start_angle, sweep_angle) =
+                            arc_parameters(tokens.next()?)?;
+                        PictureMaskCommand::ArcTo {
+                            width_radius,
+                            height_radius,
+                            start_angle,
+                            sweep_angle,
+                        }
+                    }
                     "Z" => PictureMaskCommand::Close,
                     _ => return None,
                 });
@@ -109,6 +147,14 @@ impl PictureMask {
                         control_2: (x2, y2),
                         to: (x, y),
                     } => value.push_str(&format!(" C {x1},{y1} {x2},{y2} {x},{y}")),
+                    PictureMaskCommand::ArcTo {
+                        width_radius,
+                        height_radius,
+                        start_angle,
+                        sweep_angle,
+                    } => value.push_str(&format!(
+                        " A {width_radius},{height_radius},{start_angle},{sweep_angle}"
+                    )),
                     PictureMaskCommand::Close => value.push_str(" Z"),
                 }
             }
@@ -132,6 +178,17 @@ impl PictureMask {
 fn pair(value: &str) -> Option<Point> {
     let (x, y) = value.split_once(',')?;
     Some((x.parse().ok()?, y.parse().ok()?))
+}
+
+fn arc_parameters(value: &str) -> Option<(i64, i64, i64, i64)> {
+    let mut values = value.split(',').map(str::parse::<i64>);
+    let parameters = (
+        values.next()?.ok()?,
+        values.next()?.ok()?,
+        values.next()?.ok()?,
+        values.next()?.ok()?,
+    );
+    values.next().is_none().then_some(parameters)
 }
 
 pub fn from_polygon(width: i64, height: i64, points: Vec<Point>) -> Option<PictureMask> {
@@ -178,20 +235,65 @@ pub fn from_paths(width: i64, height: i64, paths: Vec<PictureMaskPath>) -> Optio
             return None;
         }
         command_count += path.commands.len();
+        let mut current = (0.0, 0.0);
+        let mut subpath_start = (0.0, 0.0);
         for command in &path.commands {
             let valid = |(x, y): Point| (0..=width).contains(&x) && (0..=height).contains(&y);
-            if match command {
-                PictureMaskCommand::MoveTo(point) | PictureMaskCommand::LineTo(point) => {
+            let in_bounds = |(x, y): (f64, f64)| {
+                x >= -1e-7 && y >= -1e-7 && x <= width as f64 + 1e-7 && y <= height as f64 + 1e-7
+            };
+            let invalid = match command {
+                PictureMaskCommand::MoveTo(point) => {
+                    current = (point.0 as f64, point.1 as f64);
+                    subpath_start = current;
+                    !valid(*point)
+                }
+                PictureMaskCommand::LineTo(point) => {
+                    current = (point.0 as f64, point.1 as f64);
                     !valid(*point)
                 }
                 PictureMaskCommand::CubicTo {
                     control_1,
                     control_2,
                     to,
-                } => !valid(*control_1) || !valid(*control_2) || !valid(*to),
-                PictureMaskCommand::QuadraticTo { control, to } => !valid(*control) || !valid(*to),
-                PictureMaskCommand::Close => false,
-            } {
+                } => {
+                    current = (to.0 as f64, to.1 as f64);
+                    !valid(*control_1) || !valid(*control_2) || !valid(*to)
+                }
+                PictureMaskCommand::QuadraticTo { control, to } => {
+                    current = (to.0 as f64, to.1 as f64);
+                    !valid(*control) || !valid(*to)
+                }
+                PictureMaskCommand::ArcTo {
+                    width_radius,
+                    height_radius,
+                    start_angle,
+                    sweep_angle,
+                } => {
+                    let (_, endpoint) = arc_geometry(
+                        current,
+                        *width_radius,
+                        *height_radius,
+                        *start_angle,
+                        *sweep_angle,
+                    );
+                    current = endpoint;
+                    *width_radius <= 0
+                        || *height_radius <= 0
+                        || *width_radius > MAX_COORDINATE
+                        || *height_radius > MAX_COORDINATE
+                        || !(-21_600_000..=21_600_000).contains(start_angle)
+                        || !(-21_600_000..=21_600_000).contains(sweep_angle)
+                        || !endpoint.0.is_finite()
+                        || !endpoint.1.is_finite()
+                        || !in_bounds(endpoint)
+                }
+                PictureMaskCommand::Close => {
+                    current = subpath_start;
+                    false
+                }
+            };
+            if invalid {
                 return None;
             }
         }
@@ -214,6 +316,7 @@ pub fn from_paths(width: i64, height: i64, paths: Vec<PictureMaskPath>) -> Optio
                 PictureMaskCommand::MoveTo(point) | PictureMaskCommand::LineTo(point) => *point,
                 PictureMaskCommand::QuadraticTo { .. }
                 | PictureMaskCommand::CubicTo { .. }
+                | PictureMaskCommand::ArcTo { .. }
                 | PictureMaskCommand::Close => unreachable!(),
             })
             .collect()
@@ -256,5 +359,23 @@ mod tests {
     fn rejects_open_and_out_of_bounds_paths() {
         assert!(PictureMask::parse_path("100,100|M 0,0 L 100,0").is_none());
         assert!(PictureMask::parse_path("100,100|M 0,0 C 0,0 101,50 100,100 Z").is_none());
+    }
+
+    #[test]
+    fn numeric_elliptical_arcs_round_trip_signed_sweeps_and_full_turns() {
+        let raw = "200,100|M 100,0 A 100,50,0,5400000 L 0,50 L 0,0 Z|M 200,50 A 100,50,0,-5400000 L 100,0 L 100,100 Z|M 200,50 A 100,50,0,21600000 L 0,0 Z";
+        let mask = PictureMask::parse_path(raw).unwrap();
+        let canonical = "200,100| M 100,0 A 100,50,0,5400000 L 0,50 L 0,0 Z| M 200,50 A 100,50,0,-5400000 L 100,0 L 100,100 Z| M 200,50 A 100,50,0,21600000 L 0,0 Z";
+        assert_eq!(mask.path_attribute(), canonical);
+        assert_eq!(PictureMask::parse_path(canonical).unwrap(), mask);
+        assert!(!mask.is_polygon());
+    }
+
+    #[test]
+    fn rejects_out_of_range_numeric_arc_parameters_and_endpoints() {
+        assert!(PictureMask::parse_path("100,100|M 50,50 A 0,25,0,5400000 L 0,0 Z").is_none());
+        assert!(PictureMask::parse_path("100,100|M 50,50 A 25,25,0,21600001 L 0,0 Z").is_none());
+        assert!(PictureMask::parse_path("100,100|M 50,50 A 50,50,0,10800000 L 0,0 Z").is_none());
+        assert!(PictureMask::parse_path("100,100|M 50,50 A 25,25,0,1,2 L 0,0 Z").is_none());
     }
 }

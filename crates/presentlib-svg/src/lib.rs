@@ -577,7 +577,10 @@ mod tests {
         let svg = &render_deck_svgs(
             &laid,
             SvgOptions {
-                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                base_dir: Some(
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                        .join("../../crates/presentlib-cli/tests/fixtures/features"),
+                ),
                 ..SvgOptions::default()
             },
         )[0];
@@ -602,7 +605,10 @@ mod tests {
         let svg = &render_deck_svgs(
             &laid,
             SvgOptions {
-                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                base_dir: Some(
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                        .join("../../crates/presentlib-cli/tests/fixtures/features"),
+                ),
                 ..SvgOptions::default()
             },
         )[0];
@@ -612,6 +618,31 @@ mod tests {
             "{svg}"
         );
         assert!(svg.contains("width=\"307.69\""), "{svg}");
+    }
+
+    #[test]
+    fn numeric_elliptical_picture_arcs_keep_clockwise_sweep_and_crop_in_svg() {
+        let html = r#"<deck><slide><img src="assets/sample.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 100,0 A 100,50,0,5400000 L 0,50 L 0,0 Z"/><img src="assets/sample.png" x="300pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.05 0.23 0.07 0.12" mask-path="200,100|M 200,50 A 100,50,0,-5400000 L 100,0 L 100,100 Z"/></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        assert_eq!(
+            laid.slides[0].root.children[0].image_src_rect,
+            Some([0.05, 0.23, 0.07, 0.12])
+        );
+        let svg = &render_deck_svgs(
+            &laid,
+            SvgOptions {
+                base_dir: Some(
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                        .join("../../crates/presentlib-cli/tests/fixtures/features"),
+                ),
+                ..SvgOptions::default()
+            },
+        )[0];
+        assert!(svg.contains("M 150 60 A 100 50 0 0 1 50 110"), "{svg}");
+        assert!(svg.contains("M 500 110 A 100 50 0 0 0 400 60"), "{svg}");
+        assert!(svg.contains("width=\"307.69\""), "{svg}");
+        assert!(svg.contains("clip-path=\"url(#img-clip-"), "{svg}");
     }
 
     #[test]
@@ -626,7 +657,10 @@ mod tests {
         let svg = &render_deck_svgs(
             &laid,
             SvgOptions {
-                base_dir: Some(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples")),
+                base_dir: Some(
+                    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                        .join("../../crates/presentlib-cli/tests/fixtures/features"),
+                ),
                 ..SvgOptions::default()
             },
         )[0];

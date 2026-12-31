@@ -398,7 +398,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
             ("img" | "image" | "picture", "mask-path")
                 if el.attrs.get(name).is_some_and(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value).is_none()) =>
             {
-                report("Invalid mask-path on picture; expected closed M/L/Q/C paths separated by '|', with integer coordinates inside the declared bounds.".into());
+                report("Invalid mask-path on picture; expected closed M/L/Q/C/A paths separated by '|', with bounded integer coordinates and numeric DrawingML arc parameters.".into());
             }
             ("img" | "image" | "picture", "mask-path")
                 if el.attrs.get(name).and_then(|value| presentlib_ir::picture_mask::PictureMask::parse_path(value)).is_some_and(|mask| mask.paths.len() > 1) =>

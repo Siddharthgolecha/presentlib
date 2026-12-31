@@ -82,26 +82,32 @@ impl SvgRenderer<'_> {
         };
         let mask_path = ln.picture_mask().map(|mask| {
             let mut path = String::new();
-            let to_svg = |(x, y): (i64, i64)| {
+            let to_svg = |(x, y): (f64, f64)| {
                 (
-                    r.x + r.width * (x as f64 / mask.width as f64) as f32,
-                    r.y + r.height * (y as f64 / mask.height as f64) as f32,
+                    r.x + r.width * (x / mask.width as f64) as f32,
+                    r.y + r.height * (y / mask.height as f64) as f32,
                 )
             };
+            let mut current = (0.0, 0.0);
+            let mut subpath_start = (0.0, 0.0);
             for source in &mask.paths {
                 for command in &source.commands {
                     match command {
-                        PictureMaskCommand::MoveTo(point) => {
-                            let (x, y) = to_svg(*point);
+                        PictureMaskCommand::MoveTo((source_x, source_y)) => {
+                            current = (*source_x as f64, *source_y as f64);
+                            subpath_start = current;
+                            let (x, y) = to_svg(current);
                             path.push_str(&format!("M {x} {y} "));
                         }
-                        PictureMaskCommand::LineTo(point) => {
-                            let (x, y) = to_svg(*point);
+                        PictureMaskCommand::LineTo((source_x, source_y)) => {
+                            current = (*source_x as f64, *source_y as f64);
+                            let (x, y) = to_svg(current);
                             path.push_str(&format!("L {x} {y} "));
                         }
                         PictureMaskCommand::QuadraticTo { control, to } => {
-                            let (cx, cy) = to_svg(*control);
-                            let (x, y) = to_svg(*to);
+                            let (cx, cy) = to_svg((control.0 as f64, control.1 as f64));
+                            current = (to.0 as f64, to.1 as f64);
+                            let (x, y) = to_svg(current);
                             path.push_str(&format!("Q {cx} {cy} {x} {y} "));
                         }
                         PictureMaskCommand::CubicTo {
@@ -109,12 +115,53 @@ impl SvgRenderer<'_> {
                             control_2,
                             to,
                         } => {
-                            let (x1, y1) = to_svg(*control_1);
-                            let (x2, y2) = to_svg(*control_2);
-                            let (x, y) = to_svg(*to);
+                            let (x1, y1) = to_svg((control_1.0 as f64, control_1.1 as f64));
+                            let (x2, y2) = to_svg((control_2.0 as f64, control_2.1 as f64));
+                            current = (to.0 as f64, to.1 as f64);
+                            let (x, y) = to_svg(current);
                             path.push_str(&format!("C {x1} {y1} {x2} {y2} {x} {y} "));
                         }
-                        PictureMaskCommand::Close => path.push_str("Z "),
+                        PictureMaskCommand::ArcTo {
+                            width_radius,
+                            height_radius,
+                            start_angle,
+                            sweep_angle,
+                        } => {
+                            let (center, endpoint) = presentlib_ir::picture_mask::arc_geometry(
+                                current,
+                                *width_radius,
+                                *height_radius,
+                                *start_angle,
+                                *sweep_angle,
+                            );
+                            let sweep_radians = (*sweep_angle as f64 / 60_000.0).to_radians();
+                            let start_radians = (*start_angle as f64 / 60_000.0).to_radians();
+                            let segment_count = (sweep_radians.abs() / std::f64::consts::PI)
+                                .ceil()
+                                .max(1.0) as usize;
+                            let rx = r.width * (*width_radius as f32 / mask.width as f32);
+                            let ry = r.height * (*height_radius as f32 / mask.height as f32);
+                            let sweep_flag = i32::from(*sweep_angle >= 0);
+                            for segment in 1..=segment_count {
+                                let angle = start_radians
+                                    + sweep_radians * segment as f64 / segment_count as f64;
+                                let point = if segment == segment_count {
+                                    endpoint
+                                } else {
+                                    (
+                                        center.0 + *width_radius as f64 * angle.cos(),
+                                        center.1 + *height_radius as f64 * angle.sin(),
+                                    )
+                                };
+                                let (x, y) = to_svg(point);
+                                path.push_str(&format!("A {rx} {ry} 0 0 {sweep_flag} {x} {y} "));
+                            }
+                            current = endpoint;
+                        }
+                        PictureMaskCommand::Close => {
+                            path.push_str("Z ");
+                            current = subpath_start;
+                        }
                     }
                 }
             }

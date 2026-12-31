@@ -67,6 +67,18 @@ fn picture_geom_xml(ln: &LayoutNode) -> String {
                         El::new("a:pt").attr("x", *x2).attr("y", *y2),
                         El::new("a:pt").attr("x", *x).attr("y", *y),
                     ])),
+                    PictureMaskCommand::ArcTo {
+                        width_radius,
+                        height_radius,
+                        start_angle,
+                        sweep_angle,
+                    } => path.child(
+                        El::new("a:arcTo")
+                            .attr("wR", *width_radius)
+                            .attr("hR", *height_radius)
+                            .attr("stAng", *start_angle)
+                            .attr("swAng", *sweep_angle),
+                    ),
                     PictureMaskCommand::Close => path.child(El::new("a:close")),
                 },
             )
