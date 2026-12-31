@@ -321,7 +321,13 @@ fn reset_border_side(name: &str, style: &mut ComputedStyle, unset: &ComputedStyl
             .unwrap_or(presentlib_ir::Color::DEFAULT_BORDER),
     };
     let baseline = baseline.unwrap_or(base);
-    let current = current.get_or_insert(baseline);
+    let current = current.get_or_insert(BorderSide {
+        width: style.border_width,
+        style: style.border_style,
+        color: style
+            .border_color
+            .unwrap_or(presentlib_ir::Color::DEFAULT_BORDER),
+    });
     match component {
         "width" => current.width = baseline.width,
         "color" => current.color = baseline.color,

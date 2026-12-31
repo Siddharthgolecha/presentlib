@@ -837,6 +837,34 @@ mod tests {
     }
 
     #[test]
+    fn layer_rollback_restores_only_selected_border_components() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule("target", vec![decl("border", "3pt solid #cccccc")], 0);
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("border-width", "9pt"),
+                decl("border-top", "12pt dashed #770000"),
+                decl("border-top-width", "revert-layer"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([base, theme]);
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("div", "target")));
+        let sides = styled.slides[0].root.children[0].style.resolved_borders();
+        let top = sides.top.unwrap();
+        assert_eq!(top.width, 3.0);
+        assert_eq!(top.style, BorderStyle::Dashed);
+        assert_eq!(top.color, Color::from_hex("#770000").unwrap());
+        assert_eq!(sides.right.unwrap().width, 9.0);
+    }
+
+    #[test]
     fn revert_layer_preserves_later_same_layer_declarations() {
         for important_value in [false, true] {
             let mut sheet = Stylesheet {

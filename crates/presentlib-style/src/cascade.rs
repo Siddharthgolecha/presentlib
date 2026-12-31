@@ -106,6 +106,12 @@ fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) ->
 }
 
 fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl<'a>> {
+    if !matched
+        .iter()
+        .any(|entry| entry.decl.value.eq_ignore_ascii_case("revert-layer"))
+    {
+        return matched;
+    }
     let mut reverted = vec![0u16; matched.len()];
     loop {
         let mut reverts = Vec::new();
@@ -206,17 +212,53 @@ fn affected_properties(name: &str) -> Vec<&str> {
         ],
         "inset" => vec!["top", "right", "bottom", "left"],
         "border" => vec![
-            "border-width",
-            "border-style",
-            "border-color",
-            "border-top",
-            "border-right",
-            "border-bottom",
-            "border-left",
+            "border-top-width",
+            "border-right-width",
+            "border-bottom-width",
+            "border-left-width",
+            "border-top-style",
+            "border-right-style",
+            "border-bottom-style",
+            "border-left-style",
+            "border-top-color",
+            "border-right-color",
+            "border-bottom-color",
+            "border-left-color",
         ],
-        "border-top" | "border-right" | "border-bottom" | "border-left" => {
-            vec![name, "border-width", "border-style", "border-color"]
-        }
+        "border-width" => vec![
+            "border-top-width",
+            "border-right-width",
+            "border-bottom-width",
+            "border-left-width",
+        ],
+        "border-style" => vec![
+            "border-top-style",
+            "border-right-style",
+            "border-bottom-style",
+            "border-left-style",
+        ],
+        "border-color" => vec![
+            "border-top-color",
+            "border-right-color",
+            "border-bottom-color",
+            "border-left-color",
+        ],
+        "border-top" => vec!["border-top-width", "border-top-style", "border-top-color"],
+        "border-right" => vec![
+            "border-right-width",
+            "border-right-style",
+            "border-right-color",
+        ],
+        "border-bottom" => vec![
+            "border-bottom-width",
+            "border-bottom-style",
+            "border-bottom-color",
+        ],
+        "border-left" => vec![
+            "border-left-width",
+            "border-left-style",
+            "border-left-color",
+        ],
         "gap" => vec!["row-gap", "column-gap"],
         "grid-column" => vec!["grid-column-start", "grid-column-end"],
         "grid-row" => vec!["grid-row-start", "grid-row-end"],
