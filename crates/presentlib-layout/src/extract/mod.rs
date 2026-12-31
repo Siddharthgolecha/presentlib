@@ -141,6 +141,16 @@ pub(crate) fn extract_layout_node(
                 - text_layout.border.right)
                 .max(0.0),
         );
+        if style.container_block_size {
+            style.container_measured_block_size = Some(
+                (text_layout.size.height
+                    - text_layout.padding.top
+                    - text_layout.padding.bottom
+                    - text_layout.border.top
+                    - text_layout.border.bottom)
+                    .max(0.0),
+            );
+        }
     }
     let text_content_width = matches!(
         styled.node.kind,

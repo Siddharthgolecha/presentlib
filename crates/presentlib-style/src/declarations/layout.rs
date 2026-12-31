@@ -23,8 +23,18 @@ pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut Computed
 fn apply_container_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "container-type" => match v.trim().to_ascii_lowercase().as_str() {
-            "normal" => style.container_inline_size = false,
-            "inline-size" => style.container_inline_size = true,
+            "normal" => {
+                style.container_inline_size = false;
+                style.container_block_size = false;
+            }
+            "inline-size" => {
+                style.container_inline_size = true;
+                style.container_block_size = false;
+            }
+            "size" => {
+                style.container_inline_size = true;
+                style.container_block_size = true;
+            }
             _ => return false,
         },
         "container-name" => {
@@ -461,6 +471,20 @@ fn set_size(
         Some(IntrinsicSize::MinContent)
     } else if value.eq_ignore_ascii_case("max-content") {
         Some(IntrinsicSize::MaxContent)
+    } else if value
+        .get(..12)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("fit-content("))
+    {
+        let Some(basis) = value[12..]
+            .strip_suffix(')')
+            .and_then(|argument| parse_basis(argument.trim()))
+        else {
+            return false;
+        };
+        if basis == Length::Auto {
+            return false;
+        }
+        Some(IntrinsicSize::FitContent(basis))
     } else {
         None
     };
@@ -599,6 +623,7 @@ fn parse_grid_area_lines(v: &str) -> Option<[GridLine; 4]> {
 mod tests {
     use super::{ComputedStyle, FlexDirection, apply_flex_declaration, apply_size_declaration};
     use crate::IntrinsicSize;
+    use presentlib_ir::Length;
 
     #[test]
     fn flex_flow_applies_direction_and_wrap_without_partial_updates_on_invalid_input() {
@@ -623,11 +648,19 @@ mod tests {
     }
 
     #[test]
-    fn min_max_size_properties_accept_both_intrinsic_keywords() {
+    fn min_max_size_properties_accept_intrinsic_bounds() {
         for name in ["min-width", "max-width", "min-height", "max-height"] {
             for (value, expected) in [
                 ("min-content", IntrinsicSize::MinContent),
                 ("max-content", IntrinsicSize::MaxContent),
+                (
+                    "fit-content(60pt)",
+                    IntrinsicSize::FitContent(Length::Pt(60.0)),
+                ),
+                (
+                    "fit-content(50%)",
+                    IntrinsicSize::FitContent(Length::Percent(50.0)),
+                ),
             ] {
                 let mut style = ComputedStyle::root_default(&presentlib_ir::Theme::default_theme());
                 assert!(apply_size_declaration(name, value, &mut style));
@@ -648,5 +681,15 @@ mod tests {
             "fit-content",
             &mut style
         ));
+        for invalid in [
+            "fit-content(auto)",
+            "fit-content(-10pt)",
+            "fit-content(10pt, 20pt)",
+        ] {
+            assert!(
+                !apply_size_declaration("min-width", invalid, &mut style),
+                "{invalid}"
+            );
+        }
     }
 }

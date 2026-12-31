@@ -6,7 +6,7 @@ use presentlib_ir::audio::AudioUse;
 use presentlib_ir::{AssetSource, NoteBlock, RichSpan, Theme};
 use presentlib_layout::{LayoutNode, LayoutSlide};
 
-use presentlib_pptx_core::drawingml::{background_xml, embed_background_fill};
+use presentlib_pptx_core::drawingml::{background_xml_for_rect, embed_background_fill};
 use presentlib_pptx_core::parts::{
     PackageParts, SlideCtx, SlideRel, add_rel, office_rel_type, relationships_xml,
 };
@@ -314,6 +314,6 @@ fn render_background(
         let bg_pr = El::new("p:bgPr").raw(fill).child(El::new("a:effectLst"));
         format!("    {}\n", El::new("p:bg").child(bg_pr))
     } else {
-        background_xml(&root.style)
+        background_xml_for_rect(&root.style, Some(root.rect))
     }
 }

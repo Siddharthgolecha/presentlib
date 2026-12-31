@@ -17,8 +17,10 @@ pub fn select_slot_nodes(slot_children: &[RawNode], slot_name: Option<&str>) -> 
                     out.push(RawNode::Element(cloned));
                 }
             }
-            RawNode::Text(_) if slot_name.is_none() => out.push(node.clone()),
-            RawNode::Text(_) => {}
+            RawNode::Text(_) | RawNode::LocatedText { .. } if slot_name.is_none() => {
+                out.push(node.clone())
+            }
+            RawNode::Text(_) | RawNode::LocatedText { .. } => {}
         }
     }
     out

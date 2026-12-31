@@ -463,13 +463,12 @@ fn parse_container_query(input: &str) -> Option<ContainerQuery> {
         (Some(name.to_owned()), input[condition_at..].trim())
     };
 
-    // Reuse the media-feature tokenizer, then deliberately retain only inline-size tests.
-    // Container queries do not inherit viewport height or orientation semantics.
     let normalized = condition
         .to_ascii_lowercase()
         .replace("min-inline-size", "min-width")
         .replace("max-inline-size", "max-width")
-        .replace("inline-size", "width");
+        .replace("inline-size", "width")
+        .replace("block-size", "height");
     let query = parse_media(&format!("screen and {normalized}"))?;
     let [branch] = query.as_slice() else {
         return None;
@@ -480,6 +479,9 @@ fn parse_container_query(input: &str) -> Option<ContainerQuery> {
             MediaTest::MinWidth(value) => Some(ContainerSizeTest::MinWidth(*value)),
             MediaTest::MaxWidth(value) => Some(ContainerSizeTest::MaxWidth(*value)),
             MediaTest::Width(value) => Some(ContainerSizeTest::Width(*value)),
+            MediaTest::MinHeight(value) => Some(ContainerSizeTest::MinHeight(*value)),
+            MediaTest::MaxHeight(value) => Some(ContainerSizeTest::MaxHeight(*value)),
+            MediaTest::Height(value) => Some(ContainerSizeTest::Height(*value)),
             _ => None,
         })
         .collect::<Option<Vec<_>>>()?;
@@ -1439,7 +1441,7 @@ mod tests {
     #[test]
     fn rejects_unsupported_container_query_features() {
         let sheet = parse_stylesheet(
-            "@container (min-height: 300pt) { .x { color: red } }\
+            "@container (orientation: landscape) { .x { color: red } }\
              @container none (min-width: 300pt) { .y { color: blue } }",
         );
 

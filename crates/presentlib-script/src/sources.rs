@@ -54,6 +54,9 @@ fn script_source(el: &RawElement, base_dir: Option<&Path>) -> Result<Option<Stri
 pub(crate) struct ScriptSource {
     pub text: String,
     pub origin: String,
+    pub source_name: String,
+    pub fallback_location: String,
+    pub line_offset: usize,
     pub module: bool,
     pub namespace: Option<String>,
     pub path: Option<String>,
@@ -102,6 +105,13 @@ pub(crate) fn collect_scripts_and_components(
                 scripts.push(ScriptSource {
                     text,
                     origin,
+                    source_name: path.clone().unwrap_or_else(|| file.clone()),
+                    fallback_location: site,
+                    line_offset: if path.is_none() {
+                        el.span.line.saturating_sub(1)
+                    } else {
+                        0
+                    },
                     module,
                     namespace,
                     path,

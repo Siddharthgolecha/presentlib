@@ -564,7 +564,7 @@ presentlib supports native linear and radial gradients that compile into vector 
 .hero-linear p, .hero-radial p { color: white; }
 ```
 
-- **Linear gradients:** Accept angles (`135deg`, `45deg`) or directional keywords (`to right`, `to bottom`, `to top`, `to left`).
+- **Linear gradients:** Accept angles (`135deg`, `45deg`), cardinal directions (`to right`, `to bottom`, `to top`, `to left`), and diagonal corner directions in either order (`to top right` or `to right top`). Corner directions account for the painted box aspect ratio in editable PowerPoint fills and SVG previews.
 - **Radial gradients:** Accept shapes (`circle`, `ellipse`) and center positions (`at X% Y%`, `at center`, `at top left`).
 
 ### Borders and corners

@@ -191,7 +191,10 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.z_index = unset.z_index;
             style.z_index_declared = unset.z_index_declared;
         }
-        "container-type" => style.container_inline_size = unset.container_inline_size,
+        "container-type" => {
+            style.container_inline_size = unset.container_inline_size;
+            style.container_block_size = unset.container_block_size;
+        }
         "container-name" => style.container_names.clone_from(&unset.container_names),
         _ => return false,
     }
@@ -242,6 +245,7 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
             style.border_sides = unset.border_sides;
         }
         "box-shadow" => style.box_shadow = unset.box_shadow,
+        "filter" => style.filter_shadow = unset.filter_shadow,
         "clip-path" => {
             style.clip_inset = unset.clip_inset;
             style.clip_polygon.clone_from(&unset.clip_polygon);
@@ -251,7 +255,10 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
         "transform" => style.transforms.clone_from(&unset.transforms),
         "transform-origin" => style.transform_origin = unset.transform_origin,
         "object-fit" => style.object_fit = unset.object_fit,
-        "object-position" => style.object_position = unset.object_position,
+        "object-position" => {
+            style.object_position = unset.object_position;
+            style.object_position_from_end = unset.object_position_from_end;
+        }
         "caption-side" => style.caption_side = unset.caption_side,
         "accent-color" => style.accent_color = unset.accent_color,
         "smartart" | "-presentlib-smartart" | "smartart-layout" => {

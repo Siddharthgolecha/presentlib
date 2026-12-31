@@ -9,6 +9,13 @@ use serde::{Deserialize, Serialize};
 pub enum RawNode {
     Element(RawElement),
     Text(String),
+    /// Text with source provenance retained for source-aware project scans.
+    LocatedText {
+        text: String,
+        line: usize,
+        col: usize,
+        file: Option<PathBuf>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -39,6 +46,7 @@ pub fn pack_expanded_markup(roots: Vec<RawNode>) -> Vec<ExpandedNode> {
     fn pack(node: RawNode, out: &mut Vec<ExpandedNode>) {
         match node {
             RawNode::Text(text) => out.push(ExpandedNode::Text(text)),
+            RawNode::LocatedText { text, .. } => out.push(ExpandedNode::Text(text)),
             RawNode::Element(element) => {
                 let child_count = element.children.len();
                 for child in element.children {
