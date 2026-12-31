@@ -840,6 +840,7 @@ impl LayoutTree {
                 subgrid_children.into_iter().zip(subgrid_info.items.iter())
             {
                 if !valid_explicit_row_range(&subgrid_info, placement.row_start, placement.row_end)
+                    || placement.row_end > parent_placement.row_end - parent_placement.row_start + 1
                 {
                     push_subgrid_issue(
                         issues,
