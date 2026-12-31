@@ -84,6 +84,8 @@ fn extract(
         metadata: Default::default(),
         sections: Vec::new(),
         custom_shows: Vec::new(),
+        kiosk_mode: false,
+        show_loop: false,
         loaded_fonts: Vec::new(),
         template_pkg: Some(Arc::clone(&template)),
         theme_overrides_template: false,

@@ -45,8 +45,19 @@ pub fn app_props_xml(slide_count: usize, metadata: &DeckMetadata) -> String {
     el.to_document()
 }
 
-pub fn pres_props_xml() -> String {
-    root_with_office_namespaces("p:presentationPr").to_document()
+pub fn pres_props_xml(kiosk_mode: bool, show_loop: bool) -> String {
+    let mut show_pr = El::new("p:showPr");
+    if show_loop {
+        show_pr = show_pr.attr("loop", 1);
+    }
+    if kiosk_mode {
+        show_pr = show_pr.child(El::new("p:kiosk"));
+    }
+    let mut root = root_with_office_namespaces("p:presentationPr");
+    if kiosk_mode || show_loop {
+        root = root.child(show_pr);
+    }
+    root.to_document()
 }
 
 pub fn view_props_xml() -> String {

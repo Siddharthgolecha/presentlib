@@ -79,6 +79,8 @@ pub struct StyledDeck {
     pub sections: Vec<SlideSection>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom_shows: Vec<CustomShow>,
+    pub kiosk_mode: bool,
+    pub show_loop: bool,
     #[serde(default)]
     pub font_faces: Vec<FontFaceRule>,
     #[serde(skip)]
@@ -240,6 +242,8 @@ fn style_deck_with_cascade_budget(
         metadata: deck.metadata.clone(),
         sections: deck.sections.clone(),
         custom_shows: deck.custom_shows.clone(),
+        kiosk_mode: deck.kiosk_mode,
+        show_loop: deck.show_loop,
         font_faces,
         template_pkg: deck.template_pkg.clone(),
         theme_overrides_template: deck.theme_explicit && deck.template_pkg.is_some(),
