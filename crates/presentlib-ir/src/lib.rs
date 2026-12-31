@@ -56,8 +56,8 @@ pub use chart::{
 pub use css::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
     ContainerQuery, ContainerSizeTest, CssImport, Declaration, FontFaceRule, GeneratedSide,
-    Gradient, GradientKind, GradientStop, MediaTest, PseudoClass, RelativeSelector, Shadow,
-    StyleRule, StyleRuleSource, Stylesheet,
+    Gradient, GradientCorner, GradientKind, GradientStop, MediaTest, PseudoClass, RelativeSelector,
+    Shadow, StyleRule, StyleRuleSource, Stylesheet,
 };
 pub use document::{
     Align, Animation, AnimationKind, AnimationTrigger, ArrowHead, BulletItem, BulletMarker,
