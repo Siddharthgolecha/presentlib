@@ -308,7 +308,7 @@ fn css_corner_gradient_uses_magic_corner_on_non_square_editable_panel() {
         "angle {ooxml_angle}: {xml}"
     );
     assert!(xml.contains("<a:gradFill"));
-    assert!(xml.contains("<a:sp>") && !xml.contains("<p:pic>"));
+    assert!(xml.contains("<p:sp>") && !xml.contains("<p:pic>"));
 }
 
 #[test]
@@ -328,16 +328,17 @@ fn native_corner_gradient_uses_slide_and_codeblock_dimensions() {
         </style><slide><codeblock>let value = 1;</codeblock></slide></deck>"#
         );
         let deck = layout(&html, &assets);
+        assert_eq!((deck.width_pt, deck.height_pt), (400.0, 200.0));
         let xml = slide_xml(&render_pptx_bytes(&deck, Some(&assets)).unwrap());
         let doc = roxmltree::Document::parse(&xml).unwrap();
         for scope in ["bg", "sp"] {
             let angles: Vec<f32> = doc
                 .descendants()
                 .filter(|node| {
-                    node.has_tag_name("lin")
+                    node.tag_name().name() == "lin"
                         && node
                             .ancestors()
-                            .any(|ancestor| ancestor.has_tag_name(scope))
+                            .any(|ancestor| ancestor.tag_name().name() == scope)
                 })
                 .map(|node| node.attribute("ang").unwrap().parse::<f32>().unwrap() / 60_000.0)
                 .collect();
@@ -347,5 +348,31 @@ fn native_corner_gradient_uses_slide_and_codeblock_dimensions() {
                 "{corner} {scope}: {angles:?}"
             );
         }
+
+        let codeblock = doc
+            .descendants()
+            .find(|node| {
+                node.tag_name().name() == "sp"
+                    && node.descendants().any(|descendant| {
+                        descendant.tag_name().name() == "cNvPr"
+                            && descendant.attribute("name") == Some("codeblock")
+                    })
+                    && node
+                        .descendants()
+                        .any(|descendant| descendant.tag_name().name() == "gradFill")
+            })
+            .expect("editable codeblock gradient shape");
+        let ext = codeblock
+            .descendants()
+            .find(|node| node.tag_name().name() == "ext")
+            .expect("codeblock shape extent");
+        assert_eq!(
+            ext.attribute("cx").unwrap().parse::<i64>().unwrap(),
+            240 * 12_700
+        );
+        assert_eq!(
+            ext.attribute("cy").unwrap().parse::<i64>().unwrap(),
+            120 * 12_700
+        );
     }
 }
