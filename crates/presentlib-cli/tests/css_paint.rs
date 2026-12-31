@@ -310,3 +310,42 @@ fn css_corner_gradient_uses_magic_corner_on_non_square_editable_panel() {
     assert!(xml.contains("<a:gradFill"));
     assert!(xml.contains("<a:sp>") && !xml.contains("<p:pic>"));
 }
+
+#[test]
+fn native_corner_gradient_uses_slide_and_codeblock_dimensions() {
+    let assets = example_assets();
+    for (corner, expected_angle) in [
+        ("bottom right", 63.435_f32),
+        ("bottom left", 116.565),
+        ("top left", 243.435),
+        ("top right", 296.565),
+    ] {
+        let html = format!(
+            r#"<deck size="400x200"><style>
+            slide {{ padding: 0; background: linear-gradient(to {corner}, red, blue); }}
+            codeblock {{ width: 240pt; height: 120pt; flex-shrink: 0;
+                         background: linear-gradient(to {corner}, red, blue); }}
+        </style><slide><codeblock>let value = 1;</codeblock></slide></deck>"#
+        );
+        let deck = layout(&html, &assets);
+        let xml = slide_xml(&render_pptx_bytes(&deck, Some(&assets)).unwrap());
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        for scope in ["bg", "sp"] {
+            let angles: Vec<f32> = doc
+                .descendants()
+                .filter(|node| {
+                    node.has_tag_name("lin")
+                        && node
+                            .ancestors()
+                            .any(|ancestor| ancestor.has_tag_name(scope))
+                })
+                .map(|node| node.attribute("ang").unwrap().parse::<f32>().unwrap() / 60_000.0)
+                .collect();
+            assert_eq!(angles.len(), 1, "{corner} {scope}: {angles:?}");
+            assert!(
+                (angles[0] - expected_angle).abs() < 0.01,
+                "{corner} {scope}: {angles:?}"
+            );
+        }
+    }
+}

@@ -237,12 +237,16 @@ pub fn no_fill_xml() -> String {
 
 /// `<p:bg>` element for a slide or layout root, or an empty string when it has no background.
 pub fn background_xml(style: &ComputedStyle) -> String {
+    background_xml_for_rect(style, None)
+}
+
+pub fn background_xml_for_rect(style: &ComputedStyle, rect: Option<Rect>) -> String {
     style
         .background
         .as_ref()
         .map(|bg| {
             let bg_pr = El::new("p:bgPr")
-                .raw(fill_xml(bg, 1.0))
+                .raw(fill_xml_for_rect(bg, 1.0, rect))
                 .child(El::new("a:effectLst"));
             format!("    {}\n", El::new("p:bg").child(bg_pr))
         })
