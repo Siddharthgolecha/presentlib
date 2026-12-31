@@ -1,0 +1,58 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:presentlib:sdk:request:v1",
+  "title": "PresentLib version 1 compile request",
+  "description": "The Rust validator additionally checks cross-tree identity, paths, complexity, chart and table structure and host limits.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version","input"],
+  "properties": {
+    "version": {"const":1},
+    "strict": {"type":"boolean","default":false},
+    "require": {"type":"array","maxItems":64,"items":{"type":"string"}},
+    "assets": {"type":"object","maxProperties":64,"additionalProperties":{"type":"string","contentEncoding":"base64"}},
+    "outputs": {"type":"array","maxItems":4,"items":{"enum":["lint","layout","svg","pptx"]}},
+    "input": {"oneOf":[
+      {"type":"object","additionalProperties":false,"required":["type","entry","files"],
+       "properties":{"type":{"const":"source"},"entry":{"type":"string","minLength":1},
+                     "files":{"type":"object","maxProperties":64,"additionalProperties":{"type":"string"}}}},
+      {"type":"object","additionalProperties":false,"required":["type","document"],
+       "properties":{"type":{"const":"document"},"document":{"$ref":"#/$defs/document"}}}
+    ]}
+  },
+  "$defs": {
+    "id":{"type":"string","pattern":"^[A-Za-z0-9_-]+$"},
+    "document":{
+      "type":"object","additionalProperties":false,"required":["version","title","slides"],
+      "properties":{
+        "version":{"const":1},"title":{"type":"string"},
+        "size":{"type":["string","null"]},"author":{"type":["string","null"]},
+        "theme":{"type":["string","null"]},"template":{"type":["string","null"]},
+        "stylesheet":{"type":"string"},
+        "slides":{"type":"array","minItems":1,"maxItems":200,"items":{"$ref":"#/$defs/slide"}}
+      }
+    },
+    "slide":{
+      "type":"object","additionalProperties":false,"required":["id","children"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},"fade":{"type":"boolean"},"notes":{"type":"string"},
+        "layout":{"type":["string","null"]},
+        "children":{"type":"array","items":{"$ref":"#/$defs/element"}}
+      }
+    },
+    "element":{
+      "type":"object","additionalProperties":false,"required":["kind","id"],
+      "properties":{
+        "id":{"$ref":"#/$defs/id"},
+        "kind":{"enum":["h1","p","span","row","column","grid","box","shape","img","table","tr","td","chart","series"]},
+        "text":{"type":"string"},
+        "attrs":{
+          "type":"object",
+          "propertyNames":{"enum":["flex","categories","fill","gap","padding","width","height","align","color","font-size","font-weight","background","src","kind","values","name","animate","columns","position","left","fit","crop","radius","placeholder","font-family","top"]},
+          "additionalProperties":{"type":"string","minLength":1}
+        },
+        "children":{"type":"array","items":{"$ref":"#/$defs/element"}}
+      }
+    }
+  }
+}
