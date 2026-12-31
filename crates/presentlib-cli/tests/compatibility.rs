@@ -28,6 +28,7 @@ fn build_reports_omitted_svg_fallback_effect_without_removing_the_vector() {
     assert!(
         package
             .file_names()
+            .filter_map(Result::ok)
             .any(|name| name.starts_with("ppt/media/") && name.ends_with(".svg"))
     );
 }
