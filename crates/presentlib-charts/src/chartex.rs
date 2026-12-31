@@ -431,7 +431,6 @@ fn chart_series_xml(
                 ChartExQuartileMethod::Exclusive => "exclusive",
             }
         ),
-        ChartExKind::Sunburst => String::new(),
         _ => String::new(),
     };
     let name = xml_escape(options.name.unwrap_or("Value"));
@@ -590,8 +589,7 @@ fn chart_axes_xml(spec: &ChartExSpec, options: ChartExOptions<'_>, theme: &Theme
             category(0, "0.5") + &value_axis.to_xml()
         }
         ChartExKind::Funnel => category(1, "0.06"),
-        ChartExKind::Treemap => String::new(),
-        ChartExKind::Sunburst => String::new(),
+        ChartExKind::Treemap | ChartExKind::Sunburst => String::new(),
         ChartExKind::Histogram => {
             let category = category(1, "0.5");
             let max = histogram_bins(spec)
@@ -755,7 +753,7 @@ fn build_embedded_workbook(sheet: &str) -> Result<Vec<u8>, ChartError> {
             "xl/_rels/workbook.xml.rels",
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"#,
         )?;
-        add("xl/worksheets/sheet1.xml", &sheet)?;
+        add("xl/worksheets/sheet1.xml", sheet)?;
         zip.finish()?;
     }
     Ok(cursor.into_inner())

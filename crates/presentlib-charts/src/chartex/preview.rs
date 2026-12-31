@@ -468,6 +468,7 @@ fn render_histogram(
     out.push_str("</g>\n");
 }
 
+#[allow(clippy::too_many_lines)]
 fn render_box_whisker(
     spec: &ChartExSpec,
     area: Area,
@@ -575,7 +576,7 @@ fn render_box_whisker(
         let median = y_for(summary.median);
         let q3 = y_for(summary.q3);
         let high = y_for(summary.whisker_high);
-        let width = (plot.w / summaries.len() as f32 * 0.5).min(42.0).max(6.0);
+        let width = (plot.w / summaries.len() as f32 * 0.5).clamp(6.0, 42.0);
         let _ = writeln!(
             out,
             "<path class=\"box-whisker-stem\" d=\"M{x:.2},{high:.2} V{low:.2} M{:.2},{high:.2} h{:.2} M{:.2},{low:.2} h{:.2}\" stroke=\"{axis_color}\" fill=\"none\"/>",
