@@ -7,8 +7,8 @@ export async function author(document: DocumentSpec) {
   try {
     const result = await compiler.compileRequest({
       version: 1,
-      input: {type:"document",document},
-      outputs:["pptx","svg","layout"]
+      input: { type: "document", document },
+      outputs: ["pptx", "svg", "layout"],
     });
     if (!result.ok) throw new Error(JSON.stringify(result.diagnostics));
     return result;

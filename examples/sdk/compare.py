@@ -1,4 +1,5 @@
 """Compare package contents while ignoring archive timestamps."""
+
 import sys
 from zipfile import ZipFile
 
