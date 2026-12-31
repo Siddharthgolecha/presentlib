@@ -382,6 +382,9 @@ pub struct ComputedStyle {
     pub grid_span: usize,
     #[serde(default)]
     pub grid_template_columns: Option<Vec<GridTrack>>,
+    /// `grid-template-columns: subgrid`; expanded against the parent grid by layout.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grid_template_columns_subgrid: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_template_columns_repeat: Option<GridAutoRepeat>,
 
@@ -741,6 +744,7 @@ impl ComputedStyle {
             column_gap: 0.0,
             grid_span: 1,
             grid_template_columns: None,
+            grid_template_columns_subgrid: false,
             grid_template_columns_repeat: None,
             flex_wrap_reverse: Default::default(),
             flex_basis: Default::default(),

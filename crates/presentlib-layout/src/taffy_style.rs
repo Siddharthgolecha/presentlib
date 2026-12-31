@@ -11,6 +11,13 @@ use taffy::style::{GridTemplateAreas, GridTemplateRepetition, RepetitionCount};
 use crate::layout_tree::{IntrinsicConstraints, LayoutTree};
 use crate::measure::MeasureCtx;
 
+#[derive(Clone, Copy)]
+pub(crate) struct GridParentContext {
+    columns: usize,
+    column_gap: LengthPercentage,
+    explicit_columns: bool,
+}
+
 pub(crate) fn build_taffy_node(
     tree: &mut LayoutTree,
     styled: &StyledNode,
@@ -18,12 +25,14 @@ pub(crate) fn build_taffy_node(
     parent_areas: Option<&GridAreas>,
     protect_flex_row: bool,
     parent_flex_direction: Option<FlexDirection>,
+    parent_grid: Option<GridParentContext>,
 ) -> NodeId {
     let mut tstyle = to_taffy_style(
         &styled.node,
         &styled.style,
         protect_flex_row,
         parent_flex_direction,
+        parent_grid,
     );
     apply_placement(&mut tstyle, &styled.style, parent_areas);
     apply_math_lengths(tree, &mut tstyle, &styled.style);
@@ -53,6 +62,9 @@ pub(crate) fn build_taffy_node(
             Vec::new(),
             Some(ctx),
             intrinsic_constraints(&styled.style, parent_flex_direction),
+            styled.node.clone(),
+            styled.style.grid_template_columns_subgrid,
+            has_explicit_grid_columns(&styled.node, &styled.style, parent_grid),
         )
     } else {
         let is_stack = styled.style.display == Display::Stack;
@@ -67,6 +79,15 @@ pub(crate) fn build_taffy_node(
                     && child.style.display != Display::None
                     && child.style.flex_grow > 0.0
             });
+        let grid_context = (styled.style.display == Display::Grid).then(|| GridParentContext {
+            columns: if styled.style.grid_template_columns_subgrid {
+                initial_subgrid_column_count(&styled.style, parent_grid.map_or(0, |p| p.columns))
+            } else {
+                explicit_grid_column_count(&styled.node, &styled.style)
+            },
+            column_gap: tstyle.gap.width,
+            explicit_columns: has_explicit_grid_columns(&styled.node, &styled.style, parent_grid),
+        });
         let child_ids: Vec<NodeId> = layout_child_order(styled)
             .into_iter()
             .map(|index| {
@@ -77,6 +98,7 @@ pub(crate) fn build_taffy_node(
                     areas,
                     protect_flex_row,
                     (styled.style.display == Display::Flex).then_some(styled.style.flex_direction),
+                    grid_context,
                 )
             })
             .collect();
@@ -85,6 +107,9 @@ pub(crate) fn build_taffy_node(
             child_ids,
             None,
             intrinsic_constraints(&styled.style, parent_flex_direction),
+            styled.node.clone(),
+            styled.style.grid_template_columns_subgrid,
+            has_explicit_grid_columns(&styled.node, &styled.style, parent_grid),
         )
     }
 }
@@ -139,6 +164,7 @@ fn to_taffy_style(
     style: &ComputedStyle,
     protect_flex_row: bool,
     parent_flex_direction: Option<FlexDirection>,
+    parent_grid: Option<GridParentContext>,
 ) -> Style {
     let mut ts = Style {
         display: match style.display {
@@ -178,7 +204,7 @@ fn to_taffy_style(
     };
     apply_flex_growth(&mut ts, style, protect_flex_row);
     apply_alignment(&mut ts, style);
-    apply_grid(&mut ts, node, style);
+    apply_grid(&mut ts, node, style, parent_grid);
 
     if matches!(node.kind, NodeKind::Connector { .. }) {
         ts.position = taffy::Position::Absolute;
@@ -266,7 +292,12 @@ fn to_justify(value: Justify) -> JustifyContent {
     }
 }
 
-fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
+fn apply_grid(
+    ts: &mut Style,
+    node: &Node,
+    style: &ComputedStyle,
+    parent_grid: Option<GridParentContext>,
+) {
     let gap = |value, is_percentage| {
         if is_percentage {
             percent(value / 100.0)
@@ -281,18 +312,27 @@ fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
     if style.display != Display::Grid {
         return;
     }
-    ts.grid_template_columns = if let Some(ref tracks) = style.grid_template_columns {
-        grid_template(tracks, style.grid_template_columns_repeat.as_ref())
-    } else if style.grid_areas.columns != 0 {
-        Vec::new()
-    } else if let NodeKind::Grid { columns, .. } = &node.kind {
-        columns
-            .iter()
-            .map(|w| minmax(length(0.0_f32), fr(*w)))
-            .collect()
+    if style.grid_template_columns_subgrid {
+        let inherited = parent_grid.map_or(2, |parent| parent.columns);
+        let count = initial_subgrid_column_count(style, inherited).clamp(1, 1024);
+        ts.grid_template_columns = vec![auto(); count];
+        if let Some(parent) = parent_grid {
+            ts.gap.width = parent.column_gap;
+        }
     } else {
-        vec![minmax(length(0.0_f32), fr(1.0_f32)); 2]
-    };
+        ts.grid_template_columns = if let Some(ref tracks) = style.grid_template_columns {
+            grid_template(tracks, style.grid_template_columns_repeat.as_ref())
+        } else if style.grid_areas.columns != 0 {
+            Vec::new()
+        } else if let NodeKind::Grid { columns, .. } = &node.kind {
+            columns
+                .iter()
+                .map(|w| minmax(length(0.0_f32), fr(*w)))
+                .collect()
+        } else {
+            vec![minmax(length(0.0_f32), fr(1.0_f32)); 2]
+        };
+    }
     ts.grid_template_rows = grid_template(
         style.grid_template_rows.as_deref().unwrap_or_default(),
         style.grid_template_rows_repeat.as_ref(),
@@ -335,6 +375,72 @@ fn apply_grid(ts: &mut Style, node: &Node, style: &ComputedStyle) {
         GridFlow::RowDense => GridAutoFlow::RowDense,
         GridFlow::ColumnDense => GridAutoFlow::ColumnDense,
     };
+}
+
+fn explicit_grid_column_count(node: &Node, style: &ComputedStyle) -> usize {
+    let tracks = style.grid_template_columns.as_ref().map_or_else(
+        || match &node.kind {
+            NodeKind::Grid { columns, .. } => columns.len(),
+            _ => 0,
+        },
+        Vec::len,
+    );
+    let repeated = style
+        .grid_template_columns_repeat
+        .as_ref()
+        .map_or(0, |repeat| repeat.tracks.len());
+    tracks
+        .saturating_add(repeated)
+        .max(style.grid_areas.columns)
+        .max(1)
+}
+
+fn has_explicit_grid_columns(
+    node: &Node,
+    style: &ComputedStyle,
+    parent_grid: Option<GridParentContext>,
+) -> bool {
+    if style.grid_template_columns_subgrid {
+        return parent_grid.is_some_and(|parent| parent.explicit_columns);
+    }
+    if style.grid_template_columns_repeat.is_some() {
+        return false;
+    }
+    style
+        .grid_template_columns
+        .as_ref()
+        .is_some_and(|tracks| !tracks.is_empty())
+        || style.grid_areas.columns != 0
+        || (matches!(&node.kind, NodeKind::Grid { .. }) && node.attrs.contains_key("columns"))
+}
+
+fn initial_subgrid_column_count(style: &ComputedStyle, parent_columns: usize) -> usize {
+    let parent_columns = parent_columns.clamp(1, 1024);
+    let line = |line: GridLine| match line {
+        GridLine::Line(value) if value > 0 => Some(value as usize),
+        GridLine::Line(value) => {
+            let line = parent_columns as i32 + 2 + i32::from(value);
+            (line > 0).then_some(line as usize)
+        }
+        GridLine::Auto | GridLine::Span(_) => None,
+    };
+    if let Some([start, end]) = style.grid_column {
+        let span = match (line(start), end) {
+            (Some(start), GridLine::Line(end)) => {
+                line(GridLine::Line(end)).and_then(|end| end.checked_sub(start))
+            }
+            (Some(_), GridLine::Span(span)) | (None, GridLine::Span(span)) => Some(span as usize),
+            _ => None,
+        };
+        if let Some(span) = span.filter(|span| *span > 0) {
+            return span.min(parent_columns);
+        }
+    }
+    if style.grid_span > 1 {
+        style.grid_span.min(parent_columns)
+    } else {
+        parent_columns
+    }
 }
 
 fn grid_template(

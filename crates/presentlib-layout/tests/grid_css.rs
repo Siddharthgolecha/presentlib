@@ -147,3 +147,182 @@ fn auto_repeat_counts_row_tracks_between_explicit_tracks() {
     let heights: Vec<_> = grid.children.iter().map(|node| node.rect.height).collect();
     assert_eq!(heights, [20.0, 50.0, 50.0, 50.0, 20.0]);
 }
+
+#[test]
+fn column_subgrid_aligns_to_parent_tracks_and_inherits_the_parent_gap() {
+    let parent = first_container(
+        r#"<deck><slide>
+        <grid id="parent" style="width:300pt; grid-template-columns:50pt 100pt 130pt; column-gap:8pt">
+            <box id="subgrid" style="display:grid; grid-template-columns:subgrid; grid-column:2/4; column-gap:99pt">
+                <box id="a" style="height:20pt"></box><box id="b" style="height:20pt"></box>
+            </box>
+        </grid></slide></deck>"#,
+    );
+    let subgrid = &parent.children[0];
+    assert_close(subgrid.rect.x, 58.0, "subgrid start");
+    assert_close(subgrid.rect.width, 238.0, "subgrid span width");
+    assert_close(subgrid.children[0].rect.x, 58.0, "first inherited column");
+    assert_close(
+        subgrid.children[0].rect.width,
+        100.0,
+        "first inherited track",
+    );
+    assert_close(
+        subgrid.children[1].rect.x,
+        166.0,
+        "second inherited column and gap",
+    );
+    assert_close(
+        subgrid.children[1].rect.width,
+        130.0,
+        "second inherited track",
+    );
+}
+
+#[test]
+fn auto_placed_subgrid_does_not_move_into_a_sizing_proxy_cell() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:320pt; grid-template-columns:100pt 100pt 100pt; column-gap:10pt; }
+        #before { height:20pt; }
+        #child { grid-column:1; height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="subgrid" style="display:grid; grid-template-columns:subgrid">
+                <box id="child"></box>
+            </box>
+        </box></slide></deck>"#,
+    );
+    let subgrid = &parent.children[1];
+    assert_close(subgrid.rect.x, 110.0, "auto-placed subgrid column");
+    assert_close(subgrid.children[0].rect.x, 110.0, "subgrid child column");
+}
+
+#[test]
+fn nested_auto_placed_subgrids_stay_in_their_resolved_parent_cells() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:320pt; grid-template-columns:100pt 100pt 100pt; column-gap:10pt; }
+        #outer { grid-column:2; }
+        #before { height:20pt; }
+        #nested-child { grid-column:1; height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="outer" style="display:grid; grid-template-columns:subgrid">
+                <box id="inner" style="display:grid; grid-template-columns:subgrid">
+                    <box id="nested-child"></box>
+                </box>
+            </box>
+        </box></slide></deck>"#,
+    );
+    let outer = &parent.children[1];
+    let inner = &outer.children[0];
+    assert_close(outer.rect.x, 110.0, "explicit outer subgrid column");
+    assert_close(inner.rect.x, 110.0, "inner auto-placed subgrid column");
+    assert_close(inner.children[0].rect.x, 110.0, "nested descendant column");
+}
+
+#[test]
+fn subgrid_proxies_do_not_backfill_a_sparse_auto_flow_hole() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:320pt; grid-template-columns:100pt 100pt 100pt; gap:10pt; }
+        #before { grid-column:span 2; height:20pt; }
+        #subgrid { display:grid; grid-template-columns:subgrid; grid-column:span 2; }
+        #descendant { grid-column:1; height:20pt; }
+        #after { height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="subgrid"><box id="descendant"></box></box>
+            <box id="after"></box>
+        </box></slide></deck>"#,
+    );
+    let before = &parent.children[0].rect;
+    let subgrid = &parent.children[1];
+    let after = &parent.children[2].rect;
+    assert_close(before.x, 0.0, "preceding two-column item x");
+    assert_close(before.y, 0.0, "preceding two-column item y");
+    assert_close(subgrid.rect.x, 0.0, "two-column subgrid x");
+    assert_close(subgrid.rect.y, 30.0, "two-column subgrid y");
+    assert_close(after.x, 220.0, "following sibling x");
+    assert_close(after.y, 30.0, "following sibling must remain after subgrid");
+}
+
+#[test]
+fn subgrid_proxy_pinning_preserves_leading_implicit_row_placements() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:210pt; grid-template-columns:100pt 100pt; grid-template-rows:20pt 20pt; gap:10pt; }
+        #before { grid-column:1; grid-row:-4/-3; height:20pt; }
+        #subgrid { display:grid; grid-template-columns:subgrid; grid-column:1/3; }
+        #descendant { grid-column:1; height:20pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="before"></box>
+            <box id="subgrid"><box id="descendant"></box></box>
+        </box></slide></deck>"#,
+    );
+    let before = &parent.children[0].rect;
+    let subgrid = &parent.children[1];
+    assert_close(parent.rect.height, 80.0, "leading implicit row is retained");
+    assert_close(before.y, 0.0, "negative-row sibling");
+    assert_close(subgrid.rect.y, 30.0, "subgrid after leading implicit row");
+    assert_close(subgrid.children[0].rect.y, 30.0, "subgrid descendant row");
+}
+
+#[test]
+fn column_subgrid_descendants_contribute_intrinsic_track_sizes() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:180pt; grid-template-columns:minmax(auto,1fr) minmax(auto,1fr); gap:10pt; }
+        #subgrid { display:grid; grid-template-columns:subgrid; grid-column:1/3; column-gap:70pt; }
+        #first { grid-column:1; min-width:min-content; }
+        #second { grid-column:2; min-width:min-content; }
+        </style><slide>
+        <box id="parent"><box id="subgrid">
+            <box id="first"><p>tiny</p></box>
+            <box id="second"><p>extraordinarilywideword</p></box>
+        </box></box></slide></deck>"#,
+    );
+    let subgrid = &parent.children[0];
+    let narrow = subgrid.children[0].rect;
+    let wide = subgrid.children[1].rect;
+    assert!(
+        wide.width > narrow.width + 30.0,
+        "intrinsic descendant widths were not assigned to their parent columns: {narrow:?}, {wide:?}"
+    );
+    assert_close(
+        wide.x - narrow.x - narrow.width,
+        10.0,
+        "inherited intrinsic-grid gap",
+    );
+}
+
+#[test]
+fn unsupported_column_subgrid_contexts_report_advisories() {
+    let laid = layout_deck(&style_deck(
+        &parse_deck_str(
+            r#"<deck><slide>
+            <box style="display:grid">
+                <box style="display:grid; grid-template-columns:subgrid"><p>content</p></box>
+            </box>
+            <grid style="grid-template-rows:subgrid"></grid>
+            </slide></deck>"#,
+            None,
+        )
+        .unwrap(),
+    ));
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic
+            .message
+            .contains("column subgrid requires explicit parent columns")
+    }));
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic
+            .message
+            .contains("unsupported CSS declaration `grid-template-rows: subgrid`")
+    }));
+}

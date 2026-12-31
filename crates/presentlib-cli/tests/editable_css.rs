@@ -157,6 +157,8 @@ fn svg_and_pptx_geometry_match_browser_reference() {
             [609.97, 269.96, 19.99, 19.99],
         ),
         ("offset", "#785437", [49.99, 444.95, 64.99, 19.99]),
+        ("subgrid-a", "#426b8c", [458.0, 480.0, 100.0, 20.0]),
+        ("subgrid-b", "#8c5b42", [566.0, 480.0, 130.0, 20.0]),
     ];
     let numeric = |element: roxmltree::Node<'_, '_>, name: &str| {
         element.attribute(name).unwrap().parse::<f64>().unwrap()
