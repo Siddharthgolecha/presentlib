@@ -304,6 +304,23 @@ You can define track sizing in CSS with `fr` fraction weights, fixed lengths, pe
 ![Slide 3 of the layout deck: a tall World panel with four headline figures beside four bar-list panels for access to electricity, rural access, internet use and people without electricity, with Sub-Saharan Africa in orange and the other regions in grey](../images/guide/02-layout-and-styling/grid-layout.png)
 *Slide 3: a dashboard placed with `grid-template-areas`. The title states the finding: 88% of people without electricity live in Sub-Saharan Africa.*
 
+### Column subgrids
+
+Use `grid-template-columns: subgrid` when a grid item spans multiple columns and its children should align with those same columns. The child inherits the column gap. Its contents can contribute to the parent's intrinsic track sizes; its row sizing stays independent.
+
+```html
+<grid style="grid-template-columns: minmax(min-content, 1fr) 100pt; gap: 12pt">
+  <box style="display: grid; grid-template-columns: subgrid; grid-column: 1 / 3">
+    <p>Depot</p><p>Queue time</p>
+  </box>
+  <box style="display: grid; grid-template-columns: subgrid; grid-column: 1 / 3">
+    <p>North terminal</p><p>8 minutes</p>
+  </box>
+</grid>
+```
+
+Only explicit parent columns are supported. Row subgrids, subgrid line names, leading implicit parent columns, and horizontal padding, borders or margins on the subgrid itself are not supported. Put horizontal decoration on its children instead.
+
 ---
 
 ## Layering with stack and absolute positioning

@@ -207,6 +207,8 @@ Declare variables in a `:root` rule:
 
 Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.
 
+`grid-template-columns: subgrid` shares the portion of the explicit parent grid spanned by a direct grid child. See [Column subgrids](guide/02-layout-and-styling.md#column-subgrids) for the supported subset.
+
 An explicit `auto` track retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic.
 
 ### Box model and position
