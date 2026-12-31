@@ -120,19 +120,44 @@ pub fn strip_ns(name: &str) -> &str {
 pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {
     let limits = presentlib_ir::security::limits();
     let max_depth = limits.html_depth.clamp(1, 256);
-    let max_nodes = limits.template_nodes;
+    let mut remaining_document_nodes = limits.template_nodes;
+    let mut aggregate_exhausted = false;
+    parse_xml_with_budgets(
+        xml,
+        &mut remaining_document_nodes,
+        None,
+        &mut aggregate_exhausted,
+        max_depth,
+    )
+}
+
+pub(crate) fn parse_xml_with_budgets(
+    xml: &str,
+    remaining_document_nodes: &mut usize,
+    mut remaining_aggregate_nodes: Option<&mut usize>,
+    aggregate_exhausted: &mut bool,
+    max_depth: usize,
+) -> Result<XmlNode, String> {
     let mut reader = NsReader::from_str(xml);
     reader.config_mut().trim_text(false);
     let mut stack: Vec<XmlNode> = Vec::new();
     let mut root: Option<XmlNode> = None;
-    let mut nodes_seen = 0usize;
 
     loop {
         match reader.read_event() {
             Ok(Event::Start(e)) => {
-                nodes_seen += 1;
-                if nodes_seen > max_nodes {
+                if let Some(remaining) = remaining_aggregate_nodes.as_deref_mut()
+                    && *remaining == 0
+                {
+                    *aggregate_exhausted = true;
+                    return Err("XML package node count limit exceeded".into());
+                }
+                if *remaining_document_nodes == 0 {
                     return Err("XML node count limit exceeded".into());
+                }
+                *remaining_document_nodes -= 1;
+                if let Some(remaining) = remaining_aggregate_nodes.as_deref_mut() {
+                    *remaining -= 1;
                 }
                 if stack.len() >= max_depth {
                     return Err("XML nesting depth limit exceeded".into());
@@ -141,9 +166,18 @@ pub fn parse_xml(xml: &str) -> Result<XmlNode, String> {
                 stack.push(node);
             }
             Ok(Event::Empty(e)) => {
-                nodes_seen += 1;
-                if nodes_seen > max_nodes {
+                if let Some(remaining) = remaining_aggregate_nodes.as_deref_mut()
+                    && *remaining == 0
+                {
+                    *aggregate_exhausted = true;
+                    return Err("XML package node count limit exceeded".into());
+                }
+                if *remaining_document_nodes == 0 {
                     return Err("XML node count limit exceeded".into());
+                }
+                *remaining_document_nodes -= 1;
+                if let Some(remaining) = remaining_aggregate_nodes.as_deref_mut() {
+                    *remaining -= 1;
                 }
                 let node = element_from_bytes(&e, &reader)?;
                 if let Some(parent) = stack.last_mut() {
@@ -259,7 +293,7 @@ fn element_from_bytes(
 
 #[cfg(test)]
 mod tests {
-    use super::parse_xml;
+    use super::{parse_xml, parse_xml_with_budgets};
 
     #[test]
     fn unqualified_attribute_lookup_does_not_consume_prefixed_attributes() {
@@ -284,5 +318,38 @@ mod tests {
             parse_xml(xml).unwrap().text_content(),
             "Tea & coffee ☕ & milk & biscuits"
         );
+    }
+
+    #[test]
+    fn per_document_budget_is_enforced_while_nodes_charge_the_aggregate() {
+        let mut aggregate_remaining = 8;
+        let mut document_remaining = 2;
+        let mut aggregate_exhausted = false;
+        assert!(
+            parse_xml_with_budgets(
+                "<r><a/><b/></r>",
+                &mut document_remaining,
+                Some(&mut aggregate_remaining),
+                &mut aggregate_exhausted,
+                8,
+            )
+            .is_err()
+        );
+        assert_eq!(document_remaining, 0);
+        assert_eq!(aggregate_remaining, 6);
+        assert!(!aggregate_exhausted);
+
+        let mut next_document_remaining = 2;
+        assert!(
+            parse_xml_with_budgets(
+                "<r><a/></r>",
+                &mut next_document_remaining,
+                Some(&mut aggregate_remaining),
+                &mut aggregate_exhausted,
+                8,
+            )
+            .is_ok()
+        );
+        assert_eq!(aggregate_remaining, 4);
     }
 }

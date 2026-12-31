@@ -6,6 +6,11 @@
 // this module deliberately does not protect against.
 
 import { base64ToBytes, bytesToBase64 } from "./encoding";
+import {
+  MAX_SVG_RENDERED_ELEMENTS,
+  checkSvgReferenceBudget,
+  type SvgReferenceTarget,
+} from "./svg-budget";
 
 export interface SanitizeResult {
   svg: string;
@@ -25,12 +30,13 @@ export interface SanitizeOptions {
 /** Inputs larger than this (UTF-16 code units) are rejected outright. */
 export const MAX_SVG_INPUT = 8 * 1024 * 1024;
 const MAX_DEPTH = 256;
-const MAX_ELEMENTS = 300_000;
+const MAX_ELEMENTS = MAX_SVG_RENDERED_ELEMENTS;
 const MAX_ATTRS_PARSED = 512;
 const MAX_ATTRS_KEPT = 128;
 const MAX_VALUE_LEN = 1024 * 1024;
 const MAX_NESTED_SVG_PAYLOAD = 2 * 1024 * 1024;
 const MAX_USE = 1024;
+const LOCAL_URL_REFERENCE = /url\(\s*(['"]?)#([^\s'"()\\]*)\1\s*\)/gi;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
@@ -401,6 +407,35 @@ function functionNames(s: string): string[] {
   return names;
 }
 
+function decodedFragmentTarget(value: string): string | null {
+  if (!value.startsWith("#") || value.length === 1) return null;
+  try {
+    return decodeURIComponent(value.slice(1)) || null;
+  } catch {
+    return null;
+  }
+}
+
+function isReferenceIdentifier(value: string): boolean {
+  return /^[A-Za-z0-9_.:-]+$/.test(value);
+}
+
+function normalizeCssUrlTargets(value: string): string {
+  return value.replace(LOCAL_URL_REFERENCE, (match: string, _quote: string, rawId: string) => {
+    const target = decodedFragmentTarget(`#${rawId}`);
+    return target && isReferenceIdentifier(target) ? `url(#${target})` : match;
+  });
+}
+
+function cssUrlTargets(value: string): string[] {
+  const targets: string[] = [];
+  for (const match of value.matchAll(LOCAL_URL_REFERENCE)) {
+    const target = decodedFragmentTarget(`#${match[2] ?? ""}`);
+    if (target) targets.push(target);
+  }
+  return targets;
+}
+
 /* ------------------------------------------------------------------------------------------------ */
 /* Value validation                                                                                  */
 /* ------------------------------------------------------------------------------------------------ */
@@ -471,6 +506,9 @@ interface Frame {
   textCtx: boolean;
   hasId: boolean;
   isRoot: boolean;
+  id: string | null;
+  subtreeElements: number;
+  referenceStart: number;
 }
 
 interface ParsedTag {
@@ -598,20 +636,46 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
   let usedXlink = false;
   let rootClosed = false;
   let elementCount = 0;
+  let renderedElements = 0;
   let useCount = 0;
   let truncated = false;
   let skipName = "";
   let skipDepth = 0;
+  const idTargets = new Map<string, SvgReferenceTarget>();
+  const references: string[] = [];
+  const seenIds = new Set<string>();
+
+  const recordIdTarget = (id: string | null, elements: number, referenceStart: number): void => {
+    if (!id) return;
+    idTargets.set(id, {
+      elements,
+      referenceStart,
+      referenceEnd: references.length,
+    });
+  };
+
+  const closeFrame = (): void => {
+    const frame = stack.pop()!;
+    recordIdTarget(frame.id, frame.subtreeElements, frame.referenceStart);
+    const parent = stack[stack.length - 1];
+    if (parent) {
+      parent.subtreeElements += frame.subtreeElements;
+    }
+  };
 
   const sanitizeAttrs = (
     elem: string,
     attrs: [string, string][],
     isRoot: boolean,
-  ): { text: string; hasXmlns: boolean; hasId: boolean } => {
+  ): { text: string; hasXmlns: boolean; hasId: boolean; id: string | null; referenceStart: number } => {
     let text = "";
     let kept = 0;
     let hasXmlns = false;
     let hasId = false;
+    let id: string | null = null;
+    let hrefTarget: string | null = null;
+    let xlinkHrefTarget: string | null = null;
+    const referenceStart = references.length;
     const seen = new Set<string>();
     for (const [rawName, rawValue] of attrs) {
       const lname = rawName.toLowerCase();
@@ -660,6 +724,19 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
               if (prefix && elem !== "a" && value.startsWith("#")) {
                 value = `#${prefix}${value.slice(1)}`;
               }
+              const target = decodedFragmentTarget(value);
+              if (target && isReferenceIdentifier(target)) {
+                // Emit a plain same-document fragment so browsers and the playback scene filter
+                // agree on the ID represented by percent-encoded hrefs.
+                value = `#${target}`;
+              }
+              if (elem !== "a") {
+                if (name === "href") {
+                  hrefTarget = target;
+                } else {
+                  xlinkHrefTarget = target;
+                }
+              }
             }
             break;
           }
@@ -689,8 +766,13 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
             if (!/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(decoded)) {
               value = null;
               note(`id attribute removed from <${elem}> (invalid value)`);
+            } else if (seenIds.has(decoded)) {
+              value = null;
+              note("duplicate id attribute removed");
             } else {
+              seenIds.add(decoded);
               hasId = true;
+              id = prefix ? prefix + decoded : decoded;
               if (prefix) {
                 value = prefix + decoded;
               }
@@ -729,6 +811,10 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
             } else if (prefix) {
               value = decoded.replace(/url\(\s*(['"]?)#/gi, (_m, q: string) => `url(${q}#${prefix}`);
             }
+            if (value !== null) {
+              value = normalizeCssUrlTargets(value);
+              for (const target of cssUrlTargets(value)) references.push(target);
+            }
         }
       }
       if (value === null) {
@@ -737,7 +823,12 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
       kept++;
       text += ` ${name}="${escapeXml(value)}"`;
     }
-    return { text, hasXmlns, hasId };
+    if (elem !== "a") {
+      // Count both representations so older engines using xlink:href remain within the same bound.
+      if (hrefTarget) references.push(hrefTarget);
+      if (xlinkHrefTarget && xlinkHrefTarget !== hrefTarget) references.push(xlinkHrefTarget);
+    }
+    return { text, hasXmlns, hasId, id, referenceStart };
   };
 
   const onText = (raw: string): void => {
@@ -815,15 +906,13 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
       return;
     }
     if (canon === "use") {
-      // Exponential `use` expansion needs a referenced container that itself contains `use`. Containers
-      // that can be referenced need an id, so refuse `use` under any id-bearing non-root ancestor.
-      if (++useCount > MAX_USE || stack.some((f) => f.hasId && !f.isRoot)) {
-        drop(" (use is limited to top-level, id-free containers)");
+      if (++useCount > MAX_USE) {
+        drop(" (document use limit exceeded)");
         return;
       }
     }
     const isRoot = parent === undefined;
-    const { text, hasXmlns, hasId } = sanitizeAttrs(canon, tag.attrs, isRoot);
+    const { text, hasXmlns, hasId, id, referenceStart } = sanitizeAttrs(canon, tag.attrs, isRoot);
     if (tag.extraAttrs > 0) {
       note(`attribute removed from <${canon}> (too many attributes)`, tag.extraAttrs);
     }
@@ -835,7 +924,13 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
     } else {
       out.push(`<${canon}${text}${tag.selfClosing ? "/>" : ">"}`);
     }
+    renderedElements++;
     if (tag.selfClosing) {
+      recordIdTarget(id, 1, referenceStart);
+      const parent = stack[stack.length - 1];
+      if (parent) {
+        parent.subtreeElements++;
+      }
       if (isRoot) {
         rootClosed = true;
       }
@@ -847,6 +942,9 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
       textCtx: lower === "text" || (parent?.textCtx === true && (lower === "tspan" || lower === "a")),
       hasId,
       isRoot,
+      id,
+      subtreeElements: 1,
+      referenceStart,
     });
   };
 
@@ -861,7 +959,8 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
     for (let k = stack.length - 1; k >= 0; k--) {
       if (stack[k]!.lower === lower) {
         while (stack.length > k) {
-          out.push(`</${stack.pop()!.name}>`);
+          out.push(`</${stack[stack.length - 1]!.name}>`);
+          closeFrame();
         }
         if (stack.length === 0) {
           rootClosed = true;
@@ -933,10 +1032,20 @@ function sanitizeInternal(input: unknown, options: SanitizeOptions, nesting: num
     note("input truncated: too many elements");
   }
   while (stack.length > 0) {
-    out.push(`</${stack.pop()!.name}>`);
+    out.push(`</${stack[stack.length - 1]!.name}>`);
+    closeFrame();
   }
   if (rootSlot < 0) {
     note("no <svg> root element found; replaced with an empty SVG");
+    return finish(EMPTY_SVG, true);
+  }
+  const referenceBudget = checkSvgReferenceBudget(renderedElements, references, idTargets);
+  if (referenceBudget === "cycle") {
+    note("local SVG reference graph contains a cycle; replaced with an empty SVG");
+    return finish(EMPTY_SVG, true);
+  }
+  if (referenceBudget === "over-budget") {
+    note("SVG local-reference budget exceeds 300,000 estimated elements; replaced with an empty SVG");
     return finish(EMPTY_SVG, true);
   }
   if (usedXlink && !rootHasXlinkNs) {

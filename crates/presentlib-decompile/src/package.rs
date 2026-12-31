@@ -8,7 +8,7 @@ use presentlib_ir::{CustomShow, DeckMetadata, SlideSection};
 use zip::ZipArchive;
 
 use crate::DecompileError;
-use crate::xml_util::{XmlNode, parse_xml};
+use crate::xml_util::XmlNode;
 
 use presentlib_ir::security::{limits, read_zip_part};
 
@@ -28,6 +28,7 @@ pub(crate) struct ZoomTargets {
 pub struct PptxPackage<'a> {
     archive: ZipArchive<Cursor<&'a [u8]>>,
     remaining_bytes: u64,
+    remaining_xml_nodes: usize,
     read_failure: Option<String>,
 }
 
@@ -66,6 +67,7 @@ impl<'a> PptxPackage<'a> {
         Ok(Self {
             archive,
             remaining_bytes: limits.zip_total_bytes,
+            remaining_xml_nodes: limits.template_nodes.saturating_mul(8),
             read_failure: None,
         })
     }
@@ -103,10 +105,27 @@ impl<'a> PptxPackage<'a> {
         let Some(text) = self.read_string(path) else {
             return Ok(None);
         };
-        let node = parse_xml(&text).map_err(|msg| DecompileError::Xml {
-            part: path.to_string(),
-            message: msg,
-        })?;
+        let max_depth = limits().html_depth.clamp(1, 256);
+        let mut remaining_document_nodes = limits().template_nodes;
+        let mut aggregate_exhausted = false;
+        let node = match crate::xml_util::parse_xml_with_budgets(
+            &text,
+            &mut remaining_document_nodes,
+            Some(&mut self.remaining_xml_nodes),
+            &mut aggregate_exhausted,
+            max_depth,
+        ) {
+            Ok(node) => node,
+            Err(message) => {
+                if aggregate_exhausted {
+                    self.read_failure = Some(format!("failed to parse ZIP part {path}: {message}"));
+                }
+                return Err(DecompileError::Xml {
+                    part: path.to_string(),
+                    message,
+                });
+            }
+        };
         Ok(Some(node))
     }
 
@@ -413,6 +432,25 @@ mod tests {
         let mut package = PptxPackage::open(&bytes).unwrap();
         package.remaining_bytes = 5;
         assert!(package.read_bytes("part.xml").is_none());
+        assert!(package.check_read_failure().is_err());
+    }
+
+    #[test]
+    fn aggregate_xml_node_budget_spans_package_parts() {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default();
+        for path in ["one.xml", "two.xml", "three.xml", "four.xml"] {
+            writer.start_file(path, options).unwrap();
+            writer.write_all(b"<r/>").unwrap();
+        }
+        let bytes = writer.finish().unwrap().into_inner();
+
+        let mut package = PptxPackage::open(&bytes).unwrap();
+        package.remaining_xml_nodes = 2;
+        assert!(package.read_xml("one.xml").unwrap().is_some());
+        assert!(package.read_xml("two.xml").unwrap().is_some());
+        assert!(package.read_xml("three.xml").is_err());
+        assert!(package.read_xml("four.xml").unwrap().is_none());
         assert!(package.check_read_failure().is_err());
     }
 }

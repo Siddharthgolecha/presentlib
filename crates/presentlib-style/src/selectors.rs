@@ -33,18 +33,23 @@ pub(crate) struct NodeSite<'a> {
     pub(crate) pos: SiblingPos<'a>,
 }
 
-pub(crate) fn matches_complex(sel: &ComplexSelector, site: NodeSite<'_>) -> bool {
-    let mut budget = MAX_SELECTOR_STEPS;
-    matches_prefix(sel, sel.rest.len(), site, None, None, &mut budget)
-}
-
-pub(crate) fn matches_generated(
+pub(crate) fn match_selector(
     sel: &ComplexSelector,
     site: NodeSite<'_>,
-    side: GeneratedSide,
+    generated: Option<GeneratedSide>,
+    work: &mut usize,
 ) -> bool {
-    let mut budget = MAX_SELECTOR_STEPS;
-    matches_prefix(sel, sel.rest.len(), site, Some(side), None, &mut budget)
+    let initial = (*work).min(MAX_SELECTOR_STEPS);
+    let mut budget = initial;
+    let matched = matches_prefix(sel, sel.rest.len(), site, generated, None, &mut budget);
+    *work -= initial - budget;
+    matched && budget != 0
+}
+
+#[cfg(test)]
+fn matches_complex(sel: &ComplexSelector, site: NodeSite<'_>) -> bool {
+    let mut work = MAX_SELECTOR_STEPS;
+    match_selector(sel, site, None, &mut work)
 }
 
 fn matches_prefix(
@@ -96,6 +101,9 @@ fn matches_combinator(
         }),
         Combinator::Descendant => {
             for (i, ancestor) in ancestors.iter().enumerate().rev() {
+                if *budget == 0 {
+                    break;
+                }
                 if boundary.is_some_and(|boundary| std::ptr::eq(boundary, ancestor.node)) {
                     break;
                 }
@@ -119,19 +127,23 @@ fn matches_combinator(
             } else {
                 prior.len()
             };
-            prior
+            let matched = prior
                 .iter()
                 .enumerate()
                 .rev()
                 .take(limit)
                 .any(|(index, sibling)| {
+                    if *budget == 0 {
+                        return true;
+                    }
                     let sibling = NodeSite {
                         node: sibling,
                         ancestors,
                         pos: SiblingPos { index, ..pos },
                     };
                     matches_prefix(sel, steps, sibling, None, boundary, budget)
-                })
+                });
+            matched && *budget != 0
         }
     }
 }
@@ -144,6 +156,16 @@ fn matches_compound(
     budget: &mut usize,
 ) -> bool {
     let node = subject.node;
+    let cost = sel
+        .classes
+        .len()
+        .saturating_mul(node.classes.len().max(1))
+        .saturating_add(sel.pseudos.len());
+    let Some(remaining) = budget.checked_sub(cost) else {
+        *budget = 0;
+        return false;
+    };
+    *budget = remaining;
     if sel.pseudos.iter().find_map(|p| match p {
         PseudoClass::Generated(side) => Some(*side),
         _ => None,
@@ -278,27 +300,33 @@ fn matches_related(
         return false;
     }
     match combinator {
-        Combinator::Child => current
-            .node
-            .children()
-            .iter()
-            .enumerate()
-            .any(|(index, node)| {
-                let mut ancestors = current.ancestors.to_vec();
-                ancestors.push(AncestorRef {
-                    node: current.node,
-                    pos: current.pos,
+        Combinator::Child => {
+            let mut ancestors = current.ancestors.to_vec();
+            ancestors.push(AncestorRef {
+                node: current.node,
+                pos: current.pos,
+            });
+            let matched = current
+                .node
+                .children()
+                .iter()
+                .enumerate()
+                .any(|(index, node)| {
+                    if *budget == 0 {
+                        return true;
+                    }
+                    let site = NodeSite {
+                        node,
+                        ancestors: &ancestors,
+                        pos: SiblingPos {
+                            index,
+                            siblings: current.node.children(),
+                        },
+                    };
+                    matches_related_site(site, target, selector, next_step, boundary, budget)
                 });
-                let site = NodeSite {
-                    node,
-                    ancestors: &ancestors,
-                    pos: SiblingPos {
-                        index,
-                        siblings: current.node.children(),
-                    },
-                };
-                matches_related_site(site, target, selector, next_step, boundary, budget)
-            }),
+            matched && *budget != 0
+        }
         Combinator::Descendant => {
             matches_descendant(current, target, selector, next_step, boundary, budget)
         }
@@ -319,23 +347,29 @@ fn matches_related(
                     matches_related_site(site, target, selector, next_step, boundary, budget)
                 })
         }
-        Combinator::GeneralSibling => current
-            .pos
-            .siblings
-            .iter()
-            .enumerate()
-            .skip(current.pos.index + 1)
-            .any(|(index, node)| {
-                let site = NodeSite {
-                    node,
-                    ancestors: current.ancestors,
-                    pos: SiblingPos {
-                        index,
-                        ..current.pos
-                    },
-                };
-                matches_related_site(site, target, selector, next_step, boundary, budget)
-            }),
+        Combinator::GeneralSibling => {
+            let matched = current
+                .pos
+                .siblings
+                .iter()
+                .enumerate()
+                .skip(current.pos.index + 1)
+                .any(|(index, node)| {
+                    if *budget == 0 {
+                        return true;
+                    }
+                    let site = NodeSite {
+                        node,
+                        ancestors: current.ancestors,
+                        pos: SiblingPos {
+                            index,
+                            ..current.pos
+                        },
+                    };
+                    matches_related_site(site, target, selector, next_step, boundary, budget)
+                });
+            matched && *budget != 0
+        }
     }
 }
 
@@ -350,17 +384,20 @@ fn matches_descendant(
     if *budget == 0 {
         return false;
     }
-    current
+    let mut ancestors = current.ancestors.to_vec();
+    ancestors.push(AncestorRef {
+        node: current.node,
+        pos: current.pos,
+    });
+    let matched = current
         .node
         .children()
         .iter()
         .enumerate()
         .any(|(index, node)| {
-            let mut ancestors = current.ancestors.to_vec();
-            ancestors.push(AncestorRef {
-                node: current.node,
-                pos: current.pos,
-            });
+            if *budget == 0 {
+                return true;
+            }
             let site = NodeSite {
                 node,
                 ancestors: &ancestors,
@@ -371,7 +408,8 @@ fn matches_descendant(
             };
             matches_related_site(site, target, selector, next_step, boundary, budget)
                 || matches_descendant(site, target, selector, next_step, boundary, budget)
-        })
+        });
+    matched && *budget != 0
 }
 
 fn matches_related_site(

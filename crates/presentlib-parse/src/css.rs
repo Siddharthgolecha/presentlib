@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use presentlib_ir::units::parse_pt;
 use presentlib_ir::{
@@ -28,6 +28,20 @@ fn parse_stylesheet_with_origin(
     project: bool,
 ) -> Stylesheet {
     let (cleaned, offsets) = strip_comments_with_offsets(input);
+    let mut checkpoints = vec![(
+        0,
+        SourceSpan {
+            line: first_line,
+            col: 1,
+        },
+    )];
+    for (offset, _) in input.char_indices() {
+        let &(previous, mut position) = checkpoints.last().unwrap();
+        if offset - previous >= 256 {
+            advance_position(&mut position, &input[previous..offset]);
+            checkpoints.push((offset, position));
+        }
+    }
     let mut parser = SheetParser {
         css: &cleaned,
         original: input,
@@ -44,7 +58,8 @@ fn parse_stylesheet_with_origin(
             })
             .ok()
         }),
-        first_line,
+        checkpoints,
+        registered_layers: HashSet::new(),
         sheet: Stylesheet {
             origin: file.map(|file| file.display().to_string()),
             ..Default::default()
@@ -61,7 +76,8 @@ struct SheetParser<'a> {
     original: &'a str,
     offsets: &'a [(usize, usize)],
     base: Option<std::path::PathBuf>,
-    first_line: usize,
+    checkpoints: Vec<(usize, SourceSpan)>,
+    registered_layers: HashSet<String>,
     sheet: Stylesheet,
     saw_non_import_rule: bool,
     anonymous_layer: usize,
@@ -222,6 +238,10 @@ impl SheetParser<'_> {
             } else {
                 name
             };
+            if !layer_name_within_limits(&full_name) {
+                self.notice(input, "CSS layer name exceeds the supported size or depth");
+                return;
+            }
             self.register_layer(&full_name);
             nested.push(full_name);
             self.parse_rules(block, media, &nested, containers, supports);
@@ -330,13 +350,24 @@ impl SheetParser<'_> {
         if names.is_empty() || names.iter().any(|name| !valid_layer_name(name.trim())) {
             return false;
         }
-        for name in names {
-            let full_name = if let Some(parent) = parents.last() {
-                format!("{parent}.{}", name.trim())
-            } else {
-                name.trim().to_owned()
-            };
-            self.register_layer(&full_name);
+        let full_names: Vec<_> = names
+            .into_iter()
+            .map(|name| {
+                if let Some(parent) = parents.last() {
+                    format!("{parent}.{}", name.trim())
+                } else {
+                    name.trim().to_owned()
+                }
+            })
+            .collect();
+        if full_names
+            .iter()
+            .any(|name| !layer_name_within_limits(name))
+        {
+            return false;
+        }
+        for name in full_names {
+            self.register_layer(&name);
         }
         true
     }
@@ -348,7 +379,7 @@ impl SheetParser<'_> {
                 prefix.push('.');
             }
             prefix.push_str(segment);
-            if !self.sheet.layer_order.contains(&prefix) {
+            if self.registered_layers.insert(prefix.clone()) {
                 self.sheet.layer_order.push(prefix.clone());
             }
         }
@@ -363,11 +394,12 @@ impl SheetParser<'_> {
     }
 
     fn span(&self, slice: &str) -> SourceSpan {
-        let mut position = SourceSpan {
-            line: self.first_line,
-            col: 1,
-        };
-        advance_position(&mut position, &self.original[..self.original_offset(slice)]);
+        let offset = self.original_offset(slice);
+        let index = self
+            .checkpoints
+            .partition_point(|&(start, _)| start <= offset);
+        let (start, mut position) = self.checkpoints[index - 1];
+        advance_position(&mut position, &self.original[start..offset]);
         position
     }
 
@@ -547,12 +579,19 @@ fn parse_import(input: &str) -> Option<(String, Option<String>)> {
 }
 
 fn parse_supports_condition(input: &str) -> Option<SupportsCondition> {
+    parse_supports_at_depth(input, 0)
+}
+
+fn parse_supports_at_depth(input: &str, depth: usize) -> Option<SupportsCondition> {
+    if depth >= 32 {
+        return None;
+    }
     let input = input.trim();
     if let Some(parts) = split_supports_operator(input, "or") {
         return Some(SupportsCondition::Or(
             parts
                 .into_iter()
-                .map(parse_supports_condition)
+                .map(|part| parse_supports_at_depth(part, depth + 1))
                 .collect::<Option<_>>()?,
         ));
     }
@@ -560,7 +599,7 @@ fn parse_supports_condition(input: &str) -> Option<SupportsCondition> {
         return Some(SupportsCondition::And(
             parts
                 .into_iter()
-                .map(parse_supports_condition)
+                .map(|part| parse_supports_at_depth(part, depth + 1))
                 .collect::<Option<_>>()?,
         ));
     }
@@ -570,8 +609,9 @@ fn parse_supports_condition(input: &str) -> Option<SupportsCondition> {
             .is_some_and(|prefix| prefix.eq_ignore_ascii_case("not"))
             && rest.chars().next().is_some_and(char::is_whitespace)
     }) {
-        return Some(SupportsCondition::Not(Box::new(parse_supports_condition(
+        return Some(SupportsCondition::Not(Box::new(parse_supports_at_depth(
             rest.trim_start(),
+            depth + 1,
         )?)));
     }
     let inner = input.strip_prefix('(')?.strip_suffix(')')?.trim();
@@ -588,7 +628,7 @@ fn parse_supports_condition(input: &str) -> Option<SupportsCondition> {
             });
         }
     }
-    parse_supports_condition(inner)
+    parse_supports_at_depth(inner, depth + 1)
 }
 
 fn split_supports_operator<'a>(input: &'a str, operator: &str) -> Option<Vec<&'a str>> {
@@ -647,8 +687,13 @@ fn valid_css_property_name(name: &str) -> bool {
             .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '-' | '_'))
 }
 
+fn layer_name_within_limits(name: &str) -> bool {
+    name.len() <= 1024 && name.split('.').take(33).count() <= 32
+}
+
 fn valid_layer_name(name: &str) -> bool {
-    !name.is_empty()
+    layer_name_within_limits(name)
+        && !name.is_empty()
         && name.split('.').all(|segment| {
             !segment.is_empty()
                 && segment
@@ -1366,6 +1411,30 @@ mod tests {
         assert_eq!(sheet.layer_order, ["reset", "theme"]);
         assert_eq!(sheet.rules[0].layer.as_deref(), Some("theme"));
         assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn source_positions_cross_utf8_checkpoints_and_comments() {
+        let prefix = format!("/*{}*/", "é".repeat(200));
+        let css = format!("{prefix} p {{ color: red; }}\n div {{ color: blue; }}");
+        let sheet = parse_stylesheet_at(&css, None, 3);
+        assert_eq!(sheet.sources[0].span, SourceSpan { line: 3, col: 206 });
+        assert_eq!(sheet.sources[1].span, SourceSpan { line: 4, col: 2 });
+    }
+
+    #[test]
+    fn layer_order_accepts_only_bounded_names() {
+        let name = ["layer"; 33].join(".");
+        let sheet = parse_stylesheet(&format!("@layer {name}; @layer theme;"));
+        assert_eq!(sheet.layer_order, ["theme"]);
+        assert_eq!(sheet.diagnostics.len(), 1);
+    }
+
+    #[test]
+    fn supports_conditions_have_a_nesting_ceiling() {
+        let condition = |depth| format!("{}(display: grid)", "not ".repeat(depth));
+        assert!(parse_supports_condition(&condition(31)).is_some());
+        assert!(parse_supports_condition(&condition(32)).is_none());
     }
 
     #[test]

@@ -15,9 +15,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::cascade::{StyleCtx, style_node, supports_condition};
 use crate::computed::{Background, ComputedStyle, Position};
-use crate::layers::ordered_layers;
+use crate::layers::layer_indices;
 use crate::selectors::SiblingPos;
 use crate::values::resolve_custom_properties;
+
+const MAX_CASCADE_WORK_PER_PASS: usize = 8_000_000;
+
+fn work_limit_diagnostic(message: &str) -> Diagnostic {
+    Diagnostic {
+        level: presentlib_ir::DiagnosticLevel::Error,
+        slide: None,
+        node_id: None,
+        span: None,
+        message: message.into(),
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct StyledNode {
@@ -106,13 +118,22 @@ pub fn style_deck_with_container_widths(deck: &Deck, widths: &ContainerWidths) -
 
 /// Re-evaluate container conditions with content sizes from a previous layout pass.
 pub fn style_deck_with_container_sizes(deck: &Deck, sizes: &ContainerSizes) -> StyledDeck {
+    style_deck_with_cascade_budget(deck, sizes, MAX_CASCADE_WORK_PER_PASS)
+}
+
+fn style_deck_with_cascade_budget(
+    deck: &Deck,
+    sizes: &ContainerSizes,
+    budget: usize,
+) -> StyledDeck {
     let mut theme = Theme::by_name(&deck.theme);
     if !deck.theme_explicit
         && let Some(tpl) = &deck.template_pkg
     {
         tpl.apply_to_theme(&mut theme);
     }
-    let (vars, font_faces, diagnostics) = collect_deck_root_inputs(deck);
+    let layers = layer_indices(&deck.stylesheets);
+    let (vars, font_faces, diagnostics) = collect_deck_root_inputs(deck, &layers);
     let empty_vars = crate::values::VarScope::empty();
     let root_scope = resolve_custom_properties(&empty_vars, vars);
     let root_vars = root_scope.into_present_map();
@@ -127,6 +148,7 @@ pub fn style_deck_with_container_sizes(deck: &Deck, sizes: &ContainerSizes) -> S
     let diagnostics = RefCell::new(diagnostics);
     let generated_bytes = Cell::new(0usize);
     let animation_budget = crate::animation::AnimationBudget::new();
+    let cascade_work = Cell::new(budget);
     let source_nodes = crate::native_text::SourceNodes::default();
     let has_generated = has_generated_rules(&deck.stylesheets);
     let counters = RefCell::new(crate::counters::Counters::default());
@@ -135,6 +157,8 @@ pub fn style_deck_with_container_sizes(deck: &Deck, sizes: &ContainerSizes) -> S
     let root_default = root_default_for_deck(deck, &theme);
     let cx = StyleCtx {
         stylesheets: &deck.stylesheets,
+        layers: &layers,
+        cascade_work: &cascade_work,
         vars: &root_scope,
         theme: &theme,
         viewport: deck.size,
@@ -201,13 +225,14 @@ pub fn style_deck_with_container_sizes(deck: &Deck, sizes: &ContainerSizes) -> S
         .collect();
 
     if animation_budget.exhausted() {
-        diagnostics.borrow_mut().push(Diagnostic {
-            level: presentlib_ir::DiagnosticLevel::Error,
-            slide: None,
-            node_id: None,
-            span: None,
-            message: crate::animation::ANIMATION_LIMIT.into(),
-        });
+        diagnostics
+            .borrow_mut()
+            .push(work_limit_diagnostic(crate::animation::ANIMATION_LIMIT));
+    }
+    if cascade_work.get() == 0 {
+        diagnostics
+            .borrow_mut()
+            .push(work_limit_diagnostic("CSS cascade work limit exceeded"));
     }
 
     StyledDeck {
@@ -263,12 +288,12 @@ fn layout_themes(
 
 fn collect_deck_root_inputs(
     deck: &Deck,
+    layers: &HashMap<&str, usize>,
 ) -> (HashMap<String, String>, Vec<FontFaceRule>, Vec<Diagnostic>) {
     let mut vars = HashMap::new();
     let mut important = HashMap::new();
     let mut font_faces = Vec::new();
     let mut diagnostics = deck.diagnostics.clone();
-    let layers = ordered_layers(&deck.stylesheets);
     let supports_theme = Theme::by_name(&deck.theme);
     let mut root_declarations = Vec::new();
     for (sheet_idx, sheet) in deck.stylesheets.iter().enumerate() {
@@ -291,13 +316,10 @@ fn collect_deck_root_inputs(
                     (true, None) => 0,
                     (false, None) => layers.len() + 1,
                     (true, Some(layer)) => layers
-                        .iter()
-                        .position(|name| *name == layer)
+                        .get(layer)
+                        .copied()
                         .map_or(layers.len(), |index| layers.len() - index),
-                    (false, Some(layer)) => layers
-                        .iter()
-                        .position(|name| *name == layer)
-                        .map_or(1, |index| index + 1),
+                    (false, Some(layer)) => layers.get(layer).copied().map_or(1, |index| index + 1),
                 };
                 root_declarations.push((
                     decl.important,
@@ -676,4 +698,43 @@ fn root_default_for_deck(deck: &Deck, theme: &Theme) -> ComputedStyle {
         }
     }
     style
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_ir::{ComplexSelector, CompoundSelector, StyleRule, Stylesheet};
+
+    #[test]
+    fn cascade_pass_shares_one_budget_across_slides() {
+        let mut deck = Deck::default();
+        deck.stylesheets.push(Stylesheet {
+            rules: vec![StyleRule {
+                selectors: vec![ComplexSelector {
+                    head: CompoundSelector::default(),
+                    rest: vec![],
+                }],
+                declarations: vec![],
+                order: 0,
+                layer: None,
+            }],
+            ..Default::default()
+        });
+        for _ in 0..2 {
+            deck.slides.push(presentlib_ir::Slide {
+                hidden: false,
+                name: None,
+                notes: None,
+                rich_notes: None,
+                transition: None,
+                advance: Default::default(),
+                layout: None,
+                root: Node::new("slide", NodeKind::Column { children: vec![] }),
+            });
+        }
+        let result = style_deck_with_cascade_budget(&deck, &ContainerSizes::new(), 5);
+        assert!(result.diagnostics.iter().any(|diagnostic| {
+            diagnostic.level == presentlib_ir::DiagnosticLevel::Error
+                && diagnostic.message == "CSS cascade work limit exceeded"
+        }));
+    }
 }

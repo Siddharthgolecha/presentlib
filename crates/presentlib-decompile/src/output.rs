@@ -124,4 +124,14 @@ mod tests {
         assert_eq!(root.read("original.txt").unwrap(), b"original");
         assert_eq!(root.read("deck.html").unwrap(), b"updated");
     }
+
+    #[test]
+    fn project_output_rejects_a_symlinked_destination() {
+        let root = cap_tempfile::tempdir(cap_std::ambient_authority()).unwrap();
+        root.write("outside.txt", b"keep").unwrap();
+        root.symlink_file("outside.txt", "deck.html").unwrap();
+
+        assert!(write_project_file(&root, "deck.html", b"replace").is_err());
+        assert_eq!(root.read("outside.txt").unwrap(), b"keep");
+    }
 }

@@ -237,14 +237,30 @@ fn safe_download_name(name: &str) -> String {
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> Response {
-    ws.on_upgrade(|socket| handle_socket(socket, state))
+    ws.max_frame_size(1024)
+        .max_message_size(1024)
+        .on_upgrade(|socket| handle_socket(socket, state))
 }
 
 async fn handle_socket(mut socket: WebSocket, state: Arc<AppState>) {
     let mut rx = state.tx.subscribe();
-    while let Ok(msg) = rx.recv().await {
-        if socket.send(Message::Text(msg.into())).await.is_err() {
-            break;
+    loop {
+        tokio::select! {
+            incoming = socket.recv() => match incoming {
+                Some(Ok(Message::Ping(_) | Message::Pong(_))) => {},
+                _ => break,
+            },
+            outgoing = rx.recv() => match outgoing {
+                Ok(msg) => {
+                    if !matches!(tokio::time::timeout(
+                        std::time::Duration::from_secs(5),
+                        socket.send(Message::Text(msg.into()))
+                    ).await, Ok(Ok(()))) {
+                        break;
+                    }
+                }
+                Err(_) => break,
+            },
         }
     }
 }
@@ -425,6 +441,7 @@ mod tests {
         // End-to-end HTTP check through the live axum Router (verifies `/{*path}` syntax and priority)
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
+        let updates = state.tx.clone();
         let server = tokio::spawn(async move {
             let _ = axum::serve(listener, build_router(state, addr)).await;
         });
@@ -488,8 +505,36 @@ mod tests {
         let non_asset = http_get(addr, "/notes.txt").await;
         assert!(non_asset.starts_with("HTTP/1.1 403"), "{non_asset}");
 
+        check_idle_socket_disconnect(addr, &updates).await;
         server.abort();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    async fn check_idle_socket_disconnect(addr: SocketAddr, updates: &broadcast::Sender<String>) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut socket = tokio::net::TcpStream::connect(addr).await.unwrap();
+        let request = format!(
+            "GET /ws HTTP/1.1\r\nHost: {addr}\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n"
+        );
+        socket.write_all(request.as_bytes()).await.unwrap();
+        let mut status = [0; 12];
+        socket.read_exact(&mut status).await.unwrap();
+        assert_eq!(&status, b"HTTP/1.1 101");
+        let wait_until = |count| {
+            let updates = updates.clone();
+            async move {
+                tokio::time::timeout(std::time::Duration::from_secs(2), async {
+                    while updates.receiver_count() != count {
+                        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                    }
+                })
+                .await
+                .unwrap();
+            }
+        };
+        wait_until(1).await;
+        drop(socket);
+        wait_until(0).await;
     }
 
     #[test]

@@ -41,6 +41,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Position implicit CSS gradient stops between their neighboring stops and keep descending explicit positions from reversing the stop order. SVG and editable PowerPoint fills use the same positions.
 - Report unknown built-in icon names as errors with `--fail-on-unsupported` and suggest a known name for simple typos.
 
+### Security
+
+- Bound CSS cascade work across the deck, cap condition and layer nesting, and avoid repeatedly scanning stylesheet prefixes for source locations.
+- Limit aggregate XML tree construction when importing PowerPoint packages, without raising the per-part limit.
+- Bound expanded local SVG references before displaying Playground previews, and close idle Studio WebSockets when the client disconnects.
+
 ## [0.11.0] - 2026-12-31
 
 ### Added

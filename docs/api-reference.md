@@ -91,7 +91,7 @@ Creates `theme.css` and `deck.html` in `DIR`. Existing files are not overwritten
 | `--css FILE` | none | Extra stylesheet. Repeatable. |
 | `--template FILE` | none | Corporate `.pptx`/`.potx` to inherit theme, masters and layouts from. Overrides `<deck template>`. |
 | `-p`, `--port N` | `3030` | Port to listen on |
-| `--host ADDR` | `127.0.0.1` | Address to bind |
+| `--host ADDR` | `127.0.0.1` | Address to bind. Keep the default for private decks: Studio has no authentication or TLS, and a reachable non-loopback binding exposes the preview, download, and project assets to other clients. |
 
 Starts the Studio at `http://127.0.0.1:3030`. It watches the deck's directory (recursively) for changes to `.html`, `.htm`, `.css`, `.pcss`, `.js`, `.json` and `.csv` files, then rebuilds and refreshes the preview over a WebSocket. A rebuild error is printed and shown in the Studio. The Studio can download the `.pptx` (`/api/download.pptx`).
 

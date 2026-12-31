@@ -90,6 +90,64 @@ describe("sanitizeSvg: valid compiler output is preserved", () => {
     expect(r.removed).toEqual([]);
   });
 
+  it("keeps prefixed local <use> targets connected", () => {
+    const r = sanitizeSvg('<svg><defs><g id="mark"><path d="M0 0"/></g></defs><use href="#mark"/></svg>', { idPrefix: "slide-1-" });
+    expect(r.svg).toContain('id="slide-1-mark"');
+    expect(r.svg).toContain('href="#slide-1-mark"');
+    expect(r.removed).toEqual([]);
+  });
+
+  it("preserves nested acyclic <use> references", () => {
+    const r = sanitizeSvg('<svg><defs><g id="leaf"><rect width="2" height="3"/></g><g id="branch"><use href="#leaf"/></g></defs><use href="#branch"/></svg>');
+    expect(r.svg).toContain('<g id="branch"><use href="#leaf"/></g>');
+    expect(r.svg).toContain('<use href="#branch"/>');
+    expect(r.removed).toEqual([]);
+  });
+
+  it("accounts for legacy xlink:href references", () => {
+    const r = sanitizeSvg('<svg xmlns:xlink="http://www.w3.org/1999/xlink"><defs><rect id="mark" width="2" height="3"/></defs><use xlink:href="#mark"/></svg>');
+    expect(r.svg).toContain('xlink:href="#mark"');
+    expect(r.removed).toEqual([]);
+  });
+
+  it("preserves use inside a CSS-referenced clip path", () => {
+    const r = sanitizeSvg('<svg><defs><rect id="shape" width="4" height="5"/><clipPath id="clip"><use href="#shape"/></clipPath></defs><rect clip-path="url(#clip)" width="20" height="20"/></svg>');
+    expect(r.svg).toContain('<clipPath id="clip"><use href="#shape"/></clipPath>');
+    expect(r.svg).toContain('clip-path="url(#clip)"');
+    expect(r.removed).toEqual([]);
+  });
+
+  it("applies reference accounting inside nested SVG data images", () => {
+    const inner = encodeURIComponent('<svg><defs><rect id="shape" width="2" height="3"/><g id="branch"><use href="#shape"/></g></defs><use href="#branch"/></svg>');
+    const r = sanitizeSvg(`<svg><image href="data:image/svg+xml;charset=utf-8,${inner}"/></svg>`);
+    const match = /href="data:image\/svg\+xml;base64,([^"]+)"/.exec(r.svg);
+    expect(match).not.toBeNull();
+    const decoded = new TextDecoder().decode(base64ToBytes(match![1]!)!);
+    expect(decoded).toContain('<g id="branch"><use href="#shape"/></g>');
+    expect(decoded).toContain('<use href="#branch"/>');
+    expect(r.removed).toEqual([]);
+  });
+
+  it("keeps the first duplicate id and removes later duplicate id attributes", () => {
+    const r = sanitizeSvg('<svg><defs><rect id="shape" width="4"/><rect id="shape" width="8"/></defs><use href="#shape"/></svg>');
+    expect((r.svg.match(/id="shape"/g) ?? [])).toHaveLength(1);
+    expect(r.svg).toContain('<use href="#shape"/>');
+    expect(r.removed).toContain("duplicate id attribute removed");
+  });
+
+  it("normalizes percent-encoded href fragments for reference accounting and playback", () => {
+    const r = sanitizeSvg('<svg><defs><rect id="mark" width="4" height="5"/></defs><use href="#%6Dark"/></svg>');
+    expect(r.svg).toContain('href="#mark"');
+    expect(r.removed).toEqual([]);
+  });
+
+  it("normalizes percent-encoded CSS url targets for playback", () => {
+    const r = sanitizeSvg('<svg><defs><rect id="shape" width="4" height="5"/><clipPath id="clip"><use href="#shape"/></clipPath></defs><rect clip-path="URL( \'#%63lip\' )" width="10" height="10"/></svg>');
+    expect(r.svg).toContain('<use href="#shape"/>');
+    expect(r.svg).toContain('clip-path="url(#clip)"');
+    expect(r.removed).toEqual([]);
+  });
+
   it("keeps a safe style attribute and filters the unsafe part", () => {
     const r = sanitizeSvg('<svg><rect style="fill: red; behavior: x; stroke:url(http://e/x); opacity:.5" width="1"/></svg>');
     expect(r.svg).toContain('style="fill:red;opacity:.5"');

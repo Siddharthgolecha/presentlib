@@ -14,8 +14,7 @@ use crate::declarations::{
     AttrContext, CascadePass, TypographyOverrides, apply_declaration, apply_html_attrs,
     apply_kind_defaults,
 };
-use crate::layers::ordered_layers;
-use crate::selectors::{AncestorRef, NodeSite, SiblingPos, matches_complex, matches_generated};
+use crate::selectors::{AncestorRef, NodeSite, SiblingPos, match_selector};
 use crate::smartart::{lower_css_smartart, style_explicit_smartart};
 use crate::values::{VarScope, contains_var, expand_vars, resolve_custom_properties};
 use crate::{ComputedStyle, Display, StyledNode};
@@ -24,6 +23,8 @@ use crate::{ComputedStyle, Display, StyledNode};
 #[derive(Clone, Copy)]
 pub(crate) struct StyleCtx<'a> {
     pub(crate) stylesheets: &'a [Stylesheet],
+    pub(crate) layers: &'a HashMap<&'a str, usize>,
+    pub(crate) cascade_work: &'a Cell<usize>,
     pub(crate) vars: &'a VarScope<'a>,
     pub(crate) theme: &'a Theme,
     pub(crate) viewport: SlideSize,
@@ -93,11 +94,15 @@ struct CascadeInput<'a> {
     parent: &'a ComputedStyle,
 }
 
-fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) -> usize {
+fn cascade_layer_order(
+    layer: Option<&str>,
+    important: bool,
+    layers: &HashMap<&str, usize>,
+) -> usize {
     let Some(layer) = layer else {
         return if important { 0 } else { layers.len() + 1 };
     };
-    let index = layers.iter().position(|name| *name == layer).unwrap_or(0);
+    let index = layers.get(layer).copied().unwrap_or(0);
     if important {
         layers.len() - index
     } else {
@@ -297,13 +302,24 @@ pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -
 }
 
 impl StyleCtx<'_> {
+    fn charge_cascade_work(&self, cost: usize) -> bool {
+        let remaining = self.cascade_work.get().saturating_sub(cost);
+        self.cascade_work.set(remaining);
+        remaining != 0
+    }
+
     /// Collect declarations of every rule matching the node at `site`, sorted by
     /// `(important, specificity, sheet_idx, rule_order)`.
     fn matching_declarations(&self, site: NodeSite<'_>) -> Vec<MatchedDecl<'_>> {
         let mut matched = Vec::new();
-        let layers = ordered_layers(self.stylesheets);
+        if !self.charge_cascade_work(self.stylesheets.len()) {
+            return matched;
+        }
         for (sheet_idx, sheet) in self.stylesheets.iter().enumerate() {
             for rule in &sheet.rules {
+                if !self.charge_cascade_work(1) {
+                    return Vec::new();
+                }
                 let source = sheet.sources.get(rule.order);
                 if source.is_some_and(|source| {
                     !source.applies(self.viewport.width_pt, self.viewport.height_pt)
@@ -328,11 +344,12 @@ impl StyleCtx<'_> {
                 }
                 let mut best_spec: Option<(u32, u32, u32)> = None;
                 for sel in &rule.selectors {
-                    let matches = if let Some(side) = self.generated {
-                        matches_generated(sel, site, side)
-                    } else {
-                        matches_complex(sel, site)
-                    };
+                    let mut work = self.cascade_work.get();
+                    let matches = match_selector(sel, site, self.generated, &mut work);
+                    self.cascade_work.set(work);
+                    if work == 0 {
+                        return Vec::new();
+                    }
                     if matches {
                         let spec = sel.specificity();
                         if best_spec.is_none_or(|b| spec > b) {
@@ -341,6 +358,9 @@ impl StyleCtx<'_> {
                     }
                 }
                 if let Some(specificity) = best_spec {
+                    if !self.charge_cascade_work(rule.declarations.len()) {
+                        return Vec::new();
+                    }
                     if source.is_some_and(|source| {
                         !source
                             .supports
@@ -361,7 +381,7 @@ impl StyleCtx<'_> {
                             layer_order: cascade_layer_order(
                                 rule.layer.as_deref(),
                                 decl.important,
-                                &layers,
+                                self.layers,
                             ),
                             specificity,
                             sheet_idx,

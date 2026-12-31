@@ -144,6 +144,8 @@ pub fn from_core(diagnostic: &CoreDiagnostic, entry: &str) -> Diagnostic {
         ("missing-font", rest.trim())
     } else if let Some(rest) = message.strip_prefix("missing-asset:") {
         ("missing-asset", rest.trim())
+    } else if message == "CSS cascade work limit exceeded" {
+        ("limit-exceeded", message)
     } else if message.contains("overflows") {
         ("layout-overflow", message)
     } else if message.contains("unrecognized LaTeX command") {
