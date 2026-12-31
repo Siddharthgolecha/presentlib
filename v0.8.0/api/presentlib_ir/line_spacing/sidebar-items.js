@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["LAST_LINE_DESCENT","MIN_LINE_HEIGHT","SINGLE_SPACING"],"fn":["first_baseline","line_height_for_spc_pct","spc_pct_for_line_height","text_block_height"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_BYTES","TIMEOUT"],"fn":["read_limited","run","run_with_timeout","stop"]};

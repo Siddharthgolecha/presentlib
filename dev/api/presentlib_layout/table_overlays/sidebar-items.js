@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["data_bar_frames","overlay_color","sparkline_points"],"struct":["DataBarFrames"]};

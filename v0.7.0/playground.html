@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Playground - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="HTML Reference" href="html-reference.html" /><link rel="prev" title="10. Cookbook" href="guide/10-cookbook.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Playground"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#using-it">Using it</a></li>
+<li><a class="reference internal" href="#features">Features</a></li>
+<li><a class="reference internal" href="#which-compiler-runs">Which compiler runs</a></li>
+<li><a class="reference internal" href="#supported-subset">Supported subset</a></li>
+<li><a class="reference internal" href="#browser-preview-versus-powerpoint">Browser preview versus PowerPoint</a></li>
+<li><a class="reference internal" href="#sharing-and-privacy">Sharing and privacy</a></li>
+<li><a class="reference internal" href="#limits">Limits</a></li>
+<li><a class="reference internal" href="#keyboard-shortcuts">Keyboard shortcuts</a></li>
+<li><a class="reference internal" href="#troubleshooting">Troubleshooting</a></li>
+<li><a class="reference internal" href="#browser-support">Browser support</a></li>
+<li><a class="reference internal" href="#deployment">Deployment</a><ul>
+<li><a class="reference internal" href="#continuous-integration">Continuous integration</a></li>
+<li><a class="reference internal" href="#build-by-hand">Build by hand</a></li>
+<li><a class="reference internal" href="#local-development">Local development</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Playground</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="playground">
+<h1>Playground<a class="headerlink" href="#playground" title="Link to this heading">#</a></h1>
+<p>The playground is an in-browser editor for presentlib decks. You type slide HTML and CSS, and a live
+SVG preview updates as you type. When you are happy with a deck, you download a native, editable
+<code class="docutils literal notranslate"><span class="pre">.pptx</span></code>. Everything runs in your browser tab. The compiler is the real presentlib Rust compiler,
+compiled to WebAssembly.</p>
+<p><strong>Open it:</strong> <a class="reference external" href="https://siddharthgolecha.github.io/presentlib/playground/">https://siddharthgolecha.github.io/presentlib/playground/</a></p>
+<div class="warning admonition">
+<p class="admonition-title">Experimental</p>
+<p>The playground is experimental, like the rest of presentlib. It tracks the <code class="docutils literal notranslate"><span class="pre">main</span></code> branch, so the
+compiler can change at any commit. The preview is not PowerPoint: always open the exported <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>
+and review it before you share it. See <a class="reference internal" href="#browser-preview-versus-powerpoint">Browser preview versus PowerPoint</a>.</p>
+</div>
+<section id="using-it">
+<h2>Using it<a class="headerlink" href="#using-it" title="Link to this heading">#</a></h2>
+<ol class="arabic simple">
+<li><p>Pick an example from the examples menu, or start from the default deck.</p></li>
+<li><p>Edit <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> (and <code class="docutils literal notranslate"><span class="pre">styles.css</span></code> or other text files in the project). The preview recompiles
+shortly after you stop typing.</p></li>
+<li><p>Read the problems list. Each diagnostic has a severity, a stable code, and a file, line and column
+you can jump to. Compile errors never break the page: the last good preview stays visible and is
+marked as stale.</p></li>
+<li><p>Export when ready: <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>, the current slide as SVG, all slides as SVG, the source, or a <code class="docutils literal notranslate"><span class="pre">.zip</span></code>
+of the whole project.</p></li>
+</ol>
+</section>
+<section id="features">
+<h2>Features<a class="headerlink" href="#features" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Multi-file projects: <code class="docutils literal notranslate"><span class="pre">deck.html</span></code>, CSS files and other text files, plus images and fonts you add.</p></li>
+<li><p>HTML and CSS editor with syntax highlighting, tag and property completion, inline diagnostics and
+search. The completion data is generated from the compiler’s own documentation and sources, and CI
+fails if it drifts.</p></li>
+<li><p>Slide preview with thumbnails, zoom, fullscreen and a layout-box overlay.</p></li>
+<li><p>Verified examples. Every bundled example compiles in WebAssembly without errors.</p></li>
+<li><p>Problems panel with diagnostics from the compiler: errors, warnings, layout overflow and unsupported
+features.</p></li>
+<li><p>Export to <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>, SVG, source and project <code class="docutils literal notranslate"><span class="pre">.zip</span></code>; import a <code class="docutils literal notranslate"><span class="pre">.zip</span></code> back in.</p></li>
+<li><p>Local persistence: your project is stored in the browser (IndexedDB, with fallbacks) and restored on the next
+visit.</p></li>
+<li><p>Light and dark themes, keyboard operation and a layout for narrow screens.</p></li>
+</ul>
+</section>
+<section id="which-compiler-runs">
+<h2>Which compiler runs<a class="headerlink" href="#which-compiler-runs" title="Link to this heading">#</a></h2>
+<p>The playground is built from the <code class="docutils literal notranslate"><span class="pre">main</span></code> branch and published after each successful build, so it runs a
+<strong>development build</strong> of the compiler. The footer shows the compiler version and the commit it was
+built from. The same information is in <code class="docutils literal notranslate"><span class="pre">build-info.json</span></code> next to the page, for example
+<a class="reference external" href="https://siddharthgolecha.github.io/presentlib/playground/build-info.json">https://siddharthgolecha.github.io/presentlib/playground/build-info.json</a>.</p>
+<p>Release-specific compilers are not available yet. The planned layout is one directory per release next
+to the development build:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">playground/             development build of main (what you get today)
+</span><span data-line="2">playground/v0.4.0/      planned: the compiler of a release, built from its tag
+</span><span data-line="3">playground/versions.json  planned: the list the page would use for a version picker
+</span></pre></div>
+</div>
+<p>This is a plan, not a feature. Nothing publishes <code class="docutils literal notranslate"><span class="pre">playground/&lt;version&gt;/</span></code> today. The publishing script
+replaces only <code class="docutils literal notranslate"><span class="pre">playground/</span></code> and the docs publisher does not touch it (see
+<a class="reference internal" href="#deployment">Deployment</a>).</p>
+</section>
+<section id="supported-subset">
+<h2>Supported subset<a class="headerlink" href="#supported-subset" title="Link to this heading">#</a></h2>
+<p>The playground is the WebAssembly build of the compiler, so it supports a subset of the full language:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Area</p></th>
+<th class="head"><p>In the playground</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>HTML and CSS</p></td>
+<td><p>The same parser, cascade and layout as the CLI, including Flexbox, Grid, tables, charts, shapes, equations and diagrams that need no external tool</p></td>
+</tr>
+<tr class="row-odd"><td><p>Scripting</p></td>
+<td><p><strong>Not available.</strong> <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, <code class="docutils literal notranslate"><span class="pre">p-if</span></code> and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> are not processed. See <a class="reference internal" href="js-templates.html"><span class="std std-doc">JavaScript and templates</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>File system</p></td>
+<td><p><strong>None.</strong> There is no base directory. <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">href&gt;</span></code> and templates cannot read files. Put text files in the project and add images and fonts through the editor</p></td>
+</tr>
+<tr class="row-odd"><td><p>Fonts</p></td>
+<td><p>Only the <strong>bundled</strong> fonts, plus fonts you add. Operating-system fonts are never used</p></td>
+</tr>
+<tr class="row-even"><td><p>External diagram engines</p></td>
+<td><p>Not available. The default diagram provider is used</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>If a deck needs scripts or data files, expand it with the CLI or Python first and paste the expanded
+HTML. The <a class="reference internal" href="guide/08-integration.html#webassembly"><span class="std std-ref">integration guide</span></a> explains the trade-offs.</p>
+</section>
+<section id="browser-preview-versus-powerpoint">
+<h2>Browser preview versus PowerPoint<a class="headerlink" href="#browser-preview-versus-powerpoint" title="Link to this heading">#</a></h2>
+<p>The preview is an SVG drawn from the same layout the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> is built from, but a browser and
+PowerPoint are different renderers. Expect these differences.</p>
+<p><strong>Fonts.</strong> The browser has no Calibri, Cambria or Helvetica. The compiler measures and draws text
+with bundled open-licence substitutes, and writes the font name <strong>you asked for</strong> into the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>.
+On a machine that has the real font, PowerPoint uses it.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>CSS family requested</p></th>
+<th class="head"><p>Preview and layout use</p></th>
+<th class="head"><p>Name written to the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Helvetica</span> <span class="pre">Neue</span></code>, <code class="docutils literal notranslate"><span class="pre">Helvetica</span></code>, <code class="docutils literal notranslate"><span class="pre">Arial</span></code>, <code class="docutils literal notranslate"><span class="pre">sans-serif</span></code>, unknown families</p></td>
+<td><p>Liberation Sans</p></td>
+<td><p>the requested name</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Calibri</span></code></p></td>
+<td><p>Carlito</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Calibri</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Cambria</span></code></p></td>
+<td><p>Caladea</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Cambria</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Times</span> <span class="pre">New</span> <span class="pre">Roman</span></code>, <code class="docutils literal notranslate"><span class="pre">Georgia</span></code>, <code class="docutils literal notranslate"><span class="pre">serif</span></code></p></td>
+<td><p>Liberation Serif</p></td>
+<td><p>the requested name</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Menlo</span></code>, <code class="docutils literal notranslate"><span class="pre">Consolas</span></code>, <code class="docutils literal notranslate"><span class="pre">Courier</span> <span class="pre">New</span></code>, <code class="docutils literal notranslate"><span class="pre">monospace</span></code></p></td>
+<td><p>Liberation Mono</p></td>
+<td><p>the requested name</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The table is the contract in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.7.0/playground/CONTRACT.md#fonts"><code class="docutils literal notranslate"><span class="pre">playground/CONTRACT.md</span></code></a>, which is
+authoritative. The <code class="docutils literal notranslate"><span class="pre">fonts.substituted</span></code> field of a compile result tells you which substitutions happened.</p>
+<p><strong>Text metrics.</strong> The substitutes are metric-compatible with the fonts they replace in the common cases
+(Carlito with Calibri, Liberation with Arial, Times New Roman and Courier New), so line breaks usually match.
+A font that is not on that list can have different widths in PowerPoint, so text can wrap or overflow
+differently. Check dense slides in PowerPoint.</p>
+<p><strong>Effects.</strong> Shadows, glows, gradients, blend modes and SmartArt can look different from the SVG,
+because PowerPoint draws its own versions. Treat the preview as a layout check and the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> as the
+deliverable.</p>
+<p><strong>Exported SVG.</strong> Downloaded SVG files contain the sanitised preview markup. They refer to font
+families by name and do not embed the font files.</p>
+</section>
+<section id="sharing-and-privacy">
+<h2>Sharing and privacy<a class="headerlink" href="#sharing-and-privacy" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Nothing leaves your browser.</strong> The page has no backend. Your source, images and fonts are compiled
+in a Web Worker in your tab, stored in your browser’s local storage and never uploaded. The page’s
+Content Security Policy forbids connections to other origins.</p></li>
+<li><p><strong>Sharing is explicit.</strong> The <em>Share</em> action encodes the text files into the URL fragment
+(<code class="docutils literal notranslate"><span class="pre">#p=...</span></code>), which browsers do not send to servers. Nothing is shared until you copy that link. A
+link carries at most 8 KiB of data, and the page tells you when a project does not fit. Images and
+fonts are not part of a link; use the project <code class="docutils literal notranslate"><span class="pre">.zip</span></code> for those.</p></li>
+<li><p><strong>Opening a shared link</strong> shows the decoded project. Size limits apply after decompression.</p></li>
+<li><p><strong>Reset</strong> clears the stored project.</p></li>
+</ul>
+</section>
+<section id="limits">
+<h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">#</a></h2>
+<p>The compiler enforces these limits and reports them as <code class="docutils literal notranslate"><span class="pre">limit-exceeded</span></code> diagnostics instead of crashing
+the tab:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Limit</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Text source per request (all text files together)</p></td>
+<td><p>2 MiB</p></td>
+</tr>
+<tr class="row-odd"><td><p>Slides</p></td>
+<td><p>200</p></td>
+</tr>
+<tr class="row-even"><td><p>Image and font assets (per file / total / count)</p></td>
+<td><p>16 MiB / 64 MiB / 512</p></td>
+</tr>
+<tr class="row-odd"><td><p>Layout nodes</p></td>
+<td><p>100 000</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A compile that runs longer than 10 seconds is stopped: the worker is restarted, your assets and fonts
+are re-registered, and a <code class="docutils literal notranslate"><span class="pre">compile-timeout</span></code> diagnostic is shown. A WebAssembly trap is handled the
+same way and shows <code class="docutils literal notranslate"><span class="pre">internal-panic</span></code>. Your text is never lost in either case.</p>
+<p>The compiler stops at 100 nested elements with an <code class="docutils literal notranslate"><span class="pre">html-parse</span></code> error. The editor has a lower
+practical limit of its own: at around 20 000 nested elements the syntax highlighter overflows the
+browser’s call stack, so the edit never reaches the compiler and the preview stays on the last good
+version. Nothing is lost and undo restores the editor. This is a known limitation of the editor
+library, not of the compiler.</p>
+</section>
+<section id="keyboard-shortcuts">
+<h2>Keyboard shortcuts<a class="headerlink" href="#keyboard-shortcuts" title="Link to this heading">#</a></h2>
+<p>Page shortcuts work everywhere on the page. The editor adds its own, listed second. Press <code class="docutils literal notranslate"><span class="pre">?</span></code> outside
+the editor to open the shortcut list in the app.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Keys</p></th>
+<th class="head"><p>Action</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">Enter</span></code></p></td>
+<td><p>Compile now, without waiting for the debounce</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">S</span></code></p></td>
+<td><p>Save the project to browser storage</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">K</span></code></p></td>
+<td><p>Open the examples</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">Shift</span></code> + <code class="docutils literal notranslate"><span class="pre">E</span></code></p></td>
+<td><p>Open the export menu</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Alt</span></code> + <code class="docutils literal notranslate"><span class="pre">←</span></code>, <code class="docutils literal notranslate"><span class="pre">Alt</span></code> + <code class="docutils literal notranslate"><span class="pre">→</span></code></p></td>
+<td><p>Previous, next slide</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Alt</span></code> + <code class="docutils literal notranslate"><span class="pre">=</span></code>, <code class="docutils literal notranslate"><span class="pre">Alt</span></code> + <code class="docutils literal notranslate"><span class="pre">-</span></code>, <code class="docutils literal notranslate"><span class="pre">Alt</span></code> + <code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+<td><p>Zoom in, zoom out, fit to window</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">?</span></code></p></td>
+<td><p>Show the shortcut list (when not typing in a field)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">←</span></code>, <code class="docutils literal notranslate"><span class="pre">→</span></code>, <code class="docutils literal notranslate"><span class="pre">Page</span> <span class="pre">Up</span></code>, <code class="docutils literal notranslate"><span class="pre">Page</span> <span class="pre">Down</span></code>, <code class="docutils literal notranslate"><span class="pre">Space</span></code>, <code class="docutils literal notranslate"><span class="pre">Home</span></code>, <code class="docutils literal notranslate"><span class="pre">End</span></code></p></td>
+<td><p>Navigate slides while the preview has focus</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Editor shortcuts:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Keys</p></th>
+<th class="head"><p>Action</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">Z</span></code>, <code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">Shift</span></code> + <code class="docutils literal notranslate"><span class="pre">Z</span></code></p></td>
+<td><p>Undo, redo</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">F</span></code></p></td>
+<td><p>Search in the file</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code> + <code class="docutils literal notranslate"><span class="pre">Space</span></code></p></td>
+<td><p>Open completion</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Ctrl</span></code>/<code class="docutils literal notranslate"><span class="pre">Cmd</span></code> + <code class="docutils literal notranslate"><span class="pre">.</span></code> or <code class="docutils literal notranslate"><span class="pre">F8</span></code></p></td>
+<td><p>Jump to the next diagnostic</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Tab</span></code>, <code class="docutils literal notranslate"><span class="pre">Shift</span></code> + <code class="docutils literal notranslate"><span class="pre">Tab</span></code></p></td>
+<td><p>Indent, outdent</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Esc</span></code>, then <code class="docutils literal notranslate"><span class="pre">Tab</span></code></p></td>
+<td><p>Leave the editor and move focus to the next control (keyboard users)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="troubleshooting">
+<h2>Troubleshooting<a class="headerlink" href="#troubleshooting" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Symptom</p></th>
+<th class="head"><p>What to try</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Status stays on <em>Loading compiler</em> or shows <em>Failed</em></p></td>
+<td><p>Reload. The WebAssembly module (a few MiB) could not be fetched or instantiated. Check that your browser meets the <a class="reference internal" href="#browser-support">requirements</a> and that no extension blocks WebAssembly or workers.</p></td>
+</tr>
+<tr class="row-odd"><td><p>The preview is marked <em>stale</em></p></td>
+<td><p>The last compile had an error. Open the problems list and fix the first error. The previous good preview stays visible meanwhile.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">compile-timeout</span></code></p></td>
+<td><p>The deck is too large or too complex for 10 seconds. Reduce the slide count or the number of layout nodes.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">internal-panic</span></code></p></td>
+<td><p>A compiler bug. The page recovered by restarting the worker. Please <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/issues">report it</a> with the deck.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">limit-exceeded</span></code></p></td>
+<td><p>One of the <a class="reference internal" href="#limits">limits</a> was reached.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">unsupported-script</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> and templates are not available here. Expand the deck first.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">missing-asset</span></code> or <code class="docutils literal notranslate"><span class="pre">missing-font</span></code></p></td>
+<td><p>The file is not in the project. Add the image or font through the editor and reference it by its project path.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Text looks different in PowerPoint</p></td>
+<td><p>See <a class="reference internal" href="#browser-preview-versus-powerpoint">Browser preview versus PowerPoint</a>.</p></td>
+</tr>
+<tr class="row-even"><td><p>A shared link does not open</p></td>
+<td><p>The link was cut off by a chat or e-mail client, or the project is over the limits. Ask for the <code class="docutils literal notranslate"><span class="pre">.zip</span></code> instead.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="browser-support">
+<h2>Browser support<a class="headerlink" href="#browser-support" title="Link to this heading">#</a></h2>
+<p>The playground needs WebAssembly and module Web Workers. Browser storage is optional: without it your
+project is kept in memory only. CI runs the browser tests in current Chromium, Firefox and WebKit
+(the Safari engine). Module Web Workers need Firefox 114 or later. Narrow screens get an
+editor/preview tab switch, but a desktop browser is the intended environment.</p>
+</section>
+<section id="deployment">
+<h2>Deployment<a class="headerlink" href="#deployment" title="Link to this heading">#</a></h2>
+<section id="continuous-integration">
+<h3>Continuous integration<a class="headerlink" href="#continuous-integration" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">.github/workflows/playground.yml</span></code> builds and publishes the playground:</p>
+<ol class="arabic simple">
+<li><p><strong>wasm.</strong> Builds the compiler for <code class="docutils literal notranslate"><span class="pre">wasm32-unknown-unknown</span></code> with <code class="docutils literal notranslate"><span class="pre">scripts/build-wasm.sh</span></code>. The
+<code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code> command-line tool is installed at exactly the version pinned in <code class="docutils literal notranslate"><span class="pre">Cargo.lock</span></code>
+(printed by <code class="docutils literal notranslate"><span class="pre">scripts/wasm-bindgen-version.py</span></code>).</p></li>
+<li><p><strong>web.</strong> <code class="docutils literal notranslate"><span class="pre">npm</span> <span class="pre">ci</span></code>, typecheck, unit tests and the production build.</p></li>
+<li><p><strong>e2e.</strong> Playwright runs the built site in Chromium, Firefox and WebKit, served under
+<code class="docutils literal notranslate"><span class="pre">/presentlib/playground/</span></code>, the same sub-path as the live site.</p></li>
+<li><p><strong>publish.</strong> Only on a push to <code class="docutils literal notranslate"><span class="pre">main</span></code>, and only after the three jobs above passed.
+<code class="docutils literal notranslate"><span class="pre">scripts/publish-playground.sh</span></code> replaces <code class="docutils literal notranslate"><span class="pre">playground/</span></code> on the <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code> branch.</p></li>
+</ol>
+<p>Pull requests run the first three jobs and never publish.</p>
+<p>The public link is created last. The landing page and the docs header only link to the playground
+while <code class="docutils literal notranslate"><span class="pre">playground/index.html</span></code> exists on <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code>, so the link appears after the first successful
+publication and a failing build can never expose it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">gh-pages</span></code> is shared with the documentation. Docs replace only their <code class="docutils literal notranslate"><span class="pre">&lt;version&gt;/</span></code> directory, the
+playground replaces only <code class="docutils literal notranslate"><span class="pre">playground/</span></code>, and both amend the single <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code> commit with
+<code class="docutils literal notranslate"><span class="pre">--force-with-lease</span></code>. If the two jobs push at the same moment, the loser starts again from the winner’s
+result, so neither can overwrite the other.</p>
+</section>
+<section id="build-by-hand">
+<h3>Build by hand<a class="headerlink" href="#build-by-hand" title="Link to this heading">#</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">scripts/build-wasm.sh
+</span><span data-line="2"><span class="nb">cd</span><span class="w"> </span>playground
+</span><span data-line="3">npm<span class="w"> </span>ci
+</span><span data-line="4">npm<span class="w"> </span>run<span class="w"> </span>build<span class="w">          </span><span class="c1"># output in playground/dist</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">scripts/build-wasm.sh</span></code> needs the Rust <code class="docutils literal notranslate"><span class="pre">wasm32-unknown-unknown</span></code> target, the <code class="docutils literal notranslate"><span class="pre">wasm-bindgen</span></code> command-line
+tool at the version in <code class="docutils literal notranslate"><span class="pre">Cargo.lock</span></code>, and <code class="docutils literal notranslate"><span class="pre">wasm-opt</span></code> from <a class="reference external" href="https://github.com/WebAssembly/binaryen">binaryen</a>.
+It writes the generated package to <code class="docutils literal notranslate"><span class="pre">playground/src/wasm/pkg/</span></code> and the build metadata to
+<code class="docutils literal notranslate"><span class="pre">playground/public/build-info.json</span></code>.</p>
+<p>The build uses relative URLs, so the contents of <code class="docutils literal notranslate"><span class="pre">dist/</span></code> work from any directory of any static web
+server. To publish to a <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code> branch yourself:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">scripts/publish-playground.sh<span class="w"> </span>playground/dist<span class="w"> </span>&lt;remote-url&gt;
+</span></pre></div>
+</div>
+</section>
+<section id="local-development">
+<h3>Local development<a class="headerlink" href="#local-development" title="Link to this heading">#</a></h3>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">scripts/build-wasm.sh<span class="w">          </span><span class="c1"># once, and after changing Rust code</span>
+</span><span data-line="2"><span class="nb">cd</span><span class="w"> </span>playground
+</span><span data-line="3">npm<span class="w"> </span>ci
+</span><span data-line="4">npm<span class="w"> </span>run<span class="w"> </span>dev<span class="w">                    </span><span class="c1"># http://localhost:5173</span>
+</span><span data-line="5">npm<span class="w"> </span><span class="nb">test</span><span class="w">                       </span><span class="c1"># unit tests</span>
+</span><span data-line="6">npm<span class="w"> </span>run<span class="w"> </span>typecheck
+</span><span data-line="7">npm<span class="w"> </span>run<span class="w"> </span>test:e2e<span class="w">               </span><span class="c1"># browser tests (npx playwright install first)</span>
+</span></pre></div>
+</div>
+</section>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="playground-architecture.html"><span class="std std-doc">Playground architecture</span></a>: layers, the WebAssembly SDK, workers, security
+and the roadmap.</p></li>
+<li><p><a class="reference internal" href="api-reference.html#webassembly"><span class="std std-ref">API reference: WebAssembly</span></a></p></li>
+<li><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.7.0/playground/CONTRACT.md">Interface contract</a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="guide/10-cookbook.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">10. Cookbook</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="html-reference.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">HTML Reference</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

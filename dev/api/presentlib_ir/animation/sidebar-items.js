@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["IterationCount","PresetClass","RepeatUntil"],"fn":["native_preset","native_presets","preset","preset_for","presets"],"struct":["AnimationOptions","AnimationStep","Behavior","MotionPath","Preset"]};

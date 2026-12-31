@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Changelog - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="prev" title="Extending presentlib" href="extending.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Changelog"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#unreleased">Unreleased</a></li>
+<li><a class="reference internal" href="#id1">0.7.0 - 2026-12-15</a><ul>
+<li><a class="reference internal" href="#added">Added</a></li>
+<li><a class="reference internal" href="#fixed">Fixed</a></li>
+<li><a class="reference internal" href="#security">Security</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id2">0.6.0 - 2026-12-15</a><ul>
+<li><a class="reference internal" href="#id3">Added</a></li>
+<li><a class="reference internal" href="#changed">Changed</a></li>
+<li><a class="reference internal" href="#id4">Security</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id5">0.5.0 - 2026-12-14</a><ul>
+<li><a class="reference internal" href="#id6">Added</a></li>
+<li><a class="reference internal" href="#id7">Changed</a></li>
+<li><a class="reference internal" href="#id8">Fixed</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id9">0.4.0 - 2026-12-13</a><ul>
+<li><a class="reference internal" href="#id10">Added</a></li>
+<li><a class="reference internal" href="#id11">Changed</a></li>
+<li><a class="reference internal" href="#id12">Fixed</a></li>
+<li><a class="reference internal" href="#breaking-changes">Breaking Changes</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id13">0.3.0 - 2026-12-12</a><ul>
+<li><a class="reference internal" href="#id14">Added</a></li>
+<li><a class="reference internal" href="#id15">Breaking Changes</a></li>
+<li><a class="reference internal" href="#id16">Fixed</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id17">[0.2.1] - 2026-12-11</a><ul>
+<li><a class="reference internal" href="#id18">Breaking Changes</a></li>
+<li><a class="reference internal" href="#id19">Added</a></li>
+<li><a class="reference internal" href="#id20">Changed</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id21">0.2.0 - 2026-12-09</a><ul>
+<li><a class="reference internal" href="#id22">Breaking Changes</a></li>
+<li><a class="reference internal" href="#id23">Added</a></li>
+<li><a class="reference internal" href="#id24">Changed</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id25">0.1.0 - 2026-12-09</a><ul>
+<li><a class="reference internal" href="#id26">Added</a></li>
+</ul>
+</li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Changelog</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="changelog">
+<h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">#</a></h1>
+<p>All notable changes to <strong>presentlib</strong> are documented in this file.</p>
+<p>The format is based on <a class="reference external" href="https://keepachangelog.com/en/1.1.0/">Keep a Changelog</a>,
+and this project adheres to <a class="reference external" href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
+<section id="unreleased">
+<h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/compare/v0.7.0...HEAD">Unreleased</a><a class="headerlink" href="#unreleased" title="Link to this heading">#</a></h2>
+</section>
+<section id="id1">
+<span id="070---2026-12-15"></span><h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/compare/v0.6.0...v0.7.0">0.7.0</a> - 2026-12-15<a class="headerlink" href="#id1" title="Link to this heading">#</a></h2>
+<section id="added">
+<h3>Added<a class="headerlink" href="#added" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Export editable PowerPoint text with paragraph indents, tabs, list markers, text columns, and vertical text. Check whether text fits its columns and report overflow.</p></li>
+<li><p>Animate paragraphs in sequence or start named groups on one click. Add the <code class="docutils literal notranslate"><span class="pre">blinds-in</span></code> and <code class="docutils literal notranslate"><span class="pre">fly-out</span></code> effects, adjustable preset shapes, and native connector controls.</p></li>
+<li><p>Bind charts and tables to PowerPoint placeholders. Resolve inherited placeholder geometry through each layout’s slide master.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span> <span class="pre">--native</span></code> to see which authored features export natively. Use <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span> <span class="pre">--native</span></code> to see which slide XML signatures survive decompilation and rebuild. The quarterly review example reports losses in text columns, list formatting, paragraph animations, and shape adjustments during that round trip.</p></li>
+<li><p>Extend the native Rust compiler with JavaScript functions, data providers, custom elements, and ordered transforms. The quarterly review example includes a custom Rust host.</p></li>
+</ul>
+</section>
+<section id="fixed">
+<h3>Fixed<a class="headerlink" href="#fixed" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Make the templates and slide reuse guide build in strict mode. The example uses its generated blank PowerPoint layout and resolves colors from the inherited theme.</p></li>
+</ul>
+</section>
+<section id="security">
+<h3>Security<a class="headerlink" href="#security" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Share one byte budget across deck markup, includes, linked stylesheets, and linked components. Bound expanded ZIP reads in native verification.</p></li>
+<li><p>Validate the content type and XML of copied PowerPoint parts. Reject unapproved PowerPoint actions during template import and slide reuse.</p></li>
+<li><p>Write decompiled files through directory handles and replace each output file atomically to protect existing symlink and hard-link targets.</p></li>
+<li><p>Update <code class="docutils literal notranslate"><span class="pre">quick-xml</span></code> to 0.41.0 and <code class="docutils literal notranslate"><span class="pre">zip</span></code> to 9.0.5 to address published dependency advisories.</p></li>
+</ul>
+</section>
+</section>
+<section id="id2">
+<span id="060---2026-12-15"></span><h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/compare/v0.5.0...v0.6.0">0.6.0</a> - 2026-12-15<a class="headerlink" href="#id2" title="Link to this heading">#</a></h2>
+<section id="id3">
+<span id="added-1"></span><h3>Added<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Standard HTML5 parity:</strong> Native editable support for semantic elements (<code class="docutils literal notranslate"><span class="pre">h4</span></code>–<code class="docutils literal notranslate"><span class="pre">h6</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;blockquote&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;figure&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;figcaption&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;dl&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;dt&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;dd&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;main&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;article&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;aside&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;nav&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;address&gt;</span></code>), rich inline elements (<code class="docutils literal notranslate"><span class="pre">&lt;small&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;kbd&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;samp&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;var&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ins&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;abbr&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;cite&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;q&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;time&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;wbr&gt;</span></code>), block-level <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href</span> <span class="pre">title&gt;</span></code> (native <code class="docutils literal notranslate"><span class="pre">a:hlinkClick</span></code> with tooltips and internal <code class="docutils literal notranslate"><span class="pre">#slide</span></code> jumps), <code class="docutils literal notranslate"><span class="pre">&lt;ol</span> <span class="pre">start</span> <span class="pre">type</span> <span class="pre">reversed&gt;</span></code> / <code class="docutils literal notranslate"><span class="pre">&lt;li</span> <span class="pre">value&gt;</span></code>, table <code class="docutils literal notranslate"><span class="pre">&lt;caption&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;colgroup&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;col&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;tfoot&gt;</span></code> (<code class="docutils literal notranslate"><span class="pre">lastRow=&quot;1&quot;</span></code>).</p></li>
+<li><p><strong>Native editable HTML5 widgets:</strong> Compile <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;meter&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;picture&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;source&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;fieldset&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;legend&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;input</span> <span class="pre">type=&quot;checkbox&quot;&gt;</span></code> / <code class="docutils literal notranslate"><span class="pre">&lt;label&gt;</span></code> into grouped native PowerPoint shapes and matching SVGs.</p></li>
+<li><p><strong>Reusable components everywhere:</strong> Forward and merge <code class="docutils literal notranslate"><span class="pre">class</span></code>, <code class="docutils literal notranslate"><span class="pre">id</span></code>, <code class="docutils literal notranslate"><span class="pre">style</span></code>, <code class="docutils literal notranslate"><span class="pre">data-*</span></code>, and <code class="docutils literal notranslate"><span class="pre">aria-*</span></code> onto single-root <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;template&gt;</span></code> instances, support named <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">name=&quot;...&quot;&gt;</span></code> with fallback content, and expand static components/templates even without QuickJS (including <code class="docutils literal notranslate"><span class="pre">presentlib-wasm</span></code>).</p></li>
+<li><p><strong>Global HTML attributes &amp; advisory diagnostics:</strong> Support <code class="docutils literal notranslate"><span class="pre">hidden</span></code>, <code class="docutils literal notranslate"><span class="pre">lang</span></code> (<code class="docutils literal notranslate"><span class="pre">a:rPr</span> <span class="pre">lang</span></code>), <code class="docutils literal notranslate"><span class="pre">dir=&quot;rtl|ltr&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">a:pPr</span> <span class="pre">rtl=&quot;1&quot;</span></code>), <code class="docutils literal notranslate"><span class="pre">aria-label</span></code>, and <code class="docutils literal notranslate"><span class="pre">aria-hidden</span></code>, and emit non-fatal <code class="docutils literal notranslate"><span class="pre">DiagnosticLevel::Advisory</span></code> diagnostics with line/column for unsupported standard HTML tags.</p></li>
+<li><p><strong>CSS companion support for HTML5 &amp; charts:</strong> Added <code class="docutils literal notranslate"><span class="pre">accent-color</span></code>, <code class="docutils literal notranslate"><span class="pre">background</span></code>/<code class="docutils literal notranslate"><span class="pre">border-radius</span></code> styling on <code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;meter&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;input</span> <span class="pre">type=&quot;checkbox&quot;&gt;</span></code>; <code class="docutils literal notranslate"><span class="pre">list-style-type</span></code> / <code class="docutils literal notranslate"><span class="pre">list-style</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;ul&gt;</span></code>; CSS <code class="docutils literal notranslate"><span class="pre">direction:</span> <span class="pre">rtl|ltr</span></code>; <code class="docutils literal notranslate"><span class="pre">caption-side:</span> <span class="pre">top|bottom</span></code> plus CSS cascades onto <code class="docutils literal notranslate"><span class="pre">&lt;table&gt;&lt;caption&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;fieldset&gt;&lt;legend&gt;</span></code>, and checkbox <code class="docutils literal notranslate"><span class="pre">&lt;label&gt;</span></code>; HTML5 pseudo-classes (<code class="docutils literal notranslate"><span class="pre">:checked</span></code>, <code class="docutils literal notranslate"><span class="pre">:link</span></code>, <code class="docutils literal notranslate"><span class="pre">:dir(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">:lang(...)</span></code>); and real stylesheet rule matching on chart <code class="docutils literal notranslate"><span class="pre">&lt;axis&gt;</span></code> selectors (<code class="docutils literal notranslate"><span class="pre">chart</span> <span class="pre">axis[pos=&quot;left&quot;]</span> <span class="pre">{</span> <span class="pre">gridline-color;</span> <span class="pre">gridline-width;</span> <span class="pre">gridline-dash;</span> <span class="pre">}</span></code>).</p></li>
+<li><p><strong>Native chart axis controls, autoscaling &amp; visual parity:</strong> Extend <code class="docutils literal notranslate"><span class="pre">&lt;axis&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">major-interval</span></code>, <code class="docutils literal notranslate"><span class="pre">minor-interval</span></code>, <code class="docutils literal notranslate"><span class="pre">tick-direction</span></code>, <code class="docutils literal notranslate"><span class="pre">minor-tick-direction</span></code>, separate <code class="docutils literal notranslate"><span class="pre">major-gridlines</span></code>/<code class="docutils literal notranslate"><span class="pre">minor-gridlines</span></code>, CSS gridline color/width/dash styling (<code class="docutils literal notranslate"><span class="pre">--gridline-*</span></code> / inline axis style), and explicit <code class="docutils literal notranslate"><span class="pre">autoscale=&quot;locked|auto&quot;</span></code> (allowing PowerPoint to rescale after Edit Data in <code class="docutils literal notranslate"><span class="pre">auto</span></code> mode while preserving <code class="docutils literal notranslate"><span class="pre">v0.5.0</span></code> locked parity by default). Align <code class="docutils literal notranslate"><span class="pre">&lt;plot-area&gt;</span></code>, horizontal-bar outside data labels, pie/doughnut sizing, series marker styles (<code class="docutils literal notranslate"><span class="pre">marker=&quot;...&quot;</span></code>), and combo trendline legend entries across browser SVG and PowerPoint.</p></li>
+<li><p><strong>Decompiler recovery:</strong> Recover shape/picture hyperlinks and tooltips (<code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href</span> <span class="pre">title&gt;</span></code>), <code class="docutils literal notranslate"><span class="pre">lang</span></code>, <code class="docutils literal notranslate"><span class="pre">dir=&quot;rtl&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ol</span> <span class="pre">type</span> <span class="pre">start&gt;</span></code>, and explicit <code class="docutils literal notranslate"><span class="pre">&lt;axis&gt;</span></code> intervals, tick directions, and gridlines from <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> files.</p></li>
+</ul>
+</section>
+<section id="changed">
+<h3>Changed<a class="headerlink" href="#changed" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Clean-code workspace refactor:</strong> Split oversized modules (<code class="docutils literal notranslate"><span class="pre">presentlib-parse/src/html/lower/</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-decompile/src/layout_infer/</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-svg/src/table/</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-layout/src/extract/</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-cli/src/commands/dev/</span></code>), shortened long/multi-argument functions with crate-private parameter structs across all crates, eliminated production <code class="docutils literal notranslate"><span class="pre">expect</span></code>/<code class="docutils literal notranslate"><span class="pre">unreachable!</span></code> sites, and consolidated shared OOXML unit constants (<code class="docutils literal notranslate"><span class="pre">OOXML_ANGLE_UNITS_PER_DEG</span></code>, <code class="docutils literal notranslate"><span class="pre">OOXML_PCT_UNITS</span></code>) in <code class="docutils literal notranslate"><span class="pre">presentlib-ir::units</span></code>. No output changes.</p></li>
+</ul>
+</section>
+<section id="id4">
+<span id="security-1"></span><h3>Security<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Compiler, layout &amp; export hardening:</strong> Prevent exponential <code class="docutils literal notranslate"><span class="pre">&lt;slot&gt;</span></code> amplification in static component expansion, clamp table <code class="docutils literal notranslate"><span class="pre">colspan</span></code>/<code class="docutils literal notranslate"><span class="pre">rowspan</span></code> and nested-table LCM dimensions, cap <code class="docutils literal notranslate"><span class="pre">&lt;grid</span> <span class="pre">columns&gt;</span></code> track counts, enforce cumulative <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code> nesting depth, bound CSS selector backtracking and script heap-byte emission, validate <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> font headers/budgets and CSS-escape emitted family names, escape <code class="docutils literal notranslate"><span class="pre">render_reused_slide</span></code> <code class="docutils literal notranslate"><span class="pre">preview</span></code> URLs and restrict <code class="docutils literal notranslate"><span class="pre">safe_hyperlink</span></code> external whitespace/delimiters, cap ChartEx treemap depth iteratively, bound pure-Rust SVG line rasterization, disable <code class="docutils literal notranslate"><span class="pre">usvg</span></code> filesystem resolution and bound raster dimensions in <code class="docutils literal notranslate"><span class="pre">&lt;zoom&gt;</span></code> thumbnails, disallow <code class="docutils literal notranslate"><span class="pre">None</span></code> root CWD fallback in <code class="docutils literal notranslate"><span class="pre">read_asset_from</span></code>, and fix UTF-8 slicing panics in syntax highlighting.</p></li>
+<li><p><strong>OOXML, CLI Studio &amp; decompiler hardening:</strong> Block active/executable OOXML parts and relationships (VBA/ActiveX/OLE) during template/slide import, allowlist media extensions, validate Studio HTTP <code class="docutils literal notranslate"><span class="pre">Host</span></code> headers against DNS rebinding, restrict Studio static assets to safe extensions (blocking dotfiles), isolate Studio slide SVGs in <code class="docutils literal notranslate"><span class="pre">&lt;img&gt;</span></code> elements with security headers, bound PNG export pixel allocations, escape <code class="docutils literal notranslate"><span class="pre">{{</span></code> in decompiled HTML attributes and newlines in decompiled CSS, bound decompiler ChartEx <code class="docutils literal notranslate"><span class="pre">ptCount</span></code>/XML depth/SmartArt depth/ZIP entries, and validate decompiled external hyperlinks and non-ASCII hex colors.</p></li>
+<li><p><strong>Playground &amp; build tooling hardening:</strong> Eliminate DOM HTML/CSS injection in Playground Output, Assets, and Preview panels; block CSS comment/escape smuggling in <code class="docutils literal notranslate"><span class="pre">sanitizeSvg</span></code>; enforce ZIP central-directory/local-header range checks and capped streaming inflation in <code class="docutils literal notranslate"><span class="pre">importProjectZip</span></code>; guard prototype-poisoning keys (<code class="docutils literal notranslate"><span class="pre">__proto__</span></code>, <code class="docutils literal notranslate"><span class="pre">constructor</span></code>, <code class="docutils literal notranslate"><span class="pre">prototype</span></code>); upgrade <code class="docutils literal notranslate"><span class="pre">vitest</span></code> to <code class="docutils literal notranslate"><span class="pre">4.1.12</span></code> (resolving 3 npm audit advisories); and tighten shell/workflow input validation.</p></li>
+<li><p><strong>Second-pass compiler, layout, chart, diagram, math &amp; CLI hardening:</strong> Prevent Taffy negative-implicit grid crashes (<code class="docutils literal notranslate"><span class="pre">auto</span> <span class="pre">/</span> <span class="pre">1</span></code>) and <code class="docutils literal notranslate"><span class="pre">find_size_of_fr</span></code> infinite loops via finite unit/CSS bounds; enforce <code class="docutils literal notranslate"><span class="pre">&lt;slot&gt;</span></code> depth multiplication, <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code> byte budgets, <code class="docutils literal notranslate"><span class="pre">interpolate_str</span></code> mid-string caps, O(N) <code class="docutils literal notranslate"><span class="pre">dedent_code</span></code>, parent-linked CSS <code class="docutils literal notranslate"><span class="pre">VarScope</span></code>, and generated-content budgets; fix <code class="docutils literal notranslate"><span class="pre">white-space:</span> <span class="pre">pre</span></code> multi-line UTF-8 slicing and <code class="docutils literal notranslate"><span class="pre">font-size:</span> <span class="pre">0pt</span></code> panics plus huge <code class="docutils literal notranslate"><span class="pre">box-shadow</span></code> regions in SVG; reject crafted <code class="docutils literal notranslate"><span class="pre">.ttc</span></code> collections early and cap cumulative user font bytes; eliminate <code class="docutils literal notranslate"><span class="pre">O(2^d)</span></code> measurement blowup in math <code class="docutils literal notranslate"><span class="pre">aligned</span></code> and escape math colors; harden SmartArt hierarchy recursion, timeline clamping, and Flowchart cycle/edge/dummy budgets; guard <code class="docutils literal notranslate"><span class="pre">NaN</span></code>/<code class="docutils literal notranslate"><span class="pre">Inf</span></code> across charts, SmartArt, and SVG PNG fallback (<code class="docutils literal notranslate"><span class="pre">f32::total_cmp</span></code> and pixel-blend budgets); enforce MIME-aware SVG validation during PPTX template/slide reuse; escape cross-run <code class="docutils literal notranslate"><span class="pre">{{</span></code> in decompiler spans, run <code class="docutils literal notranslate"><span class="pre">verify_roundtrip</span></code> without scripts, cap ChartEx levels and nested card inference; gate system fonts and raster dimensions during CLI PNG/PDF/Studio export; and enforce aggregate Playground upload limits.</p></li>
+</ul>
+</section>
+</section>
+<section id="id5">
+<span id="050---2026-12-14"></span><h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/compare/v0.4.0...v0.5.0">0.5.0</a> - 2026-12-14<a class="headerlink" href="#id5" title="Link to this heading">#</a></h2>
+<section id="id6">
+<span id="added-2"></span><h3>Added<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Expand CSS selectors, scoped custom properties, slide-size media queries, relative units, and export-time Flexbox and Grid layout.</p></li>
+<li><p>Export CSS-generated text, styled table cells, independent corner radii, shadows, supported 2D transforms, and picture crops as editable PowerPoint objects.</p></li>
+<li><p>Report skipped CSS through advisory diagnostics, include source locations in Python diagnostics, and recover supported resolved geometry and text styles during decompile.</p></li>
+<li><p>Add a browser playground with a stateful WebAssembly compiler, bundled preview fonts, local project files, and editable PowerPoint export.</p></li>
+<li><p>Add compiler security profiles, configurable resource limits, and caller-supplied WebAssembly assets.</p></li>
+</ul>
+</section>
+<section id="id7">
+<span id="changed-1"></span><h3>Changed<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Confine authored file reads to approved asset directories, require self-contained SVG resources, and validate imported PowerPoint relationships before copying package parts.</p></li>
+<li><p>Use shared value-axis bounds, tick intervals, and gridlines in the browser preview and editable PowerPoint charts. Exported value axes retain these settings until they are reset to automatic in PowerPoint.</p></li>
+<li><p>Unsupported selectors cause an ordinary selector list to be skipped. Update rules that previously relied on partially matching an unsupported selector.</p></li>
+<li><p>Rust callers constructing CSS IR, computed styles, layout nodes, or rich text with struct literals should supply the new fields or use the available defaults. Exhaustive matches on affected enums need to cover the new variants.</p></li>
+</ul>
+</section>
+<section id="id8">
+<span id="fixed-1"></span><h3>Fixed<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Detect custom-property cycles through every <code class="docutils literal notranslate"><span class="pre">var()</span></code> fallback, including fallbacks that are never selected.</p></li>
+<li><p>Resolve percentage font sizes on HTML attributes against the inherited parent font size.</p></li>
+<li><p>Match horizontal bar order, stacked-area totals, arrow shapes, and table borders more closely across browser and PowerPoint output. The playground roadmap uses grouped editable shapes and text.</p></li>
+<li><p>Use bundled fallback fonts in native PNG and PDF export when the requested font is unavailable, preserving selectable PDF text.</p></li>
+</ul>
+</section>
+</section>
+<section id="id9">
+<span id="040---2026-12-13"></span><h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/compare/v0.3.0...v0.4.0">0.4.0</a> - 2026-12-13<a class="headerlink" href="#id9" title="Link to this heading">#</a></h2>
+<section id="id10">
+<span id="added-3"></span><h3>Added<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Attach connectors to native shapes and preserve supported attachments through decompile.</p></li>
+<li><p>Export native alt text and decorative markers, with optional accessibility checks in <code class="docutils literal notranslate"><span class="pre">lint</span></code>.</p></li>
+<li><p>Style individual table cells, size columns from content, and add editable data bars, sparklines, and visual overlays.</p></li>
+<li><p>Export native chart error bars, chart data tables, and ChartEx waterfall, funnel, and treemap charts with editable workbook data. Add editable chart callouts.</p></li>
+<li><p>Reuse same-size local PowerPoint slides with their native content and create Slide, Section, and Summary Zoom navigation.</p></li>
+<li><p>Inspect slide objects and diagnostics in Studio, navigate by section, and rehearse with a presenter view and timer.</p></li>
+<li><p>Export PNG previews and multi-page PDF directly from <code class="docutils literal notranslate"><span class="pre">build</span></code>.</p></li>
+</ul>
+</section>
+<section id="id11">
+<span id="changed-2"></span><h3>Changed<a class="headerlink" href="#id11" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Split chart OOXML generation, QuickJS expansion, and style computation into smaller modules. Consolidated shared helpers for worksheet rows, connector endpoints, and presets.</p></li>
+<li><p>Rewrote the user guide as ten chapters, from a first deck to templates, integration, quality checks and end-to-end recipes. Every chapter links to runnable examples in <code class="docutils literal notranslate"><span class="pre">examples/guide/</span></code>, and the README, documentation index and API reference now point at the new chapters. The <code class="docutils literal notranslate"><span class="pre">examples/v040/</span></code> decks moved into the guide as neutral examples.</p></li>
+<li><p>Added Mermaid diagrams and slide preview images to the user guide and the reference pages. <code class="docutils literal notranslate"><span class="pre">scripts/render-docs-images.sh</span></code> regenerates the previews from <code class="docutils literal notranslate"><span class="pre">examples/</span></code>.</p></li>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">scripts/build-legacy-docs.sh</span></code> and manual <code class="docutils literal notranslate"><span class="pre">docs.yml</span></code> inputs so the <code class="docutils literal notranslate"><span class="pre">v0.1.0</span></code> and <code class="docutils literal notranslate"><span class="pre">v0.2.0</span></code> docs can be rebuilt with the current Shibuya theme, and a published version can be rebuilt from a chosen ref.</p></li>
+<li><p>Refactored long functions and duplicated helpers in the PPTX, layout, chart, and PPTX shape emitters into smaller named functions. No output changes.</p></li>
+</ul>
+</section>
+<section id="id12">
+<span id="fixed-2"></span><h3>Fixed<a class="headerlink" href="#id12" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Write chart data tables after the chart axes in PowerPoint files. Report an error when a table is requested on a combo chart, including a chart with a secondary axis.</p></li>
+<li><p>Use the presentation’s section IDs for Section and Summary Zoom destinations. Include slides outside named sections in default sections so PowerPoint can navigate to the first named section.</p></li>
+</ul>
+</section>
+<section id="breaking-changes">
+<h3>Breaking Changes<a class="headerlink" href="#breaking-changes" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Rust callers using struct literals should supply the new fields in <code class="docutils literal notranslate"><span class="pre">ChartSpec</span></code>, <code class="docutils literal notranslate"><span class="pre">ChartSeries</span></code>, and <code class="docutils literal notranslate"><span class="pre">TableCell</span></code>, or use their defaults where available. Exhaustive matches on <code class="docutils literal notranslate"><span class="pre">NodeKind</span></code> and <code class="docutils literal notranslate"><span class="pre">PptxError</span></code> need to handle the new Zoom and slide import cases.</p></li>
+</ul>
+</section>
+</section>
+<section id="id13">
+<span id="030---2026-12-12"></span><h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/compare/v0.2.0...v0.3.0">0.3.0</a> - 2026-12-12<a class="headerlink" href="#id13" title="Link to this heading">#</a></h2>
+<p>This release includes the features and workspace changes recorded under the 0.2.1 development snapshot.</p>
+<section id="id14">
+<span id="added-4"></span><h3>Added<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Diagram providers</strong> for CLI builds and Studio. Use local draw.io Desktop, Mermaid CLI, or a custom provider configured with <code class="docutils literal notranslate"><span class="pre">--diagram-config</span></code>. External diagrams can embed SVG with a PNG fallback, and structured custom diagrams export as individually editable PowerPoint elements. The built-in Rust renderer remains the default.</p></li>
+<li><p>A user guide with runnable examples covering layout, styling, data, Studio, integration, and slide quality.</p></li>
+</ul>
+</section>
+<section id="id15">
+<span id="breaking-changes-1"></span><h3>Breaking Changes<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> roots no longer match <code class="docutils literal notranslate"><span class="pre">slide</span></code> CSS rules.</strong> The root of a deck <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> is now tagged <code class="docutils literal notranslate"><span class="pre">layout</span></code>. A rule such as <code class="docutils literal notranslate"><span class="pre">slide</span> <span class="pre">{</span> <span class="pre">padding:</span> <span class="pre">30pt</span> <span class="pre">}</span></code> used to inset the layout’s shapes. Style layouts with <code class="docutils literal notranslate"><span class="pre">layout</span> <span class="pre">{</span> <span class="pre">...</span> <span class="pre">}</span></code> rules or attributes on <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code>. Remove <code class="docutils literal notranslate"><span class="pre">padding=&quot;0&quot;</span></code> workarounds.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">presentlib-layout</span></code></strong>: <code class="docutils literal notranslate"><span class="pre">LayoutTemplate</span></code> has a new <code class="docutils literal notranslate"><span class="pre">slot:</span> <span class="pre">Option&lt;Rect&gt;</span></code> field, which affects struct literals.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">presentlib-style</span></code></strong>: <code class="docutils literal notranslate"><span class="pre">ComputedStyle::grid_template_columns</span></code> is now <code class="docutils literal notranslate"><span class="pre">Option&lt;Vec&lt;GridTrack&gt;&gt;</span></code> instead of <code class="docutils literal notranslate"><span class="pre">Option&lt;Vec&lt;f32&gt;&gt;</span></code>.</p></li>
+</ul>
+</section>
+<section id="id16">
+<span id="fixed-3"></span><h3>Fixed<a class="headerlink" href="#id16" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Diagram flowchart edges no longer run through nodes.</strong> An edge that skips a layer used to be a straight line across the nodes in between, with its label on top of them. The layout now adds dummy tracks for long edges and aligns them with node centres where possible. Edges attach to the centre of a side, including the tips of diamonds and circles. Compatible branches share a right-angled channel. Labels sit on their edge and reserve space. Back edges keep the arrowhead at the original target. In the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> each flowchart edge is a freeform line (<code class="docutils literal notranslate"><span class="pre">p:sp</span></code> with <code class="docutils literal notranslate"><span class="pre">a:custGeom</span></code>). The <code class="docutils literal notranslate"><span class="pre">decompile</span></code> command reads it as a rectangle with a warning, as it does other custom paths. Layouts of existing diagrams change.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> in <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> now works as documented.</strong> The slot is kept as a box (tag <code class="docutils literal notranslate"><span class="pre">slot</span></code>, <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code> by default). A slide that names the layout is laid out inside the slot’s rectangle, so its padding, gap and alignment apply there. Layouts without a slot still act as backdrops. A layout with several slots warns and uses the first.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;slot&gt;</span></code> elements outside component bodies are no longer removed by script expansion.</p></li>
+<li><p><strong>CSS <code class="docutils literal notranslate"><span class="pre">grid-template-columns</span></code></strong> now accepts lengths and percentages (<code class="docutils literal notranslate"><span class="pre">200pt</span> <span class="pre">1fr</span> <span class="pre">25%</span></code>), <code class="docutils literal notranslate"><span class="pre">minmax()</span></code> and <code class="docutils literal notranslate"><span class="pre">repeat(N,</span> <span class="pre">&lt;tracks&gt;)</span></code> with any track. Before, lengths were dropped and <code class="docutils literal notranslate"><span class="pre">repeat()</span></code> ignored its track, so such grids collapsed to the wrong columns. A value with an unsupported track is ignored as a whole.</p></li>
+<li><p><strong>The SVG chart preview now matches the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> more closely.</strong> It draws the legend (position, wrapping, pie and doughnut slices), data labels on column, combo and line charts (honouring <code class="docutils literal notranslate"><span class="pre">show-values</span></code> and <code class="docutils literal notranslate"><span class="pre">label-points</span></code>), value-axis numbers on every bar, column, line, area, combo and scatter chart (including the right axis, log axes and 100% stacks), and axis titles. The plot shrinks to leave room for them, so SVG output for charts changes. Radar previews still draw no value labels.</p></li>
+</ul>
+</section>
+</section>
+<section id="id17">
+<span id="021---2026-12-11"></span><h2>[0.2.1] - 2026-12-11<a class="headerlink" href="#id17" title="Link to this heading">#</a></h2>
+<p>Development snapshot included in the public v0.3.0 release.</p>
+<section id="id18">
+<span id="breaking-changes-2"></span><h3>Breaking Changes<a class="headerlink" href="#id18" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>New Rust IR, style, and layout fields for templates and presentation features affect callers that use struct literals. Exhaustive matches on <code class="docutils literal notranslate"><span class="pre">NodeKind</span></code> or <code class="docutils literal notranslate"><span class="pre">PptxError</span></code> need to handle the added variants.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code> / <code class="docutils literal notranslate"><span class="pre">presentlib-parse</span></code></strong>: template loading moved out of the IR crate so it no longer depends on <code class="docutils literal notranslate"><span class="pre">zip</span></code> or <code class="docutils literal notranslate"><span class="pre">quick-xml</span></code>. <code class="docutils literal notranslate"><span class="pre">TemplatePackage::load</span></code> and <code class="docutils literal notranslate"><span class="pre">TemplatePackage::from_bytes</span></code> are now <code class="docutils literal notranslate"><span class="pre">presentlib_parse::load_template</span></code> and <code class="docutils literal notranslate"><span class="pre">presentlib_parse::parse_template</span></code>, and <code class="docutils literal notranslate"><span class="pre">presentlib_ir::TemplateError</span></code> is now <code class="docutils literal notranslate"><span class="pre">presentlib_parse::TemplateError</span></code>. The <code class="docutils literal notranslate"><span class="pre">TemplatePackage</span></code> data types and their lookup methods stay in <code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code>.</p></li>
+</ul>
+</section>
+<section id="id19">
+<span id="added-5"></span><h3>Added<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Mermaid diagrams</strong>: new <code class="docutils literal notranslate"><span class="pre">presentlib-diagram</span></code> crate and <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> element compiling a Mermaid subset (<code class="docutils literal notranslate"><span class="pre">flowchart</span></code>/<code class="docutils literal notranslate"><span class="pre">graph</span></code> and <code class="docutils literal notranslate"><span class="pre">sequenceDiagram</span></code>) into native, editable PowerPoint shapes and connectors, with the same shapes in the SVG preview.</p></li>
+<li><p><strong>Corporate templates</strong>: <code class="docutils literal notranslate"><span class="pre">&lt;deck</span> <span class="pre">template=&quot;brand.pptx&quot;&gt;</span></code> and the <code class="docutils literal notranslate"><span class="pre">--template</span> <span class="pre">FILE</span></code> flag on <code class="docutils literal notranslate"><span class="pre">build</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">dev</span></code> and <code class="docutils literal notranslate"><span class="pre">inspect</span></code> inherit theme colours, fonts, masters and layouts from a <code class="docutils literal notranslate"><span class="pre">.pptx</span></code>/<code class="docutils literal notranslate"><span class="pre">.potx</span></code>. <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">layout=&quot;...&quot;&gt;</span></code> selects a template layout and <code class="docutils literal notranslate"><span class="pre">placeholder=&quot;...&quot;</span></code> binds elements to layout placeholders.</p></li>
+<li><p><strong>Vector graphics and icons</strong>: inline <code class="docutils literal notranslate"><span class="pre">&lt;svg&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;img</span> <span class="pre">src=&quot;*.svg&quot;&gt;</span></code> and built-in Lucide <code class="docutils literal notranslate"><span class="pre">&lt;icon&gt;</span></code> are embedded as native <code class="docutils literal notranslate"><span class="pre">asvg:svgBlip</span></code> vectors with PNG fallbacks.</p></li>
+<li><p><strong>Media</strong>: <code class="docutils literal notranslate"><span class="pre">&lt;video&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;audio&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">poster</span></code>, <code class="docutils literal notranslate"><span class="pre">autoplay</span></code>, <code class="docutils literal notranslate"><span class="pre">loop</span></code> and <code class="docutils literal notranslate"><span class="pre">muted</span></code>.</p></li>
+<li><p><strong>Document structure</strong>: <code class="docutils literal notranslate"><span class="pre">&lt;section</span> <span class="pre">name=&quot;...&quot;&gt;</span></code> creates native PowerPoint sections, <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code> accepts rich content (paragraphs, lists, inline formatting), and <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> accepts <code class="docutils literal notranslate"><span class="pre">author</span></code>, <code class="docutils literal notranslate"><span class="pre">subject</span></code>, <code class="docutils literal notranslate"><span class="pre">company</span></code>, <code class="docutils literal notranslate"><span class="pre">description</span></code> and <code class="docutils literal notranslate"><span class="pre">keywords</span></code>.</p></li>
+<li><p><strong>CSS</strong>: <code class="docutils literal notranslate"><span class="pre">radial-gradient(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">background-image:</span> <span class="pre">url(...)</span></code> with <code class="docutils literal notranslate"><span class="pre">background-size</span></code>, <code class="docutils literal notranslate"><span class="pre">rgb()</span></code>/<code class="docutils literal notranslate"><span class="pre">rgba()</span></code> inside gradients, and <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> with optional font embedding (<code class="docutils literal notranslate"><span class="pre">font-embed</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">examples/v021_features.html</span></code> showcasing the features above.</p></li>
+<li><p>Permanent snapshot test suites across the workspace covering all chart kinds (14 plus combo), computed styles, flowchart and sequence diagram layouts, syntax highlighting across 17 languages, template package extraction, OOXML presentation bundles, parser output and decompile roundtrips.</p></li>
+<li><p>Workspace-wide lint configuration in the root <code class="docutils literal notranslate"><span class="pre">Cargo.toml</span></code> and <code class="docutils literal notranslate"><span class="pre">clippy.toml</span></code>, checked in CI with <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">clippy</span> <span class="pre">--</span> <span class="pre">-D</span> <span class="pre">warnings</span></code>.</p></li>
+</ul>
+</section>
+<section id="id20">
+<span id="changed-3"></span><h3>Changed<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Switched the documentation site from mdBook to Sphinx with the <a class="reference external" href="https://github.com/lepture/shibuya">Shibuya</a> theme. Configuration, static assets and pinned requirements live in <code class="docutils literal notranslate"><span class="pre">docs-assets/</span></code> (replacing <code class="docutils literal notranslate"><span class="pre">book.toml</span></code> and <code class="docutils literal notranslate"><span class="pre">book-assets/</span></code>), and pages are listed in the <code class="docutils literal notranslate"><span class="pre">toctree</span></code> of <code class="docutils literal notranslate"><span class="pre">docs/index.md</span></code> (replacing <code class="docutils literal notranslate"><span class="pre">docs/SUMMARY.md</span></code>).</p></li>
+<li><p>Refreshed the documentation for the current codebase: repaired the source links in <code class="docutils literal notranslate"><span class="pre">docs/extending.md</span></code> (removed line-number anchors and pointed at the split <code class="docutils literal notranslate"><span class="pre">declarations/</span></code> and <code class="docutils literal notranslate"><span class="pre">slide/</span></code> modules), brought <code class="docutils literal notranslate"><span class="pre">docs/rust-architecture.md</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/rust-api.md</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/css-reference.md</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/llms.txt</span></code> in line with the code, and updated <code class="docutils literal notranslate"><span class="pre">README.md</span></code> and <code class="docutils literal notranslate"><span class="pre">CONTRIBUTING.md</span></code> (CI checks, Python versions, docs workflow triggers, new example).</p></li>
+<li><p>Fixed the <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span> <span class="pre">--help</span></code> text, which said PNGs where the command renders a PDF.</p></li>
+<li><p>Refactored the workspace for readability:</p>
+<ul>
+<li><p>Moved trendline and axis math out of <code class="docutils literal notranslate"><span class="pre">presentlib-charts</span></code> into a <code class="docutils literal notranslate"><span class="pre">math</span></code> module and split the chart renderers into one module per chart kind.</p></li>
+<li><p>Split <code class="docutils literal notranslate"><span class="pre">presentlib-decompile</span></code> slide parsing into per-shape-kind modules and <code class="docutils literal notranslate"><span class="pre">presentlib-style</span></code> declaration handlers into per-property-family modules.</p></li>
+<li><p>Split <code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code> syntax highlighting into per-language modules.</p></li>
+<li><p>Broke up oversized functions so every function and test is at most 99 lines.</p></li>
+<li><p>Added typed parameter structs for long render signatures and retained the original public math and SmartArt render functions.</p></li>
+<li><p>Consolidated duplicate base64 encoding and XML escaping into <code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code>.</p></li>
+<li><p>Moved the <code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code> tests and template fixture into a <code class="docutils literal notranslate"><span class="pre">tests</span></code> module, and split <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-shapes</span></code> <code class="docutils literal notranslate"><span class="pre">shapes.rs</span></code> into <code class="docutils literal notranslate"><span class="pre">geometry</span></code>, <code class="docutils literal notranslate"><span class="pre">text</span></code>, <code class="docutils literal notranslate"><span class="pre">picture</span></code> and <code class="docutils literal notranslate"><span class="pre">connector</span></code> modules with one shared picture builder.</p></li>
+<li><p>Split <code class="docutils literal notranslate"><span class="pre">presentlib-layout</span></code> extraction and font loading into smaller functions, moving <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> loading into a new <code class="docutils literal notranslate"><span class="pre">fonts</span></code> module with named OS/2 constants.</p></li>
+<li><p>Broke the <code class="docutils literal notranslate"><span class="pre">presentlib-math</span></code> parser’s environment and n-ary parsing and the <code class="docutils literal notranslate"><span class="pre">presentlib-script</span></code> runtime setup into single-purpose helpers with named limits, and split the combo and radial plot builders in <code class="docutils literal notranslate"><span class="pre">presentlib-charts</span></code>.</p></li>
+<li><p>Folded the one-file <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-text</span></code> crate into <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-shapes</span></code> as a private <code class="docutils literal notranslate"><span class="pre">text_body</span></code> module. Only <code class="docutils literal notranslate"><span class="pre">build_notes_tx_body</span></code> is still exported, and the other text helpers are <code class="docutils literal notranslate"><span class="pre">pub(crate)</span></code>.</p></li>
+<li><p>Removed the unused <code class="docutils literal notranslate"><span class="pre">presentlib_pptx_core::template</span></code> re-export and the unused <code class="docutils literal notranslate"><span class="pre">serde_json</span></code> dependency of <code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code>.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+</section>
+<section id="id21">
+<span id="020---2026-12-09"></span><h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/compare/v0.1.0...v0.2.0">0.2.0</a> - 2026-12-09<a class="headerlink" href="#id21" title="Link to this heading">#</a></h2>
+<section id="id22">
+<span id="breaking-changes-3"></span><h3>Breaking Changes<a class="headerlink" href="#id22" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code></strong>: Added <code class="docutils literal notranslate"><span class="pre">strikethrough</span></code>, <code class="docutils literal notranslate"><span class="pre">highlight</span></code>, and <code class="docutils literal notranslate"><span class="pre">code</span></code> fields to <code class="docutils literal notranslate"><span class="pre">RichSpan</span></code>, <code class="docutils literal notranslate"><span class="pre">NodeKind::CodeBlock</span></code>, <code class="docutils literal notranslate"><span class="pre">direction</span></code> to <code class="docutils literal notranslate"><span class="pre">Transition</span></code>, <code class="docutils literal notranslate"><span class="pre">trigger</span></code> / <code class="docutils literal notranslate"><span class="pre">direction</span></code> / <code class="docutils literal notranslate"><span class="pre">delay_ms</span></code> to <code class="docutils literal notranslate"><span class="pre">Animation</span></code>, and <code class="docutils literal notranslate"><span class="pre">kind</span></code> / <code class="docutils literal notranslate"><span class="pre">secondary_axis</span></code> / <code class="docutils literal notranslate"><span class="pre">trendlines</span></code> to <code class="docutils literal notranslate"><span class="pre">ChartSeries</span></code> (all new fields use <code class="docutils literal notranslate"><span class="pre">#[serde(default)]</span></code> for JSON backwards compatibility).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">presentlib-style</span></code></strong>: Extended <code class="docutils literal notranslate"><span class="pre">ComputedStyle</span></code> with <code class="docutils literal notranslate"><span class="pre">border_style</span></code>, <code class="docutils literal notranslate"><span class="pre">border_sides</span></code>, <code class="docutils literal notranslate"><span class="pre">grid_template_columns</span></code>, <code class="docutils literal notranslate"><span class="pre">letter_spacing</span></code>, <code class="docutils literal notranslate"><span class="pre">text_transform</span></code>, and <code class="docutils literal notranslate"><span class="pre">text_decoration</span></code>. Callers inspecting borders should use <code class="docutils literal notranslate"><span class="pre">ComputedStyle::resolved_borders()</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code> / internal crates</strong>: Split monolithic <code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code> internals into <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-core</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-text</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-shapes</span></code>, and <code class="docutils literal notranslate"><span class="pre">presentlib-xml</span></code> (keeping <code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code> as the public facade). <code class="docutils literal notranslate"><span class="pre">SlideEmitter::new</span></code> and <code class="docutils literal notranslate"><span class="pre">RunStyle</span></code> now carry <code class="docutils literal notranslate"><span class="pre">slide_targets</span></code> and typography transform/spacing fields.</p></li>
+</ul>
+</section>
+<section id="id23">
+<span id="added-6"></span><h3>Added<a class="headerlink" href="#id23" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Syntax-highlighted code blocks</strong>: Added <code class="docutils literal notranslate"><span class="pre">&lt;codeblock</span> <span class="pre">lang=&quot;...&quot;</span> <span class="pre">title=&quot;...&quot;</span> <span class="pre">line-numbers</span> <span class="pre">highlight=&quot;2,4-6&quot;</span> <span class="pre">theme=&quot;light|dark&quot;&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;pre&gt;&lt;code</span> <span class="pre">class=&quot;language-...&quot;&gt;</span></code> backed by a zero-dependency, WASM-safe tokenizer (<code class="docutils literal notranslate"><span class="pre">presentlib-ir::highlight</span></code>) supporting Rust, Python, JavaScript/TypeScript, HTML/XML, CSS, JSON, Bash, SQL, YAML/TOML, and Go/C/C++/Java, rendered as editable PowerPoint shapes and matching SVGs.</p></li>
+<li><p><strong>Inline rich-text tags</strong>: Added <code class="docutils literal notranslate"><span class="pre">&lt;code&gt;</span></code> (monospace font with subtle tint), <code class="docutils literal notranslate"><span class="pre">&lt;s&gt;</span></code> / <code class="docutils literal notranslate"><span class="pre">&lt;del&gt;</span></code> (strikethrough), and <code class="docutils literal notranslate"><span class="pre">&lt;mark&gt;</span></code> (highlight color via <code class="docutils literal notranslate"><span class="pre">bg</span></code> or inline <code class="docutils literal notranslate"><span class="pre">style=&quot;background:</span> <span class="pre">...&quot;</span></code>).</p></li>
+<li><p><strong>Internal slide links</strong>: <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href=&quot;#slide-N&quot;&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href=&quot;#SlideName&quot;&gt;</span></code> now emit native PowerPoint slide-jump actions (<code class="docutils literal notranslate"><span class="pre">ppaction://hlinksldjump</span></code>) and internal slide relationships, plus matching SVG links.</p></li>
+<li><p><strong>CSS &amp; layout polish</strong>:</p>
+<ul>
+<li><p>Wired <code class="docutils literal notranslate"><span class="pre">z-index</span></code> paint ordering across slides and containers in both PPTX and SVG.</p></li>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">border-style</span></code> (<code class="docutils literal notranslate"><span class="pre">solid</span></code>, <code class="docutils literal notranslate"><span class="pre">dashed</span></code>, <code class="docutils literal notranslate"><span class="pre">dotted</span></code>), <code class="docutils literal notranslate"><span class="pre">border</span></code> style keywords, and per-side borders (<code class="docutils literal notranslate"><span class="pre">border-top</span></code>, <code class="docutils literal notranslate"><span class="pre">border-right</span></code>, <code class="docutils literal notranslate"><span class="pre">border-bottom</span></code>, <code class="docutils literal notranslate"><span class="pre">border-left</span></code> plus <code class="docutils literal notranslate"><span class="pre">-width</span></code>, <code class="docutils literal notranslate"><span class="pre">-color</span></code>, <code class="docutils literal notranslate"><span class="pre">-style</span></code>).</p></li>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">margin-top</span></code>, <code class="docutils literal notranslate"><span class="pre">margin-right</span></code>, <code class="docutils literal notranslate"><span class="pre">margin-bottom</span></code>, and <code class="docutils literal notranslate"><span class="pre">margin-left</span></code> longhands.</p></li>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">letter-spacing</span></code>, <code class="docutils literal notranslate"><span class="pre">text-transform</span></code> (<code class="docutils literal notranslate"><span class="pre">uppercase</span></code>, <code class="docutils literal notranslate"><span class="pre">lowercase</span></code>, <code class="docutils literal notranslate"><span class="pre">capitalize</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>), and <code class="docutils literal notranslate"><span class="pre">text-decoration</span></code> (<code class="docutils literal notranslate"><span class="pre">underline</span></code>, <code class="docutils literal notranslate"><span class="pre">line-through</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>).</p></li>
+<li><p>Added CSS Grid stylesheet properties <code class="docutils literal notranslate"><span class="pre">grid-template-columns</span></code> (including <code class="docutils literal notranslate"><span class="pre">repeat(N,</span> <span class="pre">1fr)</span></code>) and <code class="docutils literal notranslate"><span class="pre">grid-column:</span> <span class="pre">span</span> <span class="pre">N</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong>Combo charts, secondary Y-axis &amp; trendlines</strong>:</p>
+<ul>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">&lt;chart</span> <span class="pre">kind=&quot;combo&quot;&gt;</span></code> and per-series <code class="docutils literal notranslate"><span class="pre">kind=&quot;column|line|area&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">axis=&quot;right&quot;</span></code> across OOXML <code class="docutils literal notranslate"><span class="pre">&lt;c:plotArea&gt;</span></code> and SVG.</p></li>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">&lt;trendline</span> <span class="pre">type=&quot;linear|exponential|logarithmic|polynomial|power|moving-average&quot;</span> <span class="pre">order</span> <span class="pre">period</span> <span class="pre">color</span> <span class="pre">dashed</span> <span class="pre">label</span> <span class="pre">display-eq</span> <span class="pre">display-r2</span> <span class="pre">/&gt;</span></code> with native OOXML <code class="docutils literal notranslate"><span class="pre">&lt;c:trendline&gt;</span></code> and SVG regression curves.</p></li>
+</ul>
+</li>
+<li><p><strong>Richer animations &amp; transitions</strong>:</p>
+<ul>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">morph</span></code> (<code class="docutils literal notranslate"><span class="pre">&lt;mc:AlternateContent&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">p159:morph</span></code> and <code class="docutils literal notranslate"><span class="pre">fade</span></code> fallback), <code class="docutils literal notranslate"><span class="pre">split</span></code>, <code class="docutils literal notranslate"><span class="pre">reveal</span></code>, <code class="docutils literal notranslate"><span class="pre">cover</span></code> transitions, and <code class="docutils literal notranslate"><span class="pre">transition-dir=&quot;left|right|up|down&quot;</span></code>.</p></li>
+<li><p>Added <code class="docutils literal notranslate"><span class="pre">zoom</span></code>, <code class="docutils literal notranslate"><span class="pre">float-in</span></code>, <code class="docutils literal notranslate"><span class="pre">split</span></code>, exit (<code class="docutils literal notranslate"><span class="pre">fade-out</span></code>, <code class="docutils literal notranslate"><span class="pre">disappear</span></code>), and emphasis (<code class="docutils literal notranslate"><span class="pre">pulse</span></code>, <code class="docutils literal notranslate"><span class="pre">grow</span></code>) animations, plus <code class="docutils literal notranslate"><span class="pre">animate-trigger=&quot;on-click|with-previous|after-previous&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">animate-delay</span></code>, and <code class="docutils literal notranslate"><span class="pre">animate-dir</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong>Decompiler parity</strong>: Best-effort round-trip parsing and HTML/CSS emission in <code class="docutils literal notranslate"><span class="pre">presentlib-decompile</span></code> for strikethrough, highlights, <code class="docutils literal notranslate"><span class="pre">letter-spacing</span></code>, internal slide links, dashed/dotted borders, combo charts/secondary axes/trendlines, and new transitions/animations/triggers.</p></li>
+<li><p><strong>Changelog &amp; examples</strong>: Added <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, mdBook changelog integration, <code class="docutils literal notranslate"><span class="pre">scripts/extract-release-notes.py</span></code> for GitHub Releases, and <code class="docutils literal notranslate"><span class="pre">examples/v02_features.html</span></code>.</p></li>
+</ul>
+</section>
+<section id="id24">
+<span id="changed-4"></span><h3>Changed<a class="headerlink" href="#id24" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Modularized the Rust workspace with <code class="docutils literal notranslate"><span class="pre">presentlib-xml</span></code> (typed <code class="docutils literal notranslate"><span class="pre">quick-xml</span></code> writer), <code class="docutils literal notranslate"><span class="pre">presentlib-pptx-{core,text,shapes}</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-decompile/src/emit/</span></code>, and <code class="docutils literal notranslate"><span class="pre">presentlib-cli/src/commands/</span></code>.</p></li>
+<li><p>Upgraded the mdBook documentation theme (<code class="docutils literal notranslate"><span class="pre">book-assets/</span></code>) with custom light/dark tokens, logo/favicon branding, callouts, and branded version redirect page.</p></li>
+<li><p>Updated <code class="docutils literal notranslate"><span class="pre">docs/html-reference.md</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/css-reference.md</span></code>, <code class="docutils literal notranslate"><span class="pre">docs/rust-architecture.md</span></code>, and <code class="docutils literal notranslate"><span class="pre">docs/llms.txt</span></code> for v0.2.0 features and previously undocumented v0.1.0 primitives (<code class="docutils literal notranslate"><span class="pre">&lt;connector&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">colspan</span></code>/<code class="docutils literal notranslate"><span class="pre">rowspan</span></code>, <code class="docutils literal notranslate"><span class="pre">crop</span></code>, log scale, <code class="docutils literal notranslate"><span class="pre">&lt;ref-line&gt;</span></code>).</p></li>
+</ul>
+</section>
+</section>
+<section id="id25">
+<span id="010---2026-12-09"></span><h2><a class="reference external" href="https://github.com/siddharthgolecha/presentlib/releases/tag/v0.1.0">0.1.0</a> - 2026-12-09<a class="headerlink" href="#id25" title="Link to this heading">#</a></h2>
+<section id="id26">
+<span id="added-7"></span><h3>Added<a class="headerlink" href="#id26" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Initial Rust compiler workspace (<code class="docutils literal notranslate"><span class="pre">presentlib-ir</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-parse</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-style</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-layout</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-charts</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-math</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-smartart</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-script</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-pptx</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-svg</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-decompile</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-cli</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-py</span></code>, <code class="docutils literal notranslate"><span class="pre">presentlib-wasm</span></code>).</p></li>
+<li><p>HTML + CSS + sandboxed QuickJS (<code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code>, <code class="docutils literal notranslate"><span class="pre">loadJSON</span></code>, <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>, <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, <code class="docutils literal notranslate"><span class="pre">p-if</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code>) compiler producing native <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> files and exact-layout SVGs via Taffy Flexbox/Grid and <code class="docutils literal notranslate"><span class="pre">cosmic-text</span></code>.</p></li>
+<li><p>14 native OOXML chart types with embedded <code class="docutils literal notranslate"><span class="pre">.xlsx</span></code> workbooks, logarithmic axes, reference lines, and selective data labels.</p></li>
+<li><p>23 native SmartArt diagram layouts with OOXML diagram parts and SVG rendering.</p></li>
+<li><p>LaTeX-to-OMML and SVG math compiler (<code class="docutils literal notranslate"><span class="pre">&lt;math&gt;</span></code> and inline <code class="docutils literal notranslate"><span class="pre">&lt;m&gt;</span></code>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;connector&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code>, merged table cells (<code class="docutils literal notranslate"><span class="pre">colspan</span></code>/<code class="docutils literal notranslate"><span class="pre">rowspan</span></code>), image <code class="docutils literal notranslate"><span class="pre">crop</span></code>, <code class="docutils literal notranslate"><span class="pre">dev</span></code> live-reloading Studio, <code class="docutils literal notranslate"><span class="pre">decompile</span></code> <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> reverse-compiler, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">inspect</span></code>, and <code class="docutils literal notranslate"><span class="pre">verify</span></code> CLI commands, plus Python (<code class="docutils literal notranslate"><span class="pre">presentlib_rs</span></code>) and WebAssembly bindings.</p></li>
+<li><p>Versioned mdBook + <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">doc</span></code> documentation workflow.</p></li>
+</ul>
+</section>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="extending.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Extending presentlib</div></div>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AxisPos","AxisScale","ChartExKind","ChartKind","ErrorBarKind","LegendPos","SeriesKind","TrendlineKind"],"struct":["ChartAxis","ChartCallout","ChartExEntry","ChartExSpec","ChartLegend","ChartSeries","ChartSpec","DataLabels","ErrorBars","PlotArea","ReferenceLine","TrendlineSpec"]};

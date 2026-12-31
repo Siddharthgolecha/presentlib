@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>From deck files to the SDK - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="SDK version 1" href="public-contract.html" /><link rel="prev" title="SDK host support and migration" href="hosts.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="From deck files to the SDK"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="python.html">Authoring from Python</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-data.html">Data-driven Python reports</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-migration.html">Moving new PowerPoint generation to PresentLib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-packaging.html">Stage the Python SDK without publishing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="typescript.html">TypeScript and staged native Node package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="browser.html">Browser and WebAssembly</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust.html">Rust 0.12 programmatic API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hosts.html">SDK host support and migration</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">From deck files to the SDK</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="public-contract.html">SDK version 1</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK design records</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-001-unified-sdk.html">ADR 001. Shared compiler session</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-002-python-compile.html">ADR 002: Native Python compilation</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="benchmark.html">Local SDK performance sample</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-1-evidence.html">Phase 2.1 verification and handoff</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-2-evidence.html">Phase 2.2 implementation and verification</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/v012-qualification.html">v0.12.0 qualification ledger</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/text-wrap-balance.html">Balanced title wrapping</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#author-the-slide-in-python">Author the slide in Python</a></li>
+<li><a class="reference internal" href="#compile-virtual-source-from-python">Compile virtual source from Python</a></li>
+<li><a class="reference internal" href="#existing-host-choices">Existing host choices</a><ul>
+<li><a class="reference internal" href="#security-and-interoperability">Security and interoperability</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#moving-existing-authored-json">Moving existing authored JSON</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">From deck files to the SDK</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="from-deck-files-to-the-sdk">
+<h1>From deck files to the SDK<a class="headerlink" href="#from-deck-files-to-the-sdk" title="Link to this heading">#</a></h1>
+<p>Existing .html projects can stay on the existing source path indefinitely. Scripted data loaders, advanced diagrams, media and HTML-rich CSS presets keep their current host. Use a static source request for editable PPTX plus layout inspection or SVG in a single call. Use a direct document when an application already has titles, chart data and authored structure.</p>
+<section id="author-the-slide-in-python">
+<h2>Author the slide in Python<a class="headerlink" href="#author-the-slide-in-python" title="Link to this heading">#</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> package, new in 0.12, builds the deck as Python objects and compiles it in one Rust call. See <a class="reference internal" href="python.html"><span class="std std-doc">Authoring from Python</span></a> for the full API.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">presentlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="n">deck</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">Deck</span><span class="p">(</span><span class="s2">"Quarterly results"</span><span class="p">)</span>
+</span><span data-line="4"><span class="k">with</span> <span class="n">deck</span><span class="o">.</span><span class="n">slide</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"intro"</span><span class="p">):</span>
+</span><span data-line="5">    <span class="n">heading</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">h1</span><span class="p">(</span><span class="s2">"Quarterly results"</span><span class="p">,</span> <span class="nb">id</span><span class="o">=</span><span class="s2">"heading"</span><span class="p">)</span>
+</span><span data-line="6"><span class="n">result</span> <span class="o">=</span> <span class="n">deck</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">outputs</span><span class="o">=</span><span class="p">(</span><span class="s2">"layout"</span><span class="p">,</span> <span class="s2">"pptx"</span><span class="p">),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="7"><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">box_of</span><span class="p">(</span><span class="n">heading</span><span class="p">)</span><span class="o">.</span><span class="n">width</span><span class="p">)</span>
+</span><span data-line="8"><span class="n">result</span><span class="o">.</span><span class="n">save_pptx</span><span class="p">(</span><span class="s2">"quarterly-results.pptx"</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Deck.compile</span></code> serializes the deck and calls <code class="docutils literal notranslate"><span class="pre">presentlib_rs.compile_document</span></code>. An application that already holds a version 1 document can call that function directly:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="2"><span class="kn">from</span><span class="w"> </span><span class="nn">presentlib_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">compile_document</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="n">document</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="5">    <span class="s2">"version"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+</span><span data-line="6">    <span class="s2">"title"</span><span class="p">:</span> <span class="s2">"Quarterly results"</span><span class="p">,</span>
+</span><span data-line="7">    <span class="s2">"slides"</span><span class="p">:</span> <span class="p">[</span>
+</span><span data-line="8">        <span class="p">{</span><span class="s2">"id"</span><span class="p">:</span> <span class="s2">"intro"</span><span class="p">,</span> <span class="s2">"children"</span><span class="p">:</span> <span class="p">[{</span><span class="s2">"kind"</span><span class="p">:</span> <span class="s2">"h1"</span><span class="p">,</span> <span class="s2">"id"</span><span class="p">:</span> <span class="s2">"heading"</span><span class="p">,</span> <span class="s2">"text"</span><span class="p">:</span> <span class="s2">"Quarterly results"</span><span class="p">}]}</span>
+</span><span data-line="9">    <span class="p">],</span>
+</span><span data-line="10"><span class="p">}</span>
+</span><span data-line="11"><span class="n">result</span> <span class="o">=</span> <span class="n">compile_document</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">document</span><span class="p">),</span> <span class="n">outputs</span><span class="o">=</span><span class="p">[</span><span class="s2">"layout"</span><span class="p">,</span> <span class="s2">"pptx"</span><span class="p">],</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="12"><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">layout</span><span class="p">[</span><span class="s2">"slides"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"width"</span><span class="p">])</span>
+</span><span data-line="13"><span class="n">editable_bytes</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">pptx</span>
+</span></pre></div>
+</div>
+</section>
+<section id="compile-virtual-source-from-python">
+<h2>Compile virtual source from Python<a class="headerlink" href="#compile-virtual-source-from-python" title="Link to this heading">#</a></h2>
+<p>To keep existing markup, pass it as a static virtual project. <code class="docutils literal notranslate"><span class="pre">pl.SourceProject(&quot;deck.html&quot;,</span> <span class="pre">files).compile(...)</span></code> returns the same result type as <code class="docutils literal notranslate"><span class="pre">Deck.compile</span></code>. The low-level route sends a version 1 request as JSON text:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">from</span><span class="w"> </span><span class="nn">base64</span><span class="w"> </span><span class="kn">import</span> <span class="n">b64decode</span>
+</span><span data-line="2"><span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+</span><span data-line="3"><span class="kn">from</span><span class="w"> </span><span class="nn">presentlib_rs</span><span class="w"> </span><span class="kn">import</span> <span class="n">compile_request</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="n">files</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"deck.html"</span><span class="p">:</span> <span class="s1">'&lt;deck&gt;&lt;slide&gt;&lt;h1 id="heading"&gt;Quarterly results&lt;/h1&gt;&lt;/slide&gt;&lt;/deck&gt;'</span><span class="p">}</span>
+</span><span data-line="6"><span class="n">request</span> <span class="o">=</span> <span class="p">{</span>
+</span><span data-line="7">    <span class="s2">"version"</span><span class="p">:</span> <span class="mi">1</span><span class="p">,</span>
+</span><span data-line="8">    <span class="s2">"input"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span><span class="s2">"source"</span><span class="p">,</span> <span class="s2">"entry"</span><span class="p">:</span><span class="s2">"deck.html"</span><span class="p">,</span> <span class="s2">"files"</span><span class="p">:</span><span class="n">files</span><span class="p">},</span>
+</span><span data-line="9">    <span class="s2">"outputs"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"layout"</span><span class="p">,</span> <span class="s2">"pptx"</span><span class="p">],</span>
+</span><span data-line="10"><span class="p">}</span>
+</span><span data-line="11"><span class="n">report</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">compile_request</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">(</span><span class="n">request</span><span class="p">)))</span>
+</span><span data-line="12"><span class="k">if</span> <span class="ow">not</span> <span class="n">report</span><span class="p">[</span><span class="s2">"ok"</span><span class="p">]:</span>
+</span><span data-line="13">    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"diagnostics"</span><span class="p">])</span>
+</span><span data-line="14"><span class="nb">print</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"layout"</span><span class="p">][</span><span class="s2">"slides"</span><span class="p">][</span><span class="mi">0</span><span class="p">][</span><span class="s2">"width"</span><span class="p">])</span>
+</span><span data-line="15"><span class="n">editable_bytes</span> <span class="o">=</span> <span class="n">b64decode</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"pptxBase64"</span><span class="p">],</span> <span class="n">validate</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<p>The paired source and document requests in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/corpus.py">the test corpus</a> use the same title, size, body, author IDs and decoded punctuation. The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/parity.py">comparison</a> checks the actual native XML and geometry. The title is an editable placeholder when a compatible template is supplied. Ordinary decks keep native text. Markup-looking text stays literal in document mode.</p>
+</section>
+<section id="existing-host-choices">
+<h2>Existing host choices<a class="headerlink" href="#existing-host-choices" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You already use</p></th>
+<th class="head"><p>Preserve or migrate</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>CLI with build scripts, local assets and template policy</p></td>
+<td><p>Keep the CLI. Static project requests accept explicitly staged virtual files. Use the native Rust feature to compile a file under a selected policy.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Python legacy HTML input</p></td>
+<td><p>Continue using build_file, build_str, render_svgs and lint_file with the original arguments and types. See <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/wheel_smoke.py">clean-wheel compatibility test</a>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Python authoring</p></td>
+<td><p>Install the wheel and import <code class="docutils literal notranslate"><span class="pre">presentlib</span></code>. Start with the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/python/quickstart.py">sales brief quickstart</a> and <a class="reference internal" href="python.html"><span class="std std-doc">Authoring from Python</span></a>. <code class="docutils literal notranslate"><span class="pre">presentlib_rs</span></code> also has a low-level <code class="docutils literal notranslate"><span class="pre">Presentation</span></code> builder; see the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/author.py">full working deck</a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>server-side Node preview</p></td>
+<td><p>Install the native tarball matching your operating system. Await compile with both outputs. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/author.cjs">CommonJS</a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/author.ts">typed example</a>.</p></td>
+</tr>
+<tr class="row-even"><td><p>browser programmatic input</p></td>
+<td><p>Pass the same typed object to compileRequest. This import is type-only and does not load the native addon. Continue sending markup with isolated script expansion through the existing compile API.</p></td>
+</tr>
+<tr class="row-odd"><td><p>existing .pptx file</p></td>
+<td><p>Use native analysis or supply a supported master as a virtual template. Rebuilding a source deck is a fresh export. File-preserving editing belongs to Phase 2.4.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="security-and-interoperability">
+<h3>Security and interoperability<a class="headerlink" href="#security-and-interoperability" title="Link to this heading">#</a></h3>
+<ol class="arabic simple">
+<li><p>Put HTML, static CSS and any includes in one virtual project. Use canonical names with forward slashes. Stage images and the template separately as approved bytes.</p></li>
+<li><p>Select one security scope. SDK requests are untrusted and static. Local legacy Python and CLI retain the trusted-local default and restricted and untrusted selectors. Use an explicit profile for files. Never forward an untrusted string to the trusted file compiler. No API changes the workspace permission profile.</p></li>
+<li><p>Pin the same fonts, template revision, CSS and engine when comparing outputs. Opt into strict layout checks and process diagnostics before writing. A failed request returns zero artifacts. Builders produce owned in-memory exports and add no file writers.</p></li>
+<li><p>Save the original authored spec separately from PowerPoint output. Version, validated IDs and notes are inputs. Inspection is derived and invalidated by content or resource changes. Do not persist array offsets or generated OOXML shape IDs across recompiles.</p></li>
+<li><p>Reject unsupported capabilities before producing a deliverable. There is no implicit browser, remote chart renderer, CLI subprocess or network fallback in native Node. Use the existing source workflows for advanced HTML authoring.</p></li>
+</ol>
+<p>The private npm package, Python wheel and raw WASM files are local staging products. Publishing is a separate maintainer decision. See <a class="reference internal" href="hosts.html"><span class="std std-doc">the capability matrix</span></a> and <a class="reference internal" href="public-contract.html"><span class="std std-doc">contract</span></a>.</p>
+</section>
+</section>
+<section id="moving-existing-authored-json">
+<h2>Moving existing authored JSON<a class="headerlink" href="#moving-existing-authored-json" title="Link to this heading">#</a></h2>
+<p>Use the version-one schema, stable author IDs and ordered arrays. Move a slide by its declared ID. The project request and the authored object share the same envelope version. Use one documented response field per requested artifact. Unsupported features should be handled using the capabilities list and their diagnostics. The current compiler is pre-1.0. Incompatible schema changes are opt-in through an explicit version increment.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="hosts.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">SDK host support and migration</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="public-contract.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">SDK version 1</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

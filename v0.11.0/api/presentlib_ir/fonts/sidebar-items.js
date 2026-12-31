@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["GenericFamily","ResolutionKind"],"fn":["css_family"],"struct":["FontChoice","Resolution","WithLoadedFamilies"],"trait":["FontResolver"]};

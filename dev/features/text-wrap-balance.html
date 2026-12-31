@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Balanced title wrapping - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="prev" title="v0.12.0 qualification ledger" href="v012-qualification.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Balanced title wrapping"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python.html">Authoring from Python</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python-data.html">Data-driven Python reports</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python-migration.html">Moving new PowerPoint generation to PresentLib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python-packaging.html">Stage the Python SDK without publishing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/typescript.html">TypeScript and staged native Node package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/browser.html">Browser and WebAssembly</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/rust.html">Rust 0.12 programmatic API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/hosts.html">SDK host support and migration</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/migration.html">From deck files to the SDK</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/public-contract.html">SDK version 1</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK design records</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/adr-001-unified-sdk.html">ADR 001. Shared compiler session</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/adr-002-python-compile.html">ADR 002: Native Python compilation</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/benchmark.html">Local SDK performance sample</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/phase-2-1-evidence.html">Phase 2.1 verification and handoff</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/phase-2-2-evidence.html">Phase 2.2 implementation and verification</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="v012-qualification.html">v0.12.0 qualification ledger</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Balanced title wrapping</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#supported-headings">Supported headings</a></li>
+<li><a class="reference internal" href="#editing-and-limits">Editing and limits</a></li>
+<li><a class="reference internal" href="#decompiling-a-balanced-deck">Decompiling a balanced deck</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Balanced title wrapping</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="balanced-title-wrapping">
+<h1>Balanced title wrapping<a class="headerlink" href="#balanced-title-wrapping" title="Link to this heading">#</a></h1>
+<p>Presentlib supports <code class="docutils literal notranslate"><span class="pre">text-wrap:</span> <span class="pre">balance</span></code> for short, fixed-layout headings. The layout pass selects line boundaries once, then the SVG preview and editable PowerPoint text use those same boundaries. PowerPoint receives native soft line breaks (<code class="docutils literal notranslate"><span class="pre">a:br</span></code>); the heading remains text that can be selected and edited.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">style</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="w">    </span><span class="nt">h1</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="4"><span class="w">      </span><span class="k">width</span><span class="p">:</span><span class="w"> </span><span class="mi">420</span><span class="kt">pt</span><span class="p">;</span>
+</span><span data-line="5"><span class="w">      </span><span class="k">height</span><span class="p">:</span><span class="w"> </span><span class="mi">90</span><span class="kt">pt</span><span class="p">;</span>
+</span><span data-line="6"><span class="w">      </span><span class="k">font-size</span><span class="p">:</span><span class="w"> </span><span class="mi">30</span><span class="kt">pt</span><span class="p">;</span>
+</span><span data-line="7"><span class="w">      </span><span class="k">line-height</span><span class="p">:</span><span class="w"> </span><span class="mi">36</span><span class="kt">pt</span><span class="p">;</span>
+</span><span data-line="8"><span class="w">      </span><span class="k">text-wrap</span><span class="p">:</span><span class="w"> </span><span class="kc">balance</span><span class="p">;</span>
+</span><span data-line="9"><span class="w">    </span><span class="p">}</span>
+</span><span data-line="10"><span class="w">  </span><span class="p">&lt;/</span><span class="nt">style</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="12">    <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Reliable decisions start with a shared view of the evidence<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="13">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="14"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The balanced line breaks live in layout output. The authored text node is retained as written, and the generated breaks do not replace or truncate that source text. HTML headings wrap by default; <code class="docutils literal notranslate"><span class="pre">wrap=&quot;true&quot;</span></code> can request wrapping explicitly, while <code class="docutils literal notranslate"><span class="pre">wrap=&quot;false&quot;</span></code> disables balancing for that heading. <code class="docutils literal notranslate"><span class="pre">text-wrap:</span> <span class="pre">wrap</span></code> also disables balancing and is the default value of the CSS property.</p>
+<section id="supported-headings">
+<h2>Supported headings<a class="headerlink" href="#supported-headings" title="Link to this heading">#</a></h2>
+<p>Balancing is applied only when all of these conditions hold:</p>
+<ul class="simple">
+<li><p>The text is in an <code class="docutils literal notranslate"><span class="pre">&lt;h1&gt;</span></code> through <code class="docutils literal notranslate"><span class="pre">&lt;h6&gt;</span></code> or a <code class="docutils literal notranslate"><span class="pre">title</span></code> / <code class="docutils literal notranslate"><span class="pre">ctrTitle</span></code> placeholder.</p></li>
+<li><p>The text box wraps in one column and has no rotation, paragraph margin, or first-line indentation.</p></li>
+<li><p>Autofit and line clamping are off, and <code class="docutils literal notranslate"><span class="pre">white-space</span></code> is normal or unset.</p></li>
+<li><p>The heading has one paragraph and one text run, without an authored line break, tab, math object, or dynamic field.</p></li>
+<li><p>The text is at most 18 words and 240 UTF-8 bytes. Ordinary wrapping at the final layout-resolved width must produce two or three lines; an explicit CSS width is not required.</p></li>
+</ul>
+<p>The layout pass measures phrase widths with the resolved font and chooses the fitting two- or three-line partition with the smallest spread in line widths. If the text or frame is outside these limits, Presentlib reports a warning and leaves the usual word wrapping in place. No break is added only to the preview.</p>
+</section>
+<section id="editing-and-limits">
+<h2>Editing and limits<a class="headerlink" href="#editing-and-limits" title="Link to this heading">#</a></h2>
+<p>The PowerPoint text remains native and editable. Its saved soft breaks keep the authored layout when the deck opens. Editing the words or changing the box width, font, or font size in PowerPoint does not rerun Presentlib’s balancing algorithm; PowerPoint can wrap the text again when those changes require it. Rebuild from the retained HTML/CSS source to calculate new balanced breaks.</p>
+<p>Balancing is a bounded fixed-layout heuristic, not a browser implementation of every <code class="docutils literal notranslate"><span class="pre">text-wrap</span></code> value or every browser’s balancing algorithm. The chosen breaks depend on fonts available to Presentlib during layout. A different font or font substitution in PowerPoint can change glyph widths around the saved breaks. Other <code class="docutils literal notranslate"><span class="pre">text-wrap</span></code> values such as <code class="docutils literal notranslate"><span class="pre">pretty</span></code> and <code class="docutils literal notranslate"><span class="pre">stable</span></code> are unsupported and diagnosed.</p>
+</section>
+<section id="decompiling-a-balanced-deck">
+<h2>Decompiling a balanced deck<a class="headerlink" href="#decompiling-a-balanced-deck" title="Link to this heading">#</a></h2>
+<p>Presentlib’s PPTX importer reads the generated DrawingML soft breaks as newline break markers. The decompiler writes those markers as ordinary HTML <code class="docutils literal notranslate"><span class="pre">&lt;br</span> <span class="pre">/&gt;</span></code> elements, and parsing that HTML imports them as explicit line breaks. The break markers do not retain metadata saying whether a person authored them or Presentlib generated them. The layout pass keeps the original authored text in its source <code class="docutils literal notranslate"><span class="pre">Node</span></code> and stores the generated display breaks separately, but a decompiled PPTX cannot recover that original CSS/source distinction. Recreating the exact original HTML/CSS from a balanced PPTX is outside this feature’s contract.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="v012-qualification.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">v0.12.0 qualification ledger</div></div>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["MathNode"],"fn":["latex_to_inline_svg_tspans","latex_to_inline_unicode","latex_to_omml_display","latex_to_omml_inline","measure_math","parse_latex","parse_latex_with_diagnostics","render_math_svg"]};

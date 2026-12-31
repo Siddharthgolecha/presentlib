@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Authoring from Python - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Data-driven Python reports" href="python-data.html" /><link rel="prev" title="API Reference" href="../api-reference.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Authoring from Python"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Authoring from Python</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-data.html">Data-driven Python reports</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-migration.html">Moving new PowerPoint generation to PresentLib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-packaging.html">Stage the Python SDK without publishing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="typescript.html">TypeScript and staged native Node package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="browser.html">Browser and WebAssembly</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust.html">Rust 0.12 programmatic API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hosts.html">SDK host support and migration</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="migration.html">From deck files to the SDK</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="public-contract.html">SDK version 1</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK design records</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-001-unified-sdk.html">ADR 001. Shared compiler session</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-002-python-compile.html">ADR 002: Native Python compilation</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="benchmark.html">Local SDK performance sample</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-1-evidence.html">Phase 2.1 verification and handoff</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-2-evidence.html">Phase 2.2 implementation and verification</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/v012-qualification.html">v0.12.0 qualification ledger</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/text-wrap-balance.html">Balanced title wrapping</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#key-design-principles">Key design principles</a></li>
+<li><a class="reference internal" href="#rich-charts-tables-and-motion">Rich charts, tables and motion</a></li>
+<li><a class="reference internal" href="#theme-presets-starter-components">Theme presets &amp; starter components</a></li>
+<li><a class="reference internal" href="#native-compatibility-interface">Native compatibility interface</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Authoring from Python</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="authoring-from-python">
+<h1>Authoring from Python<a class="headerlink" href="#authoring-from-python" title="Link to this heading">#</a></h1>
+<p>Install the <code class="docutils literal notranslate"><span class="pre">presentlib-rs</span></code> wheel and import <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> for the Pythonic
+context-manager API. <code class="docutils literal notranslate"><span class="pre">presentlib_rs</span></code> remains available as the low-level native
+binding and compatibility interface.</p>
+<p>Run the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/python/quickstart.py">sales brief quickstart</a> or choose
+from the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/python/README.md">full Python example list</a>.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">presentlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="n">deck</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">Deck</span><span class="p">(</span>
+</span><span data-line="4">    <span class="s2">"Regional sales"</span><span class="p">,</span>
+</span><span data-line="5">    <span class="n">size</span><span class="o">=</span><span class="s2">"16:9"</span><span class="p">,</span>
+</span><span data-line="6">    <span class="n">author</span><span class="o">=</span><span class="s2">"Finance"</span><span class="p">,</span>
+</span><span data-line="7">    <span class="n">theme</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">Theme</span><span class="p">(</span><span class="n">background</span><span class="o">=</span><span class="s2">"#f6f8f7"</span><span class="p">,</span> <span class="n">primary</span><span class="o">=</span><span class="s2">"#173e43"</span><span class="p">,</span> <span class="n">accent</span><span class="o">=</span><span class="s2">"#17665b"</span><span class="p">),</span>
+</span><span data-line="8">    <span class="n">stylesheet</span><span class="o">=</span><span class="s2">"slide { padding: 42pt; gap: 16pt; }"</span><span class="p">,</span>
+</span><span data-line="9"><span class="p">)</span>
+</span><span data-line="10">
+</span><span data-line="11"><span class="k">def</span><span class="w"> </span><span class="nf">kpi_card</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">Card</span><span class="p">:</span>
+</span><span data-line="12">    <span class="k">with</span> <span class="n">pl</span><span class="o">.</span><span class="n">card</span><span class="p">(</span><span class="n">padding</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="s2">"#ffffff"</span><span class="p">,</span> <span class="n">radius</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span> <span class="k">as</span> <span class="n">card</span><span class="p">:</span>
+</span><span data-line="13">        <span class="n">pl</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">12</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#556668"</span><span class="p">)</span>
+</span><span data-line="14">        <span class="n">pl</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">22</span><span class="p">,</span> <span class="n">bold</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#17665b"</span><span class="p">)</span>
+</span><span data-line="15">    <span class="k">return</span> <span class="n">card</span>
+</span><span data-line="16">
+</span><span data-line="17"><span class="k">with</span> <span class="n">deck</span><span class="o">.</span><span class="n">slide</span><span class="p">(</span><span class="nb">id</span><span class="o">=</span><span class="s2">"summary"</span><span class="p">,</span> <span class="n">transition</span><span class="o">=</span><span class="s2">"fade"</span><span class="p">)</span> <span class="k">as</span> <span class="n">slide</span><span class="p">:</span>
+</span><span data-line="18">    <span class="n">slide</span><span class="o">.</span><span class="n">notes</span> <span class="o">=</span> <span class="s2">"Discuss both regions."</span>
+</span><span data-line="19">    <span class="n">title</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">h1</span><span class="p">(</span><span class="s2">"Regional sales"</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">bold</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="20">    <span class="k">with</span> <span class="n">pl</span><span class="o">.</span><span class="n">row</span><span class="p">(</span><span class="n">gap</span><span class="o">=</span><span class="mi">16</span><span class="p">):</span>
+</span><span data-line="21">        <span class="n">kpi_card</span><span class="p">(</span><span class="s2">"East"</span><span class="p">,</span> <span class="s2">"$112M"</span><span class="p">)</span>
+</span><span data-line="22">        <span class="n">kpi_card</span><span class="p">(</span><span class="s2">"West"</span><span class="p">,</span> <span class="s2">"$104M"</span><span class="p">)</span>
+</span><span data-line="23">    <span class="n">pl</span><span class="o">.</span><span class="n">p</span><span class="p">(</span><span class="s2">"East beat plan by "</span><span class="p">,</span> <span class="n">pl</span><span class="o">.</span><span class="n">b</span><span class="p">(</span><span class="s2">"+$12M"</span><span class="p">),</span> <span class="s2">"."</span><span class="p">)</span>
+</span><span data-line="24">
+</span><span data-line="25"><span class="n">result</span> <span class="o">=</span> <span class="n">deck</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">outputs</span><span class="o">=</span><span class="p">(</span><span class="s2">"pptx"</span><span class="p">,</span> <span class="s2">"svg"</span><span class="p">,</span> <span class="s2">"layout"</span><span class="p">),</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span data-line="26"><span class="nb">print</span><span class="p">(</span><span class="n">result</span><span class="o">.</span><span class="n">box_of</span><span class="p">(</span><span class="n">title</span><span class="p">))</span>
+</span><span data-line="27"><span class="n">result</span><span class="o">.</span><span class="n">save_pptx</span><span class="p">(</span><span class="s2">"regional-sales.pptx"</span><span class="p">)</span>
+</span></pre></div>
+</div>
+<section id="key-design-principles">
+<h2>Key design principles<a class="headerlink" href="#key-design-principles" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Python-owned mutable tree:</strong> Build slides, rows, cards, text, charts, tables,
+math, code blocks, lists, and Markdown directly in Python with zero
+per-mutation Rust round-trips. Compilation serializes once and runs inside a
+single GIL-released Rust call (<code class="docutils literal notranslate"><span class="pre">presentlib_rs.compile_document</span></code>).</p></li>
+<li><p><strong>Context managers + positional children:</strong> Use <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">pl.row():</span></code> for natural
+<code class="docutils literal notranslate"><span class="pre">for</span></code>/<code class="docutils literal notranslate"><span class="pre">if</span></code> composition, or pass children directly (<code class="docutils literal notranslate"><span class="pre">pl.row(pl.text(&quot;A&quot;),</span> <span class="pre">pl.text(&quot;B&quot;))</span></code>) for compact layouts. Nesting uses <code class="docutils literal notranslate"><span class="pre">contextvars.ContextVar</span></code> so
+threads and async tasks stay isolated.</p></li>
+<li><p><strong>Styling precedence:</strong> <code class="docutils literal notranslate"><span class="pre">Deck.theme</span></code> → <code class="docutils literal notranslate"><span class="pre">Deck.stylesheet</span></code> → element <code class="docutils literal notranslate"><span class="pre">classes</span></code> →
+element <code class="docutils literal notranslate"><span class="pre">style=Style(...)</span></code> (composable via <code class="docutils literal notranslate"><span class="pre">|</span></code>) → direct keyword arguments.
+Numeric lengths normalize to <code class="docutils literal notranslate"><span class="pre">pt</span></code>; strings like <code class="docutils literal notranslate"><span class="pre">&quot;50%&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;1fr&quot;</span></code> pass through.</p></li>
+<li><p><strong>Rich elements without raw HTML:</strong> Interleaved inline text (<code class="docutils literal notranslate"><span class="pre">pl.p(&quot;A</span> <span class="pre">&quot;,</span> <span class="pre">pl.b(&quot;B&quot;))</span></code>), <code class="docutils literal notranslate"><span class="pre">pl.md(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.ul</span></code>/<code class="docutils literal notranslate"><span class="pre">pl.ol</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.math(...)</span></code>,
+<code class="docutils literal notranslate"><span class="pre">pl.codeblock(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.divider()</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.spacer()</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.card()</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.stack()</span></code>,
+and slide transitions (<code class="docutils literal notranslate"><span class="pre">transition=&quot;fade&quot;</span></code>) compile natively through the
+additive <code class="docutils literal notranslate"><span class="pre">&quot;rich-document&quot;</span></code> <code class="docutils literal notranslate"><span class="pre">v1</span></code> capability.</p></li>
+<li><p><strong>Notebooks &amp; AI agents:</strong> <code class="docutils literal notranslate"><span class="pre">Deck._repr_html_()</span></code> renders an interactive
+zero-CDN SVG slide carousel, <code class="docutils literal notranslate"><span class="pre">Slide._repr_svg_()</span></code> renders single-slide
+previews, <code class="docutils literal notranslate"><span class="pre">deck.preview()</span></code> serves or writes a standalone HTML viewer, and
+<code class="docutils literal notranslate"><span class="pre">result.box_of(el)</span></code> / <code class="docutils literal notranslate"><span class="pre">result.warnings</span></code> / <code class="docutils literal notranslate"><span class="pre">result.has_overflow</span></code> support layout
+inspection.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">deck.validate()</span></code> checks layout without exporting. Use <code class="docutils literal notranslate"><span class="pre">deck.save(path)</span></code> for
+atomic PPTX export, <code class="docutils literal notranslate"><span class="pre">Deck.from_json(deck.to_json())</span></code> for authored-intent
+round-trips, and <code class="docutils literal notranslate"><span class="pre">SourceProject</span></code> for static virtual HTML/CSS projects. See
+<a class="reference internal" href="python-data.html"><span class="std std-doc">data</span></a>, <a class="reference internal" href="python-migration.html"><span class="std std-doc">migration</span></a>, and
+<a class="reference internal" href="python-packaging.html"><span class="std std-doc">package staging</span></a>.</p>
+</section>
+<section id="rich-charts-tables-and-motion">
+<h2>Rich charts, tables and motion<a class="headerlink" href="#rich-charts-tables-and-motion" title="Link to this heading">#</a></h2>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kn">import</span><span class="w"> </span><span class="nn">presentlib</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="n">deck</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">Deck</span><span class="p">(</span><span class="s2">"Executive review"</span><span class="p">,</span> <span class="n">transition</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">Transition</span><span class="o">.</span><span class="n">fade</span><span class="p">(</span><span class="n">duration</span><span class="o">=</span><span class="mi">400</span><span class="p">))</span>
+</span><span data-line="4"><span class="k">with</span> <span class="n">deck</span><span class="o">.</span><span class="n">slide</span><span class="p">(</span><span class="n">transition</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">Transition</span><span class="o">.</span><span class="n">push</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="s2">"left"</span><span class="p">,</span> <span class="n">advance_after</span><span class="o">=</span><span class="mi">5000</span><span class="p">)):</span>
+</span><span data-line="5">    <span class="n">pl</span><span class="o">.</span><span class="n">h1</span><span class="p">(</span><span class="s2">"Revenue vs Margin"</span><span class="p">,</span> <span class="n">animate</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">Animation</span><span class="o">.</span><span class="n">fly_in</span><span class="p">(</span><span class="n">direction</span><span class="o">=</span><span class="s2">"left"</span><span class="p">,</span> <span class="n">delay</span><span class="o">=</span><span class="mi">150</span><span class="p">))</span>
+</span><span data-line="6">    <span class="n">data</span> <span class="o">=</span> <span class="n">pl</span><span class="o">.</span><span class="n">ChartData</span><span class="p">(</span>
+</span><span data-line="7">        <span class="p">[</span><span class="s2">"Q1"</span><span class="p">,</span> <span class="s2">"Q2"</span><span class="p">,</span> <span class="s2">"Q3"</span><span class="p">],</span>
+</span><span data-line="8">        <span class="p">[</span>
+</span><span data-line="9">            <span class="n">pl</span><span class="o">.</span><span class="n">ChartSeries</span><span class="p">(</span><span class="s2">"Revenue"</span><span class="p">,</span> <span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">120</span><span class="p">,</span> <span class="mi">135</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"column"</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"#173e43"</span><span class="p">,</span>
+</span><span data-line="10">                           <span class="n">trendlines</span><span class="o">=</span><span class="p">[</span><span class="n">pl</span><span class="o">.</span><span class="n">Trendline</span><span class="p">(</span><span class="s2">"linear"</span><span class="p">,</span> <span class="n">display_r2</span><span class="o">=</span><span class="kc">True</span><span class="p">)],</span>
+</span><span data-line="11">                           <span class="n">error_bars</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">ErrorBars</span><span class="p">(</span><span class="s2">"fixed"</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="mi">5</span><span class="p">)),</span>
+</span><span data-line="12">            <span class="n">pl</span><span class="o">.</span><span class="n">ChartSeries</span><span class="p">(</span><span class="s2">"Margin %"</span><span class="p">,</span> <span class="p">[</span><span class="mi">18</span><span class="p">,</span> <span class="mi">21</span><span class="p">,</span> <span class="mi">24</span><span class="p">],</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"line"</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="s2">"right"</span><span class="p">,</span> <span class="n">smooth</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+</span><span data-line="13">        <span class="p">],</span>
+</span><span data-line="14">    <span class="p">)</span>
+</span><span data-line="15">    <span class="n">pl</span><span class="o">.</span><span class="n">chart</span><span class="p">(</span>
+</span><span data-line="16">        <span class="n">data</span><span class="p">,</span>
+</span><span data-line="17">        <span class="n">kind</span><span class="o">=</span><span class="s2">"combo"</span><span class="p">,</span>
+</span><span data-line="18">        <span class="n">legend</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">Legend</span><span class="p">(</span><span class="n">pos</span><span class="o">=</span><span class="s2">"top"</span><span class="p">),</span>
+</span><span data-line="19">        <span class="n">data_labels</span><span class="o">=</span><span class="n">pl</span><span class="o">.</span><span class="n">DataLabels</span><span class="p">(</span><span class="n">position</span><span class="o">=</span><span class="s2">"above"</span><span class="p">),</span>
+</span><span data-line="20">        <span class="n">axes</span><span class="o">=</span><span class="p">[</span><span class="n">pl</span><span class="o">.</span><span class="n">Axis</span><span class="p">(</span><span class="s2">"left"</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"$M"</span><span class="p">),</span> <span class="n">pl</span><span class="o">.</span><span class="n">Axis</span><span class="p">(</span><span class="s2">"right"</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s2">"%"</span><span class="p">)],</span>
+</span><span data-line="21">        <span class="n">ref_lines</span><span class="o">=</span><span class="p">[</span><span class="n">pl</span><span class="o">.</span><span class="n">RefLine</span><span class="p">(</span><span class="mi">110</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"Target"</span><span class="p">)],</span>
+</span><span data-line="22">        <span class="n">height</span><span class="o">=</span><span class="mi">240</span><span class="p">,</span>
+</span><span data-line="23">    <span class="p">)</span>
+</span></pre></div>
+</div>
+<p>Use <code class="docutils literal notranslate"><span class="pre">pl.ChartItem</span></code> for ChartEx visuals (<code class="docutils literal notranslate"><span class="pre">waterfall</span></code>, <code class="docutils literal notranslate"><span class="pre">funnel</span></code>, <code class="docutils literal notranslate"><span class="pre">treemap</span></code>,
+<code class="docutils literal notranslate"><span class="pre">histogram</span></code>, <code class="docutils literal notranslate"><span class="pre">box-whisker</span></code>, <code class="docutils literal notranslate"><span class="pre">sunburst</span></code>). <code class="docutils literal notranslate"><span class="pre">pl.table(...)</span></code> supports
+<code class="docutils literal notranslate"><span class="pre">header_style</span></code>, <code class="docutils literal notranslate"><span class="pre">stripe_fill</span></code>, <code class="docutils literal notranslate"><span class="pre">cell_padding</span></code>, <code class="docutils literal notranslate"><span class="pre">col_widths</span></code>, <code class="docutils literal notranslate"><span class="pre">caption</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">footer_rows</span></code>, or compose custom spanned tables with <code class="docutils literal notranslate"><span class="pre">pl.thead</span></code>/<code class="docutils literal notranslate"><span class="pre">pl.tbody</span></code>/
+<code class="docutils literal notranslate"><span class="pre">pl.tfoot</span></code>/<code class="docutils literal notranslate"><span class="pre">pl.tr</span></code>/<code class="docutils literal notranslate"><span class="pre">pl.th</span></code>/<code class="docutils literal notranslate"><span class="pre">pl.td</span></code>.</p>
+</section>
+<section id="theme-presets-starter-components">
+<span id="theme-presets--starter-components"></span><h2>Theme presets &amp; starter components<a class="headerlink" href="#theme-presets-starter-components" title="Link to this heading">#</a></h2>
+<p>Choose from built-in themes (<code class="docutils literal notranslate"><span class="pre">pl.Theme.corporate()</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.Theme.dark()</span></code>,
+<code class="docutils literal notranslate"><span class="pre">pl.Theme.minimal()</span></code>, <code class="docutils literal notranslate"><span class="pre">pl.Theme.editorial()</span></code>, each accepting keyword overrides)
+and pure-Python recipes in <code class="docutils literal notranslate"><span class="pre">presentlib.components</span></code> that automatically inherit
+the active theme’s CSS custom properties:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pl.components.section_divider(title,</span> <span class="pre">eyebrow=...,</span> <span class="pre">subtitle=...)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pl.components.kpi_card(label,</span> <span class="pre">value,</span> <span class="pre">delta=...)</span></code> and <code class="docutils literal notranslate"><span class="pre">pl.components.kpi_strip(...)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pl.components.callout(title,</span> <span class="pre">body,</span> <span class="pre">tone=&quot;info&quot;|&quot;success&quot;|&quot;warning&quot;|&quot;danger&quot;)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pl.components.comparison(left_title,</span> <span class="pre">left_items,</span> <span class="pre">right_title,</span> <span class="pre">right_items)</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">pl.components.code_with_notes(code,</span> <span class="pre">notes,</span> <span class="pre">lang=&quot;python&quot;,</span> <span class="pre">title=...)</span></code></p></li>
+</ul>
+<p>See the four-slide <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/python/showcase.py">SDK showcase</a>.</p>
+</section>
+<section id="native-compatibility-interface">
+<h2>Native compatibility interface<a class="headerlink" href="#native-compatibility-interface" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">presentlib_rs</span></code> is the native module underneath <code class="docutils literal notranslate"><span class="pre">presentlib</span></code>. Its deck-file
+functions <code class="docutils literal notranslate"><span class="pre">build_file</span></code>, <code class="docutils literal notranslate"><span class="pre">build_str</span></code>, <code class="docutils literal notranslate"><span class="pre">render_svgs</span></code>, and <code class="docutils literal notranslate"><span class="pre">lint_file</span></code> keep their
+0.11 arguments and results. 0.12 adds the version 1 request functions
+<code class="docutils literal notranslate"><span class="pre">sdk_info</span></code>, <code class="docutils literal notranslate"><span class="pre">compile_request</span></code>, <code class="docutils literal notranslate"><span class="pre">compile_source</span></code>, and <code class="docutils literal notranslate"><span class="pre">compile_document</span></code>, and a
+low-level builder with <code class="docutils literal notranslate"><span class="pre">Presentation</span></code>, <code class="docutils literal notranslate"><span class="pre">Slide</span></code>, and <code class="docutils literal notranslate"><span class="pre">Container</span></code>. See the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/author.py">complete compatibility example</a>
+and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/crates/presentlib-py/python/presentlib_rs/__init__.pyi">type stubs</a>.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="../api-reference.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">API Reference</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="python-data.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Data-driven Python reports</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

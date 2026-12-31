@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="./">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>PowerPoint object animations - presentlib documentation</title><link rel="shortcut icon" href="_static/favicon.svg"/><link rel="index" title="Index" href="genindex.html" /><link rel="search" title="Search" href="search.html" /><link rel="next" title="Diagram providers" href="diagram-providers.html" /><link rel="prev" title="Slide transitions" href="transitions.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="PowerPoint object animations"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="index.html">
+      <img class="light-logo" src="_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../index.html">Home</a><a data-presentlib-playground="true" href="../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#css-presets">CSS presets</a></li>
+<li><a class="reference internal" href="#sequences">Sequences</a><ul>
+<li><a class="reference internal" href="#effect-options-and-builds">Effect options and builds</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#animation-sounds">Animation sounds</a></li>
+<li><a class="reference internal" href="#examples-and-verification">Examples and verification</a></li>
+<li><a class="reference internal" href="#motion-design-patterns">Motion design patterns</a><ul>
+<li><a class="reference internal" href="#film-grammar">Film grammar</a></li>
+</ul>
+</li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">PowerPoint object animations</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="powerpoint-object-animations">
+<h1>PowerPoint object animations<a class="headerlink" href="#powerpoint-object-animations" title="Link to this heading">#</a></h1>
+<p>Use CSS for reusable presets and <code class="docutils literal notranslate"><span class="pre">animate-sequence</span></code> for steps with individual settings. Studio Presenter and Playground fullscreen play the sequence. Find the exported effects in PowerPoint’s Animation Pane. Static SVG, PNG and PDF previews show the full slide by default. Pass <code class="docutils literal notranslate"><span class="pre">--initial-preview</span></code> to omit objects whose first visibility effect is an entrance. PowerPoint’s editor shows all editable objects. Use Slide Show or the Animation Pane to see their timed appearance.</p>
+<section id="css-presets">
+<h2>CSS presets<a class="headerlink" href="#css-presets" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">style</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="w">    </span><span class="p">.</span><span class="nc">milestone</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">animation</span><span class="p">:</span><span class="w"> </span><span class="n">pptx-entrance-fade</span><span class="w"> </span><span class="mi">350</span><span class="kt">ms</span><span class="w"> </span><span class="mi">100</span><span class="kt">ms</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="4"><span class="w">    </span><span class="p">.</span><span class="nc">route</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">animation</span><span class="p">:</span><span class="w"> </span><span class="n">pptx-motion-path-custom</span><span class="w"> </span><span class="mi">800</span><span class="kt">ms</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="5"><span class="w">    </span><span class="p">.</span><span class="nc">route</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">animation-path</span><span class="p">:</span><span class="w"> </span><span class="nf">path</span><span class="p">(</span><span class="s2">"M 0 0 C 25 -50 125 -50 150 0"</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="6"><span class="w">  </span><span class="p">&lt;/</span><span class="nt">style</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">class</span><span class="o">=</span><span class="s">"milestone"</span><span class="p">&gt;</span>Harbor shuttle departure<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">kind</span><span class="o">=</span><span class="s">"ellipse"</span> <span class="na">width</span><span class="o">=</span><span class="s">"60pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"36pt"</span> <span class="na">fill</span><span class="o">=</span><span class="s">"#eab84b"</span> <span class="na">class</span><span class="o">=</span><span class="s">"route"</span><span class="p">&gt;</span>Boat<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="11"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The shorthand takes the preset name, duration, optional delay and iteration count. Two times mean duration followed by delay. The normal CSS cascade applies. Each companion list cycles or truncates to the length of the final animation-name list. Omitted duration uses the captured PowerPoint default. <code class="docutils literal notranslate"><span class="pre">animation:</span> <span class="pre">none</span></code> disables the CSS sequence.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Property</p></th>
+<th class="head"><p>Values</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation</span></code></p></td>
+<td><p>A list of <code class="docutils literal notranslate"><span class="pre">pptx-*</span></code> presets, times and iteration counts, or <code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-name</span></code></p></td>
+<td><p>A list of <code class="docutils literal notranslate"><span class="pre">pptx-*</span></code> effect names</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-duration</span></code>, <code class="docutils literal notranslate"><span class="pre">animation-delay</span></code></p></td>
+<td><p>Times such as <code class="docutils literal notranslate"><span class="pre">350ms</span></code> or <code class="docutils literal notranslate"><span class="pre">0.35s</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-iteration-count</span></code></p></td>
+<td><p>A number or <code class="docutils literal notranslate"><span class="pre">infinite</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-order</span></code></p></td>
+<td><p>Positive slide-wide step number</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-trigger</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on-click</span></code>, <code class="docutils literal notranslate"><span class="pre">with-previous</span></code>, <code class="docutils literal notranslate"><span class="pre">after-previous</span></code> or <code class="docutils literal notranslate"><span class="pre">click(#object-id)</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-effect-direction</span></code></p></td>
+<td><p>Direction or orientation supported by the selected preset</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-effect-option</span></code></p></td>
+<td><p>A captured choice such as <code class="docutils literal notranslate"><span class="pre">8-spokes</span></code> for Wheel</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-build</span></code></p></td>
+<td><p>Target-specific build, such as <code class="docutils literal notranslate"><span class="pre">paragraph</span></code> for a list or <code class="docutils literal notranslate"><span class="pre">series</span></code> for a chart</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-after-effect</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">hide</span></code> or <code class="docutils literal notranslate"><span class="pre">hide-on-next-click</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-repeat-until</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">next-click</span></code> or <code class="docutils literal notranslate"><span class="pre">slide-end</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animation-sound</span></code></p></td>
+<td><p>A list of PCM WAV <code class="docutils literal notranslate"><span class="pre">url(…)</span></code> values or <code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animation-path</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">path(&quot;…&quot;)</span></code> with SVG path data</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A motion path starts from the object’s center. Unitless coordinates inside <code class="docutils literal notranslate"><span class="pre">path()</span></code> are slide CSS pixels. Positive x moves right and positive y moves down. A move of <code class="docutils literal notranslate"><span class="pre">L</span> <span class="pre">100</span> <span class="pre">100</span></code> is diagonal even on a widescreen slide. PowerPoint stores the converted slide fractions.</p>
+</section>
+<section id="sequences">
+<h2>Sequences<a class="headerlink" href="#sequences" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">animate-sequence</span></code> takes a JSON array. Each step has an <code class="docutils literal notranslate"><span class="pre">effect</span></code> without the CSS <code class="docutils literal notranslate"><span class="pre">pptx-</span></code> prefix. It can also set <code class="docutils literal notranslate"><span class="pre">order</span></code>, <code class="docutils literal notranslate"><span class="pre">durationMs</span></code>, <code class="docutils literal notranslate"><span class="pre">delayMs</span></code>, <code class="docutils literal notranslate"><span class="pre">trigger</span></code>, <code class="docutils literal notranslate"><span class="pre">build</span></code>, <code class="docutils literal notranslate"><span class="pre">path</span></code>, <code class="docutils literal notranslate"><span class="pre">option</span></code>, and <code class="docutils literal notranslate"><span class="pre">options</span></code>. Set <code class="docutils literal notranslate"><span class="pre">order</span></code> on individual steps to interleave effects across objects. Steps with no order follow those with an explicit order.</p>
+<p>Deck scripts can build these arrays with <a class="reference internal" href="js-templates.html#motion-helpers"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">presentlib.motion</span></code></span></a>, which writes With Previous steps at absolute delays and works out how long a self-running slide needs. <a class="reference internal" href="js-templates.html#sankey-diagrams"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">presentlib.sankey</span></code></span></a> uses it to time a flow diagram that pours from left to right.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Route order"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">script</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">routeSteps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span>
+</span><span data-line="4"><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="nx">effect</span><span class="o">:</span><span class="w"> </span><span class="s2">"entrance-fade"</span><span class="p">,</span><span class="w"> </span><span class="nx">order</span><span class="o">:</span><span class="w"> </span><span class="mf">10</span><span class="p">,</span><span class="w"> </span><span class="nx">durationMs</span><span class="o">:</span><span class="w"> </span><span class="mf">350</span><span class="w"> </span><span class="p">},</span>
+</span><span data-line="5"><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="nx">effect</span><span class="o">:</span><span class="w"> </span><span class="s2">"emphasis-spin"</span><span class="p">,</span><span class="w"> </span><span class="nx">order</span><span class="o">:</span><span class="w"> </span><span class="mf">30</span><span class="p">,</span><span class="w"> </span><span class="nx">options</span><span class="o">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">amount</span><span class="o">:</span><span class="w"> </span><span class="mf">12</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="6"><span class="w">    </span><span class="p">];</span>
+</span><span data-line="7"><span class="w">  </span><span class="p">&lt;/</span><span class="nt">script</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">animate-sequence</span><span class="o">=</span><span class="s">"{{ routeSteps }}"</span><span class="p">&gt;</span>West Pier route<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"animation: pptx-entrance-appear; animation-order: 20"</span><span class="p">&gt;</span>Market landing<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Deck scripts run during compilation in CLI, Studio and Python. In Playground, pass the array as literal JSON.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Route order"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">animate-sequence</span><span class="o">=</span><span class="s">'[{"effect":"entrance-fade","order":10,"durationMs":350},{"effect":"emphasis-spin","order":30,"options":{"amount":12}}]'</span><span class="p">&gt;</span>West Pier route<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">style</span><span class="o">=</span><span class="s">"animation: pptx-entrance-appear; animation-order: 20"</span><span class="p">&gt;</span>Market landing<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>Advance once to reveal West Pier, again to reveal Market, and a third time to rotate the West Pier label. An explicit sequence supplies the effects. Steps without a <code class="docutils literal notranslate"><span class="pre">trigger</span></code> use the corresponding CSS <code class="docutils literal notranslate"><span class="pre">animation-trigger</span></code> if present, or <code class="docutils literal notranslate"><span class="pre">on-click</span></code> by default. CSS overrides legacy <code class="docutils literal notranslate"><span class="pre">animate*</span></code> settings on the same object. Use <code class="docutils literal notranslate"><span class="pre">[]</span></code> to clear the explicit sequence.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">&lt;group&gt;</span></code> or the <code class="docutils literal notranslate"><span class="pre">group</span></code> attribute to animate several shapes together. For chart and SmartArt builds, animate the chart or diagram itself. A shape trigger references the unique HTML ID of a visible target on the same slide.</p>
+<p>Effects on an object can follow its own shape-click step with <code class="docutils literal notranslate"><span class="pre">with-previous</span></code> or <code class="docutils literal notranslate"><span class="pre">after-previous</span></code>. Effects on other objects follow the main slide sequence. To run effects on several objects from one shape click, give the <code class="docutils literal notranslate"><span class="pre">click(#object-id)</span></code> step and each of its follow-up steps the same numeric <code class="docutils literal notranslate"><span class="pre">interactiveGroup</span></code> in their <code class="docutils literal notranslate"><span class="pre">animate-sequence</span></code> arrays.</p>
+<section id="effect-options-and-builds">
+<h3>Effect options and builds<a class="headerlink" href="#effect-options-and-builds" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">direction</span></code> in a sequence or <code class="docutils literal notranslate"><span class="pre">animation-effect-direction</span></code> in CSS to select a direction from the preset. Spin accepts <code class="docutils literal notranslate"><span class="pre">clockwise</span></code> and <code class="docutils literal notranslate"><span class="pre">counterclockwise</span></code>. Grow/Shrink accepts <code class="docutils literal notranslate"><span class="pre">horizontal</span></code> and <code class="docutils literal notranslate"><span class="pre">vertical</span></code>.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">option</span></code> or <code class="docutils literal notranslate"><span class="pre">animation-effect-option</span></code> for a named choice from a preset, such as <code class="docutils literal notranslate"><span class="pre">8-spokes</span></code> for Wheel. Use <code class="docutils literal notranslate"><span class="pre">options</span></code> for settings with authored values, such as a custom rotation angle.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">options</span></code>, <code class="docutils literal notranslate"><span class="pre">amount</span></code> sets Spin in degrees, Grow/Shrink in percent of the original size, or Transparency in percent opacity. <code class="docutils literal notranslate"><span class="pre">color</span></code> supplies a hexadecimal color for color emphasis. Motion paths accept <code class="docutils literal notranslate"><span class="pre">locked</span></code> to preserve their slide position when the shape moves in PowerPoint and <code class="docutils literal notranslate"><span class="pre">reversePath</span></code> to play the path from its endpoint.</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">iterations</span></code> for a fixed repeat count or <code class="docutils literal notranslate"><span class="pre">repeatUntil</span></code> with <code class="docutils literal notranslate"><span class="pre">next-click</span></code> or <code class="docutils literal notranslate"><span class="pre">slide-end</span></code>. The <code class="docutils literal notranslate"><span class="pre">options</span></code> fields <code class="docutils literal notranslate"><span class="pre">autoReverse</span></code>, <code class="docutils literal notranslate"><span class="pre">rewind</span></code>, <code class="docutils literal notranslate"><span class="pre">smoothStart</span></code>, and <code class="docutils literal notranslate"><span class="pre">smoothEnd</span></code> control the effect’s timing. The smooth values are percentages.</p></li>
+<li><p>Text builds accept <code class="docutils literal notranslate"><span class="pre">all-at-once</span></code>, <code class="docutils literal notranslate"><span class="pre">paragraph</span></code>, <code class="docutils literal notranslate"><span class="pre">word</span></code>, and <code class="docutils literal notranslate"><span class="pre">character</span></code>. With <code class="docutils literal notranslate"><span class="pre">all-at-once</span></code>, the paragraphs run in parallel on a single click. With <code class="docutils literal notranslate"><span class="pre">paragraph</span></code>, each paragraph gets its own advance. A styled text background joins the build by default. Set <code class="docutils literal notranslate"><span class="pre">options.animateBackground</span></code> to <code class="docutils literal notranslate"><span class="pre">false</span></code> to keep it separate. The default without a text build is PowerPoint’s As One Object.</p></li>
+<li><p>Chart builds accept <code class="docutils literal notranslate"><span class="pre">series</span></code>, <code class="docutils literal notranslate"><span class="pre">category</span></code>, <code class="docutils literal notranslate"><span class="pre">series-element</span></code>, and <code class="docutils literal notranslate"><span class="pre">category-element</span></code>.</p>
+<ul>
+<li><p>The step’s duration applies to each part. The parts play one after another, so a four-category build of 300 ms takes 1.2 s. The chart’s axes, gridlines and legend enter with the first part.</p></li>
+<li><p>A line or area chart builds by segment, so its first category appears with the second.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span></code> counts every part when it checks a slide’s <code class="docutils literal notranslate"><span class="pre">advance-after</span></code>.</p></li>
+</ul>
+</li>
+<li><p>SmartArt builds accept <code class="docutils literal notranslate"><span class="pre">one-by-one</span></code>, <code class="docutils literal notranslate"><span class="pre">level</span></code>, <code class="docutils literal notranslate"><span class="pre">branch</span></code>, and <code class="docutils literal notranslate"><span class="pre">level-one-by-one</span></code>.</p></li>
+</ul>
+<p>Each authored animation list is limited to 256 entries and 512 KiB. The compiler allows up to 4,096 expanded effects per slide and applies deck-wide byte limits during styling and layout. Studio and Playground can display a static slide when playback artwork or browser animation work exceeds its limit.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Preset</p></th>
+<th class="head"><p>Effect Options examples</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entrance-shape</span></code>, <code class="docutils literal notranslate"><span class="pre">exit-shape</span></code></p></td>
+<td><p>Set the direction to <code class="docutils literal notranslate"><span class="pre">in</span></code> or <code class="docutils literal notranslate"><span class="pre">out</span></code> and the option to <code class="docutils literal notranslate"><span class="pre">circle</span></code>, <code class="docutils literal notranslate"><span class="pre">box</span></code>, <code class="docutils literal notranslate"><span class="pre">diamond</span></code> or <code class="docutils literal notranslate"><span class="pre">plus</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entrance-wheel</span></code>, <code class="docutils literal notranslate"><span class="pre">exit-wheel</span></code></p></td>
+<td><p>Set the option to <code class="docutils literal notranslate"><span class="pre">1-spoke</span></code>, <code class="docutils literal notranslate"><span class="pre">2-spokes</span></code>, <code class="docutils literal notranslate"><span class="pre">3-spokes</span></code>, <code class="docutils literal notranslate"><span class="pre">4-spokes</span></code> or <code class="docutils literal notranslate"><span class="pre">8-spokes</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">entrance-fade-zoom</span></code>, <code class="docutils literal notranslate"><span class="pre">exit-fade-zoom</span></code></p></td>
+<td><p>Set the option to <code class="docutils literal notranslate"><span class="pre">object-center</span></code> or <code class="docutils literal notranslate"><span class="pre">slide-center</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">emphasis-spin</span></code></p></td>
+<td><p>Set the direction to <code class="docutils literal notranslate"><span class="pre">clockwise</span></code> or <code class="docutils literal notranslate"><span class="pre">counterclockwise</span></code> and the option to <code class="docutils literal notranslate"><span class="pre">quarter-spin</span></code>, <code class="docutils literal notranslate"><span class="pre">half-spin</span></code>, <code class="docutils literal notranslate"><span class="pre">full-spin</span></code> or <code class="docutils literal notranslate"><span class="pre">two-spins</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">emphasis-grow-shrink</span></code></p></td>
+<td><p>Set the option to <code class="docutils literal notranslate"><span class="pre">tiny</span></code>, <code class="docutils literal notranslate"><span class="pre">smaller</span></code>, <code class="docutils literal notranslate"><span class="pre">larger</span></code> or <code class="docutils literal notranslate"><span class="pre">huge</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">emphasis-transparency</span></code></p></td>
+<td><p>Set the option to <code class="docutils literal notranslate"><span class="pre">25</span></code>, <code class="docutils literal notranslate"><span class="pre">50</span></code>, <code class="docutils literal notranslate"><span class="pre">75</span></code> or <code class="docutils literal notranslate"><span class="pre">100</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">motion-path-loops</span></code>, <code class="docutils literal notranslate"><span class="pre">motion-path-star</span></code></p></td>
+<td><p>Select a path with an option such as <code class="docutils literal notranslate"><span class="pre">loop-the-loop</span></code> or <code class="docutils literal notranslate"><span class="pre">8-point-star</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+<section id="animation-sounds">
+<h2>Animation sounds<a class="headerlink" href="#animation-sounds" title="Link to this heading">#</a></h2>
+<p>Set <code class="docutils literal notranslate"><span class="pre">animation-sound</span></code> to a project WAV file. It plays when the effect starts, including its click trigger and delay. A sound list cycles across the CSS effects. Use <code class="docutils literal notranslate"><span class="pre">none</span></code> on steps that should be silent.</p>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">.</span><span class="nc">gate-status</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="k">animation</span><span class="p">:</span><span class="w"> </span><span class="n">pptx-entrance-fade</span><span class="w"> </span><span class="mi">350</span><span class="kt">ms</span><span class="w"> </span><span class="mi">650</span><span class="kt">ms</span><span class="p">;</span>
+</span><span data-line="3"><span class="w">  </span><span class="n">animation-trigger</span><span class="p">:</span><span class="w"> </span><span class="n">with-previous</span><span class="p">;</span>
+</span><span data-line="4"><span class="w">  </span><span class="n">animation-sound</span><span class="p">:</span><span class="w"> </span><span class="nb">url</span><span class="p">(</span><span class="s2">"gate.wav"</span><span class="p">);</span>
+</span><span data-line="5"><span class="p">}</span>
+</span></pre></div>
+</div>
+<p>Set <code class="docutils literal notranslate"><span class="pre">sound</span></code> on steps in literal <code class="docutils literal notranslate"><span class="pre">animate-sequence</span></code> JSON or pass it through a deck script.</p>
+<div class="highlight-js notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="kd">const</span><span class="w"> </span><span class="nx">gate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">presentlib</span><span class="p">.</span><span class="nx">motion</span><span class="p">.</span><span class="nx">enter</span><span class="p">(</span><span class="mf">650</span><span class="p">,</span><span class="w"> </span><span class="s2">"fade"</span><span class="p">,</span><span class="w"> </span><span class="mf">350</span><span class="p">,</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nx">sound</span><span class="o">:</span><span class="w"> </span><span class="s2">"gate.wav"</span><span class="w"> </span><span class="p">});</span>
+</span></pre></div>
+</div>
+<p>Bind the resulting list with <code class="docutils literal notranslate"><span class="pre">animate-sequence=&quot;{{</span> <span class="pre">gate</span> <span class="pre">}}&quot;</span></code>. A simultaneous text build plays a single cue. Separate paragraph clicks each play the cue. The sound plays once per step start, including a step with repeating visual motion.</p>
+<p>Try the complete West Pier rehearsal in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/animations/audio/deck.html">CSS</a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/animations/audio/scripted.html">deck JavaScript</a>. Both versions use the same three bundled audio files and visual styles. Start the first slide, listen for the gate chime as its announcement fades in, then advance to hear the boarding cue over the continuing score. The score stops on the third slide.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>dev<span class="w"> </span>examples/animations/audio/deck.html
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>examples/animations/audio/scripted.html<span class="w"> </span>-o<span class="w"> </span>west-pier.pptx
+</span></pre></div>
+</div>
+<p>To load the CSS example in Playground, zip <code class="docutils literal notranslate"><span class="pre">deck.html</span></code>, <code class="docutils literal notranslate"><span class="pre">styles.css</span></code>, <code class="docutils literal notranslate"><span class="pre">gate.wav</span></code>, <code class="docutils literal notranslate"><span class="pre">boarding.wav</span></code>, and <code class="docutils literal notranslate"><span class="pre">harbor-loop.mp3</span></code> at the archive root and import the project. Open fullscreen to hear it. If your browser blocks playback, select <strong>Enable audio</strong>. The Presenter can resume active music and play upcoming cues.</p>
+</section>
+<section id="examples-and-verification">
+<h2>Examples and verification<a class="headerlink" href="#examples-and-verification" title="Link to this heading">#</a></h2>
+<p>Run the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/animations/catalog.html">catalog</a> in Studio or export it as PPTX. The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/examples/animations/harbor.html">Harbor dispatch deck</a> demonstrates a CSS preset, an interleaved sequence generated by JavaScript, and a motion path triggered by clicking a shape.</p>
+<p>The <a class="reference internal" href="guide/06-structure-and-presentation.html#rehearse-animations-and-transitions"><span class="std std-ref">shuttle rehearsal</span></a> walks through a paragraph build, a shape-triggered motion path written as literal JSON, and timed slide advance in a single deck.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>dev<span class="w"> </span>examples/animations/harbor.html
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>examples/animations/harbor.html<span class="w"> </span>-o<span class="w"> </span>harbor.pptx
+</span><span data-line="3">presentlib<span class="w"> </span>verify<span class="w"> </span>--native<span class="w"> </span>examples/animations/harbor.html
+</span></pre></div>
+</div>
+<p>The catalog includes all 107 preset entries exposed by the PowerPoint for Mac 16.115.1 ribbon, its direction and effect choices, additional native presets, and media controls. Each sample slide shows the CSS declarations for the effect and the PowerPoint preset it writes, and the slides are grouped into native sections by class. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/scripts/gen-animation-catalog.py"><code class="docutils literal notranslate"><span class="pre">scripts/gen-animation-catalog.py</span></code></a> generates the deck from the compiler’s preset table, <code class="docutils literal notranslate"><span class="pre">crates/presentlib-ir/src/animation/catalog.json</span></code>; <code class="docutils literal notranslate"><span class="pre">scripts/check-examples.sh</span></code> fails if the deck is out of date. The full catalog deck is sized for Studio. Use individual catalog slides or static JSON sequences in Playground.</p>
+<p>Browser effects can differ in masks, color interpolation, and text shaping. Filled areas and strokes connecting multiple chart points can appear as series marks during category or element builds. SmartArt hierarchy builds use the diagram’s item levels and branches. Morph uses the matching objects’ current geometry and visibility on the outgoing slide and their initial geometry and visibility on the incoming slide.</p>
+</section>
+<section id="motion-design-patterns">
+<h2>Motion design patterns<a class="headerlink" href="#motion-design-patterns" title="Link to this heading">#</a></h2>
+<p><a class="reference internal" href="guide/06-structure-and-presentation.html#motion-storytelling-patterns"><span class="std std-ref">Chapter 6</span></a> shows interactive tabs, persistent category blocks and Morph decks generated from data. This section collects the devices that a self-running film combines.</p>
+<section id="film-grammar">
+<h3>Film grammar<a class="headerlink" href="#film-grammar" title="Link to this heading">#</a></h3>
+<p>A self-running film is a chain of automatic scenes. A few devices do most of the work:</p>
+<ul class="simple">
+<li><p><strong>Letterbox iris.</strong> Use two black bars with stable <code class="docutils literal notranslate"><span class="pre">morph-id</span></code> values. They are closed on the first and last slide and open everywhere else, and Morph moves them between the two states. The bars also hold the chapter, the year and the narration.</p></li>
+<li><p><strong>Subtitle track.</strong> Every caption sits at the same position in the lower bar. Each one fades in at its cue and out before the next. The last caption stays.</p></li>
+<li><p><strong>Layered reveals.</strong> The hero visual comes first, then its numbered annotations, then the stats. Each label appears while the caption names it, so a dense scene never arrives all at once.</p></li>
+<li><p><strong>Push-in and pull-back.</strong> Morph a small object into a full-frame version of itself on the next slide, or the reverse. Use <code class="docutils literal notranslate"><span class="pre">allow-offslide</span></code> on a target that deliberately extends beyond the frame.</p></li>
+<li><p><strong>Countdown chains.</strong> Stack the numbers at one position and enter and exit each one a second apart.</p></li>
+<li><p><strong>Persistent tiles.</strong> Give a few shapes stable <code class="docutils literal notranslate"><span class="pre">morph-id</span></code> values and recast them in every scene. In the launch film, five tiles start as scattered boxes. They become lines of code, an editor and its preview, a full-frame stage that shrinks back into a slide for the reveal, a fanned stack of cards, the slides a template generates, a terminal and runtime pills, and finally settle on the logo. Morph turns each cut into a move.</p></li>
+<li><p><strong>Flank match cuts.</strong> Hold one word and a card at fixed positions, then change only the card’s content and the word beside it on each beat, as in “Real [chart] charts.” and “Real [equation] math.”.</p></li>
+<li><p><strong>Timed advance.</strong> Set <code class="docutils literal notranslate"><span class="pre">advance-after</span></code> to the full scene length, including any final hold. The timer starts after the incoming transition. With Previous effects run on the same slide clock.</p></li>
+</ul>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nt">slide</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">animation-trigger</span><span class="p">:</span><span class="w"> </span><span class="n">with-previous</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">bar</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="k">position</span><span class="p">:</span><span class="w"> </span><span class="kc">absolute</span><span class="p">;</span><span class="w"> </span><span class="k">left</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="k">width</span><span class="p">:</span><span class="w"> </span><span class="mi">960</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="k">height</span><span class="p">:</span><span class="w"> </span><span class="mi">40</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="k">background</span><span class="p">:</span><span class="w"> </span><span class="mh">#000000</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="3"><span class="p">.</span><span class="nc">bar</span><span class="p">.</span><span class="nc">t</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">top</span><span class="p">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="4"><span class="p">.</span><span class="nc">bar</span><span class="p">.</span><span class="nc">b</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">top</span><span class="p">:</span><span class="w"> </span><span class="mi">500</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="5"><span class="p">.</span><span class="nc">bar</span><span class="p">.</span><span class="nc">t</span><span class="p">.</span><span class="nc">x</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">height</span><span class="p">:</span><span class="w"> </span><span class="mi">270</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">               </span><span class="c">/* closed */</span>
+</span><span data-line="6"><span class="p">.</span><span class="nc">bar</span><span class="p">.</span><span class="nc">b</span><span class="p">.</span><span class="nc">x</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">top</span><span class="p">:</span><span class="w"> </span><span class="mi">270</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="k">height</span><span class="p">:</span><span class="w"> </span><span class="mi">270</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="7"><span class="p">.</span><span class="nc">cap</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="k">position</span><span class="p">:</span><span class="w"> </span><span class="kc">absolute</span><span class="p">;</span><span class="w"> </span><span class="k">left</span><span class="p">:</span><span class="w"> </span><span class="mi">60</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="k">top</span><span class="p">:</span><span class="w"> </span><span class="mi">509</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="k">width</span><span class="p">:</span><span class="w"> </span><span class="mi">840</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="k">text-align</span><span class="p">:</span><span class="w"> </span><span class="kc">center</span><span class="p">;</span>
+</span><span data-line="8"><span class="w">         </span><span class="k">animation</span><span class="p">:</span><span class="w"> </span><span class="n">pptx-entrance-fade</span><span class="w"> </span><span class="mi">320</span><span class="kt">ms</span><span class="p">,</span><span class="w"> </span><span class="n">pptx-exit-fade</span><span class="w"> </span><span class="mi">260</span><span class="kt">ms</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="9"><span class="p">.</span><span class="nc">cap</span><span class="p">.</span><span class="nc">l</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">animation</span><span class="p">:</span><span class="w"> </span><span class="n">pptx-entrance-fade</span><span class="w"> </span><span class="mi">320</span><span class="kt">ms</span><span class="p">;</span><span class="w"> </span><span class="p">}</span><span class="w">  </span><span class="c">/* the last caption stays */</span>
+</span></pre></div>
+</div>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- Closed bars and one caption. The slide runs for 8.5 seconds. --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"open"</span> <span class="na">transition</span><span class="o">=</span><span class="s">"none"</span> <span class="na">advance-after</span><span class="o">=</span><span class="s">"8.5s"</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">class</span><span class="o">=</span><span class="s">"bar t x"</span> <span class="na">morph-id</span><span class="o">=</span><span class="s">"bar-top"</span> <span class="p">/&gt;&lt;</span><span class="nt">shape</span> <span class="na">class</span><span class="o">=</span><span class="s">"bar b x"</span> <span class="na">morph-id</span><span class="o">=</span><span class="s">"bar-bottom"</span> <span class="p">/&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"cap l"</span> <span class="na">style</span><span class="o">=</span><span class="s">"animation-delay: 900ms"</span><span class="p">&gt;</span>Kazakhstan, a few seconds before 19:28 UTC.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="6">
+</span><span data-line="7"><span class="cm">&lt;!-- The same bars without .x: Morph opens the iris. One delay per animation: in, then out. --&gt;</span>
+</span><span data-line="8"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"sputnik"</span> <span class="na">transition</span><span class="o">=</span><span class="s">"morph"</span> <span class="na">transition-option</span><span class="o">=</span><span class="s">"objects"</span> <span class="na">transition-duration</span><span class="o">=</span><span class="s">"1400ms"</span> <span class="na">advance-after</span><span class="o">=</span><span class="s">"21.8s"</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">class</span><span class="o">=</span><span class="s">"bar t"</span> <span class="na">morph-id</span><span class="o">=</span><span class="s">"bar-top"</span> <span class="p">/&gt;&lt;</span><span class="nt">shape</span> <span class="na">class</span><span class="o">=</span><span class="s">"bar b"</span> <span class="na">morph-id</span><span class="o">=</span><span class="s">"bar-bottom"</span> <span class="p">/&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"cap"</span> <span class="na">style</span><span class="o">=</span><span class="s">"animation-delay: 900ms, 7120ms"</span><span class="p">&gt;</span>Sputnik 1 is a polished aluminium sphere, 58 cm across.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="cm">&lt;!-- hero, hotspots and stats at their cues --&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The Playground’s <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.9.0/playground/src/examples/cinematic-timeline/deck.html">Escape Velocity trailer</a> writes nine scenes this way. The full 33-scene film in the <a class="reference internal" href="guide/10-cookbook.html#scenario-2-self-running-cinematic-film"><span class="std std-ref">Cookbook</span></a> generates the same timing from its narration, so editing a caption retimes the whole scene.</p>
+</section>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="transitions.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Slide transitions</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="diagram-providers.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Diagram providers</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="_static/shibuya.js?v=50760d75"></script>
+      <script src="_static/version-selector.js?v=9ce49589"></script></body>
+</html>

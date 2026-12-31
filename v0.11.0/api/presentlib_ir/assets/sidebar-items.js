@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["AssetError","AssetSource"],"fn":["is_external_reference","normalize_asset_path","resolve_relative"],"struct":["AssetLimits","FsAssets","MemoryAssets"],"trait":["AssetProvider"]};

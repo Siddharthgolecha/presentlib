@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Background","BorderStyle","Display","FlexDirection","GridTrack","Position","TextDecoration","TextTransform"],"fn":["style_deck"],"struct":["BackgroundImage","BorderSide","BorderSides","ComputedStyle","StyledDeck","StyledLayout","StyledNode","StyledSlide"]};

@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Local SDK performance sample - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Phase 2.1 verification and handoff" href="phase-2-1-evidence.html" /><link rel="prev" title="ADR 002: Native Python compilation" href="adr-002-python-compile.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Local SDK performance sample"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python.html">Authoring from Python</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-data.html">Data-driven Python reports</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-migration.html">Moving new PowerPoint generation to PresentLib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-packaging.html">Stage the Python SDK without publishing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="typescript.html">TypeScript and staged native Node package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="browser.html">Browser and WebAssembly</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust.html">Rust 0.12 programmatic API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hosts.html">SDK host support and migration</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="migration.html">From deck files to the SDK</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="public-contract.html">SDK version 1</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK design records</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-001-unified-sdk.html">ADR 001. Shared compiler session</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-002-python-compile.html">ADR 002: Native Python compilation</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Local SDK performance sample</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-1-evidence.html">Phase 2.1 verification and handoff</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-2-evidence.html">Phase 2.2 implementation and verification</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/v012-qualification.html">v0.12.0 qualification ledger</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/text-wrap-balance.html">Balanced title wrapping</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#macos-follow-up">macOS follow-up</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Local SDK performance sample</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="local-sdk-performance-sample">
+<h1>Local SDK performance sample<a class="headerlink" href="#local-sdk-performance-sample" title="Link to this heading">#</a></h1>
+<blockquote>
+<div><p>These measurements were taken on the presentlib 0.11.0 development build, before the 0.12.0 release, and are kept as recorded. The harness times the low-level <code class="docutils literal notranslate"><span class="pre">presentlib_rs</span></code> routes, not the <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> SDK described in <a class="reference internal" href="python.html"><span class="std std-doc">Authoring from Python</span></a>.</p>
+</div></blockquote>
+<p>Run <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.12.0/examples/sdk/benchmark.py">the harness</a> with the final installed wheel. The reference is the legacy Python source entry on the same host. The static project submits the same markup and file map through the versioned Rust session. The document case repeats the first <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.12.0/examples/sdk/results.json">authored results slide</a> with distinct IDs. The slides have editable text, styled flow, speaker notes and a transition. No external libraries were timed.</p>
+<p>Each row starts a separate Python process. The import column measures module initialization. First export follows preparation of the input. There is one initial call followed by five timed calls. Values include the binding, JSON parsing when applicable, session setup, layout and export. First use is cold within the process. The OS file and font caches can already be populated. Peak memory is the process high-water mark, including the interpreter and fixture. Warm max is the largest of the five observations.</p>
+<p><strong>Environment.</strong> Windows 11 x64 10.0.26300. Intel64 family 6 model 186 stepping 2. CPython 3.14.7, presentlib 0.11.0, Maturin wheel compiled using pip wheel. Authored and virtual routes use the bundled catalog including Liberation Sans, Serif, Mono, Carlito and Caladea. The legacy native route retains platform font loading. The packaged PPTX names the requested font where a fallback was used. Pin identical fonts and profiles before making performance or output guarantees.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-right"><p>Slides</p></th>
+<th class="head"><p>Operation</p></th>
+<th class="head text-right"><p>Bytes</p></th>
+<th class="head text-right"><p>First ms</p></th>
+<th class="head text-right"><p>Median ms</p></th>
+<th class="head text-right"><p>Max warm ms</p></th>
+<th class="head text-right"><p>Peak bytes</p></th>
+<th class="head text-right"><p>Import ms</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-right"><p>1</p></td>
+<td><p>legacy-pptx</p></td>
+<td class="text-right"><p>7720</p></td>
+<td class="text-right"><p>2634.94</p></td>
+<td class="text-right"><p>51.36</p></td>
+<td class="text-right"><p>55.04</p></td>
+<td class="text-right"><p>26636288</p></td>
+<td class="text-right"><p>1.35</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>1</p></td>
+<td><p>project-pptx</p></td>
+<td class="text-right"><p>7720</p></td>
+<td class="text-right"><p>4.93</p></td>
+<td class="text-right"><p>2.83</p></td>
+<td class="text-right"><p>2.88</p></td>
+<td class="text-right"><p>24129536</p></td>
+<td class="text-right"><p>1.22</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>1</p></td>
+<td><p>legacy-svg</p></td>
+<td class="text-right"><p>792</p></td>
+<td class="text-right"><p>95.28</p></td>
+<td class="text-right"><p>92.03</p></td>
+<td class="text-right"><p>93.61</p></td>
+<td class="text-right"><p>25550848</p></td>
+<td class="text-right"><p>1.22</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>1</p></td>
+<td><p>project-svg</p></td>
+<td class="text-right"><p>792</p></td>
+<td class="text-right"><p>1.97</p></td>
+<td class="text-right"><p>0.5</p></td>
+<td class="text-right"><p>0.58</p></td>
+<td class="text-right"><p>23351296</p></td>
+<td class="text-right"><p>1.22</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>1</p></td>
+<td><p>document-pptx</p></td>
+<td class="text-right"><p>7720</p></td>
+<td class="text-right"><p>4.42</p></td>
+<td class="text-right"><p>2.88</p></td>
+<td class="text-right"><p>3.1</p></td>
+<td class="text-right"><p>24047616</p></td>
+<td class="text-right"><p>1.37</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>10</p></td>
+<td><p>legacy-pptx</p></td>
+<td class="text-right"><p>29313</p></td>
+<td class="text-right"><p>55.91</p></td>
+<td class="text-right"><p>53.02</p></td>
+<td class="text-right"><p>55.71</p></td>
+<td class="text-right"><p>26959872</p></td>
+<td class="text-right"><p>1.27</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>10</p></td>
+<td><p>project-pptx</p></td>
+<td class="text-right"><p>29313</p></td>
+<td class="text-right"><p>12.32</p></td>
+<td class="text-right"><p>10.25</p></td>
+<td class="text-right"><p>10.6</p></td>
+<td class="text-right"><p>24543232</p></td>
+<td class="text-right"><p>1.39</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>10</p></td>
+<td><p>legacy-svg</p></td>
+<td class="text-right"><p>7920</p></td>
+<td class="text-right"><p>97.72</p></td>
+<td class="text-right"><p>87.57</p></td>
+<td class="text-right"><p>90.32</p></td>
+<td class="text-right"><p>26873856</p></td>
+<td class="text-right"><p>1.29</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>10</p></td>
+<td><p>project-svg</p></td>
+<td class="text-right"><p>7920</p></td>
+<td class="text-right"><p>5.84</p></td>
+<td class="text-right"><p>3.8</p></td>
+<td class="text-right"><p>4.6</p></td>
+<td class="text-right"><p>23855104</p></td>
+<td class="text-right"><p>1.26</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>10</p></td>
+<td><p>document-pptx</p></td>
+<td class="text-right"><p>29313</p></td>
+<td class="text-right"><p>14.44</p></td>
+<td class="text-right"><p>11.14</p></td>
+<td class="text-right"><p>13.76</p></td>
+<td class="text-right"><p>24367104</p></td>
+<td class="text-right"><p>1.17</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>50</p></td>
+<td><p>legacy-pptx</p></td>
+<td class="text-right"><p>125589</p></td>
+<td class="text-right"><p>73.02</p></td>
+<td class="text-right"><p>61.4</p></td>
+<td class="text-right"><p>66.25</p></td>
+<td class="text-right"><p>30932992</p></td>
+<td class="text-right"><p>1.65</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>50</p></td>
+<td><p>project-pptx</p></td>
+<td class="text-right"><p>125589</p></td>
+<td class="text-right"><p>23.51</p></td>
+<td class="text-right"><p>21.04</p></td>
+<td class="text-right"><p>22.01</p></td>
+<td class="text-right"><p>26656768</p></td>
+<td class="text-right"><p>1.2</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>50</p></td>
+<td><p>legacy-svg</p></td>
+<td class="text-right"><p>39600</p></td>
+<td class="text-right"><p>106.89</p></td>
+<td class="text-right"><p>114.32</p></td>
+<td class="text-right"><p>116.59</p></td>
+<td class="text-right"><p>29704192</p></td>
+<td class="text-right"><p>1.12</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>50</p></td>
+<td><p>project-svg</p></td>
+<td class="text-right"><p>39600</p></td>
+<td class="text-right"><p>17.16</p></td>
+<td class="text-right"><p>15.22</p></td>
+<td class="text-right"><p>19.7</p></td>
+<td class="text-right"><p>25591808</p></td>
+<td class="text-right"><p>1.59</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>50</p></td>
+<td><p>document-pptx</p></td>
+<td class="text-right"><p>125589</p></td>
+<td class="text-right"><p>22.57</p></td>
+<td class="text-right"><p>19.82</p></td>
+<td class="text-right"><p>21.97</p></td>
+<td class="text-right"><p>26664960</p></td>
+<td class="text-right"><p>1.51</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="macos-follow-up">
+<h2>macOS follow-up<a class="headerlink" href="#macos-follow-up" title="Link to this heading">#</a></h2>
+<p>The installed-wheel harness also completed on Apple M1 Pro / macOS 27.2.1, CPython 3.12.13, using the wheel built with macOS SDK 26.5. Values below are first/warm-median milliseconds from one run (five warm calls per row). The same bundled catalog and legacy host-font distinction apply. Other verification was running concurrently; treat these values as a smoke sample, not a platform or performance comparison.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head text-right"><p>Slides</p></th>
+<th class="head text-right"><p>Legacy PPTX</p></th>
+<th class="head text-right"><p>Project PPTX</p></th>
+<th class="head text-right"><p>Authored PPTX</p></th>
+<th class="head text-right"><p>Legacy SVG</p></th>
+<th class="head text-right"><p>Project SVG</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td class="text-right"><p>1</p></td>
+<td class="text-right"><p>113.03 / 63.14</p></td>
+<td class="text-right"><p>6.24 / 2.01</p></td>
+<td class="text-right"><p>1.64 / 1.15</p></td>
+<td class="text-right"><p>232.35 / 143.93</p></td>
+<td class="text-right"><p>1.02 / 0.57</p></td>
+</tr>
+<tr class="row-odd"><td class="text-right"><p>10</p></td>
+<td class="text-right"><p>72.99 / 112.39</p></td>
+<td class="text-right"><p>15.19 / 8.61</p></td>
+<td class="text-right"><p>4.52 / 4.31</p></td>
+<td class="text-right"><p>132.51 / 132.64</p></td>
+<td class="text-right"><p>21.30 / 4.61</p></td>
+</tr>
+<tr class="row-even"><td class="text-right"><p>50</p></td>
+<td class="text-right"><p>71.05 / 57.76</p></td>
+<td class="text-right"><p>31.44 / 20.47</p></td>
+<td class="text-right"><p>20.16 / 18.91</p></td>
+<td class="text-right"><p>114.69 / 132.54</p></td>
+<td class="text-right"><p>14.49 / 12.73</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>At 50 slides the PPTX was 125,589 bytes and the SVG payload 39,600 bytes. The process high-water marks were 34,439,168 bytes for legacy PPTX, 30,949,376 bytes for project PPTX and 31,358,976 bytes for authored PPTX. These include the Python interpreter and input data.</p>
+<p>The first legacy PPTX export above took 2.6 s. The first process was an outlier relative to the subsequent calls and to the other legacy decks. An earlier pass with the debug Python extension returned 143, 134 and 283 ms for the same authoring sizes. That instrumented pass used a different build profile and cannot serve as a release baseline. Both runs include font discovery. The final first-use call also followed a fresh extension installation. Process, file-cache, antivirus and concurrent activity were not instrumented independently, so the spike cannot be attributed to a specific cause. Warm comparisons are more informative for this particular build.</p>
+<p>The virtual request initializes a fresh, bundled session. The benchmark includes one path with platform access, one with a virtual project and one with expanded authored input. Compiler revision and the slides’ structure are shared. The bundled profile reduces repeated font discovery on this machine. Export time in the application can vary with template complexity, native charts, scripts, fallback, font subsetting and host security. This sample is a regression seed. It cannot establish a platform-independent speed ranking.</p>
+<p>The exact columns above are emitted by python -I examples/sdk/benchmark.py. Size for preview means the sum of the UTF-8 payload lengths. Time is a local wall-clock observation.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="adr-002-python-compile.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">ADR 002: Native Python compilation</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="phase-2-1-evidence.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Phase 2.1 verification and handoff</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

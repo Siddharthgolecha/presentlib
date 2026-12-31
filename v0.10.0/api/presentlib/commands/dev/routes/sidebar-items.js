@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["STUDIO_HTML"],"fn":["allowed_host_header","asset_handler","asset_response","build_router","download_pptx_handler","handle_socket","has_hidden_component","index_handler","mime_for_path","playback_handler","player_asset","pptx_download_response","safe_download_name","state_handler","validate_browser_request","ws_handler"]};

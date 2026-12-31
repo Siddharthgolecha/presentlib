@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["column_count","numbering_scheme","points","tab_offset","tab_stops","warp_adjustment","warp_adjustment_name","warp_adjustments","warp_html_name","warp_preset","writing_mode"],"struct":["TextFlow"]};

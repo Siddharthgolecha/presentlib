@@ -1,0 +1,191 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates/presentlib-cli/src/commands/dev/mod.rs`."><title>mod.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../../" data-static-root-path="../../../../static.files/" data-current-crate="presentlib" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../src-files.js"></script><script defer src="../../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">presentlib/commands/dev/</div>mod.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! `presentlib dev`: a local studio server that rebuilds the deck on every file change.
+<a href=#2 id=2 data-nosnippet>2</a>
+<a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">mod </span>routes;
+<a href=#4 id=4 data-nosnippet>4</a><span class="kw">mod </span>studio;
+<a href=#5 id=5 data-nosnippet>5</a><span class="kw">mod </span>watch;
+<a href=#6 id=6 data-nosnippet>6</a>
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span>std::net::SocketAddr;
+<a href=#8 id=8 data-nosnippet>8</a><span class="kw">use </span>std::path::PathBuf;
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">use </span>std::sync::{Arc, Mutex};
+<a href=#10 id=10 data-nosnippet>10</a>
+<a href=#11 id=11 data-nosnippet>11</a><span class="kw">use </span>cosmic_text::FontSystem;
+<a href=#12 id=12 data-nosnippet>12</a><span class="kw">use </span>tokio::sync::{RwLock, broadcast};
+<a href=#13 id=13 data-nosnippet>13</a>
+<a href=#14 id=14 data-nosnippet>14</a><span class="kw">use </span><span class="kw">crate</span>::diagrams::DiagramHost;
+<a href=#15 id=15 data-nosnippet>15</a><span class="kw">use </span>studio::{StudioRevision, compile_once};
+<a href=#16 id=16 data-nosnippet>16</a>
+<a href=#17 id=17 data-nosnippet>17</a><span class="kw">struct </span>AppState {
+<a href=#18 id=18 data-nosnippet>18</a>    compile: Arc&lt;presentlib_ir::security::CompileOptions&gt;,
+<a href=#19 id=19 data-nosnippet>19</a>    input: PathBuf,
+<a href=#20 id=20 data-nosnippet>20</a>    extra_css: Vec&lt;PathBuf&gt;,
+<a href=#21 id=21 data-nosnippet>21</a>    template: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#22 id=22 data-nosnippet>22</a>    diagram_host: DiagramHost,
+<a href=#23 id=23 data-nosnippet>23</a>    font_system: Mutex&lt;FontSystem&gt;,
+<a href=#24 id=24 data-nosnippet>24</a>    latest: RwLock&lt;StudioRevision&gt;,
+<a href=#25 id=25 data-nosnippet>25</a>    tx: broadcast::Sender&lt;String&gt;,
+<a href=#26 id=26 data-nosnippet>26</a>}
+<a href=#27 id=27 data-nosnippet>27</a>
+<a href=#28 id=28 data-nosnippet>28</a><span class="attr">#[derive(clap::Args)]
+<a href=#29 id=29 data-nosnippet>29</a></span><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">struct </span>DevArgs {
+<a href=#30 id=30 data-nosnippet>30</a>    <span class="doccomment">/// Path to the input .html deck file
+<a href=#31 id=31 data-nosnippet>31</a>    </span>input: PathBuf,
+<a href=#32 id=32 data-nosnippet>32</a>    <span class="doccomment">/// Extra .css / .pcss stylesheet file(s) to apply (repeatable)
+<a href=#33 id=33 data-nosnippet>33</a>    </span><span class="attr">#[arg(long)]
+<a href=#34 id=34 data-nosnippet>34</a>    </span>css: Vec&lt;PathBuf&gt;,
+<a href=#35 id=35 data-nosnippet>35</a>    <span class="doccomment">/// Optional corporate .pptx or .potx template to inherit theme, masters, and layouts from
+<a href=#36 id=36 data-nosnippet>36</a>    </span><span class="attr">#[arg(long)]
+<a href=#37 id=37 data-nosnippet>37</a>    </span>template: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#38 id=38 data-nosnippet>38</a>    <span class="doccomment">/// Local configuration for optional draw.io, Mermaid and custom diagram providers
+<a href=#39 id=39 data-nosnippet>39</a>    </span><span class="attr">#[arg(long)]
+<a href=#40 id=40 data-nosnippet>40</a>    </span>diagram_config: <span class="prelude-ty">Option</span>&lt;PathBuf&gt;,
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="doccomment">/// Port to bind the studio server on
+<a href=#42 id=42 data-nosnippet>42</a>    </span><span class="attr">#[arg(short, long, default_value_t = <span class="number">3030</span>)]
+<a href=#43 id=43 data-nosnippet>43</a>    </span>port: u16,
+<a href=#44 id=44 data-nosnippet>44</a>    <span class="doccomment">/// Host address to bind
+<a href=#45 id=45 data-nosnippet>45</a>    </span><span class="attr">#[arg(long, default_value = <span class="string">"127.0.0.1"</span>)]
+<a href=#46 id=46 data-nosnippet>46</a>    </span>host: String,
+<a href=#47 id=47 data-nosnippet>47</a>}
+<a href=#48 id=48 data-nosnippet>48</a>
+<a href=#49 id=49 data-nosnippet>49</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>run(args: DevArgs) -&gt; <span class="kw">crate</span>::pipeline::CliResult&lt;std::process::ExitCode&gt; {
+<a href=#50 id=50 data-nosnippet>50</a>    <span class="kw">let </span>diagram_host = DiagramHost::load(args.diagram_config.as_deref())<span class="question-mark">?</span>;
+<a href=#51 id=51 data-nosnippet>51</a>    <span class="kw">let </span>rt = tokio::runtime::Builder::new_multi_thread()
+<a href=#52 id=52 data-nosnippet>52</a>        .enable_all()
+<a href=#53 id=53 data-nosnippet>53</a>        .build()<span class="question-mark">?</span>;
+<a href=#54 id=54 data-nosnippet>54</a>    rt.block_on(serve(
+<a href=#55 id=55 data-nosnippet>55</a>        args,
+<a href=#56 id=56 data-nosnippet>56</a>        diagram_host,
+<a href=#57 id=57 data-nosnippet>57</a>        presentlib_ir::security::compile_options(),
+<a href=#58 id=58 data-nosnippet>58</a>    ))<span class="question-mark">?</span>;
+<a href=#59 id=59 data-nosnippet>59</a>    <span class="prelude-val">Ok</span>(std::process::ExitCode::SUCCESS)
+<a href=#60 id=60 data-nosnippet>60</a>}
+<a href=#61 id=61 data-nosnippet>61</a>
+<a href=#62 id=62 data-nosnippet>62</a><span class="kw">fn </span>studio_font_system(compile: <span class="kw-2">&amp;</span>presentlib_ir::security::CompileOptions) -&gt; FontSystem {
+<a href=#63 id=63 data-nosnippet>63</a>    <span class="kw">if </span>compile.run(presentlib_ir::security::allows_filesystem_assets) {
+<a href=#64 id=64 data-nosnippet>64</a>        FontSystem::new()
+<a href=#65 id=65 data-nosnippet>65</a>    } <span class="kw">else </span>{
+<a href=#66 id=66 data-nosnippet>66</a>        presentlib_fonts::bundled_font_system()
+<a href=#67 id=67 data-nosnippet>67</a>    }
+<a href=#68 id=68 data-nosnippet>68</a>}
+<a href=#69 id=69 data-nosnippet>69</a>
+<a href=#70 id=70 data-nosnippet>70</a><span class="kw">async fn </span>serve(
+<a href=#71 id=71 data-nosnippet>71</a>    args: DevArgs,
+<a href=#72 id=72 data-nosnippet>72</a>    diagram_host: DiagramHost,
+<a href=#73 id=73 data-nosnippet>73</a>    compile: Arc&lt;presentlib_ir::security::CompileOptions&gt;,
+<a href=#74 id=74 data-nosnippet>74</a>) -&gt; <span class="prelude-ty">Result</span>&lt;(), Box&lt;<span class="kw">dyn </span>std::error::Error&gt;&gt; {
+<a href=#75 id=75 data-nosnippet>75</a>    <span class="kw">let </span>font_system = studio_font_system(<span class="kw-2">&amp;</span>compile);
+<a href=#76 id=76 data-nosnippet>76</a>    <span class="kw">let </span>(tx, <span class="kw">_</span>) = broadcast::channel::&lt;String&gt;(<span class="number">16</span>);
+<a href=#77 id=77 data-nosnippet>77</a>
+<a href=#78 id=78 data-nosnippet>78</a>    <span class="kw">let </span>state = Arc::new(AppState {
+<a href=#79 id=79 data-nosnippet>79</a>        compile,
+<a href=#80 id=80 data-nosnippet>80</a>        input: args.input.clone(),
+<a href=#81 id=81 data-nosnippet>81</a>        extra_css: args.css,
+<a href=#82 id=82 data-nosnippet>82</a>        template: args.template,
+<a href=#83 id=83 data-nosnippet>83</a>        diagram_host,
+<a href=#84 id=84 data-nosnippet>84</a>        font_system: Mutex::new(font_system),
+<a href=#85 id=85 data-nosnippet>85</a>        latest: RwLock::new(StudioRevision::default()),
+<a href=#86 id=86 data-nosnippet>86</a>        tx,
+<a href=#87 id=87 data-nosnippet>87</a>    });
+<a href=#88 id=88 data-nosnippet>88</a>
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="comment">// Initial compile
+<a href=#90 id=90 data-nosnippet>90</a>    </span><span class="kw">let </span>initial = compile_once(<span class="kw-2">&amp;</span>state).<span class="kw">await</span>;
+<a href=#91 id=91 data-nosnippet>91</a>    <span class="macro">println!</span>(<span class="string">"compiled {} ({})"</span>, args.input.display(), initial.summary());
+<a href=#92 id=92 data-nosnippet>92</a>
+<a href=#93 id=93 data-nosnippet>93</a>    <span class="comment">// Watch deck directory for file changes
+<a href=#94 id=94 data-nosnippet>94</a>    </span><span class="kw">let </span>watch_dir = watch::watch_dir_of(<span class="kw-2">&amp;</span>args.input);
+<a href=#95 id=95 data-nosnippet>95</a>    watch::spawn(<span class="kw-2">&amp;</span>state, <span class="kw-2">&amp;</span>watch_dir)<span class="question-mark">?</span>;
+<a href=#96 id=96 data-nosnippet>96</a>
+<a href=#97 id=97 data-nosnippet>97</a>    <span class="kw">let </span>addr: SocketAddr = <span class="macro">format!</span>(<span class="string">"{}:{}"</span>, args.host, args.port).parse()<span class="question-mark">?</span>;
+<a href=#98 id=98 data-nosnippet>98</a>    <span class="kw">let </span>listener = tokio::net::TcpListener::bind(addr).<span class="kw">await</span><span class="question-mark">?</span>;
+<a href=#99 id=99 data-nosnippet>99</a>    <span class="kw">let </span>local_addr = listener.local_addr()<span class="question-mark">?</span>;
+<a href=#100 id=100 data-nosnippet>100</a>    <span class="kw">let </span>app = routes::build_router(state, local_addr);
+<a href=#101 id=101 data-nosnippet>101</a>    <span class="macro">println!</span>(<span class="string">"presentlib Studio running at http://{addr}"</span>);
+<a href=#102 id=102 data-nosnippet>102</a>    <span class="macro">println!</span>(<span class="string">"watching {} for changes..."</span>, watch_dir.display());
+<a href=#103 id=103 data-nosnippet>103</a>    axum::serve(listener, app).<span class="kw">await</span><span class="question-mark">?</span>;
+<a href=#104 id=104 data-nosnippet>104</a>    <span class="prelude-val">Ok</span>(())
+<a href=#105 id=105 data-nosnippet>105</a>}
+<a href=#106 id=106 data-nosnippet>106</a>
+<a href=#107 id=107 data-nosnippet>107</a><span class="attr">#[cfg(test)]
+<a href=#108 id=108 data-nosnippet>108</a></span><span class="kw">mod </span>tests {
+<a href=#109 id=109 data-nosnippet>109</a>    <span class="kw">use </span>axum::extract::State;
+<a href=#110 id=110 data-nosnippet>110</a>    <span class="kw">use </span>axum::http::StatusCode;
+<a href=#111 id=111 data-nosnippet>111</a>
+<a href=#112 id=112 data-nosnippet>112</a>    <span class="kw">use super</span>::<span class="kw-2">*</span>;
+<a href=#113 id=113 data-nosnippet>113</a>
+<a href=#114 id=114 data-nosnippet>114</a>    <span class="attr">#[cfg(unix)]
+<a href=#115 id=115 data-nosnippet>115</a>    #[tokio::test]
+<a href=#116 id=116 data-nosnippet>116</a>    </span><span class="kw">async fn </span>studio_reuses_provider_output_and_recovers_after_a_source_error() {
+<a href=#117 id=117 data-nosnippet>117</a>        <span class="kw">let </span>temp = tempfile::tempdir().unwrap();
+<a href=#118 id=118 data-nosnippet>118</a>        <span class="kw">let </span>input = temp.path().join(<span class="string">"deck.html"</span>);
+<a href=#119 id=119 data-nosnippet>119</a>        <span class="kw">let </span>source = temp.path().join(<span class="string">"source.custom"</span>);
+<a href=#120 id=120 data-nosnippet>120</a>        <span class="kw">let </span>config = temp.path().join(<span class="string">"providers.json"</span>);
+<a href=#121 id=121 data-nosnippet>121</a>        std::fs::write(
+<a href=#122 id=122 data-nosnippet>122</a>            <span class="kw-2">&amp;</span>input,
+<a href=#123 id=123 data-nosnippet>123</a>            <span class="string">r#"&lt;deck&gt;&lt;slide&gt;&lt;diagram engine="demo" src="source.custom"&gt;&lt;/diagram&gt;&lt;/slide&gt;&lt;/deck&gt;"#</span>,
+<a href=#124 id=124 data-nosnippet>124</a>        )
+<a href=#125 id=125 data-nosnippet>125</a>        .unwrap();
+<a href=#126 id=126 data-nosnippet>126</a>        <span class="kw">let </span>response = <span class="macro">serde_json::json!</span>({
+<a href=#127 id=127 data-nosnippet>127</a>            <span class="string">"version"</span>: <span class="number">1</span>, <span class="string">"type"</span>: <span class="string">"svg"</span>,
+<a href=#128 id=128 data-nosnippet>128</a>            <span class="string">"svg"</span>: <span class="string">"&lt;svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 20 10\"&gt;&lt;rect width=\"20\" height=\"10\"/&gt;&lt;/svg&gt;"</span>,
+<a href=#129 id=129 data-nosnippet>129</a>        });
+<a href=#130 id=130 data-nosnippet>130</a>        std::fs::write(<span class="kw-2">&amp;</span>config, <span class="macro">serde_json::json!</span>({
+<a href=#131 id=131 data-nosnippet>131</a>                <span class="string">"providers"</span>: {<span class="string">"demo"</span>: {<span class="string">"command"</span>: <span class="string">"/bin/sh"</span>, <span class="string">"args"</span>: [
+<a href=#132 id=132 data-nosnippet>132</a>                    <span class="string">"-c"</span>, <span class="string">"echo run &gt;&gt; calls; if grep -q invalid; then exit 8; fi; printf '%s' \"$1\""</span>, <span class="string">"demo"</span>, response.to_string()
+<a href=#133 id=133 data-nosnippet>133</a>                ]}}
+<a href=#134 id=134 data-nosnippet>134</a>            }).to_string()).unwrap();
+<a href=#135 id=135 data-nosnippet>135</a>        <span class="kw">let </span>(tx, <span class="kw">_</span>) = broadcast::channel::&lt;String&gt;(<span class="number">4</span>);
+<a href=#136 id=136 data-nosnippet>136</a>        <span class="kw">let </span>state = Arc::new(AppState {
+<a href=#137 id=137 data-nosnippet>137</a>            compile: presentlib_ir::security::compile_options(),
+<a href=#138 id=138 data-nosnippet>138</a>            input,
+<a href=#139 id=139 data-nosnippet>139</a>            extra_css: Vec::new(),
+<a href=#140 id=140 data-nosnippet>140</a>            template: <span class="prelude-val">None</span>,
+<a href=#141 id=141 data-nosnippet>141</a>            diagram_host: DiagramHost::load(<span class="prelude-val">Some</span>(<span class="kw-2">&amp;</span>config)).unwrap(),
+<a href=#142 id=142 data-nosnippet>142</a>            font_system: Mutex::new(FontSystem::new()),
+<a href=#143 id=143 data-nosnippet>143</a>            latest: RwLock::new(StudioRevision::default()),
+<a href=#144 id=144 data-nosnippet>144</a>            tx,
+<a href=#145 id=145 data-nosnippet>145</a>        });
+<a href=#146 id=146 data-nosnippet>146</a>
+<a href=#147 id=147 data-nosnippet>147</a>        std::fs::write(<span class="kw-2">&amp;</span>source, <span class="string">"valid"</span>).unwrap();
+<a href=#148 id=148 data-nosnippet>148</a>        <span class="kw">let </span>first = compile_once(<span class="kw-2">&amp;</span>state).<span class="kw">await</span>;
+<a href=#149 id=149 data-nosnippet>149</a>        <span class="macro">assert!</span>(first.error.is_none(), <span class="string">"{:?}"</span>, first.error);
+<a href=#150 id=150 data-nosnippet>150</a>        <span class="macro">assert_eq!</span>(
+<a href=#151 id=151 data-nosnippet>151</a>            routes::download_pptx_handler(State(Arc::clone(<span class="kw-2">&amp;</span>state)))
+<a href=#152 id=152 data-nosnippet>152</a>                .<span class="kw">await
+<a href=#153 id=153 data-nosnippet>153</a>                </span>.status(),
+<a href=#154 id=154 data-nosnippet>154</a>            StatusCode::OK
+<a href=#155 id=155 data-nosnippet>155</a>        );
+<a href=#156 id=156 data-nosnippet>156</a>        <span class="macro">assert_eq!</span>(
+<a href=#157 id=157 data-nosnippet>157</a>            std::fs::read_to_string(temp.path().join(<span class="string">"calls"</span>))
+<a href=#158 id=158 data-nosnippet>158</a>                .unwrap()
+<a href=#159 id=159 data-nosnippet>159</a>                .lines()
+<a href=#160 id=160 data-nosnippet>160</a>                .count(),
+<a href=#161 id=161 data-nosnippet>161</a>            <span class="number">1
+<a href=#162 id=162 data-nosnippet>162</a>        </span>);
+<a href=#163 id=163 data-nosnippet>163</a>
+<a href=#164 id=164 data-nosnippet>164</a>        std::fs::write(<span class="kw-2">&amp;</span>source, <span class="string">"invalid"</span>).unwrap();
+<a href=#165 id=165 data-nosnippet>165</a>        <span class="kw">let </span>failed = compile_once(<span class="kw-2">&amp;</span>state).<span class="kw">await</span>;
+<a href=#166 id=166 data-nosnippet>166</a>        <span class="macro">assert!</span>(failed.error.is_some());
+<a href=#167 id=167 data-nosnippet>167</a>        <span class="macro">assert_eq!</span>(failed.slides[<span class="number">0</span>].svg, first.slides[<span class="number">0</span>].svg);
+<a href=#168 id=168 data-nosnippet>168</a>        <span class="macro">assert_eq!</span>(
+<a href=#169 id=169 data-nosnippet>169</a>            routes::download_pptx_handler(State(Arc::clone(<span class="kw-2">&amp;</span>state)))
+<a href=#170 id=170 data-nosnippet>170</a>                .<span class="kw">await
+<a href=#171 id=171 data-nosnippet>171</a>                </span>.status(),
+<a href=#172 id=172 data-nosnippet>172</a>            StatusCode::CONFLICT
+<a href=#173 id=173 data-nosnippet>173</a>        );
+<a href=#174 id=174 data-nosnippet>174</a>
+<a href=#175 id=175 data-nosnippet>175</a>        std::fs::write(<span class="kw-2">&amp;</span>source, <span class="string">"valid again"</span>).unwrap();
+<a href=#176 id=176 data-nosnippet>176</a>        <span class="kw">let </span>recovered = compile_once(<span class="kw-2">&amp;</span>state).<span class="kw">await</span>;
+<a href=#177 id=177 data-nosnippet>177</a>        <span class="macro">assert!</span>(recovered.error.is_none());
+<a href=#178 id=178 data-nosnippet>178</a>        <span class="macro">assert_eq!</span>(
+<a href=#179 id=179 data-nosnippet>179</a>            routes::download_pptx_handler(State(state)).<span class="kw">await</span>.status(),
+<a href=#180 id=180 data-nosnippet>180</a>            StatusCode::OK
+<a href=#181 id=181 data-nosnippet>181</a>        );
+<a href=#182 id=182 data-nosnippet>182</a>        <span class="macro">assert_eq!</span>(
+<a href=#183 id=183 data-nosnippet>183</a>            std::fs::read_to_string(temp.path().join(<span class="string">"calls"</span>))
+<a href=#184 id=184 data-nosnippet>184</a>                .unwrap()
+<a href=#185 id=185 data-nosnippet>185</a>                .lines()
+<a href=#186 id=186 data-nosnippet>186</a>                .count(),
+<a href=#187 id=187 data-nosnippet>187</a>            <span class="number">3
+<a href=#188 id=188 data-nosnippet>188</a>        </span>);
+<a href=#189 id=189 data-nosnippet>189</a>    }
+<a href=#190 id=190 data-nosnippet>190</a>}
+</code></pre></div></section></main></body></html>

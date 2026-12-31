@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["format_custom_show_action","format_custom_show_href","parse_custom_show_action","parse_custom_show_href","resolve_custom_show_target"],"struct":["CustomShowHref"]};

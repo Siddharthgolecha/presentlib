@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["DiagramElementKind","DiagramError"],"fn":["compile_diagram","compile_diagram_with_warnings"],"struct":["DiagramElement"]};

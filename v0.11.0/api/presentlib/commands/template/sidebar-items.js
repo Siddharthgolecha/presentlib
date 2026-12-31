@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["TemplateCommand"],"fn":["run"],"mod":["approve","brief","build","diff","extract","inspect","migrate","previews"],"struct":["TemplateArgs"]};

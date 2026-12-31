@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["build_chart_xlsx","col_letter"]};

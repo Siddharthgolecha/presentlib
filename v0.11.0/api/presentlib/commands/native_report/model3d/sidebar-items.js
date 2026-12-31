@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["IMAGE","REL"],"fn":["asset_signature","authored","canonical","child","collect","signatures"],"struct":["AuthoredModel"]};

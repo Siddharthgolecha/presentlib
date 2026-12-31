@@ -1,0 +1,24 @@
+presentlib Playground - Bundled Font Licences
+==============================================
+
+The presentlib playground bundles metric-compatible web fonts (WOFF2)
+to ensure preview rendering fidelity matches compiler layout measurements.
+
+Bundled Families:
+- Liberation Sans, Liberation Serif, Liberation Mono
+  Copyright (c) 2012 Red Hat, Inc.
+  Digitized data copyright (c) 2010 Google Corporation
+  Licence: SIL Open Font License, Version 1.1 (OFL-1.1)
+  See: LICENSES/LICENSE-Liberation.txt
+
+- Carlito (metric-compatible with Calibri)
+  Copyright 2013 The Carlito Project Authors
+  Licence: SIL Open Font License, Version 1.1 (OFL-1.1)
+  See: LICENSES/LICENSE-Carlito.txt
+
+- Caladea (metric-compatible with Cambria)
+  Copyright 2012 The Caladea Project Authors (Carolina Giovagnoli & Andrés Torresi)
+  Licence: SIL Open Font License, Version 1.1 (OFL-1.1) & Apache License 2.0
+  See: LICENSES/LICENSE-Caladea.txt and LICENSES/LICENSE-Caladea-Apache-2.0.txt
+
+Full license texts are available in this directory under LICENSES/.

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["build_notes_tx_body","emit_node","reserve_shape_ids"]};

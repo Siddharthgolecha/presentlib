@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["DRAWINGML_THEME_TOKENS"],"enum":["ThemeFont","ThemeSlot","Weight"],"struct":["Color","TemplateFonts","TextStyle","Theme"]};

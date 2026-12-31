@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["COMPATIBILITY_NS","MORPH_NS","OFFICE_2010_NS","OFFICE_2013_NS","PRESENTATION_NS","STRICT_PRESENTATION_NS"],"enum":["TransitionDirection","TransitionKind","TransitionNamespace","TransitionOption","TransitionSpeed"],"struct":["SlideAdvance","Transition","TransitionSpec"]};

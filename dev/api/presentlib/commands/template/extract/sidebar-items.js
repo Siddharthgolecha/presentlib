@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["POSITION"],"fn":["attr","color_tokens","css_rules","elements","fonts","frame_of","header","inherit_placeholder","normalize","preview","pt","run","same_color","same_frame","set_attr","slide_block","snippet","strip_comments","tag_end","tokenize","tokenize_attrs","unquote"],"struct":["Context","Element","ExtractArgs","Extracted"]};

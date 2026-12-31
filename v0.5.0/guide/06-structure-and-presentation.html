@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>6. Structure and presentation behavior - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="7. Templates and reuse" href="07-templates-and-reuse.html" /><link rel="prev" title="5. Data-driven decks" href="05-data-driven-decks.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="6. Structure and presentation behavior"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#why-structure-matters">Why structure matters</a></li>
+<li><a class="reference internal" href="#minimal-example">Minimal example</a></li>
+<li><a class="reference internal" href="#full-example">Full example</a></li>
+<li><a class="reference internal" href="#sections">Sections</a></li>
+<li><a class="reference internal" href="#headers-footers-and-slide-numbers">Headers, footers and slide numbers</a></li>
+<li><a class="reference internal" href="#speaker-notes">Speaker notes</a></li>
+<li><a class="reference internal" href="#links">Links</a></li>
+<li><a class="reference internal" href="#transitions">Transitions</a></li>
+<li><a class="reference internal" href="#element-animation">Element animation</a><ul>
+<li><a class="reference internal" href="#effects">Effects</a></li>
+<li><a class="reference internal" href="#companion-attributes">Companion attributes</a></li>
+<li><a class="reference internal" href="#order-and-triggers">Order and triggers</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#zoom-navigation">Zoom navigation</a></li>
+<li><a class="reference internal" href="#studio-inspect-and-present">Studio: Inspect and Present</a></li>
+<li><a class="reference internal" href="#before-and-after-flat-deck-versus-navigable-deck">Before and after: flat deck versus navigable deck</a></li>
+<li><a class="reference internal" href="#edge-cases-and-important-considerations">Edge cases and important considerations</a></li>
+<li><a class="reference internal" href="#running-the-examples">Running the examples</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">6. Structure and presentation behavior</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="structure-and-presentation-behavior">
+<span id="6-structure-and-presentation-behavior"></span><h1>6. Structure and presentation behavior<a class="headerlink" href="#structure-and-presentation-behavior" title="Link to this heading">#</a></h1>
+<p>A deck is more than slide content. Presenters and viewers need to find their way around it, repeat the same header and footer on every slide, read notes while presenting, and see content appear at the right moment. This chapter covers the parts of a deck that control navigation and playback: sections, headers and footers, slide numbers, speaker notes, links, transitions, element animation, Zoom, and Studio.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#why-structure-matters">Why structure matters</a></p></li>
+<li><p><a class="reference internal" href="#minimal-example">Minimal example</a></p></li>
+<li><p><a class="reference internal" href="#full-example">Full example</a></p></li>
+<li><p><a class="reference internal" href="#sections">Sections</a></p></li>
+<li><p><a class="reference internal" href="#headers-footers-and-slide-numbers">Headers, footers and slide numbers</a></p></li>
+<li><p><a class="reference internal" href="#speaker-notes">Speaker notes</a></p></li>
+<li><p><a class="reference internal" href="#links">Links</a></p></li>
+<li><p><a class="reference internal" href="#transitions">Transitions</a></p></li>
+<li><p><a class="reference internal" href="#element-animation">Element animation</a></p></li>
+<li><p><a class="reference internal" href="#zoom-navigation">Zoom navigation</a></p></li>
+<li><p><a class="reference internal" href="#studio-inspect-and-present">Studio: Inspect and Present</a></p></li>
+<li><p><a class="reference internal" href="#before-and-after-flat-deck-versus-navigable-deck">Before and after: flat deck versus navigable deck</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases-and-important-considerations">Edge cases and important considerations</a></p></li>
+<li><p><a class="reference internal" href="#running-the-examples">Running the examples</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<section id="why-structure-matters">
+<h2>Why structure matters<a class="headerlink" href="#why-structure-matters" title="Link to this heading">#</a></h2>
+<p>A deck of four slides needs none of this. A deck of forty slides that several people present in different orders does. Without sections, a presenter scrolls a flat list. Without links or Zoom, going back to the agenda means stepping through every slide in between. Without notes, the script lives in a separate document.</p>
+<p>The features in this chapter map to native PowerPoint objects, so they keep working after the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> is opened, edited and presented in PowerPoint:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Feature</p></th>
+<th class="head"><p>Compiles to</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;section&gt;</span></code></p></td>
+<td><p>A native PowerPoint section (slide sorter and sidebar)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide-number</span> <span class="pre">/&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide-count</span> <span class="pre">/&gt;</span></code></p></td>
+<td><p>Ordinary slide content, plus live number and count fields</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">notes</span></code></p></td>
+<td><p>The notes pane</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href=&quot;#name&quot;&gt;</span></code></p></td>
+<td><p>A native slide-jump action</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">transition</span></code></p></td>
+<td><p>A slide transition</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animate</span></code></p></td>
+<td><p>A native animation timing tree</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;zoom&gt;</span></code></p></td>
+<td><p>A native PowerPoint Zoom object</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The diagram shows how the source features reach the three people who use a deck: the editor, the presenter and the audience.</p>
+<pre  class="mermaid">
+        flowchart LR
+  Src[deck.html] --&gt; Sec[section]
+  Src --&gt; Hf[header, footer and slide numbers]
+  Src --&gt; Nt[notes]
+  Src --&gt; Lk[links and zoom]
+  Src --&gt; Tr[transition and animate]
+  Sec --&gt; Sorter[Sections in the slide sorter]
+  Hf --&gt; Fields[Live number and count fields]
+  Nt --&gt; Pane[Notes pane and Studio Present]
+  Lk --&gt; Jump[Native slide jumps and Zoom objects]
+  Tr --&gt; Show[Slide Show playback]
+  Sorter --&gt; Editor[Editor]
+  Fields --&gt; Audience[Audience]
+  Pane --&gt; Presenter[Presenter]
+  Jump --&gt; Audience
+  Show --&gt; Audience
+    </pre></section>
+<section id="minimal-example">
+<h2>Minimal example<a class="headerlink" href="#minimal-example" title="Link to this heading">#</a></h2>
+<p>Four attributes and elements cover most needs: a section, a footer with a live slide number, notes, and a link.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Mini"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">footer</span><span class="p">&gt;&lt;</span><span class="nt">caption</span> <span class="na">color</span><span class="o">=</span><span class="s">"muted"</span><span class="p">&gt;</span>Slide <span class="p">&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> of <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;&lt;/</span><span class="nt">caption</span><span class="p">&gt;&lt;/</span><span class="nt">footer</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Intro"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Welcome"</span> <span class="na">notes</span><span class="o">=</span><span class="s">"Greet the audience."</span><span class="p">&gt;</span>
+</span><span data-line="5">      <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Welcome<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="6">      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#Details"</span><span class="p">&gt;</span>Skip to the details<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Body"</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Details"</span><span class="p">&gt;&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Details<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>This is a complete deck. It produces two native sections, a footer whose number stays correct when slides are reordered in PowerPoint, speaker notes on the first slide, and a link that jumps to the slide named <code class="docutils literal notranslate"><span class="pre">Details</span></code>.</p>
+</section>
+<section id="full-example">
+<h2>Full example<a class="headerlink" href="#full-example" title="Link to this heading">#</a></h2>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/06-structure-and-presentation/deck.html"><code class="docutils literal notranslate"><span class="pre">deck.html</span></code></a> has five slides in three sections and uses every feature in the first half of this chapter:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Slide</p></th>
+<th class="head"><p>Section</p></th>
+<th class="head"><p>Demonstrates</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Title</span></code></p></td>
+<td><p>Opening</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">no-master</span></code> (no header, no footer), <code class="docutils literal notranslate"><span class="pre">transition=&quot;none&quot;</span></code>, a rich <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code> child</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Agenda</span></code></p></td>
+<td><p>Opening</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#Name</span></code>, <code class="docutils literal notranslate"><span class="pre">#slide-4</span></code> and external links, the <code class="docutils literal notranslate"><span class="pre">notes</span></code> attribute</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Reveal</span></code></p></td>
+<td><p>Motion</p></td>
+<td><p>Three animated cards with <code class="docutils literal notranslate"><span class="pre">animate-order</span></code>, <code class="docutils literal notranslate"><span class="pre">animate-trigger</span></code>, <code class="docutils literal notranslate"><span class="pre">animate-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">animate-delay</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">Slide</span> <span class="pre">transitions</span></code></p></td>
+<td><p>Motion</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">transition=&quot;push&quot;</span></code> with <code class="docutils literal notranslate"><span class="pre">transition-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">transition-duration</span></code>, overriding the deck default</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">Closing</span></code></p></td>
+<td><p>Appendix</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">no-footer</span></code> (header kept), and a section that has no effect on layout</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The deck header and footer, the deck-wide <code class="docutils literal notranslate"><span class="pre">transition=&quot;fade&quot;</span></code>, and a deck-level <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> are declared once at the top. Slides override them only where needed. The Zoom example is a separate file, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/06-structure-and-presentation/zoom-handoff.html"><code class="docutils literal notranslate"><span class="pre">zoom-handoff.html</span></code></a>, described in <a class="reference internal" href="#zoom-navigation">Zoom navigation</a>.</p>
+<p>The next sections explain each feature and point out what was checked by compiling the example.</p>
+</section>
+<section id="sections">
+<h2>Sections<a class="headerlink" href="#sections" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Review"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Opening"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Title"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Agenda"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Motion"</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Reveal"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="9"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;section&gt;</span></code> goes directly inside <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> and wraps one or more slides.</p></li>
+<li><p>It compiles to a native PowerPoint section. For <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> the generated <code class="docutils literal notranslate"><span class="pre">presentation.xml</span></code> contains one <code class="docutils literal notranslate"><span class="pre">&lt;p14:section&gt;</span></code> entry each for <code class="docutils literal notranslate"><span class="pre">Opening</span></code>, <code class="docutils literal notranslate"><span class="pre">Motion</span></code> and <code class="docutils literal notranslate"><span class="pre">Appendix</span></code>.</p></li>
+<li><p>Slides outside any section stay ungrouped.</p></li>
+<li><p>Section names are also Zoom targets (see <a class="reference internal" href="#zoom-navigation">Zoom navigation</a>), so keep them unique.</p></li>
+</ul>
+<p>Sections organize a long deck for the people editing and presenting it. They have no effect on layout. The <a class="reference internal" href="#edge-cases-and-important-considerations">edge cases</a> show how this was verified.</p>
+</section>
+<section id="headers-footers-and-slide-numbers">
+<h2>Headers, footers and slide numbers<a class="headerlink" href="#headers-footers-and-slide-numbers" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">header</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">row</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;&lt;</span><span class="nt">caption</span> <span class="na">color</span><span class="o">=</span><span class="s">"muted"</span><span class="p">&gt;</span>Structure and presentation<span class="p">&lt;/</span><span class="nt">caption</span><span class="p">&gt;&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;/</span><span class="nt">header</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;</span><span class="nt">footer</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">row</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">caption</span> <span class="na">color</span><span class="o">=</span><span class="s">"muted"</span><span class="p">&gt;</span>Example Co<span class="p">&lt;/</span><span class="nt">caption</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">spacer</span> <span class="p">/&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;</span><span class="nt">caption</span> <span class="na">color</span><span class="o">=</span><span class="s">"muted"</span><span class="p">&gt;</span>Slide <span class="p">&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> of <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;&lt;/</span><span class="nt">caption</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="10"><span class="p">&lt;/</span><span class="nt">footer</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code> is added to the top of every slide and a <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code> to the bottom. Both are declared once on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;slide-number</span> <span class="pre">/&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;slide-count</span> <span class="pre">/&gt;</span></code> are void elements. They become live fields, so the numbers stay correct when slides are reordered, added or removed in PowerPoint.</p></li>
+<li><p>A slide opts out with a bare attribute:</p></li>
+</ul>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Effect</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">no-header</span></code></p></td>
+<td><p>Skip the deck <code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">no-footer</span></code></p></td>
+<td><p>Skip the deck <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">no-master</span></code></p></td>
+<td><p>Skip both</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In <code class="docutils literal notranslate"><span class="pre">deck.html</span></code>, the <code class="docutils literal notranslate"><span class="pre">Title</span></code> slide uses <code class="docutils literal notranslate"><span class="pre">no-master</span></code>, the <code class="docutils literal notranslate"><span class="pre">Closing</span></code> slide uses <code class="docutils literal notranslate"><span class="pre">no-footer</span></code>, and every other slide shows both. In the compiled file the <code class="docutils literal notranslate"><span class="pre">Title</span></code> slide has no slide-number field, and the <code class="docutils literal notranslate"><span class="pre">Agenda</span></code> slide has one.</p>
+<p><strong>The footer follows the content. It is not pinned to the bottom.</strong> A slide is a column, and the footer is its last child. On a short slide the footer therefore sits right under the content. Compiling two one-line slides with the same footer showed this in the layout output (<code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span> <span class="pre">--layout</span></code>):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Slide</p></th>
+<th class="head"><p>Last element</p></th>
+<th class="head"><p>Footer <code class="docutils literal notranslate"><span class="pre">y</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Content only</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;p&gt;</span></code></p></td>
+<td><p>55 pt</p></td>
+</tr>
+<tr class="row-odd"><td><p>Content followed by <code class="docutils literal notranslate"><span class="pre">&lt;spacer</span> <span class="pre">/&gt;</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;spacer</span> <span class="pre">/&gt;</span></code></p></td>
+<td><p>526 pt</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>End slides with a <code class="docutils literal notranslate"><span class="pre">&lt;spacer</span> <span class="pre">/&gt;</span></code>, or give the content <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code>, so the footer sits at the bottom. <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> does both: the <code class="docutils literal notranslate"><span class="pre">Reveal</span></code> slide gives its row <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code>, and the others end with <code class="docutils literal notranslate"><span class="pre">&lt;spacer</span> <span class="pre">/&gt;</span></code>. The slides without either (<code class="docutils literal notranslate"><span class="pre">Title</span></code>) have no footer, so it does not matter there.</p>
+<p><img alt="Preview of a slide with three links, a header, and a footer with a live slide number and count" src="../_images/links-and-footer.png" /></p>
+<p><em>The <code class="docutils literal notranslate"><span class="pre">Agenda</span></code> slide of <code class="docutils literal notranslate"><span class="pre">deck.html</span></code>: the header text on top, and the footer with <code class="docutils literal notranslate"><span class="pre">Slide</span> <span class="pre">2</span> <span class="pre">of</span> <span class="pre">5</span></code> at the bottom. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+</section>
+<section id="speaker-notes">
+<h2>Speaker notes<a class="headerlink" href="#speaker-notes" title="Link to this heading">#</a></h2>
+<p>Two forms exist. Use whichever matches the notes you have.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- Short plain text: an attribute --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Agenda"</span> <span class="na">notes</span><span class="o">=</span><span class="s">"Walk through the links."</span><span class="p">&gt;</span>
+</span><span data-line="3">
+</span><span data-line="4"><span class="cm">&lt;!-- Formatted text: a child element --&gt;</span>
+</span><span data-line="5"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Title"</span><span class="p">&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;</span><span class="nt">notes</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Pause here. This slide opts out with <span class="p">&lt;</span><span class="nt">b</span><span class="p">&gt;</span>no-master<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="9">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Notes accept <span class="p">&lt;</span><span class="nt">b</span><span class="p">&gt;</span>bold<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span>, <span class="p">&lt;</span><span class="nt">i</span><span class="p">&gt;</span>italic<span class="p">&lt;/</span><span class="nt">i</span><span class="p">&gt;</span> and <span class="p">&lt;</span><span class="nt">code</span><span class="p">&gt;</span>code<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;/</span><span class="nt">notes</span><span class="p">&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>A <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code> child can hold <code class="docutils literal notranslate"><span class="pre">&lt;p&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ul&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code>, and the inline tags <code class="docutils literal notranslate"><span class="pre">b</span> <span class="pre">i</span> <span class="pre">u</span> <span class="pre">s</span> <span class="pre">code</span> <span class="pre">mark</span> <span class="pre">a</span></code>. They become formatted paragraphs and real bullets in the notes pane.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">notes=&quot;...&quot;</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code> sets plain text. If both are present, the <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code> child overrides the attribute.</p></li>
+<li><p>In <code class="docutils literal notranslate"><span class="pre">deck.html</span></code>, three slides carry notes, so the file contains three notes slides. <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span> <span class="pre">--layout</span></code> shows the rich runs, including the bold run <code class="docutils literal notranslate"><span class="pre">no-master</span></code> in the <code class="docutils literal notranslate"><span class="pre">Title</span></code> notes.</p></li>
+</ul>
+<p>Speaker notes are also what Studio’s Present view shows (see <a class="reference internal" href="#studio-inspect-and-present">Studio</a>).</p>
+</section>
+<section id="links">
+<h2>Links<a class="headerlink" href="#links" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#Reveal"</span><span class="p">&gt;</span>By slide name<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#slide-4"</span><span class="p">&gt;</span>By slide number<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"https://example.com/handbook"</span><span class="p">&gt;</span>An external link<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">href</span></code></p></th>
+<th class="head"><p>Result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">#Name</span></code></p></td>
+<td><p>Native slide jump to the slide with that <code class="docutils literal notranslate"><span class="pre">name</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">#slide-N</span></code></p></td>
+<td><p>Native slide jump to slide <code class="docutils literal notranslate"><span class="pre">N</span></code> (1-based)</p></td>
+</tr>
+<tr class="row-even"><td><p>anything else</p></td>
+<td><p>An ordinary hyperlink</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In the compiled file, the two <code class="docutils literal notranslate"><span class="pre">#</span></code> links on the <code class="docutils literal notranslate"><span class="pre">Agenda</span></code> slide carry <code class="docutils literal notranslate"><span class="pre">ppaction://hlinksldjump</span></code> actions, and the external link is a normal hyperlink relationship.</p>
+<p>Use unique slide names so a name resolves to one slide. Use <code class="docutils literal notranslate"><span class="pre">#slide-N</span></code> when you want to link by position. It will point to a different slide if you insert slides before it.</p>
+</section>
+<section id="transitions">
+<h2>Transitions<a class="headerlink" href="#transitions" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">transition</span><span class="o">=</span><span class="s">"fade"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span><span data-line="2">
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Slide transitions"</span> <span class="na">transition</span><span class="o">=</span><span class="s">"push"</span> <span class="na">transition-dir</span><span class="o">=</span><span class="s">"left"</span> <span class="na">transition-duration</span><span class="o">=</span><span class="s">"700ms"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Title"</span> <span class="na">transition</span><span class="o">=</span><span class="s">"none"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">transition</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> is the default for every slide. A slide overrides it, and <code class="docutils literal notranslate"><span class="pre">none</span></code> turns it off for that slide.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Values</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">transition</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fade</span></code>, <code class="docutils literal notranslate"><span class="pre">push</span></code>, <code class="docutils literal notranslate"><span class="pre">wipe</span></code>, <code class="docutils literal notranslate"><span class="pre">cut</span></code>, <code class="docutils literal notranslate"><span class="pre">zoom</span></code>, <code class="docutils literal notranslate"><span class="pre">morph</span></code>, <code class="docutils literal notranslate"><span class="pre">split</span></code>, <code class="docutils literal notranslate"><span class="pre">reveal</span></code>, <code class="docutils literal notranslate"><span class="pre">cover</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code></p></td>
+<td><p>On <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">transition-dir</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code>, <code class="docutils literal notranslate"><span class="pre">up</span></code>, <code class="docutils literal notranslate"><span class="pre">down</span></code></p></td>
+<td><p>For directional transitions: <code class="docutils literal notranslate"><span class="pre">push</span></code>, <code class="docutils literal notranslate"><span class="pre">wipe</span></code>, <code class="docutils literal notranslate"><span class="pre">cover</span></code>, <code class="docutils literal notranslate"><span class="pre">reveal</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">transition-duration</span></code></p></td>
+<td><p>Milliseconds, optional <code class="docutils literal notranslate"><span class="pre">ms</span></code> suffix. Default <code class="docutils literal notranslate"><span class="pre">500</span></code>.</p></td>
+<td><p>Written as one of PowerPoint’s speed settings (see below)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Checked in the compiled XML: <code class="docutils literal notranslate"><span class="pre">fade</span></code> becomes <code class="docutils literal notranslate"><span class="pre">&lt;p:fade/&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">push</span></code> with <code class="docutils literal notranslate"><span class="pre">transition-dir=&quot;left&quot;</span></code> becomes <code class="docutils literal notranslate"><span class="pre">&lt;p:push</span> <span class="pre">dir=&quot;l&quot;/&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">wipe</span></code> with <code class="docutils literal notranslate"><span class="pre">down</span></code> becomes <code class="docutils literal notranslate"><span class="pre">&lt;p:wipe</span> <span class="pre">dir=&quot;d&quot;/&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">cut</span></code>, <code class="docutils literal notranslate"><span class="pre">zoom</span></code>, <code class="docutils literal notranslate"><span class="pre">split</span></code>, <code class="docutils literal notranslate"><span class="pre">cover</span></code> also compile. <code class="docutils literal notranslate"><span class="pre">reveal</span></code> with <code class="docutils literal notranslate"><span class="pre">up</span></code> compiled to <code class="docutils literal notranslate"><span class="pre">&lt;p:pull</span> <span class="pre">dir=&quot;u&quot;/&gt;</span></code>. <code class="docutils literal notranslate"><span class="pre">morph</span></code> compiles to PowerPoint’s morph extension with a fallback. A slide with <code class="docutils literal notranslate"><span class="pre">transition=&quot;none&quot;</span></code> has no transition element.</p>
+<p><code class="docutils literal notranslate"><span class="pre">transition-duration</span></code> is written as PowerPoint’s <code class="docutils literal notranslate"><span class="pre">fast</span></code>, <code class="docutils literal notranslate"><span class="pre">med</span></code> or <code class="docutils literal notranslate"><span class="pre">slow</span></code> speed. A test deck with <code class="docutils literal notranslate"><span class="pre">200ms</span></code>, <code class="docutils literal notranslate"><span class="pre">700ms</span></code> and <code class="docutils literal notranslate"><span class="pre">1500</span></code> produced <code class="docutils literal notranslate"><span class="pre">fast</span></code>, <code class="docutils literal notranslate"><span class="pre">med</span></code> and <code class="docutils literal notranslate"><span class="pre">slow</span></code>. Do not expect an exact duration in the file.</p>
+</section>
+<section id="element-animation">
+<h2>Element animation<a class="headerlink" href="#element-animation" title="Link to this heading">#</a></h2>
+<p>Animate any element with the attributes below. They work on every element that becomes a slide node.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"fade"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"fly-in"</span> <span class="na">animate-dir</span><span class="o">=</span><span class="s">"up"</span> <span class="na">animate-trigger</span><span class="o">=</span><span class="s">"after-previous"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"2"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"zoom"</span> <span class="na">animate-trigger</span><span class="o">=</span><span class="s">"with-previous"</span> <span class="na">animate-delay</span><span class="o">=</span><span class="s">"300ms"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"3"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<section id="effects">
+<h3>Effects<a class="headerlink" href="#effects" title="Link to this heading">#</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">animate</span></code> accepts these values. The PowerPoint class column was read from the compiled timing tree of a test slide with one box per effect.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">animate</span></code></p></th>
+<th class="head"><p>PowerPoint class</p></th>
+<th class="head"><p>Companion attribute</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">appear</span></code></p></td>
+<td><p>Entrance</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fade</span></code></p></td>
+<td><p>Entrance</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">fly-in</span></code> (aliases <code class="docutils literal notranslate"><span class="pre">fly_in</span></code>, <code class="docutils literal notranslate"><span class="pre">fly</span></code>)</p></td>
+<td><p>Entrance</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">animate-dir</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">wipe</span></code></p></td>
+<td><p>Entrance</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">animate-dir</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">zoom</span></code></p></td>
+<td><p>Entrance</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">float-in</span></code></p></td>
+<td><p>Entrance</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">split</span></code></p></td>
+<td><p>Entrance</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fade-out</span></code></p></td>
+<td><p>Exit</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">disappear</span></code></p></td>
+<td><p>Exit</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pulse</span></code></p></td>
+<td><p>Emphasis</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">grow</span></code></p></td>
+<td><p>Emphasis</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="companion-attributes">
+<h3>Companion attributes<a class="headerlink" href="#companion-attributes" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Attribute</p></th>
+<th class="head"><p>Values</p></th>
+<th class="head"><p>Default</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animate-trigger</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on-click</span></code>, <code class="docutils literal notranslate"><span class="pre">with-previous</span></code>, <code class="docutils literal notranslate"><span class="pre">after-previous</span></code> (aliases <code class="docutils literal notranslate"><span class="pre">click</span></code>, <code class="docutils literal notranslate"><span class="pre">with</span></code>, <code class="docutils literal notranslate"><span class="pre">after</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">on-click</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animate-order</span></code></p></td>
+<td><p>Integer playback order</p></td>
+<td><p>document order</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animate-dir</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">left</span></code>, <code class="docutils literal notranslate"><span class="pre">right</span></code>, <code class="docutils literal notranslate"><span class="pre">up</span></code>, <code class="docutils literal notranslate"><span class="pre">down</span></code> (for <code class="docutils literal notranslate"><span class="pre">fly-in</span></code> and <code class="docutils literal notranslate"><span class="pre">wipe</span></code>)</p></td>
+<td><p>none</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">animate-delay</span></code></p></td>
+<td><p>Milliseconds, optional <code class="docutils literal notranslate"><span class="pre">ms</span></code> suffix</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">animate-duration</span></code></p></td>
+<td><p>Milliseconds</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">400</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="order-and-triggers">
+<h3>Order and triggers<a class="headerlink" href="#order-and-triggers" title="Link to this heading">#</a></h3>
+<p>Playback follows <code class="docutils literal notranslate"><span class="pre">animate-order</span></code>, not the position in the source. A test slide with three boxes written in the order <code class="docutils literal notranslate"><span class="pre">order=3</span></code>, <code class="docutils literal notranslate"><span class="pre">order=1</span></code>, <code class="docutils literal notranslate"><span class="pre">order=2</span></code> produced a timing tree that targeted the <code class="docutils literal notranslate"><span class="pre">order=1</span></code> box first, then <code class="docutils literal notranslate"><span class="pre">order=2</span></code>, then <code class="docutils literal notranslate"><span class="pre">order=3</span></code>. Give every animated element an <code class="docutils literal notranslate"><span class="pre">animate-order</span></code> whenever the sequence matters.</p>
+<p>The trigger sets when each step starts relative to the previous one:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Trigger</p></th>
+<th class="head"><p>Starts</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">on-click</span></code></p></td>
+<td><p>On the presenter’s next click. Each <code class="docutils literal notranslate"><span class="pre">on-click</span></code> step is a new click.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">with-previous</span></code></p></td>
+<td><p>Together with the previous step</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">after-previous</span></code></p></td>
+<td><p>When the previous step finishes</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The <code class="docutils literal notranslate"><span class="pre">Reveal</span></code> slide in <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> shows all three. The first card appears on click (<code class="docutils literal notranslate"><span class="pre">clickEffect</span></code> in the timing tree), the second flies in after it (<code class="docutils literal notranslate"><span class="pre">afterEffect</span></code>), and the third zooms in with the second after a 300 ms delay (<code class="docutils literal notranslate"><span class="pre">withEffect</span></code>). The presenter clicks once and the whole sequence plays.</p>
+<pre  class="mermaid">
+        sequenceDiagram
+  participant P as Presenter
+  participant C1 as First card
+  participant C2 as Second card
+  participant C3 as Third card
+  P-&gt;&gt;C1: click, on-click
+  C1--&gt;&gt;C2: after-previous, starts when the first step ends
+  C2--&gt;&gt;C3: with-previous, starts together with the second after a 300 ms delay
+    </pre><p><img alt="Preview of a slide with three cards that are animated in PowerPoint, shown in their final state" src="../_images/animated-cards.png" /></p>
+<p><em>The <code class="docutils literal notranslate"><span class="pre">Reveal</span></code> slide shows all three cards at once. This is a preview rendered by presentlib, not a PowerPoint screenshot, and the preview does not play animation.</em></p>
+<p>Use animation to control pacing, for example to reveal a list one point at a time. Do not animate every box.</p>
+</section>
+</section>
+<section id="zoom-navigation">
+<h2>Zoom navigation<a class="headerlink" href="#zoom-navigation" title="Link to this heading">#</a></h2>
+<p>A Zoom is a native PowerPoint object that shows a thumbnail and jumps to a slide or section. It suits a visual agenda, a training deck where the audience chooses the order, or a hub-and-spoke deck.</p>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/06-structure-and-presentation/zoom-handoff.html"><code class="docutils literal notranslate"><span class="pre">zoom-handoff.html</span></code></a> is an incident handoff training deck. It opens with an agenda that offers three kinds of Zoom, followed by two sections:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Agenda"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Incident handoff training<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">zoom</span> <span class="na">type</span><span class="o">=</span><span class="s">"summary"</span> <span class="na">width</span><span class="o">=</span><span class="s">"650pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"196pt"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">zoom</span> <span class="na">target</span><span class="o">=</span><span class="s">"section:Prepare"</span> <span class="p">/&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">zoom</span> <span class="na">target</span><span class="o">=</span><span class="s">"section:Hand off"</span> <span class="p">/&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">zoom</span><span class="p">&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"20pt"</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;</span><span class="nt">zoom</span> <span class="na">type</span><span class="o">=</span><span class="s">"section"</span> <span class="na">target</span><span class="o">=</span><span class="s">"Hand off"</span> <span class="na">width</span><span class="o">=</span><span class="s">"220pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"124pt"</span> <span class="p">/&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">zoom</span> <span class="na">target</span><span class="o">=</span><span class="s">"Escalation"</span> <span class="na">width</span><span class="o">=</span><span class="s">"220pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"124pt"</span> <span class="na">no-return-to-zoom</span> <span class="p">/&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="11"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Zoom</p></th>
+<th class="head"><p>Markup</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Summary</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;zoom</span> <span class="pre">type=&quot;summary&quot;&gt;</span></code> with child <code class="docutils literal notranslate"><span class="pre">&lt;zoom</span> <span class="pre">target=&quot;section:Name&quot;</span> <span class="pre">/&gt;</span></code> entries</p></td>
+<td><p>One object that shows a thumbnail for each listed section</p></td>
+</tr>
+<tr class="row-odd"><td><p>Section</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;zoom</span> <span class="pre">type=&quot;section&quot;</span> <span class="pre">target=&quot;Name&quot;&gt;</span></code></p></td>
+<td><p>Opens the first slide of the section</p></td>
+</tr>
+<tr class="row-even"><td><p>Slide</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&lt;zoom</span> <span class="pre">target=&quot;Name&quot;&gt;</span></code> (a slide name or 1-based slide number)</p></td>
+<td><p>Opens that slide directly</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Rules:</p>
+<ul class="simple">
+<li><p>A Summary Zoom is explicit. It lists the sections you give it and does not add every section implicitly.</p></li>
+<li><p>Targets must resolve to exactly one existing slide or section. Use unique names.</p></li>
+<li><p>Zoom returns to its parent by default. <code class="docutils literal notranslate"><span class="pre">no-return-to-zoom</span></code> turns that off. In the compiled <code class="docutils literal notranslate"><span class="pre">Agenda</span></code> slide, three Zoom objects return to the parent (<code class="docutils literal notranslate"><span class="pre">returnToParent=&quot;1&quot;</span></code>) and the one with <code class="docutils literal notranslate"><span class="pre">no-return-to-zoom</span></code> does not (<code class="docutils literal notranslate"><span class="pre">returnToParent=&quot;0&quot;</span></code>).</p></li>
+<li><p>Use <code class="docutils literal notranslate"><span class="pre">no-return-to-zoom</span></code> when playback should continue from the target, for example a direct jump to a slide in the middle of the deck.</p></li>
+<li><p>The PPTX uses Microsoft’s Zoom extensions with a linked-picture fallback. The SVG preview shows linked thumbnails. Return to Zoom and navigation work in PowerPoint Slide Show mode. They were not tested in PowerPoint here.</p></li>
+</ul>
+<p>For a simple text jump that does not need thumbnails, use a plain link: <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href=&quot;#Escalation&quot;&gt;Escalation&lt;/a&gt;</span></code>.</p>
+<pre  class="mermaid">
+        flowchart TD
+  Agenda[Agenda slide]
+  Agenda --&gt; Sum[Summary Zoom]
+  Agenda --&gt; SecZ[Section Zoom: Hand off]
+  Agenda --&gt; SlideZ[Slide Zoom: Escalation, no-return-to-zoom]
+  Sum --&gt; Prep[Section Prepare]
+  Sum --&gt; Hand[Section Hand off]
+  SecZ --&gt; Esc[Escalation, first slide of Hand off]
+  SlideZ --&gt; Esc
+  Prep --&gt; Back[Return to Agenda by default]
+  Hand --&gt; Back
+    </pre><p>No slide preview is shown for the Zoom example. The presentlib preview draws only small linked thumbnails, so it does not show how Zoom navigation behaves. Zoom navigation works in PowerPoint Slide Show mode.</p>
+<p>The deck also contains a flowchart <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> and notes. Move a flowchart node in PowerPoint to see the attached connectors follow it. See <a class="reference internal" href="03-content.html"><span class="std std-doc">chapter 3</span></a> for diagrams.</p>
+</section>
+<section id="studio-inspect-and-present">
+<h2>Studio: Inspect and Present<a class="headerlink" href="#studio-inspect-and-present" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">dev</span></code> starts Studio, a live preview that rebuilds when files change.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>dev<span class="w"> </span>examples/guide/06-structure-and-presentation/deck.html
+</span></pre></div>
+</div>
+<p>By default, Studio listens on <code class="docutils literal notranslate"><span class="pre">http://127.0.0.1:3030</span></code>. Use <code class="docutils literal notranslate"><span class="pre">-p</span></code>/<code class="docutils literal notranslate"><span class="pre">--port</span></code> to change the port. It watches the deck’s directory for changes to <code class="docutils literal notranslate"><span class="pre">.html</span></code>, <code class="docutils literal notranslate"><span class="pre">.htm</span></code>, <code class="docutils literal notranslate"><span class="pre">.css</span></code>, <code class="docutils literal notranslate"><span class="pre">.pcss</span></code>, <code class="docutils literal notranslate"><span class="pre">.js</span></code>, <code class="docutils literal notranslate"><span class="pre">.json</span></code> and <code class="docutils literal notranslate"><span class="pre">.csv</span></code> files, and a rebuild error appears in Studio. Stop it with Ctrl+C.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Mode</p></th>
+<th class="head"><p>Use it to</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Inspect</p></td>
+<td><p>Click a slide object to see its bounds, computed CSS and source location. A layout diagnostic jumps to the affected slide and selects the object when Studio can identify it unambiguously.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Present</p></td>
+<td><p>Show the current slide, the next slide, speaker notes and a timer. Use the arrow keys to move and Escape to return to the editing view.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Group the slide list by section to move through a long deck quickly, and use Present to rehearse notes and timing.</p>
+<pre  class="mermaid">
+        flowchart LR
+  Files[Edit html, css, js, json or csv] --&gt; Watch[Studio watches the deck directory]
+  Watch --&gt; Rebuild[Rebuild the deck]
+  Rebuild --&gt;|Error| Msg[Error shown in Studio]
+  Rebuild --&gt;|Success| View[Updated preview]
+  View --&gt; Inspect[Inspect: bounds, CSS, source location]
+  View --&gt; Present[Present: current slide, next slide, notes, timer]
+  Msg --&gt; Files
+  Inspect --&gt; Files
+    </pre><p>What was checked here: the <code class="docutils literal notranslate"><span class="pre">dev</span></code> command started on a spare port, compiled <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> (5 slides, 0 warnings), served a page that contains the Inspect and Present controls, and served <code class="docutils literal notranslate"><span class="pre">/api/download.pptx</span></code>. It was then stopped. The interactive behavior in the table was not exercised in a browser.</p>
+</section>
+<section id="before-and-after-flat-deck-versus-navigable-deck">
+<h2>Before and after: flat deck versus navigable deck<a class="headerlink" href="#before-and-after-flat-deck-versus-navigable-deck" title="Link to this heading">#</a></h2>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/06-structure-and-presentation/flat-deck.html"><code class="docutils literal notranslate"><span class="pre">flat-deck.html</span></code></a> is four slides with no structure:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Onboarding"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Welcome"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Accounts"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Tools"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"First task"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.5.0/examples/guide/06-structure-and-presentation/navigation-deck.html"><code class="docutils literal notranslate"><span class="pre">navigation-deck.html</span></code></a> is the same content with structure added:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Onboarding"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">footer</span><span class="p">&gt;</span> ... <span class="p">&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> / <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;</span> ... <span class="p">&lt;/</span><span class="nt">footer</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Start"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Welcome"</span> <span class="na">notes</span><span class="o">=</span><span class="s">"Introduce the three parts and jump to any of them from here."</span><span class="p">&gt;</span>
+</span><span data-line="5">      ...
+</span><span data-line="6">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#Accounts"</span><span class="p">&gt;</span>Accounts<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="7">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#slide-4"</span><span class="p">&gt;</span>First task<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Setup"</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Accounts"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Tools"</span><span class="p">&gt;</span> ... <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span> <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">section</span> <span class="na">name</span><span class="o">=</span><span class="s">"Practice"</span><span class="p">&gt;</span> <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"First task"</span><span class="p">&gt;</span> ... <span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#Welcome"</span><span class="p">&gt;</span>Back to the start<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span> <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span> <span class="p">&lt;/</span><span class="nt">section</span><span class="p">&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>Flat deck</p></th>
+<th class="head"><p>Navigable deck</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Native sections in the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code></p></td>
+<td><p>none</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Start</span></code>, <code class="docutils literal notranslate"><span class="pre">Setup</span></code>, <code class="docutils literal notranslate"><span class="pre">Practice</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Jump to a slide</p></td>
+<td><p>Step through the slides</p></td>
+<td><p>Click a link (native slide jump)</p></td>
+</tr>
+<tr class="row-even"><td><p>Slide numbers</p></td>
+<td><p>none</p></td>
+<td><p>Live <code class="docutils literal notranslate"><span class="pre">n</span> <span class="pre">/</span> <span class="pre">total</span></code> field in the footer</p></td>
+</tr>
+<tr class="row-odd"><td><p>Speaker notes</p></td>
+<td><p>none</p></td>
+<td><p>On the first slide</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The structure costs about a dozen lines and no layout work. Both versions pass <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code>.</p>
+<p><img alt="Preview of the navigable onboarding deck with links to three slides and a slide number footer" src="../_images/navigation-deck.png" /></p>
+<p><em>The first slide of <code class="docutils literal notranslate"><span class="pre">navigation-deck.html</span></code>: each list item is a native slide jump, and the footer shows <code class="docutils literal notranslate"><span class="pre">1</span> <span class="pre">/</span> <span class="pre">4</span></code>. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+</section>
+<section id="edge-cases-and-important-considerations">
+<h2>Edge cases and important considerations<a class="headerlink" href="#edge-cases-and-important-considerations" title="Link to this heading">#</a></h2>
+<p><strong>Sections do not affect layout.</strong> Compiling <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> and a copy with every <code class="docutils literal notranslate"><span class="pre">&lt;section&gt;</span></code> line removed gave identical slide layout output. The only differences in the <code class="docutils literal notranslate"><span class="pre">inspect</span> <span class="pre">--layout</span></code> JSON were the <code class="docutils literal notranslate"><span class="pre">sections</span></code> list (three entries versus none) and source line numbers in the nodes, which shift when lines are removed. The compiled <code class="docutils literal notranslate"><span class="pre">presentation.xml</span></code> has <code class="docutils literal notranslate"><span class="pre">&lt;p14:sectionLst&gt;</span></code> in the first file and none in the second.</p>
+<p><strong>A Zoom target that does not exist fails the build.</strong> Misspelling the slide target in <code class="docutils literal notranslate"><span class="pre">zoom-handoff.html</span></code> (<code class="docutils literal notranslate"><span class="pre">Escalaton</span></code> instead of <code class="docutils literal notranslate"><span class="pre">Escalation</span></code>) gave:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">error: invalid Zoom markup: slide target "Escalaton" was not found
+</span></pre></div>
+</div>
+<p>A missing section target (<code class="docutils literal notranslate"><span class="pre">Nope</span></code>) gave <code class="docutils literal notranslate"><span class="pre">section</span> <span class="pre">target</span> <span class="pre">&quot;Nope&quot;</span> <span class="pre">was</span> <span class="pre">not</span> <span class="pre">found</span></code>. <code class="docutils literal notranslate"><span class="pre">build</span></code> exited with status 1 and wrote nothing. <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> reported <code class="docutils literal notranslate"><span class="pre">ok:</span> <span class="pre">no</span> <span class="pre">layout</span> <span class="pre">warnings</span></code> for the same file. Lint does not check Zoom targets, so run <code class="docutils literal notranslate"><span class="pre">build</span></code> to catch them.</p>
+<p><strong>A link to a missing slide is not an error.</strong> <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href=&quot;#Missing&quot;&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href=&quot;#slide-99&quot;&gt;</span></code> passed <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code>. They compiled to external hyperlinks with the literal target <code class="docutils literal notranslate"><span class="pre">#Missing</span></code>, not to slide jumps. Only a link to an existing slide produced <code class="docutils literal notranslate"><span class="pre">ppaction://hlinksldjump</span></code>. Check that every <code class="docutils literal notranslate"><span class="pre">#</span></code> link works in Slide Show mode, and keep slide names unique and stable.</p>
+<p><strong><code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> belongs on the deck.</strong> A <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> inside a <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code> is ignored. With <code class="docutils literal notranslate"><span class="pre">h1</span> <span class="pre">{</span> <span class="pre">color:</span> <span class="pre">red;</span> <span class="pre">}</span></code> inside the slide, the compiled slide kept the default text colour (<code class="docutils literal notranslate"><span class="pre">161616</span></code>). The same rule at deck level produced the red colour (<code class="docutils literal notranslate"><span class="pre">FA4D56</span></code>). Neither version gave a warning. Put every <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;stylesheet&quot;&gt;</span></code> directly inside <code class="docutils literal notranslate"><span class="pre">&lt;deck&gt;</span></code>.</p>
+<p><strong>Unknown names are ignored.</strong> A test deck with <code class="docutils literal notranslate"><span class="pre">transition=&quot;sparkle&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">animate=&quot;bogus&quot;</span></code> built with <code class="docutils literal notranslate"><span class="pre">--strict</span></code> and produced no transition and no animation, with no warning. Check values against the tables in this chapter.</p>
+<p><strong>Header and footer take space.</strong> They are part of the slide column, so a tall body leaves less room between them. Use <code class="docutils literal notranslate"><span class="pre">no-header</span></code>, <code class="docutils literal notranslate"><span class="pre">no-footer</span></code> or <code class="docutils literal notranslate"><span class="pre">no-master</span></code> on slides that need the full page.</p>
+<p><strong>Animation without <code class="docutils literal notranslate"><span class="pre">animate-order</span></code>.</strong> When the sequence matters, number every animated element. Playback follows the number, not the source order.</p>
+<p><strong>Slide layouts and corporate templates.</strong> A deck-level <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> and the <code class="docutils literal notranslate"><span class="pre">layout</span></code> attribute on a slide are covered in <a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">chapter 7</span></a>.</p>
+</section>
+<section id="running-the-examples">
+<h2>Running the examples<a class="headerlink" href="#running-the-examples" title="Link to this heading">#</a></h2>
+<p>Run these from the repository root. Each example passes <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> and <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span></code>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nb">cd</span><span class="w"> </span>examples/guide/06-structure-and-presentation
+</span><span data-line="2">
+</span><span data-line="3">presentlib<span class="w"> </span>lint<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w"> </span>--accessibility
+</span><span data-line="4">presentlib<span class="w"> </span>build<span class="w"> </span>deck.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>/tmp/structure.pptx<span class="w"> </span>--svg<span class="w"> </span>/tmp/structure-svg
+</span><span data-line="5">
+</span><span data-line="6">presentlib<span class="w"> </span>lint<span class="w"> </span>zoom-handoff.html<span class="w"> </span>--strict<span class="w"> </span>--accessibility
+</span><span data-line="7">presentlib<span class="w"> </span>build<span class="w"> </span>zoom-handoff.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>/tmp/handoff.pptx<span class="w"> </span>--svg<span class="w"> </span>/tmp/handoff-svg
+</span><span data-line="8">
+</span><span data-line="9">presentlib<span class="w"> </span>build<span class="w"> </span>flat-deck.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>/tmp/flat.pptx
+</span><span data-line="10">presentlib<span class="w"> </span>build<span class="w"> </span>navigation-deck.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span>/tmp/navigation.pptx
+</span></pre></div>
+</div>
+<p>Add <code class="docutils literal notranslate"><span class="pre">--show-boxes</span></code> with <code class="docutils literal notranslate"><span class="pre">--svg</span></code> to draw the layout boxes. Open the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> in PowerPoint Slide Show mode to test links, Zoom, transitions and animation. The previews do not play them. Opening the files in PowerPoint was not done as part of writing this chapter.</p>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../html-reference.html#document-structure"><span class="std std-ref">HTML reference: document structure</span></a>, including <a class="reference internal" href="../html-reference.html#zoom"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">&lt;zoom&gt;</span></code></span></a>, <a class="reference internal" href="../html-reference.html#slide"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code></span></a>, <a class="reference internal" href="../html-reference.html#section"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">&lt;section&gt;</span></code></span></a> and <a class="reference internal" href="../html-reference.html#attributes-on-every-element"><span class="std std-ref">attributes on every element</span></a></p></li>
+<li><p><a class="reference internal" href="../api-reference.html#dev-input"><span class="std std-ref">API reference: <code class="docutils literal notranslate"><span class="pre">dev</span></code></span></a> and <a class="reference internal" href="../api-reference.html#diagnostics"><span class="std std-ref">diagnostics</span></a></p></li>
+<li><p><a class="reference internal" href="../css-reference.html"><span class="std std-doc">CSS reference</span></a> for deck-level styles</p></li>
+<li><p><a class="reference internal" href="../js-templates.html"><span class="std std-doc">JS and templates</span></a> for generating repeated slides and sections</p></li>
+<li><p>Previous: <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">5. Data-driven decks</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">7. Templates and reuse</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="05-data-driven-decks.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">5. Data-driven decks</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="07-templates-and-reuse.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">7. Templates and reuse</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

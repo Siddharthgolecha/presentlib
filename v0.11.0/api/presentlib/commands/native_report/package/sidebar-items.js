@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["animation_nodes","animation_target_text","animation_targets","count_slide_signatures","default_elbow_adjustment","effective_signature","effective_transition","internal_xml_targets","parse_part","read_part","read_slide_relationships","round_rect_radius","scan_package","signature_fields","video_timing_signature"],"struct":["PackageScan"]};

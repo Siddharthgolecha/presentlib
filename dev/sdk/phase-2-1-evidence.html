@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Phase 2.1 verification and handoff - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Phase 2.2 implementation and verification" href="phase-2-2-evidence.html" /><link rel="prev" title="Local SDK performance sample" href="benchmark.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Phase 2.1 verification and handoff"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python.html">Authoring from Python</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-data.html">Data-driven Python reports</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-migration.html">Moving new PowerPoint generation to PresentLib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-packaging.html">Stage the Python SDK without publishing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="typescript.html">TypeScript and staged native Node package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="browser.html">Browser and WebAssembly</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust.html">Rust 0.12 programmatic API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hosts.html">SDK host support and migration</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="migration.html">From deck files to the SDK</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="public-contract.html">SDK version 1</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK design records</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-001-unified-sdk.html">ADR 001. Shared compiler session</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-002-python-compile.html">ADR 002: Native Python compilation</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="benchmark.html">Local SDK performance sample</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Phase 2.1 verification and handoff</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-2-evidence.html">Phase 2.2 implementation and verification</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/v012-qualification.html">v0.12.0 qualification ledger</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/text-wrap-balance.html">Balanced title wrapping</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#revisions-and-design-gates">Revisions and design gates</a></li>
+<li><a class="reference internal" href="#host-checks">Host checks</a></li>
+<li><a class="reference internal" href="#commands-and-outcome">Commands and outcome</a><ul>
+<li><a class="reference internal" href="#failures-and-controls">Failures and controls</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#package-and-presentation-evidence">Package and presentation evidence</a></li>
+<li><a class="reference internal" href="#further-verification-and-limits">Further verification and limits</a></li>
+<li><a class="reference internal" href="#macos-and-hosted-ci-follow-up-2026-12-31">macOS and hosted CI follow-up &#8212; 2026-12-31</a></li>
+<li><a class="reference internal" href="#local-qualification-retest-2027-01-01">Local qualification retest &#8212; 2027-01-01</a></li>
+<li><a class="reference internal" href="#integration-into-release-v0-12-0-2027-01-01">Integration into <code class="docutils literal notranslate"><span class="pre">release/v0.12.0</span></code> &#8212; 2027-01-01</a></li>
+<li><a class="reference internal" href="#reproducing-the-gate">Reproducing the gate</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Phase 2.1 verification and handoff</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="phase-2-1-verification-and-handoff">
+<span id="phase-21-verification-and-handoff"></span><h1>Phase 2.1 verification and handoff<a class="headerlink" href="#phase-2-1-verification-and-handoff" title="Link to this heading">#</a></h1>
+<blockquote>
+<div><p>This page records the evidence collected before the 0.12.0 release and is kept unchanged. For the public Python API, see <a class="reference internal" href="python.html"><span class="std std-doc">Authoring from Python</span></a>.</p>
+</div></blockquote>
+<p>The installed Python wheel, staged Node addon, Rust compiler and browser worker processed the same 55 version-one requests on Windows x64. The parity gate covers <strong>17 PPTX exports, one validation-only success and 37 rejected inputs</strong>. Layout coordinates matched exactly on the measured cases. The checked-in application includes a clean-install smoke test and a reproducible reference corpus. Generated binaries stay in local staging directories.</p>
+<section id="revisions-and-design-gates">
+<h2>Revisions and design gates<a class="headerlink" href="#revisions-and-design-gates" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Package</p></th>
+<th class="head"><p>Local revision and evidence</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>WP0</p></td>
+<td><p>Local main and its tracking reference agreed at 7ce4e2eaf8fcf8e3b4f4086c9159893fc6a870cc1e27bbfb0b7c576416d12809. Before the extraction, 31 WASM library tests passed. A new directory under target containing git archive of that exact revision was independently built for the complete compatibility comparison. <a class="reference internal" href="adr-001-unified-sdk.html"><span class="std std-doc">ADR</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>WP1</p></td>
+<td><p>293134eeb established the facade and initial adapter slice. 16f8de998 introduced shared native root and stylesheet parsing for the CLI and Python legacy APIs. The static session receives structured or source-mode inputs and shares geometry and export. The source example rendered one slide and 6,436 bytes plus SVG. Cargo documentation passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>WP2</p></td>
+<td><p>16f8de998 replaced the prototype markup string with static expanded nodes. Stable IDs, recursive validation, optional templates and the frozen authoring snapshot lower through shared parser rules. Dual-input controls have identical normalized native slide parts and inspection. Seven contract tests passed, including full-workspace script isolation.</p></td>
+</tr>
+<tr class="row-odd"><td><p>WP3</p></td>
+<td><p>The wheel smoke accepted typed builder operations, independent output and all four original Python functions. Browser changes db31d0631 passed the concrete worker and compatibility checks. 7dc750c72 added host-level theme and layout knobs and real deck smoke checks.</p></td>
+</tr>
+<tr class="row-even"><td><p>WP4</p></td>
+<td><p>c3a2d5246 stages generated declarations, builder objects and the NAPI job. A fresh platform tarball produced the example without filesystem access by the engine, DOM or the CLI. The example caller wrote the bytes.</p></td>
+</tr>
+<tr class="row-odd"><td><p>WP5</p></td>
+<td><p>Tested source through ea7a43f717c887fa5c26e44ce7e36a511a0edbc2a264109b969b028ffbbf88c1. <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/corpus.py">Corpus</a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/parity.py">export checks</a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/powerpoint.ps1">PowerPoint edit script</a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/main/.github/workflows/sdk.yml">offline install CI</a>, <a class="reference internal" href="benchmark.html"><span class="std std-doc">benchmark</span></a> and <a class="reference internal" href="migration.html"><span class="std std-doc">migration</span></a>. The remaining evidence change is documentation only.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Branch, file and exact SHA audit: git log –oneline –reverse 7ce4e2eaf..HEAD and git diff –name-status 7ce4e2eaf..HEAD. No network publication, git push, PR, merge, tag, package registration or version increment was performed. Lockfile changes reflect actual compiler, binding and wire dependencies. The package workspace still reports 0.11.0. The distinct contract version is 1.</p>
+</section>
+<section id="host-checks">
+<h2>Host checks<a class="headerlink" href="#host-checks" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p>Windows 11 x64, Intel family 6 model 186, rustc 1.97.0, CPython 3.14.7, Node 26.15.1, Playwright 1.66.0. All static exports used the bundled compiler fonts, same compiled engine, source inputs, staged assets and fixture template. Full compiler controls use native system fallback where configured. Missing font information is retained when an authored family is unavailable. See <a class="reference internal" href="benchmark.html"><span class="std std-doc">performance and memory</span></a>.</p></li>
+<li><p>Python installed the 8,488,378-byte cp310 ABI3 Windows wheel via pip –no-index into an independent temporary virtual environment. The final script ran with -I. No checkout import path or module renaming was needed. PowerPoint opened its two-slide quarterly.pptx with seven first-slide and three second-slide objects. Its title and captions were editable. The second slide was text, a native chart and a table. Container handles survived reordering. A strict invalid asset left the legacy destination sentinel untouched.</p></li>
+<li><p>Node packed a private 12,933,510-byte local Windows x64 tarball. Local clean installs outside the checkout ran under signed OpenJS Windows x64 Node 22.24.0 and 24.24.0, plus installed Node 26.15.1. Both LTS hosts exercised all 55 successes and rejections. Separate staged code compiled against strict TypeScript declarations and preserved expected negative type errors. The isolated synchronous check returned a 6,377-byte Buffer. Real worker-pool jobs allowed the timer to run during a 24-page export. The timer probe originally used one page and could finish in the same tick. The complete 24-page export makes this scheduling check measurable.</p></li>
+<li><p>Edge ran the real Vite development worker against the browser requests. The isolated script control and all acceptance requests passed. Pinned headless Chromium also passed the full corpus. Static source echoed no JS execution. The separate QuickJS WASI worker evaluated the scripted control. Browser dependency inspection found no Node-API, Python, native QuickJS, CLI or DOM package in the static WASM Rust graph.</p></li>
+<li><p>Cargo.lock pins the release toolchain inputs. The compiler built for wasm32-unknown-unknown. The separate worker built for wasm32-wasip1 with the pinned WASI SDK and Windows local libclang 18.1.1 headers. wasm-bindgen 0.2.130 produced the web glue. The wasm-release compiler was 10,450,605 bytes before optional wasm-opt and 3,946,331 bytes with gzip -9. The optimized Rust profile omitted a target-features metadata section, producing a bindgen notice. Actual module initialization and static, programmatic, template, asset and script-worker operations passed. Node and Python are excluded from this WASM build.</p></li>
+<li><p>Browser compiler sessions add real assets and fonts under the existing virtual resource budgets. Structured request tests exercise unsupported capability rejection followed by success in one worker, object compilation, geometry, SVG and editable bytes. Existing client recovery tests exercise project loading, configuration replay, timeouts and isolated scripts.</p></li>
+</ul>
+</section>
+<section id="commands-and-outcome">
+<h2>Commands and outcome<a class="headerlink" href="#commands-and-outcome" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Local gate</p></th>
+<th class="head"><p>Recorded result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>cargo fmt –all – –check</p></td>
+<td><p>Pass</p></td>
+</tr>
+<tr class="row-odd"><td><p>cargo clippy –workspace –all-targets –locked – -D warnings</p></td>
+<td><p>Pass. The local run additionally used offline, two build jobs and pinned dependencies.</p></td>
+</tr>
+<tr class="row-even"><td><p>cargo test –workspace –locked –no-fail-fast</p></td>
+<td><p>764 passed, 0 failed, 2 ignored in the final Windows run. The independent pre-change workspace had 754 passes, 0 failures, 2 ignored. The new suite adds ten test passes. The baseline executable did not come from the changed tree.</p></td>
+</tr>
+<tr class="row-odd"><td><p>cargo test –locked -p presentlib-sdk –features native –test contract</p></td>
+<td><p>7 passed, including static security with merged features, strict/no-output and snapshot semantics.</p></td>
+</tr>
+<tr class="row-even"><td><p>cargo check -p presentlib-wasm –target wasm32-unknown-unknown –locked</p></td>
+<td><p>Passed on the installed target, plus a release and separate debug-hooks build.</p></td>
+</tr>
+<tr class="row-odd"><td><p>cargo run -p presentlib-sdk –locked –example source and results</p></td>
+<td><p>Both successful. Typed structure and static CSS source write native PPTX bytes.</p></td>
+</tr>
+<tr class="row-even"><td><p>cargo doc -p presentlib-sdk –no-deps –all-features</p></td>
+<td><p>Passed. The available APIs include the native-only file adapter.</p></td>
+</tr>
+<tr class="row-odd"><td><p>scripts/check-examples.sh</p></td>
+<td><p>60 of 60 as expected. Includes intentionally failing decks with their expected messages.</p></td>
+</tr>
+<tr class="row-even"><td><p>scripts/check-skill.sh</p></td>
+<td><p>Passed. Checked 9 files, 2 HTML samples, 11 commands and the revision fixture.</p></td>
+</tr>
+<tr class="row-odd"><td><p>cargo build -p presentlib-cli plus native CLI checks</p></td>
+<td><p>Hello, strict corporate lint and build, corporate native validation and loss-checked Zoom round trip passed. All three cookbook scripts passed. These rebuilt the transit report from its data, two corporate templates with matching content and three languages with embedded fonts.</p></td>
+</tr>
+<tr class="row-even"><td><p>Version and language metadata</p></td>
+<td><p>Ten Python release tool tests passed. The metadata check matched 135 tags and 159 CSS properties. node examples/sdk/generate-types.cjs –check matched the checked-in declarations.</p></td>
+</tr>
+<tr class="row-odd"><td><p>npm run typecheck, npm test, npm run build in playground</p></td>
+<td><p>Passed typecheck and production build. npm test initially recorded 565 passes with 17 optional native comparisons skipped. Reran the entire suite in CI mode with PL_BASELINE_BIN pointing at the independently compiled pre-change CLI. All 582 tests across 22 suites passed. No source-versus-WASM fixture difference. Vite warned about bundle chunks over 500 KiB.</p></td>
+</tr>
+<tr class="row-even"><td><p>Full Playground release E2E</p></td>
+<td><p>95 passed, one debug-only case skipped. Scripted CLI parity ran with the CLI override enabled. Recovery, uploaded template, stale compile, chart and editable bytes, preview, motion, worker, hostile asset and model tests included.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Full Playground debug-hooks E2E</p></td>
+<td><p>95 passed, one release-only case skipped. The worker restarted after a deliberate real trap. Both variants also ran their complementary compiler safety checks.</p></td>
+</tr>
+<tr class="row-even"><td><p>Python staging</p></td>
+<td><p>Maturin built via pip wheel. Installed and exercised examples from independent virtual environments. Stub and py.typed verified in the installed module. All Python smoke assertions passed including security and strict failure.</p></td>
+</tr>
+<tr class="row-odd"><td><p>npm staging</p></td>
+<td><p>Offline tarball installation with lifecycle scripts disabled, editable native exports, promise staging, returned buffer and diagnostics, typed clean consumer tests including negative types passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>Installed host and browser conformance</p></td>
+<td><p>55 of 55 requests matched Rust, installed Python, staged Node and actual WASM. 37 denials had no partial artifacts. Max measured absolute geometry difference was 0 points, inside the 0.5 point gate.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Native PowerPoint</p></td>
+<td><p>All 17 valid PPTX results opened in Microsoft PowerPoint 16.0 build 20625 on Windows. 18 native slides exported. See the edit checks below.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="failures-and-controls">
+<h3>Failures and controls<a class="headerlink" href="#failures-and-controls" title="Link to this heading">#</a></h3>
+<p>The opt-in ignored golden manifest is font-sensitive. Explicit cargo test -p presentlib-cli –test golden – –ignored failed on this machine on both the base and updated builds. Comparing the added and removed SVG and slide-part lines found 96 lines in each diff with zero changes between the two ordered sequences. No golden was updated. The second ignored item is the pre-existing font-catalog documentation example. The independent 17-example native text gate passed.</p>
+<p>An early sandbox run restricted a loopback bind and could not find the Python DLL. A subsequent build also encountered a Windows executable lock while the old CLI was in use by the examples. The final workspace run completed after the example host finished, with local socket access and the Python DLL directory on PATH. The first Playground unit attempt lacked the font generator’s Python dependencies. Running with the project environment fixed that problem. An initial Edge run failed a keyboard redo shortcut and six 3D tests. Windows uses Control+Y and the shipped favicon was missing from the same-origin expected asset set. Corrected those expectations. The fullscreen 3D case remained unreliable on Edge. It passed on the pinned Playwright Chromium release and hook runs. No production 3D control behavior changed.</p>
+</section>
+</section>
+<section id="package-and-presentation-evidence">
+<h2>Package and presentation evidence<a class="headerlink" href="#package-and-presentation-evidence" title="Link to this heading">#</a></h2>
+<p>The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/crates/presentlib-sdk/examples/conformance.rs">replay example</a> reads the same newline-delimited UTF-8 requests sent to the installed adapters. The browser uses the actual worker through a locally served Vite client. Cases include the change in title and body length, nested row and column, grid, styled text and shared tokens, fixed overlay, custom page size, chart series and editable workbook, native cells, cropped virtual bitmap and shapes. Fade, object timing, notes, layout master and a corporate template are authored through existing emitters. Source controls add native math, diagrams and silent embedded media. Lint-only verification returns zero artifacts.</p>
+<p>The normalizer checks ZIP integrity, types, relationship targets, IDs, timing references, natively editable content and embedded sheet data. It normalizes creation and modification times, orders relationship children and compares nested workbook parts. The structured and source hello decks have equal normalized slide XML, presentation XML, relationships and inspectable geometry. The absolute control’s object is exactly at (96,72) with size (120,56) points. Grid, row and custom-page ordering and the custom 820 by 480 point canvas have independent assertions. All eligible requests compare diagnostics, every native part and any requested previews and geometry against Rust. PNG and SVG checks complement structural parity.</p>
+<p>The <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/powerpoint.ps1">Office runner</a> opened generated copies, verified a real picture, custom-size page, native placeholder and object animation, edited the title, table cell and native chart series, saved, reopened and checked all three values. The edited file is separate from the compiler output. PowerPoint-rendered structured and HTML controls, and the paired corporate template controls, each differed at 0 of 921,600 pixels using RGB at 1280 by 720. The two-slide authored Python example was independently opened and inspected. Its editable native shapes, table and chart export correctly. The controls validate these decks and font settings only. No claim is made about other versions of Office or a pixel-identical slideshow on every system.</p>
+</section>
+<section id="further-verification-and-limits">
+<h2>Further verification and limits<a class="headerlink" href="#further-verification-and-limits" title="Link to this heading">#</a></h2>
+<p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/README.md">Run the clean host procedure</a> or <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/main/.github/workflows/sdk.yml">the CI job</a>. Test JSON and package archives belong in target. The clean-install fixture and request sources are committed instead of binaries. Generated packages stay private. The Node matrix stages checks on Windows x64 and Linux x64. Hosted executions, macOS and ARM64 installs remain unobserved. Only Windows x64 was available locally. No signed release, upload, external registry check or hosted workflow run is claimed. macOS, ARM and future package distribution stay outside this slice.</p>
+<p>Live UI authority, trusted scripts, filesystem projects, complex chart controls, provider diagrams, script expansion and late rendering remain policy-dependent operations. Full package-preserving editing, reverse compilation of arbitrary files without loss, provider visual parity across unpinned environments and third-party market benchmarks are deferred per the handoff. <a class="reference internal" href="hosts.html"><span class="std std-doc">Capabilities</span></a>, <a class="reference internal" href="migration.html"><span class="std std-doc">migration</span></a>, <a class="reference internal" href="benchmark.html"><span class="std std-doc">performance</span></a>, the <a class="reference internal" href="adr-001-unified-sdk.html"><span class="std std-doc">ADR</span></a>, <a class="reference internal" href="public-contract.html"><span class="std std-doc">authoring guide</span></a> and the <a class="reference download internal" download="" href="../_downloads/fc65de6d7da7c9e70a69da3bc32d8faa/v1.schema.json"><span class="xref download myst">schema</span></a> define the local support boundary.</p>
+</section>
+<section id="macos-and-hosted-ci-follow-up-2026-12-31">
+<span id="macos-and-hosted-ci-follow-up--2026-12-31"></span><h2>macOS and hosted CI follow-up — 2026-12-31<a class="headerlink" href="#macos-and-hosted-ci-follow-up-2026-12-31" title="Link to this heading">#</a></h2>
+<p>Remote main still resolved to <code class="docutils literal notranslate"><span class="pre">7ce4e2eaf8fcf8e3b4f4086c9159893fc6a870cc1e27bbfb0b7c576416d12809</span></code>. The follow-up starts from feature head <code class="docutils literal notranslate"><span class="pre">dc2a29f7f5aa01ff53aafeacb3f25cf2abbeb6ac89794aa6cb844a26ef012eba</span></code> and changes the staging workflow, parity runner, TypeScript declaration and documentation, not the compiler or the request schema.</p>
+<ul class="simple">
+<li><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/actions/runs/53012520642">Hosted run 53012520642</a> failed at checkout in all four jobs, before any tests ran. The SDK workflow now initializes SHA-256 repositories like the existing CI workflow. A fresh SHA-256 repo fetched the exact feature SHA from GitHub locally. The updated workflow has not run on GitHub.</p></li>
+<li><p>Windows and Linux now both run the installed Python and Node comparison against Rust. Linux additionally runs the real browser worker comparison. The native-only switch skips the browser, not the diagnostics, package or geometry checks.</p></li>
+<li><p>On macOS arm64 with Rust 1.97.1, the SDK/WASM host tests passed (4 SDK units, 6 contract tests and 30 WASM units). All 7 contract tests also passed with the native feature enabled, including the script-isolation guard.</p></li>
+<li><p>The arm64 Node addon built locally. Its npm tarball installed offline outside the checkout under Node 25.9.0 and produced the authoring example. All 55 Rust and installed-Node reports matched on diagnostics, inspection and SVG. The 17 resulting PPTX archives passed ZIP integrity checks and had identical unpacked parts except for the excluded core metadata part. There were no artifacts on the 37 denials. The strict TypeScript consumer initially failed because <code class="docutils literal notranslate"><span class="pre">SlideSpec</span></code> was re-exported but not imported; it passed against the repacked and reinstalled tarball after the fix.</p></li>
+<li><p>The first macOS Python wheel and browser WASM builds stopped with <code class="docutils literal notranslate"><span class="pre">No</span> <span class="pre">space</span> <span class="pre">left</span> <span class="pre">on</span> <span class="pre">device</span></code>. See the completed local retest below. The local Homebrew Node 22 could not load its <code class="docutils literal notranslate"><span class="pre">libsimdjson</span></code> dependency; Node 24 was not retested. No package was published, and no commits were pushed.</p></li>
+</ul>
+</section>
+<section id="local-qualification-retest-2027-01-01">
+<span id="local-qualification-retest--2027-01-01"></span><h2>Local qualification retest — 2027-01-01<a class="headerlink" href="#local-qualification-retest-2027-01-01" title="Link to this heading">#</a></h2>
+<p>On Apple M1 Pro / macOS 27.2.1, the <code class="docutils literal notranslate"><span class="pre">wasm-release</span></code> compiler with debug hooks and separate QuickJS WASI worker built using wasm-bindgen 0.2.130. The unmodified Maturin wheel built against the installed macOS 26.5 SDK, installed offline in an isolated CPython 3.12.13 environment, and passed the authoring example and smoke test (including the four legacy APIs). The wheel built against the default macOS 27.2 SDK failed at import with <code class="docutils literal notranslate"><span class="pre">mis-aligned</span> <span class="pre">LINKEDIT</span> <span class="pre">string</span> <span class="pre">pool</span></code>; the same wheel build with <code class="docutils literal notranslate"><span class="pre">SDKROOT</span></code> selecting 26.5 loaded and passed. See the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/0b2a5d8aceab1b953373e3aeeccaee79f832f30fc92ca6ea3d23b0de0ce0f15d/examples/sdk/README.md#python">installation workaround</a>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Check</p></th>
+<th class="head"><p>Result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Installed Python wheel, Node tarball, browser worker and Rust</p></td>
+<td><p>All 55 requests matched (including 17 native exports and 37 rejections with no output); maximum measured geometry delta 0 pt. The native-only run also passed. Node 25.9.0 and Playwright 1.66.0 used locally.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Rust workspace and strict Clippy</p></td>
+<td><p>769 passed, 0 failed, 2 ignored. Strict workspace/all-target Clippy passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>Playground production build and tests</p></td>
+<td><p>Both bundles built; 582 unit and WASM comparison tests passed using the freshly built feature CLI. Chromium E2E ran 94 tests with two skips; the scripted CLI parity and release-only no-debug-hook tests passed separately. The authored-worker E2E passed on Chromium, Firefox and WebKit.</p></td>
+</tr>
+<tr class="row-odd"><td><p>CLI and docs</p></td>
+<td><p>All 60 example decks behaved as expected; the skill check and SDK rustdoc passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>Benchmark</p></td>
+<td><p>The 1/10/50-slide installed-wheel smoke benchmark ran with the same methods as the <a class="reference internal" href="benchmark.html"><span class="std std-doc">Windows sample</span></a>.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>This closes the local four-host qualification gap. The previous Windows PowerPoint checks remain historical, and hosted execution of the corrected workflow is pending. There is no new package publication or claim of support for wheels built with the default macOS 27.2 SDK.</p>
+</section>
+<section id="integration-into-release-v0-12-0-2027-01-01">
+<span id="integration-into-releasev0120--2027-01-01"></span><h2>Integration into <code class="docutils literal notranslate"><span class="pre">release/v0.12.0</span></code> — 2027-01-01<a class="headerlink" href="#integration-into-release-v0-12-0-2027-01-01" title="Link to this heading">#</a></h2>
+<p>The merge into release base <code class="docutils literal notranslate"><span class="pre">58ced911918e53d8a109a3b1c369dc9db898bc35838e15536387a93c022e359c</span></code> retains the release branch’s project-aware scanner, static components and resource limits, while keeping static SDK requests from enabling scripts through Cargo feature unification. A new contract test requires a located diagnostic for a script in an included file and confirms no output is returned. On the merged source, 48 focused SDK and WASM tests passed with the native feature enabled. The full merged workspace test build hit local disk limits; the feature-branch totals above are not merged-workspace results.</p>
+</section>
+<section id="reproducing-the-gate">
+<h2>Reproducing the gate<a class="headerlink" href="#reproducing-the-gate" title="Link to this heading">#</a></h2>
+<p>Use a clean interpreter with the wheel for SDK_PY and an absolute isolated directory containing the installed addon for STAGE. Start at the workspace root with an empty target/sdk-input directory. Build the WASM and script workers and install pinned browser dependencies as in the <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/main/.github/workflows/sdk.yml">staging workflow</a>. On Windows add .exe to the example path if necessary.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">cargo<span class="w"> </span>build<span class="w"> </span>--locked<span class="w"> </span>-p<span class="w"> </span>presentlib-sdk<span class="w"> </span>--example<span class="w"> </span>conformance
+</span><span data-line="2">node<span class="w"> </span>examples/sdk/generate-types.cjs<span class="w"> </span>--check
+</span><span data-line="3"><span class="s2">"</span><span class="nv">$SDK_PY</span><span class="s2">"</span><span class="w"> </span>-I<span class="w"> </span>examples/sdk/corpus.py<span class="w"> </span>target/sdk-input
+</span><span data-line="4">node<span class="w"> </span>examples/sdk/hosts.cjs<span class="w"> </span><span class="s2">"</span><span class="nv">$STAGE</span><span class="s2">"</span><span class="w"> </span>target/sdk-input<span class="w"> </span>target/sdk-parity
+</span><span data-line="5"><span class="s2">"</span><span class="nv">$SDK_PY</span><span class="s2">"</span><span class="w"> </span>-I<span class="w"> </span>examples/sdk/parity.py<span class="w"> </span>target/sdk-input<span class="w"> </span>target/sdk-parity<span class="w"> </span>target/debug/examples/conformance
+</span><span data-line="6"><span class="s2">"</span><span class="nv">$SDK_PY</span><span class="s2">"</span><span class="w"> </span>-I<span class="w"> </span>examples/sdk/benchmark.py
+</span></pre></div>
+</div>
+<p>On a Windows Office workstation use only the locally generated rust subdirectory as input:</p>
+<div class="highlight-powershell notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&amp;</span> <span class="p">./</span><span class="n">examples</span><span class="p">/</span><span class="n">sdk</span><span class="p">/</span><span class="n">powerpoint</span><span class="p">.</span><span class="n">ps1</span> <span class="n">target</span><span class="p">/</span><span class="n">sdk-parity</span><span class="p">/</span><span class="n">rust</span>
+</span><span data-line="2"><span class="p">&amp;</span> <span class="p">./</span><span class="n">examples</span><span class="p">/</span><span class="n">sdk</span><span class="p">/</span><span class="n">visual-check</span><span class="p">.</span><span class="n">ps1</span> <span class="n">target</span><span class="p">/</span><span class="n">sdk-parity</span><span class="p">/</span><span class="n">rust</span>
+</span></pre></div>
+</div>
+<p>The first script renders the controls and saves an edited copy for reopening. The second compares decoded pixels on two native pairs. This verification needs the same build of PowerPoint and a consistent font set on both sides of each comparison. Geometry, native output structure, font metrics and visual identity remain separate assertions.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="benchmark.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Local SDK performance sample</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="phase-2-2-evidence.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Phase 2.2 implementation and verification</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

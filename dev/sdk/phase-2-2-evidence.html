@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Phase 2.2 implementation and verification - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="presentlib Rust Architecture &amp; Distribution Guide" href="../rust-architecture.html" /><link rel="prev" title="Phase 2.1 verification and handoff" href="phase-2-1-evidence.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="Phase 2.2 implementation and verification"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python.html">Authoring from Python</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-data.html">Data-driven Python reports</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-migration.html">Moving new PowerPoint generation to PresentLib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="python-packaging.html">Stage the Python SDK without publishing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="typescript.html">TypeScript and staged native Node package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="browser.html">Browser and WebAssembly</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="rust.html">Rust 0.12 programmatic API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="hosts.html">SDK host support and migration</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="migration.html">From deck files to the SDK</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="public-contract.html">SDK version 1</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK design records</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-001-unified-sdk.html">ADR 001. Shared compiler session</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="adr-002-python-compile.html">ADR 002: Native Python compilation</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="benchmark.html">Local SDK performance sample</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="phase-2-1-evidence.html">Phase 2.1 verification and handoff</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Phase 2.2 implementation and verification</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/v012-qualification.html">v0.12.0 qualification ledger</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../features/text-wrap-balance.html">Balanced title wrapping</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#checks-after-the-v0-12-0-merge">Checks after the v0.12.0 merge</a></li>
+<li><a class="reference internal" href="#pre-merge-checks">Pre-merge checks</a></li>
+<li><a class="reference internal" href="#local-artifacts">Local artifacts</a></li>
+<li><a class="reference internal" href="#performance-smoke-not-release-qualification">Performance smoke (not release qualification)</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">Phase 2.2 implementation and verification</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="phase-2-2-implementation-and-verification">
+<span id="phase-22-implementation-and-verification"></span><h1>Phase 2.2 implementation and verification<a class="headerlink" href="#phase-2-2-implementation-and-verification" title="Link to this heading">#</a></h1>
+<blockquote>
+<div><p>This page records the evidence collected before the 0.12.0 release and is kept unchanged. For the public Python API, see <a class="reference internal" href="python.html"><span class="std std-doc">Authoring from Python</span></a>.</p>
+</div></blockquote>
+<p>Base: <code class="docutils literal notranslate"><span class="pre">dc2a29f7f5aa01ff53aafeacb3f25cf2abbeb6ac89794aa6cb844a26ef012eba</span></code>.
+Phase 2.2 source: <code class="docutils literal notranslate"><span class="pre">aa77ab3f576f0ac83e7335b8d3b640d923a127f0305d0ffb329fbb8f578492f7</span></code>.
+The evidence below was collected before integration into <code class="docutils literal notranslate"><span class="pre">release/v0.12.0</span></code>;
+it is not release qualification. Phase 2.1 evidence is not counted as a new gate pass.</p>
+<section id="checks-after-the-v0-12-0-merge">
+<span id="checks-after-the-v0120-merge"></span><h2>Checks after the v0.12.0 merge<a class="headerlink" href="#checks-after-the-v0-12-0-merge" title="Link to this heading">#</a></h2>
+<p>Engine source <code class="docutils literal notranslate"><span class="pre">4a7989756a99511a76d897ea589adf842ed4687250b9375e03ada7b72b7208b4</span></code>
+was rebuilt with macOS SDK 26.5 as an arm64 dev-profile wheel. Offline install
+on CPython 3.12.13 passed both legacy/compile smoke scripts, all six objects-first
+tests, the sales brief quickstart and all five migration workflows. The unpacked
+sdist rebuilt and passed all six objects-first tests in a separate offline
+install. The merged tree passed five SDK unit and eight native contract tests.</p>
+<p>Artifacts in <code class="docutils literal notranslate"><span class="pre">/tmp/phase22-v012-wheel/</span></code>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Artifact</p></th>
+<th class="head"><p>SHA-256</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib_rs-0.11.0-cp310-abi3-macosx_11_0_arm64.whl</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bbc0bf3249d1639318041e47cbcfc941cc98865246889cbbbd2da3b43c2a6cc9</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib_rs-0.11.0.tar.gz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">330affc3543730edb56735e3a5c0c7edee57d422fd56d2cd42534050a7128ddb</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The SDK workflow now stages a release wheel on four hosted runner types and
+installs each same wheel on CPython 3.10 and 3.14. These hosted jobs have not
+run against the workflow change. Full workspace/CLI/browser qualification,
+matched release-profile benchmarks and interactive Office editing/playback
+remain open; the local disk does not have space for another full build.</p>
+</section>
+<section id="pre-merge-checks">
+<h2>Pre-merge checks<a class="headerlink" href="#pre-merge-checks" title="Link to this heading">#</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Gate</p></th>
+<th class="head"><p>Observed result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Installed Python</p></td>
+<td><p>Offline arm64 installs and objects-first smoke: 6 tests pass each on CPython 3.12.13 and 3.14.8, including Python thread progress during a 160-slide compile. On 3.12, both the legacy and native compile smoke scripts also pass.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Native structure</p></td>
+<td><p>Five migration cases generated by each backend. Structural checks pass for native text, pictures, table, workbook, notes and layout/placeholder relationships. PresentLib additionally emits editable math, fade and timing targets that refer to existing shape IDs.</p></td>
+</tr>
+<tr class="row-even"><td><p>Authored data</p></td>
+<td><p>Installed smoke covers chart labels/order/workbooks and invalid inputs. Real-library adapter smoke passed with NumPy 2.6.0, pandas 3.1.2 and Polars 2.2.0 in a separate optional-dependency run.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Mutation</p></td>
+<td><p>Installed smoke covers reusable specs, deterministic IDs, insert/reorder/remove, duplicate and foreign handles, stale handles after ID reuse, snapshot independence, and atomic batches. <code class="docutils literal notranslate"><span class="pre">extend</span></code> validates an entire batch once. Individual edits still validate the complete authored tree.</p></td>
+</tr>
+<tr class="row-even"><td><p>Rust and parity</p></td>
+<td><p>5 SDK unit tests and 7 native contract tests pass, including exact single-layout instrumentation. Fresh native Rust, Python and Node agree on all 55 predecessor requests, including normalized PPTX/SVG and diagnostics; maximum geometry delta 0 pt. The WASM target passes <code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">check</span></code>; browser execution was not rerun.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Static checks</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cargo</span> <span class="pre">fmt</span> <span class="pre">--all</span> <span class="pre">--</span> <span class="pre">--check</span></code>, generated TS check, Ruff, mypy (Python 3.10 target) and <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span> <span class="pre">--check</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>Not qualified</p></td>
+<td><p>Full Rust/CLI/browser runs, other platform runners, release-profile performance parity, and interactive chart/table editing and motion playback remain open. An unpacked pre-batch sdist rebuilt and passed the installed smoke tests; the final sdist was staged and inspected.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="local-artifacts">
+<h2>Local artifacts<a class="headerlink" href="#local-artifacts" title="Link to this heading">#</a></h2>
+<p>macOS 27.2.1, arm64, SDK 26.5, Cargo dev profile with debug symbols disabled.
+The copied wheel tag targets CPython ≥3.10; only 3.12 and 3.14 were run.
+The extension links to macOS system libraries, not a separate compiler process.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File in <code class="docutils literal notranslate"><span class="pre">/tmp/phase22-complete/</span></code></p></th>
+<th class="head"><p>SHA-256</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib_rs-0.11.0-cp310-abi3-macosx_11_0_arm64.whl</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5683d5a7cf4b6fc2d18e05e767d72ebf3e65ba0bfbc83687d4524a9a0e724955</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">presentlib_rs-0.11.0.tar.gz</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5c485638ddd0a1a4e19de66966bed500da8d9be4dc10e9941b997a1715f44bfe</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>PowerPoint 16.115.3 opened all five migration decks from isolated copies with
+the expected 1/2/2/1/1 slide counts. The scripted text/table edit stopped with
+AppleScript <code class="docutils literal notranslate"><span class="pre">-2763</span></code>; do not count it as an edit pass. Manual inspection pack:
+<code class="docutils literal notranslate"><span class="pre">/tmp/phase22-test/reports/</span></code>. Edit a text run, table cell, chart category and
+series value; verify template inheritance and play the motion deck manually.</p>
+</section>
+<section id="performance-smoke-not-release-qualification">
+<h2>Performance smoke (not release qualification)<a class="headerlink" href="#performance-smoke-not-release-qualification" title="Link to this heading">#</a></h2>
+<p>Neutral-directory CPython 3.12.13, three fresh processes per backend/size,
+five warm exports each, equivalent title/body slides. Raw results:
+<code class="docutils literal notranslate"><span class="pre">/tmp/phase22-benchmark.jsonl</span></code>. These runs used an earlier wheel with the same
+authoring and export paths; Phase 2.2 is a debug-profile build, the retained
+Phase 2.1 wheel is release-profile, and <code class="docutils literal notranslate"><span class="pre">python-pptx</span></code> is pinned at 1.0.2.
+This is not a comparable release-engine speed ranking.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Backend</p></th>
+<th class="head text-right"><p>Slides</p></th>
+<th class="head text-right"><p>Import ms</p></th>
+<th class="head text-right"><p>Build ms</p></th>
+<th class="head text-right"><p>Cold export ms</p></th>
+<th class="head text-right"><p>Save ms</p></th>
+<th class="head text-right"><p>Bytes</p></th>
+<th class="head text-right"><p>Peak MiB</p></th>
+<th class="head text-right"><p>Warm export ms</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Phase 2.2</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>22.30</p></td>
+<td class="text-right"><p>0.39</p></td>
+<td class="text-right"><p>8.77</p></td>
+<td class="text-right"><p>0.20</p></td>
+<td class="text-right"><p>6464</p></td>
+<td class="text-right"><p>34.8</p></td>
+<td class="text-right"><p>7.45</p></td>
+</tr>
+<tr class="row-odd"><td><p>Phase 2.2</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>22.21</p></td>
+<td class="text-right"><p>2.70</p></td>
+<td class="text-right"><p>28.92</p></td>
+<td class="text-right"><p>0.20</p></td>
+<td class="text-right"><p>16828</p></td>
+<td class="text-right"><p>35.3</p></td>
+<td class="text-right"><p>26.78</p></td>
+</tr>
+<tr class="row-even"><td><p>Phase 2.2</p></td>
+<td class="text-right"><p>50</p></td>
+<td class="text-right"><p>20.96</p></td>
+<td class="text-right"><p>45.08</p></td>
+<td class="text-right"><p>114.82</p></td>
+<td class="text-right"><p>0.19</p></td>
+<td class="text-right"><p>63076</p></td>
+<td class="text-right"><p>37.1</p></td>
+<td class="text-right"><p>115.35</p></td>
+</tr>
+<tr class="row-odd"><td><p>Phase 2.1</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>1.80</p></td>
+<td class="text-right"><p>0.01</p></td>
+<td class="text-right"><p>1.47</p></td>
+<td class="text-right"><p>0.18</p></td>
+<td class="text-right"><p>6464</p></td>
+<td class="text-right"><p>23.5</p></td>
+<td class="text-right"><p>0.68</p></td>
+</tr>
+<tr class="row-even"><td><p>Phase 2.1</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>1.79</p></td>
+<td class="text-right"><p>0.03</p></td>
+<td class="text-right"><p>3.03</p></td>
+<td class="text-right"><p>0.18</p></td>
+<td class="text-right"><p>16808</p></td>
+<td class="text-right"><p>24.0</p></td>
+<td class="text-right"><p>2.32</p></td>
+</tr>
+<tr class="row-odd"><td><p>Phase 2.1</p></td>
+<td class="text-right"><p>50</p></td>
+<td class="text-right"><p>1.75</p></td>
+<td class="text-right"><p>0.08</p></td>
+<td class="text-right"><p>9.79</p></td>
+<td class="text-right"><p>0.20</p></td>
+<td class="text-right"><p>62921</p></td>
+<td class="text-right"><p>26.3</p></td>
+<td class="text-right"><p>9.27</p></td>
+</tr>
+<tr class="row-even"><td><p>python-pptx</p></td>
+<td class="text-right"><p>1</p></td>
+<td class="text-right"><p>77.44</p></td>
+<td class="text-right"><p>3.80</p></td>
+<td class="text-right"><p>2.89</p></td>
+<td class="text-right"><p>0.20</p></td>
+<td class="text-right"><p>28270</p></td>
+<td class="text-right"><p>37.9</p></td>
+<td class="text-right"><p>2.54</p></td>
+</tr>
+<tr class="row-odd"><td><p>python-pptx</p></td>
+<td class="text-right"><p>10</p></td>
+<td class="text-right"><p>70.57</p></td>
+<td class="text-right"><p>9.38</p></td>
+<td class="text-right"><p>3.60</p></td>
+<td class="text-right"><p>0.17</p></td>
+<td class="text-right"><p>36098</p></td>
+<td class="text-right"><p>37.7</p></td>
+<td class="text-right"><p>3.13</p></td>
+</tr>
+<tr class="row-even"><td><p>python-pptx</p></td>
+<td class="text-right"><p>50</p></td>
+<td class="text-right"><p>70.75</p></td>
+<td class="text-right"><p>36.92</p></td>
+<td class="text-right"><p>6.97</p></td>
+<td class="text-right"><p>0.19</p></td>
+<td class="text-right"><p>70920</p></td>
+<td class="text-right"><p>38.2</p></td>
+<td class="text-right"><p>6.03</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The final wheel adds atomic <code class="docutils literal notranslate"><span class="pre">extend</span></code>. On the same wheel, three fresh-process
+trials reduced median construction from 2.095 to 0.605 ms for 10 slides and
+from 35.392 to 1.618 ms for 50 slides. Raw paired measurements:
+<code class="docutils literal notranslate"><span class="pre">/tmp/phase22-batch-benchmark.jsonl</span></code>. Individual insertion still validates
+the entire tree. Repeat comparisons with matching release profiles before
+claiming high-throughput parity.</p>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="phase-2-1-evidence.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Phase 2.1 verification and handoff</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="../rust-architecture.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">presentlib Rust Architecture &amp; Distribution Guide</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

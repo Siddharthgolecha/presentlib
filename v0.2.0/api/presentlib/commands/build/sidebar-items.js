@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["run","write_svgs"],"struct":["BuildArgs"]};

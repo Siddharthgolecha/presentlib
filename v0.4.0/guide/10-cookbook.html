@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>10. Cookbook - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="HTML Reference" href="../html-reference.html" /><link rel="prev" title="9. Quality, accessibility and pitfalls" href="09-quality-and-pitfalls.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="10. Cookbook"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <strong>presentlib documentation</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#scenario-1-quarterly-report-from-csv">Scenario 1: Quarterly report from CSV</a><ul>
+<li><a class="reference internal" href="#the-core-load-once-derive-everything">The core: load once, derive everything</a></li>
+<li><a class="reference internal" href="#what-the-example-does-and-why-it-matters">What the example does and why it matters</a></li>
+<li><a class="reference internal" href="#design-decisions">Design decisions</a></li>
+<li><a class="reference internal" href="#alternative-no-data-loading">Alternative: no data loading</a></li>
+<li><a class="reference internal" href="#edge-cases">Edge cases</a></li>
+<li><a class="reference internal" href="#adaptation-checklist">Adaptation checklist</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#scenario-2-pitch-deck">Scenario 2: Pitch deck</a><ul>
+<li><a class="reference internal" href="#key-fragments">Key fragments</a></li>
+<li><a class="reference internal" href="#id1">What the example does and why it matters</a></li>
+<li><a class="reference internal" href="#id2">Design decisions</a></li>
+<li><a class="reference internal" href="#alternative-hand-placed-shapes">Alternative: hand-placed shapes</a></li>
+<li><a class="reference internal" href="#id3">Edge cases</a></li>
+<li><a class="reference internal" href="#id4">Adaptation checklist</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#scenario-3-branded-deck-on-a-template">Scenario 3: Branded deck on a template</a><ul>
+<li><a class="reference internal" href="#generating-the-template">Generating the template</a></li>
+<li><a class="reference internal" href="#the-content-deck">The content deck</a></li>
+<li><a class="reference internal" href="#id5">What the example does and why it matters</a></li>
+<li><a class="reference internal" href="#id6">Design decisions</a></li>
+<li><a class="reference internal" href="#alternative-no-template-one-deck-level-layout">Alternative: no template, one deck-level <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code></a></li>
+<li><a class="reference internal" href="#id7">Edge cases</a></li>
+<li><a class="reference internal" href="#id8">Adaptation checklist</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#larger-references-the-showcase-decks">Larger references: the showcase decks</a></li>
+<li><a class="reference internal" href="#choosing-what-to-automate">Choosing what to automate</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib documentation</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">10. Cookbook</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="cookbook">
+<span id="10-cookbook"></span><h1>10. Cookbook<a class="headerlink" href="#cookbook" title="Link to this heading">#</a></h1>
+<p>The earlier chapters teach one feature family at a time. This chapter combines them into three complete decks you can copy and adapt, then points to two larger reference decks.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>I need to…</p></th>
+<th class="head"><p>Scenario</p></th>
+<th class="head"><p>Chapters combined</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Refresh a recurring report from a data extract</p></td>
+<td><p><a class="reference internal" href="#scenario-1-quarterly-report-from-csv">Quarterly report from CSV</a></p></td>
+<td><p><a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">05</span></a>, <a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">04</span></a>, <a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">06</span></a>, <a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">02</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>Tell a story and make an ask</p></td>
+<td><p><a class="reference internal" href="#scenario-2-pitch-deck">Pitch deck</a></p></td>
+<td><p><a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">02</span></a>, <a class="reference internal" href="03-content.html"><span class="std std-doc">03</span></a>, <a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">04</span></a>, <a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">06</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>Deliver decks that must use the company template</p></td>
+<td><p><a class="reference internal" href="#scenario-3-branded-deck-on-a-template">Branded deck on a template</a></p></td>
+<td><p><a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">07</span></a>, <a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">02</span></a>, <a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">06</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Every scenario folder is self-contained. It copies nothing from other chapters, so you can copy a folder out of the repository and build it. All commands below run from the repository root with <code class="docutils literal notranslate"><span class="pre">presentlib</span></code> on <code class="docutils literal notranslate"><span class="pre">PATH</span></code>.</p>
+<pre  class="mermaid">
+        flowchart LR
+  subgraph S1[Scenario 1: Quarterly report]
+    A1[metrics.csv] --&gt; A2[script derives figures] --&gt; A3[charts, table and insights]
+  end
+  subgraph S2[Scenario 2: Pitch deck]
+    B1[Theme and components] --&gt; B2[Diagram, chart and SmartArt] --&gt; B3[Animation, transitions and notes]
+  end
+  subgraph S3[Scenario 3: Branded deck]
+    C1[template-source.html] --&gt; C2[brand-template.pptx] --&gt; C3[Slides bound to placeholders]
+  end
+    </pre><section id="scenario-1-quarterly-report-from-csv">
+<h2>Scenario 1: Quarterly report from CSV<a class="headerlink" href="#scenario-1-quarterly-report-from-csv" title="Link to this heading">#</a></h2>
+<p><strong>Problem.</strong> A report is rebuilt every period from a spreadsheet export. Retyping figures, redrawing charts and re-checking totals by hand wastes time and introduces mismatches between slides.</p>
+<p><strong>Files.</strong> <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/quarterly-report/deck.html"><code class="docutils literal notranslate"><span class="pre">deck.html</span></code></a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/quarterly-report/metrics.csv"><code class="docutils literal notranslate"><span class="pre">metrics.csv</span></code></a>.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w">  </span>examples/guide/10-cookbook/quarterly-report/deck.html<span class="w"> </span>--strict<span class="w"> </span>--accessibility
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>examples/guide/10-cookbook/quarterly-report/deck.html<span class="w"> </span>--strict<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>-o<span class="w"> </span>report.pptx<span class="w"> </span>--svg<span class="w"> </span>report-preview
+</span></pre></div>
+</div>
+<p><strong>Features combined.</strong></p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">loadCSV</span></code> and one <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> that derives every figure (<a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">chapter 5</span></a>).</p></li>
+<li><p>A custom <code class="docutils literal notranslate"><span class="pre">insight</span></code> component with a <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code>, plus built-in <code class="docutils literal notranslate"><span class="pre">stat</span></code> (<a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">chapter 5</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">p-if</span></code> to switch the churn sentence between two states, and <code class="docutils literal notranslate"><span class="pre">p-for</span></code> to generate table rows.</p></li>
+<li><p>Native column and line charts with <code class="docutils literal notranslate"><span class="pre">alt</span></code> text, and a table (<a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">chapter 4</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;section&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;slide-number</span> <span class="pre">/&gt;</span></code>, and speaker notes (<a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">chapter 6</span></a>).</p></li>
+</ul>
+<section id="the-core-load-once-derive-everything">
+<h3>The core: load once, derive everything<a class="headerlink" href="#the-core-load-once-derive-everything" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">script</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">loadCSV</span><span class="p">(</span><span class="s2">"metrics.csv"</span><span class="p">);</span>
+</span><span data-line="3"><span class="w">  </span><span class="kd">const</span><span class="w"> </span><span class="nx">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="nx">key</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">total</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">total</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r</span><span class="p">[</span><span class="nx">key</span><span class="p">],</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+</span><span data-line="4"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">margin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(((</span><span class="nx">sum</span><span class="p">(</span><span class="s2">"revenue"</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">sum</span><span class="p">(</span><span class="s2">"cost"</span><span class="p">))</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">sum</span><span class="p">(</span><span class="s2">"revenue"</span><span class="p">))</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100</span><span class="p">);</span>
+</span><span data-line="5"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">months</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">month</span><span class="p">).</span><span class="nx">join</span><span class="p">(</span><span class="s2">", "</span><span class="p">);</span>
+</span><span data-line="6"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">revenueSeries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">revenue</span><span class="p">).</span><span class="nx">join</span><span class="p">(</span><span class="s2">", "</span><span class="p">);</span>
+</span><span data-line="7"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">watch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">churned</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mf">12</span><span class="p">);</span>
+</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">script</span><span class="p">&gt;</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="p">&lt;</span><span class="nt">chart</span> <span class="na">kind</span><span class="o">=</span><span class="s">"column"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"{{ months }}"</span> <span class="na">alt</span><span class="o">=</span><span class="s">"..."</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Revenue ($M)"</span> <span class="na">values</span><span class="o">=</span><span class="s">"{{ revenueSeries }}"</span> <span class="p">/&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span><span data-line="13"><span class="p">&lt;</span><span class="nt">tr</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"t in table"</span><span class="p">&gt;&lt;</span><span class="nt">td</span><span class="p">&gt;</span>{{ t.month }}<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;</span><span class="nt">td</span><span class="p">&gt;</span>{{ t.margin }}%<span class="p">&lt;/</span><span class="nt">td</span><span class="p">&gt;&lt;/</span><span class="nt">tr</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The script runs at build time. The <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> contains no JavaScript, only the resulting text, native charts and table cells. Chart <code class="docutils literal notranslate"><span class="pre">categories</span></code> and <code class="docutils literal notranslate"><span class="pre">values</span></code> take comma-separated text, so the script joins arrays into strings.</p>
+<pre  class="mermaid">
+        flowchart LR
+  Csv[metrics.csv] --&gt;|loadCSV| Rows[rows]
+  Rows --&gt; Derived[growth, margin, best month, watch list]
+  Derived --&gt; Text[Headline and insight cards]
+  Derived --&gt; Chart[Native charts]
+  Derived --&gt; Table[Table rows with p-for]
+  Text --&gt; Pptx[report.pptx]
+  Chart --&gt; Pptx
+  Table --&gt; Pptx
+    </pre><p><img alt="Preview of the trend slide of the quarterly report, a native column chart of revenue and cost" src="../_images/quarterly-trend.png" /></p>
+<p><em>The trend slide of the quarterly report: revenue and cost columns for six months, produced from <code class="docutils literal notranslate"><span class="pre">metrics.csv</span></code>. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+</section>
+<section id="what-the-example-does-and-why-it-matters">
+<h3>What the example does and why it matters<a class="headerlink" href="#what-the-example-does-and-why-it-matters" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Headline from data.</strong> The title <code class="docutils literal notranslate"><span class="pre">Revenue</span> <span class="pre">grew</span> <span class="pre">{{</span> <span class="pre">growth</span> <span class="pre">}}%</span> <span class="pre">across</span> <span class="pre">the</span> <span class="pre">half</span></code> is computed. When the CSV changes, the claim changes with it, so a headline can no longer disagree with the chart.</p></li>
+<li><p><strong>Best month and churn watch-list from data.</strong> <code class="docutils literal notranslate"><span class="pre">best</span></code> and <code class="docutils literal notranslate"><span class="pre">watch</span></code> are found by <code class="docutils literal notranslate"><span class="pre">reduce</span></code> and <code class="docutils literal notranslate"><span class="pre">filter</span></code>. The churn threshold is one constant, <code class="docutils literal notranslate"><span class="pre">churnLimit</span></code>.</p></li>
+<li><p><strong>Two <code class="docutils literal notranslate"><span class="pre">p-if</span></code> paragraphs with opposite conditions.</strong> There is no <code class="docutils literal notranslate"><span class="pre">else</span></code> in the template language, so the example writes <code class="docutils literal notranslate"><span class="pre">watch.length</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> and <code class="docutils literal notranslate"><span class="pre">watch.length</span> <span class="pre">==</span> <span class="pre">0</span></code>.</p></li>
+<li><p><strong>Sections.</strong> The slides are grouped into <code class="docutils literal notranslate"><span class="pre">Summary</span></code>, <code class="docutils literal notranslate"><span class="pre">Trends</span></code> and <code class="docutils literal notranslate"><span class="pre">Detail</span></code>, which shows as native PowerPoint sections. Sections do not change layout.</p></li>
+</ul>
+<p>Result with the supplied CSV: 4 slides, <code class="docutils literal notranslate"><span class="pre">$27.7M</span></code> revenue, 47% growth, 29% margin, 61 customers lost, and April flagged as the only month above the churn limit of 12.</p>
+</section>
+<section id="design-decisions">
+<h3>Design decisions<a class="headerlink" href="#design-decisions" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Decision</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>One script block at the top, no logic in the slides</p></td>
+<td><p>The slides stay readable markup. A reviewer checks arithmetic in one place.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Derived columns computed once in <code class="docutils literal notranslate"><span class="pre">table</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">toFixed</span></code> and margin rounding happen once, so every slide that shows them agrees.</p></td>
+</tr>
+<tr class="row-even"><td><p>Native chart instead of an image</p></td>
+<td><p>Recipients can open <strong>Edit Data</strong> in PowerPoint. Edits that should survive the next build belong in the CSV.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">alt</span></code> on charts</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--accessibility</span></code> reports charts without a description. The text can use <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">insight</span></code> as a component</p></td>
+<td><p>The two cards share one structure and style. A third card is one more tag.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="alternative-no-data-loading">
+<h3>Alternative: no data loading<a class="headerlink" href="#alternative-no-data-loading" title="Link to this heading">#</a></h3>
+<p>Without the script, the same deck needs the numbers typed in four places (cards, headline, chart attributes and table rows). Each period you edit all four, and nothing stops them drifting. With the CSV the edit is one file. A misspelt column name is not an error: a missing property on an object gives an empty string (see <a class="reference internal" href="../js-templates.html#errors"><span class="std std-ref">JavaScript and templates</span></a>), so check the rendered numbers after any rename. See the before and after in <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">chapter 5</span></a>.</p>
+</section>
+<section id="edge-cases">
+<h3>Edge cases<a class="headerlink" href="#edge-cases" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Empty CSV cells stay <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>.</strong> <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code> converts only values that parse as numbers. <code class="docutils literal notranslate"><span class="pre">total</span> <span class="pre">+</span> <span class="pre">&quot;&quot;</span></code> concatenates text in JavaScript, so guard or convert a column before summing it if it can be empty.</p></li>
+<li><p><strong>Paths are relative to the main deck.</strong> <code class="docutils literal notranslate"><span class="pre">loadCSV(&quot;metrics.csv&quot;)</span></code> resolves against <code class="docutils literal notranslate"><span class="pre">deck.html</span></code>’s directory. Absolute paths and paths containing <code class="docutils literal notranslate"><span class="pre">..</span></code> are rejected.</p></li>
+<li><p><strong>The script has a 500 ms budget</strong> for the whole expansion. Pre-aggregate very large extracts before they reach the deck.</p></li>
+<li><p><strong>The <code class="docutils literal notranslate"><span class="pre">p-for</span></code> table has a fixed slide height.</strong> Six rows fit in the supplied CSV. If the period grows, check the slide with <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--svg</span></code>, or split the table over two slides with a second <code class="docutils literal notranslate"><span class="pre">p-for</span></code> over a slice, such as <code class="docutils literal notranslate"><span class="pre">table.slice(0,</span> <span class="pre">6)</span></code>.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> is never interpolated in <code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code>.</strong> To colour from data, set the value in an attribute, as the <code class="docutils literal notranslate"><span class="pre">insight</span></code> component does with <code class="docutils literal notranslate"><span class="pre">color=&quot;{{</span> <span class="pre">accent</span> <span class="pre">}}&quot;</span></code>.</p></li>
+<li><p><strong>Component attributes named like JavaScript reserved words</strong> (<code class="docutils literal notranslate"><span class="pre">class</span></code>, <code class="docutils literal notranslate"><span class="pre">for</span></code>, <code class="docutils literal notranslate"><span class="pre">default</span></code>) can fail. The <code class="docutils literal notranslate"><span class="pre">insight</span></code> props are <code class="docutils literal notranslate"><span class="pre">label</span></code>, <code class="docutils literal notranslate"><span class="pre">value</span></code> and <code class="docutils literal notranslate"><span class="pre">accent</span></code> for that reason.</p></li>
+</ul>
+</section>
+<section id="adaptation-checklist">
+<h3>Adaptation checklist<a class="headerlink" href="#adaptation-checklist" title="Link to this heading">#</a></h3>
+<ol class="arabic simple">
+<li><p>Replace <code class="docutils literal notranslate"><span class="pre">metrics.csv</span></code>. Keep the column names, or rename them in the script in one pass.</p></li>
+<li><p>Keep rows in chronological order. <code class="docutils literal notranslate"><span class="pre">first</span></code> and <code class="docutils literal notranslate"><span class="pre">last</span></code> depend on it.</p></li>
+<li><p>Update the title, <code class="docutils literal notranslate"><span class="pre">author</span></code>, <code class="docutils literal notranslate"><span class="pre">company</span></code> and footer text.</p></li>
+<li><p>Change <code class="docutils literal notranslate"><span class="pre">--accent</span></code> in <code class="docutils literal notranslate"><span class="pre">:root</span></code> and the series colours to your palette.</p></li>
+<li><p>Decide the churn threshold, or replace the watch-list with the exception that matters to you.</p></li>
+<li><p>Re-read every narrative sentence. A computed headline is still an editorial claim.</p></li>
+<li><p>Run <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span> <span class="pre">--accessibility</span></code>, then <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--strict</span> <span class="pre">--svg</span></code> and look at every slide.</p></li>
+</ol>
+</section>
+</section>
+<section id="scenario-2-pitch-deck">
+<h2>Scenario 2: Pitch deck<a class="headerlink" href="#scenario-2-pitch-deck" title="Link to this heading">#</a></h2>
+<p><strong>Problem.</strong> A pitch has few slides and a lot of design. It must stay consistent, show a product flow and a roadmap, and carry the presenter’s script.</p>
+<p><strong>Files.</strong> <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/pitch-deck/deck.html"><code class="docutils literal notranslate"><span class="pre">deck.html</span></code></a>.</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>lint<span class="w">  </span>examples/guide/10-cookbook/pitch-deck/deck.html<span class="w"> </span>--strict<span class="w"> </span>--accessibility
+</span><span data-line="2">presentlib<span class="w"> </span>build<span class="w"> </span>examples/guide/10-cookbook/pitch-deck/deck.html<span class="w"> </span>--strict<span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>-o<span class="w"> </span>pitch.pptx<span class="w"> </span>--svg<span class="w"> </span>pitch-preview
+</span></pre></div>
+</div>
+<p><strong>Features combined.</strong></p>
+<ul class="simple">
+<li><p>Dark theme, one <code class="docutils literal notranslate"><span class="pre">:root</span></code> accent variable and a small set of classes (<a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">chapter 2</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">row</span></code> and <code class="docutils literal notranslate"><span class="pre">column</span></code> with <code class="docutils literal notranslate"><span class="pre">flex</span></code> for the card rows and the chart plus statistics split (<a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">chapter 2</span></a>).</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">benefit</span></code> component using <code class="docutils literal notranslate"><span class="pre">&lt;icon&gt;</span></code> (<a class="reference internal" href="03-content.html"><span class="std std-doc">chapters 3</span></a> and <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">5</span></a>).</p></li>
+<li><p>A Mermaid <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> that becomes native shapes and connectors (<a class="reference internal" href="03-content.html"><span class="std std-doc">chapter 3</span></a>).</p></li>
+<li><p>A line chart and <code class="docutils literal notranslate"><span class="pre">stat</span></code> figures (<a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">chapter 4</span></a>).</p></li>
+<li><p>A native <code class="docutils literal notranslate"><span class="pre">&lt;smartart&gt;</span></code> roadmap (<a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">chapter 4</span></a>).</p></li>
+<li><p>Deck-wide <code class="docutils literal notranslate"><span class="pre">fade</span></code> transition, per-slide <code class="docutils literal notranslate"><span class="pre">push</span></code> and <code class="docutils literal notranslate"><span class="pre">cut</span></code>, element <code class="docutils literal notranslate"><span class="pre">animate</span></code> with ordering and triggers, and <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code> on every slide (<a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">chapter 6</span></a>).</p></li>
+</ul>
+<section id="key-fragments">
+<h3>Key fragments<a class="headerlink" href="#key-fragments" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- Cards that appear one after another, without extra clicks --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"fade"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>...<span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">animate</span><span class="o">=</span><span class="s">"fade"</span> <span class="na">animate-trigger</span><span class="o">=</span><span class="s">"after-previous"</span> <span class="na">animate-order</span><span class="o">=</span><span class="s">"2"</span><span class="p">&gt;</span>...<span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="cm">&lt;!-- Roadmap as native, editable SmartArt --&gt;</span>
+</span><span data-line="6"><span class="p">&lt;</span><span class="nt">smartart</span> <span class="na">type</span><span class="o">=</span><span class="s">"chevron"</span> <span class="na">quick-style</span><span class="o">=</span><span class="s">"gradient"</span> <span class="na">color-scheme</span><span class="o">=</span><span class="s">"colorful"</span> <span class="na">height</span><span class="o">=</span><span class="s">"130pt"</span>
+</span><span data-line="7">          <span class="na">alt</span><span class="o">=</span><span class="s">"Roadmap in four steps: pilot, launch, scale and break-even."</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;</span><span class="nt">item</span> <span class="na">title</span><span class="o">=</span><span class="s">"Q1: Pilot"</span><span class="p">&gt;</span>Five carriers live<span class="p">&lt;/</span><span class="nt">item</span><span class="p">&gt;</span>
+</span><span data-line="9">  ...
+</span><span data-line="10"><span class="p">&lt;/</span><span class="nt">smartart</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<pre  class="mermaid">
+        flowchart LR
+  P[Problem: three cards fade in] --&gt; S[Solution: three benefit cards]
+  S --&gt; A[Architecture: flowchart diagram]
+  A --&gt; T[Traction: chart and stats]
+  T --&gt; R[Roadmap: SmartArt]
+    </pre><p><img alt="Preview of the pitch deck architecture slide, a flowchart drawn from text as shapes and connectors" src="../_images/pitch-architecture.png" /></p>
+<p><em>The architecture slide of the pitch deck: a flowchart written as text and laid out by presentlib. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+<p><img alt="Preview of the pitch deck roadmap slide, a four-step chevron SmartArt" src="../_images/pitch-roadmap.png" /></p>
+<p><em>The roadmap slide of the pitch deck: four chevron steps from native SmartArt. This is a preview rendered by presentlib, not a PowerPoint screenshot.</em></p>
+</section>
+<section id="id1">
+<span id="what-the-example-does-and-why-it-matters-1"></span><h3>What the example does and why it matters<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Slide 2, Problem.</strong> Three big-number cards fade in in order. The first card starts on click, the others follow it automatically (<code class="docutils literal notranslate"><span class="pre">after-previous</span></code>), so the presenter clicks once.</p></li>
+<li><p><strong>Slide 3, Solution.</strong> One <code class="docutils literal notranslate"><span class="pre">benefit</span></code> component is used three times. Changing the card style means editing the component.</p></li>
+<li><p><strong>Slide 4, Architecture.</strong> The flowchart is text in the file. The layout engine places and routes it, and the result is editable shapes in PowerPoint.</p></li>
+<li><p><strong>Slide 5, Traction.</strong> A chart takes two thirds and three <code class="docutils literal notranslate"><span class="pre">stat</span></code> figures one third. The numbers carry the claim and the chart carries the shape.</p></li>
+<li><p><strong>Slide 6, Roadmap.</strong> SmartArt lets a non-author change the text in PowerPoint when dates move, without rebuilding.</p></li>
+<li><p><strong>Speaker notes.</strong> Every slide has <code class="docutils literal notranslate"><span class="pre">&lt;notes&gt;</span></code>. The slide shows the point and the notes hold what to say.</p></li>
+</ul>
+</section>
+<section id="id2">
+<span id="design-decisions-1"></span><h3>Design decisions<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Decision</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Animation only on the Problem slide</p></td>
+<td><p>Reveal where the sequence is the message. Elsewhere it adds clicks.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">after-previous</span></code> for the second and third card</p></td>
+<td><p>One click reveals the whole sequence.</p></td>
+</tr>
+<tr class="row-even"><td><p>Transitions: <code class="docutils literal notranslate"><span class="pre">fade</span></code> default, <code class="docutils literal notranslate"><span class="pre">push</span></code> into Solution and Traction, <code class="docutils literal notranslate"><span class="pre">cut</span></code> into the ask</p></td>
+<td><p>Movement marks the story beats, and the ask lands without effect.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Icons marked <code class="docutils literal notranslate"><span class="pre">decorative</span></code></p></td>
+<td><p>The card heading already names each benefit, so a screen reader should skip the glyph.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">alt</span></code> on the diagram, chart and SmartArt</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--accessibility</span></code> flags these without a description.</p></td>
+</tr>
+<tr class="row-odd"><td><p>SmartArt for the roadmap, shapes for the flow</p></td>
+<td><p>A process list fits SmartArt. A branching flow needs connectors, so it is a diagram.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="alternative-hand-placed-shapes">
+<h3>Alternative: hand-placed shapes<a class="headerlink" href="#alternative-hand-placed-shapes" title="Link to this heading">#</a></h3>
+<p>Drawing the flow with positioned boxes and connectors needs coordinates for every node and rerouted arrows when a label grows. The <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> form states only the relationships. See the before and after in <a class="reference internal" href="03-content.html"><span class="std std-doc">chapter 3</span></a>.</p>
+</section>
+<section id="id3">
+<span id="edge-cases-1"></span><h3>Edge cases<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Row alignment changes card height.</strong> With <code class="docutils literal notranslate"><span class="pre">align=&quot;start&quot;</span></code> on a row, cards are only as tall as their content, so cards with different text lengths end up uneven. The Problem row omits it so the cards stretch to the same height, and omits <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code> so the row does not fill the slide. This was found by reviewing the rendered slides.</p></li>
+<li><p><strong>Check playback order in PowerPoint.</strong> <code class="docutils literal notranslate"><span class="pre">animate-order</span></code> sets the order and <code class="docutils literal notranslate"><span class="pre">animate-trigger</span></code> sets when each effect starts. Play the slide once in slide show view.</p></li>
+<li><p><strong>Mermaid is a subset.</strong> A Mermaid syntax error is reported as a lint warning (see <a class="reference internal" href="03-content.html"><span class="std std-doc">chapter 3</span></a>). Keep <code class="docutils literal notranslate"><span class="pre">--strict</span></code> on.</p></li>
+<li><p><strong>Unknown icon names render nothing.</strong> The names in the example are built-in Lucide names.</p></li>
+<li><p><strong>Component props arrive as strings.</strong> <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">icon</span> <span class="pre">}}</span></code> is passed through as text.</p></li>
+<li><p><strong>SmartArt text must fit.</strong> <code class="docutils literal notranslate"><span class="pre">lint</span></code> reports items whose text does not fit, so shorten labels or raise <code class="docutils literal notranslate"><span class="pre">height</span></code>.</p></li>
+</ul>
+</section>
+<section id="id4">
+<span id="adaptation-checklist-1"></span><h3>Adaptation checklist<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<ol class="arabic simple">
+<li><p>Replace the copy and the three problem statistics. Keep each number on one line.</p></li>
+<li><p>Change <code class="docutils literal notranslate"><span class="pre">--accent</span></code> and the <code class="docutils literal notranslate"><span class="pre">theme</span></code> (<code class="docutils literal notranslate"><span class="pre">default</span></code>, <code class="docutils literal notranslate"><span class="pre">plex</span></code> or <code class="docutils literal notranslate"><span class="pre">dark</span></code>).</p></li>
+<li><p>Rewrite the flowchart. Keep node labels short.</p></li>
+<li><p>Replace the traction numbers, the chart categories and the <code class="docutils literal notranslate"><span class="pre">stat</span></code> figures together, and keep their units consistent.</p></li>
+<li><p>Rewrite the notes last. They are the part reviewers skip.</p></li>
+<li><p>Run <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span> <span class="pre">--accessibility</span></code> and review each SVG.</p></li>
+</ol>
+</section>
+</section>
+<section id="scenario-3-branded-deck-on-a-template">
+<h2>Scenario 3: Branded deck on a template<a class="headerlink" href="#scenario-3-branded-deck-on-a-template" title="Link to this heading">#</a></h2>
+<p><strong>Problem.</strong> The organisation requires its own <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> template. Slides must inherit its theme, fonts, masters and layouts, and text must land in native placeholders instead of free-floating text boxes.</p>
+<p><strong>Files.</strong> In <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/branded-deck/deck.html"><code class="docutils literal notranslate"><span class="pre">branded-deck/</span></code></a>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>File</p></th>
+<th class="head"><p>Role</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/branded-deck/deck.html"><code class="docutils literal notranslate"><span class="pre">deck.html</span></code></a></p></td>
+<td><p>The content deck. It sets <code class="docutils literal notranslate"><span class="pre">template=&quot;brand-template.pptx&quot;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/branded-deck/template-source.html"><code class="docutils literal notranslate"><span class="pre">template-source.html</span></code></a></p></td>
+<td><p>A presentlib deck that defines three <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> elements.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/branded-deck/make-template.py"><code class="docutils literal notranslate"><span class="pre">make-template.py</span></code></a></p></td>
+<td><p>Adds placeholders and brand colours and fonts to the built file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/guide/10-cookbook/branded-deck/make-template.sh"><code class="docutils literal notranslate"><span class="pre">make-template.sh</span></code></a></p></td>
+<td><p>Runs the two steps above.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">brand-template.pptx</span></code></p></td>
+<td><p>The generated template. It is build output and is not stored in the repository. Generate it with <code class="docutils literal notranslate"><span class="pre">make-template.sh</span></code> before building <code class="docutils literal notranslate"><span class="pre">deck.html</span></code>, and regenerate it instead of editing it by hand.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Features combined.</strong> <code class="docutils literal notranslate"><span class="pre">template=</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">layout=&quot;...&quot;&gt;</span></code> by template layout name, <code class="docutils literal notranslate"><span class="pre">placeholder=&quot;title&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">subTitle</span></code>, <code class="docutils literal notranslate"><span class="pre">body</span></code> and <code class="docutils literal notranslate"><span class="pre">idx:N</span></code>, theme inheritance, and <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> as the way to author a template (<a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">chapter 7</span></a>, <a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">chapter 2</span></a> and <a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">chapter 6</span></a> for notes and transitions).</p>
+<section id="generating-the-template">
+<h3>Generating the template<a class="headerlink" href="#generating-the-template" title="Link to this heading">#</a></h3>
+<p>No hand-made binary is committed. The template is built from a presentlib deck, so run this step first. <code class="docutils literal notranslate"><span class="pre">deck.html</span></code> fails to build until <code class="docutils literal notranslate"><span class="pre">brand-template.pptx</span></code> exists:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="c1"># From the repository root, with presentlib on PATH</span>
+</span><span data-line="2">bash<span class="w"> </span>examples/guide/10-cookbook/branded-deck/make-template.sh
+</span></pre></div>
+</div>
+<p>which runs:</p>
+<div class="highlight-sh notranslate"><div class="highlight"><pre><span></span><span data-line="1">presentlib<span class="w"> </span>build<span class="w"> </span>examples/guide/10-cookbook/branded-deck/template-source.html<span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/base.pptx"</span>
+</span><span data-line="2">python3<span class="w"> </span>examples/guide/10-cookbook/branded-deck/make-template.py<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/base.pptx"</span><span class="w"> </span><span class="se">\</span>
+</span><span data-line="3"><span class="w">  </span>examples/guide/10-cookbook/branded-deck/brand-template.pptx
+</span></pre></div>
+</div>
+<p>Why two steps. In this run, a deck-level <code class="docutils literal notranslate"><span class="pre">&lt;layout</span> <span class="pre">name=&quot;Content&quot;&gt;</span></code> was written to the file as a real slide layout (<code class="docutils literal notranslate"><span class="pre">ppt/slideLayouts/slideLayout2.xml</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;p:cSld</span> <span class="pre">name=&quot;Content&quot;&gt;</span></code>) with its shapes, such as the thin colour rail. But the layout contained no placeholder shapes, and the theme used presentlib’s own colours and fonts. A corporate template needs both, so <code class="docutils literal notranslate"><span class="pre">make-template.py</span></code> (standard library only) adds:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">title</span></code>, <code class="docutils literal notranslate"><span class="pre">subTitle</span></code> and <code class="docutils literal notranslate"><span class="pre">body</span></code> placeholders with fixed positions to each layout, selected by layout name.</p></li>
+<li><p>Brand values for <code class="docutils literal notranslate"><span class="pre">accent1</span></code>, <code class="docutils literal notranslate"><span class="pre">accent5</span></code> and <code class="docutils literal notranslate"><span class="pre">accent6</span></code> in the theme, and <code class="docutils literal notranslate"><span class="pre">Georgia</span></code> and <code class="docutils literal notranslate"><span class="pre">Arial</span></code> as heading and body fonts.</p></li>
+</ul>
+<p>If you already have a corporate <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> or <code class="docutils literal notranslate"><span class="pre">.potx</span></code>, skip this section and point <code class="docutils literal notranslate"><span class="pre">template=</span></code> at it.</p>
+<pre  class="mermaid">
+        flowchart LR
+  Src[template-source.html with three layout elements] --&gt;|presentlib build| Base[base.pptx]
+  Base --&gt;|make-template.py adds placeholders, colours and fonts| Tpl[brand-template.pptx]
+  Tpl --&gt;|template attribute| Deck[deck.html]
+  Deck --&gt;|presentlib build --strict| Out[Branded deck.pptx]
+    </pre><p>No slide preview is shown for this scenario. The generated template is not stored in the repository, and in this run the preview did not draw the template layout’s artwork (see the edge cases below), so a preview would not show what PowerPoint shows.</p>
+</section>
+<section id="the-content-deck">
+<h3>The content deck<a class="headerlink" href="#the-content-deck" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">deck</span> <span class="na">title</span><span class="o">=</span><span class="s">"Project Atlas: steering update"</span> <span class="na">template</span><span class="o">=</span><span class="s">"brand-template.pptx"</span> <span class="na">size</span><span class="o">=</span><span class="s">"16:9"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Title"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Title Slide"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"title"</span> <span class="na">font-size</span><span class="o">=</span><span class="s">"40"</span><span class="p">&gt;</span>Project Atlas steering update<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"subTitle"</span> <span class="na">class</span><span class="o">=</span><span class="s">"lead"</span><span class="p">&gt;</span>Programme status for the quarter<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="6">
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Next steps"</span> <span class="na">layout</span><span class="o">=</span><span class="s">"Two Content"</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;</span><span class="nt">h1</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"title"</span><span class="p">&gt;</span>Decisions needed<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">box</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"idx:1"</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span><span class="p">&gt;</span>...<span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;</span><span class="nt">box</span> <span class="na">placeholder</span><span class="o">=</span><span class="s">"idx:2"</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span><span class="p">&gt;</span>...<span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span><span data-line="12"><span class="p">&lt;/</span><span class="nt">deck</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id5">
+<span id="what-the-example-does-and-why-it-matters-2"></span><h3>What the example does and why it matters<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Theme inheritance.</strong> The deck has no <code class="docutils literal notranslate"><span class="pre">theme</span></code> attribute, so the template’s theme colours and fonts become the deck theme. The <code class="docutils literal notranslate"><span class="pre">primary</span></code> token resolves to the template’s <code class="docutils literal notranslate"><span class="pre">accent1</span></code> (<code class="docutils literal notranslate"><span class="pre">#0B6E69</span></code>), <code class="docutils literal notranslate"><span class="pre">orange</span></code> to <code class="docutils literal notranslate"><span class="pre">accent6</span></code> and <code class="docutils literal notranslate"><span class="pre">red</span></code> to <code class="docutils literal notranslate"><span class="pre">accent5</span></code>. The headings render in Georgia and the body in Arial, with no font declarations in the deck.</p></li>
+<li><p><strong>Layout by name.</strong> <code class="docutils literal notranslate"><span class="pre">layout=&quot;Title</span> <span class="pre">Slide&quot;</span></code> selects the template layout, case-insensitively. Layouts and masters are copied unchanged into the output.</p></li>
+<li><p><strong>Placeholders.</strong> <code class="docutils literal notranslate"><span class="pre">placeholder=&quot;title&quot;</span></code> places the element at the layout placeholder’s position and size and writes it as a native placeholder. Slide 3 uses <code class="docutils literal notranslate"><span class="pre">idx:1</span></code> and <code class="docutils literal notranslate"><span class="pre">idx:2</span></code> for the two content areas. Elements without a <code class="docutils literal notranslate"><span class="pre">placeholder</span></code> lay out normally.</p></li>
+<li><p><strong>Result.</strong> Slide 1 has <code class="docutils literal notranslate"><span class="pre">title</span></code> and <code class="docutils literal notranslate"><span class="pre">subTitle</span></code> placeholders, slide 2 a <code class="docutils literal notranslate"><span class="pre">title</span></code>, and slide 3 a <code class="docutils literal notranslate"><span class="pre">title</span></code> plus <code class="docutils literal notranslate"><span class="pre">body</span></code> idx 1 and 2 (checked in <code class="docutils literal notranslate"><span class="pre">ppt/slides/slideN.xml</span></code>).</p></li>
+<li><p><strong>Why it matters.</strong> Restyling the brand means regenerating or replacing one file. The content deck does not change.</p></li>
+</ul>
+</section>
+<section id="id6">
+<span id="design-decisions-2"></span><h3>Design decisions<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Decision</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Template generated from a deck</p></td>
+<td><p>The workflow is reviewable text, and the template can be rebuilt in CI.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Layout names match standard PowerPoint names (<code class="docutils literal notranslate"><span class="pre">Title</span> <span class="pre">Slide</span></code>, <code class="docutils literal notranslate"><span class="pre">Content</span></code>, <code class="docutils literal notranslate"><span class="pre">Two</span> <span class="pre">Content</span></code>)</p></td>
+<td><p>Readers and tools expect these names.</p></td>
+</tr>
+<tr class="row-even"><td><p>Content deck holds no theme, font or colour overrides</p></td>
+<td><p>Overrides would fight the template. The <code class="docutils literal notranslate"><span class="pre">.card</span></code> class uses only theme tokens.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">placeholder</span></code> on the heading and the body container</p></td>
+<td><p>The title becomes a native title placeholder. A <code class="docutils literal notranslate"><span class="pre">box</span></code> with children can fill a body placeholder.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="alternative-no-template-one-deck-level-layout">
+<h3>Alternative: no template, one deck-level <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code><a class="headerlink" href="#alternative-no-template-one-deck-level-layout" title="Link to this heading">#</a></h3>
+<p>When PowerPoint masters are not required, define <code class="docutils literal notranslate"><span class="pre">&lt;layout</span> <span class="pre">name=&quot;content&quot;&gt;&lt;slot</span> <span class="pre">/&gt;&lt;/layout&gt;</span></code> in the deck and use <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">layout=&quot;content&quot;&gt;</span></code>. That is the same mechanism that <code class="docutils literal notranslate"><span class="pre">template-source.html</span></code> uses to author the template, but the output has no corporate theme or placeholders. Choose a template when the organisation provides one. Choose a deck-level <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> for repeated structure in a standalone deck. See <a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">chapter 7</span></a>.</p>
+</section>
+<section id="id7">
+<span id="edge-cases-2"></span><h3>Edge cases<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
+<p>Observed in this environment, with <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">lint</span> <span class="pre">...</span> <span class="pre">--strict</span></code>:</p>
+<ul class="simple">
+<li><p><strong>Unknown layout name.</strong> <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">layout=&quot;Nope&quot;&gt;</span></code> with a template gave <code class="docutils literal notranslate"><span class="pre">warning:</span> <span class="pre">&lt;slide&gt;</span> <span class="pre">references</span> <span class="pre">unknown</span> <span class="pre">layout</span> <span class="pre">'Nope'</span></code> and exit code 1 under <code class="docutils literal notranslate"><span class="pre">--strict</span></code>.</p></li>
+<li><p><strong>Template and deck layout together.</strong> A deck with <code class="docutils literal notranslate"><span class="pre">template=</span></code> and a <code class="docutils literal notranslate"><span class="pre">&lt;layout&gt;</span></code> used by a slide gave <code class="docutils literal notranslate"><span class="pre">warning:</span> <span class="pre">HTML</span> <span class="pre">layout</span> <span class="pre">'x'</span> <span class="pre">cannot</span> <span class="pre">be</span> <span class="pre">used</span> <span class="pre">with</span> <span class="pre">a</span> <span class="pre">corporate</span> <span class="pre">template</span></code> and exit code 1. Use the template’s layouts or drop the template.</p></li>
+<li><p><strong>Theme tokens beyond the six accents keep built-in values.</strong> <code class="docutils literal notranslate"><span class="pre">green</span></code>, <code class="docutils literal notranslate"><span class="pre">neutral</span></code> and others are not mapped from the template. The deck’s <code class="docutils literal notranslate"><span class="pre">stat</span></code> figure for <code class="docutils literal notranslate"><span class="pre">green</span></code> still uses the built-in green. Set a custom token in <code class="docutils literal notranslate"><span class="pre">:root</span></code> (for example <code class="docutils literal notranslate"><span class="pre">--green:</span> <span class="pre">#...</span></code>) if you need it to match.</p></li>
+<li><p><strong>Preview versus PowerPoint.</strong> In this run the SVG and PNG preview from <code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">--svg</span></code> and <code class="docutils literal notranslate"><span class="pre">--png</span></code> did not draw the template layout’s rail shape. A LibreOffice render made by <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span></code> did. Judge template artwork in the real viewer, not only in the preview.</p></li>
+<li><p><strong>Templates are read from disk.</strong> They are not available in the WebAssembly build.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--template</span> <span class="pre">FILE</span></code> overrides</strong> <code class="docutils literal notranslate"><span class="pre">&lt;deck</span> <span class="pre">template&gt;</span></code>, so CI can swap the template without editing the deck.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">verify</span></code> needs LibreOffice. It was run on this deck in this environment (<code class="docutils literal notranslate"><span class="pre">soffice</span></code> was present) and produced a PDF with the layout, fonts and placeholders as expected.</p>
+</section>
+<section id="id8">
+<span id="adaptation-checklist-2"></span><h3>Adaptation checklist<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
+<ol class="arabic simple">
+<li><p>Start from your own <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> or <code class="docutils literal notranslate"><span class="pre">.potx</span></code>, or edit <code class="docutils literal notranslate"><span class="pre">template-source.html</span></code> and <code class="docutils literal notranslate"><span class="pre">make-template.py</span></code> for the layouts, positions, colours and fonts you need.</p></li>
+<li><p>Keep layout names unchanged between the template and every <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">layout&gt;</span></code>.</p></li>
+<li><p>Put <code class="docutils literal notranslate"><span class="pre">placeholder</span></code> on exactly the elements that should become native placeholders.</p></li>
+<li><p>Remove <code class="docutils literal notranslate"><span class="pre">theme</span></code>, font and colour overrides from the content deck.</p></li>
+<li><p>Rebuild the template after any brand change, then run <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--strict</span></code> on the deck.</p></li>
+<li><p>Open the result in PowerPoint and confirm the text sits in the placeholders you expect.</p></li>
+</ol>
+</section>
+</section>
+<section id="larger-references-the-showcase-decks">
+<h2>Larger references: the showcase decks<a class="headerlink" href="#larger-references-the-showcase-decks" title="Link to this heading">#</a></h2>
+<p>The curated decks in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/showcase/README.md"><code class="docutils literal notranslate"><span class="pre">examples/showcase/</span></code></a> show how the same features support a decision, not only a layout. They use invented companies and figures, and the README explains how the preview images were produced.</p>
+<ul class="simple">
+<li><p><strong>Harbor Market, operating review.</strong> <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/showcase/harbor/deck.html">Source</a>, <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/showcase/harbor/metrics.csv">CSV data</a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/showcase/harbor/deck.pptx">PowerPoint</a>. Build-time CSV and JavaScript, a native chart and table, a flow diagram, speaker notes and custom styling. It extends scenario 1.</p></li>
+<li><p><strong>Clinic access, service-design proposal.</strong> <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/showcase/clinic/deck.html">Source</a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/9a77e0d192d3209080520c130130e78d2411747b8f3d938c5286779de36e1b67/examples/showcase/clinic/deck.pptx">PowerPoint</a>. A journey, a native bar chart and a measurement table. Its pilot target is a hypothesis, not a result.</p></li>
+</ul>
+</section>
+<section id="choosing-what-to-automate">
+<h2>Choosing what to automate<a class="headerlink" href="#choosing-what-to-automate" title="Link to this heading">#</a></h2>
+<p>Generate charts, table rows and calculated figures from the source that owns them. Write the claims and the speaker notes by hand, because they need judgement. A native chart lets recipients edit data in PowerPoint, but those edits do not survive the next build. Apply changes that should persist to the CSV or other source.</p>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../html-reference.html"><span class="std std-doc">HTML reference</span></a>: elements, templates and layouts, accessibility metadata.</p></li>
+<li><p><a class="reference internal" href="../css-reference.html"><span class="std std-doc">CSS reference</span></a>: theme tokens, <code class="docutils literal notranslate"><span class="pre">:root</span></code> variables and layout properties.</p></li>
+<li><p><a class="reference internal" href="../js-templates.html"><span class="std std-doc">JavaScript and templates</span></a>: <code class="docutils literal notranslate"><span class="pre">loadCSV</span></code>, <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, <code class="docutils literal notranslate"><span class="pre">p-if</span></code>, components and sandbox limits.</p></li>
+<li><p><a class="reference internal" href="../api-reference.html"><span class="std std-doc">API reference</span></a>: <code class="docutils literal notranslate"><span class="pre">build</span></code>, <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">inspect</span></code>, <code class="docutils literal notranslate"><span class="pre">verify</span></code> and their flags.</p></li>
+<li><p><a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">Chapter 2</span></a>, <a class="reference internal" href="03-content.html"><span class="std std-doc">3</span></a>, <a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">4</span></a>, <a class="reference internal" href="05-data-driven-decks.html"><span class="std std-doc">5</span></a>, <a class="reference internal" href="06-structure-and-presentation.html"><span class="std std-doc">6</span></a>, <a class="reference internal" href="07-templates-and-reuse.html"><span class="std std-doc">7</span></a> and <a class="reference internal" href="08-integration.html"><span class="std std-doc">8</span></a> for each feature in depth.</p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="09-quality-and-pitfalls.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">9. Quality, accessibility and pitfalls</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="../html-reference.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">HTML Reference</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=31aba2d1"></script></body>
+</html>

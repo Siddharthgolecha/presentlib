@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_FILES","MAX_NODES","MAX_SLIDES","MAX_SOURCE_BYTES"],"struct":["FontUse","InspectNode","InspectSlide","Inspection","Request","Response","Session","Substitution","Timings"],"type":["Clock"]};

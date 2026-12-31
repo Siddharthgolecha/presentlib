@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ANGLE_UNITS","CONTENT_TYPE","NAMESPACE","RELATIONSHIP"],"enum":["ModelLight","ModelProjection"],"fn":["bounds","default_view","glb_document"],"struct":["ModelAmbientLight","ModelDirectionalLight","ModelLighting","ModelPointLight","ModelRatio","ModelRotation","ModelSpotLight","ModelView"],"type":["ModelColor"]};

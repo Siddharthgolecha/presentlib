@@ -1,0 +1,186 @@
+# presentlib: LLM guide (HTML + CSS + JS)
+
+presentlib compiles slide-oriented HTML + CSS (+ optional build-time JS) to native, editable .pptx.
+Write a `deck.html`, check it with `presentlib lint deck.html --strict`, then run `presentlib build deck.html`.
+
+Full references (read when this sheet is not enough):
+- docs/html-reference.md  elements, attributes, charts, SmartArt
+- docs/css-reference.md   selectors, properties, units, theme tokens
+- docs/js-templates.md    <script>, {{ }}, p-for, p-if, <component>
+- docs/api-reference.md   CLI, Python, WASM
+
+## Workflow
+1. Write deck.html (+ optional .css, .csv, .js next to it). `--template brand.pptx` (build, lint, dev, inspect) inherits a corporate template.
+2. `presentlib lint deck.html --strict`. Exit 1 on any warning: element outside the slide, text overflow, SmartArt that does not fit, or `advance-after` firing before the slide's automatic effects end. Add `--accessibility` for missing alt text and `--typography` for short labels that wrap and numbers split from their units (fix with `<br />` or `&nbsp;`).
+3. Fix warnings, repeat. Then `presentlib build deck.html [-o out.pptx] [--svg dir]`. `--svg dir` writes slide-N.svg previews. `--image-density 2` picks 2x `<picture>` srcset candidates (default 1; `render` takes it too).
+4. `presentlib inspect deck.html` prints the parsed deck as JSON (after template expansion). Add `--layout` for resolved boxes.
+
+## Skeleton
+```html
+<!doctype html>
+<deck title="Title" theme="default" size="16:9">   <!-- theme: default|plex|dark. size: 16:9|4:3|WxH pt. Also author subject company description keywords template="brand.pptx" kiosk="true" show-loop="true" -->
+  <link rel="stylesheet" href="theme.css" />
+  <style> :root { --accent: #0F62FE; } slide { padding: 32pt; gap: 16pt; } </style>
+  <header>...</header> <footer>...</footer>        <!-- optional, repeated on every slide -->
+  <slide name="Intro" notes="Speaker notes" transition="fade"> ... </slide>
+</deck>
+```
+size and theme go on <deck>, not <slide>. <style>/<script> go at deck level, not inside <slide>.
+`<slide hidden>` skips a slide in the show (`hidden="false"` keeps it); `<deck start-slide-number="0">` sets the first displayed number. Both survive decompile and `verify --native` compares them.
+Custom shows: `<custom-show name="Executive" slides="Decision,Next steps" />` inside <deck> (slide names or 1-based numbers, in play order); link with `<a href="#show:Executive?return=true">`. Lint wrongly warns `slide link target "#show:..." was not found` on these links, so `--strict` fails; build without it. `kiosk="true"` (kiosk mode, no click advance) and `show-loop="true"` go on <deck>; browser playback ignores both.
+Sections: `<section name="Part 1"><slide>...</slide></section>` directly inside <deck> makes native PowerPoint sections (does not affect layout).
+Templates: with a template, `<slide layout="Title Slide">` picks a template layout by name (`Master/Layout` when masters share a name) and placeholder="title|subTitle|body|pic|tbl|idx:N|none" on an element binds it to that placeholder. In the Playground or browser SDK, upload the .potx/.pptx and reference it by name; `<slide pptx>` reuse, the `template` commands and conformance checks are CLI only.
+- Start with `presentlib init --template brand.potx dir` and read dir/template/TEMPLATE.md (layout families, placeholders, sizes, regions, sample slides). The deck gets `bind="auto"` (headings, charts, tables and text fill the layout's placeholders) and `footers="template"`.
+- Leave size, font, colour and position off bound text; the layout supplies them. Every property you set is written, even when equal to today's value, so an unset value follows the template and a set one does not.
+- Colours: bare theme tokens (`accent1`-`accent6`, `text`, `background`, `muted`, `surface`) become theme references; hex stays literal. Fonts: no `font-family`, or `heading`/`body`, become theme fonts.
+- `lint --strict` and `build --strict` check conformance (rules frame size footer title font color safe-area artwork master-artwork blank theme drift reuse). Declare a departure: `template-exception="size: reason; color: reason"` on an element, container or slide. `template-policy.json` approves sizes and reused slides. `<deck template-fidelity="off">` or `--no-template-fidelity` skips it. `--fidelity strict|guided|brand-only` picks which departures fail (brand-only: colour, font, footer) and reports Theme, Typography, Layout and Master/Footer separately.
+- `presentlib template inspect|extract-slide|approve-slide|build|diff|migrate`: brief; sample slide as starter HTML; approve a sample for `<slide pptx=...>` reuse; add `<layout name type master>` declarations (elements with placeholder= inside become placeholders) to a copy of the template (`--base`); compare revisions; move a deck to a new revision (dry run, `--write`, `--accept Old=New` for position-only matches).
+Rich notes: `<notes>` inside a slide accepts p, ul/ol/li and b i u s code mark a.
+Multi-file: `<include src="x.html" />`, `<slide src="slides/02.html" name="X" />`, `<link rel="component" href="c.html" />`.
+
+## Elements
+Containers: row (horizontal), col/column (vertical), grid columns="3"|"1 2 1", stack (overlap), box/div/card/section, group (PowerPoint group), plus semantic HTML5 landmarks (header, footer, main, article, aside, nav, address, figure, blockquote, dl).
+Text: h1 h2 h3 h4 h5 h6 p text span subtitle caption figcaption dt dd cite time. Attrs: text-style, wrap="false", autofit, lang, dir=ltr|rtl, hidden, aria-label, aria-hidden.
+Inline (inside text): b strong i em u ins s del code samp kbd small var abbr q time wbr mark sup sub, a href (URL, `#slide-N`, `#SlideName` or `#show:Name`, optional title), br, m (inline LaTeX), slide-number, slide-count. Block-level `<a href title>` wraps cards/shapes/images with native `a:hlinkClick`.
+Lists: ul ol bullets > li (nest ul in li). Attrs: marker=bullet|number|dash|none, type=1|a|A|i|I, start=N, reversed, li value=N, indent, item-gap.
+Widgets: `<progress value max>`, `<meter value min max low high optimum>`, `<fieldset><legend>...</legend>...</fieldset>`, `<input type="checkbox" checked />` / `<label>`, `<picture><source media="(orientation: portrait)" srcset="a-480.png 480w, a-960.png 960w" sizes type /><img src alt /></picture>` (local files; first matching source, then the srcset candidate; img is the fallback; size the <picture>). `<details static><summary>S</summary>...</details>` shows only the summary; add `open` to include the body.
+shape kind=rect|rounded|ellipse|circle|chevron|pentagon|arrow|triangle|diamond|line|brace-left|brace-right|brace-up|brace-down (children are the label).
+img src= fit=contain|cover|stretch crop= (a `.svg` src embeds a native vector). svg (inline SVG markup). icon name= (built-in Lucide icon). video/audio src= poster= autoplay loop muted, or ordered local `<source src type>` children instead of src. `<video><track kind=captions|subtitles src=x.vtt srclang=en label=English default /></video>` adds WebVTT captions. `<model3d src=x.glb poster=x.png yaw pitch roll alt />` embeds an editable glTF 2.0 model (SVG shows the poster). hr/divider thickness= orientation=vertical. connector from= to= routing=straight|elbow|curved arrow=end|start|both|none dashed label=. spacer. math (LaTeX text).
+codeblock (or `<pre><code class="language-...">`): lang= title= line-numbers highlight="2,4-6" theme=light|dark.
+diagram: Mermaid subset as raw text, compiled to native shapes. `flowchart LR|TD` (A[box] B{diamond} C[(db)] -->, -.->, ==>, -->|label|, subgraph...end, style id fill:#hex) and `sequenceDiagram` (participant, ->>, -->>, Note over A,B: text). Other Mermaid types and loop/alt/opt are not supported. Give it height="220pt" or flex.
+table borders=all|none (default horizontal rules) header-fill= zebra col-widths="2,1,1" > <caption> / <colgroup><col width=.../></colgroup> / thead/tbody/tfoot > tr > th|td (colspan= rowspan= align=left|center|right scope=col|row).
+chart kind=column|bar|stacked_column|stacked_bar|stacked_column_100|stacked_bar_100|line|area|stacked_area|pie|doughnut|scatter|bubble|radar|combo (21 kinds with the ChartEx ones below)
+  attrs: title categories="a, b" colors="..." values="..." show-values show-percent show-legend="false" format hole gap-width first-angle
+  children: <series name kind=column|line|area axis=right color values x sizes marker=none|circle|square|diamond|triangle|auto label-points label-position=above|below|left|right (line/scatter/bubble/radar) connect-points (scatter line + markers)> <trendline type=linear|exponential|logarithmic|polynomial|power|moving-average order period color dashed label display-eq display-r2 /> <axis pos title min max major-interval minor-interval format="0E+0" tick-direction=none|inside|outside|cross minor-tick-direction major-gridlines minor-gridlines autoscale=locked|auto scale=log log-base gridline-color gridline-width gridline-dash> <ref-line axis value label label-size color dashed> <legend pos=bottom|top|left|right> <datalabels> <plot-area x y w h> <error-bars type=fixed|percentage|custom value plus minus axis direction color>
+ChartEx (PowerPoint 2016+, placeholder in older viewers): kind=waterfall|funnel|treemap with <item label value [total] [path="Group/Item"]>; kind=histogram bin-width="5" with one <series values> of raw values; kind=box-whisker quartile-method=inclusive|exclusive with one <item label value> per observation (repeat label per sample); kind=sunburst with nested <item label> (value on leaves only) or flat <item path="A/B/C" value>.
+smartart (see below). Any unrecognized HTML tag becomes a generic container with a non-fatal advisory diagnostic.
+Every element: id, class, style, group, morph-id. Use the same morph-id on matching objects on consecutive slides and give each match a unique name within its slide.
+Object animation: `animation: pptx-entrance-fade 350ms`, `animation-order`, `animation-trigger: on-click|with-previous|after-previous|click(#object-id)`, `animation-build: paragraph` for list items. Add `group` to animate a container and its children together. Use `animate-sequence` for a JSON array of individually configured effects. See docs/animations.md for presets, paths, and legacy animate attributes.
+Transitions on <slide>/<deck> use transition, transition-dir, transition-option, transition-duration, advance-on-click and advance-after. See docs/transitions.md for the full catalog.
+
+## Attributes that are CSS shortcuts
+width height flex gap row-gap column-gap padding margin margin-top margin-bottom line-height opacity border (same name)
+align=align-items (cross axis, NOT text) justify=justify-content bg|fill=background color size=font-size weight=font-weight
+font=font-family text-align valign=vertical-align radius=border-radius line=border-color line-width=border-width
+span=grid column span, x y=absolute position. Precedence: stylesheet < attribute < inline style < !important.
+Only these attributes work. Other properties (min-width, box-shadow, display, transform, ...) must go in CSS or style="...".
+
+## CSS
+Selectors: tag, *, .class, #id, attribute [...], descendant, a > b, +, ~, lists, :first-child :last-child :nth-child(n) :checked :link :dir(rtl|ltr) :lang(xx) :is() :not() :where() :has(> x | + x | ~ x | x), ::before/::after, :root (variables plus counter-reset/counter-increment).
+Tag aliases match both names: col/column, img/image, hr/divider.
+At-rules: @media (slide size), @font-face, @import "x.css" [layer(name)] (top of a linked or --css sheet only, not inline <style>; only a `@layer a, b;` order statement may precede the imports), @layer, `revert-layer` value, @container [name] (min-width: Npt) on an ancestor with container-type: inline-size, or (min-height|min-block-size: Npt) with container-type: size. @supports (prop: value) with not/and/or tests what presentlib supports (selector() is skipped). @keyframes and `revert` are skipped.
+Units: pt (native), px (0.75pt), in, cm, mm, %, em, rem, vw, vh, vmin, vmax, calc()/min()/max()/clamp() (mix % and lengths in width/height/min-/max-/top/right/bottom/left/inset), bare number = pt. fr in grid `columns`, `grid-template-columns` and `grid-template-rows`; `repeat(auto-fit|auto-fill, minmax(160pt, 1fr))`.
+Colours: theme tokens (primary primary_light purple navy teal green red orange neutral text muted subtle border surface background),
+  #hex, rgb()/rgba(), white black gray transparent, var(--x). `:root { --brand: #f50 }` makes the token `brand` usable everywhere.
+Layout: display(flex|grid|stack|block|none) flex-direction flex-wrap flex flex-grow flex-shrink flex-basis(length|auto|content) align-items align-self justify-content gap row-gap column-gap grid-template-columns grid-template-rows (also `subgrid` on a direct grid child spanning parent tracks) grid-column(span N)
+Box: width height min-/max-width/height (also min-content|max-content|fit-content(180pt|50%)) padding(+ -top/-right/-bottom/-left, -inline/-block[-start|-end]) margin(+ -top/-right/-bottom/-left, -inline/-block[-start|-end]) position(relative|absolute) top right bottom left z-index
+Visual: background (colour, linear-gradient(...) incl. `to top right` corners, radial-gradient(...) or url(...)) background-image: url("f.png") or one gradient over one url() + background-size(cover|contain|stretch) background-position(keywords|lengths|%) clip-path on pictures only: inset()|polygon(...)|circle(40% at 50% 50%)|ellipse(45% 40% at 60% 50%) (explicit radii) object-fit object-position (also `right 12pt bottom 8pt`) filter: one drop-shadow(x y blur colour) on an opaque solid <shape> or an img (no chains, no other filters) border (width style colour) border-style(solid|dashed|dotted) border-width border-color border-top/right/bottom/left(-width/-color/-style) border-radius box-shadow(x y blur colour) opacity transform: rotate(Ndeg) (also on a group, around transform-origin) accent-color (progress/checkbox fill) caption-side(top|bottom)
+Text (inherited): text-indent(signed length|%, not list items) text-wrap: balance (headings of 2-3 lines; otherwise a warning) color font-family(fallback list) font-size font-weight(light normal medium semibold bold) font-style(italic) line-height(number|length|%) white-space text-align vertical-align letter-spacing text-transform(uppercase|lowercase|capitalize|none) text-decoration(underline|line-through|none) direction(ltr|rtl) list-style-type(none|disc|dash|decimal|lower-alpha|upper-alpha|lower-roman|upper-roman)
+Chart gridlines (`chart axis { ... }`): gridline-color gridline-width gridline-dash(solid|dashed|dotted) minor-gridline-color minor-gridline-width minor-gridline-dash.
+`@font-face { font-family; src: url(x.ttf); font-embed: auto|none }` loads and embeds local fonts (in the Playground, uploaded font files). `:root { --font-math: "IBM Plex Math"; }` sets the equation face (default Cambria Math).
+Not inherited: text-overflow: ellipsis, line-clamp: N (fixed-width text; truncation is a warning, so --strict fails). text-warp: arch-up|arch-down (+ text-warp-adjustment: adj=42%) bends editable text in PowerPoint; previews stay flat. counter-reset/counter-increment + content: counter(name) (decimal) number figures across slides.
+Static `<template id="...">` and `<component>` (no `{{ }}`, `bind:` or `p-*` in the definition or use site; literal attributes forward to the root, children fill named `<slot name="...">`) expand everywhere, including direct WASM exports. Props read with `{{ }}` need script expansion: CLI, Python or the Playground's QuickJS worker.
+Unknown properties and unsupported HTML tags emit non-fatal advisory diagnostics. `lint --fail-on-unsupported` / `build --fail-on-unsupported` make them errors. Check with lint and inspect.
+
+## Templates and JS (build time; CLI, Python and the Playground worker; not direct WASM exports)
+```html
+<script>
+  export const rows = loadCSV("data.csv");        // `export` must start its line
+  export const total = rows.reduce((s, r) => s + r.v, 0);
+</script>
+<p>{{ total }}</p>                         <!-- any JS expression, in text and in attribute values -->
+<li p-for="r in rows">{{ r.name }}</li>    <!-- also (r, i) in rows, and n in 5 -->
+<p p-if="r.v > 3">big</p>                  <!-- p-for runs first when both are present -->
+<p p-else-if="r.v > 1">medium</p>          <!-- must directly follow the p-if sibling; per item inside loops -->
+<p p-else>small</p>
+<component name="kpi"><box><p>{{ label }}</p><slot /></box></component>
+<kpi label="Revenue">children go in slot</kpi>
+```
+- loadCSV(path) -> array of objects (numbers parsed); `loadCSV(path, { strings: ["account_id"] })` keeps those columns as text (`00412`). Duplicate headers and bad quoting fail with the record number. loadJSON(path). Paths are relative to the main deck, no `..`, no absolute paths.
+- `loadJSONBlock("id")` parses an inert `<script type="application/json" id="id">` block in the deck.
+- p-for items are the original objects: methods, `===` and circular references work.
+- `$` before `{{ }}` is a literal character: `${{ x }}M` prints `$3M`. There is no other interpolation syntax.
+- Component attrs become props: `label` and `props.label`. Hyphens become underscores (`value-color` -> `value_color`).
+- BUG: never use a JS reserved word as an attribute on a component use site (class, for, default, new, if, return, var). It fails randomly with
+  `invalid destructuring target` or reads as empty. Use another name: `<kpi variant="hot">` and `<box class="{{ variant }}">` inside.
+- `<script type="module" src="main.js" namespace="report">` loads project ES modules; relative imports resolve from the importing file; exports become deck variables, or `moduleExports.report.x` with namespace.
+- `p-for="(value, key) in object"` iterates a plain object. `<kpi bind:value="{{ total }}">` passes a typed prop (number, array, object). `p-style-vars="{{ { '--share': pct + '%' } }}"` sets CSS custom properties.
+- Static `<template id="...">` (without `p-for`/`p-if`/`{{ }}`) also expands in direct WASM, forwarding `class`, `id`, `style`, `x`, `y`, `width`, `height`, `morph-id`, `data-*`, and `aria-*` onto single-root outputs and supporting named `<slot name="...">` with fallback content.
+- `presentlib.motion` builds `animate-sequence` arrays: `const { enter, leave, life, loop, along, glide, kenburns, seq, shift, end, track, svgPath, motionPath, ellipse, memo } = presentlib.motion;`. Steps are With Previous at absolute ms delays. `advance-after="{{ end(steps, narration.endMs) + 400 }}ms"` covers effects and caption reading time. Deck scripts, including `presentlib.motion`, run in the CLI, Python and the Playground worker, not in direct WASM exports.
+- `presentlib.sankey({ nodes, links, columns | x+width, top, scale | height, gap, nodeWidth, pour })` lays out a Sankey diagram: `nodes` `{ id, color, column, value, gap, align, y }`, `links` `{ from, to, value, color, opacity }`, stacked in listed order. Returns `nodes` (x, y, w, h, mid, color, railColor, at, seq, railSeq), `ribbons` (x, y, w, h, d, svg, at, seq), `done`, `node(id)`, `at(id)`. Draw each ribbon as its own `<svg viewBox="{{ r.x }} {{ r.y }} {{ r.w }} {{ r.h }}">{{ r.svg }}</svg>` so its left wipe pours source to target. Not in direct WASM exports.
+- Built-in components: stat(value label detail layout value_color value_size label_size), callout(value title; slot=body),
+  legend-item(color marker; slot=label), process-step(kind color title; slot=body).
+- Limits: 500 ms total, 32 MB, p-for 5,000 items (500 in the Playground). `<script>` inside a <component> is not run. Inline **bold** / {color:text} markup does not exist in HTML. Use <b> and color=.
+
+## SmartArt (native, editable diagrams)
+Three forms, same options:
+```html
+<smartart type="chevron" quick-style="gradient" color-scheme="colorful" height="105pt">
+  <item title="1. Discover">Body text with <b>markup</b></item>
+</smartart>
+<ul smartart="arrow-process" quick-style="subtle" colors="navy, primary, purple" height="105pt"><li>One</li><li>Two</li></ul>
+<row class="steps" height="120pt"><box><p>A</p></box><box><p>B</p></box></row>     <!-- .steps { smartart: steps; smartart-style: outline; gap: 14pt } -->
+```
+Layouts (23): chevron arrow-process steps timeline | horizontal-list vertical-list accent-list | org-chart horizontal-hierarchy | cycle radial |
+  matrix titled-matrix | pyramid inverted-pyramid funnel | venn converging target equation | picture-strips captioned-pictures picture-accent.
+quick-style: flat subtle elevated outline gradient. color-scheme: colorful monochrome accent-gradient dark-outline. direction=ltr|rtl.
+Item: title, role=assistant (org-chart side branch), img= (picture layouts), href, nested <item>. titled-matrix: x-axis, y-axis.
+CSS: smartart, smartart-style, smartart-colors. Invalid values are ignored silently.
+
+## Pitfalls
+- `align="center"` centres children across the container, not text. Use text-align="center".
+- Unknown tags (e.g. <header> inside a slide, <h4>, <legend> outside a chart) are generic containers, not errors.
+- Give charts, SmartArt and tables a height or flex="1"; otherwise defaults apply (chart 200pt).
+- Text that does not fit is a lint warning, not an error. Shorten the text, enlarge the box, or add autofit.
+- Chart and SmartArt data from JS must be passed as comma-separated strings: `values="{{ rows.map(r => r.v).join(', ') }}"`.
+- Uppercasing changes some symbols. `text-transform: uppercase` and `toUpperCase()` turn the micro sign µ into Greek capital Μ (`5 µs` becomes `5 ΜS`). Keep units and symbols out of uppercased text.
+
+## Design guidance (a preference, not enforced by the compiler)
+- Keep layouts flat and grid-based. Gradients and shadows are supported, but sparing use looks cleaner.
+- Let type size and weight carry hierarchy: flush-left titles, generous margins (24pt+), clear contrast between headline, body and caption.
+- Use one primary accent plus a few semantic data colours (primary_light, purple, navy, teal, red, neutral).
+- Prefer data elements (stat, callout, chart, table, SmartArt) over walls of bullets.
+- Keep text short and use `flex="1"` on the main content so nothing overflows.
+
+## Minimal verified example
+```html
+<!doctype html>
+<deck title="Quarterly Results" theme="default" size="16:9">
+  <style>
+    :root { --accent: #0F62FE; }
+    slide { padding: 32pt; gap: 16pt; }
+    .card { background: surface; padding: 16pt; border-radius: 6pt; }
+  </style>
+  <script>
+    export const rows = [
+      { region: "EMEA", revenue: 4.2, growth: 12 },
+      { region: "APAC", revenue: 2.4, growth: 31 },
+      { region: "AMER", revenue: 4.8, growth: 34 }
+    ];
+    export const total = rows.reduce((s, r) => s + r.revenue, 0).toFixed(1);
+  </script>
+  <slide name="Results" transition="fade">
+    <row align="center">
+      <h1>Quarterly Results</h1>
+      <spacer />
+      <stat value="${{ total }}M" label="total revenue" value-color="accent" />
+    </row>
+    <row gap="16pt" flex="1">
+      <chart flex="1" kind="column" categories="{{ rows.map(r => r.region).join(', ') }}" show-values="true">
+        <series name="Revenue ($M)" color="accent" values="{{ rows.map(r => r.revenue).join(', ') }}" />
+      </chart>
+      <col flex="1" gap="8pt">
+        <box class="card" p-for="r in rows" p-if="r.growth >= 20">
+          <p><b color="accent">{{ r.region }}</b> +{{ r.growth }}% YoY</p>
+        </box>
+      </col>
+    </row>
+    <ul smartart="arrow-process" quick-style="subtle" height="90pt">
+      <li><b>Plan</b> scope</li>
+      <li><b>Build</b> ship</li>
+      <li><b>Measure</b> learn</li>
+    </ul>
+  </slide>
+</deck>
+```
+More examples: examples/hello.html, examples/data_driven.html, examples/charts_gallery.html, examples/smartart_gallery.html, examples/guide/08-integration/multifile/, and the guide examples in examples/guide/ (one folder per chapter). For self-running animated decks, see examples/guide/10-cookbook/escape-velocity/: every effect is With Previous at an absolute delay, and each slide sets advance-after to its full scene length. The timer starts after the incoming transition, and effects still running when it fires are cut off. For figures computed at build time and checked before any slide is drawn, see examples/guide/10-cookbook/quantum-tutorial/ (a state-vector simulator in the deck script feeds its circuits, kets and charts) and examples/guide/10-cookbook/annual-review/ (statement lines reconciled, then derived).

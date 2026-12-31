@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["DecompileError","LayoutMode"],"fn":["decompile_pptx_bytes","decompile_pptx_file","verify_roundtrip"],"struct":["DecompileOptions","DecompileReport","DecompileWarning","DecompiledProject","ElementStats","ExtractedAsset","RoundTripReport","SlideRoundTripMetrics"]};

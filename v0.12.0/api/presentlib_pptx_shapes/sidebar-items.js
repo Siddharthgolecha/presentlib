@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["build_notes_tx_body","emit_background_audio","emit_node","emit_root_background_layers","rasterize_svg_fallback_png","rasterize_svg_fallback_with_fonts","reserve_shape_ids"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["IGNORED_DIRS","WATCHED_EXTENSIONS"],"enum":["WatchScope"],"fn":["in_ignored_dir","is_relevant_event","matches_scope","spawn","spawn_rebuild_task","watch_dir_of"]};

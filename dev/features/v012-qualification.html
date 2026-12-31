@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>v0.12.0 qualification ledger - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="Balanced title wrapping" href="text-wrap-balance.html" /><link rel="prev" title="Changelog" href="../changelog.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="v0.12.0 qualification ledger"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../guide/index.html">User guide</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="../guide/01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/03-content.html">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../guide/10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python.html">Authoring from Python</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python-data.html">Data-driven Python reports</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python-migration.html">Moving new PowerPoint generation to PresentLib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/python-packaging.html">Stage the Python SDK without publishing</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/typescript.html">TypeScript and staged native Node package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/browser.html">Browser and WebAssembly</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/rust.html">Rust 0.12 programmatic API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/hosts.html">SDK host support and migration</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/migration.html">From deck files to the SDK</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/public-contract.html">SDK version 1</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">SDK design records</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/adr-001-unified-sdk.html">ADR 001. Shared compiler session</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/adr-002-python-compile.html">ADR 002: Native Python compilation</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/benchmark.html">Local SDK performance sample</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/phase-2-1-evidence.html">Phase 2.1 verification and handoff</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../sdk/phase-2-2-evidence.html">Phase 2.2 implementation and verification</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul class="current">
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">v0.12.0 qualification ledger</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="text-wrap-balance.html">Balanced title wrapping</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">v0.12.0 qualification ledger</strong>
+        <meta itemprop="position" content="2" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="v0-12-0-qualification-ledger">
+<span id="v0120-qualification-ledger"></span><h1>v0.12.0 qualification ledger<a class="headerlink" href="#v0-12-0-qualification-ledger" title="Link to this heading">#</a></h1>
+<p>This records implementation and verification separately. A native package or round-trip test does not establish that desktop PowerPoint opens the same package without repair. Focused results refer to campaign heads, not necessarily to the eventual release head.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>#</p></th>
+<th class="head"><p>Target</p></th>
+<th class="head"><p>Implementation</p></th>
+<th class="head"><p>Evidence or open check</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>CSS <code class="docutils literal notranslate"><span class="pre">&#64;supports</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">8f419fe1</span></code></p></td>
+<td><p>Capability conditions and invalid-value fallbacks covered in CSS style tests.</p></td>
+</tr>
+<tr class="row-odd"><td><p>2</p></td>
+<td><p>Layered CSS imports</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">6a34279e</span></code></p></td>
+<td><p>Five composition tests cover local imports and precedence.</p></td>
+</tr>
+<tr class="row-even"><td><p>3</p></td>
+<td><p>CSS <code class="docutils literal notranslate"><span class="pre">revert-layer</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">8f419fe1</span></code></p></td>
+<td><p>Style tests cover normal, important and custom-property rollback.</p></td>
+</tr>
+<tr class="row-odd"><td><p>4</p></td>
+<td><p>Container height queries</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">21fb98b3</span></code></p></td>
+<td><p>Two focused size and inline-size tests passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>5</p></td>
+<td><p>Column <code class="docutils literal notranslate"><span class="pre">subgrid</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">6d62e820</span></code></p></td>
+<td><p>Layout tests include intrinsic tracks, sparse placement and leading implicit rows; SVG and PPTX geometry compared with a browser reference.</p></td>
+</tr>
+<tr class="row-odd"><td><p>6</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">fit-content()</span></code> bounds</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bfe8c260</span></code></p></td>
+<td><p>Focused style and layout regressions passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>7</p></td>
+<td><p>Diagonal gradients</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">7ec95e3c</span></code></p></td>
+<td><p>On 360 × 160 pt panels, all four directions place the first and last stops at the expected opposing corners in both a desktop PowerPoint PDF export and the Presentlib preview.</p></td>
+</tr>
+<tr class="row-odd"><td><p>8</p></td>
+<td><p>Edge-relative picture position</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">7659cf93</span></code></p></td>
+<td><p>Focused native crop test passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>9</p></td>
+<td><p>Editable <code class="docutils literal notranslate"><span class="pre">drop-shadow()</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bfc89ffe</span></code></p></td>
+<td><p>Native outer shadow and unsupported-input regressions passed.</p></td>
+</tr>
+<tr class="row-odd"><td><p>10</p></td>
+<td><p>Circular and elliptical picture clips</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cdee4245</span></code></p></td>
+<td><p>Editable native crop and mask regression passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>11</p></td>
+<td><p>Gradient stop placement</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">347bfafa</span></code></p></td>
+<td><p>SVG and PPTX stop agreement tested.</p></td>
+</tr>
+<tr class="row-odd"><td><p>12</p></td>
+<td><p>CLI image density</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">7fc91da0</span></code>, <code class="docutils literal notranslate"><span class="pre">1e6c844b</span></code></p></td>
+<td><p>Build and preview-only render select different assets at 1× and 2×.</p></td>
+</tr>
+<tr class="row-even"><td><p>13</p></td>
+<td><p>Unknown icon diagnostic</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">3e965828</span></code></p></td>
+<td><p>CLI compatibility suite passed.</p></td>
+</tr>
+<tr class="row-odd"><td><p>14</p></td>
+<td><p>Static disclosure</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">4ddb4fef</span></code></p></td>
+<td><p>Focused closed and open disclosure regression passed.</p></td>
+</tr>
+<tr class="row-even"><td><p>15</p></td>
+<td><p>SVG fallback geometry</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">6b752286</span></code></p></td>
+<td><p>Rounded shape and arc fallback pixels and work limits tested.</p></td>
+</tr>
+<tr class="row-odd"><td><p>16</p></td>
+<td><p>SVG fallback gradients and text</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">6b752286</span></code></p></td>
+<td><p>Fallback pixels and unsupported-effect advisories tested.</p></td>
+</tr>
+<tr class="row-even"><td><p>17</p></td>
+<td><p>Template branches</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">c920e1ac</span></code></p></td>
+<td><p>Parser and worker tests cover conditional chains, comments and loop scope.</p></td>
+</tr>
+<tr class="row-odd"><td><p>18</p></td>
+<td><p>CSV identifier preservation</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">c920e1ac</span></code></p></td>
+<td><p>CSV loader regressions are in the script suite.</p></td>
+</tr>
+<tr class="row-even"><td><p>19</p></td>
+<td><p>Quoted CSV records</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">c920e1ac</span></code></p></td>
+<td><p>Multiline records, escaped quotes and location regressions are in the script suite.</p></td>
+</tr>
+<tr class="row-odd"><td><p>20</p></td>
+<td><p>Duplicate CSV headers</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">c920e1ac</span></code></p></td>
+<td><p>Duplicate-column diagnostics are in the script suite.</p></td>
+</tr>
+<tr class="row-even"><td><p>21</p></td>
+<td><p>Source-located template failures</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">c920e1ac</span></code></p></td>
+<td><p>CLI and Chromium Playground agree on both the defining file, line and column and the component use site for a failed expression in an included component. The primary column identifies the enclosing element.</p></td>
+</tr>
+<tr class="row-odd"><td><p>22</p></td>
+<td><p>Direct WASM static components</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">c920e1ac</span></code></p></td>
+<td><p>Static slot text and SVG geometry match CLI output in Chromium. Font fallback order can differ. A dynamic slot control is rejected as <code class="docutils literal notranslate"><span class="pre">unsupported-script</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p>23</p></td>
+<td><p>PowerPoint custom shows</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">570312d5</span></code></p></td>
+<td><p>PowerPoint played the requested subset and retained it after save/reopen.</p></td>
+</tr>
+<tr class="row-odd"><td><p>24</p></td>
+<td><p>Editable text warp</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">28c5e37b</span></code></p></td>
+<td><p>PowerPoint edited and reopened both presets with the adjustment guide retained.</p></td>
+</tr>
+<tr class="row-even"><td><p>25</p></td>
+<td><p>Picture-mask arcs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">ee8f105f</span></code>, <code class="docutils literal notranslate"><span class="pre">dc40f8ee</span></code></p></td>
+<td><p>PowerPoint moved the editable picture by 7 pt. Reopen retained the move, crop, arc radii, start angle and sweep.</p></td>
+</tr>
+<tr class="row-odd"><td><p>26</p></td>
+<td><p>Guided picture masks</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">2a7211df</span></code></p></td>
+<td><p>PowerPoint changed the adjustment from approximately 0.8333 to 0.5; save/reopen retained the new value, both handles and the crop. Decompile retained the updated guide.</p></td>
+</tr>
+<tr class="row-even"><td><p>27</p></td>
+<td><p>Native 3D lighting</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">13280a6a</span></code></p></td>
+<td><p>Decompiler namespace and round-trip tests passed. After a PowerPoint slide edit, save and reopen retained the modified ambient color, illuminance and point intensity.</p></td>
+</tr>
+<tr class="row-odd"><td><p>28</p></td>
+<td><p>Histogram</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5f6537bb</span></code>, <code class="docutils literal notranslate"><span class="pre">cf9e4e3c</span></code></p></td>
+<td><p>PowerPoint opened without repair after the bin-size fix. Editing <code class="docutils literal notranslate"><span class="pre">A2</span></code> from 3 to 23 survived save/reopen in the workbook and chart cache.</p></td>
+</tr>
+<tr class="row-even"><td><p>29</p></td>
+<td><p>Box-and-whisker</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5f6537bb</span></code></p></td>
+<td><p>Editing <code class="docutils literal notranslate"><span class="pre">B2</span></code> from 3 to 13 survived PowerPoint save/reopen in the workbook and chart cache.</p></td>
+</tr>
+<tr class="row-odd"><td><p>30</p></td>
+<td><p>Sunburst</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5f6537bb</span></code>, <code class="docutils literal notranslate"><span class="pre">e5c922a6</span></code></p></td>
+<td><p>Nested and path-form checks passed. Editing <code class="docutils literal notranslate"><span class="pre">C2</span></code> from 42 to 49 survived PowerPoint save/reopen in the workbook and chart cache.</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The original histogram used text content for <code class="docutils literal notranslate"><span class="pre">binSize</span></code>, causing PowerPoint to repair the combined deck and remove the charts. The writer now uses the Office <code class="docutils literal notranslate"><span class="pre">val</span></code> attribute, while the importer still accepts the old form. In desktop PowerPoint, <strong>Edit Data in Excel</strong> opened each chart’s embedded workbook in a disposable copy of the rebuilt dispatch deck. After editing the cells in Excel, saving the deck in PowerPoint, and closing and reopening it, PowerPoint still reported three native chart shapes. A read-only package check followed each chart’s workbook relationship and verified that the edited worksheet cell and its corresponding numeric cache entry both matched the expected value.</p>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="../changelog.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">Changelog</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="text-wrap-balance.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">Balanced title wrapping</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

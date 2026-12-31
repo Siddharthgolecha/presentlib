@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["body_pr","build_rich_run_xml","build_run_xml","build_tx_body","line_spacing"],"struct":["RunStyle"]};

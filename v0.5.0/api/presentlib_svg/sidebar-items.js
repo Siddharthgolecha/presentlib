@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["rasterize_zoom_previews","rasterize_zoom_previews_with_fonts","render_deck_svgs","render_deck_svgs_with_fonts","render_slide_svg"],"struct":["SharedAssets","SvgOptions"]};

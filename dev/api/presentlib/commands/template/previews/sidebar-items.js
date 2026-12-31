@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["OBJECT_SLOTS"],"fn":["attr","contact_sheet","label","layouts_deck","render","sample_svgs","text","write"]};

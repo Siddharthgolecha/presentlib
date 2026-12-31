@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MAX_TARGET_DRIFT_PT"],"enum":["Value"],"fn":["child","collect_fields","compare","correspond","describe","effect_differences","nearest","scan","slide_bounds"],"struct":["Comparison","Difference","SlideAnimations","Target"],"type":["Effect"]};

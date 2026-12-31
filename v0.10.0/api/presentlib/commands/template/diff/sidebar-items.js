@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["MatchKind","Outcome"],"fn":["fmt_frame","label","map_placeholder","master_paths","parse_accepts","placeholder_changes","placeholder_name","reference","run","siblings","signature","theme_changes"],"struct":["DiffArgs","LayoutMap","LayoutRow","MasterPairs","Report"]};

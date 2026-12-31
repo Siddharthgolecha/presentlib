@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["LABEL_WORDS","MIN_TABLE_FONT_PT","UNITS"],"fn":["check_accessibility","check_advance","check_equation_height","check_slide_links","check_slide_node_links","check_small_text","check_wrap","clip","run","split_unit","title_wraps_at_hyphen"],"struct":["LintArgs"]};

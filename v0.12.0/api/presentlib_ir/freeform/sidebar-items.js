@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["ATTRIBUTE","MAX_COMMANDS","MAX_PATHS","NATIVE_ATTRIBUTE"],"enum":["AdjustmentHandle","PathCommand"],"struct":["ConnectionSite","FreeformGeometry","FreeformPath","GeometryGuide","GuidePoint","NativeGeometryMetadata","TextRectangle"],"type":["Point"]};

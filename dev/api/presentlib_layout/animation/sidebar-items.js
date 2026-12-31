@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["ChartPart"],"fn":["target_nodes"],"struct":["Effect","InteractiveGroup","TextBuild","Timeline"]};

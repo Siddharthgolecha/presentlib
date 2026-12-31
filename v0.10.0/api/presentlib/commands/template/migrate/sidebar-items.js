@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Location"],"fn":["advance_revision","apply_edits","attribute_value","class_b","escape","find_tag","lay_out","locate_edits","node_at","offset_of","previews","run","template_reference","unescape","write_sheet"],"struct":["Edit","MigrateArgs","Plan","SlideRow"],"type":["Located"]};

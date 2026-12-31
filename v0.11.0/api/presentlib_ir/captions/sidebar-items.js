@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["TRACK_INFO_URI","TRACK_NAMESPACE","TRACK_OPTIONS_NAMESPACE","TRACK_OPTIONS_URI","TRACK_RELATIONSHIP"],"enum":["CaptionKind","CaptionPlacement"],"fn":["valid_webvtt"],"struct":["CaptionTrack"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["Severity"],"fn":["from_core","from_parse_error","sort"],"struct":["Diagnostic"]};

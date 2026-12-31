@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["CompileFailure"],"fn":["check_reused_previews","prepare","run","validate_png_scale","write_svgs"],"mod":["output","template_preview"],"struct":["BuildArgs","PrepareArgs","PreparedDeck"]};

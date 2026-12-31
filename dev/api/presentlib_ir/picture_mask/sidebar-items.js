@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["PictureMaskCommand"],"fn":["arc_geometry","from_paths","from_polygon"],"struct":["PictureMask","PictureMaskPath"],"type":["Point"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["add_rel","build_slide_targets","diagram_drawing_rel_type","office_rel_type","relationships_xml","resolve_slide_target"],"struct":["ChartPart","DiagramPart","MediaItem","PackageParts","SlideCtx","SlideRel"]};

@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>5. Data-driven decks - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="6. Structure and polish" href="06-structure-and-polish.html" /><link rel="prev" title="4. Data visualization" href="04-data-visualization.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="5. Data-driven decks"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib documentation" height="28" loading="lazy" />
+      <strong>presentlib documentation</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="03-text-media-shapes.html">3. Text, media and shapes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-polish.html">6. Structure and polish</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-integration.html">7. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-quality-and-pitfalls.html">8. Quality and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-cookbook.html">9. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#what-runs-when">What runs when</a></li>
+<li><a class="reference internal" href="#loading-and-shaping-data">Loading and shaping data</a></li>
+<li><a class="reference internal" href="#expressions">Expressions</a></li>
+<li><a class="reference internal" href="#loops-and-conditions">Loops and conditions</a></li>
+<li><a class="reference internal" href="#generating-slides">Generating slides</a></li>
+<li><a class="reference internal" href="#components">Components</a></li>
+<li><a class="reference internal" href="#before-and-after">Before and after</a></li>
+<li><a class="reference internal" href="#edge-cases">Edge cases</a></li>
+<li><a class="reference internal" href="#debugging">Debugging</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib documentation</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">5. Data-driven decks</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="data-driven-decks">
+<span id="5-data-driven-decks"></span><h1>5. Data-driven decks<a class="headerlink" href="#data-driven-decks" title="Link to this heading">#</a></h1>
+<p>A data-driven deck separates what the slides say from how they look. You load data, compute what you need with ordinary JavaScript, and let templates repeat and filter elements. Everything runs at build time, and the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> contains no JavaScript.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#what-runs-when">What runs when</a></p></li>
+<li><p><a class="reference internal" href="#loading-and-shaping-data">Loading and shaping data</a></p></li>
+<li><p><a class="reference internal" href="#expressions">Expressions</a></p></li>
+<li><p><a class="reference internal" href="#loops-and-conditions">Loops and conditions</a></p></li>
+<li><p><a class="reference internal" href="#generating-slides">Generating slides</a></p></li>
+<li><p><a class="reference internal" href="#components">Components</a></p></li>
+<li><p><a class="reference internal" href="#before-and-after">Before and after</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases">Edge cases</a></p></li>
+<li><p><a class="reference internal" href="#debugging">Debugging</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>The running example is <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.3.0/examples/guide/05-data-driven.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/05-data-driven.html</span></code></a>, with its data in <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.3.0/examples/guide/data/sales.csv"><code class="docutils literal notranslate"><span class="pre">examples/guide/data/</span></code></a>. It reads a 12-row sales CSV and a JSON file, and builds five slides: a summary, one slide per region, and a highlights list.</p>
+<section id="what-runs-when">
+<h2>What runs when<a class="headerlink" href="#what-runs-when" title="Link to this heading">#</a></h2>
+<p>Template expansion happens after <code class="docutils literal notranslate"><span class="pre">&lt;include&gt;</span></code> files are merged and before styling. It only runs when the deck contains a <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code>, a <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code>, a <code class="docutils literal notranslate"><span class="pre">p-for</span></code> or <code class="docutils literal notranslate"><span class="pre">p-if</span></code> attribute, or <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code>. A plain static deck never starts the JavaScript engine.</p>
+<p>It is available in the CLI and in the Python module. It is <strong>not</strong> available in the WebAssembly build, where <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> is dropped and <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">}}</span></code> stays as literal text (chapter 7).</p>
+</section>
+<section id="loading-and-shaping-data">
+<h2>Loading and shaping data<a class="headerlink" href="#loading-and-shaping-data" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">script</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">meta</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">loadJSON</span><span class="p">(</span><span class="s2">"data/meta.json"</span><span class="p">);</span>
+</span><span data-line="3"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">loadCSV</span><span class="p">(</span><span class="s2">"data/sales.csv"</span><span class="p">);</span>
+</span><span data-line="4">
+</span><span data-line="5"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">regions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[...</span><span class="ow">new</span><span class="w"> </span><span class="nb">Set</span><span class="p">(</span><span class="nx">rows</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">region</span><span class="p">))];</span>
+</span><span data-line="6"><span class="w">  </span><span class="k">export</span><span class="w"> </span><span class="kd">const</span><span class="w"> </span><span class="nx">byRegion</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">regions</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">name</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="7"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">mine</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">rows</span><span class="p">.</span><span class="nx">filter</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">region</span><span class="w"> </span><span class="o">===</span><span class="w"> </span><span class="nx">name</span><span class="p">);</span>
+</span><span data-line="8"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">revenue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mine</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">sum</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">revenue</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+</span><span data-line="9"><span class="w">    </span><span class="kd">const</span><span class="w"> </span><span class="nx">cost</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nx">mine</span><span class="p">.</span><span class="nx">reduce</span><span class="p">((</span><span class="nx">sum</span><span class="p">,</span><span class="w"> </span><span class="nx">r</span><span class="p">)</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">cost</span><span class="p">,</span><span class="w"> </span><span class="mf">0</span><span class="p">);</span>
+</span><span data-line="10"><span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="11"><span class="w">      </span><span class="nx">name</span><span class="p">,</span>
+</span><span data-line="12"><span class="w">      </span><span class="nx">color</span><span class="o">:</span><span class="w"> </span><span class="nx">mine</span><span class="p">[</span><span class="mf">0</span><span class="p">].</span><span class="nx">color</span><span class="p">,</span>
+</span><span data-line="13"><span class="w">      </span><span class="nx">revenue</span><span class="o">:</span><span class="w"> </span><span class="nx">revenue</span><span class="p">.</span><span class="nx">toFixed</span><span class="p">(</span><span class="mf">1</span><span class="p">),</span>
+</span><span data-line="14"><span class="w">      </span><span class="nx">margin</span><span class="o">:</span><span class="w"> </span><span class="nb">Math</span><span class="p">.</span><span class="nx">round</span><span class="p">(((</span><span class="nx">revenue</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="nx">cost</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="nx">revenue</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mf">100</span><span class="p">),</span>
+</span><span data-line="15"><span class="w">      </span><span class="nx">series</span><span class="o">:</span><span class="w"> </span><span class="nx">mine</span><span class="p">.</span><span class="nx">map</span><span class="p">(</span><span class="nx">r</span><span class="w"> </span><span class="p">=&gt;</span><span class="w"> </span><span class="nx">r</span><span class="p">.</span><span class="nx">revenue</span><span class="p">).</span><span class="nx">join</span><span class="p">(</span><span class="s2">", "</span><span class="p">),</span>
+</span><span data-line="16"><span class="w">    </span><span class="p">};</span>
+</span><span data-line="17"><span class="w">  </span><span class="p">});</span>
+</span><span data-line="18"><span class="p">&lt;/</span><span class="nt">script</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">loadCSV(path)</span></code></strong> returns an array of objects keyed by the header row. Numeric-looking values become numbers, so <code class="docutils literal notranslate"><span class="pre">r.revenue</span></code> can be summed. Empty cells stay <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">loadJSON(path)</span></code> returns the parsed value.</p></li>
+<li><p><strong>Paths are relative</strong> and resolve from the directory of the main deck file, even when called from an included file. Absolute paths and any path containing <code class="docutils literal notranslate"><span class="pre">..</span></code> are rejected, so data must live inside the deck’s folder tree.</p></li>
+<li><p><strong>Top-level declarations are globals.</strong> Every <code class="docutils literal notranslate"><span class="pre">const</span></code>, <code class="docutils literal notranslate"><span class="pre">let</span></code>, <code class="docutils literal notranslate"><span class="pre">var</span></code> and <code class="docutils literal notranslate"><span class="pre">function</span></code> is visible in expressions. A leading <code class="docutils literal notranslate"><span class="pre">export</span> </code> is stripped, so <code class="docutils literal notranslate"><span class="pre">export</span> <span class="pre">const</span> <span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">const</span> <span class="pre">x</span></code> behave the same. Keep each <code class="docutils literal notranslate"><span class="pre">export</span></code> on its own line.</p></li>
+<li><p><strong>The language</strong> is ES2020-level (QuickJS). <code class="docutils literal notranslate"><span class="pre">map</span></code>, <code class="docutils literal notranslate"><span class="pre">filter</span></code>, <code class="docutils literal notranslate"><span class="pre">reduce</span></code>, destructuring, spread, template literals and <code class="docutils literal notranslate"><span class="pre">??</span></code> all work. There is no <code class="docutils literal notranslate"><span class="pre">window</span></code>, <code class="docutils literal notranslate"><span class="pre">document</span></code>, <code class="docutils literal notranslate"><span class="pre">fetch</span></code>, <code class="docutils literal notranslate"><span class="pre">require</span></code> or timers. Scripts can read files, not write them or use the network.</p></li>
+<li><p><strong>Do the aggregation in the script, not in the template.</strong> The <code class="docutils literal notranslate"><span class="pre">byRegion</span></code> array carries finished strings (<code class="docutils literal notranslate"><span class="pre">revenue</span></code>, <code class="docutils literal notranslate"><span class="pre">series</span></code>), so the markup stays free of arithmetic.</p></li>
+</ul>
+</section>
+<section id="expressions">
+<h2>Expressions<a class="headerlink" href="#expressions" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">expression</span> <span class="pre">}}</span></code> works in any text and in any attribute value.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>{{ meta.title }}<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ accent }}"</span><span class="p">&gt;</span>${{ revenue }}M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">stat</span> <span class="na">value</span><span class="o">=</span><span class="s">"{{ regions.length }}"</span> <span class="na">label</span><span class="o">=</span><span class="s">"regions"</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>The result is converted to text. <code class="docutils literal notranslate"><span class="pre">null</span></code> and <code class="docutils literal notranslate"><span class="pre">undefined</span></code> become an empty string, and objects and arrays print as JSON.</p></li>
+<li><p>There is no special <code class="docutils literal notranslate"><span class="pre">${{</span> <span class="pre">}}</span></code> syntax. In <code class="docutils literal notranslate"><span class="pre">${{</span> <span class="pre">revenue</span> <span class="pre">}}M</span></code>, the <code class="docutils literal notranslate"><span class="pre">$</span></code> is plain text, so it prints <code class="docutils literal notranslate"><span class="pre">$19.8M</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&lt;style&gt;</span></code> content is never interpolated. To use data in CSS, set the value in an attribute or an inline <code class="docutils literal notranslate"><span class="pre">style</span></code>.</p></li>
+</ul>
+</section>
+<section id="loops-and-conditions">
+<h2>Loops and conditions<a class="headerlink" href="#loops-and-conditions" title="Link to this heading">#</a></h2>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">region-card</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span> <span class="err">...</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &lt; meta.targetMargin * 100"</span><span class="p">&gt;</span>Below the {{ meta.targetMargin * 100 }}% target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">p-if</span><span class="o">=</span><span class="s">"r.margin &gt;= meta.targetMargin * 100"</span><span class="p">&gt;</span>On target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;/</span><span class="nt">region-card</span><span class="p">&gt;</span>
+</span><span data-line="5">
+</span><span data-line="6"><span class="p">&lt;</span><span class="nt">li</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"(h, i) in meta.highlights"</span><span class="p">&gt;&lt;</span><span class="nt">b</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ h.good ? 'green' : 'red' }}"</span><span class="p">&gt;</span>{{ i + 1 }}. {{ h.text }}<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Form</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p-for=&quot;item</span> <span class="pre">in</span> <span class="pre">expr&quot;</span></code></p></td>
+<td><p>Repeat for each element of an array</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">p-for=&quot;(item,</span> <span class="pre">i)</span> <span class="pre">in</span> <span class="pre">expr&quot;</span></code></p></td>
+<td><p>Also gives a zero-based index</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p-for=&quot;n</span> <span class="pre">in</span> <span class="pre">5&quot;</span></code></p></td>
+<td><p>Repeat <code class="docutils literal notranslate"><span class="pre">0..4</span></code> (limit 500)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">p-if=&quot;expr&quot;</span></code></p></td>
+<td><p>Keep the element only when the expression is truthy</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p>When both are on one element, <code class="docutils literal notranslate"><span class="pre">p-for</span></code> runs first, so <code class="docutils literal notranslate"><span class="pre">p-if</span></code> can use the loop variable.</p></li>
+<li><p>There is no <code class="docutils literal notranslate"><span class="pre">else</span></code>. Write two <code class="docutils literal notranslate"><span class="pre">p-if</span></code> elements with opposite conditions, as the example does.</p></li>
+<li><p>Any other value in <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, such as <code class="docutils literal notranslate"><span class="pre">null</span></code>, produces no output. Bad syntax stops the build with <code class="docutils literal notranslate"><span class="pre">Invalid</span> <span class="pre">p-for</span> <span class="pre">syntax</span></code>.</p></li>
+</ul>
+</section>
+<section id="generating-slides">
+<h2>Generating slides<a class="headerlink" href="#generating-slides" title="Link to this heading">#</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">p-for</span></code> works on <code class="docutils literal notranslate"><span class="pre">&lt;slide&gt;</span></code> too. One element in the source becomes one slide per item:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span> <span class="na">name</span><span class="o">=</span><span class="s">"{{ r.name }}"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"kicker"</span><span class="p">&gt;</span>Region {{ regions.indexOf(r.name) + 1 }} of {{ regions.length }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>{{ r.name }}<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">chart</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"column"</span> <span class="na">categories</span><span class="o">=</span><span class="s">"{{ quarterList }}"</span> <span class="na">show-values</span><span class="o">=</span><span class="s">"true"</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">series</span> <span class="na">name</span><span class="o">=</span><span class="s">"Revenue ($M)"</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ r.color }}"</span> <span class="na">values</span><span class="o">=</span><span class="s">"{{ r.series }}"</span> <span class="p">/&gt;</span>
+</span><span data-line="6">  <span class="p">&lt;/</span><span class="nt">chart</span><span class="p">&gt;</span>
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<p>The example has three regions in the CSV, so it produces three slides. Add a fourth region to <code class="docutils literal notranslate"><span class="pre">sales.csv</span></code> and rebuild: a fourth slide appears, and the summary grid gains a card, with no markup edit. Charts take their data as comma-separated text, which is why the script builds <code class="docutils literal notranslate"><span class="pre">series</span></code> and <code class="docutils literal notranslate"><span class="pre">quarterList</span></code> as joined strings.</p>
+</section>
+<section id="components">
+<h2>Components<a class="headerlink" href="#components" title="Link to this heading">#</a></h2>
+<p>A component is a fragment defined once and used as a custom tag. A <code class="docutils literal notranslate"><span class="pre">&lt;slot</span> <span class="pre">/&gt;</span></code> marks where the use site’s children go.</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">component</span> <span class="na">name</span><span class="o">=</span><span class="s">"region-card"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"{{ hot == 1 ? 'card-hot' : 'card' }}"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>{{ name }}<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span> <span class="na">color</span><span class="o">=</span><span class="s">"{{ accent }}"</span><span class="p">&gt;</span>${{ revenue }}M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>{{ margin }}% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">slot</span> <span class="p">/&gt;</span>
+</span><span data-line="7">  <span class="p">&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="8"><span class="p">&lt;/</span><span class="nt">component</span><span class="p">&gt;</span>
+</span><span data-line="9">
+</span><span data-line="10"><span class="p">&lt;</span><span class="nt">region-card</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span>
+</span><span data-line="11">             <span class="na">name</span><span class="o">=</span><span class="s">"{{ r.name }}"</span> <span class="na">revenue</span><span class="o">=</span><span class="s">"{{ r.revenue }}"</span> <span class="na">margin</span><span class="o">=</span><span class="s">"{{ r.margin }}"</span>
+</span><span data-line="12">             <span class="na">accent</span><span class="o">=</span><span class="s">"{{ r.color }}"</span> <span class="na">hot</span><span class="o">=</span><span class="s">"{{ r.margin &lt; meta.targetMargin * 100 ? 1 : 0 }}"</span><span class="p">&gt;</span>
+</span><span data-line="13">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Below the target<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="14"><span class="p">&lt;/</span><span class="nt">region-card</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<ul class="simple">
+<li><p>Attributes on the use site are <strong>props</strong>. They are available as <code class="docutils literal notranslate"><span class="pre">props.name</span></code> and as the bare variable <code class="docutils literal notranslate"><span class="pre">name</span></code>. Hyphens become underscores (<code class="docutils literal notranslate"><span class="pre">value-color</span></code> is <code class="docutils literal notranslate"><span class="pre">value_color</span></code>). Values that look like numbers become numbers.</p></li>
+<li><p>There is one unnamed slot, and no named slots.</p></li>
+<li><p>Components can use <code class="docutils literal notranslate"><span class="pre">p-for</span></code>, <code class="docutils literal notranslate"><span class="pre">p-if</span></code> and other components.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">class</span></code>, <code class="docutils literal notranslate"><span class="pre">id</span></code> and <code class="docutils literal notranslate"><span class="pre">style</span></code> on a use site are not forwarded to the output. To style an instance, pass the value under another name and apply it inside, as <code class="docutils literal notranslate"><span class="pre">hot</span></code> does here.</p></li>
+<li><p><strong>Do not name a prop with a JavaScript reserved word</strong> (<code class="docutils literal notranslate"><span class="pre">class</span></code>, <code class="docutils literal notranslate"><span class="pre">for</span></code>, <code class="docutils literal notranslate"><span class="pre">default</span></code>, <code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">if</span></code>, <code class="docutils literal notranslate"><span class="pre">return</span></code>, <code class="docutils literal notranslate"><span class="pre">var</span></code>). Every prop is also bound as a variable, so a reserved word is a syntax error. The failure can be intermittent. Use <code class="docutils literal notranslate"><span class="pre">variant</span></code>, <code class="docutils literal notranslate"><span class="pre">kind</span></code> or <code class="docutils literal notranslate"><span class="pre">accent</span></code>.</p></li>
+<li><p>A component can live in its own file, loaded with <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">rel=&quot;component&quot;</span> <span class="pre">href=&quot;components.html&quot;&gt;</span></code>. A deck’s definition overrides a linked one, which overrides a built-in of the same name.</p></li>
+<li><p>The built-ins <code class="docutils literal notranslate"><span class="pre">stat</span></code>, <code class="docutils literal notranslate"><span class="pre">callout</span></code>, <code class="docutils literal notranslate"><span class="pre">legend-item</span></code> and <code class="docutils literal notranslate"><span class="pre">process-step</span></code> need no setup. The summary slide uses <code class="docutils literal notranslate"><span class="pre">stat</span></code> three times.</p></li>
+</ul>
+</section>
+<section id="before-and-after">
+<h2>Before and after<a class="headerlink" href="#before-and-after" title="Link to this heading">#</a></h2>
+<p>The same three region cards, written by hand and with the template:</p>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="cm">&lt;!-- Before: three copies. Change the card and you edit it three times. --&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>EMEA<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span><span class="p">&gt;</span>$19.8M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>31% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>APAC<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span><span class="p">&gt;</span>$13.3M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>31% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;</span><span class="nt">box</span> <span class="na">class</span><span class="o">=</span><span class="s">"card-hot"</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Americas<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"big"</span><span class="p">&gt;</span>$18.6M<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>13% margin<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;&lt;/</span><span class="nt">box</span><span class="p">&gt;</span>
+</span><span data-line="5">
+</span><span data-line="6"><span class="cm">&lt;!-- After: one definition, one loop, numbers computed from the CSV. --&gt;</span>
+</span><span data-line="7"><span class="p">&lt;</span><span class="nt">region-card</span> <span class="na">p-for</span><span class="o">=</span><span class="s">"r in byRegion"</span> <span class="na">name</span><span class="o">=</span><span class="s">"{{ r.name }}"</span> <span class="na">revenue</span><span class="o">=</span><span class="s">"{{ r.revenue }}"</span> <span class="err">...</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>By hand</p></th>
+<th class="head"><p>Data-driven</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Numbers</p></td>
+<td><p>Typed, copied from a spreadsheet</p></td>
+<td><p>Computed from <code class="docutils literal notranslate"><span class="pre">sales.csv</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>New region</p></td>
+<td><p>Copy a card, add a slide, edit the totals</p></td>
+<td><p>Add rows to the CSV</p></td>
+</tr>
+<tr class="row-even"><td><p>Restyle the card</p></td>
+<td><p>Edit every copy</p></td>
+<td><p>Edit the component</p></td>
+</tr>
+<tr class="row-odd"><td><p>Risk</p></td>
+<td><p>A total that no longer matches the rows</p></td>
+<td><p>None, the total is the sum</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="edge-cases">
+<h2>Edge cases<a class="headerlink" href="#edge-cases" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Prop values are text.</strong> A prop given as <code class="docutils literal notranslate"><span class="pre">hot=&quot;{{</span> <span class="pre">x</span> <span class="pre">&lt;</span> <span class="pre">y</span> <span class="pre">}}&quot;</span></code> arrives as the string <code class="docutils literal notranslate"><span class="pre">&quot;true&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;false&quot;</span></code>, and both are truthy. In the first version of this example, every card got the warning border for that reason. Pass <code class="docutils literal notranslate"><span class="pre">1</span></code> or <code class="docutils literal notranslate"><span class="pre">0</span></code> and test <code class="docutils literal notranslate"><span class="pre">hot</span> <span class="pre">==</span> <span class="pre">1</span></code>, or test the string (<code class="docutils literal notranslate"><span class="pre">hot</span> <span class="pre">===</span> <span class="pre">'true'</span></code>). A prop that looks like a number does arrive as a number.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">color</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> does nothing visible.</strong> Put the colour on an inline element inside it, such as <code class="docutils literal notranslate"><span class="pre">&lt;b</span> <span class="pre">color=&quot;...&quot;&gt;</span></code>.</p></li>
+<li><p><strong>Time limit.</strong> The whole expansion must finish within 500 ms, and scripts get 32 MB of memory. A runaway loop stops with <code class="docutils literal notranslate"><span class="pre">Script</span> <span class="pre">execution</span> <span class="pre">timed</span> <span class="pre">out</span></code>.</p></li>
+<li><p><strong>A missing variable is an error, a missing property is not.</strong> <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">nothing</span> <span class="pre">}}</span></code> stops the build. <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">row.nothing</span> <span class="pre">}}</span></code> prints an empty string.</p></li>
+<li><p><strong>Include and slide files.</strong> Data and script paths are relative to the main deck file. <code class="docutils literal notranslate"><span class="pre">&lt;include</span> <span class="pre">src&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;slide</span> <span class="pre">src&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;link</span> <span class="pre">href&gt;</span></code> are relative to the file that contains them.</p></li>
+<li><p><strong>Scripts belong at deck level.</strong> A <code class="docutils literal notranslate"><span class="pre">&lt;script&gt;</span></code> inside a <code class="docutils literal notranslate"><span class="pre">&lt;component&gt;</span></code> is not run.</p></li>
+<li><p><strong>WebAssembly.</strong> None of this runs there. Expand the deck with the CLI or Python first.</p></li>
+<li><p><strong>Chart attributes take text lists.</strong> Join arrays with <code class="docutils literal notranslate"><span class="pre">&quot;,</span> <span class="pre">&quot;</span></code> before passing them in.</p></li>
+</ul>
+</section>
+<section id="debugging">
+<h2>Debugging<a class="headerlink" href="#debugging" title="Link to this heading">#</a></h2>
+<p>Run <code class="docutils literal notranslate"><span class="pre">presentlib</span> <span class="pre">inspect</span> <span class="pre">deck.html</span></code> to print the expanded deck as JSON and check the text values. Errors stop the build with a message that starts <code class="docutils literal notranslate"><span class="pre">error:</span> <span class="pre">Script</span> <span class="pre">error:</span></code>. Two seen while writing this chapter:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span><span data-line="1">error: Script error: JavaScript error: missingVar is not defined
+</span><span data-line="2">error: Script error: JavaScript error: Error converting from js 'string' into type 'path': disallowed path
+</span></pre></div>
+</div>
+<p>The second one is <code class="docutils literal notranslate"><span class="pre">loadCSV(&quot;../outside.csv&quot;)</span></code>: a path containing <code class="docutils literal notranslate"><span class="pre">..</span></code> is refused.</p>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../js-templates.html"><span class="std std-doc">JS and templates reference</span></a></p></li>
+<li><p><a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.3.0/examples/data_driven.html"><code class="docutils literal notranslate"><span class="pre">examples/data_driven.html</span></code></a> for a compact version</p></li>
+<li><p>Previous: <a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">4. Data visualization</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="06-structure-and-polish.html"><span class="std std-doc">6. Structure and polish</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="04-data-visualization.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">4. Data visualization</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="06-structure-and-polish.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">6. Structure and polish</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script src="../_static/version-selector.js?v=31aba2d1"></script></body>
+</html>

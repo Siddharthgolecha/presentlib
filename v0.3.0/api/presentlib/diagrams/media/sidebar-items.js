@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["SVG_NS","XLINK_NS"],"fn":["normalize_svg","png_image","svg_image","svg_length","valid_size","validate_css"],"static":["FONTS"]};

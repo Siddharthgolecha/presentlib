@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates/presentlib-parse/src/html/lower/animation.rs`."><title>animation.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../../../" data-static-root-path="../../../../static.files/" data-current-crate="presentlib_parse" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../../../static.files/storage-41dd4d93.js"></script><script defer src="../../../../static.files/src-script-813739b1.js"></script><script defer src="../../../../src-files.js"></script><script defer src="../../../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">presentlib_parse/html/lower/</div>animation.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-2"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="kw">use </span>presentlib_ir::{Animation, AnimationKind, AnimationTrigger, Direction, RawElement <span class="kw">as </span>Element};
+<a href=#2 id=2 data-nosnippet>2</a>
+<a href=#3 id=3 data-nosnippet>3</a><span class="kw">const </span>DEFAULT_ANIMATION_DURATION_MS: u32 = <span class="number">400</span>;
+<a href=#4 id=4 data-nosnippet>4</a>
+<a href=#5 id=5 data-nosnippet>5</a><span class="doccomment">/// The `animate*` attributes of `el`, or `None` when `animate` is missing or unknown.
+<a href=#6 id=6 data-nosnippet>6</a></span><span class="kw">pub</span>(<span class="kw">super</span>) <span class="kw">fn </span>parse_animation(el: <span class="kw-2">&amp;</span>Element) -&gt; <span class="prelude-ty">Option</span>&lt;Animation&gt; {
+<a href=#7 id=7 data-nosnippet>7</a>    <span class="kw">let </span>kind = parse_animation_kind(el.attrs.get(<span class="string">"animate"</span>)<span class="question-mark">?</span>)<span class="question-mark">?</span>;
+<a href=#8 id=8 data-nosnippet>8</a>    <span class="kw">let </span>attr = |name: <span class="kw-2">&amp;</span>str| el.attrs.get(name).map(String::as_str);
+<a href=#9 id=9 data-nosnippet>9</a>    <span class="prelude-val">Some</span>(Animation {
+<a href=#10 id=10 data-nosnippet>10</a>        kind,
+<a href=#11 id=11 data-nosnippet>11</a>        order: attr(<span class="string">"animate-order"</span>).and_then(|o| o.parse::&lt;u32&gt;().ok()),
+<a href=#12 id=12 data-nosnippet>12</a>        duration_ms: attr(<span class="string">"animate-duration"</span>)
+<a href=#13 id=13 data-nosnippet>13</a>            .and_then(parse_millis)
+<a href=#14 id=14 data-nosnippet>14</a>            .unwrap_or(DEFAULT_ANIMATION_DURATION_MS),
+<a href=#15 id=15 data-nosnippet>15</a>        trigger: parse_animation_trigger(attr(<span class="string">"animate-trigger"</span>)),
+<a href=#16 id=16 data-nosnippet>16</a>        direction: attr(<span class="string">"animate-dir"</span>)
+<a href=#17 id=17 data-nosnippet>17</a>            .or_else(|| attr(<span class="string">"animate-direction"</span>))
+<a href=#18 id=18 data-nosnippet>18</a>            .and_then(parse_animation_direction),
+<a href=#19 id=19 data-nosnippet>19</a>        delay_ms: attr(<span class="string">"animate-delay"</span>).and_then(parse_millis).unwrap_or(<span class="number">0</span>),
+<a href=#20 id=20 data-nosnippet>20</a>    })
+<a href=#21 id=21 data-nosnippet>21</a>}
+<a href=#22 id=22 data-nosnippet>22</a>
+<a href=#23 id=23 data-nosnippet>23</a><span class="kw">fn </span>parse_animation_kind(raw: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;AnimationKind&gt; {
+<a href=#24 id=24 data-nosnippet>24</a>    <span class="prelude-val">Some</span>(<span class="kw">match </span>raw.trim().to_ascii_lowercase().as_str() {
+<a href=#25 id=25 data-nosnippet>25</a>        <span class="string">"appear" </span>=&gt; AnimationKind::Appear,
+<a href=#26 id=26 data-nosnippet>26</a>        <span class="string">"fade" </span>=&gt; AnimationKind::Fade,
+<a href=#27 id=27 data-nosnippet>27</a>        <span class="string">"fly-in" </span>| <span class="string">"fly_in" </span>| <span class="string">"fly" </span>=&gt; AnimationKind::FlyIn,
+<a href=#28 id=28 data-nosnippet>28</a>        <span class="string">"wipe" </span>=&gt; AnimationKind::Wipe,
+<a href=#29 id=29 data-nosnippet>29</a>        <span class="string">"zoom" </span>=&gt; AnimationKind::Zoom,
+<a href=#30 id=30 data-nosnippet>30</a>        <span class="string">"float-in" </span>| <span class="string">"float_in" </span>| <span class="string">"float" </span>=&gt; AnimationKind::FloatIn,
+<a href=#31 id=31 data-nosnippet>31</a>        <span class="string">"split" </span>=&gt; AnimationKind::Split,
+<a href=#32 id=32 data-nosnippet>32</a>        <span class="string">"fade-out" </span>| <span class="string">"fade_out" </span>=&gt; AnimationKind::FadeOut,
+<a href=#33 id=33 data-nosnippet>33</a>        <span class="string">"disappear" </span>=&gt; AnimationKind::Disappear,
+<a href=#34 id=34 data-nosnippet>34</a>        <span class="string">"pulse" </span>=&gt; AnimationKind::Pulse,
+<a href=#35 id=35 data-nosnippet>35</a>        <span class="string">"grow" </span>=&gt; AnimationKind::Grow,
+<a href=#36 id=36 data-nosnippet>36</a>        <span class="kw">_ </span>=&gt; <span class="kw">return </span><span class="prelude-val">None</span>,
+<a href=#37 id=37 data-nosnippet>37</a>    })
+<a href=#38 id=38 data-nosnippet>38</a>}
+<a href=#39 id=39 data-nosnippet>39</a>
+<a href=#40 id=40 data-nosnippet>40</a><span class="kw">fn </span>parse_animation_trigger(raw: <span class="prelude-ty">Option</span>&lt;<span class="kw-2">&amp;</span>str&gt;) -&gt; AnimationTrigger {
+<a href=#41 id=41 data-nosnippet>41</a>    <span class="kw">match </span>raw.map(|s| s.trim().to_ascii_lowercase()).as_deref() {
+<a href=#42 id=42 data-nosnippet>42</a>        <span class="prelude-val">Some</span>(<span class="string">"with-previous"</span>) | <span class="prelude-val">Some</span>(<span class="string">"with_previous"</span>) | <span class="prelude-val">Some</span>(<span class="string">"with"</span>) =&gt; {
+<a href=#43 id=43 data-nosnippet>43</a>            AnimationTrigger::WithPrevious
+<a href=#44 id=44 data-nosnippet>44</a>        }
+<a href=#45 id=45 data-nosnippet>45</a>        <span class="prelude-val">Some</span>(<span class="string">"after-previous"</span>) | <span class="prelude-val">Some</span>(<span class="string">"after_previous"</span>) | <span class="prelude-val">Some</span>(<span class="string">"after"</span>) =&gt; {
+<a href=#46 id=46 data-nosnippet>46</a>            AnimationTrigger::AfterPrevious
+<a href=#47 id=47 data-nosnippet>47</a>        }
+<a href=#48 id=48 data-nosnippet>48</a>        <span class="kw">_ </span>=&gt; AnimationTrigger::OnClick,
+<a href=#49 id=49 data-nosnippet>49</a>    }
+<a href=#50 id=50 data-nosnippet>50</a>}
+<a href=#51 id=51 data-nosnippet>51</a>
+<a href=#52 id=52 data-nosnippet>52</a><span class="kw">fn </span>parse_animation_direction(raw: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;Direction&gt; {
+<a href=#53 id=53 data-nosnippet>53</a>    <span class="kw">match </span>raw.trim().to_ascii_lowercase().as_str() {
+<a href=#54 id=54 data-nosnippet>54</a>        <span class="string">"left" </span>| <span class="string">"l" </span>=&gt; <span class="prelude-val">Some</span>(Direction::Left),
+<a href=#55 id=55 data-nosnippet>55</a>        <span class="string">"right" </span>| <span class="string">"r" </span>=&gt; <span class="prelude-val">Some</span>(Direction::Right),
+<a href=#56 id=56 data-nosnippet>56</a>        <span class="string">"up" </span>| <span class="string">"top" </span>| <span class="string">"u" </span>=&gt; <span class="prelude-val">Some</span>(Direction::Up),
+<a href=#57 id=57 data-nosnippet>57</a>        <span class="string">"down" </span>| <span class="string">"bottom" </span>| <span class="string">"d" </span>=&gt; <span class="prelude-val">Some</span>(Direction::Down),
+<a href=#58 id=58 data-nosnippet>58</a>        <span class="kw">_ </span>=&gt; <span class="prelude-val">None</span>,
+<a href=#59 id=59 data-nosnippet>59</a>    }
+<a href=#60 id=60 data-nosnippet>60</a>}
+<a href=#61 id=61 data-nosnippet>61</a>
+<a href=#62 id=62 data-nosnippet>62</a><span class="doccomment">/// A duration in milliseconds, with an optional `ms` suffix.
+<a href=#63 id=63 data-nosnippet>63</a></span><span class="kw">fn </span>parse_millis(raw: <span class="kw-2">&amp;</span>str) -&gt; <span class="prelude-ty">Option</span>&lt;u32&gt; {
+<a href=#64 id=64 data-nosnippet>64</a>    raw.trim_end_matches(<span class="string">"ms"</span>).parse::&lt;u32&gt;().ok()
+<a href=#65 id=65 data-nosnippet>65</a>}
+</code></pre></div></section></main></body></html>

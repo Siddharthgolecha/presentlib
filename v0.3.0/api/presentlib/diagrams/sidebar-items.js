@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["dark_background","strip_drawio_doctype"],"mod":["media","process","protocol"],"struct":["Config","CustomProvider","DiagramHost"]};

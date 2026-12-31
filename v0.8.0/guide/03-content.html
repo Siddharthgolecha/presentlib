@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en" data-accent-color="teal" data-content_root="../">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"><title>3. Content - presentlib documentation</title><link rel="shortcut icon" href="../_static/favicon.svg"/><link rel="index" title="Index" href="../genindex.html" /><link rel="search" title="Search" href="../search.html" /><link rel="next" title="4. Data visualization" href="04-data-visualization.html" /><link rel="prev" title="2. Layout and styling" href="02-layout-and-styling.html" /><script>
+    function setColorMode(t){let e=document.documentElement;e.setAttribute("data-color-mode",t);let a=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches,s=t;"auto"===t&&(s=a?"dark":"light"),"light"===s?(e.classList.remove("dark"),e.classList.add("light")):(e.classList.remove("light"),e.classList.add("dark"))}
+    setColorMode(localStorage._theme||"auto");
+  </script><link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=e1a1ceaf" />
+    <link rel="stylesheet" type="text/css" href="../_static/shibuya.css?v=2ceb65ce" />
+    <link media="print" rel="stylesheet" type="text/css" href="../_static/print.css?v=20ff2c19" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --sy-f-text: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+  --sy-f-heading: "Inter", var(--sy-f-sys), var(--sy-f-cjk), sans-serif;
+}
+</style>
+    
+  <meta property="og:type" content="website"/><meta property="og:title" content="3. Content"/>
+    <meta name="twitter:card" content="summary"/>
+  </head>
+<body><div class="sy-head">
+  <div class="sy-head-blur"></div>
+  <div class="sy-head-inner sy-container mx-auto">
+    <a class="sy-head-brand" href="../index.html">
+      <img class="light-logo" src="../_static/logo.svg" alt="presentlib" height="28" loading="lazy" />
+      <img class="dark-logo" src="../_static/logo-dark.svg" alt="presentlib" height="28" loading="lazy" />
+      <strong>presentlib</strong>
+    </a>
+    <div class="sy-head-nav" id="head-nav">
+      <nav class="sy-head-links"><a data-presentlib-home="true" href="../../index.html">Home</a><a data-presentlib-playground="true" href="../../playground/">Playground</a></nav>
+      <div class="sy-head-extra flex items-center print:hidden"><form class="searchbox flex items-center" action="../search.html" method="get">
+  <input type="text" name="q" placeholder="Search" />
+  <kbd>/</kbd>
+</form><div class="sy-head-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div></div>
+    </div>
+    <div class="sy-head-actions flex items-center shrink-0 print:hidden"><button class="js-theme theme-switch flex items-center"
+data-aria-auto="Switch to light color mode"
+data-aria-light="Switch to dark color mode"
+data-aria-dark="Switch to auto color mode">
+<i class="i-lucide theme-icon"></i>
+</button><button class="md:hidden flex items-center js-menu" aria-label="Menu" type="button" aria-controls="head-nav" aria-expanded="false">
+        <div class="hamburger">
+          <span class="hamburger_1"></span>
+          <span class="hamburger_2"></span>
+          <span class="hamburger_3"></span>
+        </div>
+      </button>
+    </div>
+  </div>
+</div>
+<div class="sy-page sy-container flex mx-auto">
+  <aside id="lside" class="sy-lside md:w-72 md:shrink-0 print:hidden">
+    <div class="sy-lside-inner md:sticky">
+      <div class="sy-scrollbar p-6">
+        <div class="globaltoc" data-expand-depth="1"><p class="caption" role="heading" aria-level="3"><span class="caption-text">Guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">User guide</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="01-getting-started.html">1. Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="02-layout-and-styling.html">2. Layout and styling</a></li>
+<li class="toctree-l2 current"><a class="current reference internal" href="#">3. Content</a></li>
+<li class="toctree-l2"><a class="reference internal" href="04-data-visualization.html">4. Data visualization</a></li>
+<li class="toctree-l2"><a class="reference internal" href="05-data-driven-decks.html">5. Data-driven decks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="06-structure-and-presentation.html">6. Structure and presentation behavior</a></li>
+<li class="toctree-l2"><a class="reference internal" href="07-templates-and-reuse.html">7. Templates and reuse</a></li>
+<li class="toctree-l2"><a class="reference internal" href="08-integration.html">8. Integration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="09-quality-and-pitfalls.html">9. Quality, accessibility and pitfalls</a></li>
+<li class="toctree-l2"><a class="reference internal" href="10-cookbook.html">10. Cookbook</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Using presentlib</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground.html">Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../html-reference.html">HTML Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../transitions.html">Slide transitions</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../animations.html">PowerPoint object animations</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../diagram-providers.html">Diagram providers</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../css-reference.html">CSS Reference</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../js-templates.html">JavaScript and Templates</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../api-reference.html">API Reference</a></li>
+</ul>
+<p class="caption" role="heading" aria-level="3"><span class="caption-text">Contributing</span></p>
+<ul>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-architecture.html">presentlib Rust Architecture &amp; Distribution Guide</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-architecture.html">Playground architecture</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-security.html">Playground security</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-fonts.html">Web Fonts and Preview Fidelity in presentlib Playground</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../playground-wasm-build.html">Building the playground WebAssembly package</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../rust-api.html">Rust API</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../extending.html">Extending presentlib</a></li>
+<li class="toctree-l1 _expand"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="lside-overlay js-menu" role="button" aria-label="Close left sidebar" aria-controls="lside" aria-expanded="false"></div>
+  <aside id="rside" class="sy-rside pb-3 w-64 shrink-0 order-last">
+    <button class="rside-close js-menu xl:hidden" aria-label="Close Table of Contents" type="button" aria-controls="rside" aria-expanded="false">
+      <i class="i-lucide close"></i>
+    </button>
+    <div class="sy-scrollbar sy-rside-inner px-6 xl:top-16 xl:sticky xl:pl-0 pt-6 pb-4"><div class="localtoc"><h3>On this page</h3><ul>
+<li><a class="reference internal" href="#what-becomes-what">What becomes what</a></li>
+<li><a class="reference internal" href="#headings-text-styles-and-inline-markup">Headings, text styles, and inline markup</a><ul>
+<li><a class="reference internal" href="#problem">Problem</a></li>
+<li><a class="reference internal" href="#minimal-example">Minimal example</a></li>
+<li><a class="reference internal" href="#full-example">Full example</a></li>
+<li><a class="reference internal" href="#how-it-works">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#lists-and-nested-levels">Lists and nested levels</a><ul>
+<li><a class="reference internal" href="#id1">Problem</a></li>
+<li><a class="reference internal" href="#id2">Minimal example</a></li>
+<li><a class="reference internal" href="#id3">Full example</a></li>
+<li><a class="reference internal" href="#id4">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#code-blocks-and-syntax-highlighting">Code blocks and syntax highlighting</a><ul>
+<li><a class="reference internal" href="#id5">Problem</a></li>
+<li><a class="reference internal" href="#id6">Minimal example</a></li>
+<li><a class="reference internal" href="#id7">Full example</a></li>
+<li><a class="reference internal" href="#id8">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mathematical-formulas">Mathematical formulas</a><ul>
+<li><a class="reference internal" href="#id9">Problem</a></li>
+<li><a class="reference internal" href="#id10">Minimal example</a></li>
+<li><a class="reference internal" href="#id11">Full example</a></li>
+<li><a class="reference internal" href="#id12">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#images-fitting-modes-and-cropping">Images, fitting modes, and cropping</a><ul>
+<li><a class="reference internal" href="#id13">Problem</a></li>
+<li><a class="reference internal" href="#id14">Minimal example</a></li>
+<li><a class="reference internal" href="#id15">Full example</a></li>
+<li><a class="reference internal" href="#id16">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#vector-graphics-and-icons">Vector graphics and icons</a><ul>
+<li><a class="reference internal" href="#id17">Problem</a></li>
+<li><a class="reference internal" href="#id18">Minimal example</a></li>
+<li><a class="reference internal" href="#id19">Full example</a></li>
+<li><a class="reference internal" href="#id20">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#native-shapes-and-connectors">Native shapes and connectors</a><ul>
+<li><a class="reference internal" href="#id21">Problem</a></li>
+<li><a class="reference internal" href="#id22">Minimal example</a></li>
+<li><a class="reference internal" href="#id23">Full example</a></li>
+<li><a class="reference internal" href="#id24">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#mermaid-diagrams">Mermaid diagrams</a><ul>
+<li><a class="reference internal" href="#id25">Problem</a></li>
+<li><a class="reference internal" href="#id26">Minimal example</a></li>
+<li><a class="reference internal" href="#id27">Full example</a></li>
+<li><a class="reference internal" href="#id28">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#before-and-after-manual-shapes-vs-mermaid-diagrams">Before and after: Manual shapes vs. Mermaid diagrams</a><ul>
+<li><a class="reference internal" href="#comparison">Comparison</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#embedded-audio-and-video">Embedded audio and video</a><ul>
+<li><a class="reference internal" href="#id29">Problem</a></li>
+<li><a class="reference internal" href="#id30">Full example</a></li>
+<li><a class="reference internal" href="#how-to-run-the-media-example">How to run the media example</a></li>
+<li><a class="reference internal" href="#id31">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#custom-fonts-and-font-embedding">Custom fonts and font embedding</a><ul>
+<li><a class="reference internal" href="#id32">Problem</a></li>
+<li><a class="reference internal" href="#id33">Minimal example</a></li>
+<li><a class="reference internal" href="#id34">How it works</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#edge-cases-and-important-considerations">Edge cases and important considerations</a></li>
+<li><a class="reference internal" href="#see-also">See also</a></li>
+</ul>
+</div><div id="ethical-ad-placement" data-ea-publisher="readthedocs"></div></div>
+  </aside>
+  <div class="rside-overlay js-menu" role="button" aria-label="Close Table of Contents" aria-controls="rside" aria-expanded="false"></div>
+  <main class="sy-main w-full max-sm:max-w-full print:pt-6">
+<div class="sy-breadcrumbs" role="navigation">
+  <div class="sy-breadcrumbs-inner flex items-center">
+    <div class="md:hidden mr-3">
+      <button class="js-menu" aria-label="Menu" type="button" aria-controls="lside" aria-expanded="false">
+        <i class="i-lucide menu"></i>
+      </button>
+    </div>
+    <ol class="flex-1" itemscope itemtype="https://schema.org/BreadcrumbList"><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="../index.html"><span itemprop="name">presentlib</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="1" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <a itemprop="item" href="index.html"><span itemprop="name">User guide</span></a>
+        <span>/</span>
+        <meta itemprop="position" content="2" />
+      </li><li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+        <strong itemprop="name">3. Content</strong>
+        <meta itemprop="position" content="3" />
+      </li></ol>
+    <div class="xl:hidden ml-1">
+      <button class="js-menu" aria-label="Show table of contents" type="button" aria-controls="rside"
+        aria-expanded="false">
+        <i class="i-lucide outdent"></i>
+      </button>
+    </div>
+  </div>
+</div><div class="flex flex-col break-words justify-between">
+      <div class="relative min-w-0 max-w-6xl px-6 pb-6 pt-8 xl:px-12">
+  <article class="yue" role="main">
+          <section id="content">
+<span id="3-content"></span><h1>3. Content<a class="headerlink" href="#content" title="Link to this heading">#</a></h1>
+<p>This chapter covers the content primitives available in presentlib: rich text, lists, syntax-highlighted code blocks, mathematical equations, images, vector graphics, icons, native shapes with dynamic connectors, Mermaid diagrams, embedded audio and video, and custom fonts. For every element, presentlib compiles HTML markup into native, editable PowerPoint objects wherever possible rather than static screenshots.</p>
+<ul class="simple">
+<li><p><a class="reference internal" href="#what-becomes-what">What becomes what</a></p></li>
+<li><p><a class="reference internal" href="#headings-text-styles-and-inline-markup">Headings, text styles, and inline markup</a></p></li>
+<li><p><a class="reference internal" href="#lists-and-nested-levels">Lists and nested levels</a></p></li>
+<li><p><a class="reference internal" href="#code-blocks-and-syntax-highlighting">Code blocks and syntax highlighting</a></p></li>
+<li><p><a class="reference internal" href="#mathematical-formulas">Mathematical formulas</a></p></li>
+<li><p><a class="reference internal" href="#images-fitting-modes-and-cropping">Images, fitting modes, and cropping</a></p></li>
+<li><p><a class="reference internal" href="#vector-graphics-and-icons">Vector graphics and icons</a></p></li>
+<li><p><a class="reference internal" href="#native-shapes-and-connectors">Native shapes and connectors</a></p></li>
+<li><p><a class="reference internal" href="#mermaid-diagrams">Mermaid diagrams</a></p></li>
+<li><p><a class="reference internal" href="#before-and-after-manual-shapes-vs-mermaid-diagrams">Before and after: Manual shapes vs. Mermaid diagrams</a></p></li>
+<li><p><a class="reference internal" href="#embedded-audio-and-video">Embedded audio and video</a></p></li>
+<li><p><a class="reference internal" href="#custom-fonts-and-font-embedding">Custom fonts and font embedding</a></p></li>
+<li><p><a class="reference internal" href="#edge-cases-and-important-considerations">Edge cases and important considerations</a></p></li>
+<li><p><a class="reference internal" href="#see-also">See also</a></p></li>
+</ul>
+<p>All slides in this chapter come from <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.8.0/examples/guide/03-content/deck.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/03-content/deck.html</span></code></a> and <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.8.0/examples/guide/03-content/media/deck.html"><code class="docutils literal notranslate"><span class="pre">examples/guide/03-content/media/deck.html</span></code></a>.</p>
+<section id="what-becomes-what">
+<h2>What becomes what<a class="headerlink" href="#what-becomes-what" title="Link to this heading">#</a></h2>
+<pre  class="mermaid">
+        flowchart TD
+  subgraph HTML[HTML Source Elements]
+    T[Text: h1-h3, p, span, ul, ol]
+    C[Code: codeblock, pre code]
+    M[Math: math, m]
+    I[Images and Vectors: img, svg, icon]
+    S[Shapes and Flows: shape, connector, diagram]
+    A[Media: audio, video]
+  end
+
+  subgraph Compiler[presentlib Compiler]
+    Parser[HTML and CSS Parser] --&gt; Layout[Box and Glyph Layout Engine]
+  end
+
+  subgraph PPTX[Native PowerPoint OpenXML]
+    PT[Native Text Frames and Formatted Runs]
+    PC[Syntax-Highlighted Code Shapes]
+    PM[Rendered LaTeX Equation Objects]
+    PI[Native Picture Shapes and asvg Vector Blips]
+    PS[Native Preset Shapes and Glued Connectors]
+    PA[Embedded Media Objects with Poster Frames]
+  end
+
+  T --&gt; Parser
+  C --&gt; Parser
+  M --&gt; Parser
+  I --&gt; Parser
+  S --&gt; Parser
+  A --&gt; Parser
+
+  Layout --&gt; PT
+  Layout --&gt; PC
+  Layout --&gt; PM
+  Layout --&gt; PI
+  Layout --&gt; PS
+  Layout --&gt; PA
+    </pre><p>When presentlib builds a <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> presentation, it maps each HTML element to an OpenXML construct:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>HTML Element</p></th>
+<th class="head"><p>PowerPoint Representation</p></th>
+<th class="head"><p>Editability</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;h1&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;h2&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;h3&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;p&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;span&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ul&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code></p></td>
+<td><p>Native text frames, paragraphs, and formatted text runs</p></td>
+<td><p>Fully editable text</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;codeblock&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;pre&gt;&lt;code&gt;</span></code></p></td>
+<td><p>Native shapes with syntax-highlighted text runs</p></td>
+<td><p>Fully editable code and titles</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;math&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;m&gt;</span></code></p></td>
+<td><p>Native equation objects generated from LaTeX source</p></td>
+<td><p>Rendered formula</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;img&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;image&gt;</span></code></p></td>
+<td><p>Native picture shapes with crop and clip geometry</p></td>
+<td><p>Scalable picture</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;svg&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;icon&gt;</span></code></p></td>
+<td><p>Native SVG vector graphic (<code class="docutils literal notranslate"><span class="pre">asvg:svgBlip</span></code>) with PNG fallback</p></td>
+<td><p>Vector in modern Office, raster in legacy</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;shape&gt;</span></code></p></td>
+<td><p>Native geometric preset shapes with text labels</p></td>
+<td><p>Fully editable shapes and labels</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;connector&gt;</span></code></p></td>
+<td><p>Native connector lines bound to shape attachment points</p></td>
+<td><p>Glued lines that move with shapes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code></p></td>
+<td><p>Native shapes and connectors laid out automatically</p></td>
+<td><p>Fully editable nodes and labels</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">&lt;audio&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;video&gt;</span></code></p></td>
+<td><p>Embedded media objects with poster cards</p></td>
+<td><p>Playable media in PowerPoint</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code></p></td>
+<td><p>Embedded font data (<code class="docutils literal notranslate"><span class="pre">ppt/fonts/*.fntdata</span></code>)</p></td>
+<td><p>Embedded typeface across machines</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="headings-text-styles-and-inline-markup">
+<h2>Headings, text styles, and inline markup<a class="headerlink" href="#headings-text-styles-and-inline-markup" title="Link to this heading">#</a></h2>
+<section id="problem">
+<h3>Problem<a class="headerlink" href="#problem" title="Link to this heading">#</a></h3>
+<p>Slide typography requires clear visual hierarchy, inline color accents, super/subscripts, and internal navigation links without creating dozens of manually aligned text boxes.</p>
+</section>
+<section id="minimal-example">
+<h3>Minimal example<a class="headerlink" href="#minimal-example" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Revenue grew <span class="p">&lt;</span><span class="nt">b</span> <span class="na">color</span><span class="o">=</span><span class="s">"green"</span><span class="p">&gt;</span>+18%<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span> in Q4<span class="p">&lt;</span><span class="nt">sup</span><span class="p">&gt;</span>1<span class="p">&lt;/</span><span class="nt">sup</span><span class="p">&gt;</span> with <span class="p">&lt;</span><span class="nt">i</span><span class="p">&gt;</span>no<span class="p">&lt;/</span><span class="nt">i</span><span class="p">&gt;</span> cost increases.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="full-example">
+<h3>Full example<a class="headerlink" href="#full-example" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Text and inline formatting"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"kicker"</span><span class="p">&gt;</span>Typography<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Rich text and inline markup<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="4">
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span> <span class="na">align</span><span class="o">=</span><span class="s">"start"</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="7">      <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>Inline formatting elements<span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="8">      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Text supports <span class="p">&lt;</span><span class="nt">b</span><span class="p">&gt;</span>bold<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span>, <span class="p">&lt;</span><span class="nt">i</span><span class="p">&gt;</span>italic<span class="p">&lt;/</span><span class="nt">i</span><span class="p">&gt;</span>, <span class="p">&lt;</span><span class="nt">u</span><span class="p">&gt;</span>underline<span class="p">&lt;/</span><span class="nt">u</span><span class="p">&gt;</span>, <span class="p">&lt;</span><span class="nt">s</span><span class="p">&gt;</span>strikethrough<span class="p">&lt;/</span><span class="nt">s</span><span class="p">&gt;</span>, and <span class="p">&lt;</span><span class="nt">code</span><span class="p">&gt;</span>inline_code()<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="9">      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Highlights use <span class="p">&lt;</span><span class="nt">mark</span> <span class="na">bg</span><span class="o">=</span><span class="s">"#FFF1A8"</span><span class="p">&gt;</span>custom background colors<span class="p">&lt;/</span><span class="nt">mark</span><span class="p">&gt;</span>, and metrics take <span class="p">&lt;</span><span class="nt">sup</span><span class="p">&gt;</span>superscript<span class="p">&lt;/</span><span class="nt">sup</span><span class="p">&gt;</span> or <span class="p">&lt;</span><span class="nt">sub</span><span class="p">&gt;</span>subscripts<span class="p">&lt;/</span><span class="nt">sub</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Runs support <span class="p">&lt;</span><span class="nt">span</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span><span class="p">&gt;</span>theme color tokens<span class="p">&lt;/</span><span class="nt">span</span><span class="p">&gt;</span> or <span class="p">&lt;</span><span class="nt">b</span> <span class="na">color</span><span class="o">=</span><span class="s">"#008060"</span><span class="p">&gt;</span>direct hex values<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="11">      <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Jump to <span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"#Code and math"</span><span class="p">&gt;</span>slide 3<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span> or open <span class="p">&lt;</span><span class="nt">a</span> <span class="na">href</span><span class="o">=</span><span class="s">"https://example.com"</span><span class="p">&gt;</span>external documentation<span class="p">&lt;/</span><span class="nt">a</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="12">    <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="13">
+</span><span data-line="14">    <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="15">      <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>Text styles and slide counters<span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="16">      <span class="p">&lt;</span><span class="nt">p</span> <span class="na">text-style</span><span class="o">=</span><span class="s">"lead"</span><span class="p">&gt;</span>Lead paragraphs provide emphasis above standard body copy.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="17">      <span class="p">&lt;</span><span class="nt">p</span> <span class="na">text-style</span><span class="o">=</span><span class="s">"small"</span><span class="p">&gt;</span>Small text works for disclaimers and secondary notes.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="18">      <span class="p">&lt;</span><span class="nt">p</span> <span class="na">text-style</span><span class="o">=</span><span class="s">"caption"</span><span class="p">&gt;</span>Captions provide muted annotations beneath figures.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="19">      <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Slide <span class="p">&lt;</span><span class="nt">slide-number</span> <span class="p">/&gt;</span> of <span class="p">&lt;</span><span class="nt">slide-count</span> <span class="p">/&gt;</span> <span class="ni">&amp;mdash;</span> counters update automatically.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="20">    <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="21">  <span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="22"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="how-it-works">
+<h3>How it works<a class="headerlink" href="#how-it-works" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Inline markup:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;b&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;strong&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;i&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;em&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;u&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;s&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;del&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;code&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;mark&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;sup&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;sub&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;small&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;kbd&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;samp&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;var&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ins&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;abbr&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;cite&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;q&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;time&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;wbr&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;a&gt;</span></code> can be nested inside any text container. Block-level <code class="docutils literal notranslate"><span class="pre">&lt;a</span> <span class="pre">href</span> <span class="pre">title&gt;</span></code> wrapping containers or images also emits native PowerPoint hyperlinks with tooltips.</p></li>
+<li><p><strong>Semantic headings &amp; containers:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;h4&gt;</span></code>–<code class="docutils literal notranslate"><span class="pre">&lt;h6&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;blockquote&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;figure&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;figcaption&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;dl&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;dt&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;dd&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;header&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;footer&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;main&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;article&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;aside&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;nav&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;address&gt;</span></code> are supported natively, alongside HTML5 widgets (<code class="docutils literal notranslate"><span class="pre">&lt;progress&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;meter&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;picture&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;source&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;fieldset&gt;</span></code>/<code class="docutils literal notranslate"><span class="pre">&lt;legend&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;input</span> <span class="pre">type=&quot;checkbox&quot;&gt;</span></code> / <code class="docutils literal notranslate"><span class="pre">&lt;label&gt;</span></code>). See <a class="reference external" href="https://github.com/Siddharthgolecha/presentlib/blob/v0.8.0/examples/v060_features.html"><code class="docutils literal notranslate"><span class="pre">examples/v060_features.html</span></code></a>.</p></li>
+<li><p><strong>Color runs:</strong> Add <code class="docutils literal notranslate"><span class="pre">color=&quot;token&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">style=&quot;color:</span> <span class="pre">#hex&quot;</span></code> to any inline element to format specific text runs without breaking paragraph flow.</p></li>
+<li><p><strong>Text styles:</strong> The <code class="docutils literal notranslate"><span class="pre">text-style</span></code> attribute (or <code class="docutils literal notranslate"><span class="pre">variant</span></code>) applies built-in typography presets: <code class="docutils literal notranslate"><span class="pre">display</span></code> (44pt bold), <code class="docutils literal notranslate"><span class="pre">title</span></code> (34pt bold), <code class="docutils literal notranslate"><span class="pre">h1</span></code> (28pt bold), <code class="docutils literal notranslate"><span class="pre">h2</span></code> (20pt semibold), <code class="docutils literal notranslate"><span class="pre">h3</span></code> (16pt semibold), <code class="docutils literal notranslate"><span class="pre">subtitle</span></code> (18pt muted), <code class="docutils literal notranslate"><span class="pre">lead</span></code> (16pt), <code class="docutils literal notranslate"><span class="pre">body</span></code> (14pt), <code class="docutils literal notranslate"><span class="pre">small</span></code> (12pt muted), <code class="docutils literal notranslate"><span class="pre">caption</span></code> (10.5pt muted), <code class="docutils literal notranslate"><span class="pre">label</span></code> (11pt semibold), <code class="docutils literal notranslate"><span class="pre">stat</span></code> (40pt bold), and <code class="docutils literal notranslate"><span class="pre">stat_label</span></code> (13pt muted).</p></li>
+<li><p><strong>Hyperlinks:</strong> <code class="docutils literal notranslate"><span class="pre">href</span></code> values starting with <code class="docutils literal notranslate"><span class="pre">#</span></code> target slides by name (<code class="docutils literal notranslate"><span class="pre">#Code</span> <span class="pre">and</span> <span class="pre">math</span></code>) or 1-based index (<code class="docutils literal notranslate"><span class="pre">#slide-3</span></code>). Standard URLs create external hyperlinks.</p></li>
+<li><p><strong>Slide counters:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;slide-number</span> <span class="pre">/&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;slide-count</span> <span class="pre">/&gt;</span></code> emit native PowerPoint field codes that dynamically display the current slide number and deck total.</p></li>
+<li><p><strong>Fitting and wrapping:</strong> By default, text wraps at the boundary of its container. Add <code class="docutils literal notranslate"><span class="pre">wrap=&quot;false&quot;</span></code> to prevent line breaks, or <code class="docutils literal notranslate"><span class="pre">autofit</span></code> to automatically downscale font size when text exceeds its container bounds.</p></li>
+</ul>
+<p><img alt="Rich text and inline typography preview" src="../_images/rich-text.png" />
+<em>Slide preview rendered by presentlib, showing rich text runs, inline highlights, external hyperlinks, and dynamic slide counters.</em></p>
+</section>
+</section>
+<section id="lists-and-nested-levels">
+<h2>Lists and nested levels<a class="headerlink" href="#lists-and-nested-levels" title="Link to this heading">#</a></h2>
+<section id="id1">
+<span id="problem-1"></span><h3>Problem<a class="headerlink" href="#id1" title="Link to this heading">#</a></h3>
+<p>Outlines, procedures, and agenda items need precise bullet styling, custom numbering, and clean indentation across nested levels.</p>
+</section>
+<section id="id2">
+<span id="minimal-example-1"></span><h3>Minimal example<a class="headerlink" href="#id2" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">ul</span> <span class="na">marker</span><span class="o">=</span><span class="s">"dash"</span> <span class="na">item-gap</span><span class="o">=</span><span class="s">"4pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Parse input files<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Compile layout<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="4"><span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id3">
+<span id="full-example-1"></span><h3>Full example<a class="headerlink" href="#id3" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span> <span class="na">align</span><span class="o">=</span><span class="s">"start"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>Custom markers and spacing<span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">ul</span> <span class="na">marker</span><span class="o">=</span><span class="s">"dash"</span> <span class="na">item-gap</span><span class="o">=</span><span class="s">"6pt"</span><span class="p">&gt;</span>
+</span><span data-line="5">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>Dash markers<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span> with custom item spacing<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="6">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>HTML parsing<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span> creates native text frames<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="7">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;&lt;</span><span class="nt">b</span><span class="p">&gt;</span>Layout engine<span class="p">&lt;/</span><span class="nt">b</span><span class="p">&gt;</span> computes exact boundaries<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Marker options: <span class="p">&lt;</span><span class="nt">code</span><span class="p">&gt;</span>bullet<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;</span>, <span class="p">&lt;</span><span class="nt">code</span><span class="p">&gt;</span>number<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;</span>, <span class="p">&lt;</span><span class="nt">code</span><span class="p">&gt;</span>dash<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;</span>, or <span class="p">&lt;</span><span class="nt">code</span><span class="p">&gt;</span>none<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;</span>.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="11">
+</span><span data-line="12">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="13">    <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>Ordered and nested levels<span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="14">    <span class="p">&lt;</span><span class="nt">ol</span> <span class="na">item-gap</span><span class="o">=</span><span class="s">"4pt"</span><span class="p">&gt;</span>
+</span><span data-line="15">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Compile HTML template<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="16">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Execute pipeline stages:
+</span><span data-line="17">        <span class="p">&lt;</span><span class="nt">ul</span> <span class="na">marker</span><span class="o">=</span><span class="s">"bullet"</span> <span class="na">item-gap</span><span class="o">=</span><span class="s">"3pt"</span><span class="p">&gt;</span>
+</span><span data-line="18">          <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Parse DOM and CSS cascade<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="19">          <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Measure text and layout trees<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="20">        <span class="p">&lt;/</span><span class="nt">ul</span><span class="p">&gt;</span>
+</span><span data-line="21">      <span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="22">      <span class="p">&lt;</span><span class="nt">li</span><span class="p">&gt;</span>Package native OpenXML presentation<span class="p">&lt;/</span><span class="nt">li</span><span class="p">&gt;</span>
+</span><span data-line="23">    <span class="p">&lt;/</span><span class="nt">ol</span><span class="p">&gt;</span>
+</span><span data-line="24">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="25"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id4">
+<span id="how-it-works-1"></span><h3>How it works<a class="headerlink" href="#id4" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>List tags:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;ul&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;bullets&gt;</span></code> (containing <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> elements), and definition lists (<code class="docutils literal notranslate"><span class="pre">&lt;dl&gt;</span></code> with <code class="docutils literal notranslate"><span class="pre">&lt;dt&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;dd&gt;</span></code>). <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code> supports <code class="docutils literal notranslate"><span class="pre">start</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code> (<code class="docutils literal notranslate"><span class="pre">1</span></code>, <code class="docutils literal notranslate"><span class="pre">a</span></code>, <code class="docutils literal notranslate"><span class="pre">A</span></code>, <code class="docutils literal notranslate"><span class="pre">i</span></code>, <code class="docutils literal notranslate"><span class="pre">I</span></code>), and <code class="docutils literal notranslate"><span class="pre">reversed</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> supports <code class="docutils literal notranslate"><span class="pre">value</span></code>.</p></li>
+<li><p><strong>Markers:</strong> The <code class="docutils literal notranslate"><span class="pre">marker</span></code> attribute accepts <code class="docutils literal notranslate"><span class="pre">bullet</span></code> (default for <code class="docutils literal notranslate"><span class="pre">&lt;ul&gt;</span></code>), <code class="docutils literal notranslate"><span class="pre">number</span></code> (default for <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code>), <code class="docutils literal notranslate"><span class="pre">dash</span></code>, or <code class="docutils literal notranslate"><span class="pre">none</span></code>, or CSS <code class="docutils literal notranslate"><span class="pre">list-style-type</span></code> / <code class="docutils literal notranslate"><span class="pre">list-style</span></code>.</p></li>
+<li><p><strong>Spacing:</strong> <code class="docutils literal notranslate"><span class="pre">item-gap</span></code> (or <code class="docutils literal notranslate"><span class="pre">gap</span></code>) controls vertical spacing between list items, and <code class="docutils literal notranslate"><span class="pre">indent</span></code> sets the tab stop width (default <code class="docutils literal notranslate"><span class="pre">16pt</span></code>).</p></li>
+<li><p><strong>Nesting:</strong> Placing a <code class="docutils literal notranslate"><span class="pre">&lt;ul&gt;</span></code> or <code class="docutils literal notranslate"><span class="pre">&lt;ol&gt;</span></code> inside an <code class="docutils literal notranslate"><span class="pre">&lt;li&gt;</span></code> increases the outline depth and applies appropriate secondary bullet styling.</p></li>
+</ul>
+</section>
+</section>
+<section id="code-blocks-and-syntax-highlighting">
+<h2>Code blocks and syntax highlighting<a class="headerlink" href="#code-blocks-and-syntax-highlighting" title="Link to this heading">#</a></h2>
+<section id="id5">
+<span id="problem-2"></span><h3>Problem<a class="headerlink" href="#id5" title="Link to this heading">#</a></h3>
+<p>Displaying source code in technical presentations usually requires pasting formatted HTML or static screenshots that cannot be edited or adjusted later.</p>
+</section>
+<section id="id6">
+<span id="minimal-example-2"></span><h3>Minimal example<a class="headerlink" href="#id6" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">codeblock</span> <span class="na">lang</span><span class="o">=</span><span class="s">"rust"</span> <span class="na">line-numbers</span> <span class="na">highlight</span><span class="o">=</span><span class="s">"2"</span><span class="p">&gt;</span>
+</span><span data-line="2">  fn main() {
+</span><span data-line="3">      println!("Hello world");
+</span><span data-line="4">  }
+</span><span data-line="5"><span class="p">&lt;/</span><span class="nt">codeblock</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id7">
+<span id="full-example-2"></span><h3>Full example<a class="headerlink" href="#id7" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">codeblock</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">lang</span><span class="o">=</span><span class="s">"rust"</span> <span class="na">title</span><span class="o">=</span><span class="s">"src/transform.rs"</span> <span class="na">line-numbers</span> <span class="na">highlight</span><span class="o">=</span><span class="s">"3-4"</span><span class="p">&gt;</span>
+</span><span data-line="2">  pub fn calculate_metrics(values: <span class="err">&amp;</span>[f64]) -&gt; Summary {
+</span><span data-line="3">      let total: f64 = values.iter().sum();
+</span><span data-line="4">      let mean = total / values.len() as f64;
+</span><span data-line="5">      Summary { total, mean }
+</span><span data-line="6">  }
+</span><span data-line="7"><span class="p">&lt;/</span><span class="nt">codeblock</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id8">
+<span id="how-it-works-2"></span><h3>How it works<a class="headerlink" href="#id8" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Tokenizer:</strong> presentlib includes a zero-dependency built-in syntax highlighter supporting <code class="docutils literal notranslate"><span class="pre">rust</span></code>, <code class="docutils literal notranslate"><span class="pre">python</span></code>, <code class="docutils literal notranslate"><span class="pre">javascript</span></code>, <code class="docutils literal notranslate"><span class="pre">typescript</span></code>, <code class="docutils literal notranslate"><span class="pre">html</span></code>, <code class="docutils literal notranslate"><span class="pre">css</span></code>, <code class="docutils literal notranslate"><span class="pre">json</span></code>, <code class="docutils literal notranslate"><span class="pre">bash</span></code>, <code class="docutils literal notranslate"><span class="pre">sql</span></code>, <code class="docutils literal notranslate"><span class="pre">yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">toml</span></code>, <code class="docutils literal notranslate"><span class="pre">go</span></code>, <code class="docutils literal notranslate"><span class="pre">c</span></code>, <code class="docutils literal notranslate"><span class="pre">cpp</span></code>, and <code class="docutils literal notranslate"><span class="pre">java</span></code>.</p></li>
+<li><p><strong>Alternative tag:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;pre&gt;&lt;code</span> <span class="pre">class=&quot;language-rust&quot;&gt;...&lt;/code&gt;&lt;/pre&gt;</span></code> is fully supported as an alias for <code class="docutils literal notranslate"><span class="pre">&lt;codeblock</span> <span class="pre">lang=&quot;rust&quot;&gt;</span></code>.</p></li>
+<li><p><strong>Title header:</strong> Adding <code class="docutils literal notranslate"><span class="pre">title=&quot;filename.rs&quot;</span></code> renders a distinct title bar above the code block.</p></li>
+<li><p><strong>Line numbers:</strong> Add <code class="docutils literal notranslate"><span class="pre">line-numbers</span></code> (or <code class="docutils literal notranslate"><span class="pre">line-numbers=&quot;true&quot;</span></code>) to show right-aligned line numbers.</p></li>
+<li><p><strong>Line highlighting:</strong> <code class="docutils literal notranslate"><span class="pre">highlight=&quot;3-4&quot;</span></code> (or comma-separated <code class="docutils literal notranslate"><span class="pre">highlight=&quot;1,3-5&quot;</span></code>) applies a subtle highlight tint behind key lines.</p></li>
+<li><p><strong>Theme control:</strong> <code class="docutils literal notranslate"><span class="pre">theme=&quot;light&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">theme=&quot;dark&quot;</span></code> overrides the inherited deck theme colors for code syntax.</p></li>
+<li><p><strong>Raw text parsing:</strong> Code blocks are parsed as raw text. Characters such as <code class="docutils literal notranslate"><span class="pre">&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&amp;</span></code> do not require entity escaping. Initial indentation matching surrounding HTML is automatically stripped while preserving relative indentation.</p></li>
+</ul>
+</section>
+</section>
+<section id="mathematical-formulas">
+<h2>Mathematical formulas<a class="headerlink" href="#mathematical-formulas" title="Link to this heading">#</a></h2>
+<section id="id9">
+<span id="problem-3"></span><h3>Problem<a class="headerlink" href="#id9" title="Link to this heading">#</a></h3>
+<p>Mathematical formulas need to render crisply at any presentation scale with standard LaTeX syntax.</p>
+</section>
+<section id="id10">
+<span id="minimal-example-3"></span><h3>Minimal example<a class="headerlink" href="#id10" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">math</span><span class="p">&gt;</span>E = mc^2<span class="p">&lt;/</span><span class="nt">math</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id11">
+<span id="full-example-3"></span><h3>Full example<a class="headerlink" href="#id11" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"10pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>Equations from LaTeX<span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Display equation block:<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">math</span><span class="p">&gt;</span>\sigma = \sqrt{\frac{1}{N} \sum_{i=1}^{N} (x_i - \mu)^2}<span class="p">&lt;/</span><span class="nt">math</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Inline formula: calculate <span class="p">&lt;</span><span class="nt">m</span><span class="p">&gt;</span>E = mc^2<span class="p">&lt;/</span><span class="nt">m</span><span class="p">&gt;</span> or slope <span class="p">&lt;</span><span class="nt">m</span><span class="p">&gt;</span>\frac{\Delta y}{\Delta x}<span class="p">&lt;/</span><span class="nt">m</span><span class="p">&gt;</span> directly within body text.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id12">
+<span id="how-it-works-3"></span><h3>How it works<a class="headerlink" href="#id12" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Display math:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;math&gt;</span></code> renders a standalone, centered equation block.</p></li>
+<li><p><strong>Inline math:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;m&gt;</span></code> renders mathematical expressions inline within running paragraph text.</p></li>
+<li><p><strong>Raw text parsing:</strong> Mathematical content is parsed as raw text, so backslashes (such as <code class="docutils literal notranslate"><span class="pre">\frac</span></code> or <code class="docutils literal notranslate"><span class="pre">\sum</span></code>) do not require double escaping.</p></li>
+</ul>
+<p><img alt="Code blocks and mathematical formulas preview" src="../_images/code-and-math.png" />
+<em>Slide preview rendered by presentlib, showing syntax-highlighted Rust code with line numbers alongside LaTeX display equations.</em></p>
+</section>
+</section>
+<section id="images-fitting-modes-and-cropping">
+<h2>Images, fitting modes, and cropping<a class="headerlink" href="#images-fitting-modes-and-cropping" title="Link to this heading">#</a></h2>
+<section id="id13">
+<span id="problem-4"></span><h3>Problem<a class="headerlink" href="#id13" title="Link to this heading">#</a></h3>
+<p>Slide layouts often require images to fill specific dimensions, crop out unnecessary margins, or display as circular portraits without preprocessing image files in external graphic software.</p>
+</section>
+<section id="id14">
+<span id="minimal-example-4"></span><h3>Minimal example<a class="headerlink" href="#id14" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">img</span> <span class="na">src</span><span class="o">=</span><span class="s">"assets/sample.png"</span> <span class="na">fit</span><span class="o">=</span><span class="s">"cover"</span> <span class="na">width</span><span class="o">=</span><span class="s">"120pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"120pt"</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id15">
+<span id="full-example-4"></span><h3>Full example<a class="headerlink" href="#id15" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">img</span> <span class="na">class</span><span class="o">=</span><span class="s">"avatar"</span> <span class="na">src</span><span class="o">=</span><span class="s">"assets/sample.png"</span> <span class="na">fit</span><span class="o">=</span><span class="s">"cover"</span> <span class="na">width</span><span class="o">=</span><span class="s">"100pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"100pt"</span> <span class="p">/&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;&lt;</span><span class="nt">code</span><span class="p">&gt;</span>border-radius: 999pt<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="6">
+</span><span data-line="7">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="8">    <span class="p">&lt;</span><span class="nt">img</span> <span class="na">class</span><span class="o">=</span><span class="s">"rounded-pic"</span> <span class="na">src</span><span class="o">=</span><span class="s">"assets/sample.png"</span> <span class="na">fit</span><span class="o">=</span><span class="s">"cover"</span> <span class="na">crop</span><span class="o">=</span><span class="s">"10%, 10%, 10%, 10%"</span> <span class="na">width</span><span class="o">=</span><span class="s">"140pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"100pt"</span> <span class="p">/&gt;</span>
+</span><span data-line="9">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;&lt;</span><span class="nt">code</span><span class="p">&gt;</span>crop="10%, 10%, 10%, 10%"<span class="p">&lt;/</span><span class="nt">code</span><span class="p">&gt;&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="10">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="11"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">.</span><span class="nc">avatar</span><span class="w">      </span><span class="p">{</span><span class="w"> </span><span class="k">border-radius</span><span class="p">:</span><span class="w"> </span><span class="mi">999</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span><span data-line="2"><span class="p">.</span><span class="nc">rounded-pic</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">border-radius</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="kt">pt</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id16">
+<span id="how-it-works-4"></span><h3>How it works<a class="headerlink" href="#id16" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Source resolution:</strong> <code class="docutils literal notranslate"><span class="pre">src</span></code> resolves relative to the deck file location. Supported formats include PNG, JPEG, WebP, and SVG.</p></li>
+<li><p><strong>Fitting modes:</strong></p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">fit=&quot;contain&quot;</span></code> (default): Scales the image to fit entirely within the box while preserving aspect ratio.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fit=&quot;cover&quot;</span></code>: Scales the image to fill the entire box, clipping overflowing edges.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fit=&quot;stretch&quot;</span></code>: Stretches the image directly to the box width and height.</p></li>
+</ul>
+</li>
+<li><p><strong>Cropping:</strong> <code class="docutils literal notranslate"><span class="pre">crop=&quot;top,</span> <span class="pre">right,</span> <span class="pre">bottom,</span> <span class="pre">left&quot;</span></code> accepts percentage or fractional values (for example <code class="docutils literal notranslate"><span class="pre">crop=&quot;10%,</span> <span class="pre">10%,</span> <span class="pre">10%,</span> <span class="pre">10%&quot;</span></code>) to slice inwards from image edges before applying layout fitting.</p></li>
+<li><p><strong>Border radius:</strong> CSS <code class="docutils literal notranslate"><span class="pre">border-radius</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;img&gt;</span></code> clips the picture shape itself. Setting <code class="docutils literal notranslate"><span class="pre">border-radius:</span> <span class="pre">999pt</span></code> (or any radius greater than or equal to half the shorter side) clips the image to a perfect circle or ellipse.</p></li>
+</ul>
+</section>
+</section>
+<section id="vector-graphics-and-icons">
+<h2>Vector graphics and icons<a class="headerlink" href="#vector-graphics-and-icons" title="Link to this heading">#</a></h2>
+<section id="id17">
+<span id="problem-5"></span><h3>Problem<a class="headerlink" href="#id17" title="Link to this heading">#</a></h3>
+<p>Logos, icons, and custom vector diagrams must stay sharp when projected on high-resolution displays and when exported to PDF.</p>
+</section>
+<section id="id18">
+<span id="minimal-example-5"></span><h3>Minimal example<a class="headerlink" href="#id18" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">icon</span> <span class="na">name</span><span class="o">=</span><span class="s">"rocket"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">width</span><span class="o">=</span><span class="s">"32pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"32pt"</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id19">
+<span id="full-example-5"></span><h3>Full example<a class="headerlink" href="#id19" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">svg</span> <span class="na">width</span><span class="o">=</span><span class="s">"100pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"100pt"</span> <span class="na">viewBox</span><span class="o">=</span><span class="s">"0 0 24 24"</span><span class="p">&gt;</span>
+</span><span data-line="4">      <span class="p">&lt;</span><span class="nt">circle</span> <span class="na">cx</span><span class="o">=</span><span class="s">"12"</span> <span class="na">cy</span><span class="o">=</span><span class="s">"12"</span> <span class="na">r</span><span class="o">=</span><span class="s">"10"</span> <span class="na">fill</span><span class="o">=</span><span class="s">"#0F62FE"</span> <span class="p">/&gt;</span>
+</span><span data-line="5">      <span class="p">&lt;</span><span class="nt">polygon</span> <span class="na">points</span><span class="o">=</span><span class="s">"10,8 16,12 10,16"</span> <span class="na">fill</span><span class="o">=</span><span class="s">"#ffffff"</span> <span class="p">/&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;/</span><span class="nt">svg</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Native SVG vector<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="9">
+</span><span data-line="10">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span><span class="p">&gt;</span>
+</span><span data-line="11">    <span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"12pt"</span><span class="p">&gt;</span>
+</span><span data-line="12">      <span class="p">&lt;</span><span class="nt">icon</span> <span class="na">name</span><span class="o">=</span><span class="s">"rocket"</span> <span class="na">color</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">width</span><span class="o">=</span><span class="s">"36pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"36pt"</span> <span class="p">/&gt;</span>
+</span><span data-line="13">      <span class="p">&lt;</span><span class="nt">icon</span> <span class="na">name</span><span class="o">=</span><span class="s">"check-circle"</span> <span class="na">color</span><span class="o">=</span><span class="s">"green"</span> <span class="na">width</span><span class="o">=</span><span class="s">"36pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"36pt"</span> <span class="p">/&gt;</span>
+</span><span data-line="14">      <span class="p">&lt;</span><span class="nt">icon</span> <span class="na">name</span><span class="o">=</span><span class="s">"bar-chart-2"</span> <span class="na">color</span><span class="o">=</span><span class="s">"purple"</span> <span class="na">width</span><span class="o">=</span><span class="s">"36pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"36pt"</span> <span class="p">/&gt;</span>
+</span><span data-line="15">    <span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="16">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Lucide icon glyphs<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="17">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="18"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id20">
+<span id="how-it-works-5"></span><h3>How it works<a class="headerlink" href="#id20" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Inline SVG:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;svg&gt;</span></code> elements are packaged directly into the presentation bundle under <code class="docutils literal notranslate"><span class="pre">ppt/media/*.svg</span></code> and linked via <code class="docutils literal notranslate"><span class="pre">asvg:svgBlip</span></code>. Microsoft 365 and PowerPoint 2019 render the vector cleanly at any zoom level.</p></li>
+<li><p><strong>SVG raster fallback:</strong> For legacy viewers that do not support embedded SVG blips, presentlib generates an automated PNG fallback using a built-in rasterizer supporting paths, polylines, polygons, rectangles, circles, and lines, with group styles and transforms.</p></li>
+<li><p><strong>Built-in icons:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;icon&gt;</span></code> provides access to roughly 80 built-in Lucide vector icons (such as <code class="docutils literal notranslate"><span class="pre">rocket</span></code>, <code class="docutils literal notranslate"><span class="pre">check-circle</span></code>, <code class="docutils literal notranslate"><span class="pre">bar-chart-2</span></code>, <code class="docutils literal notranslate"><span class="pre">server</span></code>, <code class="docutils literal notranslate"><span class="pre">database</span></code>, <code class="docutils literal notranslate"><span class="pre">shield</span></code>, <code class="docutils literal notranslate"><span class="pre">user</span></code>, <code class="docutils literal notranslate"><span class="pre">settings</span></code>).</p></li>
+<li><p><strong>Icon styling:</strong> Icons inherit the current text color by default or accept explicit <code class="docutils literal notranslate"><span class="pre">color</span></code>, <code class="docutils literal notranslate"><span class="pre">stroke-width</span></code> (default <code class="docutils literal notranslate"><span class="pre">2</span></code>), <code class="docutils literal notranslate"><span class="pre">width</span></code>, and <code class="docutils literal notranslate"><span class="pre">height</span></code>. Hyphens and underscores in icon names are interchangeable.</p></li>
+</ul>
+<p><img alt="Images and vector graphics preview" src="../_images/images-and-vectors.png" />
+<em>Slide preview rendered by presentlib, illustrating image cropping, rounded avatar masks, inline SVG vector graphics, and icon glyphs.</em></p>
+</section>
+</section>
+<section id="native-shapes-and-connectors">
+<h2>Native shapes and connectors<a class="headerlink" href="#native-shapes-and-connectors" title="Link to this heading">#</a></h2>
+<section id="id21">
+<span id="problem-6"></span><h3>Problem<a class="headerlink" href="#id21" title="Link to this heading">#</a></h3>
+<p>Diagrams built from manual cards or flowchart boxes need connector lines that remain glued to target shapes when edited or moved in PowerPoint.</p>
+</section>
+<section id="id22">
+<span id="minimal-example-6"></span><h3>Minimal example<a class="headerlink" href="#id22" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"step1"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"rounded"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">width</span><span class="o">=</span><span class="s">"120pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"50pt"</span><span class="p">&gt;</span>Step 1<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="2"><span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"step2"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"rounded"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"navy"</span> <span class="na">width</span><span class="o">=</span><span class="s">"120pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"50pt"</span><span class="p">&gt;</span>Step 2<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="3"><span class="p">&lt;</span><span class="nt">connector</span> <span class="na">from</span><span class="o">=</span><span class="s">"#step1"</span> <span class="na">to</span><span class="o">=</span><span class="s">"#step2"</span> <span class="na">routing</span><span class="o">=</span><span class="s">"straight"</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id23">
+<span id="full-example-6"></span><h3>Full example<a class="headerlink" href="#id23" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"30pt"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"step-plan"</span>   <span class="na">kind</span><span class="o">=</span><span class="s">"rounded"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"navy"</span>    <span class="na">class</span><span class="o">=</span><span class="s">"step-box"</span> <span class="na">width</span><span class="o">=</span><span class="s">"140pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"60pt"</span><span class="p">&gt;</span>1. Plan<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"step-build"</span>  <span class="na">kind</span><span class="o">=</span><span class="s">"rounded"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">class</span><span class="o">=</span><span class="s">"step-box"</span> <span class="na">width</span><span class="o">=</span><span class="s">"140pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"60pt"</span><span class="p">&gt;</span>2. Build<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"step-verify"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"diamond"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"purple"</span>  <span class="na">class</span><span class="o">=</span><span class="s">"step-box"</span> <span class="na">width</span><span class="o">=</span><span class="s">"140pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"80pt"</span><span class="p">&gt;</span>3. Verify<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="5">  <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"step-deploy"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"ellipse"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"teal"</span>    <span class="na">class</span><span class="o">=</span><span class="s">"step-box"</span> <span class="na">width</span><span class="o">=</span><span class="s">"140pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"60pt"</span><span class="p">&gt;</span>4. Deploy<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="6"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="7">
+</span><span data-line="8"><span class="p">&lt;</span><span class="nt">connector</span> <span class="na">from</span><span class="o">=</span><span class="s">"#step-plan"</span>   <span class="na">to</span><span class="o">=</span><span class="s">"#step-build"</span>  <span class="na">routing</span><span class="o">=</span><span class="s">"straight"</span> <span class="p">/&gt;</span>
+</span><span data-line="9"><span class="p">&lt;</span><span class="nt">connector</span> <span class="na">from</span><span class="o">=</span><span class="s">"#step-build"</span>  <span class="na">to</span><span class="o">=</span><span class="s">"#step-verify"</span> <span class="na">routing</span><span class="o">=</span><span class="s">"straight"</span> <span class="p">/&gt;</span>
+</span><span data-line="10"><span class="p">&lt;</span><span class="nt">connector</span> <span class="na">from</span><span class="o">=</span><span class="s">"#step-verify"</span> <span class="na">to</span><span class="o">=</span><span class="s">"#step-deploy"</span> <span class="na">routing</span><span class="o">=</span><span class="s">"straight"</span> <span class="na">label</span><span class="o">=</span><span class="s">"passed"</span> <span class="p">/&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id24">
+<span id="how-it-works-6"></span><h3>How it works<a class="headerlink" href="#id24" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Shape kinds:</strong> The <code class="docutils literal notranslate"><span class="pre">kind</span></code> attribute (alias <code class="docutils literal notranslate"><span class="pre">shape</span></code>) supports <code class="docutils literal notranslate"><span class="pre">rect</span></code> (default), <code class="docutils literal notranslate"><span class="pre">rounded</span></code>, <code class="docutils literal notranslate"><span class="pre">ellipse</span></code>, <code class="docutils literal notranslate"><span class="pre">circle</span></code>, <code class="docutils literal notranslate"><span class="pre">chevron</span></code>, <code class="docutils literal notranslate"><span class="pre">pentagon</span></code>, <code class="docutils literal notranslate"><span class="pre">arrow</span></code>, <code class="docutils literal notranslate"><span class="pre">triangle</span></code>, <code class="docutils literal notranslate"><span class="pre">diamond</span></code>, <code class="docutils literal notranslate"><span class="pre">line</span></code>, <code class="docutils literal notranslate"><span class="pre">brace-left</span></code>, <code class="docutils literal notranslate"><span class="pre">brace-right</span></code>, <code class="docutils literal notranslate"><span class="pre">brace-up</span></code>, and <code class="docutils literal notranslate"><span class="pre">brace-down</span></code>.</p></li>
+<li><p><strong>Shape styling:</strong> Style shapes with <code class="docutils literal notranslate"><span class="pre">bg</span></code> (fill color or gradient), <code class="docutils literal notranslate"><span class="pre">color</span></code> (label color), <code class="docutils literal notranslate"><span class="pre">line</span></code> (border width and color), <code class="docutils literal notranslate"><span class="pre">radius</span></code>, <code class="docutils literal notranslate"><span class="pre">text-align</span></code>, and <code class="docutils literal notranslate"><span class="pre">valign</span></code>. Shape text supports full inline formatting.</p></li>
+<li><p><strong>Connectors:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;connector</span> <span class="pre">/&gt;</span></code> joins shapes by element ID (<code class="docutils literal notranslate"><span class="pre">from=&quot;#id&quot;</span> <span class="pre">to=&quot;#id&quot;</span></code>). Cardinal attachments on supported shape types (rectangles, rounded rectangles, ellipses, diamonds, text boxes, and container boxes) link to native PowerPoint connection sites. If you move a shape in PowerPoint, attached connector lines follow automatically.</p></li>
+<li><p><strong>Routing and arrows:</strong> <code class="docutils literal notranslate"><span class="pre">routing</span></code> accepts <code class="docutils literal notranslate"><span class="pre">straight</span></code>, <code class="docutils literal notranslate"><span class="pre">elbow</span></code> (or <code class="docutils literal notranslate"><span class="pre">bent</span></code>), or <code class="docutils literal notranslate"><span class="pre">curved</span></code>. <code class="docutils literal notranslate"><span class="pre">arrow</span></code> accepts <code class="docutils literal notranslate"><span class="pre">end</span></code> (default), <code class="docutils literal notranslate"><span class="pre">start</span></code>, <code class="docutils literal notranslate"><span class="pre">both</span></code>, or <code class="docutils literal notranslate"><span class="pre">none</span></code>. Use <code class="docutils literal notranslate"><span class="pre">dashed</span></code> for dotted lines and <code class="docutils literal notranslate"><span class="pre">label=&quot;text&quot;</span></code> to place a midpoint text label on the line.</p></li>
+</ul>
+<p><img alt="Native geometric shapes and connectors preview" src="../_images/shapes-and-connectors.png" />
+<em>Slide preview rendered by presentlib, showing native geometric shapes with labels linked by dynamic straight connectors.</em></p>
+</section>
+</section>
+<section id="mermaid-diagrams">
+<h2>Mermaid diagrams<a class="headerlink" href="#mermaid-diagrams" title="Link to this heading">#</a></h2>
+<section id="id25">
+<span id="problem-7"></span><h3>Problem<a class="headerlink" href="#id25" title="Link to this heading">#</a></h3>
+<p>Hand-coding shapes and connectors for large flowcharts or sequence diagrams becomes tedious when nodes and branching logic change frequently.</p>
+</section>
+<section id="id26">
+<span id="minimal-example-7"></span><h3>Minimal example<a class="headerlink" href="#id26" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">diagram</span> <span class="na">height</span><span class="o">=</span><span class="s">"180pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  flowchart LR
+</span><span data-line="3">    A[Start] --&gt; B(Process) --&gt; C{Decision}
+</span><span data-line="4">    C --&gt;|Yes| D[(Database)]
+</span><span data-line="5"><span class="p">&lt;/</span><span class="nt">diagram</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id27">
+<span id="full-example-7"></span><h3>Full example<a class="headerlink" href="#id27" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="3">    <span class="p">&lt;</span><span class="nt">diagram</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="4">      flowchart LR
+</span><span data-line="5">        In[Input HTML] --&gt; Parser{Valid?}
+</span><span data-line="6">        Parser --&gt;|yes| Layout[Layout Engine]
+</span><span data-line="7">        Parser --&gt;|no| Warn[Lint Warning]
+</span><span data-line="8">        Layout --&gt; Out[(Deck PPTX)]
+</span><span data-line="9">        style Out fill:#0F62FE,color:#FFFFFF
+</span><span data-line="10">    <span class="p">&lt;/</span><span class="nt">diagram</span><span class="p">&gt;</span>
+</span><span data-line="11">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="12">
+</span><span data-line="13">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="14">    <span class="p">&lt;</span><span class="nt">diagram</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="15">      sequenceDiagram
+</span><span data-line="16">        participant User as Author
+</span><span data-line="17">        participant CLI as presentlib
+</span><span data-line="18">        User-&gt;&gt;+CLI: build deck.html
+</span><span data-line="19">        Note over CLI: Parse <span class="err">&amp;</span> Layout
+</span><span data-line="20">        CLI--&gt;&gt;-User: output.pptx
+</span><span data-line="21">    <span class="p">&lt;/</span><span class="nt">diagram</span><span class="p">&gt;</span>
+</span><span data-line="22">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="23"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id28">
+<span id="how-it-works-7"></span><h3>How it works<a class="headerlink" href="#id28" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Compiler architecture:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> compiles a supported Mermaid subset directly into native PowerPoint shapes and connector lines at build time without requiring external browser runtimes or CLI tools.</p></li>
+<li><p><strong>Flowchart syntax (<code class="docutils literal notranslate"><span class="pre">flowchart</span></code> or <code class="docutils literal notranslate"><span class="pre">graph</span></code>):</strong></p>
+<ul>
+<li><p><strong>Directions:</strong> <code class="docutils literal notranslate"><span class="pre">TD</span></code>, <code class="docutils literal notranslate"><span class="pre">TB</span></code>, <code class="docutils literal notranslate"><span class="pre">BT</span></code>, <code class="docutils literal notranslate"><span class="pre">LR</span></code>, <code class="docutils literal notranslate"><span class="pre">RL</span></code>.</p></li>
+<li><p><strong>Node shapes:</strong> <code class="docutils literal notranslate"><span class="pre">A[Rectangle]</span></code>, <code class="docutils literal notranslate"><span class="pre">A(Rounded)</span></code>, <code class="docutils literal notranslate"><span class="pre">A([Pill])</span></code>, <code class="docutils literal notranslate"><span class="pre">A{Diamond}</span></code>, <code class="docutils literal notranslate"><span class="pre">A[(Database</span> <span class="pre">cylinder)]</span></code>, <code class="docutils literal notranslate"><span class="pre">A((Circle))</span></code>.</p></li>
+<li><p><strong>Edges:</strong> <code class="docutils literal notranslate"><span class="pre">--&gt;</span></code> (arrow), <code class="docutils literal notranslate"><span class="pre">---</span></code> (line), <code class="docutils literal notranslate"><span class="pre">-.-&gt;</span></code> (dashed arrow), <code class="docutils literal notranslate"><span class="pre">==&gt;</span></code> (thick arrow), <code class="docutils literal notranslate"><span class="pre">&lt;--&gt;</span></code> (bidirectional).</p></li>
+<li><p><strong>Labels &amp; chaining:</strong> <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">--&gt;|label|</span> <span class="pre">B</span></code>, <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">&amp;</span> <span class="pre">B</span> <span class="pre">--&gt;</span> <span class="pre">C</span></code> (fan-in/fan-out), and chained edges <code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">--&gt;</span> <span class="pre">B</span> <span class="pre">--&gt;</span> <span class="pre">C</span></code>.</p></li>
+<li><p><strong>Subgraphs &amp; styling:</strong> <code class="docutils literal notranslate"><span class="pre">subgraph</span> <span class="pre">Title</span> <span class="pre">...</span> <span class="pre">end</span></code>, inline <code class="docutils literal notranslate"><span class="pre">style</span> <span class="pre">A</span> <span class="pre">fill:#hex,stroke:#hex,color:#hex</span></code>, <code class="docutils literal notranslate"><span class="pre">classDef</span></code>, and <code class="docutils literal notranslate"><span class="pre">class</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong>Sequence diagram syntax (<code class="docutils literal notranslate"><span class="pre">sequenceDiagram</span></code>):</strong></p>
+<ul>
+<li><p>Participants and actors: <code class="docutils literal notranslate"><span class="pre">participant</span> <span class="pre">A</span> <span class="pre">as</span> <span class="pre">Name</span></code>, <code class="docutils literal notranslate"><span class="pre">actor</span> <span class="pre">User</span></code>.</p></li>
+<li><p>Messages: <code class="docutils literal notranslate"><span class="pre">-&gt;&gt;</span></code> (solid arrow), <code class="docutils literal notranslate"><span class="pre">--&gt;&gt;</span></code> (dashed arrow), <code class="docutils literal notranslate"><span class="pre">-&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">--&gt;</span></code>.</p></li>
+<li><p>Activation markers: <code class="docutils literal notranslate"><span class="pre">+</span></code> and <code class="docutils literal notranslate"><span class="pre">-</span></code> on message targets (e.g. <code class="docutils literal notranslate"><span class="pre">User-&gt;&gt;+CLI:</span> <span class="pre">request</span></code> and <code class="docutils literal notranslate"><span class="pre">CLI--&gt;&gt;-User:</span> <span class="pre">response</span></code>).</p></li>
+<li><p>Notes: <code class="docutils literal notranslate"><span class="pre">Note</span> <span class="pre">right</span> <span class="pre">of</span> <span class="pre">A:</span> <span class="pre">text</span></code>, <code class="docutils literal notranslate"><span class="pre">Note</span> <span class="pre">left</span> <span class="pre">of</span> <span class="pre">A:</span> <span class="pre">text</span></code>, <code class="docutils literal notranslate"><span class="pre">Note</span> <span class="pre">over</span> <span class="pre">A,B:</span> <span class="pre">text</span></code>.</p></li>
+</ul>
+</li>
+<li><p><strong>Auto-scaling:</strong> The diagram layout engine scales the generated diagram to fit the element box. Give the diagram <code class="docutils literal notranslate"><span class="pre">flex=&quot;1&quot;</span></code> or an explicit <code class="docutils literal notranslate"><span class="pre">height</span></code>.</p></li>
+</ul>
+<p><img alt="Mermaid flowchart and sequence diagram preview" src="../_images/mermaid-diagrams.png" />
+<em>Slide preview rendered by presentlib, demonstrating declarative Mermaid flowchart and sequence diagrams compiled to native slide objects.</em></p>
+</section>
+</section>
+<section id="before-and-after-manual-shapes-vs-mermaid-diagrams">
+<h2>Before and after: Manual shapes vs. Mermaid diagrams<a class="headerlink" href="#before-and-after-manual-shapes-vs-mermaid-diagrams" title="Link to this heading">#</a></h2>
+<p>Both manual shape composition and automated Mermaid diagrams have distinct advantages depending on whether you need pixel-level control or rapid declarative authoring.</p>
+<section id="comparison">
+<h3>Comparison<a class="headerlink" href="#comparison" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="cm">&lt;!-- Manual Approach --&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="4">    <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>Manual: <span class="ni">&amp;lt;</span>shape<span class="ni">&amp;gt;</span> + <span class="ni">&amp;lt;</span>connector<span class="ni">&amp;gt;</span><span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Precise geometric placement with custom shape kinds and styling:<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">row</span> <span class="na">gap</span><span class="o">=</span><span class="s">"20pt"</span> <span class="na">align</span><span class="o">=</span><span class="s">"center"</span> <span class="na">justify</span><span class="o">=</span><span class="s">"center"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="7">      <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"node-a"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"rounded"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"navy"</span> <span class="na">class</span><span class="o">=</span><span class="s">"step-box"</span> <span class="na">width</span><span class="o">=</span><span class="s">"110pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"48pt"</span><span class="p">&gt;</span>Ingest<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="8">      <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"node-b"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"rounded"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"primary"</span> <span class="na">class</span><span class="o">=</span><span class="s">"step-box"</span> <span class="na">width</span><span class="o">=</span><span class="s">"110pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"48pt"</span><span class="p">&gt;</span>Process<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="9">      <span class="p">&lt;</span><span class="nt">shape</span> <span class="na">id</span><span class="o">=</span><span class="s">"node-c"</span> <span class="na">kind</span><span class="o">=</span><span class="s">"ellipse"</span> <span class="na">bg</span><span class="o">=</span><span class="s">"teal"</span> <span class="na">class</span><span class="o">=</span><span class="s">"step-box"</span> <span class="na">width</span><span class="o">=</span><span class="s">"110pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"48pt"</span><span class="p">&gt;</span>Store<span class="p">&lt;/</span><span class="nt">shape</span><span class="p">&gt;</span>
+</span><span data-line="10">    <span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span><span data-line="11">    <span class="p">&lt;</span><span class="nt">connector</span> <span class="na">from</span><span class="o">=</span><span class="s">"#node-a"</span> <span class="na">to</span><span class="o">=</span><span class="s">"#node-b"</span> <span class="na">routing</span><span class="o">=</span><span class="s">"straight"</span> <span class="p">/&gt;</span>
+</span><span data-line="12">    <span class="p">&lt;</span><span class="nt">connector</span> <span class="na">from</span><span class="o">=</span><span class="s">"#node-b"</span> <span class="na">to</span><span class="o">=</span><span class="s">"#node-c"</span> <span class="na">routing</span><span class="o">=</span><span class="s">"straight"</span> <span class="p">/&gt;</span>
+</span><span data-line="13">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="14">
+</span><span data-line="15">  <span class="cm">&lt;!-- Automated Mermaid Approach --&gt;</span>
+</span><span data-line="16">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="17">    <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>Automated: <span class="ni">&amp;lt;</span>diagram<span class="ni">&amp;gt;</span><span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="18">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Declarative graph text with automatic layout and edge routing:<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="19">    <span class="p">&lt;</span><span class="nt">diagram</span> <span class="na">flex</span><span class="o">=</span><span class="s">"1"</span><span class="p">&gt;</span>
+</span><span data-line="20">      flowchart LR
+</span><span data-line="21">        A[Ingest] --&gt; B[Process]
+</span><span data-line="22">        B --&gt; C[(Store)]
+</span><span data-line="23">        style C fill:#009D9A,color:#FFFFFF
+</span><span data-line="24">    <span class="p">&lt;/</span><span class="nt">diagram</span><span class="p">&gt;</span>
+</span><span data-line="25">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="26"><span class="p">&lt;/</span><span class="nt">row</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Criteria</p></th>
+<th class="head"><p>Manual Shapes &amp; Connectors (<code class="docutils literal notranslate"><span class="pre">&lt;shape&gt;</span></code> + <code class="docutils literal notranslate"><span class="pre">&lt;connector&gt;</span></code>)</p></th>
+<th class="head"><p>Automated Diagrams (<code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code>)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Authoring speed</strong></p></td>
+<td><p>Manual alignment using Flexbox or Grid containers</p></td>
+<td><p>Fast, declarative ASCII syntax</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Edge routing</strong></p></td>
+<td><p>Explicit endpoints and attachment anchors</p></td>
+<td><p>Automated cycle detection and obstacle routing</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>PowerPoint behavior</strong></p></td>
+<td><p>Connectors stay glued when shapes are moved</p></td>
+<td><p>Nodes are editable shapes; routes are preserved vector paths</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Best suited for</strong></p></td>
+<td><p>Custom step cards, UI mockups, tailored architecture diagrams</p></td>
+<td><p>Process flows, state machines, sequence lifelines, decision trees</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><img alt="Manual shapes versus Mermaid diagram preview" src="../_images/manual-vs-mermaid.png" />
+<em>Slide preview rendered by presentlib, comparing manual shape and connector authoring against an automated declarative Mermaid diagram.</em></p>
+</section>
+</section>
+<section id="embedded-audio-and-video">
+<h2>Embedded audio and video<a class="headerlink" href="#embedded-audio-and-video" title="Link to this heading">#</a></h2>
+<section id="id29">
+<span id="problem-8"></span><h3>Problem<a class="headerlink" href="#id29" title="Link to this heading">#</a></h3>
+<p>Presentations for asynchronous review or multimedia briefings require embedded audio recordings or video demonstrations that travel inside the single <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> file.</p>
+</section>
+<section id="id30">
+<span id="full-example-8"></span><h3>Full example<a class="headerlink" href="#id30" title="Link to this heading">#</a></h3>
+<div class="highlight-html notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">&lt;</span><span class="nt">slide</span> <span class="na">name</span><span class="o">=</span><span class="s">"Audio check"</span> <span class="na">padding</span><span class="o">=</span><span class="s">"40pt"</span> <span class="na">gap</span><span class="o">=</span><span class="s">"16pt"</span><span class="p">&gt;</span>
+</span><span data-line="2">  <span class="p">&lt;</span><span class="nt">h1</span><span class="p">&gt;</span>Embedded audio player<span class="p">&lt;/</span><span class="nt">h1</span><span class="p">&gt;</span>
+</span><span data-line="3">  <span class="p">&lt;</span><span class="nt">p</span><span class="p">&gt;</span>Audio files are embedded directly in the PowerPoint presentation file.<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="4">  <span class="p">&lt;</span><span class="nt">col</span> <span class="na">class</span><span class="o">=</span><span class="s">"card"</span> <span class="na">width</span><span class="o">=</span><span class="s">"400pt"</span><span class="p">&gt;</span>
+</span><span data-line="5">    <span class="p">&lt;</span><span class="nt">h3</span><span class="p">&gt;</span>System sound check<span class="p">&lt;/</span><span class="nt">h3</span><span class="p">&gt;</span>
+</span><span data-line="6">    <span class="p">&lt;</span><span class="nt">p</span> <span class="na">class</span><span class="o">=</span><span class="s">"note"</span><span class="p">&gt;</span>Press play to verify speaker output before presenting:<span class="p">&lt;/</span><span class="nt">p</span><span class="p">&gt;</span>
+</span><span data-line="7">    <span class="p">&lt;</span><span class="nt">audio</span> <span class="na">src</span><span class="o">=</span><span class="s">"test-tone.wav"</span> <span class="na">width</span><span class="o">=</span><span class="s">"320pt"</span> <span class="na">height</span><span class="o">=</span><span class="s">"56pt"</span> <span class="p">/&gt;</span>
+</span><span data-line="8">  <span class="p">&lt;/</span><span class="nt">col</span><span class="p">&gt;</span>
+</span><span data-line="9">  <span class="p">&lt;</span><span class="nt">notes</span><span class="p">&gt;</span>Verify audio levels with the test tone before beginning the presentation.<span class="p">&lt;/</span><span class="nt">notes</span><span class="p">&gt;</span>
+</span><span data-line="10"><span class="p">&lt;/</span><span class="nt">slide</span><span class="p">&gt;</span>
+</span></pre></div>
+</div>
+</section>
+<section id="how-to-run-the-media-example">
+<h3>How to run the media example<a class="headerlink" href="#how-to-run-the-media-example" title="Link to this heading">#</a></h3>
+<p>Generate the sample tone with Python and compile the media presentation:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="nv">work</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
+</span><span data-line="2">cp<span class="w"> </span>examples/guide/03-content/media/deck.html<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/deck.html"</span>
+</span><span data-line="3">python3<span class="w"> </span>examples/guide/03-content/media/make-tone.py<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/test-tone.wav"</span>
+</span><span data-line="4">presentlib<span class="w"> </span>lint<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/deck.html"</span><span class="w"> </span>--strict
+</span><span data-line="5">presentlib<span class="w"> </span>build<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/deck.html"</span><span class="w"> </span>--strict<span class="w"> </span>-o<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/sound-check.pptx"</span><span class="w"> </span>--svg<span class="w"> </span><span class="s2">"</span><span class="nv">$work</span><span class="s2">/preview"</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id31">
+<span id="how-it-works-8"></span><h3>How it works<a class="headerlink" href="#id31" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>Media embedding:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;video&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;audio&gt;</span></code> copy the source media file directly into the <code class="docutils literal notranslate"><span class="pre">.pptx</span></code> bundle. Supported formats include <code class="docutils literal notranslate"><span class="pre">.mp4</span></code>, <code class="docutils literal notranslate"><span class="pre">.webm</span></code>, <code class="docutils literal notranslate"><span class="pre">.mov</span></code>, <code class="docutils literal notranslate"><span class="pre">.mp3</span></code>, <code class="docutils literal notranslate"><span class="pre">.wav</span></code>, <code class="docutils literal notranslate"><span class="pre">.m4a</span></code>, and <code class="docutils literal notranslate"><span class="pre">.ogg</span></code>.</p></li>
+<li><p><strong>Playback attributes:</strong></p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">poster=&quot;image.png&quot;</span></code>: Sets the placeholder preview image before playback starts. If omitted, presentlib generates a dark card with a play icon.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">autoplay</span></code>: Starts media automatically when the slide is displayed during a slide show.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">loop</span></code>: Loops media continuously.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">muted</span></code>: Mutes audio track by default.</p></li>
+</ul>
+</li>
+<li><p><strong>Dimensions:</strong> Default dimensions are 320x180pt for video and 260x56pt for audio.</p></li>
+<li><p><strong>Preview rendering:</strong> In SVG previews, media elements render as styled poster cards with a centered play glyph.</p></li>
+</ul>
+</section>
+</section>
+<section id="custom-fonts-and-font-embedding">
+<h2>Custom fonts and font embedding<a class="headerlink" href="#custom-fonts-and-font-embedding" title="Link to this heading">#</a></h2>
+<section id="id32">
+<span id="problem-9"></span><h3>Problem<a class="headerlink" href="#id32" title="Link to this heading">#</a></h3>
+<p>Decks shared across different operating systems often experience broken text wrapping and awkward font substitutions when required brand fonts are missing on the viewing machine.</p>
+</section>
+<section id="id33">
+<span id="minimal-example-8"></span><h3>Minimal example<a class="headerlink" href="#id33" title="Link to this heading">#</a></h3>
+<div class="highlight-css notranslate"><div class="highlight"><pre><span></span><span data-line="1"><span class="p">@</span><span class="k">font-face</span><span class="w"> </span><span class="p">{</span>
+</span><span data-line="2"><span class="w">  </span><span class="nt">font-family</span><span class="o">:</span><span class="w"> </span><span class="s2">"Brand Sans"</span><span class="o">;</span>
+</span><span data-line="3"><span class="w">  </span><span class="nt">src</span><span class="o">:</span><span class="w"> </span><span class="nt">url</span><span class="o">(</span><span class="s2">"fonts/BrandSans-Regular.ttf"</span><span class="o">);</span>
+</span><span data-line="4"><span class="w">  </span><span class="nt">font-weight</span><span class="o">:</span><span class="w"> </span><span class="nt">normal</span><span class="o">;</span>
+</span><span data-line="5"><span class="w">  </span><span class="nt">font-style</span><span class="o">:</span><span class="w"> </span><span class="nt">normal</span><span class="o">;</span>
+</span><span data-line="6"><span class="w">  </span><span class="nt">font-embed</span><span class="o">:</span><span class="w"> </span><span class="nt">auto</span><span class="o">;</span>
+</span><span data-line="7"><span class="p">}</span>
+</span></pre></div>
+</div>
+</section>
+<section id="id34">
+<span id="how-it-works-9"></span><h3>How it works<a class="headerlink" href="#id34" title="Link to this heading">#</a></h3>
+<ul class="simple">
+<li><p><strong>True layout measurement:</strong> When an <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> rule references a local <code class="docutils literal notranslate"><span class="pre">.ttf</span></code> or <code class="docutils literal notranslate"><span class="pre">.otf</span></code> file, presentlib’s layout engine parses the actual font binary to calculate exact glyph metrics and line wrapping at build time.</p></li>
+<li><p><strong>Font embedding in PPTX:</strong> Unless <code class="docutils literal notranslate"><span class="pre">font-embed:</span> <span class="pre">none</span></code> is specified, presentlib embeds font data into the presentation package (<code class="docutils literal notranslate"><span class="pre">ppt/fonts/*.fntdata</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;p:embeddedFontLst&gt;</span></code>). PowerPoint on any machine uses the embedded font without requiring manual font installation.</p></li>
+<li><p><strong>SVG embedding:</strong> In SVG previews, custom fonts are inlined as base64 data URIs so previews render identically in all browsers.</p></li>
+</ul>
+</section>
+</section>
+<section id="edge-cases-and-important-considerations">
+<h2>Edge cases and important considerations<a class="headerlink" href="#edge-cases-and-important-considerations" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><strong>Mermaid syntax errors become lint warnings:</strong> If a <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code> contains invalid syntax or unsupported directives (such as <code class="docutils literal notranslate"><span class="pre">classDiagram</span></code>, <code class="docutils literal notranslate"><span class="pre">erDiagram</span></code>, or <code class="docutils literal notranslate"><span class="pre">loop</span></code>/<code class="docutils literal notranslate"><span class="pre">alt</span></code> blocks), presentlib emits a lint warning and renders an empty placeholder box rather than crashing the build.</p></li>
+<li><p><strong>Image border-radius clipping:</strong> <code class="docutils literal notranslate"><span class="pre">border-radius</span></code> on <code class="docutils literal notranslate"><span class="pre">&lt;img&gt;</span></code> clips the picture raster geometry. To create a circular profile avatar, set <code class="docutils literal notranslate"><span class="pre">border-radius:</span> <span class="pre">999pt</span></code> on a square image.</p></li>
+<li><p><strong>Missing fonts and fallback metrics:</strong> If an <code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code> path cannot be resolved or font embedding is prohibited by the font’s OS/2 <code class="docutils literal notranslate"><span class="pre">fsType</span></code> flag, presentlib issues a warning and falls back to theme system font metrics (e.g. Helvetica Neue or IBM Plex Sans).</p></li>
+<li><p><strong>Escaping rules and raw text blocks:</strong></p>
+<ul>
+<li><p>Inside <code class="docutils literal notranslate"><span class="pre">&lt;codeblock&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;math&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;m&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;svg&gt;</span></code>, and <code class="docutils literal notranslate"><span class="pre">&lt;diagram&gt;</span></code>, text is parsed as raw character data. Characters like <code class="docutils literal notranslate"><span class="pre">&lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;</span></code>, and <code class="docutils literal notranslate"><span class="pre">\</span></code> must be written directly without escaping.</p></li>
+<li><p>In normal text paragraphs and headings, standard XML entities (<code class="docutils literal notranslate"><span class="pre">&amp;amp;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;lt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;#39;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;apos;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;nbsp;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;mdash;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;ndash;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;ge;</span></code>, <code class="docutils literal notranslate"><span class="pre">&amp;le;</span></code>) are decoded.</p></li>
+<li><p>Inline markdown (such as <code class="docutils literal notranslate"><span class="pre">**bold**</span></code> or <code class="docutils literal notranslate"><span class="pre">*italic*</span></code>) is not parsed; use standard HTML tags (<code class="docutils literal notranslate"><span class="pre">&lt;b&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;i&gt;</span></code>).</p></li>
+</ul>
+</li>
+<li><p><strong>Connector attachment sites:</strong> <code class="docutils literal notranslate"><span class="pre">&lt;connector</span> <span class="pre">from=&quot;#a&quot;</span> <span class="pre">to=&quot;#b&quot;&gt;</span></code> connects to cardinal points on rectangles, rounded rectangles, ellipses, diamonds, text boxes, and container boxes. Attempting to attach connectors to non-standard shapes (such as chevrons or braces) triggers a lint warning.</p></li>
+<li><p><strong>SVG PNG fallback limitations:</strong> Complex SVG features like gradients, embedded text, and CSS filter effects are preserved in the native SVG vector blip for modern viewers, but are omitted from the legacy PNG fallback image.</p></li>
+</ul>
+</section>
+<section id="see-also">
+<h2>See also<a class="headerlink" href="#see-also" title="Link to this heading">#</a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="../html-reference.html"><span class="std std-doc">HTML Reference</span></a>: comprehensive attribute listings for <a class="reference internal" href="../html-reference.html#text-and-inline-markup"><span class="std std-ref">text</span></a>, <a class="reference internal" href="../html-reference.html#shapes-images-dividers-math"><span class="std std-ref">shapes and images</span></a>, <a class="reference internal" href="../html-reference.html#vector-graphics-icons-and-media"><span class="std std-ref">vector graphics</span></a>, <a class="reference internal" href="../html-reference.html#diagrams"><span class="std std-ref">diagrams</span></a>, and <a class="reference internal" href="../html-reference.html#code-blocks"><span class="std std-ref">code blocks</span></a>.</p></li>
+<li><p><a class="reference internal" href="../css-reference.html"><span class="std std-doc">CSS Reference</span></a>: supported properties, units, theme tokens, and <a class="reference internal" href="../css-reference.html#font-face"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">&#64;font-face</span></code></span></a>.</p></li>
+<li><p><a class="reference internal" href="../diagram-providers.html"><span class="std std-doc">Diagram Providers</span></a>: configuring external diagram engines (draw.io, Mermaid CLI, custom providers).</p></li>
+<li><p><a class="reference internal" href="../api-reference.html"><span class="std std-doc">API Reference</span></a>: CLI commands, flags, and build options.</p></li>
+<li><p>Previous: <a class="reference internal" href="02-layout-and-styling.html"><span class="std std-doc">2. Layout and styling</span></a></p></li>
+<li><p>Next: <a class="reference internal" href="04-data-visualization.html"><span class="std std-doc">4. Data visualization</span></a></p></li>
+</ul>
+</section>
+</section>
+
+        </article><button class="back-to-top" type="button">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+    <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+  </svg>
+  <span>Back to top</span>
+</button><div class="navigation flex print:hidden"><div class="navigation-prev">
+    <a href="02-layout-and-styling.html">
+      <i class="i-lucide chevron-left"></i>
+      <div class="page-info">
+        <span>Previous</span><div class="title">2. Layout and styling</div></div>
+    </a>
+  </div><div class="navigation-next">
+    <a href="04-data-visualization.html">
+      <div class="page-info">
+        <span>Next</span>
+        <div class="title">4. Data visualization</div>
+      </div>
+      <i class="i-lucide chevron-right"></i>
+    </a>
+  </div></div></div>
+    </div>
+  </main>
+</div>
+<footer class="sy-foot">
+  <div class="sy-foot-inner sy-container mx-auto">
+    <div class="sy-foot-reserved md:flex justify-between items-center">
+      <div class="sy-foot-copyright"><p>presentlib contributors</p>
+  
+  <p>
+    Made with
+    
+    <a href="https://www.sphinx-doc.org/">Sphinx</a> and
+    
+    <a href="https://shibuya.lepture.com">Shibuya theme</a>.
+  </p>
+</div>
+      <div class="sy-foot-socials">
+  <a href="https://github.com/Siddharthgolecha/presentlib" aria-label="GitHub">
+    <iconify-icon icon="simple-icons:github"></iconify-icon>
+  </a></div>
+    </div>
+  </div>
+</footer>
+      <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script src="../_static/shibuya.js?v=50760d75"></script>
+      <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = ".mermaid-container {\n    position: relative;\n    display: flex;\n    flex-direction: row;\n    width: 100%;\n}\n\n.mermaid-container > pre {\n    display: block;\n    width: 100%;\n}\n\n.mermaid-container > pre > svg {\n    height: 500px;\n    width: 100%;\n    max-width: 100% !important;\n}\n\n.mermaid-fullscreen-btn {\n    position: absolute;\n    width: 28px;\n    height: 28px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.3);\n    border-radius: 4px;\n    cursor: pointer;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    transition: all 0.2s;\n    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);\n    font-size: 14px;\n    line-height: 1;\n    padding: 0;\n    color: #333;\n}\n\n.mermaid-fullscreen-btn:hover {\n    opacity: 100% !important;\n    background: rgba(255, 255, 255, 1);\n    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-btn.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.3);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-btn.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 3px 10px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal {\n    display: none;\n    position: fixed !important;\n    top: 0 !important;\n    left: 0 !important;\n    width: 95vw;\n    height: 100vh;\n    background: rgba(255, 255, 255, 0.98);\n    z-index: 9999;\n    padding: 20px;\n    overflow: auto;\n}\n\n.mermaid-fullscreen-modal.dark-theme {\n    background: rgba(0, 0, 0, 0.98);\n}\n\n.mermaid-fullscreen-modal.active {\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen {\n    position: relative;\n    width: 95vw;\n    height: 90vh;\n    max-width: 95vw;\n    max-height: 90vh;\n    background: white;\n    border-radius: 8px;\n    padding: 20px;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);\n    overflow: auto;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen.dark-theme {\n    background: #1a1a1a;\n    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);\n}\n\n.mermaid-container-fullscreen pre.mermaid {\n    width: 100%;\n    height: 100%;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n}\n\n.mermaid-container-fullscreen .mermaid svg {\n    height: 100% !important;\n    width: 100% !important;\n    cursor: grab;\n}\n\n.mermaid-fullscreen-close {\n    position: fixed !important;\n    top: 20px !important;\n    right: 20px !important;\n    width: 40px;\n    height: 40px;\n    background: rgba(255, 255, 255, 0.95);\n    border: 1px solid rgba(0, 0, 0, 0.2);\n    border-radius: 50%;\n    cursor: pointer;\n    z-index: 10000;\n    display: flex;\n    align-items: center;\n    justify-content: center;\n    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);\n    transition: all 0.2s;\n    font-size: 24px;\n    line-height: 1;\n    color: #333;\n}\n\n.mermaid-fullscreen-close:hover {\n    background: white;\n    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);\n    transform: scale(1.1);\n}\n\n.mermaid-fullscreen-close.dark-theme {\n    background: rgba(50, 50, 50, 0.95);\n    border: 1px solid rgba(255, 255, 255, 0.2);\n    color: #e0e0e0;\n}\n\n.mermaid-fullscreen-close.dark-theme:hover {\n    background: rgba(60, 60, 60, 1);\n    box-shadow: 0 6px 16px rgba(255, 255, 255, 0.2);\n}\n\n.mermaid-fullscreen-modal .mermaid-fullscreen-btn {\n    display: none !important;\n}";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = 0 === -1 ? mermaids_active.length : 0;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!true) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+      <script src="../_static/version-selector.js?v=9ce49589"></script></body>
+</html>

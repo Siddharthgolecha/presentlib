@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["check","compare_animations","compare_transitions","print","rebuild_package"],"mod":["feature","package"],"struct":["AnimationComparison","NativeReport","TransitionComparison"],"type":["Counts"]};

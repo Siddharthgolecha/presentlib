@@ -1,0 +1,221 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="generator" content="rustdoc"><meta name="description" content="Source of the Rust file `crates/presentlib-layout/src/taffy_style.rs`."><title>taffy_style.rs - source</title><script>if(window.location.protocol!=="file:")document.head.insertAdjacentHTML("beforeend","SourceSerif4-Regular-6b053e98.ttf.woff2,FiraSans-Italic-81dc35de.woff2,FiraSans-Regular-0fe48ade.woff2,FiraSans-MediumItalic-ccf7e434.woff2,FiraSans-Medium-e1aa3f0a.woff2,SourceCodePro-Regular-8badfe75.ttf.woff2,SourceCodePro-Semibold-aa29a496.ttf.woff2".split(",").map(f=>`<link rel="preload" as="font" type="font/woff2"href="../../static.files/${f}">`).join(""))</script><link rel="stylesheet" href="../../static.files/normalize-9960930a.css"><link rel="stylesheet" href="../../static.files/rustdoc-203241e4.css"><meta name="rustdoc-vars" data-root-path="../../" data-static-root-path="../../static.files/" data-current-crate="presentlib_layout" data-themes="" data-resource-suffix="" data-rustdoc-version="1.100.1 (20ddd0171 2026-11-25)" data-channel="1.100.1" data-search-js="search-b167f383.js" data-stringdex-js="stringdex-b5109af9.js" data-settings-js="settings-170eb4bf.js" ><script src="../../static.files/storage-41dd4d93.js"></script><script defer src="../../static.files/src-script-813739b1.js"></script><script defer src="../../src-files.js"></script><script defer src="../../static.files/main-1814ead3.js"></script><noscript><link rel="stylesheet" href="../../static.files/noscript-9f56287d.css"></noscript><link rel="alternate icon" type="image/png" href="../../static.files/favicon-32x32-eab170b8.png"><link rel="icon" type="image/svg+xml" href="../../static.files/favicon-044be391.svg"></head><body class="rustdoc src"><a class="skip-main-content" href="#main-content">Skip to main content</a><!--[if lte IE 11]><div class="warning">This old browser is unsupported and will most likely display funky things.</div><![endif]--><nav class="sidebar"><div class="src-sidebar-title"><h2>Files</h2></div></nav><div class="sidebar-resizer" title="Drag to resize sidebar"></div><main><section id="main-content" class="content" tabindex="-1"><div class="main-heading"><h1><div class="sub-heading">presentlib_layout/</div>taffy_style.rs</h1><rustdoc-toolbar></rustdoc-toolbar></div><div class="example-wrap digits-3"><pre class="rust"><code><a href=#1 id=1 data-nosnippet>1</a><span class="doccomment">//! Conversion of computed styles into Taffy styles and Taffy tree construction.
+<a href=#2 id=2 data-nosnippet>2</a>
+<a href=#3 id=3 data-nosnippet>3</a></span><span class="kw">use </span>presentlib_ir::{Align, Justify, Length, Node, NodeKind};
+<a href=#4 id=4 data-nosnippet>4</a><span class="kw">use </span>presentlib_style::{ComputedStyle, Display, FlexDirection, Position, StyledNode};
+<a href=#5 id=5 data-nosnippet>5</a><span class="kw">use </span>taffy::prelude::<span class="kw-2">*</span>;
+<a href=#6 id=6 data-nosnippet>6</a>
+<a href=#7 id=7 data-nosnippet>7</a><span class="kw">use </span><span class="kw">crate</span>::measure::MeasureCtx;
+<a href=#8 id=8 data-nosnippet>8</a>
+<a href=#9 id=9 data-nosnippet>9</a><span class="kw">pub</span>(<span class="kw">crate</span>) <span class="kw">fn </span>build_taffy_node(
+<a href=#10 id=10 data-nosnippet>10</a>    tree: <span class="kw-2">&amp;mut </span>TaffyTree&lt;MeasureCtx&gt;,
+<a href=#11 id=11 data-nosnippet>11</a>    styled: <span class="kw-2">&amp;</span>StyledNode,
+<a href=#12 id=12 data-nosnippet>12</a>    parent_is_stack: bool,
+<a href=#13 id=13 data-nosnippet>13</a>) -&gt; taffy::TaffyResult&lt;NodeId&gt; {
+<a href=#14 id=14 data-nosnippet>14</a>    <span class="kw">let </span><span class="kw-2">mut </span>tstyle = to_taffy_style(<span class="kw-2">&amp;</span>styled.node, <span class="kw-2">&amp;</span>styled.style);
+<a href=#15 id=15 data-nosnippet>15</a>    <span class="kw">if </span>parent_is_stack {
+<a href=#16 id=16 data-nosnippet>16</a>        tstyle.position = taffy::Position::Absolute;
+<a href=#17 id=17 data-nosnippet>17</a>        <span class="kw">if </span>tstyle.inset.left == LengthPercentageAuto::Auto
+<a href=#18 id=18 data-nosnippet>18</a>            &amp;&amp; tstyle.inset.right == LengthPercentageAuto::Auto
+<a href=#19 id=19 data-nosnippet>19</a>        {
+<a href=#20 id=20 data-nosnippet>20</a>            tstyle.inset.left = LengthPercentageAuto::Length(<span class="number">0.0</span>);
+<a href=#21 id=21 data-nosnippet>21</a>            tstyle.inset.right = LengthPercentageAuto::Length(<span class="number">0.0</span>);
+<a href=#22 id=22 data-nosnippet>22</a>        }
+<a href=#23 id=23 data-nosnippet>23</a>        <span class="kw">if </span>tstyle.inset.top == LengthPercentageAuto::Auto
+<a href=#24 id=24 data-nosnippet>24</a>            &amp;&amp; tstyle.inset.bottom == LengthPercentageAuto::Auto
+<a href=#25 id=25 data-nosnippet>25</a>        {
+<a href=#26 id=26 data-nosnippet>26</a>            tstyle.inset.top = LengthPercentageAuto::Length(<span class="number">0.0</span>);
+<a href=#27 id=27 data-nosnippet>27</a>            tstyle.inset.bottom = LengthPercentageAuto::Length(<span class="number">0.0</span>);
+<a href=#28 id=28 data-nosnippet>28</a>        }
+<a href=#29 id=29 data-nosnippet>29</a>    }
+<a href=#30 id=30 data-nosnippet>30</a>
+<a href=#31 id=31 data-nosnippet>31</a>    <span class="kw">if </span>styled.children.is_empty() {
+<a href=#32 id=32 data-nosnippet>32</a>        <span class="kw">let </span>ctx = MeasureCtx {
+<a href=#33 id=33 data-nosnippet>33</a>            node: styled.node.clone(),
+<a href=#34 id=34 data-nosnippet>34</a>            style: styled.style.clone(),
+<a href=#35 id=35 data-nosnippet>35</a>        };
+<a href=#36 id=36 data-nosnippet>36</a>        tree.new_leaf_with_context(tstyle, ctx)
+<a href=#37 id=37 data-nosnippet>37</a>    } <span class="kw">else </span>{
+<a href=#38 id=38 data-nosnippet>38</a>        <span class="kw">let </span>is_stack = styled.style.display == Display::Stack;
+<a href=#39 id=39 data-nosnippet>39</a>        <span class="kw">let </span>child_ids: Vec&lt;NodeId&gt; = styled
+<a href=#40 id=40 data-nosnippet>40</a>            .children
+<a href=#41 id=41 data-nosnippet>41</a>            .iter()
+<a href=#42 id=42 data-nosnippet>42</a>            .map(|c| build_taffy_node(tree, c, is_stack))
+<a href=#43 id=43 data-nosnippet>43</a>            .collect::&lt;taffy::TaffyResult&lt;<span class="kw">_</span>&gt;&gt;()<span class="question-mark">?</span>;
+<a href=#44 id=44 data-nosnippet>44</a>        tree.new_with_children(tstyle, <span class="kw-2">&amp;</span>child_ids)
+<a href=#45 id=45 data-nosnippet>45</a>    }
+<a href=#46 id=46 data-nosnippet>46</a>}
+<a href=#47 id=47 data-nosnippet>47</a>
+<a href=#48 id=48 data-nosnippet>48</a><span class="kw">fn </span>to_taffy_style(node: <span class="kw-2">&amp;</span>Node, style: <span class="kw-2">&amp;</span>ComputedStyle) -&gt; taffy::Style {
+<a href=#49 id=49 data-nosnippet>49</a>    <span class="kw">let </span><span class="kw-2">mut </span>ts = taffy::Style {
+<a href=#50 id=50 data-nosnippet>50</a>        display: <span class="kw">match </span>style.display {
+<a href=#51 id=51 data-nosnippet>51</a>            Display::None =&gt; taffy::Display::None,
+<a href=#52 id=52 data-nosnippet>52</a>            Display::Grid =&gt; taffy::Display::Grid,
+<a href=#53 id=53 data-nosnippet>53</a>            Display::Flex | Display::Stack | Display::Block =&gt; taffy::Display::Flex,
+<a href=#54 id=54 data-nosnippet>54</a>        },
+<a href=#55 id=55 data-nosnippet>55</a>        flex_direction: <span class="kw">match </span>style.flex_direction {
+<a href=#56 id=56 data-nosnippet>56</a>            FlexDirection::Row =&gt; taffy::FlexDirection::Row,
+<a href=#57 id=57 data-nosnippet>57</a>            FlexDirection::Column =&gt; taffy::FlexDirection::Column,
+<a href=#58 id=58 data-nosnippet>58</a>        },
+<a href=#59 id=59 data-nosnippet>59</a>        flex_wrap: <span class="kw">if </span>style.flex_wrap {
+<a href=#60 id=60 data-nosnippet>60</a>            taffy::FlexWrap::Wrap
+<a href=#61 id=61 data-nosnippet>61</a>        } <span class="kw">else </span>{
+<a href=#62 id=62 data-nosnippet>62</a>            taffy::FlexWrap::NoWrap
+<a href=#63 id=63 data-nosnippet>63</a>        },
+<a href=#64 id=64 data-nosnippet>64</a>        flex_grow: style.flex_grow,
+<a href=#65 id=65 data-nosnippet>65</a>        flex_shrink: style.flex_shrink,
+<a href=#66 id=66 data-nosnippet>66</a>        ..Default::default()
+<a href=#67 id=67 data-nosnippet>67</a>    };
+<a href=#68 id=68 data-nosnippet>68</a>    apply_flex_growth(<span class="kw-2">&amp;mut </span>ts, style);
+<a href=#69 id=69 data-nosnippet>69</a>    apply_alignment(<span class="kw-2">&amp;mut </span>ts, style);
+<a href=#70 id=70 data-nosnippet>70</a>    apply_grid(<span class="kw-2">&amp;mut </span>ts, node, style);
+<a href=#71 id=71 data-nosnippet>71</a>
+<a href=#72 id=72 data-nosnippet>72</a>    <span class="kw">if </span><span class="macro">matches!</span>(node.kind, NodeKind::Connector { .. }) {
+<a href=#73 id=73 data-nosnippet>73</a>        ts.position = taffy::Position::Absolute;
+<a href=#74 id=74 data-nosnippet>74</a>        ts.size = Size {
+<a href=#75 id=75 data-nosnippet>75</a>            width: Dimension::Length(<span class="number">0.0</span>),
+<a href=#76 id=76 data-nosnippet>76</a>            height: Dimension::Length(<span class="number">0.0</span>),
+<a href=#77 id=77 data-nosnippet>77</a>        };
+<a href=#78 id=78 data-nosnippet>78</a>        <span class="kw">return </span>ts;
+<a href=#79 id=79 data-nosnippet>79</a>    }
+<a href=#80 id=80 data-nosnippet>80</a>
+<a href=#81 id=81 data-nosnippet>81</a>    apply_sizing(<span class="kw-2">&amp;mut </span>ts, node, style);
+<a href=#82 id=82 data-nosnippet>82</a>    apply_box_model(<span class="kw-2">&amp;mut </span>ts, style);
+<a href=#83 id=83 data-nosnippet>83</a>    apply_positioning(<span class="kw-2">&amp;mut </span>ts, style);
+<a href=#84 id=84 data-nosnippet>84</a>    ts
+<a href=#85 id=85 data-nosnippet>85</a>}
+<a href=#86 id=86 data-nosnippet>86</a>
+<a href=#87 id=87 data-nosnippet>87</a><span class="doccomment">/// Growing items start from a zero basis and may shrink below their content size.
+<a href=#88 id=88 data-nosnippet>88</a></span><span class="kw">fn </span>apply_flex_growth(ts: <span class="kw-2">&amp;mut </span>taffy::Style, style: <span class="kw-2">&amp;</span>ComputedStyle) {
+<a href=#89 id=89 data-nosnippet>89</a>    <span class="kw">if </span>style.flex_grow &lt;= <span class="number">0.0 </span>{
+<a href=#90 id=90 data-nosnippet>90</a>        <span class="kw">return</span>;
+<a href=#91 id=91 data-nosnippet>91</a>    }
+<a href=#92 id=92 data-nosnippet>92</a>    ts.flex_basis = Dimension::Length(<span class="number">0.0</span>);
+<a href=#93 id=93 data-nosnippet>93</a>    <span class="kw">if </span>style.min_width.is_none() {
+<a href=#94 id=94 data-nosnippet>94</a>        ts.min_size.width = Dimension::Length(<span class="number">0.0</span>);
+<a href=#95 id=95 data-nosnippet>95</a>    }
+<a href=#96 id=96 data-nosnippet>96</a>    <span class="kw">if </span>style.min_height.is_none() {
+<a href=#97 id=97 data-nosnippet>97</a>        ts.min_size.height = Dimension::Length(<span class="number">0.0</span>);
+<a href=#98 id=98 data-nosnippet>98</a>    }
+<a href=#99 id=99 data-nosnippet>99</a>}
+<a href=#100 id=100 data-nosnippet>100</a>
+<a href=#101 id=101 data-nosnippet>101</a><span class="kw">fn </span>apply_alignment(ts: <span class="kw-2">&amp;mut </span>taffy::Style, style: <span class="kw-2">&amp;</span>ComputedStyle) {
+<a href=#102 id=102 data-nosnippet>102</a>    ts.align_items = <span class="prelude-val">Some</span>(<span class="kw">match </span>style.align_items {
+<a href=#103 id=103 data-nosnippet>103</a>        Align::Start =&gt; AlignItems::FlexStart,
+<a href=#104 id=104 data-nosnippet>104</a>        Align::Center =&gt; AlignItems::Center,
+<a href=#105 id=105 data-nosnippet>105</a>        Align::End =&gt; AlignItems::FlexEnd,
+<a href=#106 id=106 data-nosnippet>106</a>        Align::Stretch =&gt; AlignItems::Stretch,
+<a href=#107 id=107 data-nosnippet>107</a>        Align::Baseline =&gt; AlignItems::Baseline,
+<a href=#108 id=108 data-nosnippet>108</a>    });
+<a href=#109 id=109 data-nosnippet>109</a>    ts.align_self = style.align_self.map(|a| <span class="kw">match </span>a {
+<a href=#110 id=110 data-nosnippet>110</a>        Align::Start =&gt; AlignSelf::FlexStart,
+<a href=#111 id=111 data-nosnippet>111</a>        Align::Center =&gt; AlignSelf::Center,
+<a href=#112 id=112 data-nosnippet>112</a>        Align::End =&gt; AlignSelf::FlexEnd,
+<a href=#113 id=113 data-nosnippet>113</a>        Align::Stretch =&gt; AlignSelf::Stretch,
+<a href=#114 id=114 data-nosnippet>114</a>        Align::Baseline =&gt; AlignSelf::Baseline,
+<a href=#115 id=115 data-nosnippet>115</a>    });
+<a href=#116 id=116 data-nosnippet>116</a>    ts.justify_content = <span class="prelude-val">Some</span>(<span class="kw">match </span>style.justify_content {
+<a href=#117 id=117 data-nosnippet>117</a>        Justify::Start =&gt; JustifyContent::FlexStart,
+<a href=#118 id=118 data-nosnippet>118</a>        Justify::Center =&gt; JustifyContent::Center,
+<a href=#119 id=119 data-nosnippet>119</a>        Justify::End =&gt; JustifyContent::FlexEnd,
+<a href=#120 id=120 data-nosnippet>120</a>        Justify::SpaceBetween =&gt; JustifyContent::SpaceBetween,
+<a href=#121 id=121 data-nosnippet>121</a>        Justify::SpaceAround =&gt; JustifyContent::SpaceAround,
+<a href=#122 id=122 data-nosnippet>122</a>        Justify::SpaceEvenly =&gt; JustifyContent::SpaceEvenly,
+<a href=#123 id=123 data-nosnippet>123</a>    });
+<a href=#124 id=124 data-nosnippet>124</a>}
+<a href=#125 id=125 data-nosnippet>125</a>
+<a href=#126 id=126 data-nosnippet>126</a><span class="kw">fn </span>apply_grid(ts: <span class="kw-2">&amp;mut </span>taffy::Style, node: <span class="kw-2">&amp;</span>Node, style: <span class="kw-2">&amp;</span>ComputedStyle) {
+<a href=#127 id=127 data-nosnippet>127</a>    ts.gap = Size {
+<a href=#128 id=128 data-nosnippet>128</a>        width: LengthPercentage::Length(style.column_gap),
+<a href=#129 id=129 data-nosnippet>129</a>        height: LengthPercentage::Length(style.row_gap),
+<a href=#130 id=130 data-nosnippet>130</a>    };
+<a href=#131 id=131 data-nosnippet>131</a>    <span class="kw">if </span>style.display == Display::Grid {
+<a href=#132 id=132 data-nosnippet>132</a>        <span class="kw">let </span>cols: <span class="kw-2">&amp;</span>[f32] = <span class="kw">if let </span><span class="prelude-val">Some</span>(<span class="kw-2">ref </span>custom) = style.grid_template_columns {
+<a href=#133 id=133 data-nosnippet>133</a>            custom
+<a href=#134 id=134 data-nosnippet>134</a>        } <span class="kw">else if let </span>NodeKind::Grid { columns, .. } = <span class="kw-2">&amp;</span>node.kind {
+<a href=#135 id=135 data-nosnippet>135</a>            columns
+<a href=#136 id=136 data-nosnippet>136</a>        } <span class="kw">else </span>{
+<a href=#137 id=137 data-nosnippet>137</a>            <span class="kw-2">&amp;</span>[<span class="number">1.0</span>, <span class="number">1.0</span>]
+<a href=#138 id=138 data-nosnippet>138</a>        };
+<a href=#139 id=139 data-nosnippet>139</a>        ts.grid_template_columns = cols
+<a href=#140 id=140 data-nosnippet>140</a>            .iter()
+<a href=#141 id=141 data-nosnippet>141</a>            .map(|w| minmax(length(<span class="number">0.0_f32</span>), fr(<span class="kw-2">*</span>w)))
+<a href=#142 id=142 data-nosnippet>142</a>            .collect();
+<a href=#143 id=143 data-nosnippet>143</a>    }
+<a href=#144 id=144 data-nosnippet>144</a>    <span class="kw">if </span>style.grid_span &gt; <span class="number">1 </span>{
+<a href=#145 id=145 data-nosnippet>145</a>        ts.grid_column = Line {
+<a href=#146 id=146 data-nosnippet>146</a>            start: GridPlacement::Auto,
+<a href=#147 id=147 data-nosnippet>147</a>            end: GridPlacement::Span(style.grid_span <span class="kw">as </span>u16),
+<a href=#148 id=148 data-nosnippet>148</a>        };
+<a href=#149 id=149 data-nosnippet>149</a>    }
+<a href=#150 id=150 data-nosnippet>150</a>}
+<a href=#151 id=151 data-nosnippet>151</a>
+<a href=#152 id=152 data-nosnippet>152</a><span class="kw">fn </span>apply_sizing(ts: <span class="kw-2">&amp;mut </span>taffy::Style, node: <span class="kw-2">&amp;</span>Node, style: <span class="kw-2">&amp;</span>ComputedStyle) {
+<a href=#153 id=153 data-nosnippet>153</a>    ts.size = Size {
+<a href=#154 id=154 data-nosnippet>154</a>        width: to_dim(style.width),
+<a href=#155 id=155 data-nosnippet>155</a>        height: to_dim(style.height),
+<a href=#156 id=156 data-nosnippet>156</a>    };
+<a href=#157 id=157 data-nosnippet>157</a>    <span class="kw">if </span><span class="macro">matches!</span>(node.kind, NodeKind::Math { .. })
+<a href=#158 id=158 data-nosnippet>158</a>        &amp;&amp; <span class="macro">matches!</span>(style.width, Length::Auto)
+<a href=#159 id=159 data-nosnippet>159</a>        &amp;&amp; ts.align_self.is_none()
+<a href=#160 id=160 data-nosnippet>160</a>    {
+<a href=#161 id=161 data-nosnippet>161</a>        ts.align_self = <span class="prelude-val">Some</span>(AlignSelf::Center);
+<a href=#162 id=162 data-nosnippet>162</a>    }
+<a href=#163 id=163 data-nosnippet>163</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(w) = style.min_width {
+<a href=#164 id=164 data-nosnippet>164</a>        ts.min_size.width = to_dim(w);
+<a href=#165 id=165 data-nosnippet>165</a>    }
+<a href=#166 id=166 data-nosnippet>166</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(h) = style.min_height {
+<a href=#167 id=167 data-nosnippet>167</a>        ts.min_size.height = to_dim(h);
+<a href=#168 id=168 data-nosnippet>168</a>    }
+<a href=#169 id=169 data-nosnippet>169</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(w) = style.max_width {
+<a href=#170 id=170 data-nosnippet>170</a>        ts.max_size.width = to_dim(w);
+<a href=#171 id=171 data-nosnippet>171</a>    }
+<a href=#172 id=172 data-nosnippet>172</a>    <span class="kw">if let </span><span class="prelude-val">Some</span>(h) = style.max_height {
+<a href=#173 id=173 data-nosnippet>173</a>        ts.max_size.height = to_dim(h);
+<a href=#174 id=174 data-nosnippet>174</a>    }
+<a href=#175 id=175 data-nosnippet>175</a>}
+<a href=#176 id=176 data-nosnippet>176</a>
+<a href=#177 id=177 data-nosnippet>177</a><span class="kw">fn </span>apply_box_model(ts: <span class="kw-2">&amp;mut </span>taffy::Style, style: <span class="kw-2">&amp;</span>ComputedStyle) {
+<a href=#178 id=178 data-nosnippet>178</a>    ts.padding = taffy::Rect {
+<a href=#179 id=179 data-nosnippet>179</a>        top: LengthPercentage::Length(style.padding.top),
+<a href=#180 id=180 data-nosnippet>180</a>        right: LengthPercentage::Length(style.padding.right),
+<a href=#181 id=181 data-nosnippet>181</a>        bottom: LengthPercentage::Length(style.padding.bottom),
+<a href=#182 id=182 data-nosnippet>182</a>        left: LengthPercentage::Length(style.padding.left),
+<a href=#183 id=183 data-nosnippet>183</a>    };
+<a href=#184 id=184 data-nosnippet>184</a>    ts.margin = taffy::Rect {
+<a href=#185 id=185 data-nosnippet>185</a>        top: LengthPercentageAuto::Length(style.margin.top),
+<a href=#186 id=186 data-nosnippet>186</a>        right: LengthPercentageAuto::Length(style.margin.right),
+<a href=#187 id=187 data-nosnippet>187</a>        bottom: LengthPercentageAuto::Length(style.margin.bottom),
+<a href=#188 id=188 data-nosnippet>188</a>        left: LengthPercentageAuto::Length(style.margin.left),
+<a href=#189 id=189 data-nosnippet>189</a>    };
+<a href=#190 id=190 data-nosnippet>190</a>}
+<a href=#191 id=191 data-nosnippet>191</a>
+<a href=#192 id=192 data-nosnippet>192</a><span class="kw">fn </span>apply_positioning(ts: <span class="kw-2">&amp;mut </span>taffy::Style, style: <span class="kw-2">&amp;</span>ComputedStyle) {
+<a href=#193 id=193 data-nosnippet>193</a>    ts.position = <span class="kw">match </span>style.position {
+<a href=#194 id=194 data-nosnippet>194</a>        Position::Relative =&gt; taffy::Position::Relative,
+<a href=#195 id=195 data-nosnippet>195</a>        Position::Absolute =&gt; taffy::Position::Absolute,
+<a href=#196 id=196 data-nosnippet>196</a>    };
+<a href=#197 id=197 data-nosnippet>197</a>    <span class="kw">let </span>inset = |side: <span class="prelude-ty">Option</span>&lt;Length&gt;| side.map(to_lpa).unwrap_or(LengthPercentageAuto::Auto);
+<a href=#198 id=198 data-nosnippet>198</a>    ts.inset = taffy::Rect {
+<a href=#199 id=199 data-nosnippet>199</a>        top: inset(style.top),
+<a href=#200 id=200 data-nosnippet>200</a>        right: inset(style.right),
+<a href=#201 id=201 data-nosnippet>201</a>        bottom: inset(style.bottom),
+<a href=#202 id=202 data-nosnippet>202</a>        left: inset(style.left),
+<a href=#203 id=203 data-nosnippet>203</a>    };
+<a href=#204 id=204 data-nosnippet>204</a>}
+<a href=#205 id=205 data-nosnippet>205</a>
+<a href=#206 id=206 data-nosnippet>206</a><span class="kw">fn </span>to_dim(l: Length) -&gt; Dimension {
+<a href=#207 id=207 data-nosnippet>207</a>    <span class="kw">match </span>l {
+<a href=#208 id=208 data-nosnippet>208</a>        Length::Pt(v) =&gt; Dimension::Length(v),
+<a href=#209 id=209 data-nosnippet>209</a>        Length::Percent(p) =&gt; Dimension::Percent(p / <span class="number">100.0</span>),
+<a href=#210 id=210 data-nosnippet>210</a>        Length::Auto =&gt; Dimension::Auto,
+<a href=#211 id=211 data-nosnippet>211</a>    }
+<a href=#212 id=212 data-nosnippet>212</a>}
+<a href=#213 id=213 data-nosnippet>213</a>
+<a href=#214 id=214 data-nosnippet>214</a><span class="kw">fn </span>to_lpa(l: Length) -&gt; LengthPercentageAuto {
+<a href=#215 id=215 data-nosnippet>215</a>    <span class="kw">match </span>l {
+<a href=#216 id=216 data-nosnippet>216</a>        Length::Pt(v) =&gt; LengthPercentageAuto::Length(v),
+<a href=#217 id=217 data-nosnippet>217</a>        Length::Percent(p) =&gt; LengthPercentageAuto::Percent(p / <span class="number">100.0</span>),
+<a href=#218 id=218 data-nosnippet>218</a>        Length::Auto =&gt; LengthPercentageAuto::Auto,
+<a href=#219 id=219 data-nosnippet>219</a>    }
+<a href=#220 id=220 data-nosnippet>220</a>}
+</code></pre></div></section></main></body></html>

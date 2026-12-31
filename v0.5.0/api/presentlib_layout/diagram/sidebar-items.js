@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["DiagramElementKind","DiagramOutput","DiagramOutputMode"],"struct":["DiagramElement","DiagramRequest","RenderedDiagram"],"trait":["DiagramProvider"]};

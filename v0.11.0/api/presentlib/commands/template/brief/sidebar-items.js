@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["THEME_SLOTS"],"fn":["clip","fmt_pt","frame","group_rules","guidance_sources","hex","list","luminance","master_name","masters","plural","quirks","reference","round","signature"],"struct":["Brief","FamilyBrief","GuidanceRuleBrief","LayoutBrief","LayoutGuidanceBrief","MasterBrief","PlaceholderBrief","SampleBrief","ScaledSizes"]};

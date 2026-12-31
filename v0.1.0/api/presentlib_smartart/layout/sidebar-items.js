@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["MIN_FONT_SIZE_PT"],"enum":["DiagramGeom"],"fn":["compute_layout"],"struct":["DiagramConnector","DiagramImage","DiagramShape","SmartArtLayoutResult","SmartArtLint","SmartArtStyleCtx"]};

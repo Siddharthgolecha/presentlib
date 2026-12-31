@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["STARTER_DECK_HTML","STARTER_THEME_CSS","TEMPLATE_THEME_CSS"],"fn":["current_template","escape","init_template","refresh_template","run","template_deck","template_file_name","write_if_missing"],"struct":["InitArgs"]};

@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["append_extra_css","layout_file_in_scope","layout_html_in_scope"],"struct":["FileProject","NativePresentation"],"type":["NativeResult"]};

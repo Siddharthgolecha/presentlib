@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"constant":["EXCEPTION_ATTR"],"fn":["template_conformance","template_conformance_with_profile","template_density","template_fidelity_diagnostics"],"struct":["Conformance","ConformanceSummary","FidelityDimensionSummary"]};
