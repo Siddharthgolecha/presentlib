@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Use edge-relative CSS `object-position` values such as `right 12pt bottom 8pt` for native pictures and previews.
 - Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
 - Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
 - Select a responsive picture density for PPTX and preview exports with `build --image-density`; the default remains 1×.
