@@ -159,6 +159,7 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
         "box-sizing" => style.content_box = unset.content_box,
         "grid-template-columns" => {
             style.grid_template_columns = unset.grid_template_columns.clone();
+            style.grid_template_columns_subgrid = unset.grid_template_columns_subgrid;
             style.grid_template_columns_repeat = unset.grid_template_columns_repeat.clone();
         }
         "grid-template-rows" => {

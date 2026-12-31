@@ -515,6 +515,12 @@ fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
 fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "grid-template-columns" | "grid-template-rows" | "grid-auto-columns" | "grid-auto-rows" => {
+            if name == "grid-template-columns" && v.trim().eq_ignore_ascii_case("subgrid") {
+                style.grid_template_columns = Some(Vec::new());
+                style.grid_template_columns_repeat = None;
+                style.grid_template_columns_subgrid = true;
+                return true;
+            }
             let Some((tracks, auto_repeat)) = parse_grid_tracks(v) else {
                 return false;
             };
@@ -522,6 +528,7 @@ fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) 
                 "grid-template-columns" => {
                     style.grid_template_columns = Some(tracks);
                     style.grid_template_columns_repeat = auto_repeat;
+                    style.grid_template_columns_subgrid = false;
                 }
                 "grid-template-rows" => {
                     style.grid_template_rows = Some(tracks);

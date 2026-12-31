@@ -294,7 +294,8 @@ impl LayoutPass<'_> {
             ),
             None => root,
         };
-        let (tree, root_id, intrinsic_probe_budget_exhausted) = self.solve_taffy(&root, size);
+        let (tree, root_id, intrinsic_probe_budget_exhausted, subgrid_issues) =
+            self.solve_taffy(&root, size);
         if intrinsic_probe_budget_exhausted {
             self.diagnostics.push(Diagnostic {
                 level: DiagnosticLevel::Warning,
@@ -302,6 +303,15 @@ impl LayoutPass<'_> {
                 node_id: root.node.id.clone(),
                 span: root.node.span,
                 message: "CSS intrinsic-size probe work budget exceeded; some min/max-content bounds use the unconstrained fallback".into(),
+            });
+        }
+        for issue in subgrid_issues {
+            self.diagnostics.push(Diagnostic {
+                level: DiagnosticLevel::Advisory,
+                slide: (!slide.declares_layout).then_some(slide.index + 1),
+                node_id: issue.node.id,
+                span: issue.node.span,
+                message: issue.message,
             });
         }
         let mut cx = self.extract_ctx(slide);
@@ -341,9 +351,14 @@ impl LayoutPass<'_> {
         &mut self,
         root: &StyledNode,
         (width, height): (f32, f32),
-    ) -> (LayoutTree, NodeId, bool) {
+    ) -> (
+        LayoutTree,
+        NodeId,
+        bool,
+        Vec<crate::layout_tree::SubgridIssue>,
+    ) {
         let mut tree = LayoutTree::default();
-        let root_id = build_taffy_node(&mut tree, root, false, None, false, None);
+        let root_id = build_taffy_node(&mut tree, root, false, None, false, None, None);
         let avail = Size {
             width: AvailableSpace::Definite(width),
             height: AvailableSpace::Definite(height),
@@ -353,9 +368,9 @@ impl LayoutPass<'_> {
             env: self.env,
             img_cache: &mut *self.img_cache,
         };
-        let probe_budget_exhausted =
+        let (probe_budget_exhausted, subgrid_issues) =
             tree.solve(root_id, avail, leaf, !has_fractional_geometry(root));
-        (tree, root_id, probe_budget_exhausted)
+        (tree, root_id, probe_budget_exhausted, subgrid_issues)
     }
 
     /// Slide-wide state for reading the solved Taffy tree back into [`LayoutNode`]s.

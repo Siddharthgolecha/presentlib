@@ -34,6 +34,10 @@ slide { display: flex; flex-direction: column; align-items: start; padding: 0; g
 #column-reverse-middle { background: #206530; }
 #offset-parent { position: relative; width: 300pt; height: 100pt; }
 #offset { position: absolute; left: clamp(5pt, calc(20% - 10pt), 70pt); top: calc(30% + 5pt); width: min(80pt, max(40pt, calc(25% - 10pt))); height: 20pt; background: #785437; }
+#subgrid-parent { position: absolute; left: 400pt; top: 480pt; display: grid; width: 300pt; height: 20pt; grid-template-columns: 50pt 100pt 130pt; column-gap: 8pt; }
+#subgrid { display: grid; grid-template-columns: subgrid; grid-column: 2 / 4; column-gap: 99pt; }
+#subgrid-a { height: 20pt; background: #426b8c; }
+#subgrid-b { height: 20pt; background: #8c5b42; }
 </style>
 <slide>
 <grid id="matrix">
@@ -51,5 +55,6 @@ slide { display: flex; flex-direction: column; align-items: start; padding: 0; g
   <box class="variant" id="column-reverse"><shape></shape><shape id="column-reverse-middle"></shape><shape id="column-reverse-last"></shape></box>
 </row>
 <box id="offset-parent"><shape id="offset"></shape></box>
+<grid id="subgrid-parent"><box id="subgrid"><box id="subgrid-a"></box><box id="subgrid-b"></box></box></grid>
 </slide>
 </deck>

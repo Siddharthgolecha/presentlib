@@ -147,3 +147,88 @@ fn auto_repeat_counts_row_tracks_between_explicit_tracks() {
     let heights: Vec<_> = grid.children.iter().map(|node| node.rect.height).collect();
     assert_eq!(heights, [20.0, 50.0, 50.0, 50.0, 20.0]);
 }
+
+#[test]
+fn column_subgrid_aligns_to_parent_tracks_and_inherits_the_parent_gap() {
+    let parent = first_container(
+        r#"<deck><slide>
+        <grid id="parent" style="width:300pt; grid-template-columns:50pt 100pt 130pt; column-gap:8pt">
+            <box id="subgrid" style="display:grid; grid-template-columns:subgrid; grid-column:2/4; column-gap:99pt">
+                <box id="a" style="height:20pt"></box><box id="b" style="height:20pt"></box>
+            </box>
+        </grid></slide></deck>"#,
+    );
+    let subgrid = &parent.children[0];
+    assert_close(subgrid.rect.x, 58.0, "subgrid start");
+    assert_close(subgrid.rect.width, 238.0, "subgrid span width");
+    assert_close(subgrid.children[0].rect.x, 58.0, "first inherited column");
+    assert_close(
+        subgrid.children[0].rect.width,
+        100.0,
+        "first inherited track",
+    );
+    assert_close(
+        subgrid.children[1].rect.x,
+        166.0,
+        "second inherited column and gap",
+    );
+    assert_close(
+        subgrid.children[1].rect.width,
+        130.0,
+        "second inherited track",
+    );
+}
+
+#[test]
+fn column_subgrid_descendants_contribute_intrinsic_track_sizes() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:180pt; grid-template-columns:minmax(auto,1fr) minmax(auto,1fr); gap:10pt; }
+        #subgrid { display:grid; grid-template-columns:subgrid; grid-column:1/3; column-gap:70pt; }
+        #first { grid-column:1; min-width:min-content; }
+        #second { grid-column:2; min-width:min-content; }
+        </style><slide>
+        <box id="parent"><box id="subgrid">
+            <box id="first"><p>tiny</p></box>
+            <box id="second"><p>extraordinarilywideword</p></box>
+        </box></box></slide></deck>"#,
+    );
+    let subgrid = &parent.children[0];
+    let narrow = subgrid.children[0].rect;
+    let wide = subgrid.children[1].rect;
+    assert!(
+        wide.width > narrow.width + 30.0,
+        "intrinsic descendant widths were not assigned to their parent columns: {narrow:?}, {wide:?}"
+    );
+    assert_close(
+        wide.x - narrow.x - narrow.width,
+        10.0,
+        "inherited intrinsic-grid gap",
+    );
+}
+
+#[test]
+fn unsupported_column_subgrid_contexts_report_advisories() {
+    let laid = layout_deck(&style_deck(
+        &parse_deck_str(
+            r#"<deck><slide>
+            <box style="display:grid">
+                <box style="display:grid; grid-template-columns:subgrid"><p>content</p></box>
+            </box>
+            <grid style="grid-template-rows:subgrid"></grid>
+            </slide></deck>"#,
+            None,
+        )
+        .unwrap(),
+    ));
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic
+            .message
+            .contains("column subgrid requires explicit parent columns")
+    }));
+    assert!(laid.diagnostics.iter().any(|diagnostic| {
+        diagnostic
+            .message
+            .contains("unsupported CSS declaration `grid-template-rows: subgrid`")
+    }));
+}
