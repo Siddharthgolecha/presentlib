@@ -313,6 +313,9 @@ pub struct CssImport {
     pub span: SourceSpan,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub preceding_layers: usize,
+    /// Named cascade layer applied to the imported stylesheet subtree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub layer: Option<String>,
 }
 
 fn is_zero(value: &usize) -> bool {

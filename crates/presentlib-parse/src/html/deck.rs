@@ -456,12 +456,30 @@ fn load_stylesheet_tree(
             continue;
         }
         import_stack.push(import_path);
-        resolved.extend(load_stylesheet_tree(imported, import_stack, import_count));
+        let mut imported_sheets = load_stylesheet_tree(imported, import_stack, import_count);
         import_stack.pop();
+        if let Some(layer) = &import.layer {
+            for imported_sheet in &mut imported_sheets {
+                place_in_import_layer(imported_sheet, layer);
+            }
+        }
+        resolved.extend(imported_sheets);
     }
     sheet.layer_order.drain(..preceding_layers);
     resolved.push(sheet);
     resolved
+}
+
+fn place_in_import_layer(sheet: &mut Stylesheet, layer: &str) {
+    for rule in sheet.rules.iter_mut().chain(&mut sheet.root_rules) {
+        rule.layer = Some(match rule.layer.take() {
+            Some(child) => format!("{layer}.{child}"),
+            None => layer.to_owned(),
+        });
+    }
+    for declared in &mut sheet.layer_order {
+        *declared = format!("{layer}.{declared}");
+    }
 }
 
 pub(super) fn parse_stylesheet_source(input: &str, path: &Path) -> Vec<Stylesheet> {
