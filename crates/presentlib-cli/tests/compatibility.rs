@@ -6,6 +6,36 @@ use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
 
 #[test]
+fn implicit_gradient_stops_agree_in_svg_and_powerpoint() {
+    use std::io::{Cursor, Read};
+
+    let source = r##"<deck><style>
+        .linear { background: linear-gradient(#f00 20%, #0f0, #00f 90%) }
+        .radial { background: radial-gradient(#f00 20%, #0f0, #00f 90%) }
+    </style><slide><row>
+        <box class="linear" width="150pt" height="70pt"><p>Linear</p></box>
+        <box class="radial" width="150pt" height="70pt"><p>Radial</p></box>
+    </row></slide></deck>"##;
+    let deck = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let svgs = presentlib_svg::render_deck_svgs(&deck, Default::default());
+    assert_eq!(
+        svgs[0].matches("offset=\"55.0%\"").count(),
+        2,
+        "{}",
+        svgs[0]
+    );
+    let bytes = render_pptx_bytes(&deck, None).unwrap();
+    let mut package = zip::ZipArchive::new(Cursor::new(bytes)).unwrap();
+    let mut xml = String::new();
+    package
+        .by_name("ppt/slides/slide1.xml")
+        .unwrap()
+        .read_to_string(&mut xml)
+        .unwrap();
+    assert_eq!(xml.matches("<a:gs pos=\"55000\">").count(), 2);
+}
+
+#[test]
 fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
     let directory = tempfile::tempdir().unwrap();
     let input = directory.path().join("deck.html");
@@ -21,6 +51,8 @@ fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
         r#"<deck><link rel="stylesheet" href="deck.css" />
         <slide>
           <card class="card"><unknown>Label</unknown></card>
+          <icon name="rocekt" />
+          <icon name="arrow_right" />
         </slide>
         </deck>"#,
     )
@@ -62,6 +94,14 @@ fn compatibility_gate_reports_skipped_markup_and_css_before_writing() {
             stderr.contains("error [slide 1 (3:") && stderr.contains("<unknown>"),
             "{stderr}"
         );
+        assert!(
+            stderr
+                .lines()
+                .any(|line| line.starts_with("error [slide 1 (4:")
+                    && line.contains("Did you mean 'rocket'?")),
+            "{stderr}"
+        );
+        assert!(!stderr.contains("arrow_right"), "{stderr}");
         assert!(!pptx.exists());
     }
 }

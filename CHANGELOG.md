@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
+- Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
+- Select a responsive picture density for PPTX and preview exports with `build --image-density`; the default remains 1×.
+- Use `<details static>` to show only a disclosure summary, or add `open` to include its body in the exported slide.
+
+### Fixed
+
+- Position implicit CSS gradient stops between their neighboring stops and keep descending explicit positions from reversing the stop order. SVG and editable PowerPoint fills use the same positions.
+- Report unknown built-in icon names as errors with `--fail-on-unsupported` and suggest a known name for simple typos.
+
 ## [0.11.0] - 2026-12-30
 
 ### Added

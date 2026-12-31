@@ -562,6 +562,19 @@ mod tests {
     }
 
     #[test]
+    fn custom_show_members_keep_order_and_invalid_references_fail() {
+        let deck = parse_deck(r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="decision,intro,kpis" /></deck>"#, None).unwrap();
+        assert_eq!(deck.custom_shows[0].slides, [2, 0, 1]);
+        assert!(parse_deck(r##"<deck><slide name="intro"><a href="#show:Executive">Run</a></slide><custom-show name="Executive" slides="intro"/></deck>"##, None).is_err());
+        for source in [
+            r#"<deck><slide name="intro"/><custom-show name="Executive" slides="intro,missing"/></deck>"#,
+            r#"<deck><slide name="intro"/><custom-show name="Executive" slides="intro"/><custom-show name="executive" slides="intro"/></deck>"#,
+        ] {
+            assert!(parse_deck(source, None).is_err());
+        }
+    }
+
+    #[test]
     fn selects_local_media_sources_in_order_without_losing_captions() {
         let markup = r#"<deck><slide>
           <video poster="poster.png">

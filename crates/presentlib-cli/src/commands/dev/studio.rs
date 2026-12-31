@@ -5,7 +5,7 @@ use std::sync::{Arc, PoisonError};
 use std::time::Instant;
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{Diagnostic, SlideSection};
+use presentlib_ir::{CustomShow, Diagnostic, SlideSection};
 use presentlib_layout::slide_links::{SlideLink, slide_links};
 use presentlib_layout::{LayoutDeck, LayoutOptions};
 use presentlib_svg::playback::{
@@ -43,6 +43,8 @@ pub struct StudioState {
     pub diagnostics: Vec<Diagnostic>,
     pub slides: Vec<SlidePayload>,
     pub sections: Vec<SlideSection>,
+    #[serde(default)]
+    pub custom_shows: Vec<CustomShow>,
 }
 
 impl StudioState {
@@ -75,6 +77,7 @@ impl Default for StudioRevision {
                 diagnostics: Vec::new(),
                 slides: Vec::new(),
                 sections: Vec::new(),
+                custom_shows: Vec::new(),
             },
             layout: None,
         }
@@ -142,6 +145,7 @@ fn build_revision(state: &AppState) -> Result<StudioRevision, String> {
             error: None,
             diagnostics: laid.diagnostics.clone(),
             sections: laid.sections.clone(),
+            custom_shows: laid.custom_shows.clone(),
             slides,
         },
         layout: Some(Arc::new(laid)),

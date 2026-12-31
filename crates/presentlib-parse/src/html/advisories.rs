@@ -2,7 +2,8 @@
 
 use presentlib_ir::{
     Diagnostic, DiagnosticLevel, RawElement, RawNode, ShapeKind, SlideSize, SmartArtColorScheme,
-    SmartArtKind, SmartArtQuickStyle, Theme, icons::icon_svg_inner,
+    SmartArtKind, SmartArtQuickStyle, Theme,
+    icons::{icon_svg_inner, icon_typo_suggestion},
 };
 
 use super::chart::{chart_kind_attribute, parse_chart_ex_name, parse_chart_kind};
@@ -29,6 +30,27 @@ fn collect_html_advisories(
         let RawNode::Element(el) = node else {
             continue;
         };
+        if el.tag == "details" && el.attrs.contains_key("static") {
+            check_attributes(el, &mut |message| {
+                out.push(advisory(slide_index, el, message))
+            });
+            let mut summary_seen = false;
+            for child in &el.children {
+                if let RawNode::Element(summary) = child
+                    && summary.tag == "summary"
+                    && !summary_seen
+                {
+                    summary_seen = true;
+                    check_attributes(summary, &mut |message| {
+                        out.push(advisory(slide_index, summary, message));
+                    });
+                    collect_html_advisories(&summary.children, slide_index, out, theme);
+                } else if el.attrs.contains_key("open") {
+                    collect_html_advisories(std::slice::from_ref(child), slide_index, out, theme);
+                }
+            }
+            continue;
+        }
         check_element(el, slide_index, out, theme);
         if !matches!(
             el.tag.as_str(),
@@ -148,13 +170,17 @@ fn check_element(
                 );
             }
         }
-        "icon" => check_value(
-            first_attribute(el, &["name"]),
-            tag,
-            "the icon will not render",
-            |v| icon_svg_inner(v).is_some(),
-            &mut report,
-        ),
+        "icon" => {
+            if let Some((_, name)) = first_attribute(el, &["name"])
+                && icon_svg_inner(name).is_none()
+            {
+                let hint = icon_typo_suggestion(name)
+                    .map_or_else(String::new, |known| format!(". Did you mean '{known}'?"));
+                report(format!(
+                    "Unknown name='{name}' on <icon> (the icon will not render){hint}"
+                ));
+            }
+        }
         _ => {}
     }
     check_value(
@@ -326,6 +352,7 @@ const CSS_PROPERTIES_NOT_HTML_ATTRIBUTES: &[&str] = &[
 
 fn unknown_attribute(tag: &str, name: &str) -> Option<Option<&'static str>> {
     match (tag, name) {
+        ("details", "open" | "static") => return None,
         ("chart", "data-labels") => return Some(Some("show-values")),
         ("axis", "ticks") => return Some(Some("major-interval")),
         ("series", "bar") => return Some(Some("kind")),
@@ -455,6 +482,7 @@ const KNOWN_TAGS: &[&str] = &[
     "deck",
     "slide",
     "section",
+    "custom-show",
     "layout",
     "slot",
     "style",

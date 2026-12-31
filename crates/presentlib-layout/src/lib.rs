@@ -47,8 +47,8 @@ use std::sync::Arc;
 use cosmic_text::FontSystem;
 pub use image::{image_dimensions, image_dimensions_from_bytes, uncropped_image_rect};
 use presentlib_ir::{
-    AssetProvider, AssetSource, ConnectorRoute, DeckMetadata, Diagnostic, FontResolver, Node,
-    NoteBlock, RichSpan, SlideSection, TemplatePackage, Theme, Transition, Weight,
+    AssetProvider, AssetSource, ConnectorRoute, CustomShow, DeckMetadata, Diagnostic, FontResolver,
+    Node, NoteBlock, RichSpan, SlideSection, TemplatePackage, Theme, Transition, Weight,
 };
 use presentlib_style::{ComputedStyle, StyledDeck};
 use serde::{Deserialize, Serialize};
@@ -316,6 +316,8 @@ pub struct LayoutDeck {
     pub metadata: DeckMetadata,
     #[serde(default)]
     pub sections: Vec<SlideSection>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_shows: Vec<CustomShow>,
     #[serde(skip)]
     pub loaded_fonts: Vec<LoadedFont>,
     #[serde(skip)]
