@@ -24,6 +24,8 @@ pub(crate) struct PackageContents<'a> {
     pub metadata: &'a DeckMetadata,
     pub sections: &'a [SlideSection],
     pub custom_shows: &'a [CustomShow],
+    pub kiosk_mode: bool,
+    pub show_loop: bool,
     pub loaded_fonts: &'a [LoadedFont],
     pub template: Option<&'a TemplatePackage>,
     pub theme: &'a presentlib_ir::Theme,
@@ -146,7 +148,10 @@ fn write_package_skeleton(
     let (pres_xml, pres_rels_xml) = c.imported.presentation(pres_xml, pres_rels_xml);
     pkg.add_str("ppt/presentation.xml", &pres_xml)?;
     pkg.add_str("ppt/_rels/presentation.xml.rels", &pres_rels_xml)?;
-    pkg.add_str("ppt/presProps.xml", &ooxml::pres_props_xml())?;
+    pkg.add_str(
+        "ppt/presProps.xml",
+        &ooxml::pres_props_xml(c.kiosk_mode, c.show_loop),
+    )?;
     pkg.add_str("ppt/viewProps.xml", &ooxml::view_props_xml())?;
 
     for (i, font) in embeddable_fonts.iter().enumerate() {

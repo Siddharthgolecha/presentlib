@@ -243,7 +243,7 @@ fn static_parts_are_stable() {
         .unwrap();
     }
     writeln!(log, "root rels\n{}", ooxml::root_rels_xml()).unwrap();
-    writeln!(log, "pres props\n{}", ooxml::pres_props_xml()).unwrap();
+    writeln!(log, "pres props\n{}", ooxml::pres_props_xml(false, false)).unwrap();
     writeln!(log, "view props\n{}", ooxml::view_props_xml()).unwrap();
     writeln!(log, "table styles\n{}", ooxml::table_styles_xml()).unwrap();
     writeln!(log, "layout\n{}", ooxml::slide_layout_xml()).unwrap();

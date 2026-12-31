@@ -247,6 +247,8 @@ pub fn render_pptx_bytes_with(
         metadata: &deck.metadata,
         sections: &deck.sections,
         custom_shows: &deck.custom_shows,
+        kiosk_mode: deck.kiosk_mode,
+        show_loop: deck.show_loop,
         loaded_fonts: &deck.loaded_fonts,
         template: deck.template_pkg.as_deref(),
         theme: &deck.theme,

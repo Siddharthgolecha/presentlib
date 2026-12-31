@@ -156,6 +156,7 @@ fn decompile_project(
     let metadata = pkg.read_metadata();
     let sections = pkg.read_sections();
     let custom_shows = pkg.read_custom_shows();
+    let (kiosk_mode, show_loop) = pkg.read_show_settings()?;
     let (slide_w, slide_h, slide_paths) = pkg.read_presentation_info()?;
     let zoom_targets = pkg.read_zoom_targets(&slide_paths, &sections);
     let theme = PptxTheme::load_from_package(&mut pkg);
@@ -214,6 +215,8 @@ fn decompile_project(
         metadata: &metadata,
         sections: &sections,
         custom_shows: &custom_shows,
+        kiosk_mode,
+        show_loop,
         slide_w,
         slide_h,
         theme: &theme,
@@ -337,6 +340,46 @@ mod tests {
                 .files
                 .deck_html
                 .contains(r#"slides="3,1,2""#)
+        );
+    }
+
+    #[test]
+    fn kiosk_and_loop_settings_survive_pptx_round_trip() {
+        use std::io::Read;
+
+        let original = compile_source(
+            r#"<deck kiosk="true" show-loop="true"><slide><h1>Welcome</h1></slide></deck>"#,
+        );
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&original)).unwrap();
+        let mut properties = String::new();
+        zip.by_name("ppt/presProps.xml")
+            .unwrap()
+            .read_to_string(&mut properties)
+            .unwrap();
+        assert!(
+            properties.contains(r#"<p:showPr loop="1"><p:kiosk/></p:showPr>"#),
+            "{properties}"
+        );
+
+        let project = decompile_pptx_bytes(&original, &DecompileOptions::default()).unwrap();
+        assert!(
+            project
+                .files
+                .deck_html
+                .contains(r#"kiosk="true" show-loop="true""#),
+            "{}",
+            project.files.deck_html
+        );
+        let rebuilt = rebuild(&project);
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(&rebuilt)).unwrap();
+        let mut properties = String::new();
+        zip.by_name("ppt/presProps.xml")
+            .unwrap()
+            .read_to_string(&mut properties)
+            .unwrap();
+        assert!(
+            properties.contains(r#"<p:showPr loop="1"><p:kiosk/></p:showPr>"#),
+            "{properties}"
         );
     }
 
