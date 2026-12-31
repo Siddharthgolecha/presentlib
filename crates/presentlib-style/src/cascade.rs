@@ -1051,7 +1051,7 @@ pub(crate) fn style_node(
         if uses_current_color {
             shadow.color = style.color;
         }
-        if image && style.box_shadow.is_none() && style.inner_shadow.is_none() {
+        if image && style.box_shadow.is_none() {
             style.picture_drop_shadow = Some(shadow);
         } else {
             let opaque = !image
@@ -1062,7 +1062,7 @@ pub(crate) fn style_node(
                 style.box_shadow = Some(shadow);
             } else {
                 let message = if image {
-                    "unsupported CSS filter: drop-shadow() on an image cannot be combined with box-shadow or inset shadow"
+                    "unsupported CSS filter: drop-shadow() on an image cannot be combined with an outer box-shadow"
                 } else {
                     "unsupported CSS filter: drop-shadow() requires an opaque solid shape without box-shadow"
                 };

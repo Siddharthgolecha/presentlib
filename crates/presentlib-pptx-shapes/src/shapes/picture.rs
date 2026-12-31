@@ -130,7 +130,6 @@ fn emit_pic(em: &mut SlideEmitter<'_>, ln: &LayoutNode, content: PicContent<'_>)
     if let Some(shadow) = ln.style.picture_drop_shadow {
         let mut style = ln.style.clone();
         style.box_shadow = Some(shadow);
-        style.inner_shadow = None;
         sp_pr = sp_pr.raw(effect_xml(&style));
     }
     let pic = El::new("p:pic")

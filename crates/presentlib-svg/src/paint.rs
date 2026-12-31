@@ -248,7 +248,7 @@ impl SvgRenderer<'_> {
 
     /// Filter the already-clipped alpha of an image for CSS `drop-shadow()`.
     pub(crate) fn picture_drop_shadow_filter(&mut self, ln: &LayoutNode) -> String {
-        self.shadow_filter_for(ln, ln.style.picture_drop_shadow, None)
+        self.shadow_filter_for(ln, ln.style.picture_drop_shadow, ln.style.inner_shadow)
     }
 
     fn shadow_filter_for(
