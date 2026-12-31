@@ -96,7 +96,7 @@ impl StaticExpander<'_> {
             self.charge_node(span)?;
             match node {
                 RawNode::Text(t) | RawNode::LocatedText { text: t, .. } => {
-                    self.charge_bytes(t.len(), span)?
+                    self.charge_bytes(t.len(), span)?;
                 }
                 RawNode::Element(el) => {
                     if depth > max_depth {

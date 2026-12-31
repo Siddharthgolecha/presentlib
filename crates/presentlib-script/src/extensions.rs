@@ -241,7 +241,7 @@ fn check_output(nodes: &[RawNode]) -> Result<(usize, u64)> {
         }
         match node {
             RawNode::Text(text) | RawNode::LocatedText { text, .. } => {
-                bytes = bytes.saturating_add(text.len() as u64)
+                bytes = bytes.saturating_add(text.len() as u64);
             }
             RawNode::Element(element) => {
                 bytes = bytes.saturating_add(element.tag.len() as u64);

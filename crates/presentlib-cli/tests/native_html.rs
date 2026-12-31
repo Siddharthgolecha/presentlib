@@ -2053,6 +2053,8 @@ fn flex_stretched_contain_picture_stays_square_in_svg_and_powerpoint() {
     }
 }
 
+// This end-to-end fixture deliberately validates all three native ChartEx kinds together.
+#[allow(clippy::cognitive_complexity, clippy::too_many_lines)]
 #[test]
 fn native_chartex_histogram_box_whisker_and_sunburst_round_trip() {
     let source = r#"<deck><slide>

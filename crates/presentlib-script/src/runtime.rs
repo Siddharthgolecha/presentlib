@@ -627,9 +627,7 @@ pub(crate) fn inline_module_location(
     tag_line: usize,
     tag_col: usize,
 ) -> Option<String> {
-    let Some((location, detail)) = message.strip_prefix("source at ")?.split_once(": ") else {
-        return None;
-    };
+    let (location, detail) = message.strip_prefix("source at ")?.split_once(": ")?;
     let mut parts = location.rsplitn(3, ':');
     let column = parts.next()?.parse::<usize>().ok()?;
     let line = parts.next()?.parse::<usize>().ok()?;

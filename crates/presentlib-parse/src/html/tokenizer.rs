@@ -209,7 +209,6 @@ impl<'a> HtmlParser<'a> {
                     if let Some(log) = &mut self.text_positions {
                         log.push((line, col));
                     }
-                    if self.locate_source_text {}
                     let text = decode_markup_entities(&text);
                     if self.locate_source_text {
                         nodes.push(DomNode::LocatedText {

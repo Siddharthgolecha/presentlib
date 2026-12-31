@@ -105,12 +105,11 @@ pub(super) fn collect_deck_items(
 }
 
 fn slide_custom_show_link(node: &Node) -> Option<&str> {
-    if let Some(href) = node.href.as_deref() {
-        if let Some(key) = href.strip_prefix('#') {
-            if let Some(name) = key.strip_prefix("show:") {
-                return (!name.is_empty()).then_some(name);
-            }
-        }
+    if let Some(href) = node.href.as_deref()
+        && let Some(key) = href.strip_prefix('#')
+        && let Some(name) = key.strip_prefix("show:")
+    {
+        return (!name.is_empty()).then_some(name);
     }
     node.children().iter().find_map(slide_custom_show_link)
 }

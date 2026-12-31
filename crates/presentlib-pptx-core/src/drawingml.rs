@@ -101,8 +101,7 @@ pub fn fill_xml_for_rect(bg: &Background, opacity: f32, rect: Option<Rect>) -> S
                         let ux = height * corner_x(corner);
                         let uy = width * corner_y(corner);
                         // CSS angles are measured clockwise from up: atan2(dx, -dy).
-                        let css_angle = ux.atan2(-uy).to_degrees().rem_euclid(360.0);
-                        css_angle
+                        ux.atan2(-uy).to_degrees().rem_euclid(360.0)
                     });
                     let ooxml_deg = (angle - 90.0).rem_euclid(360.0);
                     let ang = (ooxml_deg * ANGLE_UNITS_PER_DEG).round() as i32;

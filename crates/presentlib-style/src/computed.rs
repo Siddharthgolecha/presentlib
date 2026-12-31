@@ -723,6 +723,8 @@ impl ComputedStyle {
 
     /// Initial values for every non-inherited property, combined with the given
     /// display mode and typography.
+    // Keep the exhaustive initial-value mapping beside the computed-style fields.
+    #[allow(clippy::too_many_lines)]
     fn with_initial_non_typography(
         display: Display,
         typography: Typography,

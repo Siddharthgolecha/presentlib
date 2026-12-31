@@ -574,61 +574,6 @@ mod tests {
             &condition,
             &presentlib_ir::Theme::default_theme()
         ));
-        for value in ["revert"] {
-            assert!(
-                !cascade::supports_condition(
-                    &SupportsCondition::Declaration {
-                        property: "display".into(),
-                        value: value.into(),
-                    },
-                    &presentlib_ir::Theme::default_theme()
-                ),
-                "unsupported contextual CSS-wide behavior accepted for {value}"
-            );
-        }
-        for value in ["inherit", "initial", "unset", "revert-layer"] {
-            assert!(
-                cascade::supports_condition(
-                    &SupportsCondition::Declaration {
-                        property: "display".into(),
-                        value: value.into(),
-                    },
-                    &presentlib_ir::Theme::default_theme()
-                ),
-                "expected supported CSS-wide value {value}"
-            );
-        }
-        for value in ["inherit", "initial", "unset", "revert", "revert-layer"] {
-            assert!(
-                !cascade::supports_condition(
-                    &SupportsCondition::Declaration {
-                        property: "unknown-property".into(),
-                        value: value.into(),
-                    },
-                    &presentlib_ir::Theme::default_theme()
-                ),
-                "unsupported property accepted CSS-wide value {value}"
-            );
-        }
-        for value in ["inherit", "initial", "unset", "revert-layer"] {
-            assert!(
-                cascade::supports_condition(
-                    &SupportsCondition::Declaration {
-                        property: "--tone".into(),
-                        value: value.into(),
-                    },
-                    &presentlib_ir::Theme::default_theme()
-                ),
-                "unsupported custom-property behavior for {value}"
-            );
-        }
-        assert!(!cascade::supports_condition(
-            &SupportsCondition::Declaration {
-                property: "--tone".into(),
-                value: "revert".into(),
-            },
-            &presentlib_ir::Theme::default_theme()
-        ));
         for (property, value) in [
             ("z-index", "bogus"),
             ("margin", "1pt 2pt 3pt 4pt 5pt"),
@@ -698,6 +643,60 @@ mod tests {
                 "failed support for {property}: {value}"
             );
         }
+    }
+
+    #[test]
+    fn supports_css_wide_keywords_only_for_supported_properties() {
+        assert!(!cascade::supports_condition(
+            &SupportsCondition::Declaration {
+                property: "display".into(),
+                value: "revert".into(),
+            },
+            &presentlib_ir::Theme::default_theme()
+        ));
+        for value in ["inherit", "initial", "unset", "revert-layer"] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "display".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "expected supported CSS-wide value {value}"
+            );
+        }
+        for value in ["inherit", "initial", "unset", "revert", "revert-layer"] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "unknown-property".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported property accepted CSS-wide value {value}"
+            );
+        }
+        for value in ["inherit", "initial", "unset", "revert-layer"] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "--tone".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported custom-property behavior for {value}"
+            );
+        }
+        assert!(!cascade::supports_condition(
+            &SupportsCondition::Declaration {
+                property: "--tone".into(),
+                value: "revert".into(),
+            },
+            &presentlib_ir::Theme::default_theme()
+        ));
     }
 
     #[test]

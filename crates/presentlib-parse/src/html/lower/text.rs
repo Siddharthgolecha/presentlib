@@ -81,11 +81,11 @@ pub(super) fn lower_text_element(el: &Element) -> Node {
             autofit,
         },
     );
-    if let Some(value) = el.attrs.get("text-warp") {
-        if presentlib_ir::native_text::warp_preset(&value.to_ascii_lowercase()).is_some() {
-            node.attrs
-                .insert("text-warp".into(), value.to_ascii_lowercase());
-        }
+    if let Some(value) = el.attrs.get("text-warp")
+        && presentlib_ir::native_text::warp_preset(&value.to_ascii_lowercase()).is_some()
+    {
+        node.attrs
+            .insert("text-warp".into(), value.to_ascii_lowercase());
     }
     if let Some(value) = el.attrs.get("text-warp-adjustment")
         && presentlib_ir::native_text::warp_adjustments(value).is_some()

@@ -300,12 +300,11 @@ fn embedded_font_list(font_families: Vec<FontFamilySlots>) -> El {
 
 /// PowerPoint 2010 sections, wrapped in presentation extensions.
 fn presentation_extensions(sections: &[SlideSection], slide_count: usize) -> El {
-    let mut extensions = Vec::new();
-    extensions.push(
+    let extensions = vec![
         El::new("p:ext")
             .attr("uri", SECTION_EXTENSION_URI)
             .child(section_list(sections, slide_count)),
-    );
+    ];
     El::new("p:extLst").children(extensions)
 }
 

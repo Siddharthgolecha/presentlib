@@ -88,6 +88,9 @@ fn reset_text_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle
     true
 }
 
+// Keep the reset map exhaustive with declaration application to preserve the
+// composite-property rollback behavior.
+#[allow(clippy::too_many_lines)]
 fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle) -> bool {
     match name {
         "display" => {

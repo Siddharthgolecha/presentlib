@@ -180,6 +180,8 @@ impl SheetParser<'_> {
         }
     }
 
+    // Each nested CSS condition keeps its own ordered stack during recursion.
+    #[allow(clippy::too_many_arguments)]
     fn parse_at_rule(
         &mut self,
         input: &str,

@@ -32,7 +32,7 @@ fn collect_html_advisories(
         };
         if el.tag == "details" && el.attrs.contains_key("static") {
             check_attributes(el, &mut |message| {
-                out.push(advisory(slide_index, el, message))
+                out.push(advisory(slide_index, el, message));
             });
             let mut summary_seen = false;
             for child in &el.children {
@@ -61,6 +61,8 @@ fn collect_html_advisories(
     }
 }
 
+// Keep the supported-tag advisory map exhaustive alongside its attribute checks.
+#[allow(clippy::too_many_lines)]
 fn check_element(
     el: &RawElement,
     slide_index: Option<usize>,

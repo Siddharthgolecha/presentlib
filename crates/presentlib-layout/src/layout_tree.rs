@@ -89,6 +89,8 @@ pub(crate) struct SubgridIssue {
 }
 
 impl LayoutTree {
+    // This arena insertion mirrors the full layout-entry payload.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn add(
         &mut self,
         style: Style,
@@ -151,16 +153,17 @@ impl LayoutTree {
         let mut measurer = measurer;
         let probe_budget_exhausted =
             self.resolve_intrinsic_constraints(root, &mut measurer, MAX_INTRINSIC_PROBE_NODE_WORK);
-        let mut view = Solver {
-            tree: self,
-            measurer: &mut measurer,
-            intrinsic_probe: false,
-        };
-        compute_root_layout(&mut view, root, space);
-        if rounded {
-            round_layout(&mut view, root);
+        {
+            let mut view = Solver {
+                tree: self,
+                measurer: &mut measurer,
+                intrinsic_probe: false,
+            };
+            compute_root_layout(&mut view, root, space);
+            if rounded {
+                round_layout(&mut view, root);
+            }
         }
-        drop(view);
 
         let mut issues = Vec::new();
         self.collect_subgrid_context_issues(root, false, false, &mut issues);
@@ -488,6 +491,9 @@ impl LayoutTree {
         id
     }
 
+    // Keep proxy validation, bounded cloning, and placement stabilization in
+    // one pass so invalid descendants never mutate the parent grid.
+    #[allow(clippy::too_many_lines)]
     fn add_subgrid_contributions(
         &mut self,
         root: NodeId,

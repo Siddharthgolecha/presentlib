@@ -364,6 +364,20 @@ pub(super) fn parse_position(value: &str) -> Option<[Length; 2]> {
     ])
 }
 
+fn parse_edge_offset(edge: &str, offset: &str) -> Option<(bool, bool, Length)> {
+    let horizontal = match edge {
+        "left" | "right" => true,
+        "top" | "bottom" => false,
+        _ => return None,
+    };
+    let length = parse_length(offset).ok()?;
+    matches!(length, Length::Pt(n) | Length::Percent(n) if n.is_finite()).then_some((
+        horizontal,
+        matches!(edge, "right" | "bottom"),
+        length,
+    ))
+}
+
 /// Parse the edge-offset grammar used by `object-position` while retaining the
 /// computed percentage/length pair consumed by image placement. `transform-origin`
 /// deliberately continues using the simpler one/two-value position grammar.
@@ -374,20 +388,6 @@ fn parse_object_position(value: &str) -> Option<([Length; 2], [bool; 2])> {
     }
     if !(3..=4).contains(&tokens.len()) {
         return None;
-    }
-
-    fn edge_offset(edge: &str, offset: &str) -> Option<(bool, bool, Length)> {
-        let horizontal = match edge {
-            "left" | "right" => true,
-            "top" | "bottom" => false,
-            _ => return None,
-        };
-        let length = parse_length(offset).ok()?;
-        matches!(length, Length::Pt(n) | Length::Percent(n) if n.is_finite()).then_some((
-            horizontal,
-            matches!(edge, "right" | "bottom"),
-            length,
-        ))
     }
 
     let mut x = None;
@@ -416,10 +416,10 @@ fn parse_object_position(value: &str) -> Option<([Length; 2], [bool; 2])> {
                     .as_deref()
                     .filter(|next| !matches!(*next, "left" | "right" | "top" | "bottom" | "center"))
                 {
-                    let (horizontal, from_end, value) = edge_offset(edge, next)?;
+                    let (horizontal, from_end, value) = parse_edge_offset(edge, next)?;
                     (horizontal, from_end, value, 2)
                 } else {
-                    let (horizontal, from_end, value) = edge_offset(edge, "0")?;
+                    let (horizontal, from_end, value) = parse_edge_offset(edge, "0")?;
                     (horizontal, from_end, value, 1)
                 }
             }
@@ -533,6 +533,18 @@ fn parse_radii(value: &str) -> Option<[[Length; 2]; 4]> {
     Some(std::array::from_fn(|i| [x[i], y[i]]))
 }
 
+fn apply_accent_color(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
+    if v.eq_ignore_ascii_case("auto") {
+        style.accent_color = None;
+        return true;
+    }
+    let Some(c) = theme.resolve_color(v) else {
+        return false;
+    };
+    style.accent_color = Some(c);
+    true
+}
+
 #[cfg(test)]
 mod position_tests {
     use super::*;
@@ -587,16 +599,4 @@ mod position_tests {
             Some([Length::Percent(100.0), Length::Pt(12.0)])
         );
     }
-}
-
-fn apply_accent_color(v: &str, style: &mut ComputedStyle, theme: &Theme) -> bool {
-    if v.eq_ignore_ascii_case("auto") {
-        style.accent_color = None;
-        return true;
-    }
-    let Some(c) = theme.resolve_color(v) else {
-        return false;
-    };
-    style.accent_color = Some(c);
-    true
 }
