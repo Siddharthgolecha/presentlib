@@ -258,10 +258,7 @@ fn sample_gradient(gradient: &Gradient, point: (f32, f32)) -> Option<Rgba<u8>> {
             let dy = y2 - y1;
             ((point.0 - x1) * dx + (point.1 - y1) * dy) / (dx * dx + dy * dy).max(f32::EPSILON)
         }
-        GradientKind::Radial => {
-            ((point.0 - x2).powi(2) + (point.1 - y2).powi(2)).sqrt()
-                / gradient.radius.max(f32::EPSILON)
-        }
+        GradientKind::Radial => radial_parameter(point, (x1, y1), (x2, y2), gradient.radius),
     }
     .clamp(0.0, 1.0);
     let pair = gradient
@@ -275,6 +272,23 @@ fn sample_gradient(gradient: &Gradient, point: (f32, f32)) -> Option<Rgba<u8>> {
             .round()
             .clamp(0.0, 255.0) as u8
     })))
+}
+
+/// Parameter along the ray from the displaced focal point through `point`, measured against the
+/// circle centered at the radial gradient's center. The SVG focal point changes the ray origin;
+/// the radius remains the distance to the gradient circle.
+fn radial_parameter(point: (f32, f32), focus: (f32, f32), center: (f32, f32), radius: f32) -> f32 {
+    let (dx, dy) = (point.0 - focus.0, point.1 - focus.1);
+    let distance = (dx * dx + dy * dy).sqrt();
+    if distance <= f32::EPSILON {
+        return 0.0;
+    }
+    let direction = (dx / distance, dy / distance);
+    let (fx, fy) = (focus.0 - center.0, focus.1 - center.1);
+    let projection = fx * direction.0 + fy * direction.1;
+    let discriminant = (projection * projection + radius * radius - fx * fx - fy * fy).max(0.0);
+    let exit_distance = -projection + discriminant.sqrt();
+    (distance / exit_distance.max(f32::EPSILON)).clamp(0.0, 1.0)
 }
 
 fn bounds(points: &[(f32, f32)]) -> Option<(f32, f32, f32, f32)> {
@@ -307,6 +321,71 @@ fn point_in_polygon(point: (f32, f32), points: &[(f32, f32)]) -> bool {
         }
     }
     inside
+}
+
+fn fill_gradient_rings(
+    canvas: &mut Canvas<'_>,
+    rings: &[&[(f32, f32)]],
+    rule: FillRule,
+    mut color_at: impl FnMut((f32, f32)) -> Option<Rgba<u8>>,
+) {
+    let mut crossings: Vec<(f32, i32)> = Vec::new();
+    let min_y = rings
+        .iter()
+        .flat_map(|r| r.iter().map(|p| p.1))
+        .fold(f32::INFINITY, f32::min)
+        .floor()
+        .max(0.0) as i32;
+    let max_y = rings
+        .iter()
+        .flat_map(|r| r.iter().map(|p| p.1))
+        .fold(f32::NEG_INFINITY, f32::max)
+        .ceil()
+        .min(canvas.img.height() as f32 - 1.0) as i32;
+    for y in min_y..=max_y {
+        crossings.clear();
+        let scan_y = y as f32 + 0.5;
+        for ring in rings {
+            if ring.len() < 3 {
+                continue;
+            }
+            for (i, &(x0, y0)) in ring.iter().enumerate() {
+                let (x1, y1) = ring[(i + 1) % ring.len()];
+                if (y0 <= scan_y && y1 > scan_y) || (y1 <= scan_y && y0 > scan_y) {
+                    let x = x0 + (scan_y - y0) * (x1 - x0) / (y1 - y0);
+                    if x.is_finite() {
+                        crossings.push((x, if y1 > y0 { 1 } else { -1 }));
+                    }
+                }
+            }
+        }
+        crossings.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut winding = 0;
+        let mut entered = 0.0;
+        for &(x, direction) in &crossings {
+            let was_inside = winding != 0;
+            winding = match rule {
+                FillRule::NonZero => winding + direction,
+                FillRule::EvenOdd => winding ^ 1,
+            };
+            match (was_inside, winding != 0) {
+                (false, true) => entered = x,
+                (true, false) => {
+                    let x0 = entered.floor().max(0.0) as i32;
+                    let x1 = x.ceil().min(canvas.img.width() as f32 - 1.0) as i32;
+                    for px in x0..=x1 {
+                        if canvas.remaining() == 0 {
+                            return;
+                        }
+                        if let Some(color) = color_at((px as f32 + 0.5, scan_y)) {
+                            canvas.blend(px, y, color);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
 }
 
 fn unsupported_effect_notes(svg: &str) -> Vec<String> {
@@ -1010,6 +1089,13 @@ impl DrawContext<'_, '_> {
     /// Fill the closed subpaths together under the fill rule, so inner rings can cut holes, then
     /// stroke every subpath. Points are in user units.
     fn draw_subpaths(&mut self, subpaths: Vec<(Vec<(f32, f32)>, Outline)>, gradients: &[Gradient]) {
+        let user_sub_bounds = bounds_of_subpaths(&subpaths);
+        let user_device = self.device;
+        let local_closed: Vec<Vec<(f32, f32)>> = subpaths
+            .iter()
+            .filter(|(_, outline)| *outline == Outline::Closed)
+            .map(|(points, _)| points.clone())
+            .collect();
         let subpaths: Vec<(Vec<(f32, f32)>, Outline)> = subpaths
             .into_iter()
             .map(|(pts, outline)| {
@@ -1019,15 +1105,12 @@ impl DrawContext<'_, '_> {
                 )
             })
             .collect();
-        let sub_bounds = bounds_of_subpaths(&subpaths);
-        if let Some(fc) = self.solid_fill_at(
-            (
-                sub_bounds.0 + sub_bounds.2 * 0.5,
-                sub_bounds.1 + sub_bounds.3 * 0.5,
-            ),
-            sub_bounds,
-            gradients,
-        ) {
+        let fill_color = match self.paint.fill {
+            Some(PaintServer::Solid(c)) => Some(c),
+            Some(PaintServer::Gradient(_)) => Some(Rgba([0, 0, 0, 0])),
+            None => None,
+        };
+        if let Some(fc) = fill_color {
             let closed: Vec<&[(f32, f32)]> = subpaths
                 .iter()
                 .filter(|(_, outline)| *outline == Outline::Closed)
@@ -1036,9 +1119,14 @@ impl DrawContext<'_, '_> {
             if matches!(self.paint.fill, Some(PaintServer::Solid(_))) {
                 fill_rings(self.canvas, &closed, self.paint.fill_rule, fc);
             } else {
-                for ring in &closed {
-                    self.fill_polygon_paint(ring, fc, sub_bounds, gradients);
-                }
+                self.fill_rings_paint(
+                    &closed,
+                    &local_closed,
+                    fc,
+                    user_sub_bounds,
+                    user_device,
+                    gradients,
+                );
             }
         }
         if let Some(pen) = self.pen() {
@@ -1070,6 +1158,40 @@ impl DrawContext<'_, '_> {
                 sample_gradient(gradient, coordinate)
             }
         }
+    }
+
+    fn fill_rings_paint(
+        &mut self,
+        rings: &[&[(f32, f32)]],
+        local_rings: &[Vec<(f32, f32)>],
+        _: Rgba<u8>,
+        _user_bounds: (f32, f32, f32, f32),
+        shape_device: Matrix,
+        gradients: &[Gradient],
+    ) {
+        let Some(fill) = self.paint.fill else { return };
+        let local_paths: Vec<(Vec<(f32, f32)>, Outline)> = local_rings
+            .iter()
+            .map(|points| (points.clone(), Outline::Closed))
+            .collect();
+        let local_bounds = bounds_of_subpaths(&local_paths);
+        let gradient = match fill {
+            PaintServer::Gradient(i) => gradients.get(i),
+            PaintServer::Solid(_) => None,
+        };
+        let Some(gradient) = gradient else { return };
+        fill_gradient_rings(self.canvas, rings, self.paint.fill_rule, |pixel| {
+            let coordinate = if gradient.object_bbox {
+                let local_point = shape_device.inverse_apply(pixel);
+                (
+                    (local_point.0 - local_bounds.0) / local_bounds.2.max(f32::EPSILON),
+                    (local_point.1 - local_bounds.1) / local_bounds.3.max(f32::EPSILON),
+                )
+            } else {
+                self.gradient_matrix.inverse_apply(pixel)
+            };
+            sample_gradient(gradient, coordinate)
+        });
     }
 
     fn fill_ellipse_gradient(
@@ -1369,6 +1491,64 @@ mod tests {
         assert!(image.get_pixel(1, 8).0[0] > image.get_pixel(14, 8).0[0]);
         assert!(image.get_pixel(1, 8).0[2] < image.get_pixel(14, 8).0[2]);
         assert!(image.get_pixel(24, 4).0[1] > image.get_pixel(31, 4).0[1]);
+    }
+
+    #[test]
+    fn object_bbox_gradients_follow_path_local_bounds_through_transforms() {
+        let svg = r##"<svg viewBox="0 0 40 20" preserveAspectRatio="none"><defs>
+          <linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient>
+        </defs><g transform="translate(10 2) scale(1.5)">
+          <path d="M2 2H18V10H2Z" fill="url(#g)"/>
+        </g></svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 40.0, 20.0);
+        let img = image::load_from_memory(&png).unwrap().to_rgba8();
+        let left = img.get_pixel(34, 22).0;
+        let right = img.get_pixel(55, 22).0;
+        assert!(left[0] > left[2], "local left gradient sample {left:?}");
+        assert!(right[2] > right[0], "local right gradient sample {right:?}");
+    }
+
+    #[test]
+    fn compound_gradient_fills_preserve_evenodd_and_nonzero_holes() {
+        let svg = r##"<svg viewBox="0 0 32 16" preserveAspectRatio="none"><defs>
+          <linearGradient id="g"><stop offset="0" stop-color="#ff0000"/><stop offset="1" stop-color="#0000ff"/></linearGradient>
+        </defs><path d="M2 2H14V14H2Z M5 5H11V11H5Z" fill="url(#g)" fill-rule="evenodd"/>
+        <path d="M18 2H30V14H18Z M21 5V11H27V5Z" fill="url(#g)"/>
+        </svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 32.0, 16.0);
+        let img = image::load_from_memory(&png).unwrap().to_rgba8();
+        assert!(img.get_pixel(6, 8).0[3] > 200, "outer even-odd ring filled");
+        assert_eq!(
+            img.get_pixel(16, 16).0[3],
+            0,
+            "even-odd center remains a hole"
+        );
+        assert!(
+            img.get_pixel(38, 8).0[3] > 200,
+            "outer non-zero ring filled"
+        );
+        assert_eq!(
+            img.get_pixel(48, 16).0[3],
+            0,
+            "non-zero center remains a hole"
+        );
+    }
+
+    #[test]
+    fn radial_gradient_uses_displaced_focus_for_sampling() {
+        let svg = r##"<svg viewBox="0 0 20 10"><defs>
+          <radialGradient id="r" cx="50%" cy="50%" r="50%" fx="25%" fy="50%">
+            <stop offset="0" stop-color="#00ff00"/><stop offset="1" stop-color="#000000"/>
+          </radialGradient>
+        </defs><rect width="20" height="10" fill="url(#r)"/></svg>"##;
+        let png = rasterize_svg_fallback_png(svg, 20.0, 10.0);
+        let img = image::load_from_memory(&png).unwrap().to_rgba8();
+        let at_focus = img.get_pixel(5, 5).0;
+        let at_center = img.get_pixel(10, 5).0;
+        assert!(
+            at_focus[1] < at_center[1],
+            "focus sample {at_focus:?}, center {at_center:?}"
+        );
     }
 
     #[test]
