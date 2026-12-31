@@ -311,7 +311,7 @@ padding-block padding-block-end padding-block-start padding-inline padding-inlin
 scheme scope secondary-axis series shaft-adjustment shape show-legend show-master-artwork
 yaw show-percent show-values size sizes slide slide-number slot smartart smooth span src srclang srcset start
 start-slide-number stroke-width stroke_width style subject tab-stops tabindex target template template-exception template-fidelity text text-align
-text-column-gap text-columns text-style text-writing theme thickness tick-direction tip-adjustment
+text-column-gap text-columns text-style text-writing text-warp text-warp-adjustment theme thickness tick-direction tip-adjustment
 title to to-anchor to-site top top-label total track transition transition-dir transition-direction
 transition-duration transition-option transition-sound transition-speed type valign value values
 variant vertical vertical-align viewbox visible w weight width wrap x x-axis x-axis-labels

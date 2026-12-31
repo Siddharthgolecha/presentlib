@@ -998,6 +998,22 @@ pub(crate) fn style_node(
     );
     style.authored_text = authored_text;
     style.border_authored = border_authored;
+    let warp_advisory = if style.text_warp.is_some() {
+        Some("text-warp is written as editable PowerPoint text; SVG previews do not warp text")
+    } else if !style.text_warp_adjustments.is_empty() {
+        Some("unsupported text-warp-adjustment without a text-warp preset")
+    } else {
+        None
+    };
+    if let Some(message) = warp_advisory {
+        cx.diagnostics.borrow_mut().push(Diagnostic {
+            level: DiagnosticLevel::Advisory,
+            slide: None,
+            node_id: node.id.clone(),
+            span: node.span,
+            message: message.into(),
+        });
+    }
     if let Some((mut shadow, uses_current_color)) = style.filter_shadow.take() {
         let opaque = style.opacity == 1.0
             && matches!(style.background, Some(crate::Background::Solid(color)) if color.a == 1.0)

@@ -77,6 +77,10 @@ fn reset_text_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle
         }
         "letter-spacing" => style.letter_spacing = unset.letter_spacing,
         "text-transform" => style.text_transform = unset.text_transform,
+        "text-warp" => style.text_warp.clone_from(&unset.text_warp),
+        "text-warp-adjustment" => style
+            .text_warp_adjustments
+            .clone_from(&unset.text_warp_adjustments),
         "text-decoration" => style.text_decoration = unset.text_decoration,
         "list-style" | "list-style-type" => style.list_style_type = unset.list_style_type,
         _ => return false,

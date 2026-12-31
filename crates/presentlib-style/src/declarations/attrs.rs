@@ -181,6 +181,8 @@ fn css_property(attr: &str) -> Option<&'static str> {
         "border-color" | "line" => "border-color",
         "border-width" | "line-width" => "border-width",
         "opacity" => "opacity",
+        "text-warp" => "text-warp",
+        "text-warp-adjustment" => "text-warp-adjustment",
         _ => return None,
     })
 }

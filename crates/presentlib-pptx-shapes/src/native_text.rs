@@ -18,9 +18,32 @@ pub(crate) fn apply_body(pr: El, ln: &LayoutNode) -> El {
         .attrs
         .get("text-columns")
         .and_then(|v| column_count(v));
-    pr.attr_opt("vert", writing)
+    let pr = pr
+        .attr_opt("vert", writing)
         .attr_opt("numCol", columns)
-        .attr_opt("spcCol", length(ln, "text-column-gap", 0.0, 1000.0))
+        .attr_opt("spcCol", length(ln, "text-column-gap", 0.0, 1000.0));
+    let Some(preset) = ln.style.text_warp.as_deref() else {
+        return pr;
+    };
+    if !matches!(
+        presentlib_ir::native_text::warp_html_name(preset),
+        Some("arch-up" | "arch-down")
+    ) {
+        return pr;
+    }
+    let mut warp = El::new("a:prstTxWarp").attr("prst", preset);
+    if !ln.style.text_warp_adjustments.is_empty() {
+        warp = warp.child(
+            El::new("a:avLst").children(ln.style.text_warp_adjustments.iter().map(
+                |(key, value)| {
+                    El::new("a:gd")
+                        .attr("name", key)
+                        .attr("fmla", format!("val {value}"))
+                },
+            )),
+        );
+    }
+    pr.first_child(warp)
 }
 
 pub(crate) fn apply_indent(pr: El, ln: &LayoutNode, default: Option<(i64, i64)>) -> El {

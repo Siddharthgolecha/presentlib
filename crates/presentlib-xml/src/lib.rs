@@ -71,6 +71,12 @@ impl El {
         self
     }
 
+    #[must_use]
+    pub fn first_child(mut self, child: El) -> Self {
+        self.children.insert(0, Child::Element(child));
+        self
+    }
+
     /// Append a child element only when `child` is `Some`.
     #[must_use]
     pub fn child_opt(self, child: Option<El>) -> Self {
