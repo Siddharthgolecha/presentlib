@@ -16,6 +16,45 @@ fn lay_out(html: &str) -> LayoutDeck {
 }
 
 #[test]
+fn drop_shadow_exports_as_native_effect_and_rejects_unsupported_filters() {
+    let html = r#"<deck><style>
+        shape { width:100pt; height:40pt; background:#fff; }
+        #good { filter:drop-shadow(3pt 4pt 2pt); color:#123456; }
+        #chain { filter:drop-shadow(3pt 4pt) blur(2pt); }
+        #transparent { filter:drop-shadow(3pt 4pt); background:transparent; }
+        img { filter:drop-shadow(3pt 4pt); }
+    </style><slide><shape id="good"/><shape id="chain"/>
+        <shape id="transparent"/><img src="unused.png"/></slide></deck>"#;
+    let layout = lay_out(html);
+    for diagnostic in [
+        "drop-shadow() requires an opaque solid shape",
+        "image-alpha",
+        "blur(2pt)",
+    ] {
+        assert!(
+            layout
+                .diagnostics
+                .iter()
+                .any(|item| item.message.contains(diagnostic)),
+            "{diagnostic}: {:?}",
+            layout.diagnostics
+        );
+    }
+    let mut archive = render_archive(html);
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert_eq!(xml.matches("<a:outerShdw").count(), 1, "{xml}");
+    assert!(
+        xml.contains(r#"<a:outerShdw blurRad="50800" dist="63500""#),
+        "{xml}"
+    );
+    let svg = presentlib_svg::render_deck_svgs(&layout, Default::default());
+    assert!(
+        svg[0].contains(r#"stdDeviation="2.0000""#)
+            && svg[0].contains(r##"flood-color="#123456""##)
+    );
+}
+
+#[test]
 fn custom_shows_emit_native_membership_in_requested_order() {
     let mut archive = render_archive(
         r#"<deck><slide name="intro"/><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"#,

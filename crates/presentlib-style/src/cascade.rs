@@ -282,6 +282,14 @@ impl StyleCtx<'_> {
             return has_vars
                 && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         }
+        if decl.name == "filter"
+            && !value.eq_ignore_ascii_case("none")
+            && !matches!(node.kind, NodeKind::Shape { .. })
+        {
+            self.notice(entry, "unsupported CSS filter: drop-shadow() requires an opaque editable shape; image-alpha and other filters are not supported".into());
+            return has_vars
+                && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
+        }
         if node.tag == "slide"
             && let Some(valid) =
                 crate::declarations::audio::apply(&decl.name, &value, &mut style.slide_audio, false)
@@ -586,6 +594,7 @@ fn takes_lengths(name: &str) -> bool {
                 | "transform"
                 | "transform-origin"
                 | "box-shadow"
+                | "filter"
                 | "flex"
                 | "flex-basis"
                 | "gap"
@@ -661,6 +670,29 @@ pub(crate) fn style_node(
     );
     style.authored_text = authored_text;
     style.border_authored = border_authored;
+    if let Some((mut shadow, uses_current_color)) = style.filter_shadow.take() {
+        let opaque = style.opacity == 1.0
+            && matches!(style.background, Some(crate::Background::Solid(color)) if color.a == 1.0)
+            && style.background_image.is_none();
+        if opaque && style.box_shadow.is_none() && style.inner_shadow.is_none() {
+            if uses_current_color {
+                shadow.color = style.color;
+            }
+            style.box_shadow = Some(shadow);
+        } else {
+            let notice = Diagnostic {
+                level: DiagnosticLevel::Advisory,
+                slide: None,
+                node_id: node.id.clone(),
+                span: node.span,
+                message: "unsupported CSS filter: drop-shadow() requires an opaque solid shape without box-shadow".into(),
+            };
+            let mut diagnostics = cx.diagnostics.borrow_mut();
+            if !diagnostics.contains(&notice) {
+                diagnostics.push(notice);
+            }
+        }
+    }
     // Nested items of a list bound to a placeholder take the layout's deeper paragraph levels,
     // unless the list sets its own size.
     if matches!(node.kind, NodeKind::Bullets { .. })
