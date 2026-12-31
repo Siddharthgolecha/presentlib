@@ -14,6 +14,7 @@ export class Container {
 }
 
 export class Slide extends Container {
+  constructor(slide: SlideSpec);
   readonly spec:DocumentSpec["slides"][number];
 }
 export class Presentation {
@@ -34,7 +35,7 @@ export interface SdkResult {
   slideCount: number;
   pptxBase64?: string;
   svgs?: string[];
-  layout?: { slides: Array<{index:number; width:number; height:number; nodes:Array<{id:string|null; tag:string; line:number|null; column:number|null; x:number; y:number; width:number; height:number}>}> };
+  layout?: { slides: Array<{index:number; width:number; height:number; nodes:Array<{id:string|null; tag:string; kind:string; line:number|null; column:number|null; x:number; y:number; width:number; height:number}>}> };
 }
 
 export function compileRequest(json:string): string;
