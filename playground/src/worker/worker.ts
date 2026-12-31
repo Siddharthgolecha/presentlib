@@ -158,6 +158,10 @@ async function handleMessage(event: MessageEvent<WorkerRequest>): Promise<void> 
         break;
       }
 
+      case "sdkCompile": {
+        postResponse({ type: "ok", id: req.id, data: JSON.parse(compiler.compileRequest(req.json)) });
+        break;
+      }
       case "pptx": {
         const bytes = "document" in req.request
           ? compiler.compileDocument(JSON.stringify(req.request.document))

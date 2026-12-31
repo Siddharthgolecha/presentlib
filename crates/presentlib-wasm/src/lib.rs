@@ -320,16 +320,30 @@ impl Compiler {
 
     /// Compile a request to native editable `.pptx` bytes. On failure throws a string holding a
     /// JSON `Diagnostic[]`.
+    #[wasm_bindgen(js_name = sdkInfo)]
+    pub fn sdk_info(&self) -> String {
+        presentlib_sdk::build_info()
+    }
+
+    /// Compile a versioned request using a fresh asset scope.
+    #[wasm_bindgen(js_name = compileRequest)]
+    pub fn compile_request(&self, json: &str) -> String {
+        match guarded(|| presentlib_sdk::contract::compile_json(json)) {
+            Ok(result) => result,
+            Err(error) => to_json(&presentlib_sdk::contract::CompileResult {
+                version: 1,
+                diagnostics: vec![*error],
+                ..Default::default()
+            }),
+        }
+    }
+
+    /// Export a directly authored document with the session assets.
     #[wasm_bindgen(js_name = compileDocument)]
     pub fn compile_document(&mut self, json: &str) -> Result<Vec<u8>, JsValue> {
-        let request = presentlib_sdk::document_request(json).map_err(|e| {
-            diagnostics_error(&[Diagnostic::new(
-                diag::Severity::Error,
-                "invalid-document",
-                e,
-            )])
-        })?;
-        self.compile_pptx(&to_json(&request))
+        guarded(|| presentlib_sdk::render_document(&mut self.session, json, false))
+            .map_err(|diagnostic| diagnostics_error(&[*diagnostic]))?
+            .map_err(|errors| diagnostics_error(&errors))
     }
 
     /// Export a source project.

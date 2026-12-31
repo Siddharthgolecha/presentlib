@@ -22,6 +22,7 @@ async function openCubePreview(
       || path === `${appBase}index.html`
       || path === `${appBase}build-info.json`
       || path === `${appBase}favicon.ico`
+      || path === `${appBase}favicon.svg`
       || path === `${appBase}logo.svg`
       || path === `${appBase}logo-dark.svg`
       || path.startsWith(`${appBase}assets/`) && /\.(?:js|css|wasm)$/i.test(path)
