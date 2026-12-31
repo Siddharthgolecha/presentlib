@@ -246,6 +246,7 @@ Only the attributes in this table work. Other CSS property names, such as `min-w
 
 | Element | Becomes | Details |
 |---|---|---|
+| `custom-show` | Named PowerPoint slide subset | [Custom shows](#custom-show) |
 | `row` | Horizontal flex container | [Layout containers](#layout-containers) |
 | `col`, `column` | Vertical flex container | [Layout containers](#layout-containers) |
 | `grid` | Grid container | [Layout containers](#layout-containers) |

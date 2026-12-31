@@ -22,6 +22,7 @@
     "border-right-width",
     "border-top-color",
     "border-top-style",
-    "border-top-width"
+    "border-top-width",
+    "grid-area-name"
   ]
 }

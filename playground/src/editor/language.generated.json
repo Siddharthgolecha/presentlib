@@ -5457,6 +5457,10 @@
           "description": "Background fill colour, gradient, or token"
         },
         {
+          "name": "bin-width",
+          "description": "Positive bin width for a native histogram"
+        },
+        {
           "name": "border",
           "description": "Border shorthand (width style color)"
         },
@@ -5656,7 +5660,10 @@
             "combo",
             "waterfall",
             "funnel",
-            "treemap"
+            "treemap",
+            "histogram",
+            "box-whisker",
+            "sunburst"
           ]
         },
         {
@@ -5702,6 +5709,14 @@
         {
           "name": "placeholder",
           "description": "Layout placeholder target (title, subTitle, body, pic, tbl)"
+        },
+        {
+          "name": "quartile-method",
+          "description": "Quartile calculation for a native box-and-whisker chart",
+          "values": [
+            "inclusive",
+            "exclusive"
+          ]
         },
         {
           "name": "radius",
@@ -9471,6 +9486,406 @@
         }
       ],
       "selfClosing": true
+    },
+    {
+      "name": "custom-show",
+      "description": "Named PowerPoint slide subset",
+      "attributes": [
+        {
+          "name": "align",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-items",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-self",
+          "description": "Self alignment on cross-axis",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "alt",
+          "description": "Accessible description for screen readers and reading order"
+        },
+        {
+          "name": "animate",
+          "description": "Slide animation effect",
+          "values": [
+            "appear",
+            "fade",
+            "fly-in",
+            "fly_in",
+            "fly",
+            "wipe",
+            "zoom",
+            "float-in",
+            "split",
+            "fade-out",
+            "disappear",
+            "pulse",
+            "grow"
+          ]
+        },
+        {
+          "name": "animate-delay",
+          "description": "Animation delay in milliseconds (e.g. 200ms)"
+        },
+        {
+          "name": "animate-dir",
+          "description": "Animation direction",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        },
+        {
+          "name": "animate-duration",
+          "description": "Animation duration in milliseconds"
+        },
+        {
+          "name": "animate-order",
+          "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
+          "name": "animate-trigger",
+          "description": "Animation trigger timing",
+          "values": [
+            "on-click",
+            "click",
+            "with-previous",
+            "with",
+            "after-previous",
+            "after"
+          ]
+        },
+        {
+          "name": "aria-hidden",
+          "description": "Exclude element from assistive reading order",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "aria-label",
+          "description": "Accessible description alias for alt"
+        },
+        {
+          "name": "background",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "bg",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "border",
+          "description": "Border shorthand (width style color)"
+        },
+        {
+          "name": "border-color",
+          "description": "Border line colour"
+        },
+        {
+          "name": "border-radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "border-width",
+          "description": "Border line thickness"
+        },
+        {
+          "name": "class",
+          "description": "Space-separated CSS class names"
+        },
+        {
+          "name": "color",
+          "description": "Foreground text / stroke colour"
+        },
+        {
+          "name": "column-gap",
+          "description": "Column spacing gap"
+        },
+        {
+          "name": "decorative",
+          "description": "Mark visual as decorative/non-informative",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "dir",
+          "description": "Text directionality",
+          "values": [
+            "ltr",
+            "rtl"
+          ]
+        },
+        {
+          "name": "fill",
+          "description": "Background fill colour alias"
+        },
+        {
+          "name": "flex",
+          "description": "Flex grow factor shorthand integer"
+        },
+        {
+          "name": "font",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-family",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-size",
+          "description": "Font size length"
+        },
+        {
+          "name": "font-weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "gap",
+          "description": "Spacing gap between child items"
+        },
+        {
+          "name": "group",
+          "description": "Group children into a single PowerPoint group shape",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "height",
+          "description": "Element height (length, %, or auto)"
+        },
+        {
+          "name": "hidden",
+          "description": "Hide element from layout, SVG, and PPTX export",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "id",
+          "description": "Unique element identifier for anchoring and selectors"
+        },
+        {
+          "name": "justify",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "justify-content",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "lang",
+          "description": "Language tag (e.g. en-US, ar-SA) emitted on OOXML text runs"
+        },
+        {
+          "name": "left",
+          "description": "Absolute left coordinate"
+        },
+        {
+          "name": "line",
+          "description": "Border line colour alias"
+        },
+        {
+          "name": "line-width",
+          "description": "Border line thickness alias"
+        },
+        {
+          "name": "margin",
+          "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
+          "name": "name",
+          "description": "Unique PowerPoint custom show name"
+        },
+        {
+          "name": "opacity",
+          "description": "Opacity between 0 and 1"
+        },
+        {
+          "name": "padding",
+          "description": "Internal padding"
+        },
+        {
+          "name": "placeholder",
+          "description": "Layout placeholder target (title, subTitle, body, pic, tbl)"
+        },
+        {
+          "name": "radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "row-gap",
+          "description": "Row spacing gap"
+        },
+        {
+          "name": "size",
+          "description": "Font size length (e.g. 18pt)"
+        },
+        {
+          "name": "slides",
+          "description": "Slide names or physical slide numbers in playback order"
+        },
+        {
+          "name": "span",
+          "description": "Grid column span count"
+        },
+        {
+          "name": "style",
+          "description": "Inline CSS style declarations"
+        },
+        {
+          "name": "text-align",
+          "description": "Horizontal text alignment",
+          "values": [
+            "left",
+            "start",
+            "center",
+            "right",
+            "end",
+            "justify"
+          ]
+        },
+        {
+          "name": "title",
+          "description": "Tooltip text for links and abbreviations"
+        },
+        {
+          "name": "top",
+          "description": "Absolute top coordinate"
+        },
+        {
+          "name": "valign",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "vertical-align",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "width",
+          "description": "Element width (length, %, or auto)"
+        },
+        {
+          "name": "x",
+          "description": "Absolute left coordinate (switches position to absolute)"
+        },
+        {
+          "name": "y",
+          "description": "Absolute top coordinate (switches position to absolute)"
+        }
+      ]
     },
     {
       "name": "data-bar",
@@ -22410,7 +22825,7 @@
         },
         {
           "name": "path",
-          "description": "Treemap hierarchy path string (e.g. 'Group/Item')"
+          "description": "Treemap or sunburst hierarchy path (e.g. 'Group/Item')"
         },
         {
           "name": "placeholder",
@@ -22488,7 +22903,7 @@
         },
         {
           "name": "value",
-          "description": "Numeric value for waterfall/funnel/treemap charts"
+          "description": "Numeric value for a ChartEx entry, observation, or hierarchy leaf"
         },
         {
           "name": "vertical-align",
@@ -48001,7 +48416,7 @@
     },
     {
       "name": "clip-path",
-      "description": "Rectangular insets use the native picture crop. A simple polygon of 3 to 1024 points with percentage or length coordinates becomes an editable picture mask, intersected with any crop. `evenodd` fill is not supported, and on other elements `clip-path` is skipped with an advisory."
+      "description": "Rectangular insets use the native picture crop. Polygons and curves become editable masks intersected with the fitted picture. Circle and ellipse take explicit length or percentage radii, with an optional `at` position. Curves crossing the edge of the fitted picture use a bounded polygon approximation. `evenodd` fill and clipping non-picture elements are not supported."
     },
     {
       "name": "color",
@@ -48020,11 +48435,11 @@
     },
     {
       "name": "container-name",
-      "description": "Names an inline-size container for its descendants."
+      "description": "Names a query container for its descendants."
     },
     {
       "name": "container-type",
-      "description": "Opt in to content-width `@container` queries."
+      "description": "Opt in to content-width queries with `inline-size`, or width and height queries with `size`."
     },
     {
       "name": "direction",
@@ -48044,6 +48459,10 @@
         "none",
         "stack"
       ]
+    },
+    {
+      "name": "filter",
+      "description": "Supported on an opaque, solid-filled editable `<shape>` without `box-shadow`. The color defaults to `currentColor`. Image-alpha shadows and filter chains are diagnosed rather than approximated."
     },
     {
       "name": "flex",
@@ -48141,6 +48560,10 @@
     {
       "name": "grid-area",
       "description": "Areas must be rectangular."
+    },
+    {
+      "name": "grid-area-name",
+      "description": "CSS property grid-area-name"
     },
     {
       "name": "grid-auto-columns",
@@ -48391,7 +48814,7 @@
     },
     {
       "name": "max-height",
-      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
+      "description": "`fit-content()` clamps its argument between the measured min-content and max-content sizes. Percentages use the containing size for the corresponding axis.",
       "units": [
         "%",
         "cm",
@@ -48403,7 +48826,7 @@
     },
     {
       "name": "max-width",
-      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
+      "description": "`fit-content()` clamps its argument between the measured min-content and max-content sizes. Percentages use the containing size for the corresponding axis.",
       "units": [
         "%",
         "cm",
@@ -48415,7 +48838,7 @@
     },
     {
       "name": "min-height",
-      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
+      "description": "`fit-content()` clamps its argument between the measured min-content and max-content sizes. Percentages use the containing size for the corresponding axis.",
       "units": [
         "%",
         "cm",
@@ -48427,7 +48850,7 @@
     },
     {
       "name": "min-width",
-      "description": "Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here.",
+      "description": "`fit-content()` clamps its argument between the measured min-content and max-content sizes. Percentages use the containing size for the corresponding axis.",
       "units": [
         "%",
         "cm",
@@ -48716,6 +49139,14 @@
         "none",
         "uppercase"
       ]
+    },
+    {
+      "name": "text-warp",
+      "description": "PowerPoint renders the warp; previews show unwarped text."
+    },
+    {
+      "name": "text-warp-adjustment",
+      "description": "Preserves editable PowerPoint warp guides."
     },
     {
       "name": "top",

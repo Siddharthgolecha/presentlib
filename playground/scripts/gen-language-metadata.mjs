@@ -623,6 +623,10 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "name", description: "Section name" },
     { name: "title", description: "Section title alias" },
   ],
+  "custom-show": [
+    { name: "name", description: "Unique PowerPoint custom show name" },
+    { name: "slides", description: "Slide names or physical slide numbers in playback order" },
+  ],
   grid: [
     { name: "columns", description: "Number of columns or track weights (e.g. '3' or '1fr 2fr 1fr')" },
   ],
@@ -758,7 +762,9 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "stroke-width", description: "Line width in pt" },
   ],
   chart: [
-    { name: "kind", description: "Chart visualization type", values: ["column", "bar", "stacked_column", "stacked-column", "stacked_bar", "stacked-bar", "stacked_column_100", "stacked-column-100", "stacked_bar_100", "stacked-bar-100", "line", "area", "stacked_area", "stacked-area", "pie", "doughnut", "donut", "scatter", "bubble", "radar", "combo", "waterfall", "funnel", "treemap"] },
+    { name: "kind", description: "Chart visualization type", values: ["column", "bar", "stacked_column", "stacked-column", "stacked_bar", "stacked-bar", "stacked_column_100", "stacked-column-100", "stacked_bar_100", "stacked-bar-100", "line", "area", "stacked_area", "stacked-area", "pie", "doughnut", "donut", "scatter", "bubble", "radar", "combo", "waterfall", "funnel", "treemap", "histogram", "box-whisker", "sunburst"] },
+    { name: "bin-width", description: "Positive bin width for a native histogram" },
+    { name: "quartile-method", description: "Quartile calculation for a native box-and-whisker chart", values: ["inclusive", "exclusive"] },
     { name: "chart-type", description: "Alias for kind" },
     { name: "title", description: "Chart title header" },
     { name: "categories", description: "Comma-separated category labels" },
@@ -912,9 +918,9 @@ const SPECIFIC_TAG_ATTRIBUTES = {
     { name: "image", description: "Alias for img" },
     { name: "src", description: "Image source path alias" },
     { name: "href", description: "Hyperlink URL for this item" },
-    { name: "value", description: "Numeric value for waterfall/funnel/treemap charts" },
+    { name: "value", description: "Numeric value for a ChartEx entry, observation, or hierarchy leaf" },
     { name: "total", description: "Mark waterfall entry as total/subtotal summary bar", values: ["true", "false"] },
-    { name: "path", description: "Treemap hierarchy path string (e.g. 'Group/Item')" },
+    { name: "path", description: "Treemap or sunburst hierarchy path (e.g. 'Group/Item')" },
   ],
   a: [
     { name: "href", description: "Target hyperlink URL or internal slide anchor (#slide-3 or #Slide Name)" },

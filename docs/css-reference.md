@@ -292,6 +292,8 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `line-clamp` | Positive line count or `none` | Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text. `-webkit-line-clamp` is not accepted. Clamping works on single-column, unrotated text and warns elsewhere. Text that is actually shortened produces a warning, so `--strict` fails: clamp only where losing the end of the text is acceptable. Not inherited. |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
 | `text-align` | `left`, `center`, `right`, `start`, `end`, `justify` | Inherited. `start` and `end` follow the text direction. |
+| `text-warp` | Native preset such as `arch-up` or `arch-down` | PowerPoint renders the warp; previews show unwarped text. |
+| `text-warp-adjustment` | Named guide percentages such as `adj=42%` | Preserves editable PowerPoint warp guides. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |
 | `letter-spacing` | length (or `normal`) | Supports negative values. Inherited. |
 | `text-transform` | `none`, `uppercase`, `lowercase`, `capitalize` | Inherited. |
