@@ -574,6 +574,61 @@ mod tests {
             &condition,
             &presentlib_ir::Theme::default_theme()
         ));
+        for value in ["inherit", "unset", "revert"] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "display".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported contextual CSS-wide behavior accepted for {value}"
+            );
+        }
+        for value in ["initial", "revert-layer"] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "display".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "expected supported CSS-wide value {value}"
+            );
+        }
+        for value in ["inherit", "initial", "unset", "revert", "revert-layer"] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "unknown-property".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported property accepted CSS-wide value {value}"
+            );
+        }
+        for value in ["inherit", "initial", "unset", "revert-layer"] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "--tone".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported custom-property behavior for {value}"
+            );
+        }
+        assert!(!cascade::supports_condition(
+            &SupportsCondition::Declaration {
+                property: "--tone".into(),
+                value: "revert".into(),
+            },
+            &presentlib_ir::Theme::default_theme()
+        ));
         for (property, value) in [
             ("z-index", "bogus"),
             ("margin", "1pt 2pt 3pt 4pt 5pt"),
@@ -697,6 +752,28 @@ mod tests {
     }
 
     #[test]
+    fn revert_layer_longhand_preserves_unrelated_same_layer_shorthand_components() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule("target", vec![decl("margin-top", "3pt")], 0);
+        base.layer = Some("base".into());
+        let mut shorthand = class_rule("target", vec![decl("margin", "9pt 10pt 11pt 12pt")], 1);
+        shorthand.layer = Some("theme".into());
+        let mut revert = class_rule("target", vec![decl("margin-top", "revert-layer")], 2);
+        revert.layer = Some("theme".into());
+        sheet.rules.extend([base, shorthand, revert]);
+
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+        let margin = &styled.slides[0].root.children[0].style.margin;
+        assert_eq!(margin.top, 3.0);
+        assert_eq!(margin.right, 10.0);
+        assert_eq!(margin.bottom, 11.0);
+        assert_eq!(margin.left, 12.0);
+    }
+
+    #[test]
     fn revert_layer_preserves_later_same_layer_declarations() {
         for important_value in [false, true] {
             let mut sheet = Stylesheet {
@@ -744,6 +821,26 @@ mod tests {
         ];
         let styled = style_deck(&deck_with_sheet(Stylesheet::default(), node));
         assert_eq!(styled.slides[0].root.children[0].style.margin.top, 0.0);
+    }
+
+    #[test]
+    fn inline_revert_layer_longhand_preserves_unrelated_inline_shorthand_components() {
+        let mut sheet = Stylesheet::default();
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("margin-top", "3pt")], 0));
+        let mut node = class_node("p", "target");
+        node.inline_style = vec![
+            decl("margin", "9pt 10pt 11pt 12pt"),
+            decl("margin-top", "revert-layer"),
+        ];
+
+        let styled = style_deck(&deck_with_sheet(sheet, node));
+        let margin = &styled.slides[0].root.children[0].style.margin;
+        assert_eq!(margin.top, 3.0);
+        assert_eq!(margin.right, 10.0);
+        assert_eq!(margin.bottom, 11.0);
+        assert_eq!(margin.left, 12.0);
     }
 
     #[test]

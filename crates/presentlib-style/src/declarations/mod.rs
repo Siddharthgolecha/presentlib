@@ -331,6 +331,25 @@ pub(crate) fn apply_declaration(
     }
 }
 
+/// Check whether a declaration's value is handled without using a synthetic root style as a
+/// proxy for contextual CSS-wide keyword behavior.
+pub(crate) fn supports_declaration(name: &str, value: &str, theme: &Theme) -> bool {
+    let value = value.trim();
+    if ["inherit", "unset", "revert"]
+        .iter()
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
+    {
+        // The cascade does not yet resolve these keywords against inherited values or origins.
+        return false;
+    }
+    let mut style = ComputedStyle::root_default(theme);
+    apply_layout_declaration(name, value, &mut style)
+        || apply_box_model_declaration(name, value, &mut style)
+        || apply_decoration_declaration(name, value, &mut style, theme)
+        || apply_text_declaration(name, value, &mut style, theme)
+        || apply_smartart_declaration(name, value, &mut style)
+}
+
 fn is_css_wide_keyword(value: &str) -> bool {
     ["inherit", "initial", "unset", "revert", "revert-layer"]
         .iter()

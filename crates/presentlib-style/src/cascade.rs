@@ -68,6 +68,7 @@ struct MatchedDecl<'a> {
     decl: &'a Declaration,
     origin: Option<&'a str>,
     span: Option<SourceSpan>,
+    reverted_components: u16,
 }
 
 impl<'a> MatchedDecl<'a> {
@@ -76,6 +77,7 @@ impl<'a> MatchedDecl<'a> {
             decl: self.decl,
             origin: self.origin,
             span: self.span,
+            reverted_components: self.reverted_components,
         }
     }
 }
@@ -101,7 +103,7 @@ fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) ->
 }
 
 fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl<'a>> {
-    let mut active = vec![true; matched.len()];
+    let mut reverted = vec![0u16; matched.len()];
     loop {
         let mut reverts = Vec::new();
         for property in matched
@@ -113,9 +115,11 @@ fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl
                     .iter()
                     .enumerate()
                     .filter(|(index, declaration)| {
-                        active[*index]
-                            && declaration.important == important
-                            && affected_properties(&declaration.decl.name).contains(&property)
+                        let properties = affected_properties(&declaration.decl.name);
+                        declaration.important == important
+                            && properties.iter().enumerate().any(|(component, candidate)| {
+                                *candidate == property && reverted[*index] & (1 << component) == 0
+                            })
                     })
                     .max_by_key(|(_, declaration)| cascade_rank(declaration, property));
                 if let Some((index, winner)) = winner
@@ -131,15 +135,23 @@ fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl
         let mut changed = false;
         for (revert_index, important, layer, property) in reverts {
             for (index, declaration) in matched.iter().enumerate() {
-                if active[index]
-                    && declaration.important == important
-                    && affected_properties(&declaration.decl.name).contains(&property)
-                    && declaration.layer == layer
-                    && cascade_rank(declaration, property)
-                        <= cascade_rank(&matched[revert_index], property)
+                let properties = affected_properties(&declaration.decl.name);
+                if declaration.important != important
+                    || declaration.layer != layer
+                    || cascade_rank(declaration, property)
+                        > cascade_rank(&matched[revert_index], property)
                 {
-                    active[index] = false;
-                    changed = true;
+                    continue;
+                }
+                if let Some(component) = properties
+                    .iter()
+                    .position(|candidate| *candidate == property)
+                {
+                    let bit = 1 << component;
+                    if reverted[index] & bit == 0 {
+                        reverted[index] |= bit;
+                        changed = true;
+                    }
                 }
             }
         }
@@ -149,8 +161,15 @@ fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl
     }
     matched
         .into_iter()
-        .zip(active)
-        .filter_map(|(declaration, active)| active.then_some(declaration))
+        .zip(reverted)
+        .filter_map(|(mut declaration, reverted)| {
+            let component_count = affected_properties(&declaration.decl.name).len();
+            let all_reverted = (1u16 << component_count) - 1;
+            (reverted != all_reverted).then(|| {
+                declaration.reverted_components = reverted;
+                declaration
+            })
+        })
         .collect()
 }
 
@@ -205,12 +224,13 @@ fn affected_properties(name: &str) -> Vec<&str> {
 
 pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -> bool {
     match condition {
+        SupportsCondition::Declaration { property, value } if property.starts_with("--") => {
+            property.len() > 2
+                && !value.trim().is_empty()
+                && !value.trim().eq_ignore_ascii_case("revert")
+        }
         SupportsCondition::Declaration { property, value } => {
-            if property.starts_with("--") {
-                return property.len() > 2 && !value.trim().is_empty();
-            }
-            let mut style = ComputedStyle::root_default(theme);
-            apply_declaration(property, value, &mut style, theme)
+            crate::declarations::supports_declaration(property, value, theme)
         }
         SupportsCondition::Not(condition) => !supports_condition(condition, theme),
         SupportsCondition::And(conditions) => conditions
@@ -293,6 +313,7 @@ impl StyleCtx<'_> {
                             decl,
                             origin: sheet.origin.as_deref(),
                             span,
+                            reverted_components: 0,
                         });
                     }
                 }
@@ -429,7 +450,13 @@ impl StyleCtx<'_> {
         {
             return applied;
         }
-        if apply_declaration(&decl.name, &value, style, cx.theme) {
+        if apply_declaration_with_reverted_components(
+            &decl.name,
+            &value,
+            style,
+            cx.theme,
+            entry.reverted_components,
+        ) {
             return true;
         }
         self.notice(
@@ -496,11 +523,12 @@ impl StyleCtx<'_> {
         node: &'d Node,
         matched: &[MatchedDecl<'d>],
     ) -> Vec<Option<DeclarationSource<'d>>> {
-        let inline = |decl| {
+        let inline = |(decl, reverted_components)| {
             Some(DeclarationSource {
                 decl,
                 origin: None,
                 span: node.span,
+                reverted_components,
             })
         };
         let inline_styles = if self.generated.is_some() {
@@ -522,7 +550,7 @@ impl StyleCtx<'_> {
                 inline_styles
                     .iter()
                     .copied()
-                    .filter(|d| !d.important)
+                    .filter(|(declaration, _)| !declaration.important)
                     .map(inline),
             )
             .chain(important_rules)
@@ -530,7 +558,7 @@ impl StyleCtx<'_> {
                 inline_styles
                     .iter()
                     .copied()
-                    .filter(|d| d.important)
+                    .filter(|(declaration, _)| declaration.important)
                     .map(inline),
             )
             .collect()
@@ -696,25 +724,57 @@ impl StyleCtx<'_> {
     }
 }
 
-fn without_reverted_inline(declarations: &[Declaration]) -> Vec<&Declaration> {
+fn without_reverted_inline(declarations: &[Declaration]) -> Vec<(&Declaration, u16)> {
+    let mut reverted = vec![0u16; declarations.len()];
+    for (revert_index, revert) in declarations.iter().enumerate() {
+        if !revert.value.eq_ignore_ascii_case("revert-layer") {
+            continue;
+        }
+        for property in affected_properties(&revert.name) {
+            for (index, declaration) in declarations.iter().enumerate() {
+                if index > revert_index || declaration.important != revert.important {
+                    continue;
+                }
+                let components = affected_properties(&declaration.name);
+                if let Some(component) = components
+                    .iter()
+                    .position(|candidate| *candidate == property)
+                {
+                    reverted[index] |= 1 << component;
+                }
+            }
+        }
+    }
     declarations
         .iter()
         .enumerate()
-        .filter(|(index, declaration)| {
-            !declarations
-                .iter()
-                .enumerate()
-                .any(|(revert_index, revert)| {
-                    revert.value.eq_ignore_ascii_case("revert-layer")
-                        && revert.important == declaration.important
-                        && *index <= revert_index
-                        && affected_properties(&declaration.name)
-                            .iter()
-                            .any(|property| affected_properties(&revert.name).contains(property))
-                })
+        .filter_map(|(index, declaration)| {
+            let component_count = affected_properties(&declaration.name).len();
+            let all_reverted = (1u16 << component_count) - 1;
+            (reverted[index] != all_reverted).then_some((declaration, reverted[index]))
         })
-        .map(|(_, declaration)| declaration)
         .collect()
+}
+
+fn apply_declaration_with_reverted_components(
+    name: &str,
+    value: &str,
+    style: &mut ComputedStyle,
+    theme: &Theme,
+    reverted_components: u16,
+) -> bool {
+    let before = (reverted_components != 0).then(|| style.clone());
+    if !apply_declaration(name, value, style, theme) {
+        return false;
+    }
+    if let Some(before) = before {
+        for (component, property) in affected_properties(name).iter().enumerate() {
+            if reverted_components & (1 << component) != 0 {
+                crate::declarations::apply_unset_declaration(property, style, &before);
+            }
+        }
+    }
+    true
 }
 
 #[derive(Clone, Copy)]
@@ -722,6 +782,7 @@ struct DeclarationSource<'a> {
     decl: &'a Declaration,
     origin: Option<&'a str>,
     span: Option<SourceSpan>,
+    reverted_components: u16,
 }
 
 impl DeclarationSource<'_> {
