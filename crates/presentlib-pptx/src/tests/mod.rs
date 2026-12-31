@@ -1039,6 +1039,42 @@ fn default_export_has_no_zoom_parts_or_extensions() {
 }
 
 #[test]
+fn balanced_headings_export_as_native_soft_breaks() {
+    let source = "alpha bravo charlie delta echo foxtrot golf hotel";
+    let html = format!(
+        r#"<deck><style>
+            h1 {{ width:220pt; height:100pt; font-family:monospace; font-size:16pt;
+                 line-height:20pt; text-wrap:balance; }}
+        </style><slide><h1>{source}</h1></slide></deck>"#
+    );
+    let mut archive = render_archive(&html);
+    let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    let document = roxmltree::Document::parse(&xml).unwrap();
+    let heading = document
+        .descendants()
+        .find(|node| {
+            node.has_tag_name(("p", "sp"))
+                && node.descendants().any(|child| {
+                    child.has_tag_name(("a", "t"))
+                        && child.text().is_some_and(|text| text.contains("alpha"))
+                })
+        })
+        .expect("editable heading shape");
+    let mut exported_text = String::new();
+    let mut breaks = 0;
+    for node in heading.descendants() {
+        if node.has_tag_name(("a", "t")) {
+            exported_text.push_str(node.text().unwrap_or_default());
+        } else if node.has_tag_name(("a", "br")) {
+            exported_text.push('\n');
+            breaks += 1;
+        }
+    }
+    assert_eq!(breaks, 2);
+    assert_eq!(exported_text.replace('\n', ""), source);
+}
+
+#[test]
 fn embeds_custom_fonts_and_respects_font_embed_none() {
     let html = r#"
         <deck title="Font Embed">

@@ -31,6 +31,7 @@ pub(super) fn apply_text_declaration(
                 | "text-overflow"
                 | "line-clamp"
                 | "white-space"
+                | "text-wrap"
                 | "letter-spacing"
                 | "text-transform"
                 | "text-decoration"
@@ -242,6 +243,11 @@ fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle)
                 _ => return false,
             });
         }
+        "text-wrap" => match v.to_ascii_lowercase().as_str() {
+            "wrap" => style.text_wrap_balance = false,
+            "balance" => style.text_wrap_balance = true,
+            _ => return false,
+        },
         "letter-spacing" => {
             if v.eq_ignore_ascii_case("normal") {
                 style.letter_spacing = 0.0;
@@ -379,5 +385,32 @@ mod tests {
         let child = ComputedStyle::inherit_from(&style);
         assert_eq!(child.text_overflow, TextOverflow::Clip);
         assert_eq!(child.line_clamp, None);
+    }
+
+    #[test]
+    fn text_wrap_balance_is_inherited_and_accepts_only_wrap_or_balance() {
+        let theme = Theme::default_theme();
+        let mut style = ComputedStyle::root_default(&theme);
+        assert!(apply_text_declaration(
+            "text-wrap",
+            "balance",
+            &mut style,
+            &theme
+        ));
+        assert!(style.text_wrap_balance);
+        assert!(ComputedStyle::inherit_from(&style).text_wrap_balance);
+        assert!(apply_text_declaration(
+            "text-wrap",
+            "wrap",
+            &mut style,
+            &theme
+        ));
+        assert!(!style.text_wrap_balance);
+        assert!(!apply_text_declaration(
+            "text-wrap",
+            "pretty",
+            &mut style,
+            &theme
+        ));
     }
 }

@@ -203,6 +203,7 @@ pub(super) fn check_text_fit(
         flow.columns > 1 || flow.rotation.is_some() || flow.margin != 0.0 || flow.indent != 0.0;
     let clamp_requested = styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis
         || styled.style.line_clamp.is_some();
+    let balance_requested = styled.style.text_wrap_balance;
     let list_rows;
     let (paragraphs, wrap, autofit, clampable) = match &styled.node.kind {
         NodeKind::Text {
@@ -213,7 +214,7 @@ pub(super) fn check_text_fit(
         } => (paragraphs, *wrap, *autofit, true),
         NodeKind::Shape {
             label: Some(label), ..
-        } if native_flow || clamp_requested => (
+        } if native_flow || clamp_requested || balance_requested => (
             label,
             styled
                 .style
@@ -229,6 +230,12 @@ pub(super) fn check_text_fit(
             (&list_rows, true, false, false)
         }
         _ => {
+            if balance_requested {
+                cx.warn(
+                    styled,
+                    "text-wrap: balance requires a short heading in an editable text box".into(),
+                );
+            }
             if clamp_requested
                 && matches!(
                     styled.node.kind,
@@ -286,30 +293,90 @@ pub(super) fn check_text_fit(
     }
     let mut visible_text = None;
     let mut was_truncated = false;
-    let rendered_paragraphs =
-        if clamp_requested && clampable && flow.columns == 1 && flow.rotation.is_none() {
-            let max_lines =
-                if styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
-                    1
-                } else {
-                    styled.style.line_clamp.unwrap_or(usize::MAX).max(1)
-                };
-            visible_text = text.clamp_paragraphs(
-                paragraphs,
+    if clamp_requested && clampable && flow.columns == 1 && flow.rotation.is_none() {
+        let max_lines = if styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis {
+            1
+        } else {
+            styled.style.line_clamp.unwrap_or(usize::MAX).max(1)
+        };
+        visible_text = text.clamp_paragraphs(
+            paragraphs,
+            &styled.style,
+            max_lines,
+            TextConstraints {
+                font_size_override: Some(effective_font_size),
+                max_width_pt: Some(inner_w),
+                wrap,
+                tab_stops,
+            },
+        );
+        was_truncated = visible_text.is_some();
+    }
+
+    let heading_tag = matches!(
+        styled.node.tag.as_str(),
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+    );
+    let title_placeholder = matches!(
+        styled.node.placeholder.as_deref(),
+        Some("title" | "ctrTitle")
+    );
+    let supported_balance_frame = (heading_tag || title_placeholder)
+        && wrap
+        && !autofit
+        && !clamp_requested
+        && flow.columns == 1
+        && flow.rotation.is_none()
+        && flow.margin == 0.0
+        && flow.indent == 0.0
+        && styled.style.text_overflow == presentlib_style::TextOverflow::Clip
+        && styled
+            .style
+            .white_space
+            .is_none_or(|value| value == presentlib_style::WhiteSpace::Normal);
+    let mut balance_diagnostic = None;
+    if balance_requested {
+        if !supported_balance_frame {
+            balance_diagnostic = Some(
+                "text-wrap: balance requires a wrapped, single-column, unrotated h1–h6 or title placeholder without autofit, clamping, margins, or indentation",
+            );
+        } else if !matches!(paragraphs, [para] if matches!(para.as_slice(), [span]
+            if !span.text.contains(['\n', '\r', '\t'])
+                && span.math.is_none()
+                && !span.display_math
+                && span.field.is_none()))
+        {
+            balance_diagnostic = Some(
+                "text-wrap: balance requires one paragraph with one plain text run and no authored line breaks",
+            );
+        } else if let [para] = paragraphs
+            && let [span] = para.as_slice()
+        {
+            match text.balance_heading(
+                span,
                 &styled.style,
-                max_lines,
+                inner_w,
                 TextConstraints {
                     font_size_override: Some(effective_font_size),
                     max_width_pt: Some(inner_w),
                     wrap,
                     tab_stops,
                 },
-            );
-            was_truncated = visible_text.is_some();
-            visible_text.as_deref().unwrap_or(paragraphs)
-        } else {
-            paragraphs
-        };
+            ) {
+                Ok(balanced) => visible_text = Some(vec![balanced]),
+                Err(reason) => {
+                    balance_diagnostic = Some(match reason {
+                        "the heading is longer than the 240-byte balance limit" => reason,
+                        "balanced headings must contain 2 to 18 words" => reason,
+                        "balanced headings must resolve to two or three lines" => reason,
+                        "no balanced two- or three-line break fits the text box" => reason,
+                        _ => "text-wrap: balance could not find a fixed two- or three-line layout",
+                    });
+                }
+            }
+        }
+    }
+    let rendered_paragraphs = visible_text.as_deref().unwrap_or(paragraphs);
     let usage = {
         let mut line_sizes = Vec::new();
         let measure_title = styled.node.placeholder.is_some();
@@ -349,6 +416,9 @@ pub(super) fn check_text_fit(
             "text was truncated with an ellipsis; the complete text remains in the HTML source"
                 .into(),
         );
+    }
+    if let Some(message) = balance_diagnostic {
+        cx.warn(styled, message.into());
     }
     (effective_font_size, Some(usage), visible_text)
 }

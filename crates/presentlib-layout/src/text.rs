@@ -906,6 +906,109 @@ impl TextMeasurer<'_> {
         )
     }
 
+    /// Add shared SVG and native soft breaks to an eligible short heading.
+    pub(crate) fn balance_heading(
+        &mut self,
+        span: &RichSpan,
+        style: &ComputedStyle,
+        width: f32,
+        constraints: TextConstraints<'_>,
+    ) -> Result<Vec<RichSpan>, &'static str> {
+        if span.text.len() > 240 {
+            return Err("the heading is longer than the 240-byte balance limit");
+        }
+        let words = heading_word_ranges(&span.text);
+        if !(2..=18).contains(&words.len()) {
+            return Err("balanced headings must contain 2 to 18 words");
+        }
+
+        let safe_width = text_wrap_width(width);
+        let wrapping = TextConstraints {
+            max_width_pt: Some(safe_width),
+            wrap: true,
+            ..constraints
+        };
+        let (_, _, line_count) =
+            self.measure_text_lines(&[vec![span.clone()]], style, wrapping, None);
+        if !(2..=3).contains(&line_count) {
+            return Err("balanced headings must resolve to two or three lines");
+        }
+
+        // Shape each possible phrase once. Candidate partitions then use a small width table
+        // instead of repeatedly invoking the font shaper for the same words.
+        let unwrapped = TextConstraints {
+            max_width_pt: None,
+            wrap: false,
+            ..constraints
+        };
+        let mut widths = vec![vec![f32::INFINITY; words.len() + 1]; words.len()];
+        for start in 0..words.len() {
+            for end in start + 1..=words.len() {
+                let text = &span.text[words[start].start..words[end - 1].end];
+                let phrase = RichSpan {
+                    text: text.to_owned(),
+                    ..span.clone()
+                };
+                let measured = self
+                    .measure_text_lines(&[vec![phrase]], style, unwrapped, None)
+                    .0;
+                widths[start][end] = text_wrap_width(measured);
+            }
+        }
+
+        let mut best_score = f32::INFINITY;
+        let mut best_cuts = None;
+        if line_count == 2 {
+            for cut in 1..words.len() {
+                let parts = [widths[0][cut], widths[cut][words.len()]];
+                consider_balance(
+                    &parts,
+                    safe_width,
+                    &mut best_score,
+                    &mut best_cuts,
+                    vec![cut],
+                );
+            }
+        } else {
+            for first in 1..words.len() - 1 {
+                for second in first + 1..words.len() {
+                    let parts = [
+                        widths[0][first],
+                        widths[first][second],
+                        widths[second][words.len()],
+                    ];
+                    consider_balance(
+                        &parts,
+                        safe_width,
+                        &mut best_score,
+                        &mut best_cuts,
+                        vec![first, second],
+                    );
+                }
+            }
+        }
+        let cuts = best_cuts.ok_or("no balanced two- or three-line break fits the text box")?;
+        let mut output = Vec::with_capacity(cuts.len() * 2 + 1);
+        let mut start = 0;
+        for cut in cuts {
+            let byte = words[cut].start;
+            output.push(RichSpan {
+                text: span.text[start..byte].to_owned(),
+                ..span.clone()
+            });
+            output.push(RichSpan {
+                text: "\n".to_owned(),
+                ..span.clone()
+            });
+            start = byte;
+        }
+        output.push(RichSpan {
+            text: span.text[start..].to_owned(),
+            ..span.clone()
+        });
+        Ok(output)
+    }
+
     /// Measure a bullet list (including nested sub-bullets) at an optional max width.
     pub(crate) fn measure_bullets(
         &mut self,
@@ -993,6 +1096,48 @@ impl TextMeasurer<'_> {
     }
 }
 
+fn heading_word_ranges(text: &str) -> Vec<std::ops::Range<usize>> {
+    let mut words = Vec::new();
+    let mut start = None;
+    for (index, ch) in text.char_indices() {
+        if ch.is_whitespace() {
+            if let Some(word_start) = start.take() {
+                words.push(word_start..index);
+            }
+        } else if start.is_none() {
+            start = Some(index);
+        }
+    }
+    if let Some(word_start) = start {
+        words.push(word_start..text.len());
+    }
+    words
+}
+
+fn consider_balance(
+    widths: &[f32],
+    max_width: f32,
+    best_score: &mut f32,
+    best_cuts: &mut Option<Vec<usize>>,
+    cuts: Vec<usize>,
+) {
+    if widths
+        .iter()
+        .any(|width| !width.is_finite() || *width > max_width)
+    {
+        return;
+    }
+    let mean = widths.iter().sum::<f32>() / widths.len() as f32;
+    let score = widths
+        .iter()
+        .map(|width| (width - mean).powi(2))
+        .sum::<f32>();
+    if score < *best_score {
+        *best_score = score;
+        *best_cuts = Some(cuts);
+    }
+}
+
 /// The font size of a nested list row at `depth` (0 for the first level) when it differs from
 /// the list's own: the template's size for that paragraph level, for a list bound to a
 /// placeholder that does not set its own size.
@@ -1016,6 +1161,47 @@ mod tests {
         append_ellipsis(&mut prefix);
         assert_eq!(prefix[0][0].text, "A👩‍🔬…");
         assert_eq!(prefix[0][0].bold, Some(true));
+    }
+
+    #[test]
+    fn heading_balancer_adds_soft_breaks_without_changing_source_words() {
+        let mut fonts = FontSystem::new();
+        let mut text = TextMeasurer {
+            font_system: &mut fonts,
+            resolver: None,
+        };
+        let mut style = ComputedStyle::root_default(&Theme::default_theme());
+        style.font_family = "monospace".into();
+        style.font_size = 16.0;
+        let source = "alpha bravo charlie delta echo foxtrot golf hotel";
+        let span = RichSpan::plain(source);
+        let full_width = text
+            .measure_paragraphs(
+                &[vec![span.clone()]],
+                &style,
+                TextConstraints::wrapping(None),
+            )
+            .0;
+        let balanced = text
+            .balance_heading(
+                &span,
+                &style,
+                full_width * 0.43,
+                TextConstraints::wrapping(None),
+            )
+            .expect("the short title should balance into two or three lines");
+        assert_eq!(
+            balanced
+                .iter()
+                .map(|part| part.text.as_str())
+                .collect::<String>()
+                .replace('\n', ""),
+            source
+        );
+        assert_eq!(
+            balanced.iter().filter(|part| part.text == "\n").count() + 1,
+            3
+        );
     }
 
     #[test]

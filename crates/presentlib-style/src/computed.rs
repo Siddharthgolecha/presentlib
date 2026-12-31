@@ -580,6 +580,9 @@ pub struct ComputedStyle {
     pub line_height_pt: Option<f32>,
     #[serde(default)]
     pub white_space: Option<WhiteSpace>,
+    /// CSS `text-wrap: balance`, applied during fixed layout to supported short headings.
+    #[serde(default)]
+    pub text_wrap_balance: bool,
     #[serde(default)]
     pub text_overflow: TextOverflow,
     #[serde(default)]
@@ -684,6 +687,7 @@ impl ComputedStyle {
                 line_height: body.map(|b| b.line_height).unwrap_or(1.35),
                 line_height_pt: None,
                 white_space: None,
+                text_wrap_balance: false,
                 text_align: HAlign::Left,
                 vertical_align: VAlign::Top,
                 letter_spacing: 0.0,
@@ -715,6 +719,7 @@ impl ComputedStyle {
                 line_height: parent.line_height,
                 line_height_pt: parent.line_height_pt,
                 white_space: parent.white_space,
+                text_wrap_balance: parent.text_wrap_balance,
                 text_align: parent.text_align,
                 vertical_align: parent.vertical_align,
                 letter_spacing: parent.letter_spacing,
@@ -864,6 +869,7 @@ impl ComputedStyle {
             line_height: typography.line_height,
             line_height_pt: typography.line_height_pt,
             white_space: typography.white_space,
+            text_wrap_balance: typography.text_wrap_balance,
             text_overflow: TextOverflow::default(),
             line_clamp: None,
             text_align: typography.text_align,
@@ -907,6 +913,7 @@ struct Typography {
     line_height: f32,
     line_height_pt: Option<f32>,
     white_space: Option<WhiteSpace>,
+    text_wrap_balance: bool,
     text_align: HAlign,
     vertical_align: VAlign,
     letter_spacing: f32,
