@@ -212,7 +212,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | Property | Values | Notes |
 |---|---|---|
 | `width`, `height` | length, `%`, `auto` | |
-| `min-width`, `max-width`, `min-height`, `max-height` | length, `%`, `min-content`, `max-content` | Intrinsic bounds use the same measurement as layout; `fit-content()` is not supported here. |
+| `min-width`, `max-width`, `min-height`, `max-height` | length, `%`, `min-content`, `max-content`, `fit-content(length or %)` | `fit-content()` clamps its argument between the measured min-content and max-content sizes. Percentages use the containing size for the corresponding axis. |
 | `padding`, `margin` | 1 to 4 lengths or percentages | `margin` also accepts `auto`. |
 | `aspect-ratio` | Positive ratio, such as `16 / 9` | Used during layout. |
 | `box-sizing` | `border-box`, `content-box` | Applies to layout padding. PresentLib's decorative strokes are drawn over the box edge. |

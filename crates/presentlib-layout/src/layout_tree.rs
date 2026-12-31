@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use presentlib_ir::Length;
 use presentlib_style::{IntrinsicSize, LayoutLengthExpression, LayoutMathProperty};
 use taffy::prelude::*;
 use taffy::{
@@ -43,6 +44,11 @@ enum MathEntry {
     CappedMinimum {
         measured: f32,
         maximum: LengthPercentageAuto,
+    },
+    FitContent {
+        min_content: f32,
+        max_content: f32,
+        percentage: f32,
     },
 }
 
@@ -174,19 +180,46 @@ impl LayoutTree {
                     Axis::Width => self.entry(id).style.max_size.width,
                     Axis::Height => self.entry(id).style.max_size.height,
                 };
-                let work = subtree_work[usize::from(id)];
+                let work = subtree_work[usize::from(id)].saturating_mul(
+                    if matches!(keyword, IntrinsicSize::FitContent(_)) {
+                        2
+                    } else {
+                        1
+                    },
+                );
                 if work > remaining_work {
                     budget_exhausted = true;
                     continue;
                 }
                 remaining_work -= work;
-                let bound = self.measure_intrinsic_bound(id, axis, keyword, measurer);
                 let flex_basis_minimum = matches!(keyword, IntrinsicSize::MinContent)
                     && match axis {
                         Axis::Width => self.entry(id).intrinsic.flex_basis_min_width,
                         Axis::Height => self.entry(id).intrinsic.flex_basis_min_height,
                     };
-                let resolved_bound = if flex_basis_minimum {
+                let resolved_bound = if let IntrinsicSize::FitContent(argument) = keyword {
+                    let min_content =
+                        self.measure_intrinsic_bound(id, axis, IntrinsicSize::MinContent, measurer);
+                    let max_content =
+                        self.measure_intrinsic_bound(id, axis, IntrinsicSize::MaxContent, measurer);
+                    match argument {
+                        Length::Pt(limit) => {
+                            LengthPercentageAuto::length(min_content.max(limit.min(max_content)))
+                        }
+                        Length::Percent(percentage) => {
+                            Arc::make_mut(&mut self.expressions).push(MathEntry::FitContent {
+                                min_content,
+                                max_content,
+                                percentage,
+                            });
+                            LengthPercentageAuto::calc(std::ptr::without_provenance(
+                                self.expressions.len() << 3,
+                            ))
+                        }
+                        Length::Auto => LengthPercentageAuto::auto(),
+                    }
+                } else if flex_basis_minimum {
+                    let bound = self.measure_intrinsic_bound(id, axis, keyword, measurer);
                     match maximum.into_raw().tag() {
                         // Fixed and prior intrinsic probes already use Taffy's normal
                         // minimum size representation, so cap their measured floor here.
@@ -203,7 +236,9 @@ impl LayoutTree {
                         }
                     }
                 } else {
-                    LengthPercentageAuto::length(bound)
+                    LengthPercentageAuto::length(
+                        self.measure_intrinsic_bound(id, axis, keyword, measurer),
+                    )
                 };
                 let entry = self.entry_mut(id);
                 let target = match (axis, is_min) {
@@ -245,6 +280,7 @@ impl LayoutTree {
         let constraint = match keyword {
             IntrinsicSize::MinContent => AvailableSpace::MinContent,
             IntrinsicSize::MaxContent => AvailableSpace::MaxContent,
+            IntrinsicSize::FitContent(_) => unreachable!(),
         };
         let available = match axis {
             Axis::Width => Size {
@@ -352,6 +388,14 @@ impl LayoutTree {
                     .unwrap_or(f32::INFINITY);
                 (measured.min(maximum), false)
             }
+            MathEntry::FitContent {
+                min_content,
+                max_content,
+                percentage,
+            } => (
+                min_content.max((basis * (*percentage / 100.0)).min(*max_content)),
+                false,
+            ),
         };
         let min = if is_inset { -1_000_000.0 } else { 0.0 };
         if value.is_nan() {

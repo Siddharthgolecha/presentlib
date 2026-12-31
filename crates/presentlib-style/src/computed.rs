@@ -114,12 +114,13 @@ pub enum GridBreadth {
     Fr(f32),
 }
 
-/// An intrinsic sizing keyword on a min/max width or height declaration.
+/// An intrinsic sizing value on a min/max width or height declaration.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum IntrinsicSize {
     MinContent,
     MaxContent,
+    FitContent(Length),
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
