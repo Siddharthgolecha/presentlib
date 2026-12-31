@@ -254,14 +254,22 @@ fn direct_wasm_self_closing_component_does_not_capture_following_text() {
     </deck>"#;
     let response = Session::default().compile(&request(html));
     assert!(response.ok, "{:?}", response.diagnostics);
-    assert!(response.diagnostics.iter().any(|d| {
-        d.code == "unsupported-script"
-            && d.severity == Severity::Warning
-            && d.message.contains("printed literally")
-    }), "{:?}", response.diagnostics);
-    assert!(!response.diagnostics.iter().any(|d| {
-        d.code == "unsupported-script" && d.message.contains("dynamic component slot")
-    }), "{:?}", response.diagnostics);
+    assert!(
+        response.diagnostics.iter().any(|d| {
+            d.code == "unsupported-script"
+                && d.severity == Severity::Warning
+                && d.message.contains("printed literally")
+        }),
+        "{:?}",
+        response.diagnostics
+    );
+    assert!(
+        !response.diagnostics.iter().any(|d| {
+            d.code == "unsupported-script" && d.message.contains("dynamic component slot")
+        }),
+        "{:?}",
+        response.diagnostics
+    );
 }
 
 #[test]

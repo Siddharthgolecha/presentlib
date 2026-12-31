@@ -551,6 +551,74 @@ mod tests {
     }
 
     #[test]
+    fn else_if_with_own_loop_binds_before_condition_and_filters_emitted_values() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const primary = [{ show: false }]; const alternatives = [{ name: 'A', show: false }, { name: 'B', show: true }, { name: 'C', show: true }];".into(),
+                )],
+            ),
+            el(
+                "p",
+                &[("p-if", "row.show"), ("p-for", "row in primary")],
+                vec![RawNode::Text("primary".into())],
+            ),
+            el(
+                "p",
+                &[
+                    ("p-else-if", "choice.show && index > 0"),
+                    ("p-for", "(choice, index) in alternatives"),
+                ],
+                vec![RawNode::Text("{{ choice.name }}-{{ index }}".into())],
+            ),
+            el("p", &[], vec![RawNode::Text("{{ typeof choice }}".into())]),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let text = format!("{expanded:?}");
+        assert!(!text.contains("A-0"), "{text}");
+        assert!(text.contains("B-1") && text.contains("C-2"), "{text}");
+        assert!(text.contains("undefined"), "branch variable leaked: {text}");
+    }
+
+    #[test]
+    fn else_if_with_own_loop_uses_enclosing_loop_scope() {
+        let nodes = vec![
+            el(
+                "script",
+                &[],
+                vec![RawNode::Text(
+                    "const rows = [{ id: 'one' }, { id: 'two' }]; const alternatives = [{ owner: 'one', name: 'A' }, { owner: 'two', name: 'B' }];".into(),
+                )],
+            ),
+            el(
+                "section",
+                &[("p-for", "row in rows")],
+                vec![
+                    el(
+                        "p",
+                        &[("p-if", "false")],
+                        vec![RawNode::Text("primary".into())],
+                    ),
+                    el(
+                        "p",
+                        &[
+                            ("p-else-if", "choice.owner === row.id"),
+                            ("p-for", "choice in alternatives"),
+                        ],
+                        vec![RawNode::Text("{{ row.id }}-{{ choice.name }}".into())],
+                    ),
+                ],
+            ),
+        ];
+        let expanded = expand_dom(&nodes, None).unwrap();
+        let text = format!("{expanded:?}");
+        assert!(text.contains("one-A") && text.contains("two-B"), "{text}");
+        assert!(!text.contains("one-B") && !text.contains("two-A"), "{text}");
+    }
+
+    #[test]
     fn secondary_conditional_p_for_expands_all_items_in_branch_scope() {
         let nodes = vec![
             el(

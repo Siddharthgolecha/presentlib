@@ -48,9 +48,8 @@ pub(super) struct HtmlParser<'a> {
     remaining: usize,
     /// Position of every ordinary text run, recorded only when a host asked for a scan.
     text_log: Option<Vec<(usize, usize, String)>>,
-    source_text_log: Option<Vec<(usize, usize, String, String)>>,
+    locate_source_text: bool,
     text_positions: Option<Vec<(usize, usize)>>,
-    source_text_positions: Option<Vec<(usize, usize)>>,
 }
 
 impl<'a> HtmlParser<'a> {
@@ -65,9 +64,8 @@ impl<'a> HtmlParser<'a> {
             max_depth: presentlib_ir::security::limits().html_depth.min(128),
             remaining: presentlib_ir::security::limits().html_nodes,
             text_log: None,
-            source_text_log: None,
+            locate_source_text: false,
             text_positions: None,
-            source_text_positions: None,
         }
     }
 
@@ -86,18 +84,9 @@ impl<'a> HtmlParser<'a> {
         self.text_positions.take().unwrap_or_default()
     }
 
-    pub(super) fn take_source_text_positions(&mut self) -> Vec<(usize, usize)> {
-        self.source_text_positions.take().unwrap_or_default()
-    }
-
-    pub(super) fn with_source_text_log(mut self) -> Self {
-        self.source_text_log = Some(Vec::new());
-        self.source_text_positions = Some(Vec::new());
+    pub(super) fn with_located_text(mut self) -> Self {
+        self.locate_source_text = true;
         self
-    }
-
-    pub(super) fn take_source_text_log(&mut self) -> Vec<(usize, usize, String, String)> {
-        self.source_text_log.take().unwrap_or_default()
     }
 
     /// Reject elements nested deeper than `max_depth` instead of recursing without bound.
@@ -214,29 +203,23 @@ impl<'a> HtmlParser<'a> {
                 let (line, col) = (self.line, self.col);
                 let text = self.read_text();
                 if !text.is_empty() {
-                    if let Some(log) = &mut self.source_text_log {
-                        let file = self.source_file.map_or_else(
-                            || "<deck>".to_string(),
-                            |path| path.display().to_string(),
-                        );
-                        log.push((line, col, text.clone(), file));
-                    }
                     if let Some(log) = &mut self.text_log {
                         log.push((line, col, text.clone()));
                     }
                     if let Some(log) = &mut self.text_positions {
                         log.push((line, col));
                     }
-                    if let Some(log) = &mut self.source_text_positions {
-                        log.push((line, col));
+                    if self.locate_source_text {}
+                    let text = decode_markup_entities(&text);
+                    if self.locate_source_text {
                         nodes.push(DomNode::LocatedText {
-                            text: decode_markup_entities(&text),
+                            text,
                             line,
                             col,
                             file: self.source_file.map(Path::to_path_buf),
                         });
                     } else {
-                        nodes.push(DomNode::Text(decode_markup_entities(&text)));
+                        nodes.push(DomNode::Text(text));
                     }
                 }
             }

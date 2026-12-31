@@ -152,7 +152,7 @@ impl<'js> Expander<'_, 'js> {
             loop {
                 let mut candidate = cursor + 1;
                 while candidate < nodes.len()
-                    && matches!(&nodes[candidate], RawNode::Text(text) if text.trim().is_empty())
+                    && matches!(&nodes[candidate], RawNode::Text(text) | RawNode::LocatedText { text, .. } if text.trim().is_empty())
                 {
                     candidate += 1;
                 }
@@ -174,7 +174,10 @@ impl<'js> Expander<'_, 'js> {
                 self.expand_conditional_branches(nodes, index, &branches, frame, &mut out)?;
                 for separator in separators {
                     self.charge(1)?;
-                    if let RawNode::Text(text) = &nodes[separator] {
+                    if let RawNode::Text(text) | RawNode::LocatedText { text, .. } =
+                        &nodes[separator]
+                    {
+                        self.charge_bytes(text.len())?;
                         out.push(RawNode::Text(text.clone()));
                     }
                 }
@@ -182,58 +185,9 @@ impl<'js> Expander<'_, 'js> {
                 continue;
             }
 
-            if branches.len() == 1 {
-                self.charge(1)?;
-                self.expand_element_at(element, frame, &mut out)?;
-                index += 1;
-                continue;
-            }
-
-            let mut selected = None;
-            for &branch_index in &branches {
-                let RawNode::Element(branch) = &nodes[branch_index] else {
-                    unreachable!()
-                };
-                let condition = branch
-                    .attrs
-                    .get("p-if")
-                    .or_else(|| branch.attrs.get("p-else-if"));
-                let matches = match condition {
-                    Some(expression) => {
-                        eval_bool(expression, self.ctx, self.timed_out, frame.scope)
-                            .map_err(|error| error.at_element(branch))?
-                    }
-                    None => true,
-                };
-                if matches {
-                    selected = Some(branch_index);
-                    break;
-                }
-            }
-
-            for separator in separators {
-                self.charge(1)?;
-                let RawNode::Text(text) = &nodes[separator] else {
-                    unreachable!()
-                };
-                self.charge_bytes(text.len())?;
-                out.push(RawNode::Text(text.clone()));
-            }
-            for &branch_index in &branches {
-                self.charge(1)?;
-                if selected != Some(branch_index) {
-                    continue;
-                }
-                let RawNode::Element(branch) = &nodes[branch_index] else {
-                    unreachable!()
-                };
-                let mut selected_branch = branch.clone();
-                selected_branch.attrs.remove("p-if");
-                selected_branch.attrs.remove("p-else-if");
-                selected_branch.attrs.remove("p-else");
-                self.expand_element_at(&selected_branch, frame, &mut out)?;
-            }
-            index = branches.last().copied().unwrap_or(index) + 1;
+            self.charge(1)?;
+            self.expand_element_at(element, frame, &mut out)?;
+            index += 1;
         }
         Ok(out)
     }
@@ -281,67 +235,43 @@ impl<'js> Expander<'_, 'js> {
                 );
                 scope.insert(name.to_string(), ScopeValue::Live(value));
             }
+            let mut selected_secondary_values = None;
             let mut selected = None;
             for &branch_index in branches {
                 let RawNode::Element(branch) = &nodes[branch_index] else {
                     unreachable!()
                 };
-                let branch_scope = scope.clone();
-                let matches = if branch.attrs.contains_key("p-else") {
-                    true
-                } else {
-                    eval_bool(
-                        branch
-                            .attrs
-                            .get("p-if")
-                            .or_else(|| branch.attrs.get("p-else-if"))
-                            .map(String::as_str)
-                            .unwrap_or("false"),
-                        self.ctx,
-                        self.timed_out,
-                        &branch_scope,
-                    )
-                    .map_err(|error| error.at_element(branch))?
-                };
-                if matches {
+                if branch.attrs.contains_key("p-else") {
                     selected = Some(branch_index);
                     break;
                 }
-            }
-            if let Some(branch_index) = selected {
-                let RawNode::Element(branch) = &nodes[branch_index] else {
-                    unreachable!()
-                };
+                let condition = branch
+                    .attrs
+                    .get("p-if")
+                    .or_else(|| branch.attrs.get("p-else-if"))
+                    .map(String::as_str)
+                    .unwrap_or("false");
                 if branch_index != first
                     && let Some(expression) = branch.attrs.get("p-for")
                 {
-                    let (branch_item, branch_index_name, branch_list) =
+                    let (branch_item, index_var, list_expr) =
                         parse_p_for(expression).map_err(|error| error.at_element(branch))?;
-                    let source = eval_value(branch_list, self.ctx, self.timed_out, &scope)
+                    let source = eval_value(list_expr, self.ctx, self.timed_out, &scope)
                         .map_err(|error| error.at_element(branch))?;
-                    let values = self
+                    let branch_values = self
                         .loop_values(source, limit)
                         .map_err(|error| error.at_element(branch))?;
-                    let template = {
-                        let mut emitted = branch.clone();
-                        emitted.attrs.remove("p-if");
-                        emitted.attrs.remove("p-else-if");
-                        emitted.attrs.remove("p-else");
-                        emitted.attrs.remove("p-for");
-                        vec![RawNode::Element(emitted)]
-                    };
-                    for (branch_index, (branch_value, branch_key)) in values.iter().enumerate() {
+                    let mut matches_for_branch = Vec::new();
+                    for (branch_loop_index, (value, key)) in branch_values.iter().enumerate() {
                         let mut branch_scope = scope.clone();
-                        branch_scope.insert(
-                            branch_item.to_string(),
-                            ScopeValue::Live(branch_value.clone()),
-                        );
-                        if let Some(name) = branch_index_name {
-                            let value = branch_key.as_ref().map_or_else(
+                        branch_scope
+                            .insert(branch_item.to_string(), ScopeValue::Live(value.clone()));
+                        if let Some(name) = index_var {
+                            let index_value = key.as_ref().map_or_else(
                                 || {
                                     rquickjs::Value::new_number(
                                         self.ctx.clone(),
-                                        branch_index as f64,
+                                        branch_loop_index as f64,
                                     )
                                 },
                                 |key| {
@@ -350,12 +280,64 @@ impl<'js> Expander<'_, 'js> {
                                         .into_value()
                                 },
                             );
-                            branch_scope.insert(name.to_string(), ScopeValue::Live(value));
+                            branch_scope.insert(name.to_string(), ScopeValue::Live(index_value));
                         }
+                        let matches = eval_bool(condition, self.ctx, self.timed_out, &branch_scope)
+                            .map_err(|error| error.at_element(branch))?;
+                        if matches {
+                            matches_for_branch.push(branch_scope);
+                        }
+                    }
+                    if !matches_for_branch.is_empty() {
+                        selected_secondary_values = Some(matches_for_branch);
+                        selected = Some(branch_index);
+                    }
+                } else if eval_bool(condition, self.ctx, self.timed_out, &scope)
+                    .map_err(|error| error.at_element(branch))?
+                {
+                    selected = Some(branch_index);
+                }
+                if selected.is_some() {
+                    break;
+                }
+            }
+            if let Some(branch_index) = selected {
+                let RawNode::Element(branch) = &nodes[branch_index] else {
+                    unreachable!()
+                };
+                if branch_index == first && branch.attrs.contains_key("p-for") {
+                    let mut template = branch.clone();
+                    template.attrs.remove("p-if");
+                    template.attrs.remove("p-else-if");
+                    template.attrs.remove("p-else");
+                    template.attrs.remove("p-for");
+                    self.charge(1)?;
+                    self.expand_element_at(
+                        &template,
+                        ExpansionFrame {
+                            scope: &scope,
+                            ..frame
+                        },
+                        out,
+                    )?;
+                    continue;
+                }
+                if let Some(scopes) = selected_secondary_values {
+                    let mut emitted = branch.clone();
+                    emitted.attrs.remove("p-if");
+                    emitted.attrs.remove("p-else-if");
+                    emitted.attrs.remove("p-else");
+                    emitted.attrs.remove("p-for");
+                    for branch_scope in &scopes {
                         self.charge(1)?;
-                        let mut expanded =
-                            self.expand_nodes(&template, &branch_scope, frame.slot_children)?;
-                        out.append(&mut expanded);
+                        self.expand_element_at(
+                            &emitted,
+                            ExpansionFrame {
+                                scope: branch_scope,
+                                ..frame
+                            },
+                            out,
+                        )?;
                     }
                     continue;
                 }
@@ -363,12 +345,11 @@ impl<'js> Expander<'_, 'js> {
                 emitted.attrs.remove("p-if");
                 emitted.attrs.remove("p-else-if");
                 emitted.attrs.remove("p-else");
-                emitted.attrs.remove("p-for");
                 self.charge(1)?;
                 self.expand_element_at(
                     &emitted,
                     ExpansionFrame {
-                        scope,
+                        scope: &scope,
                         ..frame
                     },
                     out,

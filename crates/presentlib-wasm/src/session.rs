@@ -431,7 +431,10 @@ impl Session {
                     .iter()
                     .filter(|element| {
                         component_names.contains(&element.tag)
-                            && text.ancestors.iter().any(|ancestor| ancestor == &element.tag)
+                            && text
+                                .ancestors
+                                .iter()
+                                .any(|ancestor| ancestor == &element.tag)
                     })
                     .collect();
                 let inside_component_use = !uses.is_empty();

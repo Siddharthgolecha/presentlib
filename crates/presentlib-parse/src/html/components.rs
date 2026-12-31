@@ -141,10 +141,20 @@ impl StaticExpander<'_> {
                     self.charge_bytes(t.len(), presentlib_ir::SourceSpan::default())?;
                     out.push(RawNode::Text(t.clone()));
                 }
-                RawNode::LocatedText { text, .. } => {
+                RawNode::LocatedText {
+                    text,
+                    line,
+                    col,
+                    file,
+                } => {
                     self.charge_node(presentlib_ir::SourceSpan::default())?;
                     self.charge_bytes(text.len(), presentlib_ir::SourceSpan::default())?;
-                    out.push(RawNode::Text(text.clone()));
+                    out.push(RawNode::LocatedText {
+                        text: text.clone(),
+                        line: *line,
+                        col: *col,
+                        file: file.clone(),
+                    });
                 }
                 RawNode::Element(el) => self.expand_element(el, slot_children, &mut out)?,
             }
