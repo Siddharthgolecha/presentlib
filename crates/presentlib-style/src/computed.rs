@@ -584,6 +584,10 @@ pub struct ComputedStyle {
     pub text_align: HAlign,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_align_start: Option<bool>,
+    /// CSS `text-indent`, retained until the text box width is known.
+    /// `None` leaves legacy first-line and hanging-indent attributes in force.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_indent: Option<Length>,
     pub vertical_align: VAlign,
     #[serde(default)]
     pub letter_spacing: f32,
@@ -724,6 +728,7 @@ impl ComputedStyle {
             },
         );
         style.text_align_start = parent.text_align_start;
+        style.text_indent = parent.text_indent;
         style
     }
 
@@ -859,6 +864,7 @@ impl ComputedStyle {
             line_clamp: None,
             text_align: typography.text_align,
             text_align_start: None,
+            text_indent: None,
             vertical_align: typography.vertical_align,
             letter_spacing: typography.letter_spacing,
             text_transform: typography.text_transform,

@@ -70,6 +70,7 @@ fn reset_text_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedStyle
             style.text_align = unset.text_align;
             style.text_align_start = unset.text_align_start;
         }
+        "text-indent" => style.text_indent = unset.text_indent,
         "vertical-align" => style.vertical_align = unset.vertical_align,
         "direction" => {
             style.dir = unset.dir;
@@ -414,6 +415,10 @@ fn apply_css_wide_keyword(
     }
     if !property_supported(name, theme) {
         return false;
+    }
+    if name == "text-indent" {
+        style.text_indent = Some(presentlib_ir::Length::Pt(0.0));
+        return true;
     }
     let reset = ComputedStyle::root_default(theme);
     apply_unset_declaration(name, style, &reset)
