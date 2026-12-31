@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The [download page](https://siddharthgolecha.github.io/presentlib/download/) detects your operating system and lets you choose a different platform or processor. It links directly to files in the latest stable release and shows installation instructions for Windows, macOS and Linux.
+- The release workflow now builds a Windows x64 installer that adds presentlib to your user PATH, macOS packages for Apple Silicon and Intel, and Linux DEB and RPM packages for x86-64 and ARM64.
+
+### Changed
+
+- The homepage and download page share navigation, typography and light, dark and system theme settings.
+
 ## [0.11.0] - 2026-12-31
 
 ### Added
