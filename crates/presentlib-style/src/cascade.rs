@@ -655,6 +655,22 @@ pub(crate) fn style_node(
     );
     style.authored_text = authored_text;
     style.border_authored = border_authored;
+    let warp_advisory = if style.text_warp.is_some() {
+        Some("text-warp is written as editable PowerPoint text; SVG previews do not warp text")
+    } else if !style.text_warp_adjustments.is_empty() {
+        Some("unsupported text-warp-adjustment without a text-warp preset")
+    } else {
+        None
+    };
+    if let Some(message) = warp_advisory {
+        cx.diagnostics.borrow_mut().push(Diagnostic {
+            level: DiagnosticLevel::Advisory,
+            slide: None,
+            node_id: node.id.clone(),
+            span: node.span,
+            message: message.into(),
+        });
+    }
     // Nested items of a list bound to a placeholder take the layout's deeper paragraph levels,
     // unless the list sets its own size.
     if matches!(node.kind, NodeKind::Bullets { .. })

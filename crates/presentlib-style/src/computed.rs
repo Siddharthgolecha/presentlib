@@ -556,6 +556,8 @@ pub struct ComputedStyle {
     /// The selected editable DrawingML preset text warp, if any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_warp: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_warp_adjustments: Vec<(String, i64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lang: Option<String>,
     #[serde(default, skip_serializing_if = "is_default_dir")]
@@ -673,7 +675,7 @@ impl ComputedStyle {
                 letter_spacing: parent.letter_spacing,
                 text_transform: parent.text_transform,
                 text_decoration: parent.text_decoration,
-                text_warp: parent.text_warp.clone(),
+                text_warp: None,
             },
             InheritedTraits {
                 lang: parent.lang.clone(),
@@ -815,6 +817,7 @@ impl ComputedStyle {
             text_transform: typography.text_transform,
             text_decoration: typography.text_decoration,
             text_warp: typography.text_warp,
+            text_warp_adjustments: Vec::new(),
             lang: traits.lang,
             dir: traits.dir,
             accent_color: traits.accent_color,

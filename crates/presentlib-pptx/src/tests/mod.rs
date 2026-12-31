@@ -102,11 +102,18 @@ fn emits_valid_pptx_zip_archive() {
 #[test]
 fn authored_text_warp_emits_editable_drawingml_and_preview_advisory() {
     let laid = lay_out(
-        r#"<deck><slide><p text-warp="arch-up" text-warp-adjustment="adj=42%,adj2=77%" width="240pt" height="80pt">Curved title</p></slide></deck>"#,
+        r#"<deck><style>.warp { text-warp:arch-up; text-warp-adjustment:adj=42%,adj2=77%; }</style><slide><p class="warp" width="240pt" height="80pt">Curved title</p><p text-warp-adjustment="adj=50%">Unwarped</p></slide></deck>"#,
     );
     let mut archive = open_zip(render_pptx_bytes(&laid, None).unwrap());
     let xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
     assert!(xml.contains(r#"<a:prstTxWarp prst="textArchUp"><a:avLst><a:gd name="adj" fmla="val 42000"/><a:gd name="adj2" fmla="val 77000"/></a:avLst></a:prstTxWarp>"#), "{xml}");
+    assert!(xml.contains("</a:prstTxWarp><a:noAutofit/>"), "{xml}");
+    assert!(
+        layout
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message.contains("without a text-warp preset"))
+    );
     assert!(
         laid.diagnostics
             .iter()

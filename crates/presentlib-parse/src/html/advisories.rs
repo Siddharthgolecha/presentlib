@@ -663,16 +663,6 @@ pub(super) fn collect_native_advisories(
             _ => {}
         }
     }
-    if node
-        .attrs
-        .get("text-warp")
-        .is_some_and(|value| presentlib_ir::native_text::warp_preset(value).is_some())
-    {
-        report(
-            "text-warp is written as editable PowerPoint text; SVG previews do not warp text"
-                .into(),
-        );
-    }
     if group_overrides_trigger(node) {
         report("animate-group takes precedence over after-previous timing".into());
     }

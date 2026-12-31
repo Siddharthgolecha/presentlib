@@ -239,9 +239,13 @@ fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle)
             style.text_warp = Some(preset.to_owned());
         }
         "text-warp-adjustment" => {
-            if presentlib_ir::native_text::warp_adjustment(v).is_none() {
+            let Some(adjustments) = presentlib_ir::native_text::warp_adjustments(v) else {
                 return false;
-            }
+            };
+            style.text_warp_adjustments = adjustments
+                .into_iter()
+                .map(|(name, value)| (name.to_owned(), value))
+                .collect();
         }
         "text-decoration" => match v.to_ascii_lowercase().as_str() {
             "none" => style.text_decoration = TextDecoration::None,

@@ -32,22 +32,18 @@ pub(crate) fn apply_body(pr: El, ln: &LayoutNode) -> El {
         return pr;
     }
     let mut warp = El::new("a:prstTxWarp").attr("prst", preset);
-    let adjustments = ln
-        .node
-        .attrs
-        .get("text-warp-adjustment")
-        .and_then(|value| presentlib_ir::native_text::warp_adjustments(value))
-        .unwrap_or_default();
-    if !adjustments.is_empty() {
-        warp = warp.child(El::new("a:avLst").children(adjustments.into_iter().map(
-            |(key, value)| {
-                El::new("a:gd")
-                    .attr("name", key)
-                    .attr("fmla", format!("val {value}"))
-            },
-        )));
+    if !ln.style.text_warp_adjustments.is_empty() {
+        warp = warp.child(
+            El::new("a:avLst").children(ln.style.text_warp_adjustments.iter().map(
+                |(key, value)| {
+                    El::new("a:gd")
+                        .attr("name", key)
+                        .attr("fmla", format!("val {value}"))
+                },
+            )),
+        );
     }
-    pr.child(warp)
+    pr.first_child(warp)
 }
 
 pub(crate) fn apply_indent(pr: El, ln: &LayoutNode, default: Option<(i64, i64)>) -> El {
