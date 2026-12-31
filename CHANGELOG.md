@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Query a layout container's content height with `@container (min-height: …)` or `block-size` conditions. Set `container-type: size` on the ancestor; `inline-size` containers still answer width queries only.
 - Use `fit-content(length or %)` in min/max width and height to clamp a limit between the measured intrinsic sizes.
 - Use a single `filter: drop-shadow(...)` on an opaque solid-filled shape. PowerPoint stores it as an editable outer shadow; image-alpha shadows and filter chains are diagnosed.
+- Use diagonal CSS gradient directions such as `to top right`. The direction accounts for the painted box's aspect ratio in SVG previews and editable PowerPoint fills.
 - Use edge-relative CSS `object-position` values such as `right 12pt bottom 8pt` for native pictures and previews.
 - Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
 - Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
