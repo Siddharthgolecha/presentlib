@@ -13,23 +13,21 @@ use super::tokenizer::HtmlParser;
 
 use presentlib_ir::security::limits;
 
-thread_local! {
-    static SCAN_TEXTS: std::cell::RefCell<Vec<super::ScannedText>> = const { std::cell::RefCell::new(Vec::new()) };
-}
-
-pub(super) fn take_scan_texts() -> Vec<super::ScannedText> {
-    SCAN_TEXTS.with(|texts| std::mem::take(&mut *texts.borrow_mut()))
-}
-
-pub(super) fn clear_scan_texts() {
-    SCAN_TEXTS.with(|texts| texts.borrow_mut().clear());
-}
-
 pub(super) fn resolve_includes(
     nodes: &[DomNode],
     files: &Files<'_>,
+    scan_texts: Option<&mut Vec<super::ScannedText>>,
 ) -> Result<Vec<DomNode>, ParseError> {
-    resolve_nested(nodes, files, 0, 0, &Cell::new(limits().html_nodes))
+    let mut scan_texts = scan_texts;
+    resolve_nested(
+        nodes,
+        files,
+        0,
+        0,
+        &Cell::new(limits().html_nodes),
+        &mut scan_texts,
+        &mut Vec::new(),
+    )
 }
 
 fn resolve_nested(
@@ -38,6 +36,8 @@ fn resolve_nested(
     include_depth: usize,
     element_depth: usize,
     remaining: &Cell<usize>,
+    scan_texts: &mut Option<&mut Vec<super::ScannedText>>,
+    ancestors: &mut Vec<String>,
 ) -> Result<Vec<DomNode>, ParseError> {
     let max_depth = limits().include_depth.min(16);
     if include_depth > max_depth {
@@ -67,7 +67,9 @@ fn resolve_nested(
                 })?,
         );
         match node {
-            DomNode::Text(_) => out.push(node.clone()),
+            DomNode::Text(_) => {
+                out.push(node.clone());
+            }
             DomNode::Element(el) => {
                 out.extend(resolve_element_includes(
                     el,
@@ -75,6 +77,8 @@ fn resolve_nested(
                     include_depth,
                     element_depth,
                     remaining,
+                    scan_texts,
+                    ancestors,
                 )?);
             }
         }
@@ -88,16 +92,27 @@ fn resolve_element_includes(
     include_depth: usize,
     element_depth: usize,
     remaining: &Cell<usize>,
+    scan_texts: &mut Option<&mut Vec<super::ScannedText>>,
+    ancestors: &mut Vec<String>,
 ) -> Result<Vec<DomNode>, ParseError> {
     if el.tag == "include"
         && let Some(src) = el.attrs.get("src")
     {
-        return load_and_resolve_included_file(src, files, include_depth, element_depth, remaining);
+        return load_and_resolve_included_file(
+            src,
+            files,
+            include_depth,
+            element_depth,
+            remaining,
+            scan_texts,
+            ancestors,
+        );
     }
     if el.tag == "slide"
         && let Some(src) = el.attrs.get("src")
     {
-        return resolve_slide_include(
+        ancestors.push(el.tag.clone());
+        let result = resolve_slide_include(
             el,
             src,
             files,
@@ -105,16 +120,25 @@ fn resolve_element_includes(
                 include_depth,
                 element_depth,
                 remaining,
+                scan_texts,
+                ancestors,
             },
         );
+        ancestors.pop();
+        return result;
     }
+    ancestors.push(el.tag.clone());
     let children = resolve_nested(
         &el.children,
         files,
         include_depth,
         element_depth + 1,
         remaining,
-    )?;
+        scan_texts,
+        ancestors,
+    );
+    ancestors.pop();
+    let children = children?;
     Ok(vec![DomNode::Element(Element {
         tag: el.tag.clone(),
         attrs: el.attrs.clone(),
@@ -124,17 +148,19 @@ fn resolve_element_includes(
     })])
 }
 
-struct IncludeBudget<'a> {
+struct IncludeBudget<'a, 'b> {
     include_depth: usize,
     element_depth: usize,
     remaining: &'a Cell<usize>,
+    scan_texts: &'a mut Option<&'b mut Vec<super::ScannedText>>,
+    ancestors: &'a mut Vec<String>,
 }
 
 fn resolve_slide_include(
     el: &Element,
     src: &str,
     files: &Files<'_>,
-    budget: IncludeBudget<'_>,
+    budget: IncludeBudget<'_, '_>,
 ) -> Result<Vec<DomNode>, ParseError> {
     let resolved = load_and_resolve_included_file(
         src,
@@ -142,6 +168,8 @@ fn resolve_slide_include(
         budget.include_depth,
         budget.element_depth + 1,
         budget.remaining,
+        budget.scan_texts,
+        budget.ancestors,
     )?;
     let has_slide_root = resolved
         .iter()
@@ -188,6 +216,8 @@ fn load_and_resolve_included_file(
     include_depth: usize,
     element_depth: usize,
     remaining: &Cell<usize>,
+    scan_texts: &mut Option<&mut Vec<super::ScannedText>>,
+    ancestors: &mut Vec<String>,
 ) -> Result<Vec<DomNode>, ParseError> {
     let remaining_depth = files.max_depth().saturating_sub(element_depth);
     if remaining_depth == 0 {
@@ -199,35 +229,35 @@ fn load_and_resolve_included_file(
     }
     let loaded = files.read(src)?;
     let mut parser = HtmlParser::from_file(&loaded.content, &loaded.path)
-        .with_max_depth(remaining_depth)
-        .with_source_text_log();
+        .with_max_depth(remaining_depth);
+    let logging_text = scan_texts.is_some();
+    if logging_text {
+        parser = parser.with_source_text_log();
+    }
     let sub_nodes = parser
         .parse_nodes(None)
         .map_err(|error| in_file(error, &loaded.path, files.is_project()))?;
-    let child_texts = parser.take_source_text_log();
-    if !child_texts.is_empty() {
-        SCAN_TEXTS.with(|text_log| {
-            text_log
-                .borrow_mut()
-                .extend(
-                    child_texts
-                        .into_iter()
-                        .map(|(line, col, text, file)| super::ScannedText {
-                            text,
-                            line,
-                            col,
-                            file: Some(file),
-                        }),
-                )
-        });
+    if let Some(texts) = scan_texts.as_deref_mut() {
+        texts.extend(parser.take_source_text_log().into_iter().zip(parser.take_text_positions()).map(
+            |((line, col, text, file), _position)| super::ScannedText {
+                text,
+                line,
+                col,
+                file: Some(file),
+                ancestors: ancestors.clone(),
+            },
+        ));
     }
-    resolve_nested(
+    let resolved = resolve_nested(
         &sub_nodes,
         loaded.files(),
         include_depth + 1,
         element_depth,
         remaining,
-    )
+        scan_texts,
+        ancestors,
+    )?;
+    Ok(resolved)
 }
 
 /// In project mode a markup error names the project file it is in, because a project has no other

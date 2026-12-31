@@ -244,6 +244,27 @@ fn direct_wasm_dynamic_text_requires_actual_component_slot_ancestry() {
 }
 
 #[test]
+fn direct_wasm_self_closing_component_does_not_capture_following_text() {
+    if presentlib_parse::SCRIPT_ENGINE {
+        return;
+    }
+    let html = r#"<deck>
+      <component name="card"><box><slot /></box></component>
+      <slide><card />{{ literal_after_component }}</slide>
+    </deck>"#;
+    let response = Session::default().compile(&request(html));
+    assert!(response.ok, "{:?}", response.diagnostics);
+    assert!(response.diagnostics.iter().any(|d| {
+        d.code == "unsupported-script"
+            && d.severity == Severity::Warning
+            && d.message.contains("printed literally")
+    }), "{:?}", response.diagnostics);
+    assert!(!response.diagnostics.iter().any(|d| {
+        d.code == "unsupported-script" && d.message.contains("dynamic component slot")
+    }), "{:?}", response.diagnostics);
+}
+
+#[test]
 fn direct_wasm_scans_dynamic_text_in_include_and_slide_src_files() {
     if presentlib_parse::SCRIPT_ENGINE {
         return;

@@ -49,6 +49,7 @@ pub(super) struct HtmlParser<'a> {
     /// Position of every ordinary text run, recorded only when a host asked for a scan.
     text_log: Option<Vec<(usize, usize, String)>>,
     source_text_log: Option<Vec<(usize, usize, String, String)>>,
+    text_positions: Option<Vec<(usize, usize)>>,
 }
 
 impl<'a> HtmlParser<'a> {
@@ -64,12 +65,14 @@ impl<'a> HtmlParser<'a> {
             remaining: presentlib_ir::security::limits().html_nodes,
             text_log: None,
             source_text_log: None,
+            text_positions: None,
         }
     }
 
     /// Record `(line, col, text)` of every ordinary text run (see [`Self::take_text_log`]).
     pub(super) fn with_text_log(mut self) -> Self {
         self.text_log = Some(Vec::new());
+        self.text_positions = Some(Vec::new());
         self
     }
 
@@ -77,8 +80,13 @@ impl<'a> HtmlParser<'a> {
         self.text_log.take().unwrap_or_default()
     }
 
+    pub(super) fn take_text_positions(&mut self) -> Vec<(usize, usize)> {
+        self.text_positions.take().unwrap_or_default()
+    }
+
     pub(super) fn with_source_text_log(mut self) -> Self {
         self.source_text_log = Some(Vec::new());
+        self.text_positions = Some(Vec::new());
         self
     }
 
@@ -200,15 +208,18 @@ impl<'a> HtmlParser<'a> {
                 let (line, col) = (self.line, self.col);
                 let text = self.read_text();
                 if !text.is_empty() {
-                    if let Some(log) = &mut self.text_log {
-                        log.push((line, col, text.clone()));
-                    }
                     if let Some(log) = &mut self.source_text_log {
                         let file = self.source_file.map_or_else(
                             || "<deck>".to_string(),
                             |path| path.display().to_string(),
                         );
                         log.push((line, col, text.clone(), file));
+                    }
+                    if let Some(log) = &mut self.text_log {
+                        log.push((line, col, text.clone()));
+                    }
+                    if let Some(log) = &mut self.text_positions {
+                        log.push((line, col));
                     }
                     nodes.push(DomNode::Text(decode_markup_entities(&text)));
                 }

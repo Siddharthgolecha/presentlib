@@ -431,18 +431,10 @@ impl Session {
                     .iter()
                     .filter(|element| {
                         component_names.contains(&element.tag)
-                            && element.file == text.file
-                            && (element.line, element.col) < (text.line, text.col)
+                            && text.ancestors.iter().any(|ancestor| ancestor == &element.tag)
                     })
                     .collect();
-                let inside_component_use = uses.last().is_some_and(|component| {
-                    !scan.elements.iter().any(|slide| {
-                        slide.tag == "slide"
-                            && slide.file == text.file
-                            && (slide.line, slide.col) > (component.line, component.col)
-                            && (slide.line, slide.col) < (text.line, text.col)
-                    })
-                });
+                let inside_component_use = !uses.is_empty();
                 let diagnostic = if inside_component_use {
                     Diagnostic::error(
                         "unsupported-script",
