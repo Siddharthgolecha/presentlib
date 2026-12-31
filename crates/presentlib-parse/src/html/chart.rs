@@ -1,9 +1,9 @@
 use presentlib_ir::{
     AxisAutoscale, AxisPos, AxisScale, ChartAxis, ChartCallout, ChartExEntry, ChartExKind,
-    ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels, ErrorBarDirection,
-    ErrorBarKind, ErrorBars, GridlineDash, GridlineStyle, LegendPos, MarkerStyle, PlotArea,
-    RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind, TickMark, TrendlineKind,
-    TrendlineSpec,
+    ChartExQuartileMethod, ChartExSpec, ChartKind, ChartLegend, ChartSeries, ChartSpec, DataLabels,
+    ErrorBarDirection, ErrorBarKind, ErrorBars, GridlineDash, GridlineStyle, LegendPos,
+    MarkerStyle, PlotArea, RawElement as Element, RawNode as DomNode, ReferenceLine, SeriesKind,
+    TickMark, TrendlineKind, TrendlineSpec,
 };
 
 use super::inline::collect_plain_text;
@@ -59,6 +59,14 @@ pub(super) fn parse_chart_spec(el: &Element) -> Result<ChartSpec, crate::ParseEr
         spec.chart_ex = Some(ChartExSpec {
             kind,
             entries: Vec::new(),
+            bin_width: el
+                .attrs
+                .get("bin-width")
+                .and_then(|value| value.parse().ok()),
+            quartile_method: match el.attrs.get("quartile-method").map(String::as_str) {
+                Some("exclusive") => ChartExQuartileMethod::Exclusive,
+                _ => ChartExQuartileMethod::Inclusive,
+            },
         });
     }
 
@@ -96,6 +104,9 @@ pub(super) fn parse_chart_ex_name(kind: &str) -> Option<ChartExKind> {
         "waterfall" => Some(ChartExKind::Waterfall),
         "funnel" => Some(ChartExKind::Funnel),
         "treemap" => Some(ChartExKind::Treemap),
+        "histogram" => Some(ChartExKind::Histogram),
+        "box-whisker" | "box_whisker" | "boxwhisker" => Some(ChartExKind::BoxWhisker),
+        "sunburst" => Some(ChartExKind::Sunburst),
         _ => None,
     }
 }
@@ -131,29 +142,76 @@ fn parse_chart_ex_entry(entry_el: &Element) -> ChartExEntry {
 
 /// Without explicit entries, a chart-ex takes its entries from `categories` zipped with `values`.
 fn fill_chart_ex_entries_from_values(spec: &mut ChartSpec, el: &Element) {
-    let Some(cx) = spec.chart_ex.as_mut() else {
+    let Some(kind) = spec.chart_ex.as_ref().map(|cx| cx.kind) else {
         return;
     };
-    if !cx.entries.is_empty() {
+    if spec
+        .chart_ex
+        .as_ref()
+        .is_some_and(|cx| !cx.entries.is_empty())
+    {
         return;
     }
-    let values = el
-        .attrs
-        .get("values")
-        .map(|v| parse_chart_values(v))
-        .unwrap_or_default();
-    cx.entries = spec
-        .categories
-        .iter()
-        .cloned()
-        .zip(values)
-        .map(|(label, value)| ChartExEntry {
-            label,
-            value,
-            total: false,
-            path: Vec::new(),
-        })
-        .collect();
+    let values = spec
+        .series
+        .first()
+        .map(|series| series.values.as_slice())
+        .unwrap_or(&[]);
+    let values = if kind == ChartExKind::Histogram {
+        if values.is_empty() {
+            el.attrs
+                .get("values")
+                .map(|raw| parse_chart_values(raw))
+                .unwrap_or_default()
+        } else {
+            values.to_vec()
+        }
+    } else if values.is_empty() {
+        el.attrs
+            .get("values")
+            .map(|raw| parse_chart_values(raw))
+            .unwrap_or_default()
+    } else {
+        values.to_vec()
+    };
+    if kind == ChartExKind::Histogram {
+        spec.chart_ex.as_mut().unwrap().entries = values
+            .into_iter()
+            .map(|value| ChartExEntry {
+                label: String::new(),
+                value,
+                total: false,
+                path: Vec::new(),
+            })
+            .collect();
+    } else {
+        let labels = if spec.categories.len() == values.len() {
+            spec.categories.clone()
+        } else if spec.categories.len() == 1 {
+            vec![spec.categories[0].clone(); values.len()]
+        } else {
+            Vec::new()
+        };
+        if kind == ChartExKind::BoxWhisker && labels.len() != values.len() && !values.is_empty() {
+            spec.chart_ex.as_mut().unwrap().entries.clear();
+            return;
+        }
+        spec.chart_ex.as_mut().unwrap().entries = labels
+            .into_iter()
+            .zip(values)
+            .map(|(label, value)| ChartExEntry {
+                label,
+                value,
+                total: false,
+                path: Vec::new(),
+            })
+            .collect();
+    }
+    if matches!(kind, ChartExKind::Histogram | ChartExKind::BoxWhisker)
+        && let Some(series) = spec.series.first_mut()
+    {
+        series.values.clear();
+    }
 }
 
 pub(super) fn parse_chart_kind(kind: &str) -> Option<ChartKind> {

@@ -17,6 +17,23 @@ fn read_zip_entry(bytes: &[u8], name: &str) -> String {
     s
 }
 
+fn read_chartex_workbook_sheet(bytes: &[u8], chart: &str) -> String {
+    let mut pptx = ZipArchive::new(Cursor::new(bytes)).expect("valid pptx zip");
+    let mut embedded = Vec::new();
+    pptx.by_name(chart)
+        .expect("chart relationship target exists")
+        .read_to_end(&mut embedded)
+        .expect("read embedded workbook");
+    let mut workbook = ZipArchive::new(Cursor::new(embedded)).expect("valid embedded workbook");
+    let mut sheet = String::new();
+    workbook
+        .by_name("xl/worksheets/sheet1.xml")
+        .expect("workbook sheet exists")
+        .read_to_string(&mut sheet)
+        .expect("workbook sheet is UTF-8");
+    sheet
+}
+
 #[test]
 fn hidden_slides_keep_physical_links_and_start_number_round_trips() {
     let source = r##"<deck start-slide-number="17">
@@ -2034,4 +2051,152 @@ fn flex_stretched_contain_picture_stays_square_in_svg_and_powerpoint() {
             value
         );
     }
+}
+
+#[test]
+fn native_chartex_histogram_box_whisker_and_sunburst_round_trip() {
+    let source = r#"<deck><slide>
+      <chart kind="histogram" title="Travel times" bin-width="5">
+        <series name="Minutes" values="-2,0,1,5,9,10" />
+      </chart>
+      <chart kind="box-whisker" title="Ward observations" quartile-method="inclusive">
+        <series name="Observations" />
+        <item label="Ward A" value="10" /><item label="Ward A" value="11" />
+        <item label="Ward A" value="12" /><item label="Ward A" value="13" />
+        <item label="Ward A" value="14" /><item label="Ward A" value="15" />
+        <item label="Ward A" value="100" />
+        <item label="Ward B" value="3" /><item label="Ward B" value="5" />
+        <item label="Ward B" value="7" />
+      </chart>
+      <chart kind="sunburst" title="Sales mix" show-values="true">
+        <item path="Food/Fruit/Apples" value="12" />
+        <item path="Food/Fruit/Pears" value="8" />
+        <item path="Food/Vegetables/Carrots" value="6" />
+        <item path="Drink/Tea/Black" value="9" />
+      </chart>
+    </slide></deck>"#;
+    let deck = parse_deck_str(source, None).unwrap();
+    let layout = layout_deck(&style_deck(&deck));
+    let svg = render_deck_svgs(&layout, SvgOptions::default()).remove(0);
+    let preview = roxmltree::Document::parse(&svg).unwrap();
+    let bins: Vec<_> = preview
+        .descendants()
+        .filter(|node| node.attribute("class") == Some("histogram-bin"))
+        .map(|node| {
+            (
+                node.attribute("data-lower").unwrap(),
+                node.attribute("data-upper").unwrap(),
+                node.attribute("data-count").unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        bins,
+        [
+            ("-5", "0", "1"),
+            ("0", "5", "2"),
+            ("5", "10", "2"),
+            ("10", "15", "1")
+        ]
+    );
+    assert!(preview.descendants().any(|node| node.attribute("class")
+        == Some("box-whisker-outlier")
+        && node.attribute("data-value") == Some("100")));
+    let ward_a_box = preview
+        .descendants()
+        .find(|node| {
+            node.attribute("class") == Some("box-whisker-box")
+                && node.attribute("data-sample") == Some("Ward A")
+        })
+        .unwrap();
+    assert_eq!(ward_a_box.attribute("data-q1"), Some("11.5"));
+    assert_eq!(ward_a_box.attribute("data-median"), Some("13"));
+    assert_eq!(ward_a_box.attribute("data-q3"), Some("14.5"));
+    assert_eq!(
+        preview
+            .descendants()
+            .filter(|node| node.attribute("class") == Some("sunburst-segment"))
+            .count(),
+        9,
+        "{svg}"
+    );
+
+    let pptx = render_pptx_bytes(&layout, None).unwrap();
+    let histogram = read_zip_entry(&pptx, "ppt/charts/chartEx1.xml");
+    assert!(histogram.contains(r#"layoutId="clusteredColumn""#));
+    assert!(
+        histogram
+            .contains("<cx:binning intervalClosed=\"l\"><cx:binSize>5</cx:binSize></cx:binning>")
+    );
+    assert!(histogram.contains("<cx:numDim type=\"val\"><cx:f>Sheet1!$A$2:$A$7</cx:f>"));
+    let histogram_sheet = read_chartex_workbook_sheet(&pptx, "ppt/embeddings/chart1.xlsx");
+    assert_eq!(histogram_sheet.matches("<c r=").count(), 7);
+    for raw in ["-2", "0", "1", "5", "9", "10"] {
+        assert!(
+            histogram_sheet.contains(&format!("<v>{raw}</v>")),
+            "{histogram_sheet}"
+        );
+    }
+
+    let box_whisker = read_zip_entry(&pptx, "ppt/charts/chartEx2.xml");
+    assert!(box_whisker.contains(r#"layoutId="boxWhisker""#));
+    assert!(box_whisker.contains(r#"outliers="1" nonoutliers="0""#));
+    assert!(box_whisker.contains(r#"quartileMethod="inclusive""#));
+    assert!(box_whisker.contains("<cx:pt idx=\"6\">Ward A</cx:pt>"));
+    let box_sheet = read_chartex_workbook_sheet(&pptx, "ppt/embeddings/chart2.xlsx");
+    assert!(box_sheet.contains("Ward A") && box_sheet.contains("<v>100</v>"));
+    assert_eq!(box_sheet.matches("<row r=").count(), 11);
+
+    let sunburst = read_zip_entry(&pptx, "ppt/charts/chartEx3.xml");
+    assert!(sunburst.contains(r#"layoutId="sunburst""#));
+    assert!(sunburst.contains("<cx:numDim type=\"size\">"));
+    assert!(sunburst.contains("<cx:pt idx=\"0\">Fruit</cx:pt>"));
+    let sunburst_sheet = read_chartex_workbook_sheet(&pptx, "ppt/embeddings/chart3.xlsx");
+    assert!(sunburst_sheet.contains("Food") && sunburst_sheet.contains("Fruit"));
+
+    let project = decompile_pptx_bytes(
+        &pptx,
+        &DecompileOptions {
+            extract_data_js: false,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(project.files.deck_html.contains(r#"kind="histogram""#));
+    assert!(project.files.deck_html.contains(r#"bin-width="5""#));
+    assert!(project.files.deck_html.contains(r#"kind="box-whisker""#));
+    assert!(
+        project
+            .files
+            .deck_html
+            .contains(r#"label="Ward A" value="100""#)
+    );
+    assert!(project.files.deck_html.contains(r#"kind="sunburst""#));
+    assert!(
+        project
+            .files
+            .deck_html
+            .contains(r#"path="Food/Fruit/Apples""#)
+    );
+
+    let work = tempfile::tempdir().unwrap();
+    std::fs::write(work.path().join("styles.css"), &project.files.styles_css).unwrap();
+    if let Some(css) = &project.files.exact_overrides_css {
+        std::fs::write(work.path().join("exact-overrides.css"), css).unwrap();
+    }
+    let rebuilt = parse_deck_str(&project.files.deck_html, Some(work.path())).unwrap();
+    let rebuilt = render_pptx_bytes(&layout_deck(&style_deck(&rebuilt)), None).unwrap();
+    for (index, layout_name) in [(1, "clusteredColumn"), (2, "boxWhisker"), (3, "sunburst")] {
+        let chart = read_zip_entry(&rebuilt, &format!("ppt/charts/chartEx{index}.xml"));
+        assert!(
+            chart.contains(&format!(r#"layoutId="{layout_name}""#)),
+            "{chart}"
+        );
+    }
+    let rebuilt_histogram = read_chartex_workbook_sheet(&rebuilt, "ppt/embeddings/chart1.xlsx");
+    assert_eq!(rebuilt_histogram.matches("<c r=").count(), 7);
+    let rebuilt_box = read_chartex_workbook_sheet(&rebuilt, "ppt/embeddings/chart2.xlsx");
+    assert!(rebuilt_box.contains("Ward A") && rebuilt_box.contains("<v>100</v>"));
+    let rebuilt_sunburst = read_chartex_workbook_sheet(&rebuilt, "ppt/embeddings/chart3.xlsx");
+    assert!(rebuilt_sunburst.contains("Food") && rebuilt_sunburst.contains("Apples"));
 }

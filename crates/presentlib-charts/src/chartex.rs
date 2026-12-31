@@ -1,4 +1,4 @@
-//! Native Office ChartEx parts and vector previews for waterfall, funnel, and treemap.
+//! Native Office ChartEx parts and vector previews for native ChartEx layouts.
 use crate::axis::{axis_line_color, nice_unit};
 use crate::ooxml::chart_text_properties;
 use crate::xlsx::{col_letter, num_cell};
@@ -6,7 +6,8 @@ use crate::{ChartError, ChartPackage};
 use presentlib_ir::chart::ChartTypography;
 use presentlib_ir::text::xml_escape;
 use presentlib_ir::{
-    AxisPos, ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, ChartSpec, Color, Theme,
+    AxisPos, ChartAxis, ChartExEntry, ChartExKind, ChartExQuartileMethod, ChartExSpec, ChartSpec,
+    Color, Theme,
 };
 use presentlib_xml::El;
 use std::io::{Cursor, Write};
@@ -22,6 +23,54 @@ const CX: &str = "http://schemas.microsoft.com/office/drawing/2014/chartex";
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const STYLE_REL: &str = "http://schemas.microsoft.com/office/2011/relationships";
 const PKG_REL: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+const MAX_HISTOGRAM_BINS: usize = 4096;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct HistogramBin {
+    pub lower: f64,
+    pub upper: f64,
+    pub count: usize,
+}
+
+pub(super) fn histogram_bins(spec: &ChartExSpec) -> Vec<HistogramBin> {
+    let Some(width) = spec
+        .bin_width
+        .filter(|width| width.is_finite() && *width > 0.0)
+    else {
+        return Vec::new();
+    };
+    let Some(min) = spec
+        .entries
+        .iter()
+        .map(|entry| entry.value)
+        .reduce(f64::min)
+    else {
+        return Vec::new();
+    };
+    let max = spec
+        .entries
+        .iter()
+        .map(|entry| entry.value)
+        .fold(min, f64::max);
+    let origin = (min / width).floor() * width;
+    let span = ((max - origin) / width).floor();
+    if !span.is_finite() || span < 0.0 || span >= MAX_HISTOGRAM_BINS as f64 {
+        return Vec::new();
+    }
+    let count = span as usize + 1;
+    let mut bins: Vec<_> = (0..count)
+        .map(|index| HistogramBin {
+            lower: origin + index as f64 * width,
+            upper: origin + (index + 1) as f64 * width,
+            count: 0,
+        })
+        .collect();
+    for entry in &spec.entries {
+        let index = (((entry.value - origin) / width).floor() as usize).min(count - 1);
+        bins[index].count += 1;
+    }
+    bins
+}
 
 #[derive(Clone, Copy, Default)]
 struct ChartExOptions<'a> {
@@ -186,7 +235,7 @@ fn build_chartex(
 ) -> Result<ChartPackage, ChartError> {
     spec.validate().map_err(ChartError::InvalidChartEx)?;
     let ordered;
-    let spec = if spec.kind == ChartExKind::Treemap {
+    let spec = if matches!(spec.kind, ChartExKind::Treemap | ChartExKind::Sunburst) {
         let tree = TreemapNode::from_spec(spec);
         ordered = {
             let mut copy = spec.clone();
@@ -219,28 +268,58 @@ fn chartex_chart_xml(
         ChartExKind::Waterfall => "waterfall",
         ChartExKind::Funnel => "funnel",
         ChartExKind::Treemap => "treemap",
+        ChartExKind::Histogram => "clusteredColumn",
+        ChartExKind::BoxWhisker => "boxWhisker",
+        ChartExKind::Sunburst => "sunburst",
     };
     let depth = chart_ex_depth(spec);
     let end_cat_col = col_letter(depth - 1);
     let value_col = col_letter(depth);
     let n_plus_1 = n + 1;
-    let numeric_type = if spec.kind == ChartExKind::Treemap {
+    let numeric_type = if matches!(spec.kind, ChartExKind::Treemap | ChartExKind::Sunburst) {
         "size"
     } else {
         "val"
     };
-    let string_dims = category_levels_xml(spec, depth);
+    let string_dims = if spec.kind == ChartExKind::Histogram {
+        String::new()
+    } else {
+        category_levels_xml(spec, depth)
+    };
     let values = value_points_xml(spec);
     let subtotals = subtotal_indices_xml(spec);
     let title_xml = chart_title_xml(title, options, theme);
-    let series = chart_series_xml(spec, layout, &value_col, idx, &subtotals, options, theme);
+    let (series_name_formula, dimensions) = if spec.kind == ChartExKind::Histogram {
+        (
+            "Sheet1!$A$1".to_owned(),
+            format!(
+                "<cx:numDim type=\"val\"><cx:f>Sheet1!$A$2:$A${n_plus_1}</cx:f><cx:lvl ptCount=\"{n}\">{values}</cx:lvl></cx:numDim>"
+            ),
+        )
+    } else {
+        (
+            format!("Sheet1!${value_col}$1"),
+            format!(
+                "<cx:strDim type=\"cat\"><cx:f>Sheet1!$A$2:${end_cat_col}${n_plus_1}</cx:f>{string_dims}</cx:strDim><cx:numDim type=\"{numeric_type}\"><cx:f>Sheet1!${value_col}$2:${value_col}${n_plus_1}</cx:f><cx:lvl ptCount=\"{n}\" formatCode=\"{}\">{values}</cx:lvl></cx:numDim>",
+                xml_escape(&crate::native_number_format(
+                    options.format.unwrap_or("General")
+                ))
+            ),
+        )
+    };
+    let series = chart_series_xml(
+        spec,
+        layout,
+        &series_name_formula,
+        idx,
+        &subtotals,
+        options,
+        theme,
+    );
     let axes = chart_axes_xml(spec, options, theme);
-    let format = xml_escape(&crate::native_number_format(
-        options.format.unwrap_or("General"),
-    ));
     format!(
         r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<cx:chartSpace xmlns:cx="{CX}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{REL}"><cx:chartData><cx:externalData r:id="rId1"/><cx:data id="0"><cx:strDim type="cat"><cx:f>Sheet1!$A$2:${end_cat_col}${n_plus_1}</cx:f>{string_dims}</cx:strDim><cx:numDim type="{numeric_type}"><cx:f>Sheet1!${value_col}$2:${value_col}${n_plus_1}</cx:f><cx:lvl ptCount="{n}" formatCode="{format}">{values}</cx:lvl></cx:numDim></cx:data></cx:chartData><cx:chart>{title_xml}<cx:plotArea><cx:plotAreaRegion><cx:plotSurface/>{series}</cx:plotAreaRegion>{axes}</cx:plotArea></cx:chart></cx:chartSpace>"#
+<cx:chartSpace xmlns:cx="{CX}" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="{REL}"><cx:chartData><cx:externalData r:id="rId1"/><cx:data id="0">{dimensions}</cx:data></cx:chartData><cx:chart>{title_xml}<cx:plotArea><cx:plotAreaRegion><cx:plotSurface/>{series}</cx:plotAreaRegion>{axes}</cx:plotArea></cx:chart></cx:chartSpace>"#
     )
 }
 
@@ -327,7 +406,7 @@ fn chartex_rels_xml(idx: usize) -> String {
 fn chart_series_xml(
     spec: &ChartExSpec,
     layout: &str,
-    column: &str,
+    name_formula: &str,
     idx: usize,
     subtotals: &str,
     options: ChartExOptions<'_>,
@@ -341,11 +420,23 @@ fn chart_series_xml(
         ChartExKind::Treemap => {
             "<cx:layoutPr><cx:parentLabelLayout val=\"banner\"/></cx:layoutPr>".into()
         }
+        ChartExKind::Histogram => format!(
+            "<cx:layoutPr><cx:binning intervalClosed=\"l\"><cx:binSize>{}</cx:binSize></cx:binning></cx:layoutPr>",
+            spec.bin_width.expect("validated histogram has a bin width")
+        ),
+        ChartExKind::BoxWhisker => format!(
+            "<cx:layoutPr><cx:visibility outliers=\"1\" nonoutliers=\"0\"/><cx:statistics quartileMethod=\"{}\"/></cx:layoutPr>",
+            match spec.quartile_method {
+                ChartExQuartileMethod::Inclusive => "inclusive",
+                ChartExQuartileMethod::Exclusive => "exclusive",
+            }
+        ),
+        ChartExKind::Sunburst => String::new(),
         _ => String::new(),
     };
     let name = xml_escape(options.name.unwrap_or("Value"));
     let mut point_colors = Vec::new();
-    if kind == ChartExKind::Treemap {
+    if matches!(kind, ChartExKind::Treemap | ChartExKind::Sunburst) {
         TreemapNode::from_spec(spec).push_point_colors(&accents(theme), None, &mut point_colors);
     }
     let points = point_colors
@@ -391,13 +482,18 @@ fn chart_series_xml(
                     theme,
                 )),
                 ChartExKind::Treemap => None,
+                ChartExKind::Histogram | ChartExKind::BoxWhisker | ChartExKind::Sunburst => {
+                    Some(waterfall_text_properties(theme, false, label_size))
+                }
             })
-            .child(
-                El::new("cx:visibility")
-                    .attr("value", 1)
-                    .attr("categoryName", u8::from(kind == ChartExKind::Treemap)),
+            .child(El::new("cx:visibility").attr("value", 1).attr(
+                "categoryName",
+                u8::from(matches!(kind, ChartExKind::Treemap | ChartExKind::Sunburst)),
+            ))
+            .child_opt(
+                (matches!(kind, ChartExKind::Treemap | ChartExKind::Sunburst))
+                    .then(|| El::new("cx:separator").text(" · ")),
             )
-            .child_opt((kind == ChartExKind::Treemap).then(|| El::new("cx:separator").text(" · ")))
             .children(
                 point_colors
                     .iter()
@@ -424,7 +520,7 @@ fn chart_series_xml(
         String::new()
     };
     format!(
-        r#"<cx:series layoutId="{layout}" uniqueId="{{43485254-0000-4000-8000-{idx:012X}}}"><cx:tx><cx:txData><cx:f>Sheet1!${column}$1</cx:f><cx:v>{name}</cx:v></cx:txData></cx:tx>{points}{labels}<cx:dataId val="0"/>{properties}</cx:series>"#
+        r#"<cx:series layoutId="{layout}" uniqueId="{{43485254-0000-4000-8000-{idx:012X}}}"><cx:tx><cx:txData><cx:f>{name_formula}</cx:f><cx:v>{name}</cx:v></cx:txData></cx:tx>{points}{labels}<cx:dataId val="0"/>{properties}</cx:series>"#
     )
 }
 
@@ -495,10 +591,93 @@ fn chart_axes_xml(spec: &ChartExSpec, options: ChartExOptions<'_>, theme: &Theme
         }
         ChartExKind::Funnel => category(1, "0.06"),
         ChartExKind::Treemap => String::new(),
+        ChartExKind::Sunburst => String::new(),
+        ChartExKind::Histogram => {
+            let category = category(1, "0.5");
+            let max = histogram_bins(spec)
+                .iter()
+                .map(|bin| bin.count)
+                .max()
+                .unwrap_or(1)
+                .max(1) as f64;
+            category + &chart_value_axis(0.0, max, options, theme)
+        }
+        ChartExKind::BoxWhisker => {
+            let category = category(1, "0.5");
+            let min = spec
+                .entries
+                .iter()
+                .map(|entry| entry.value)
+                .reduce(f64::min)
+                .unwrap_or(0.0);
+            let max = spec
+                .entries
+                .iter()
+                .map(|entry| entry.value)
+                .reduce(f64::max)
+                .unwrap_or(1.0);
+            category + &chart_value_axis(min, max, options, theme)
+        }
     }
 }
 
+fn chart_value_axis(
+    data_min: f64,
+    data_max: f64,
+    options: ChartExOptions<'_>,
+    theme: &Theme,
+) -> String {
+    let (bound_min, bound_max) = options.bounds();
+    let mut min = bound_min.unwrap_or(data_min);
+    let mut max = bound_max.unwrap_or(data_max);
+    if min >= max {
+        min -= 0.5;
+        max += 0.5;
+    }
+    let step = options
+        .axis
+        .and_then(|axis| axis.major_unit)
+        .filter(|step| step.is_finite() && *step > 0.0)
+        .unwrap_or_else(|| nice_unit((max - min) / 5.0));
+    if bound_min.is_none() {
+        min = (min / step).floor() * step;
+    }
+    if bound_max.is_none() {
+        max = (max / step).ceil() * step;
+    }
+    let axis = options.axis;
+    El::new("cx:axis")
+        .attr("id", 2)
+        .attr_opt(
+            "hidden",
+            axis.is_some_and(|value| !value.visible).then_some(1),
+        )
+        .child(
+            El::new("cx:valScaling")
+                .attr("min", min)
+                .attr("max", max)
+                .attr("majorUnit", step),
+        )
+        .child_opt(
+            axis.is_none_or(|value| value.gridlines)
+                .then(|| El::new("cx:majorGridlines")),
+        )
+        .child_opt(
+            axis.is_none_or(|value| value.visible)
+                .then(|| El::new("cx:tickLabels")),
+        )
+        .child(waterfall_text_properties(
+            theme,
+            false,
+            options.axis_size(AxisPos::Left),
+        ))
+        .to_xml()
+}
+
 fn build_chartex_workbook(spec: &ChartExSpec, name: &str) -> Result<Vec<u8>, ChartError> {
+    if spec.kind == ChartExKind::Histogram {
+        return build_histogram_workbook(spec, name);
+    }
     let depth = chart_ex_depth(spec);
     let mut rows = String::new();
     let mut header = String::from("<row r=\"1\">");
@@ -506,7 +685,7 @@ fn build_chartex_workbook(spec: &ChartExSpec, name: &str) -> Result<Vec<u8>, Cha
         header.push_str(&inline_cell(
             col,
             1,
-            if spec.kind == ChartExKind::Treemap {
+            if matches!(spec.kind, ChartExKind::Treemap | ChartExKind::Sunburst) {
                 "Hierarchy"
             } else {
                 "Category"
@@ -531,6 +710,25 @@ fn build_chartex_workbook(spec: &ChartExSpec, name: &str) -> Result<Vec<u8>, Cha
     let sheet = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>{rows}</sheetData></worksheet>"
     );
+    build_embedded_workbook(&sheet)
+}
+
+fn build_histogram_workbook(spec: &ChartExSpec, name: &str) -> Result<Vec<u8>, ChartError> {
+    let mut rows = format!("<row r=\"1\">{}</row>", inline_cell(0, 1, name));
+    for (index, entry) in spec.entries.iter().enumerate() {
+        let row = index + 2;
+        rows.push_str(&format!(
+            "<row r=\"{row}\">{}</row>",
+            num_cell(0, row, entry.value)
+        ));
+    }
+    let sheet = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>{rows}</sheetData></worksheet>"
+    );
+    build_embedded_workbook(&sheet)
+}
+
+fn build_embedded_workbook(sheet: &str) -> Result<Vec<u8>, ChartError> {
     let mut cursor = Cursor::new(Vec::new());
     {
         let mut zip = ZipWriter::new(&mut cursor);
@@ -611,6 +809,7 @@ impl TreemapNode {
         for entry in &spec.entries {
             let mut node = &mut root;
             let value = entry_value(entry).max(0.0);
+            node.value += value;
             for name in entry_path(entry)
                 .iter()
                 .take(presentlib_ir::MAX_TREEMAP_DEPTH)
@@ -655,7 +854,7 @@ impl TreemapNode {
 }
 
 fn chart_ex_depth(spec: &ChartExSpec) -> usize {
-    if spec.kind == ChartExKind::Treemap {
+    if matches!(spec.kind, ChartExKind::Treemap | ChartExKind::Sunburst) {
         spec.entries
             .iter()
             .map(|entry| entry.path.len())
