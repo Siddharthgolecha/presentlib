@@ -365,6 +365,9 @@ mod tests {
         for value in 0..4096 {
             many.push_str(&format!(r#"<item label="Leaf{value}" value="1"/>"#));
         }
+        let deep_path = std::iter::repeat_n("Level", presentlib_ir::MAX_TREEMAP_DEPTH + 1)
+            .collect::<Vec<_>>()
+            .join("/");
         let html = format!(
             r#"<deck><slide>
               <chart kind="sunburst" id="nested"><item label="Region"><item label="City" value="2"/></item></chart>
@@ -372,6 +375,7 @@ mod tests {
               <chart kind="sunburst" id="mixed"><item label="Group"><item label="Leaf" value="4"/></item><item path="Other/Leaf" value="5"/></chart>
               <chart kind="sunburst" id="interior"><item label="Group" value="9"><item label="Leaf" value="4"/></item></chart>
               <chart kind="sunburst" id="deep">{deep}</chart>
+              <chart kind="sunburst" id="overdeep-paths"><item path="{deep_path}" value="9"/><item path="North/City" value="2"/></chart>
               <chart kind="sunburst" id="many"><item label="Group">{many}</item></chart>
             </slide></deck>"#
         );
@@ -388,19 +392,41 @@ mod tests {
 
         let nested = charts.iter().find(|(id, _)| *id == "nested").unwrap().1;
         let entries = &nested.chart_ex.as_ref().unwrap().entries;
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].label, "City");
-        assert_eq!(entries[0].value, 2.0);
-        assert_eq!(entries[0].path, ["Region", "City"]);
+        assert_eq!(
+            entries,
+            &[presentlib_ir::ChartExEntry {
+                label: "City".into(),
+                value: 2.0,
+                total: false,
+                path: vec!["Region".into(), "City".into()],
+            }]
+        );
 
         let paths = charts.iter().find(|(id, _)| *id == "paths").unwrap().1;
         assert_eq!(
-            paths.chart_ex.as_ref().unwrap().entries[0].path,
-            ["Region", "City"]
+            paths.chart_ex.as_ref().unwrap().entries,
+            [presentlib_ir::ChartExEntry {
+                label: String::new(),
+                value: 3.0,
+                total: false,
+                path: vec!["Region".into(), "City".into()],
+            }]
         );
 
+        let mixed = charts.iter().find(|(id, _)| *id == "mixed").unwrap().1;
+        assert_eq!(
+            mixed.chart_ex.as_ref().unwrap().entries,
+            [presentlib_ir::ChartExEntry {
+                label: "Leaf".into(),
+                value: 4.0,
+                total: false,
+                path: vec!["Group".into(), "Leaf".into()],
+            }]
+        );
+        assert!(mixed.validate_native_features().is_ok());
         assert!(deck.diagnostics.iter().any(|diagnostic| {
-            diagnostic.node_id.as_deref() == Some("mixed") && diagnostic.message.contains("mixed")
+            diagnostic.node_id.as_deref() == Some("mixed")
+                && diagnostic.message.contains("path= entries were ignored")
         }));
         assert!(deck.diagnostics.iter().any(|diagnostic| {
             diagnostic.node_id.as_deref() == Some("interior")
@@ -408,6 +434,26 @@ mod tests {
         }));
         assert!(deck.diagnostics.iter().any(|diagnostic| {
             diagnostic.node_id.as_deref() == Some("deep")
+                && diagnostic.message.contains("depth exceeds")
+        }));
+
+        let overdeep_paths = charts
+            .iter()
+            .find(|(id, _)| *id == "overdeep-paths")
+            .unwrap()
+            .1;
+        assert_eq!(
+            overdeep_paths.chart_ex.as_ref().unwrap().entries,
+            [presentlib_ir::ChartExEntry {
+                label: String::new(),
+                value: 2.0,
+                total: false,
+                path: vec!["North".into(), "City".into()],
+            }]
+        );
+        assert!(overdeep_paths.validate_native_features().is_ok());
+        assert!(deck.diagnostics.iter().any(|diagnostic| {
+            diagnostic.node_id.as_deref() == Some("overdeep-paths")
                 && diagnostic.message.contains("depth exceeds")
         }));
 

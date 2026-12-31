@@ -163,7 +163,7 @@ fn analyze_sunburst_items(el: &Element) -> SunburstItems {
     let mut nested_entries = Vec::new();
     let mut diagnostics = Vec::new();
     let mut nested = false;
-    let mut has_path = false;
+    let mut saw_path = false;
     let mut interior_value = false;
     let mut depth_exceeded = false;
     let mut item_limit_exceeded = false;
@@ -206,18 +206,21 @@ fn analyze_sunburst_items(el: &Element) -> SunburstItems {
         let mut path = ancestors;
         path.push(label.clone());
 
-        if item.attrs.contains_key("path") {
-            has_path = true;
-            if item.attrs.get("path").is_some_and(|value| {
-                value
-                    .split('/')
-                    .nth(presentlib_ir::MAX_TREEMAP_DEPTH)
-                    .is_some()
-            }) {
-                depth_exceeded = true;
-            }
+        let path_attribute = item.attrs.contains_key("path");
+        let path_too_deep = if let Some(value) = item.attrs.get("path") {
+            let too_deep = value
+                .split('/')
+                .nth(presentlib_ir::MAX_TREEMAP_DEPTH)
+                .is_some();
+            depth_exceeded |= too_deep;
+            too_deep
+        } else {
+            false
+        };
+        if path_attribute {
+            saw_path = true;
         }
-        if top_level {
+        if top_level && !path_too_deep {
             flat_entries.push(parse_chart_ex_entry(item));
         }
 
@@ -229,17 +232,16 @@ fn analyze_sunburst_items(el: &Element) -> SunburstItems {
             } else {
                 stack.push((item.children.as_slice(), 0, path, false));
             }
-        } else if path.len() <= presentlib_ir::MAX_TREEMAP_DEPTH {
+        } else if path.len() <= presentlib_ir::MAX_TREEMAP_DEPTH && !path_attribute {
             let mut entry = parse_chart_ex_entry(item);
             entry.path = path;
             nested_entries.push(entry);
         }
     }
 
-    if nested && has_path {
-        diagnostics.push(
-            "Sunburst nested items and path= entries are mixed; the nested hierarchy was used",
-        );
+    if nested && saw_path {
+        diagnostics
+            .push("Sunburst nested items and path= entries are mixed; path= entries were ignored");
     }
     if interior_value {
         diagnostics.push(
