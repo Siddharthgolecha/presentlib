@@ -244,7 +244,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `filter` | `none`, or one `drop-shadow(x y [blur] [color])` | Supported on an opaque, solid-filled editable `<shape>` without `box-shadow`. The color defaults to `currentColor`. Image-alpha shadows and filter chains are diagnosed rather than approximated. |
 | `opacity` | `0` to `1` | Applied to fills and lines. |
 | `transform`, `transform-origin` | 2D translate, rotate, scale, and flips | Translation can move a subtree. Explicit groups support rotation and uniform scaling about the chosen origin. Scaling and flips also apply to supported unlabeled shapes and pictures. Combinations that shear content are skipped. |
-| `clip-path` | `inset()` or `polygon()` on images | Rectangular insets use the native picture crop. A simple polygon of 3 to 1024 points with percentage or length coordinates becomes an editable picture mask, intersected with any crop. `evenodd` fill is not supported, and on other elements `clip-path` is skipped with an advisory. |
+| `clip-path` | `inset()`, `polygon()`, `circle()`, or `ellipse()` on images | Rectangular insets use the native picture crop. Polygons and curves become editable masks intersected with the fitted picture. Circle and ellipse take explicit length or percentage radii, with an optional `at` position. Curves crossing the edge of the fitted picture use a bounded polygon approximation. `evenodd` fill and clipping non-picture elements are not supported. |
 | `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values, or three/four values with edge-relative offsets (for example, `right 12pt bottom 8pt`) | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
 **Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
@@ -396,7 +396,7 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | Border sides and independent corner radii | Boxes and supported shapes, text and picture outlines | Strokes and paths | Editable lines or freeform geometry |
 | One outer and one inset `box-shadow` with zero spread | Supported shapes and boxes | SVG filters | Native editable effects |
 | `opacity` | Fills and strokes | Paint alpha | Native paint transparency |
-| `object-fit`, `object-position`, `clip-path: inset()` and `polygon()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and polygon mask |
+| `object-fit`, `object-position`, `clip-path: inset()`, `polygon()`, `circle()`, `ellipse()` | Pictures with known intrinsic dimensions | Positioned or clipped picture | Native editable picture crop and mask |
 | `translate()`, supported `rotate()` / `scale()`, flips and origins | Supported shapes, text, pictures, explicit groups and translated subtrees | Transformed geometry | Uniform scaling of explicit groups stays editable. Unsupported text scaling and shear are diagnosed. |
 | `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
 | `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |

@@ -196,20 +196,32 @@ pub(crate) fn extract_layout_node(
     let (image_content_rect, image_src_rect) =
         media::image_geometry(cx, styled, rect, style.padding);
     let mut node = styled.node.clone();
-    if !style.clip_polygon.is_empty() {
-        match media::picture_mask(
-            &style.clip_polygon,
-            rect,
-            image_content_rect.unwrap_or(rect),
-        ) {
+    if style.clip_ellipse.is_some() || !style.clip_polygon.is_empty() {
+        let picture = image_content_rect.unwrap_or(rect);
+        let mask = match style.clip_ellipse {
+            Some(ellipse) => media::ellipse_mask(ellipse, rect, picture),
+            None => media::picture_mask(&style.clip_polygon, rect, picture),
+        };
+        match mask {
             Ok(Some(mask)) => {
-                node.attrs.insert("mask-polygon".into(), mask.attribute());
+                node.attrs.remove("mask-path");
+                node.attrs.remove("mask-polygon");
+                let attribute = if mask.is_polygon() {
+                    "mask-polygon"
+                } else {
+                    "mask-path"
+                };
+                node.attrs.insert(attribute.into(), mask.attribute());
             }
             Ok(None) => style.display = presentlib_style::Display::None,
             Err(()) => cx.diagnostic(
                 styled,
                 DiagnosticLevel::Advisory,
-                "unsupported CSS clip-path: the clipped polygon exceeds 1024 vertices".into(),
+                if style.clip_ellipse.is_some() {
+                    "unsupported CSS clip-path: the clipped ellipse exceeds the mask approximation budget"
+                } else {
+                    "unsupported CSS clip-path: the clipped polygon exceeds 1024 vertices"
+                }.into(),
             ),
         }
     }

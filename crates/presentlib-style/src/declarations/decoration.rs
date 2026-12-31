@@ -4,7 +4,7 @@ use presentlib_ir::{Length, Theme};
 use super::background::apply_background_declaration;
 use super::border::apply_border_declaration;
 use crate::values::{function_end, parse_shadow, split_top_level_commas, split_top_level_ws};
-use crate::{ComputedStyle, ObjectFit, TransformOp};
+use crate::{ComputedStyle, ObjectFit, PictureEllipseClip, TransformOp};
 
 /// Background, border, shadow, opacity and transform properties.
 pub(super) fn apply_decoration_declaration(
@@ -190,6 +190,7 @@ fn apply_clip_path(v: &str, style: &mut ComputedStyle) -> bool {
     if v.eq_ignore_ascii_case("none") {
         style.clip_inset = None;
         style.clip_polygon.clear();
+        style.clip_ellipse = None;
     } else if let Some(inset) = v
         .strip_prefix("inset(")
         .and_then(|args| args.strip_suffix(')'))
@@ -197,15 +198,58 @@ fn apply_clip_path(v: &str, style: &mut ComputedStyle) -> bool {
     {
         style.clip_inset = Some(edges);
         style.clip_polygon.clear();
+        style.clip_ellipse = None;
     } else if let Some(polygon) = v.strip_prefix("polygon(").and_then(|v| v.strip_suffix(')'))
         && let Some(points) = parse_polygon(polygon)
     {
         style.clip_inset = None;
         style.clip_polygon = points;
+        style.clip_ellipse = None;
+    } else if let Some(ellipse) = parse_ellipse_clip(v) {
+        style.clip_inset = None;
+        style.clip_polygon.clear();
+        style.clip_ellipse = Some(ellipse);
     } else {
         return false;
     }
     true
+}
+
+fn parse_ellipse_clip(value: &str) -> Option<PictureEllipseClip> {
+    let (function, args) = value.split_once('(')?;
+    let circle = function.eq_ignore_ascii_case("circle");
+    if !circle && !function.eq_ignore_ascii_case("ellipse") {
+        return None;
+    }
+    let args = args.strip_suffix(')')?;
+    let words: Vec<_> = args.split_whitespace().collect();
+    let split = words
+        .iter()
+        .position(|word| word.eq_ignore_ascii_case("at"));
+    let radius_words = split.map_or(words.as_slice(), |index| &words[..index]);
+    let radius = |word| match parse_length(word).ok()? {
+        length @ (Length::Pt(value) | Length::Percent(value))
+            if value.is_finite() && value >= 0.0 =>
+        {
+            Some(length)
+        }
+        _ => None,
+    };
+    let radii = match radius_words {
+        [single] if circle => [radius(single)?; 2],
+        [horizontal, vertical] if !circle => [radius(horizontal)?, radius(vertical)?],
+        _ => return None,
+    };
+    let (center, center_from_end) = match split {
+        Some(index) => parse_object_position(&words[index + 1..].join(" "))?,
+        None => ([Length::Percent(50.0); 2], [false; 2]),
+    };
+    Some(PictureEllipseClip {
+        radii,
+        circle,
+        center,
+        center_from_end,
+    })
 }
 
 fn parse_polygon(value: &str) -> Option<Vec<[Length; 2]>> {

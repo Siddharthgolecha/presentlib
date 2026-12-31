@@ -267,6 +267,7 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
         "clip-path" => {
             style.clip_inset = unset.clip_inset;
             style.clip_polygon.clone_from(&unset.clip_polygon);
+            style.clip_ellipse = unset.clip_ellipse;
         }
         "rotate" => style.rotate_deg = unset.rotate_deg,
         "flip-v" => style.flip_v = unset.flip_v,
