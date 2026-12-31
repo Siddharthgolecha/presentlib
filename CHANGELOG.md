@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Use diagonal CSS gradient directions such as `to top right`. The direction accounts for the painted box's aspect ratio in SVG previews and editable PowerPoint fills.
 - Clip a picture with `circle()` or `ellipse()` using explicit radii and an optional center. The crop and mask remain editable in PowerPoint.
 - Use edge-relative CSS `object-position` values such as `right 12pt bottom 8pt` for native pictures and previews.
+- Preserve supported custom picture-mask adjustment values, guides, and XY or polar handles when decompiling and rebuilding native PowerPoint pictures. Literal mask paths remain available to SVG previews; formula-driven path vertices are diagnosed.
 - Place project-local CSS imports in named cascade layers with `@import "theme.css" layer(theme);`; nested layers stay beneath the imported layer, and important declarations follow reversed layer precedence.
 - Define ordered native PowerPoint custom shows with `<custom-show name="Executive" slides="decision,intro" />`. Decompile preserves the slide order.
 - Select a responsive picture density for PPTX and preview exports with `build --image-density`; the default remains 1×.

@@ -434,6 +434,10 @@ Decompilation retains supported native picture masks as `mask-polygon` or
 discarding its crop. A compound mask keeps its holes in the SVG preview; where
 PowerPoint's knockout would differ, decompile reports it. A mask it cannot read
 becomes the picture's bounding rectangle with a warning, which `--strict` rejects.
+For literal mask paths, supported adjustment values, guides, XY handles, and polar
+handles are retained in `native-geometry` and rebuilt as native picture geometry.
+SVG previews draw the literal path. Formula-driven path vertices or arc parameters
+are unsupported and produce a diagnostic; the picture and its crop still round-trip.
 
 ### `<picture>` and `<source>`
 

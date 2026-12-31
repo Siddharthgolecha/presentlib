@@ -72,6 +72,19 @@ pub(super) fn parse_pic(
                     );
                 }
                 style.picture_mask = Some(mask);
+                if let Some(custom) = sp_pr.child("custGeom") {
+                    match super::freeform::parse_native_geometry(custom) {
+                        Ok(native) => style.native_geometry = native.map(Box::new),
+                        Err(reason) => scope.warn(
+                            ctx,
+                            name.clone(),
+                            "a:custGeom",
+                            format!(
+                                "Unsupported custom picture-mask guides or handles: {reason}; the numeric SVG mask is retained, but native editing metadata will be omitted"
+                            ),
+                        ),
+                    }
+                }
             }
             Some(Err(reason)) => scope.warn(
                 ctx,
@@ -123,18 +136,11 @@ pub(super) fn parse_pic(
     })
 }
 
-/// Accept closed literal line/cubic paths with a shared coordinate space.
+/// Accept closed literal paths with a shared coordinate space. Optional guides and handles are
+/// validated and retained separately, so formula-driven vertices still fail with a clear loss.
 fn picture_mask(
     custom: &XmlNode,
 ) -> Result<presentlib_ir::picture_mask::PictureMask, &'static str> {
-    for name in ["avLst", "gdLst", "ahLst"] {
-        if custom
-            .child(name)
-            .is_some_and(|node| node.children_elements().next().is_some())
-        {
-            return Err("guides or adjustment handles are unsupported");
-        }
-    }
     let path_list = custom
         .child("pathLst")
         .ok_or("custom geometry has no path list")?;
@@ -146,10 +152,10 @@ fn picture_mask(
         }
         let width = path
             .attr_i64("w")
-            .ok_or("path width is not a literal integer")?;
+            .ok_or("path width is formula-driven instead of a literal integer")?;
         let height = path
             .attr_i64("h")
-            .ok_or("path height is not a literal integer")?;
+            .ok_or("path height is formula-driven instead of a literal integer")?;
         if let Some((expected_width, expected_height)) = dimensions
             && (expected_width != width || expected_height != height)
         {
@@ -163,12 +169,13 @@ fn picture_mask(
                 if node.local_name != "pt" {
                     return Err("path command contains a non-point child");
                 }
-                Ok((
-                    node.attr_i64("x")
-                        .ok_or("path point x is not a literal integer")?,
-                    node.attr_i64("y")
-                        .ok_or("path point y is not a literal integer")?,
-                ))
+                let x = node.attr_i64("x").ok_or(
+                    "path point x uses a formula reference; formula-driven vertices are unsupported",
+                )?;
+                let y = node.attr_i64("y").ok_or(
+                    "path point y uses a formula reference; formula-driven vertices are unsupported",
+                )?;
+                Ok((x, y))
             };
             match command.local_name.as_str() {
                 "moveTo" if points.len() == 1 => {
@@ -202,16 +209,16 @@ fn picture_mask(
                 "arcTo" => {
                     let width_radius = command
                         .attr_i64("wR")
-                        .ok_or("arc width radius is not a literal integer")?;
-                    let height_radius = command
-                        .attr_i64("hR")
-                        .ok_or("arc height radius is not a literal integer")?;
+                        .ok_or("arc width radius is formula-driven instead of a literal integer")?;
+                    let height_radius = command.attr_i64("hR").ok_or(
+                        "arc height radius is formula-driven instead of a literal integer",
+                    )?;
                     let start_angle = command
                         .attr_i64("stAng")
-                        .ok_or("arc start angle is not a literal integer")?;
+                        .ok_or("arc start angle is formula-driven instead of a literal integer")?;
                     let sweep_angle = command
                         .attr_i64("swAng")
-                        .ok_or("arc sweep angle is not a literal integer")?;
+                        .ok_or("arc sweep angle is formula-driven instead of a literal integer")?;
                     if !points.is_empty() {
                         return Err("arc path command contains child elements");
                     }
@@ -560,13 +567,21 @@ mod tests {
             "200,100| M 100,0 L 200,50 C 180,70 120,80 100,100 Z| M 40,30 L 160,30 L 160,70 L 40,70 Z"
         );
         assert!(parse(&xml.replace("<a:cubicBezTo>", "<a:unknown/><a:cubicBezTo>")).is_err());
-        assert!(
-            parse(&xml.replace(
-                "<a:gdLst/>",
-                "<a:gdLst><a:gd name=\"x\" fmla=\"val 1\"/></a:gdLst>"
-            ))
-            .is_err()
+        let guided = xml.replace(
+            "<a:gdLst/>",
+            "<a:gdLst><a:gd name=\"x\" fmla=\"val 1\"/></a:gdLst>",
         );
+        assert_eq!(parse(&guided).unwrap(), mask);
+        let custom = crate::xml_util::parse_xml(&guided).unwrap();
+        assert_eq!(
+            super::super::freeform::parse_native_geometry(&custom)
+                .unwrap()
+                .unwrap()
+                .guides[0]
+                .formula,
+            "val 1"
+        );
+        assert!(parse(&xml.replace("x=\"200\" y=\"50\"", "x=\"x1\" y=\"50\"")).is_err());
         assert!(parse(&xml.replace("<a:close/>", "")).is_err());
     }
 

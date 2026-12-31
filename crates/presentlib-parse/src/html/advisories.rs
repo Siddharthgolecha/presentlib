@@ -405,6 +405,15 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
             {
                 report("Compound mask-path uses even-odd holes in SVG preview; PowerPoint DrawingML preserves separate paths but does not define them as a knockout.".into());
             }
+            ("img" | "image" | "picture", "native-geometry")
+                if el.attrs.get(name).is_some_and(|value| {
+                    presentlib_ir::freeform::NativeGeometryMetadata::parse(value).is_none()
+                }) =>
+            {
+                report(
+                    "Invalid native-geometry on picture; adjustment values, guides, and handles will be omitted".into(),
+                );
+            }
             ("slide", "theme" | "size") => {
                 report(format!("'{name}' on <slide> is ignored. Set it on <deck>."));
             }
