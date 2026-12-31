@@ -4,6 +4,7 @@ const { writeFile } = require("node:fs/promises");
 
 async function main() {
   const deck = new Presentation("Quarterly review");
+  deck.document.stylesheet="slide {padding: 48pt; gap: 16pt;} h1 {color: #154753; font-size: 36pt;}";
   const slide = deck.addSlide("overview");
   slide.addTitle("title", "Quarterly review");
   const metrics = slide.row("metrics", {gap:"18pt"});

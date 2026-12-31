@@ -169,22 +169,33 @@ impl Slide {
 #[pymethods]
 impl Presentation {
     #[new]
-    #[pyo3(signature=(title,*, size=None, author=None))]
-    fn new(title: String, size: Option<String>, author: Option<String>) -> Self {
+    #[pyo3(signature=(title,*, size=None, author=None, theme=None, template=None, stylesheet=None))]
+    fn new(
+        title: String,
+        size: Option<String>,
+        author: Option<String>,
+        theme: Option<String>,
+        template: Option<String>,
+        stylesheet: Option<String>,
+    ) -> Self {
         let mut deck = Deck::new(title);
         deck.size = size;
         deck.author = author;
+        deck.theme = theme;
+        deck.template = template;
+        deck.stylesheet = stylesheet.unwrap_or_default();
         Self {
             deck: Arc::new(Mutex::new(deck)),
         }
     }
 
-    #[pyo3(signature=(slide,*,fade=false,notes=None))]
+    #[pyo3(signature=(slide,*,fade=false,notes=None,layout=None))]
     fn add_slide(
         &self,
         slide: &Bound<'_, PyAny>,
         fade: bool,
         notes: Option<String>,
+        layout: Option<String>,
     ) -> PyResult<Py<Slide>> {
         let parsed = if let Ok(id) = slide.extract::<String>() {
             let mut draft = Deck::new("");
@@ -204,6 +215,9 @@ impl Presentation {
             return Err(PyValueError::new_err("Duplicate slide ID"));
         }
         let mut parsed = parsed;
+        if layout.is_some() {
+            parsed.layout = layout;
+        }
         if fade {
             parsed.fade = true;
         }
