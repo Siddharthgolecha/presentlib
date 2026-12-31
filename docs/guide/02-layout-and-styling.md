@@ -653,6 +653,10 @@ The [sunrise briefing example](../../examples/guide/02-layout-and-styling/editab
 
 ![Sunrise briefing with a rectangular diagonal gradient, a shadow under a white label, and an elliptical image of Earth's horizon](../images/guide/02-layout-and-styling/editable-paint.png)
 
+The [wetland restoration briefing](../../examples/guide/02-layout-and-styling/balanced-title-picture-shadow.html) uses `text-wrap: balance` on the title and `drop-shadow()` on a transparent marker. The title, picture, crop and shadow stay editable in PowerPoint.
+
+![Wetland restoration briefing with a three-line title and a green diamond marker casting a shadow](../images/guide/02-layout-and-styling/balanced-title-picture-shadow.png)
+
 ---
 
 ## Modern CSS

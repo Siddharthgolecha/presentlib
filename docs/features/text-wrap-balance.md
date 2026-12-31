@@ -29,7 +29,7 @@ Balancing is applied only when all of these conditions hold:
 - The text box wraps in one column and has no rotation, paragraph margin, or first-line indentation.
 - Autofit and line clamping are off, and `white-space` is normal or unset.
 - The heading has one paragraph and one text run, without an authored line break, tab, math object, or dynamic field.
-- The text is at most 18 words and 240 UTF-8 bytes. Ordinary wrapping at the fixed width must produce two or three lines.
+- The text is at most 18 words and 240 UTF-8 bytes. Ordinary wrapping at the final layout-resolved width must produce two or three lines; an explicit CSS width is not required.
 
 The layout pass measures phrase widths with the resolved font and chooses the fitting two- or three-line partition with the smallest spread in line widths. If the text or frame is outside these limits, Presentlib reports a warning and leaves the usual word wrapping in place. No break is added only to the preview.
 

@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Position a non-repeating background image with CSS `background-position`, including under an existing gradient overlay.
 - Indent the first line of ordinary text boxes and labeled shapes with CSS `text-indent`; PowerPoint keeps the indent editable. SVG preview line breaks may differ.
+- Balance two- or three-line headings with CSS `text-wrap: balance`. SVG and PowerPoint use the same computed breaks; PowerPoint keeps editable text with native soft breaks.
 - Align nested grid children to explicit parent rows with `grid-template-rows: subgrid` in the supported direct-child layout subset.
 - Link to a named custom show with `#show:Name` and optional `?return=true`, or set kiosk and looping behavior with `<deck kiosk="true" show-loop="true">` for PowerPoint playback.
 - Read inert inline `application/json` data in scripts and template expressions with `loadJSONBlock(id)`.
@@ -26,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Query a layout container's content height with `@container (min-height: …)` or `block-size` conditions. Set `container-type: size` on the ancestor; `inline-size` containers still answer width queries only.
 - Align nested grids to explicit parent columns with `grid-template-columns: subgrid`. Inherited tracks share the parent gap and account for intrinsic sizes of descendants.
 - Use `fit-content(length or %)` in min/max width and height to clamp a limit between the measured intrinsic sizes.
-- Use a single `filter: drop-shadow(...)` on an opaque solid-filled shape. PowerPoint stores it as an editable outer shadow; image-alpha shadows and filter chains are diagnosed.
+- Use a single `filter: drop-shadow(...)` on an opaque solid-filled shape or a picture. SVG uses the clipped picture's alpha, and PowerPoint keeps the cropped picture and its native shadow editable. Filter chains remain unsupported.
 - Use diagonal CSS gradient directions such as `to top right`. The direction accounts for the painted box's aspect ratio in SVG previews and editable PowerPoint fills.
 - Clip a picture with `circle()` or `ellipse()` using explicit radii and an optional center. The crop and mask remain editable in PowerPoint.
 - Use edge-relative CSS `object-position` values such as `right 12pt bottom 8pt` for native pictures and previews.
