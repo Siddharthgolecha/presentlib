@@ -16,5 +16,5 @@ export async function quarterly(document: DocumentSpec = deck.document) {
   const report = await compile(request);
   if (!report.ok) throw new Error(JSON.stringify(report.diagnostics));
   if (!report.pptxBase64) throw new Error("No presentation in export");
-  return Uint8Array.from(atob(report.pptxBase64), char => char.charCodeAt(0));
+  return Uint8Array.from(atob(report.pptxBase64), (char) => char.charCodeAt(0));
 }

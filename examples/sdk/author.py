@@ -1,9 +1,12 @@
-﻿"""Run with a clean environment containing the locally built wheel."""
+"""Run with a clean environment containing the locally built wheel."""
+
 from pathlib import Path
 from presentlib_rs import Presentation, sdk_info
 
 deck = Presentation(
-    "Quarterly review", size="16:9", author="Finance",
+    "Quarterly review",
+    size="16:9",
+    author="Finance",
     stylesheet="""
         slide { padding: 48pt 52pt; gap: 14pt; background: #F9FAF8; }
         h1 { font-size: 34pt; color: #142D33; }
@@ -25,7 +28,11 @@ margin = metrics.column("margin")
 margin.add_text("margin-label", "Operating margin", bold=True, font_size=20)
 margin.add_text("margin-value", "Up two points", font_size=32)
 
-slide.add_text("summary", "The operating margin rose as sales outpaced delivery costs.",font_size=18)
+slide.add_text(
+    "summary",
+    "The operating margin rose as sales outpaced delivery costs.",
+    font_size=18,
+)
 
 data = deck.add_slide("quarterly-data")
 data.add_title("chart-heading", "Revenue grew from 100 to 112")
