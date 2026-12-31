@@ -35,7 +35,7 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) generated_bytes: &'a Cell<usize>,
     pub(crate) counters: &'a RefCell<crate::counters::Counters>,
     pub(crate) container_ancestors: &'a RefCell<Vec<ContainerAncestor>>,
-    pub(crate) container_widths: &'a crate::ContainerWidths,
+    pub(crate) container_sizes: &'a crate::ContainerSizes,
     pub(crate) container_scope: usize,
     pub(crate) count: bool,
     pub(crate) animation_budget: &'a AnimationBudget,
@@ -48,11 +48,13 @@ pub(crate) struct StyleCtx<'a> {
 pub(crate) struct ContainerAncestor {
     pub(crate) names: Vec<String>,
     pub(crate) inline_size: Option<f32>,
+    pub(crate) block_size: Option<f32>,
+    pub(crate) supports_block_size: bool,
 }
 
 impl ContainerAncestor {
     fn matches(&self, query: &ContainerQuery) -> bool {
-        self.inline_size.is_some_and(|width| query.matches(width))
+        query.matches_sizes(self.inline_size, self.block_size)
     }
 }
 
@@ -115,9 +117,13 @@ impl StyleCtx<'_> {
                                 .iter()
                                 .rev()
                                 .find(|container| {
-                                    query.name.as_ref().is_none_or(|name| {
-                                        container.names.iter().any(|candidate| candidate == name)
-                                    })
+                                    (!query.requires_height() || container.supports_block_size)
+                                        && query.name.as_ref().is_none_or(|name| {
+                                            container
+                                                .names
+                                                .iter()
+                                                .any(|candidate| candidate == name)
+                                        })
                                 })
                                 .is_some_and(|container| container.matches(query))
                         })
@@ -761,15 +767,23 @@ fn push_query_container(
         .chain((ancestors.len() > 1).then_some(pos.index))
         .collect();
     let key = (cx.container_scope, path);
-    style.container_query_inline_size = cx
-        .container_widths
-        .get(&key)
-        .copied()
-        .or_else(|| fixed_container_inline_size(style));
+    let measured = cx.container_sizes.get(&key).copied();
+    style.container_query_inline_size = measured
+        .map(|(width, _)| width)
+        .or_else(|| fixed_container_size(style, false));
+    style.container_query_block_size = if style.container_block_size {
+        measured
+            .and_then(|(_, height)| height)
+            .or_else(|| fixed_container_size(style, true))
+    } else {
+        None
+    };
     style.container_query_key = Some(key);
     cx.container_ancestors.borrow_mut().push(ContainerAncestor {
         names: style.container_names.clone(),
         inline_size: style.container_query_inline_size,
+        block_size: style.container_query_block_size,
+        supports_block_size: style.container_block_size,
     });
 }
 
@@ -793,12 +807,13 @@ fn resolve_text_alignment(
     }
 }
 
-fn fixed_container_inline_size(style: &ComputedStyle) -> Option<f32> {
-    if style
-        .layout_math
-        .as_ref()
-        .is_some_and(|math| math[0].is_some())
-    {
+fn fixed_container_size(style: &ComputedStyle, block: bool) -> Option<f32> {
+    let property = if block {
+        crate::LayoutMathProperty::Height
+    } else {
+        crate::LayoutMathProperty::Width
+    };
+    if style.layout_length_expression(property).is_some() {
         return None;
     }
     if style
@@ -809,22 +824,28 @@ fn fixed_container_inline_size(style: &ComputedStyle) -> Option<f32> {
     {
         return None;
     }
-    let Length::Pt(width) = style.width else {
+    let Length::Pt(size) = (if block { style.height } else { style.width }) else {
         return None;
     };
-    if !width.is_finite() {
+    if !size.is_finite() {
         return None;
     }
     let border = style.resolved_borders();
-    let edges = style.padding.horizontal()
-        + border.left.map_or(0.0, |side| side.width)
-        + border.right.map_or(0.0, |side| side.width);
-    let content_width = if style.content_box {
-        width
+    let edges = if block {
+        style.padding.vertical()
+            + border.top.map_or(0.0, |side| side.width)
+            + border.bottom.map_or(0.0, |side| side.width)
     } else {
-        width - edges
+        style.padding.horizontal()
+            + border.left.map_or(0.0, |side| side.width)
+            + border.right.map_or(0.0, |side| side.width)
     };
-    (content_width.is_finite() && content_width >= 0.0).then_some(content_width)
+    let content_size = if style.content_box {
+        size
+    } else {
+        size - edges
+    };
+    (content_size.is_finite() && content_size >= 0.0).then_some(content_size)
 }
 
 fn childless(node: Node, style: ComputedStyle) -> StyledNode {

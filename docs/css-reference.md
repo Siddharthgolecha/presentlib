@@ -62,7 +62,7 @@ Relative `url()` values in linked stylesheets and CLI `--css` files resolve from
 
 `@font-face` and slide-size `@media` rules are supported. Media queries accept `all` and `screen`, width and height (including `min-` and `max-`), and orientation. Dimensions use absolute units. Combine conditions with `and` and alternatives with commas. Media queries evaluate against the authored slide size. Use `@import "theme.css";` for project-local stylesheets and `@layer` for cascade ordering. A named import layer such as `@import "theme.css" layer(theme);` places the imported rules inside that layer; nested layers are prefixed beneath it. Normal declaration precedence follows layer order, and important declarations reverse that order. Import paths resolve relative to the importing file, which must be a linked or `--css` stylesheet; an `@import` inside an inline `<style>` is not resolved. Every `@import` must come before all style rules and `@layer` blocks; only a `@layer base, theme;` order statement may come before the first import, where it sets layer precedence across the imported files. Do not put layer statements between imports. A stylesheet can import at most 64 files. Remote and absolute paths, other import modifiers such as media lists, and cycles are not supported and are reported. PresentLib reports skipped at-rules such as `@supports` and `@keyframes`.
 
-Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Omit the name to query the nearest eligible ancestor. The compiler tests the laid-out content width, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. Conditions test `width`, `min-width`, `max-width` or the `inline-size` spellings in absolute units, joined with `and`; comma-separated alternatives and height or orientation tests are not supported. This is a width-query subset, not general CSS containment.
+Use `@container card (min-width: 240pt)` with an ancestor styled `container-type: inline-size; container-name: card`. Use `container-type: size` for `height` and `block-size` queries, for example `@container card (min-block-size: 120pt)`. An inline-size container cannot answer a height query, even if it has a fixed height. The compiler tests laid-out content sizes, including percentage, Flexbox, and Grid sizing. It repeats styling and layout up to four times; if the results do not settle, it keeps the last complete render and reports a warning. Use absolute lengths, optional `min-` or `max-` prefixes, and `and` to combine conditions. This is a size-query subset, not general CSS containment; comma-separated alternatives and orientation tests are not supported.
 
 ### Counters
 
@@ -224,8 +224,8 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `position` | `static`, `relative`, `absolute` | |
 | `top`, `right`, `bottom`, `left`, `inset` | Lengths or percentages | Applied to relative or absolute positioning. |
 | `z-index` | integer | Orders positioned elements and flex or grid items. Cases that would require breaking an editable group are diagnosed. |
-| `container-type` | `normal`, `inline-size` | Opt in to content-width `@container` queries. |
-| `container-name` | identifier list or `none` | Names an inline-size container for its descendants. |
+| `container-type` | `normal`, `inline-size`, `size` | Opt in to content-width queries with `inline-size`, or width and height queries with `size`. |
+| `container-name` | identifier list or `none` | Names a query container for its descendants. |
 
 ### Visual
 
@@ -400,7 +400,7 @@ PresentLib uses the [W3C CSS Snapshot](https://www.w3.org/TR/css/) as its compat
 | `:has()` | Static selectors | Resolved after expansion | Editable styled objects |
 | `:hover` and other runtime browser states | Selectors | Skipped with an advisory | Objects retain their other supported styles |
 | Project-local `@import`, including named `layer(name)`, and `@layer` | Stylesheet rules | Resolved during compilation | Editable styled objects |
-| `@container` width queries | Stylesheet rules | Resolved against the container's laid-out content width, including percentage, Flexbox and Grid sizes | Editable styled objects |
+| `@container` size queries | Stylesheet rules | Resolved against the container's laid-out content width or height, including percentage, Flexbox and Grid sizes | Editable styled objects |
 | `@supports`, `@keyframes` | Stylesheet rules | Skipped with an advisory | Supported rules still apply |
 | Other layered backgrounds, filters, blending, masks, and arbitrary clips | Paint and compositing | Skipped with an advisory | Existing objects remain editable |
 | Browser flow, scrolling, arbitrary CSS keyframes | Browser layout and runtime | Unsupported | Use [PowerPoint presets](animations.md) and [slide transitions](transitions.md) for presentation playback |
