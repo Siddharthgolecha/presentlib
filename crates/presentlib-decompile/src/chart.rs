@@ -441,7 +441,10 @@ fn parse_chartex_space(root: &XmlNode, scope: ColorScope<'_>) -> Option<ChartSpe
         .child("layoutPr")
         .and_then(|properties| properties.child("binning"))
         .and_then(|binning| binning.child("binSize"))
-        .and_then(|size| size.text_content().parse::<f64>().ok());
+        .and_then(|size| match size.attr("val") {
+            Some(value) => value.trim().parse::<f64>().ok(),
+            None => size.text_content().trim().parse::<f64>().ok(),
+        });
     let quartile_method = match layout
         .child("layoutPr")
         .and_then(|properties| properties.child("statistics"))
@@ -971,6 +974,37 @@ fn extract_num_cache(container: &XmlNode) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parsed_histogram_bin_width(bin_size: &str) -> Option<f64> {
+        let xml = format!(
+            r#"<chartSpace>
+              <chartData><data id="0"><numDim type="val"><lvl ptCount="1"><pt idx="0">3</pt></lvl></numDim></data></chartData>
+              <chart><plotArea><plotAreaRegion><series layoutId="clusteredColumn">
+                <dataId val="0"/><layoutPr><binning>{bin_size}</binning></layoutPr>
+              </series></plotAreaRegion></plotArea></chart>
+            </chartSpace>"#
+        );
+        let root = crate::xml_util::parse_xml(&xml).unwrap();
+        parse_chart_space(&root, &PptxTheme::default(), None)
+            .and_then(|spec| spec.chart_ex)
+            .and_then(|spec| spec.bin_width)
+    }
+
+    #[test]
+    fn chartex_histogram_bin_size_prefers_val_and_reads_legacy_text() {
+        assert_eq!(
+            parsed_histogram_bin_width(r#"<binSize val="2.5"/>"#),
+            Some(2.5)
+        );
+        assert_eq!(
+            parsed_histogram_bin_width("<binSize>1.25</binSize>"),
+            Some(1.25)
+        );
+        assert_eq!(
+            parsed_histogram_bin_width(r#"<binSize val="2.5">1.25</binSize>"#),
+            Some(2.5)
+        );
+    }
 
     #[test]
     fn a_single_right_log_axis_stays_primary() {

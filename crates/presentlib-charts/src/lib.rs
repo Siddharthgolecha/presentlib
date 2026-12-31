@@ -1018,6 +1018,39 @@ mod tests {
     }
 
     #[test]
+    fn writes_histogram_bin_size_with_office_val_attribute() {
+        use presentlib_ir::{ChartExEntry, ChartExKind, ChartExSpec};
+
+        let spec = ChartExSpec {
+            kind: ChartExKind::Histogram,
+            entries: vec![
+                ChartExEntry {
+                    label: String::new(),
+                    value: 1.0,
+                    total: false,
+                    path: Vec::new(),
+                },
+                ChartExEntry {
+                    label: String::new(),
+                    value: 4.5,
+                    total: false,
+                    path: Vec::new(),
+                },
+            ],
+            bin_width: Some(2.5),
+            ..Default::default()
+        };
+
+        let package = build_ooxml_chartex(&spec, 1).unwrap();
+        assert!(
+            package
+                .chart_xml
+                .contains(r#"<cx:binning intervalClosed="l"><cx:binSize val="2.5"/></cx:binning>"#)
+        );
+        assert!(!package.chart_xml.contains("<cx:binSize>"));
+    }
+
+    #[test]
     fn configured_waterfall_exports_labels_and_axis_bounds() {
         use presentlib_ir::{ChartAxis, ChartExEntry, ChartExKind, ChartExSpec, DataLabels};
         let spec = ChartSpec {

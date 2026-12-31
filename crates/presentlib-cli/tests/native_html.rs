@@ -2125,8 +2125,7 @@ fn native_chartex_histogram_box_whisker_and_sunburst_round_trip() {
     let histogram = read_zip_entry(&pptx, "ppt/charts/chartEx1.xml");
     assert!(histogram.contains(r#"layoutId="clusteredColumn""#));
     assert!(
-        histogram
-            .contains("<cx:binning intervalClosed=\"l\"><cx:binSize>5</cx:binSize></cx:binning>")
+        histogram.contains("<cx:binning intervalClosed=\"l\"><cx:binSize val=\"5\"/></cx:binning>")
     );
     assert!(histogram.contains("<cx:numDim type=\"val\"><cx:f>Sheet1!$A$2:$A$7</cx:f>"));
     let histogram_sheet = read_chartex_workbook_sheet(&pptx, "ppt/embeddings/chart1.xlsx");
