@@ -312,7 +312,7 @@ mod tests {
     ];
 
     #[test]
-    fn transparent_cropped_picture_drop_shadow_keeps_svg_alpha_and_native_roundtrip() {
+    fn transparent_cropped_picture_drop_shadow_survives_native_roundtrip() {
         let dir = std::env::temp_dir().join(format!(
             "presentlib-picture-drop-shadow-{}",
             std::process::id()
@@ -344,14 +344,14 @@ mod tests {
             original_xml.contains(r#"<a:srcRect l="20000" t="10000" r="20000" b="10000"/>"#),
             "{original_xml}"
         );
-        let outer_shadow = |xml: &str| {
+        fn outer_shadow(xml: &str) -> &str {
             xml.split("<a:outerShdw")
                 .nth(1)
                 .unwrap()
                 .split("</a:outerShdw>")
                 .next()
                 .unwrap()
-        };
+        }
 
         let project = decompile_pptx_bytes(
             &original,

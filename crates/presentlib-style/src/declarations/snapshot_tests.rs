@@ -217,6 +217,7 @@ fn stable_style_dump(style: &ComputedStyle) -> String {
         .replace(", background_position: [Percent(50.0), Percent(50.0)]", "")
         .replace("grid_template_rows_subgrid: false, ", "")
         .replace("text_indent: None, ", "")
+        .replace("picture_drop_shadow: None, ", "")
 }
 
 #[test]
