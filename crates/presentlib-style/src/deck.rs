@@ -13,7 +13,7 @@ use presentlib_ir::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::cascade::{StyleCtx, style_node};
+use crate::cascade::{StyleCtx, style_node, supports_condition};
 use crate::computed::{Background, ComputedStyle, Position};
 use crate::layers::ordered_layers;
 use crate::selectors::SiblingPos;
@@ -269,6 +269,7 @@ fn collect_deck_root_inputs(
     let mut font_faces = Vec::new();
     let mut diagnostics = deck.diagnostics.clone();
     let layers = ordered_layers(&deck.stylesheets);
+    let supports_theme = Theme::by_name(&deck.theme);
     let mut root_declarations = Vec::new();
     for (sheet_idx, sheet) in deck.stylesheets.iter().enumerate() {
         if sheet.root_rules.is_empty() {
@@ -278,6 +279,10 @@ fn collect_deck_root_inputs(
             if sheet.sources.get(rule.order).is_some_and(|src| {
                 !src.applies(deck.size.width_pt, deck.size.height_pt)
                     || !src.container_queries.is_empty()
+                    || !src
+                        .supports
+                        .iter()
+                        .all(|condition| supports_condition(condition, &supports_theme))
             }) {
                 continue;
             }
@@ -299,6 +304,7 @@ fn collect_deck_root_inputs(
                     layer_order,
                     sheet_idx,
                     rule.order,
+                    rule.layer.clone(),
                     decl.name.clone(),
                     decl.value.clone(),
                 ));
@@ -307,10 +313,24 @@ fn collect_deck_root_inputs(
         font_faces.extend(sheet.font_faces.iter().cloned());
         diagnostics.extend(sheet.diagnostics.iter().cloned());
     }
-    root_declarations.sort_by_key(|(important, layer_order, sheet_idx, rule_order, _, _)| {
+    root_declarations.sort_by_key(|(important, layer_order, sheet_idx, rule_order, _, _, _)| {
         (*important, *layer_order, *sheet_idx, *rule_order)
     });
-    for (is_important, _, _, _, name, value) in root_declarations {
+    let mut root_winners = HashMap::new();
+    for (is_important, _, _, _, layer, name, value) in &root_declarations {
+        root_winners.insert(
+            (*is_important, layer.clone(), name.clone()),
+            value.eq_ignore_ascii_case("revert-layer"),
+        );
+    }
+    for (is_important, _, _, _, layer, name, value) in root_declarations {
+        if root_winners
+            .get(&(is_important, layer, name.clone()))
+            .copied()
+            .unwrap_or(false)
+        {
+            continue;
+        }
         let target = if is_important {
             &mut important
         } else {

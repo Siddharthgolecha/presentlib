@@ -25,6 +25,7 @@ mod tests {
     use presentlib_ir::{
         Color, ComplexSelector, CompoundSelector, ContainerQuery, ContainerSizeTest, Deck,
         Declaration, Length, Node, NodeKind, Slide, StyleRule, StyleRuleSource, Stylesheet,
+        SupportsCondition,
     };
 
     #[test]
@@ -501,6 +502,620 @@ mod tests {
             value: value.into(),
             important: false,
         }
+    }
+
+    fn important(name: &str, value: &str) -> Declaration {
+        Declaration {
+            important: true,
+            ..decl(name, value)
+        }
+    }
+
+    #[test]
+    fn supports_queries_use_declaration_capabilities() {
+        let supported = SupportsCondition::And(vec![
+            SupportsCondition::Declaration {
+                property: "display".into(),
+                value: "grid".into(),
+            },
+            SupportsCondition::Not(Box::new(SupportsCondition::Declaration {
+                property: "display".into(),
+                value: "masonry".into(),
+            })),
+            SupportsCondition::Or(vec![
+                SupportsCondition::Declaration {
+                    property: "display".into(),
+                    value: "masonry".into(),
+                },
+                SupportsCondition::Declaration {
+                    property: "display".into(),
+                    value: "block".into(),
+                },
+            ]),
+        ]);
+        assert!(cascade::supports_condition(
+            &supported,
+            &presentlib_ir::Theme::default_theme()
+        ));
+
+        let mut sheet = Stylesheet::default();
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("color", "#00AA00")], 0));
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("color", "#FF0000")], 1));
+        sheet.sources.resize_with(2, StyleRuleSource::default);
+        sheet.sources[0].supports.push(supported);
+        sheet.sources[1].supports.push(SupportsCondition::Or(vec![
+            SupportsCondition::Declaration {
+                property: "display".into(),
+                value: "masonry".into(),
+            },
+            SupportsCondition::Declaration {
+                property: "unknown-property".into(),
+                value: "anything".into(),
+            },
+        ]));
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+        assert_eq!(
+            styled.slides[0].root.children[0].style.color,
+            Color::rgb(0, 170, 0)
+        );
+    }
+
+    #[test]
+    fn supports_rejects_invalid_box_sizing_value() {
+        let condition = SupportsCondition::Declaration {
+            property: "box-sizing".into(),
+            value: "bogus".into(),
+        };
+        assert!(!cascade::supports_condition(
+            &condition,
+            &presentlib_ir::Theme::default_theme()
+        ));
+        for value in ["revert"] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "display".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported contextual CSS-wide behavior accepted for {value}"
+            );
+        }
+        for value in ["inherit", "initial", "unset", "revert-layer"] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "display".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "expected supported CSS-wide value {value}"
+            );
+        }
+        for value in ["inherit", "initial", "unset", "revert", "revert-layer"] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "unknown-property".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported property accepted CSS-wide value {value}"
+            );
+        }
+        for value in ["inherit", "initial", "unset", "revert-layer"] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: "--tone".into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unsupported custom-property behavior for {value}"
+            );
+        }
+        assert!(!cascade::supports_condition(
+            &SupportsCondition::Declaration {
+                property: "--tone".into(),
+                value: "revert".into(),
+            },
+            &presentlib_ir::Theme::default_theme()
+        ));
+        for (property, value) in [
+            ("z-index", "bogus"),
+            ("margin", "1pt 2pt 3pt 4pt 5pt"),
+            ("padding-top", "bogus"),
+        ] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unexpected support for {property}: {value}"
+            );
+        }
+        for (property, value) in [
+            ("flex-grow", "garbage"),
+            ("flex-grow", "-1"),
+            ("flex", "not-a-flex-value"),
+            ("grid-auto-flow", "masonry"),
+            ("grid-template-areas", "not-a-template"),
+        ] {
+            assert!(
+                !cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "unexpected support for {property}: {value}"
+            );
+        }
+        for (property, value) in [
+            ("display", "revert-layer"),
+            ("flex-grow", "revert-layer"),
+            ("background-color", "revert-layer"),
+            ("unknown-property", "revert-layer"),
+        ] {
+            assert_eq!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                property != "unknown-property",
+                "unexpected revert-layer support for {property}"
+            );
+        }
+        for (property, value) in [
+            ("z-index", "12"),
+            ("z-index", "auto"),
+            ("margin", "1pt 2pt"),
+            ("box-sizing", "border-box"),
+        ] {
+            assert!(
+                cascade::supports_condition(
+                    &SupportsCondition::Declaration {
+                        property: property.into(),
+                        value: value.into(),
+                    },
+                    &presentlib_ir::Theme::default_theme()
+                ),
+                "failed support for {property}: {value}"
+            );
+        }
+    }
+
+    #[test]
+    fn invalid_flex_grow_is_rejected_without_mutating_the_style() {
+        let theme = presentlib_ir::Theme::default_theme();
+        let mut style = ComputedStyle::root_default(&theme);
+        assert!(declarations::apply_declaration(
+            "flex-grow",
+            "2",
+            &mut style,
+            &theme
+        ));
+        let before = style.clone();
+        assert!(!declarations::apply_declaration(
+            "flex-grow",
+            "not-a-number",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.flex_grow, before.flex_grow);
+        assert!(!declarations::apply_declaration(
+            "background-color",
+            "url(x.png)",
+            &mut style,
+            &theme
+        ));
+        assert_eq!(style.background, before.background);
+    }
+
+    #[test]
+    fn revert_layer_shorthand_reverts_overlapping_longhands() {
+        for important in [false, true] {
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("margin-top", "3pt")], 0);
+            base.layer = Some("base".into());
+            let mut same_layer = class_rule("target", vec![decl("margin-top", "9pt")], 1);
+            same_layer.layer = Some("theme".into());
+            let mut revert = class_rule("target", vec![decl("margin", "revert-layer")], 2);
+            revert.layer = Some("theme".into());
+            for rule in [&mut base, &mut same_layer, &mut revert] {
+                rule.declarations[0].important = important;
+            }
+            sheet.rules.extend([base, same_layer, revert]);
+
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            let margin_top = styled.slides[0].root.children[0].style.margin.top;
+            assert_eq!(margin_top, 3.0, "important={important}");
+        }
+    }
+
+    #[test]
+    fn revert_layer_longhand_preserves_unrelated_same_layer_shorthand_components() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule("target", vec![decl("margin-top", "3pt")], 0);
+        base.layer = Some("base".into());
+        let mut shorthand = class_rule("target", vec![decl("margin", "9pt 10pt 11pt 12pt")], 1);
+        shorthand.layer = Some("theme".into());
+        let mut revert = class_rule("target", vec![decl("margin-top", "revert-layer")], 2);
+        revert.layer = Some("theme".into());
+        sheet.rules.extend([base, shorthand, revert]);
+
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+        let margin = &styled.slides[0].root.children[0].style.margin;
+        assert_eq!(margin.top, 3.0);
+        assert_eq!(margin.right, 10.0);
+        assert_eq!(margin.bottom, 11.0);
+        assert_eq!(margin.left, 12.0);
+    }
+
+    #[test]
+    fn cascade_resets_intrinsic_and_container_flags_and_uses_parent_for_inherit() {
+        let mut sheet = Stylesheet::default();
+        sheet.rules.push(class_rule(
+            "parent",
+            vec![decl("color", "#123456"), decl("width", "240pt")],
+            0,
+        ));
+        sheet.rules.push(class_rule(
+            "child",
+            vec![
+                decl("color", "unset"),
+                decl("width", "inherit"),
+                decl("max-width", "fit-content(10pt)"),
+                decl("max-width", "initial"),
+                decl("container-type", "size"),
+                decl("container-type", "initial"),
+            ],
+            1,
+        ));
+        let parent = node_with_class("div", "parent", vec![class_node("p", "child")]);
+        let styled = style_deck(&deck_with_sheet(sheet, parent));
+        let style = &styled.slides[0].root.children[0].children[0].style;
+        assert_eq!(style.color, Color::from_hex("#123456").unwrap());
+        assert_eq!(style.width, Length::Pt(240.0));
+        assert_eq!(style.max_width_intrinsic, None);
+        assert!(!style.container_inline_size && !style.container_block_size);
+    }
+
+    #[test]
+    fn layer_rollback_preserves_grid_end_and_lower_flex_content() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule(
+            "target",
+            vec![decl("grid-column", "1 / 3"), decl("flex-basis", "content")],
+            0,
+        );
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("grid-column", "2 / 4"),
+                decl("grid-column-start", "revert-layer"),
+                decl("flex", "2 0 50pt"),
+                decl("flex-basis", "revert-layer"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([base, theme]);
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("div", "target")));
+        let style = &styled.slides[0].root.children[0].style;
+        assert_eq!(
+            style.grid_column,
+            Some([GridLine::Line(1), GridLine::Line(4)])
+        );
+        assert!(style.flex_basis_content);
+        assert_eq!(style.flex_grow, 2.0);
+    }
+
+    #[test]
+    fn layer_rollback_restores_only_selected_border_components() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule("target", vec![decl("border", "3pt solid #cccccc")], 0);
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("border-width", "9pt"),
+                decl("border-top", "12pt dashed #770000"),
+                decl("border-top-width", "revert-layer"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([base, theme]);
+        let styled = style_deck(&deck_with_sheet(sheet, class_node("div", "target")));
+        let sides = styled.slides[0].root.children[0].style.resolved_borders();
+        let top = sides.top.unwrap();
+        assert_eq!(top.width, 3.0);
+        assert_eq!(top.style, BorderStyle::Dashed);
+        assert_eq!(top.color, Color::from_hex("#770000").unwrap());
+        assert_eq!(sides.right.unwrap().width, 9.0);
+    }
+
+    #[test]
+    fn revert_layer_preserves_later_same_layer_declarations() {
+        for important_value in [false, true] {
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("margin-top", "3pt")], 0);
+            base.layer = Some("base".into());
+            let mut theme = class_rule("target", vec![decl("margin", "revert-layer")], 1);
+            theme.layer = Some("theme".into());
+            let mut later = class_rule("target", vec![decl("margin-top", "9pt")], 2);
+            later.layer = Some("theme".into());
+            base.order = 0;
+            theme.order = 1;
+            later.order = 2;
+            if important_value {
+                base.declarations[0].important = true;
+                theme.declarations[0].important = true;
+                later.declarations[0].important = true;
+            }
+            sheet.rules.extend([base, theme, later]);
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            assert_eq!(
+                styled.slides[0].root.children[0].style.margin.top,
+                if important_value { 3.0 } else { 9.0 }
+            );
+        }
+    }
+
+    #[test]
+    fn inline_revert_layer_restores_stylesheet_value_across_shorthand_overlap() {
+        let mut sheet = Stylesheet::default();
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("margin-top", "3pt")], 0));
+        let mut node = class_node("p", "target");
+        node.inline_style = vec![decl("margin-top", "9pt"), decl("margin", "revert-layer")];
+        let styled = style_deck(&deck_with_sheet(sheet, node));
+        assert_eq!(styled.slides[0].root.children[0].style.margin.top, 3.0);
+
+        let mut node = class_node("p", "target");
+        node.inline_style = vec![
+            important("margin-top", "9pt"),
+            important("margin", "revert-layer"),
+        ];
+        let styled = style_deck(&deck_with_sheet(Stylesheet::default(), node));
+        assert_eq!(styled.slides[0].root.children[0].style.margin.top, 0.0);
+    }
+
+    #[test]
+    fn inline_revert_layer_longhand_preserves_unrelated_inline_shorthand_components() {
+        let mut sheet = Stylesheet::default();
+        sheet
+            .rules
+            .push(class_rule("target", vec![decl("margin-top", "3pt")], 0));
+        let mut node = class_node("p", "target");
+        node.inline_style = vec![
+            decl("margin", "9pt 10pt 11pt 12pt"),
+            decl("margin-top", "revert-layer"),
+        ];
+
+        let styled = style_deck(&deck_with_sheet(sheet, node));
+        let margin = &styled.slides[0].root.children[0].style.margin;
+        assert_eq!(margin.top, 3.0);
+        assert_eq!(margin.right, 10.0);
+        assert_eq!(margin.bottom, 11.0);
+        assert_eq!(margin.left, 12.0);
+    }
+
+    #[test]
+    fn background_revert_layer_overlaps_background_color_in_both_directions() {
+        for important_value in [false, true] {
+            // A winning shorthand reverts the earlier longhand and restores the lower layer.
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("background-color", "#FF0000")], 0);
+            base.layer = Some("base".into());
+            let mut theme = class_rule("target", vec![decl("background-color", "#0000FF")], 1);
+            theme.layer = Some("theme".into());
+            let mut revert = class_rule("target", vec![decl("background", "revert-layer")], 2);
+            revert.layer = Some("theme".into());
+            for rule in [&mut base, &mut theme] {
+                rule.declarations[0].important = important_value;
+            }
+            revert.declarations[0].important = important_value;
+            sheet.rules.extend([base, theme, revert]);
+            sheet.sources.resize_with(3, StyleRuleSource::default);
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            assert_eq!(
+                styled.slides[0].root.children[0].style.background,
+                Some(Background::Solid(Color::rgb(255, 0, 0))),
+                "shorthand winner, important={important_value}"
+            );
+
+            // A winning longhand reverts an earlier shorthand's color effect while retaining
+            // the lower layer's value for the color field.
+            let mut sheet = Stylesheet {
+                layer_order: vec!["base".into(), "theme".into()],
+                ..Default::default()
+            };
+            let mut base = class_rule("target", vec![decl("background-color", "#008000")], 0);
+            base.layer = Some("base".into());
+            let mut theme = class_rule("target", vec![decl("background", "#0000FF")], 1);
+            theme.layer = Some("theme".into());
+            let mut revert =
+                class_rule("target", vec![decl("background-color", "revert-layer")], 2);
+            revert.layer = Some("theme".into());
+            for rule in [&mut base, &mut theme, &mut revert] {
+                rule.declarations[0].important = important_value;
+            }
+            sheet.rules.extend([base, theme, revert]);
+            sheet.sources.resize_with(3, StyleRuleSource::default);
+            let styled = style_deck(&deck_with_sheet(sheet, class_node("p", "target")));
+            assert_eq!(
+                styled.slides[0].root.children[0].style.background,
+                Some(Background::Solid(Color::rgb(0, 128, 0))),
+                "longhand winner, important={important_value}"
+            );
+        }
+    }
+
+    #[test]
+    fn revert_layer_restores_ordinary_and_custom_values() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule(
+            "target",
+            vec![
+                decl("width", "10pt"),
+                important("color", "#FF0000"),
+                decl("--tone", "#FF0000"),
+                important("--critical", "#FF0000"),
+            ],
+            0,
+        );
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("width", "20pt"),
+                important("color", "#0000FF"),
+                decl("--tone", "#00AA00"),
+                important("--critical", "#00AA00"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([
+            base,
+            theme,
+            class_rule(
+                "target",
+                vec![
+                    decl("width", "revert-layer"),
+                    important("color", "revert-layer"),
+                    decl("--tone", "revert-layer"),
+                    important("--critical", "revert-layer"),
+                    decl("background", "var(--tone)"),
+                    decl("border-color", "var(--critical)"),
+                ],
+                2,
+            ),
+        ]);
+
+        let root_rule = |layer: Option<&str>, declarations, order| StyleRule {
+            selectors: Vec::new(),
+            declarations,
+            order,
+            layer: layer.map(str::to_owned),
+        };
+        sheet.root_rules.extend([
+            root_rule(None, vec![decl("--root-tone", "#FF0000")], 0),
+            root_rule(Some("theme"), vec![decl("--root-tone", "#00AA00")], 1),
+            root_rule(None, vec![decl("--root-tone", "revert-layer")], 2),
+            root_rule(None, vec![important("--root-critical", "#FF0000")], 3),
+            root_rule(
+                Some("theme"),
+                vec![important("--root-critical", "#00AA00")],
+                4,
+            ),
+            root_rule(None, vec![important("--root-critical", "revert-layer")], 5),
+        ]);
+        sheet.rules.push(class_rule(
+            "root-use",
+            vec![
+                decl("color", "var(--root-tone)"),
+                decl("background", "var(--root-critical)"),
+            ],
+            3,
+        ));
+        sheet.sources.resize_with(4, StyleRuleSource::default);
+
+        let root = node_with_class(
+            "div",
+            "parent",
+            vec![class_node("p", "target"), class_node("p", "root-use")],
+        );
+        let styled = style_deck(&deck_with_sheet(sheet, root));
+        let target = &styled.slides[0].root.children[0].children[0];
+        assert_eq!(target.style.width, Length::Pt(20.0));
+        assert_eq!(target.style.color, Color::rgb(255, 0, 0));
+        assert_eq!(
+            target.style.background,
+            Some(Background::Solid(Color::rgb(0, 170, 0)))
+        );
+        assert_eq!(target.style.border_color, Some(Color::rgb(255, 0, 0)));
+
+        let root_use = &styled.slides[0].root.children[0].children[1];
+        assert_eq!(root_use.style.color, Color::rgb(0, 170, 0));
+        assert_eq!(
+            root_use.style.background,
+            Some(Background::Solid(Color::rgb(0, 170, 0)))
+        );
+    }
+
+    #[test]
+    fn layer_rollback_handles_grid_area_and_inline_variables() {
+        let mut sheet = Stylesheet {
+            layer_order: vec!["base".into(), "theme".into()],
+            ..Default::default()
+        };
+        let mut base = class_rule(
+            "target",
+            vec![decl("grid-column-start", "1"), decl("--tone", "#123456")],
+            0,
+        );
+        base.layer = Some("base".into());
+        let mut theme = class_rule(
+            "target",
+            vec![
+                decl("grid-column-start", "2"),
+                decl("grid-area", "revert-layer"),
+            ],
+            1,
+        );
+        theme.layer = Some("theme".into());
+        sheet.rules.extend([base, theme]);
+        let mut node = class_node("div", "target");
+        node.inline_style = vec![
+            decl("--tone", "#ffffff"),
+            decl("--tone", "revert-layer"),
+            decl("color", "var(--tone)"),
+        ];
+        let styled = style_deck(&deck_with_sheet(sheet, node));
+        let style = &styled.slides[0].root.children[0].style;
+        assert_eq!(style.grid_column, Some([GridLine::Line(1), GridLine::Auto]));
+        assert_eq!(style.color, Color::from_hex("#123456").unwrap());
     }
 
     fn class_rule(class: &str, declarations: Vec<Declaration>, order: usize) -> StyleRule {

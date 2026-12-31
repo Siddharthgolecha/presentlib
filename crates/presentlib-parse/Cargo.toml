@@ -20,3 +20,6 @@ zip.workspace = true
 sha2.workspace = true
 regex = "1"
 serde_json.workspace = true
+
+[dev-dependencies]
+presentlib-style.workspace = true

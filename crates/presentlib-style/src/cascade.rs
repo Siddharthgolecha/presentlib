@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use presentlib_ir::{
     ContainerQuery, Declaration, Diagnostic, DiagnosticLevel, GeneratedSide, Length, Node,
-    NodeKind, SlideSize, SourceSpan, Stylesheet, Theme,
+    NodeKind, SlideSize, SourceSpan, Stylesheet, SupportsCondition, Theme,
 };
 
 use crate::animation::{AnimationBudget, AnimationDeclarations};
@@ -65,9 +65,12 @@ struct MatchedDecl<'a> {
     specificity: (u32, u32, u32),
     sheet_idx: usize,
     rule_order: usize,
+    declaration_order: usize,
+    layer: Option<&'a str>,
     decl: &'a Declaration,
     origin: Option<&'a str>,
     span: Option<SourceSpan>,
+    reverted_components: u16,
 }
 
 impl<'a> MatchedDecl<'a> {
@@ -76,6 +79,7 @@ impl<'a> MatchedDecl<'a> {
             decl: self.decl,
             origin: self.origin,
             span: self.span,
+            reverted_components: self.reverted_components,
         }
     }
 }
@@ -86,6 +90,7 @@ struct CascadeInput<'a> {
     node: &'a Node,
     vars: &'a VarScope<'a>,
     inherited_font: f32,
+    parent: &'a ComputedStyle,
 }
 
 fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) -> usize {
@@ -97,6 +102,197 @@ fn cascade_layer_order(layer: Option<&str>, important: bool, layers: &[&str]) ->
         layers.len() - index
     } else {
         index + 1
+    }
+}
+
+fn without_reverted_layers<'a>(matched: Vec<MatchedDecl<'a>>) -> Vec<MatchedDecl<'a>> {
+    if !matched
+        .iter()
+        .any(|entry| entry.decl.value.eq_ignore_ascii_case("revert-layer"))
+    {
+        return matched;
+    }
+    let mut reverted = vec![0u16; matched.len()];
+    loop {
+        let mut reverts = Vec::new();
+        for property in matched
+            .iter()
+            .flat_map(|declaration| affected_properties(&declaration.decl.name))
+        {
+            for important in [false, true] {
+                let winner = matched
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, declaration)| {
+                        let properties = affected_properties(&declaration.decl.name);
+                        declaration.important == important
+                            && properties.iter().enumerate().any(|(component, candidate)| {
+                                *candidate == property && reverted[*index] & (1 << component) == 0
+                            })
+                    })
+                    .max_by_key(|(_, declaration)| cascade_rank(declaration, property));
+                if let Some((index, winner)) = winner
+                    && winner.decl.value.eq_ignore_ascii_case("revert-layer")
+                {
+                    reverts.push((index, winner.important, winner.layer, property));
+                }
+            }
+        }
+        if reverts.is_empty() {
+            break;
+        }
+        let mut changed = false;
+        for (revert_index, important, layer, property) in reverts {
+            for (index, declaration) in matched.iter().enumerate() {
+                let properties = affected_properties(&declaration.decl.name);
+                if declaration.important != important
+                    || declaration.layer != layer
+                    || cascade_rank(declaration, property)
+                        > cascade_rank(&matched[revert_index], property)
+                {
+                    continue;
+                }
+                if let Some(component) = properties
+                    .iter()
+                    .position(|candidate| *candidate == property)
+                {
+                    let bit = 1 << component;
+                    if reverted[index] & bit == 0 {
+                        reverted[index] |= bit;
+                        changed = true;
+                    }
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    matched
+        .into_iter()
+        .zip(reverted)
+        .filter_map(|(mut declaration, reverted)| {
+            let component_count = affected_properties(&declaration.decl.name).len();
+            let all_reverted = (1u16 << component_count) - 1;
+            (reverted != all_reverted).then(|| {
+                declaration.reverted_components = reverted;
+                declaration
+            })
+        })
+        .collect()
+}
+
+fn cascade_rank(
+    declaration: &MatchedDecl<'_>,
+    property: &str,
+) -> (usize, (u32, u32, u32), usize, usize, usize, usize) {
+    (
+        declaration.layer_order,
+        declaration.specificity,
+        declaration.sheet_idx,
+        declaration.rule_order,
+        declaration.declaration_order,
+        affected_properties(&declaration.decl.name)
+            .iter()
+            .position(|candidate| *candidate == property)
+            .unwrap_or(0),
+    )
+}
+
+/// Property names directly set by a shorthand. Keep this list limited to the
+/// shorthand families whose computed values have independently addressable fields.
+fn affected_properties(name: &str) -> Vec<&str> {
+    match name {
+        "margin" => vec!["margin-top", "margin-right", "margin-bottom", "margin-left"],
+        "padding" => vec![
+            "padding-top",
+            "padding-right",
+            "padding-bottom",
+            "padding-left",
+        ],
+        "inset" => vec!["top", "right", "bottom", "left"],
+        "border" => vec![
+            "border-top-width",
+            "border-right-width",
+            "border-bottom-width",
+            "border-left-width",
+            "border-top-style",
+            "border-right-style",
+            "border-bottom-style",
+            "border-left-style",
+            "border-top-color",
+            "border-right-color",
+            "border-bottom-color",
+            "border-left-color",
+        ],
+        "border-width" => vec![
+            "border-top-width",
+            "border-right-width",
+            "border-bottom-width",
+            "border-left-width",
+        ],
+        "border-style" => vec![
+            "border-top-style",
+            "border-right-style",
+            "border-bottom-style",
+            "border-left-style",
+        ],
+        "border-color" => vec![
+            "border-top-color",
+            "border-right-color",
+            "border-bottom-color",
+            "border-left-color",
+        ],
+        "border-top" => vec!["border-top-width", "border-top-style", "border-top-color"],
+        "border-right" => vec![
+            "border-right-width",
+            "border-right-style",
+            "border-right-color",
+        ],
+        "border-bottom" => vec![
+            "border-bottom-width",
+            "border-bottom-style",
+            "border-bottom-color",
+        ],
+        "border-left" => vec![
+            "border-left-width",
+            "border-left-style",
+            "border-left-color",
+        ],
+        "gap" => vec!["row-gap", "column-gap"],
+        "grid-column" => vec!["grid-column-start", "grid-column-end"],
+        "grid-row" => vec!["grid-row-start", "grid-row-end"],
+        "grid-area" => vec![
+            "grid-area-name",
+            "grid-row-start",
+            "grid-column-start",
+            "grid-row-end",
+            "grid-column-end",
+        ],
+        "flex" => vec!["flex-grow", "flex-shrink", "flex-basis"],
+        "flex-flow" => vec!["flex-direction", "flex-wrap"],
+        "background" => vec!["background-color", "background-image"],
+        _ => vec![name],
+    }
+}
+
+pub(crate) fn supports_condition(condition: &SupportsCondition, theme: &Theme) -> bool {
+    match condition {
+        SupportsCondition::Declaration { property, value } if property.starts_with("--") => {
+            property.len() > 2
+                && !value.trim().is_empty()
+                && !value.trim().eq_ignore_ascii_case("revert")
+        }
+        SupportsCondition::Declaration { property, value } => {
+            crate::declarations::supports_declaration(property, value, theme)
+        }
+        SupportsCondition::Not(condition) => !supports_condition(condition, theme),
+        SupportsCondition::And(conditions) => conditions
+            .iter()
+            .all(|condition| supports_condition(condition, theme)),
+        SupportsCondition::Or(conditions) => conditions
+            .iter()
+            .any(|condition| supports_condition(condition, theme)),
     }
 }
 
@@ -145,6 +341,14 @@ impl StyleCtx<'_> {
                     }
                 }
                 if let Some(specificity) = best_spec {
+                    if source.is_some_and(|source| {
+                        !source
+                            .supports
+                            .iter()
+                            .all(|condition| supports_condition(condition, self.theme))
+                    }) {
+                        continue;
+                    }
                     let mut audio_spans =
                         source.into_iter().flat_map(|s| &s.audio_spans).peekable();
                     for (index, decl) in rule.declarations.iter().enumerate() {
@@ -162,9 +366,12 @@ impl StyleCtx<'_> {
                             specificity,
                             sheet_idx,
                             rule_order: rule.order,
+                            declaration_order: index,
+                            layer: rule.layer.as_deref(),
                             decl,
                             origin: sheet.origin.as_deref(),
                             span,
+                            reverted_components: 0,
                         });
                     }
                 }
@@ -177,9 +384,10 @@ impl StyleCtx<'_> {
                 m.specificity,
                 m.sheet_idx,
                 m.rule_order,
+                m.declaration_order,
             )
         });
-        matched
+        without_reverted_layers(matched)
     }
 
     fn apply(
@@ -188,6 +396,7 @@ impl StyleCtx<'_> {
         node: &Node,
         style: &mut ComputedStyle,
         unset: &ComputedStyle,
+        parent: &ComputedStyle,
         cx: AttrContext<'_>,
         animations: &mut AnimationDeclarations,
     ) -> bool {
@@ -216,6 +425,9 @@ impl StyleCtx<'_> {
             return reset;
         }
         if let Some(value) = &value
+            && !["inherit", "unset", "initial", "revert", "revert-layer"]
+                .iter()
+                .any(|keyword| value.eq_ignore_ascii_case(keyword))
             && let Some(applied) =
                 crate::layout_math::apply_layout_math(&decl.name, value, env, style, cx.theme)
         {
@@ -248,6 +460,27 @@ impl StyleCtx<'_> {
             return has_vars
                 && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         };
+        let reset = if value.eq_ignore_ascii_case("inherit") {
+            Some(parent)
+        } else if value.eq_ignore_ascii_case("unset") {
+            Some(unset)
+        } else {
+            None
+        };
+        if let Some(reset) = reset
+            && !animation
+        {
+            let before = (entry.reverted_components != 0).then(|| style.clone());
+            if crate::declarations::apply_unset_declaration(&decl.name, style, reset) {
+                restore_reverted_components(
+                    &decl.name,
+                    style,
+                    before.as_ref(),
+                    entry.reverted_components,
+                );
+                return true;
+            }
+        }
         if decl.name == "font-size" {
             value = env.resolve_font_percentage(value);
         }
@@ -283,7 +516,9 @@ impl StyleCtx<'_> {
                 && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         }
         if decl.name == "filter"
-            && !value.eq_ignore_ascii_case("none")
+            && value
+                .get(..12)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("drop-shadow("))
             && !matches!(node.kind, NodeKind::Shape { .. })
         {
             self.notice(entry, "unsupported CSS filter: drop-shadow() requires an opaque editable shape; image-alpha and other filters are not supported".into());
@@ -308,7 +543,13 @@ impl StyleCtx<'_> {
         {
             return applied;
         }
-        if apply_declaration(&decl.name, &value, style, cx.theme) {
+        if apply_declaration_with_reverted_components(
+            &decl.name,
+            &value,
+            style,
+            cx.theme,
+            entry.reverted_components,
+        ) {
             return true;
         }
         self.notice(
@@ -375,17 +616,18 @@ impl StyleCtx<'_> {
         node: &'d Node,
         matched: &[MatchedDecl<'d>],
     ) -> Vec<Option<DeclarationSource<'d>>> {
-        let inline = |decl| {
+        let inline = |(decl, reverted_components)| {
             Some(DeclarationSource {
                 decl,
                 origin: None,
                 span: node.span,
+                reverted_components,
             })
         };
         let inline_styles = if self.generated.is_some() {
-            &[]
+            Vec::new()
         } else {
-            node.inline_style.as_slice()
+            without_reverted_inline(&node.inline_style)
         };
         let normal_rules = matched
             .iter()
@@ -397,9 +639,21 @@ impl StyleCtx<'_> {
             .map(|m| Some(m.source()));
         normal_rules
             .chain(std::iter::once(None)) // Presentational attributes.
-            .chain(inline_styles.iter().filter(|d| !d.important).map(inline))
+            .chain(
+                inline_styles
+                    .iter()
+                    .copied()
+                    .filter(|(declaration, _)| !declaration.important)
+                    .map(inline),
+            )
             .chain(important_rules)
-            .chain(inline_styles.iter().filter(|d| d.important).map(inline))
+            .chain(
+                inline_styles
+                    .iter()
+                    .copied()
+                    .filter(|(declaration, _)| declaration.important)
+                    .map(inline),
+            )
             .collect()
     }
 
@@ -412,6 +666,7 @@ impl StyleCtx<'_> {
             .iter()
             .flatten()
             .filter(|entry| entry.decl.name.starts_with("--"))
+            .filter(|entry| !entry.decl.value.eq_ignore_ascii_case("revert-layer"))
             .map(|entry| (entry.decl.name.clone(), entry.decl.value.clone()))
             .collect();
         (!local.is_empty()).then(|| resolve_custom_properties(self.vars, local))
@@ -448,7 +703,15 @@ impl StyleCtx<'_> {
                     let name = entry.decl.name.as_str();
                     if !name.starts_with("--")
                         && pass.includes(name)
-                        && self.apply(entry, input.node, style, unset, attr_cx, &mut animations)
+                        && self.apply(
+                            entry,
+                            input.node,
+                            style,
+                            unset,
+                            input.parent,
+                            attr_cx,
+                            &mut animations,
+                        )
                     {
                         on_declaration(name);
                     }
@@ -513,6 +776,7 @@ impl StyleCtx<'_> {
             node: site.node,
             vars: scoped.as_ref().unwrap_or(self.vars),
             inherited_font,
+            parent: inherited_style,
         };
         let unset = ComputedStyle::inherit_from(inherited_style);
         self.apply_ordered(&ordered, input, style, &unset, on_declaration);
@@ -551,6 +815,7 @@ impl StyleCtx<'_> {
                 node: &deck,
                 vars: self.vars,
                 inherited_font: base.font_size,
+                parent: base,
             },
             &mut style,
             &unset,
@@ -563,11 +828,74 @@ impl StyleCtx<'_> {
     }
 }
 
+fn without_reverted_inline(declarations: &[Declaration]) -> Vec<(&Declaration, u16)> {
+    let mut reverted = vec![0u16; declarations.len()];
+    for (revert_index, revert) in declarations.iter().enumerate() {
+        if !revert.value.eq_ignore_ascii_case("revert-layer") {
+            continue;
+        }
+        for property in affected_properties(&revert.name) {
+            for (index, declaration) in declarations.iter().enumerate() {
+                if index > revert_index || declaration.important != revert.important {
+                    continue;
+                }
+                let components = affected_properties(&declaration.name);
+                if let Some(component) = components
+                    .iter()
+                    .position(|candidate| *candidate == property)
+                {
+                    reverted[index] |= 1 << component;
+                }
+            }
+        }
+    }
+    declarations
+        .iter()
+        .enumerate()
+        .filter_map(|(index, declaration)| {
+            let component_count = affected_properties(&declaration.name).len();
+            let all_reverted = (1u16 << component_count) - 1;
+            (reverted[index] != all_reverted).then_some((declaration, reverted[index]))
+        })
+        .collect()
+}
+
+fn apply_declaration_with_reverted_components(
+    name: &str,
+    value: &str,
+    style: &mut ComputedStyle,
+    theme: &Theme,
+    reverted_components: u16,
+) -> bool {
+    let before = (reverted_components != 0).then(|| style.clone());
+    if !apply_declaration(name, value, style, theme) {
+        return false;
+    }
+    restore_reverted_components(name, style, before.as_ref(), reverted_components);
+    true
+}
+
+fn restore_reverted_components(
+    name: &str,
+    style: &mut ComputedStyle,
+    before: Option<&ComputedStyle>,
+    reverted_components: u16,
+) {
+    if let Some(before) = before {
+        for (component, property) in affected_properties(name).iter().enumerate() {
+            if reverted_components & (1 << component) != 0 {
+                crate::declarations::apply_unset_declaration(property, style, before);
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct DeclarationSource<'a> {
     decl: &'a Declaration,
     origin: Option<&'a str>,
     span: Option<SourceSpan>,
+    reverted_components: u16,
 }
 
 impl DeclarationSource<'_> {
@@ -982,6 +1310,7 @@ fn style_chart_typography(
                     node: &node,
                     vars: scoped.as_ref().unwrap_or(cx.vars),
                     inherited_font: style.font_size,
+                    parent: style,
                 },
                 &mut child,
                 &unset,

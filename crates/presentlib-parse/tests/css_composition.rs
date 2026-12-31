@@ -79,7 +79,7 @@ fn layer_statements_and_imports_register_layers_in_source_order() {
 }
 
 #[test]
-fn named_import_layers_wrap_nested_sheets_and_preserve_layer_order() {
+fn named_import_layers_wrap_nested_sheets_and_reverse_important_order() {
     let (assets, html) = project_with_stylesheet(
         "@layer reset; @import 'theme/theme.css' layer(theme); @import 'base.css' layer(base); .title { color: #0000FF !important }",
         &[
@@ -115,6 +115,25 @@ fn named_import_layers_wrap_nested_sheets_and_preserve_layer_order() {
         .flat_map(|sheet| sheet.rules.iter().filter_map(|rule| rule.layer.as_deref()))
         .collect::<Vec<_>>();
     assert_eq!(assigned_layers, ["theme.tokens", "theme", "base"]);
+
+    let styled = presentlib_style::style_deck(&deck);
+    let title = &styled.slides[0].root.children[0].style;
+    assert_eq!(title.color, presentlib_ir::Color::rgb(255, 0, 255));
+    assert_eq!(title.margin.top, 16.0);
+}
+
+#[test]
+fn supports_conditions_gate_rules_using_presentlib_declaration_support() {
+    let (assets, html) = project_with_stylesheet(
+        "@supports (display: grid) and not (display: masonry) { .title { color: #00AA00 } } @supports (display: masonry) or (unknown-property: value) { .title { color: #FF0000 } }",
+        &[],
+    );
+    let deck = parse_deck_with_assets(&html, &assets, "index.html").unwrap();
+    let styled = presentlib_style::style_deck(&deck);
+    assert_eq!(
+        styled.slides[0].root.children[0].style.color,
+        presentlib_ir::Color::rgb(0, 170, 0)
+    );
 }
 
 #[test]

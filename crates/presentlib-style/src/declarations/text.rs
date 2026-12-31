@@ -12,6 +12,33 @@ pub(super) fn apply_text_declaration(
     style: &mut ComputedStyle,
     theme: &Theme,
 ) -> bool {
+    if ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| v.eq_ignore_ascii_case(keyword))
+        && matches!(
+            name,
+            "color"
+                | "font"
+                | "font-family"
+                | "font-size"
+                | "font-weight"
+                | "font-style"
+                | "line-height"
+                | "text-align"
+                | "vertical-align"
+                | "direction"
+                | "text-overflow"
+                | "line-clamp"
+                | "white-space"
+                | "letter-spacing"
+                | "text-transform"
+                | "text-decoration"
+                | "list-style"
+                | "list-style-type"
+        )
+    {
+        return true;
+    }
     apply_font_declaration(name, v, style, theme)
         || apply_alignment_declaration(name, v, style)
         || apply_text_effect_declaration(name, v, style)

@@ -288,6 +288,16 @@ pub struct ContainerQuery {
     pub tests: Vec<ContainerSizeTest>,
 }
 
+/// A declaration feature test in an `@supports` rule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind", content = "condition")]
+pub enum SupportsCondition {
+    Declaration { property: String, value: String },
+    Not(Box<SupportsCondition>),
+    And(Vec<SupportsCondition>),
+    Or(Vec<SupportsCondition>),
+}
+
 impl ContainerQuery {
     pub fn matches(&self, width: f32) -> bool {
         self.matches_sizes(Some(width), None)
@@ -315,6 +325,9 @@ pub struct StyleRuleSource {
     /// Nested `@container` conditions; every condition must match its nearest eligible ancestor.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub container_queries: Vec<ContainerQuery>,
+    /// Nested declaration feature tests; each condition must be supported.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub supports: Vec<SupportsCondition>,
 }
 
 impl StyleRuleSource {

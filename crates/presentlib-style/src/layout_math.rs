@@ -74,9 +74,12 @@ impl ComputedStyle {
         self.set_layout_length_expression(Height, None);
     }
 
-    pub(crate) fn clear_layout_math_property(&mut self, name: &str) {
+    pub(crate) fn copy_layout_math_property(&mut self, name: &str, source: &Self) {
         if let Some(property) = LayoutMathProperty::from_css(name) {
-            self.set_layout_length_expression(property, None);
+            self.set_layout_length_expression(
+                property,
+                source.layout_length_expression(property).cloned(),
+            );
         }
     }
 }

@@ -5,7 +5,7 @@ use presentlib_ir::{
     AttributeOperator, AttributeSelector, Combinator, ComplexSelector, CompoundSelector,
     ContainerQuery, ContainerSizeTest, CssImport, Declaration, Diagnostic, DiagnosticLevel,
     FontFaceRule, GeneratedSide, MediaTest, PseudoClass, RelativeSelector, SourceSpan, StyleRule,
-    StyleRuleSource, Stylesheet, Weight,
+    StyleRuleSource, Stylesheet, SupportsCondition, Weight,
 };
 
 pub fn parse_stylesheet(input: &str) -> Stylesheet {
@@ -52,7 +52,7 @@ fn parse_stylesheet_with_origin(
         saw_non_import_rule: false,
         anonymous_layer: 0,
     };
-    parser.parse_rules(&cleaned, &[], &[], &[]);
+    parser.parse_rules(&cleaned, &[], &[], &[], &[]);
     parser.sheet
 }
 
@@ -74,8 +74,9 @@ impl SheetParser<'_> {
         media: &[Vec<Vec<MediaTest>>],
         layers: &[String],
         containers: &[ContainerQuery],
+        supports: &[SupportsCondition],
     ) {
-        if media.len() + layers.len() + containers.len() > 16 {
+        if media.len() + layers.len() + containers.len() + supports.len() > 16 {
             self.notice(input, "CSS at-rule nesting exceeds the supported depth");
             return;
         }
@@ -131,7 +132,7 @@ impl SheetParser<'_> {
             let (block, rest) = take_block(input, end + 1);
             if prelude.starts_with('@') {
                 self.saw_non_import_rule = true;
-                self.parse_at_rule(input, prelude, block, media, layers, containers);
+                self.parse_at_rule(input, prelude, block, media, layers, containers, supports);
             } else {
                 self.saw_non_import_rule = true;
                 let selectors = parse_selector_list(prelude);
@@ -170,6 +171,7 @@ impl SheetParser<'_> {
                         audio_spans,
                         media: media.to_vec(),
                         container_queries: containers.to_vec(),
+                        supports: supports.to_vec(),
                     };
                     self.add_rule(selectors, declarations, source, layers.last().cloned());
                 }
@@ -186,6 +188,7 @@ impl SheetParser<'_> {
         media: &[Vec<Vec<MediaTest>>],
         layers: &[String],
         containers: &[ContainerQuery],
+        supports: &[SupportsCondition],
     ) {
         let (keyword, argument) = prelude
             .split_once(char::is_whitespace)
@@ -194,7 +197,7 @@ impl SheetParser<'_> {
             if let Some(query) = parse_media(argument) {
                 let mut nested = media.to_vec();
                 nested.push(query);
-                self.parse_rules(block, &nested, layers, containers);
+                self.parse_rules(block, &nested, layers, containers, supports);
             } else {
                 self.notice(
                     input,
@@ -219,21 +222,33 @@ impl SheetParser<'_> {
             };
             self.register_layer(&full_name);
             nested.push(full_name);
-            self.parse_rules(block, media, &nested, containers);
+            self.parse_rules(block, media, &nested, containers, supports);
         } else if keyword.eq_ignore_ascii_case("@container") {
             if let Some(query) = parse_container_query(argument) {
                 let mut nested = containers.to_vec();
                 nested.push(query);
-                self.parse_rules(block, media, layers, &nested);
+                self.parse_rules(block, media, layers, &nested, supports);
             } else {
                 self.notice(
                     input,
                     format_args!("unsupported CSS container query `{argument}`"),
                 );
             }
+        } else if keyword.eq_ignore_ascii_case("@supports") {
+            if let Some(condition) = parse_supports_condition(argument) {
+                let mut nested = supports.to_vec();
+                nested.push(condition);
+                self.parse_rules(block, media, layers, containers, &nested);
+            } else {
+                self.notice(
+                    input,
+                    format_args!("unsupported CSS @supports condition `{argument}`"),
+                );
+            }
         } else if prelude.eq_ignore_ascii_case("@font-face")
             && media.is_empty()
             && containers.is_empty()
+            && supports.is_empty()
         {
             if let Some(mut font) = parse_font_face(block) {
                 if let Some(base) = &self.base {
@@ -527,6 +542,107 @@ fn parse_import(input: &str) -> Option<(String, Option<String>)> {
         return None;
     }
     Some((path.to_owned(), layer))
+}
+
+fn parse_supports_condition(input: &str) -> Option<SupportsCondition> {
+    let input = input.trim();
+    if let Some(parts) = split_supports_operator(input, "or") {
+        return Some(SupportsCondition::Or(
+            parts
+                .into_iter()
+                .map(parse_supports_condition)
+                .collect::<Option<_>>()?,
+        ));
+    }
+    if let Some(parts) = split_supports_operator(input, "and") {
+        return Some(SupportsCondition::And(
+            parts
+                .into_iter()
+                .map(parse_supports_condition)
+                .collect::<Option<_>>()?,
+        ));
+    }
+    if let Some(rest) = input.get(3..).filter(|rest| {
+        input
+            .get(..3)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("not"))
+            && rest.chars().next().is_some_and(char::is_whitespace)
+    }) {
+        return Some(SupportsCondition::Not(Box::new(parse_supports_condition(
+            rest.trim_start(),
+        )?)));
+    }
+    let inner = input.strip_prefix('(')?.strip_suffix(')')?.trim();
+    if let Some((property, value)) = inner.split_once(':') {
+        let property = property.trim();
+        let value = value.trim();
+        if valid_css_property_name(property)
+            && !value.is_empty()
+            && !value.to_ascii_lowercase().ends_with("!important")
+        {
+            return Some(SupportsCondition::Declaration {
+                property: property.to_ascii_lowercase(),
+                value: value.to_owned(),
+            });
+        }
+    }
+    parse_supports_condition(inner)
+}
+
+fn split_supports_operator<'a>(input: &'a str, operator: &str) -> Option<Vec<&'a str>> {
+    let mut parts = Vec::new();
+    let mut start = 0;
+    let mut depth = 0usize;
+    let mut quote = None;
+    let bytes = input.as_bytes();
+    let mut index = 0;
+    while index < bytes.len() {
+        let ch = input[index..].chars().next()?;
+        if let Some(end) = quote {
+            if ch == end {
+                quote = None;
+            }
+            index += ch.len_utf8();
+            continue;
+        }
+        match ch {
+            '\'' | '"' => quote = Some(ch),
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        let end = index + operator.len();
+        if depth == 0
+            && index > start
+            && end < bytes.len()
+            && bytes[index - 1].is_ascii_whitespace()
+            && bytes[end].is_ascii_whitespace()
+            && input[index..end].eq_ignore_ascii_case(operator)
+        {
+            parts.push(input[start..index].trim());
+            start = end + 1;
+            index = start;
+            continue;
+        }
+        index += ch.len_utf8();
+    }
+    if parts.is_empty() {
+        None
+    } else {
+        parts.push(input[start..].trim());
+        parts.iter().all(|part| !part.is_empty()).then_some(parts)
+    }
+}
+
+fn valid_css_property_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_'))
+        && name
+            .chars()
+            .next()
+            .is_some_and(|ch| ch.is_ascii_alphabetic() || matches!(ch, '-' | '_'))
 }
 
 fn valid_layer_name(name: &str) -> bool {
@@ -1248,6 +1364,35 @@ mod tests {
         assert_eq!(sheet.layer_order, ["reset", "theme"]);
         assert_eq!(sheet.rules[0].layer.as_deref(), Some("theme"));
         assert!(sheet.diagnostics.is_empty());
+    }
+
+    #[test]
+    fn parses_supports_declaration_conditions_with_boolean_operators() {
+        let sheet = parse_stylesheet(
+            "@supports not (display: masonry) and ((display: grid) or (--accent: blue)) { .title { color: red } }",
+        );
+
+        assert!(sheet.diagnostics.is_empty(), "{:?}", sheet.diagnostics);
+        assert_eq!(sheet.rules.len(), 1);
+        assert_eq!(
+            sheet.sources[0].supports,
+            [SupportsCondition::And(vec![
+                SupportsCondition::Not(Box::new(SupportsCondition::Declaration {
+                    property: "display".into(),
+                    value: "masonry".into(),
+                })),
+                SupportsCondition::Or(vec![
+                    SupportsCondition::Declaration {
+                        property: "display".into(),
+                        value: "grid".into(),
+                    },
+                    SupportsCondition::Declaration {
+                        property: "--accent".into(),
+                        value: "blue".into(),
+                    },
+                ]),
+            ])]
+        );
     }
 
     #[test]
