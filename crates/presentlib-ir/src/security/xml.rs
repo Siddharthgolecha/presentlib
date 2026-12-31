@@ -30,6 +30,65 @@ pub fn safe_svg(svg: &str) -> bool {
     parse_safe_svg(svg).is_ok()
 }
 
+pub const SVG_FALLBACK_ELEMENT_LIMIT: usize = 2_048;
+pub const SVG_FALLBACK_PATH_BYTES: usize = 64 * 1024;
+
+pub fn svg_fallback_notes(svg: &str) -> Vec<String> {
+    let Ok(document) = parse_safe_svg(svg) else {
+        return vec!["SVG could not be rendered safely".into()];
+    };
+    let mut effects = [false; 10];
+    let mut element_count = 0;
+    for node in document.descendants().filter(Node::is_element) {
+        element_count += 1;
+        effects[0] |= node.attribute("filter").is_some();
+        effects[1] |= node.attribute("mask").is_some();
+        effects[2] |= node.attribute("clip-path").is_some();
+        let name = node.tag_name().name();
+        effects[3] |= name == "image";
+        effects[4] |= name == "tspan";
+        effects[5] |= name == "use";
+        effects[6] |= ["opacity", "fill-opacity", "stroke-opacity", "stop-opacity"]
+            .iter()
+            .any(|attribute| node.attribute(*attribute).is_some());
+        effects[7] |= node.attribute("style").is_some() || name == "style";
+        effects[8] |= matches!(name, "linearGradient" | "radialGradient")
+            && (node
+                .attributes()
+                .any(|attribute| matches!(attribute.name(), "gradientTransform" | "href"))
+                || node
+                    .attribute("spreadMethod")
+                    .is_some_and(|method| method != "pad"));
+        effects[9] |= name == "path"
+            && node
+                .attribute("d")
+                .is_some_and(|path| path.len() > SVG_FALLBACK_PATH_BYTES);
+    }
+    let mut notes = effects
+        .into_iter()
+        .zip([
+            "filter effects",
+            "masks",
+            "clip paths",
+            "embedded images",
+            "tspan styling and positioning",
+            "use references",
+            "opacity attributes",
+            "CSS styling inside SVG",
+            "gradient transforms, references, or non-padding spread methods",
+            "paths exceeding the fallback path budget",
+        ])
+        .filter(|(present, _)| *present)
+        .map(|(_, effect)| {
+            format!("SVG PNG fallback does not fully render {effect}; retained in SVG.")
+        })
+        .collect::<Vec<_>>();
+    if element_count > SVG_FALLBACK_ELEMENT_LIMIT {
+        notes.push("SVG PNG fallback exceeds its element budget; retained in SVG.".into());
+    }
+    notes
+}
+
 /// Parse a self-contained passive SVG for subsequent rendering.
 pub fn parse_safe_svg(svg: &str) -> Result<Document<'_>, String> {
     let document = bounded_xml(svg).ok_or("SVG is malformed or exceeds its resource limit")?;
@@ -400,6 +459,22 @@ mod tests {
         assert!(!safe_svg(
             r#"<svg xmlns="http://www.w3.org/2000/svg"><image href="data:image/svg+xml;base64,AAAA"/></svg>"#
         ));
+    }
+
+    #[test]
+    fn reports_svg_fallback_gradient_opacity_and_spread() {
+        let svg = r##"<svg><defs><linearGradient id="paint" spreadMethod="repeat"><stop offset="0" stop-color="#123456" stop-opacity="0.25"/></linearGradient></defs><rect width="10" height="10" fill="url(#paint)"/></svg>"##;
+        let notes = svg_fallback_notes(svg);
+        assert!(
+            notes.iter().any(|note| note.contains("opacity attributes")),
+            "{notes:?}"
+        );
+        assert!(
+            notes
+                .iter()
+                .any(|note| note.contains("non-padding spread methods")),
+            "{notes:?}"
+        );
     }
 
     #[test]

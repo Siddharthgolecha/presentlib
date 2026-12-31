@@ -18,6 +18,7 @@ pub(super) fn parse_points(raw: &str) -> Vec<(f32, f32)> {
 
 /// Number of straight segments used to approximate each Bezier curve.
 const CURVE_STEPS: usize = 6;
+const ARC_STEPS: usize = 12;
 
 /// Walks the tokens produced by [`tokenize_path`].
 struct PathTokens<'a> {
@@ -41,6 +42,9 @@ impl PathTokens<'_> {
     }
 
     fn number(&mut self) -> Option<f32> {
+        if self.peek_command().is_some() {
+            return None;
+        }
         let val = self
             .tokens
             .get(self.pos)?
@@ -131,6 +135,7 @@ impl PathBuilder {
             }
             'Q' | 'q' => self.quadratic(relative, tokens)?,
             'C' | 'c' => self.cubic(relative, tokens)?,
+            'A' | 'a' => self.arc(relative, tokens)?,
             _ => tokens.skip(),
         }
         Some(cmd)
@@ -177,6 +182,81 @@ impl PathBuilder {
             ));
         }
         self.cur = p3;
+        Some(())
+    }
+
+    fn arc(&mut self, relative: bool, tokens: &mut PathTokens<'_>) -> Option<()> {
+        let mut rx = tokens.number()?.abs();
+        let mut ry = tokens.number()?.abs();
+        let rotation = tokens.number()?.to_radians();
+        let large_arc = tokens.number()? != 0.0;
+        let sweep = tokens.number()? != 0.0;
+        let end = resolve(relative, self.cur, tokens.pair()?);
+        let start = self.cur;
+        if rx == 0.0 || ry == 0.0 || start == end {
+            self.push_pt(end);
+            self.cur = end;
+            return Some(());
+        }
+
+        // SVG 1.1 endpoint-to-center conversion (F.6.6). Scaling undersized radii avoids
+        // invalid square roots and preserves the authored endpoint.
+        let (sin_phi, cos_phi) = rotation.sin_cos();
+        let dx = (start.0 - end.0) * 0.5;
+        let dy = (start.1 - end.1) * 0.5;
+        let xp = cos_phi * dx + sin_phi * dy;
+        let yp = -sin_phi * dx + cos_phi * dy;
+        let lambda = xp * xp / (rx * rx) + yp * yp / (ry * ry);
+        if lambda > 1.0 {
+            let scale = lambda.sqrt();
+            rx *= scale;
+            ry *= scale;
+        }
+        let numerator = (rx * rx * ry * ry - rx * rx * yp * yp - ry * ry * xp * xp).max(0.0);
+        let denominator = rx * rx * yp * yp + ry * ry * xp * xp;
+        if denominator <= f32::EPSILON {
+            self.push_pt(end);
+            self.cur = end;
+            return Some(());
+        }
+        let sign = if large_arc == sweep { -1.0 } else { 1.0 };
+        let factor = sign * (numerator / denominator).sqrt();
+        let cxp = factor * rx * yp / ry;
+        let cyp = factor * -ry * xp / rx;
+        let center = (
+            cos_phi * cxp - sin_phi * cyp + (start.0 + end.0) * 0.5,
+            sin_phi * cxp + cos_phi * cyp + (start.1 + end.1) * 0.5,
+        );
+        let vector_angle =
+            |u: (f32, f32), v: (f32, f32)| u.0.mul_add(v.0, u.1 * v.1).atan2(u.0 * v.1 - u.1 * v.0);
+        let u = ((xp - cxp) / rx, (yp - cyp) / ry);
+        let v = ((-xp - cxp) / rx, (-yp - cyp) / ry);
+        let theta = vector_angle((1.0, 0.0), u);
+        let mut delta = vector_angle(u, v);
+        if !sweep && delta > 0.0 {
+            delta -= std::f32::consts::TAU;
+        } else if sweep && delta < 0.0 {
+            delta += std::f32::consts::TAU;
+        }
+        let steps = ((delta.abs() / std::f32::consts::TAU) * ARC_STEPS as f32)
+            .ceil()
+            .clamp(1.0, ARC_STEPS as f32) as usize;
+        for step in 1..=steps {
+            let angle = theta + delta * step as f32 / steps as f32;
+            let (sin, cos) = angle.sin_cos();
+            let point = (
+                center.0 + cos_phi * rx * cos - sin_phi * ry * sin,
+                center.1 + sin_phi * rx * cos + cos_phi * ry * sin,
+            );
+            if point.0.is_finite() && point.1.is_finite() {
+                self.push_pt(point);
+            }
+        }
+        // Preserve exact endpoint after approximation.
+        if self.pts.last().is_some_and(|point| *point != end) {
+            self.push_pt(end);
+        }
+        self.cur = end;
         Some(())
     }
 }

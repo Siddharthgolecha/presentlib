@@ -466,7 +466,7 @@ Inline SVG markup, including nested viewports. Give it `width` and `height` or l
 </svg>
 ```
 
-In the `.pptx` the SVG is stored as `ppt/media/*.svg` and referenced through `asvg:svgBlip` (PowerPoint 2019 / Microsoft 365 render it as a crisp vector), together with a small PNG fallback for older viewers. The fallback is drawn by a built-in rasterizer that supports `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon` and `path` (`M L H V C Q Z`). Shapes inherit `fill`, `stroke`, `stroke-width` and `fill-rule` from their groups, and `transform` applies to any element. Anything else is absent from the fallback only, and rounded rectangle corners are drawn square. Gradients, text and filters inside SVG are not rasterized.
+The PPTX stores the SVG vector and a PNG fallback for viewers that cannot show it. The fallback handles rounded rectangles, basic shapes and paths including elliptical arcs, local linear and radial gradients, and basic text with available local fonts. It does not reproduce effects such as filters, masks, clip paths, or complex `tspan` styling. Presentlib reports those limitations without removing the original vector from the deck.
 
 ### `<icon />`
 

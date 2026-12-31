@@ -19,7 +19,7 @@ use crate::charts::{chart_graphic_frame_xml, chartex_graphic_frame_xml};
 use crate::shapes::{MediaPictureInputs, emit_media_picture, emit_picture, emit_svg_picture};
 use crate::smartart::{DiagramRelIds, smartart_graphic_frame_xml};
 use crate::svg_fit::fit_svg_to_frame;
-use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_png};
+use crate::svg_png::{generate_media_poster_png, rasterize_svg_fallback_with_fonts};
 
 /// Corner radius (pt) SmartArt shapes use when the node does not set one.
 const SMARTART_DEFAULT_RADIUS_PT: f32 = 6.0;
@@ -114,8 +114,13 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
     }
     let fitted = fit_svg_to_frame(raw_svg, frame.width, frame.height);
     let svg = fitted.as_deref().unwrap_or(raw_svg);
-    let png_bytes =
-        fallback.unwrap_or_else(|| rasterize_svg_fallback_png(svg, frame.width, frame.height));
+    let rasterized = if fallback.is_none() {
+        let mut fonts = cosmic_text::FontSystem::new();
+        rasterize_svg_fallback_with_fonts(svg, frame.width, frame.height, &mut fonts).0
+    } else {
+        Vec::new()
+    };
+    let png_bytes = fallback.unwrap_or(rasterized);
     let png_target = em.parts.embed_media_bytes("png", png_bytes);
     let svg_target = em.parts.embed_media_bytes("svg", svg.as_bytes().to_vec());
     let png_rid = add_rel(&mut em.rels, office_rel_type("image"), png_target, false);

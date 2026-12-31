@@ -54,6 +54,32 @@ pub(super) fn parse_svg_color(raw: &str) -> Option<Rgba<u8>> {
     if let Some(c) = Color::from_hex(t) {
         return Some(Rgba([c.r, c.g, c.b, (c.a * 255.0).round() as u8]));
     }
+    if let Some(hex) = t.strip_prefix("#") {
+        if hex.len() == 3 {
+            let mut out = [0u8; 4];
+            for (i, ch) in hex.chars().enumerate() {
+                let n = ch.to_digit(16)? as u8;
+                out[i] = n * 17;
+            }
+            out[3] = 255;
+            return Some(Rgba(out));
+        }
+        if hex.len() == 4 {
+            let mut out = [0u8; 4];
+            for (i, ch) in hex.chars().enumerate() {
+                let n = ch.to_digit(16)? as u8;
+                out[i] = n * 17;
+            }
+            return Some(Rgba(out));
+        }
+        if hex.len() == 8 {
+            let mut out = [0u8; 4];
+            for i in 0..4 {
+                out[i] = u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16).ok()?;
+            }
+            return Some(Rgba(out));
+        }
+    }
     match t.to_ascii_lowercase().as_str() {
         "black" | "currentcolor" => Some(Rgba([0, 0, 0, 255])),
         "white" => Some(Rgba([255, 255, 255, 255])),

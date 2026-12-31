@@ -6,6 +6,34 @@ use presentlib_pptx::render_pptx_bytes;
 use presentlib_style::style_deck;
 
 #[test]
+fn build_reports_omitted_svg_fallback_effect_without_removing_the_vector() {
+    let directory = tempfile::tempdir().unwrap();
+    let input = directory.path().join("deck.html");
+    let output = directory.path().join("deck.pptx");
+    std::fs::write(&input, r##"<deck><slide><svg viewBox="0 0 20 20" width="80" height="80"><defs><clipPath id="c"><rect width="10" height="10"/></clipPath></defs><rect width="20" height="20" fill="#369" clip-path="url(#c)"/></svg></slide></deck>"##).unwrap();
+    let build = Command::new(env!("CARGO_BIN_EXE_presentlib"))
+        .arg("build")
+        .arg(&input)
+        .arg("-o")
+        .arg(&output)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&build.stderr);
+    assert!(build.status.success(), "{stderr}");
+    assert!(
+        stderr.contains("SVG PNG fallback does not fully render clip paths"),
+        "{stderr}"
+    );
+    let package = zip::ZipArchive::new(std::fs::File::open(output).unwrap()).unwrap();
+    assert!(
+        package
+            .file_names()
+            .filter_map(Result::ok)
+            .any(|name| name.starts_with("ppt/media/") && name.ends_with(".svg"))
+    );
+}
+
+#[test]
 fn implicit_gradient_stops_agree_in_svg_and_powerpoint() {
     use std::io::{Cursor, Read};
 

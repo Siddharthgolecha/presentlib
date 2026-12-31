@@ -15,7 +15,8 @@ pub use policy::{
     allows_filesystem_assets, allows_scripts, compile_options, limits,
 };
 pub use xml::{
-    invalid_template_part, parse_safe_svg, safe_raster_data_url, safe_svg, validate_package_part,
+    SVG_FALLBACK_ELEMENT_LIMIT, SVG_FALLBACK_PATH_BYTES, invalid_template_part, parse_safe_svg,
+    safe_raster_data_url, safe_svg, svg_fallback_notes, validate_package_part,
     validate_package_part_with_mime, validate_package_relationships,
 };
 
