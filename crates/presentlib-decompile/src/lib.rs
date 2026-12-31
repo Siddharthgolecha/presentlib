@@ -310,7 +310,7 @@ mod tests {
 
     #[test]
     fn custom_shows_survive_native_decompile_and_rebuild() {
-        let deck = parse_deck_str(r##"<deck><slide name="intro"><a href="#show:Executive?return=true"><shape kind="rect" width="100pt" height="40pt"/></a><p><a href="#show:Executive?return=false">Run and continue</a> · <a href="#show:Executive">Run</a></p></slide><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"##, None).unwrap();
+        let deck = parse_deck_str(r##"<deck><slide name="intro"><a href="#show:Executive?return=true"><shape kind="rect" width="100pt" height="40pt" background="#005A9C">Menu</shape></a><p><a href="#show:Executive?return=false">Run and continue</a> · <a href="#show:Executive">Run</a></p></slide><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"##, None).unwrap();
         let pptx = render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap();
         let project = decompile_pptx_bytes(&pptx, &DecompileOptions::default()).unwrap();
         assert!(
