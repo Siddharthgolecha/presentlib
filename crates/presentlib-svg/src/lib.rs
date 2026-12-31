@@ -312,6 +312,22 @@ mod tests {
     }
 
     #[test]
+    fn balanced_heading_renders_separate_svg_lines_without_losing_text() {
+        let html = r#"<deck><style>h1 { width:220pt; height:100pt; font-family:monospace;
+            font-size:16pt; line-height:20pt; text-wrap:balance; }</style><slide>
+            <h1>alpha bravo charlie delta echo foxtrot golf hotel</h1></slide></deck>"#;
+        let deck = parse_deck_str(html, None).unwrap();
+        let laid = layout_deck(&style_deck(&deck));
+        let svg = render_deck_svgs(&laid, SvgOptions::default()).remove(0);
+        assert_eq!(svg.matches("<text ").count(), 3, "{svg}");
+        for word in [
+            "alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
+        ] {
+            assert!(svg.contains(word), "{word} missing from {svg}");
+        }
+    }
+
+    #[test]
     fn text_indent_moves_only_the_first_wrapped_svg_line_and_keeps_text() {
         let render = |text_indent: &str| {
             let html = format!(
