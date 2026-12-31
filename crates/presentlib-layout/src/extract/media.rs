@@ -43,6 +43,7 @@ pub(super) fn image_geometry(
             let placement = ObjectPlacement {
                 fit: object_fit,
                 position,
+                from_end: style.object_position_from_end,
             };
             let (visible, crop) = fit_css_object(bounds, clip, dims, *crop, placement);
             return (Some(visible), crop);

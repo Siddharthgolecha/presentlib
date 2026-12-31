@@ -501,6 +501,8 @@ pub struct ComputedStyle {
     #[serde(default)]
     pub object_position: Option<[Length; 2]>,
     #[serde(default)]
+    pub object_position_from_end: [bool; 2],
+    #[serde(default)]
     pub clip_inset: Option<[Length; 4]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clip_polygon: Vec<[Length; 2]>,
@@ -783,6 +785,7 @@ impl ComputedStyle {
             flip_v: false,
             object_fit: None,
             object_position: None,
+            object_position_from_end: [false; 2],
             clip_inset: None,
             clip_polygon: Vec::new(),
             smartart: None,

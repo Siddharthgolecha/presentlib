@@ -345,6 +345,47 @@ fn css_picture_crop_and_connector_endpoints_remain_native() {
 }
 
 #[test]
+fn edge_relative_picture_position_keeps_asymmetric_crop_in_svg_and_pptx() {
+    let assets = tempfile::tempdir().unwrap();
+    // Asymmetric source dimensions make the crop from the requested edge offsets visible.
+    let image = image::RgbImage::new(240, 120);
+    image.save(assets.path().join("asymmetric.png")).unwrap();
+    let html = r#"<deck><slide padding="0">
+      <img src="asymmetric.png" style="width:100pt;height:70pt;object-fit:none;
+           object-position:right 12pt bottom 8pt" />
+    </slide></deck>"#;
+    let deck = parse_deck_str(html, Some(assets.path())).unwrap();
+    let layout = layout_deck_with(
+        &style_deck(&deck),
+        LayoutOptions {
+            base_dir: Some(assets.path()),
+            ..Default::default()
+        },
+    );
+    let image_node = &layout.slides[0].root.children[0];
+    assert_eq!(image_node.image_content_rect.unwrap().x, 0.0);
+    assert_eq!(image_node.image_content_rect.unwrap().y, 0.0);
+    let [top, right, bottom, left] = image_node.image_src_rect.expect("edge crop");
+    assert!((left - 0.51111114).abs() < 0.0001, "crop {top} {right} {bottom} {left}");
+    assert!((top - 0.31111112).abs() < 0.0001, "crop {top} {right} {bottom} {left}");
+    assert!(right.abs() < 0.0001 && bottom.abs() < 0.0001);
+
+    let previews = render_deck_svgs(
+        &layout,
+        SvgOptions {
+            base_dir: Some(assets.path().to_path_buf()),
+            ..Default::default()
+        },
+    );
+    assert!(previews[0].contains("<image "), "{}", previews[0]);
+    assert!(previews[0].contains("x=\"-92.00\" y=\"-28.00\" width=\"180.00\" height=\"90.00\""), "{}", previews[0]);
+
+    let pptx = render_pptx_bytes(&layout, Some(assets.path())).unwrap();
+    let xml = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(xml.contains(r#"<a:srcRect l="51111" t="31111" r="0" b="0"/>"#), "{xml}");
+}
+
+#[test]
 fn narrow_picture_crop_uses_the_same_source_region_in_svg_and_powerpoint() {
     let base = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let html = r#"

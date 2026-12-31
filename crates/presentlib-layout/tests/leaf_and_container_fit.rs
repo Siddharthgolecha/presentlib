@@ -7,6 +7,32 @@ fn layout(html: &str) -> LayoutDeck {
 }
 
 #[test]
+fn css_object_position_accepts_edge_offsets_and_keeps_transform_origin_pair_semantics() {
+    let laid = layout(
+        r#"<deck><style>
+            slide { padding: 0 }
+            #photo { width: 100pt; height: 100pt; object-fit: none;
+                     object-position: right 12pt bottom 8pt }
+            #origin { transform-origin: right 12pt; transform: rotate(90deg) }
+        </style><slide>
+            <img id="photo" src="missing-aspect-ratio.png" />
+            <box id="origin" width="100pt" height="100pt" />
+        </slide></deck>"#,
+    );
+    let image = &laid.slides[0].root.children[0];
+    assert_eq!(image.style.object_position, Some([
+        presentlib_ir::Length::Pt(12.0),
+        presentlib_ir::Length::Pt(8.0),
+    ]));
+    assert_eq!(image.style.object_position_from_end, [true, true]);
+    let origin = &laid.slides[0].root.children[1];
+    assert_eq!(origin.style.transform_origin, Some([
+        presentlib_ir::Length::Percent(100.0),
+        presentlib_ir::Length::Pt(12.0),
+    ]));
+}
+
+#[test]
 fn padded_text_and_shape_match_a_padded_box() {
     let laid = layout(
         r#"<deck><slide><row align="start">
