@@ -322,9 +322,9 @@ fn native_corner_gradient_uses_slide_and_codeblock_dimensions() {
     ] {
         let html = format!(
             r#"<deck size="400x200"><style>
-            slide {{ padding: 0; background: linear-gradient(to {corner}, red, blue); }}
+            slide {{ padding: 0; background: linear-gradient(to {corner}, #ff0000, #0000ff); }}
             codeblock {{ width: 240pt; height: 120pt; flex-shrink: 0;
-                         background: linear-gradient(to {corner}, red, blue); }}
+                         background: linear-gradient(to {corner}, #ff0000, #0000ff); }}
         </style><slide><codeblock>let value = 1;</codeblock></slide></deck>"#
         );
         let deck = layout(&html, &assets);
