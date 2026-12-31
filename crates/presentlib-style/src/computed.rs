@@ -123,6 +123,14 @@ pub enum IntrinsicSize {
     FitContent(Length),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct PictureEllipseClip {
+    pub radii: [Length; 2],
+    pub circle: bool,
+    pub center: [Length; 2],
+    pub center_from_end: [bool; 2],
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GridLine {
@@ -515,6 +523,8 @@ pub struct ComputedStyle {
     pub clip_inset: Option<[Length; 4]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub clip_polygon: Vec<[Length; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clip_ellipse: Option<PictureEllipseClip>,
     /// Optional CSS-triggered SmartArt conversion (e.g. `smartart: chevron;`).
     pub smartart: Option<String>,
     /// Optional CSS SmartArt QuickStyle (e.g. `smartart-style: gradient;`).
@@ -801,6 +811,7 @@ impl ComputedStyle {
             object_position_from_end: [false; 2],
             clip_inset: None,
             clip_polygon: Vec::new(),
+            clip_ellipse: None,
             smartart: None,
             smartart_style: None,
             smartart_colors: None,
