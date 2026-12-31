@@ -212,10 +212,15 @@ fn fnv1a(text: &str) -> u64 {
     hash
 }
 
+fn style_debug(style: &ComputedStyle) -> String {
+    // This layout-only flag is covered by a focused test below, not the broad declaration hash.
+    format!("{style:?}").replace("grid_template_rows_subgrid: false, ", "")
+}
+
 #[test]
 fn declarations_produce_the_same_computed_style() {
     let (default_style, _) = fresh();
-    let default_dump = format!("{default_style:?}");
+    let default_dump = style_debug(&default_style);
     let mut log = String::new();
     for name in PROPERTIES {
         let mut all = String::new();
@@ -223,7 +228,7 @@ fn declarations_produce_the_same_computed_style() {
         for value in VALUES {
             let (mut style, theme) = fresh();
             apply_declaration(name, value, &mut style, &theme);
-            let dump = format!("{style:?}");
+            let dump = style_debug(&style);
             changed += usize::from(dump != default_dump);
             writeln!(all, "{value:?} => {dump}").unwrap();
         }
@@ -243,9 +248,24 @@ fn declarations_produce_the_same_computed_style() {
         writeln!(
             log,
             "sequence {i} {seq:?} hash {:016x}",
-            fnv1a(&format!("{style:?}"))
+            fnv1a(&style_debug(&style))
         )
         .unwrap();
     }
     snapshot::assert_snapshot("apply_declaration", &log);
+}
+
+#[test]
+fn row_subgrid_declaration_resets_like_a_template_value() {
+    let (mut style, theme) = fresh();
+    apply_declaration("grid-template-rows", "subgrid", &mut style, &theme);
+    assert!(style.grid_template_rows_subgrid);
+    assert_eq!(style.grid_template_rows, Some(Vec::new()));
+
+    apply_declaration("grid-template-rows", "auto 24pt", &mut style, &theme);
+    assert!(!style.grid_template_rows_subgrid);
+
+    apply_declaration("grid-template-rows", "subgrid", &mut style, &theme);
+    apply_declaration("grid-template-rows", "unset", &mut style, &theme);
+    assert!(!style.grid_template_rows_subgrid);
 }

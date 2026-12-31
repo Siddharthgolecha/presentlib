@@ -385,6 +385,9 @@ pub struct ComputedStyle {
     /// `grid-template-columns: subgrid`; expanded against the parent grid by layout.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub grid_template_columns_subgrid: bool,
+    /// `grid-template-rows: subgrid`; expanded against the parent grid by layout.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub grid_template_rows_subgrid: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_template_columns_repeat: Option<GridAutoRepeat>,
 
@@ -747,6 +750,7 @@ impl ComputedStyle {
             grid_span: 1,
             grid_template_columns: None,
             grid_template_columns_subgrid: false,
+            grid_template_rows_subgrid: false,
             grid_template_columns_repeat: None,
             flex_wrap_reverse: Default::default(),
             flex_basis: Default::default(),

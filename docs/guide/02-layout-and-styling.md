@@ -304,7 +304,7 @@ You can define track sizing in CSS with `fr` fraction weights, fixed lengths, pe
 ![Slide 3 of the layout deck: a tall World panel with four headline figures beside four bar-list panels for access to electricity, rural access, internet use and people without electricity, with Sub-Saharan Africa in orange and the other regions in grey](../images/guide/02-layout-and-styling/grid-layout.png)
 *Slide 3: a dashboard placed with `grid-template-areas`. The title states the finding: 88% of people without electricity live in Sub-Saharan Africa.*
 
-### Column subgrids
+### Subgrids
 
 Use `grid-template-columns: subgrid` when a grid item spans multiple columns and its children should align with those same columns. The child inherits the column gap. Its contents can contribute to the parent's intrinsic track sizes; its row sizing stays independent.
 
@@ -319,7 +319,21 @@ Use `grid-template-columns: subgrid` when a grid item spans multiple columns and
 </grid>
 ```
 
-Only explicit parent columns are supported. Row subgrids, subgrid line names, leading implicit parent columns, and horizontal padding, borders or margins on the subgrid itself are not supported. Put horizontal decoration on its children instead.
+Column subgrids require explicit parent columns. They do not support subgrid line names, leading implicit parent columns, or horizontal padding, borders or margins on the subgrid itself. Put horizontal decoration on its children instead.
+
+For aligned rows, use `grid-template-rows: subgrid` on a direct grid child that spans explicit parent rows. The child inherits those row sizes and the parent's row gap; its descendants contribute their intrinsic heights to the matching parent rows.
+
+```html
+<grid style="grid-template-columns: 1fr 1fr; grid-template-rows: max-content max-content max-content; row-gap: 10pt">
+  <box style="display:grid; grid-template-rows:subgrid; grid-row:1 / 4; grid-column:1">
+    <box style="grid-row:1"><p>Short label</p></box>
+    <box style="grid-row:3"><p>A taller explanation that determines the third row</p></box>
+  </box>
+  <box style="grid-row:2; grid-column:2"><p>Content in the otherwise empty second row</p></box>
+</grid>
+```
+
+Row subgrids require explicit parent rows; auto-repeat parent rows, leading implicit parent rows, and vertical padding, borders or margins on the subgrid itself are unsupported. Put vertical decoration on its children. Combining row and column subgrid on the same element is unsupported; mixed row and column subgrid layouts have not been verified.
 
 ---
 

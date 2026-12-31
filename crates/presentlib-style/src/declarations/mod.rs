@@ -168,6 +168,7 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
         "grid-template-rows" => {
             style.grid_template_rows = unset.grid_template_rows.clone();
             style.grid_template_rows_repeat = unset.grid_template_rows_repeat.clone();
+            style.grid_template_rows_subgrid = unset.grid_template_rows_subgrid;
         }
         "grid-auto-columns" => style.grid_auto_columns.clone_from(&unset.grid_auto_columns),
         "grid-auto-rows" => style.grid_auto_rows.clone_from(&unset.grid_auto_rows),

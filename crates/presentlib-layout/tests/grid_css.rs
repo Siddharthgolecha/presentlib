@@ -302,14 +302,59 @@ fn column_subgrid_descendants_contribute_intrinsic_track_sizes() {
 }
 
 #[test]
-fn unsupported_column_subgrid_contexts_report_advisories() {
+fn row_subgrid_inherits_spanned_rows_and_gap_with_sparse_descendants() {
+    let parent = first_container(
+        r#"<deck><style>
+        #parent { display:grid; width:300pt; grid-template-columns:150pt 150pt;
+                  grid-template-rows:max-content max-content max-content; row-gap:10pt; }
+        #subgrid { display:grid; grid-template-rows:subgrid; grid-row:1/4; grid-column:1;
+                   row-gap:90pt; }
+        #short { grid-row:1; height:21pt; }
+        #tall { grid-row:3; height:55pt; }
+        #middle { grid-row:2; grid-column:2; height:35pt; }
+        </style><slide>
+        <box id="parent">
+            <box id="subgrid"><box id="short"></box><box id="tall"></box></box>
+            <box id="middle"></box>
+        </box></slide></deck>"#,
+    );
+    let subgrid = &parent.children[0];
+    let middle = &parent.children[1];
+    assert_close(
+        subgrid.children[0].rect.y,
+        subgrid.rect.y,
+        "first inherited row",
+    );
+    assert_close(
+        middle.rect.y - subgrid.rect.y,
+        31.0,
+        "second row with parent gap",
+    );
+    assert_close(
+        subgrid.children[1].rect.y - middle.rect.y,
+        45.0,
+        "sparse third row with inherited gap",
+    );
+    assert_close(
+        subgrid.children[1].rect.height,
+        55.0,
+        "third row intrinsic height",
+    );
+    assert!(
+        parent.rect.height >= 131.0,
+        "parent retained all three row tracks"
+    );
+}
+
+#[test]
+fn unsupported_subgrid_contexts_report_advisories() {
     let laid = layout_deck(&style_deck(
         &parse_deck_str(
             r#"<deck><slide>
             <box style="display:grid">
                 <box style="display:grid; grid-template-columns:subgrid"><p>content</p></box>
             </box>
-            <grid style="grid-template-rows:subgrid"></grid>
+            <box style="display:grid; grid-template-rows:subgrid"></box>
             </slide></deck>"#,
             None,
         )
@@ -323,6 +368,6 @@ fn unsupported_column_subgrid_contexts_report_advisories() {
     assert!(laid.diagnostics.iter().any(|diagnostic| {
         diagnostic
             .message
-            .contains("unsupported CSS declaration `grid-template-rows: subgrid`")
+            .contains("row subgrid requires a parent grid with explicit rows")
     }));
 }
