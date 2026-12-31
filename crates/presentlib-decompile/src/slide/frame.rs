@@ -87,6 +87,7 @@ fn parse_table_frame(
         ctx.theme,
         scope.inheritance.clr_map_override.as_ref(),
         scope.rels,
+        ctx.custom_show_names,
     );
     ctx.stats.tables += 1;
     Ok(ElementPayload::Table(parsed))

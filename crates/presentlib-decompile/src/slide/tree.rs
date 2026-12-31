@@ -7,6 +7,7 @@ use super::sp::parse_sp;
 use super::transform::GroupTransform;
 use super::types::ParsedElement;
 use crate::xml_util::XmlNode;
+use presentlib_ir::links::{format_custom_show_href, parse_custom_show_action};
 
 pub(super) fn parse_sp_tree_children(
     container: &XmlNode,
@@ -80,7 +81,7 @@ pub(super) fn parse_sp_tree_children(
                 continue;
             }
             if let Some(props) = child.children_elements().find_map(|nv| nv.child("cNvPr")) {
-                apply_non_visual_props(&mut element, props, scope);
+                apply_non_visual_props(&mut element, props, scope, ctx.custom_show_names);
             }
             element.style.placeholder = binding;
             out.push(element);
@@ -100,7 +101,12 @@ pub(super) fn parse_sp_tree_children(
 }
 
 /// Copy alt text, decorative flag, tooltip and link target from `p:cNvPr` onto the element style.
-fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &SlideScope<'_>) {
+fn apply_non_visual_props(
+    element: &mut ParsedElement,
+    props: &XmlNode,
+    scope: &SlideScope<'_>,
+    custom_show_names: &std::collections::HashMap<usize, String>,
+) {
     element.style.morph_id = props
         .attr("name")
         .and_then(|name| name.strip_prefix("!!"))
@@ -129,7 +135,17 @@ fn apply_non_visual_props(element: &mut ParsedElement, props: &XmlNode, scope: &
             .attr("tooltip")
             .filter(|t| !t.trim().is_empty())
             .map(String::from);
-        if let Some(rid) = hlink.attr_local("id")
+        let custom_show_href = hlink
+            .attr("action")
+            .and_then(parse_custom_show_action)
+            .and_then(|(id, show_and_return)| {
+                custom_show_names
+                    .get(&id)
+                    .map(|name| format_custom_show_href(name, show_and_return))
+            });
+        if custom_show_href.is_some() {
+            element.style.href = custom_show_href;
+        } else if let Some(rid) = hlink.attr_local("id")
             && let Some(rel) = scope.rels.get(rid)
         {
             if rel.rel_type.ends_with("/hyperlink")

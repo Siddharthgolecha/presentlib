@@ -199,7 +199,7 @@ Declare variables in a `:root` rule:
 | `align-content` | Like `justify-content`, plus `stretch` | Aligns Grid tracks or wrapped Flexbox lines. |
 | `justify-items`, `justify-self` | Like `align-items` and `align-self` | Grid inline-axis alignment. |
 | `gap`, `row-gap`, `column-gap` | Lengths or percentages | `gap` accepts one value or row and column values. |
-| `grid-template-columns`, `grid-template-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat()` | `repeat(auto-fit, minmax(160pt, 1fr))` collapses empty tracks. `auto-fill` keeps them. Each track on an axis with auto-repeat needs a fixed length or percentage in at least one size bound. |
+| `grid-template-columns`, `grid-template-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, `repeat()`, or `subgrid` | `repeat(auto-fit, minmax(160pt, 1fr))` collapses empty tracks. `auto-fill` keeps them. Each track on an axis with auto-repeat needs a fixed length or percentage in at least one size bound. |
 | `grid-auto-columns`, `grid-auto-rows` | Length, percentage, `fr`, intrinsic size, `minmax()`, or `repeat(N, tracks)` | Sets implicit track sizes. |
 | `grid-row`, `grid-column`, `grid-row-start`, `grid-row-end`, `grid-column-start`, `grid-column-end` | Numbered lines, `span N`, `auto` | Negative indices count from the end of the explicit grid. |
 | `grid-template-areas`, `grid-area` | Quoted rows and area names, or numbered placement for `grid-area` | Areas must be rectangular. |
@@ -207,7 +207,7 @@ Declare variables in a `:root` rule:
 
 Grid columns and spans can also be set with HTML attributes: `<grid columns="3">` and `span="2"` on a child.
 
-`grid-template-columns: subgrid` shares the portion of the explicit parent grid spanned by a direct grid child. See [Column subgrids](guide/02-layout-and-styling.md#column-subgrids) for the supported subset.
+`grid-template-columns: subgrid` and `grid-template-rows: subgrid` share the corresponding tracks of an explicit parent grid spanned by a direct grid child. See [Subgrids](guide/02-layout-and-styling.md#subgrids) for the supported subsets.
 
 An explicit `auto` track retains the PresentLib shorthand for one fraction. In `minmax()`, `auto` is intrinsic.
 
@@ -293,6 +293,7 @@ Local `.ttf`/`.otf` files are loaded into the layout engine so text is measured 
 | `line-clamp` | Positive line count or `none` | Limit a fixed-width text box to the given number of lines. Shortened runs remain editable; the HTML keeps the full text. `-webkit-line-clamp` is not accepted. Clamping works on single-column, unrotated text and warns elsewhere. Text that is actually shortened produces a warning, so `--strict` fails: clamp only where losing the end of the text is acceptable. Not inherited. |
 | `white-space` | `normal`, `nowrap`, `pre`, `pre-wrap`, `pre-line` | Native text boxes retain the text and explicit line breaks. Inherited. |
 | `text-align` | `left`, `center`, `right`, `start`, `end`, `justify` | Inherited. `start` and `end` follow the text direction. |
+| `text-indent` | Signed length or percentage | Inherited. Applies to ordinary text boxes and labeled shapes, not list items. Percentages resolve against the text box width. PowerPoint keeps the first-line indent editable. SVG shifts the first line, while preview wrapping still uses the full text box width, so wrapped lines can differ from PowerPoint. |
 | `text-warp` | Native preset such as `arch-up` or `arch-down` | PowerPoint renders the warp; previews show unwarped text. |
 | `text-warp-adjustment` | Named guide percentages such as `adj=42%` | Preserves editable PowerPoint warp guides. |
 | `vertical-align` | `top`, `middle` (`center`), `bottom` | Position of text inside its box. Inherited. |

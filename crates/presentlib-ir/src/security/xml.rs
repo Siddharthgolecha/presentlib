@@ -428,6 +428,7 @@ fn safe_powerpoint_action(action: &str) -> bool {
     ]
     .iter()
     .any(|allowed| action.eq_ignore_ascii_case(allowed))
+        || crate::links::parse_custom_show_action(action).is_some()
 }
 
 fn is_forbidden_mime(mime: &str) -> bool {
@@ -521,6 +522,14 @@ mod tests {
         assert!(validate_package_part(
             "ppt/slides/slide1.xml",
             drawing("ppaction://hlinksldjump").as_bytes()
+        ));
+        assert!(validate_package_part(
+            "ppt/slides/slide1.xml",
+            drawing("ppaction://customshow?id=8&amp;return=true").as_bytes()
+        ));
+        assert!(!validate_package_part(
+            "ppt/slides/slide1.xml",
+            drawing("ppaction://customshow?id=8&amp;macro=run").as_bytes()
         ));
         assert!(!validate_package_part(
             "ppt/slides/slide1.xml",

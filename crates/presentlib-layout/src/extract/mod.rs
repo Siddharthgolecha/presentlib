@@ -196,6 +196,20 @@ pub(crate) fn extract_layout_node(
     let (image_content_rect, image_src_rect) =
         media::image_geometry(cx, styled, rect, style.padding);
     let mut node = styled.node.clone();
+    let flow = presentlib_ir::native_text::TextFlow::from_attrs(&node.attrs);
+    let indent_basis = if flow.rotation.is_some() {
+        text_layout.size.height - text_layout.padding.top - text_layout.padding.bottom
+    } else {
+        text_layout.size.width - text_layout.padding.left - text_layout.padding.right
+    };
+    if matches!(
+        &node.kind,
+        NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }
+    ) && let Some(indent) = checks::resolved_text_indent(&style, indent_basis)
+    {
+        node.attrs
+            .insert("first-line-indent".into(), format!("{indent}pt"));
+    }
     if style.clip_ellipse.is_some() || !style.clip_polygon.is_empty() {
         let picture = image_content_rect.unwrap_or(rect);
         let mask = match style.clip_ellipse {

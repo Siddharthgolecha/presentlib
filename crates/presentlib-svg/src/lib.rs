@@ -312,6 +312,42 @@ mod tests {
     }
 
     #[test]
+    fn text_indent_moves_only_the_first_wrapped_svg_line_and_keeps_text() {
+        let render = |text_indent: &str| {
+            let html = format!(
+                "<deck><slide><p style=\"width: 100pt; text-indent: {text_indent};\">Accessible label stays complete as this ordinary paragraph wraps across several visual lines.</p></slide></deck>"
+            );
+            let deck = parse_deck_str(&html, None).unwrap();
+            let laid = layout_deck(&style_deck(&deck));
+            render_deck_svgs(&laid, SvgOptions::default()).remove(0)
+        };
+        let plain = render("0pt");
+        let indented = render("14pt");
+        let text_xs = |svg: &str| {
+            svg.match_indices("<text x=\"")
+                .map(|(index, marker)| {
+                    let start = index + marker.len();
+                    let end = svg[start..].find('"').expect("text x attribute end") + start;
+                    svg[start..end].parse::<f32>().expect("numeric text x")
+                })
+                .collect::<Vec<_>>()
+        };
+        let plain_xs = text_xs(&plain);
+        let indented_xs = text_xs(&indented);
+
+        assert!(plain_xs.len() > 1, "expected wrapped SVG lines: {plain}");
+        assert_eq!(indented_xs.len(), plain_xs.len());
+        assert!((indented_xs[0] - plain_xs[0] - 14.0).abs() < 0.02);
+        for (plain_x, indented_x) in plain_xs.iter().skip(1).zip(&indented_xs[1..]) {
+            assert!((indented_x - plain_x).abs() < 0.02);
+        }
+        for word in ["Accessible", "label", "stays", "complete"] {
+            assert!(plain.contains(word));
+            assert!(indented.contains(word));
+        }
+    }
+
+    #[test]
     fn preview_budget_applies_to_the_complete_deck() {
         let html = "<deck><slide><p>Agenda</p></slide><slide><p>Schedule</p></slide></deck>";
         let deck = parse_deck_str(html, None).unwrap();

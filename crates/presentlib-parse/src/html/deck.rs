@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use presentlib_ir::{
     CustomShow, Deck, Diagnostic, Node, NodeKind, NoteBlock, RawElement as Element,
     RawNode as DomNode, RichSpan, Slide, SlideAdvance, SlideLayoutDef, SlideSection, Stylesheet,
-    Theme, Transition, security,
+    Theme, Transition, links::parse_custom_show_href, security,
 };
 
 use crate::ParseError;
@@ -89,29 +89,45 @@ pub(super) fn collect_deck_items(
         }
         ctx.deck.custom_shows.push(CustomShow { name, slides });
     }
-    for (slide_index, slide) in ctx.deck.slides.iter().enumerate() {
-        if slide_custom_show_link(&slide.root).is_some() {
+    let mut links = Vec::new();
+    collect_custom_show_hrefs(nodes, &mut links);
+    for (href, line, col) in links {
+        let link = parse_custom_show_href(&href)
+            .expect("only #show: links are collected")
+            .map_err(|message| ParseError::Html {
+                line,
+                col,
+                message: format!("invalid custom-show link '{href}': {message}"),
+            })?;
+        if !ctx
+            .deck
+            .custom_shows
+            .iter()
+            .any(|show| show.name.eq_ignore_ascii_case(&link.name))
+        {
             return Err(ParseError::Html {
-                line: 1,
-                col: 1,
-                message: format!(
-                    "hyperlinks to custom shows are unsupported (slide {})",
-                    slide_index + 1
-                ),
+                line,
+                col,
+                message: format!("custom-show link references unknown show '{}'", link.name),
             });
         }
     }
     Ok(())
 }
 
-fn slide_custom_show_link(node: &Node) -> Option<&str> {
-    if let Some(href) = node.href.as_deref()
-        && let Some(key) = href.strip_prefix('#')
-        && let Some(name) = key.strip_prefix("show:")
-    {
-        return (!name.is_empty()).then_some(name);
+fn collect_custom_show_hrefs(nodes: &[DomNode], links: &mut Vec<(String, usize, usize)>) {
+    for node in nodes {
+        if let DomNode::Element(el) = node {
+            if let Some(href) = el
+                .attrs
+                .get("href")
+                .filter(|href| href.starts_with("#show:"))
+            {
+                links.push((href.clone(), el.span.line, el.span.col));
+            }
+            collect_custom_show_hrefs(&el.children, links);
+        }
     }
-    node.children().iter().find_map(slide_custom_show_link)
 }
 
 fn collect_deck_nodes(nodes: &[DomNode], ctx: &mut DeckCollectCtx<'_>) -> Result<(), ParseError> {

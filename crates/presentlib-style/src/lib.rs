@@ -98,6 +98,49 @@ mod tests {
     }
 
     #[test]
+    fn text_indent_resolves_signed_lengths_and_inherits_through_the_cascade() {
+        let mut sheet = Stylesheet::default();
+        sheet
+            .rules
+            .push(class_rule("outer", vec![decl("text-indent", "2em")], 0));
+        sheet
+            .rules
+            .push(class_rule("negative", vec![decl("text-indent", "-8px")], 1));
+        sheet.rules.push(class_rule(
+            "initial",
+            vec![decl("text-indent", "initial")],
+            2,
+        ));
+
+        let text = |class: &str| {
+            let mut node = Node::new(
+                "p",
+                NodeKind::Text {
+                    paragraphs: vec![vec![presentlib_ir::RichSpan::plain("sample")]],
+                    text_style: None,
+                    wrap: true,
+                    autofit: false,
+                },
+            );
+            node.classes.push(class.into());
+            node
+        };
+        let mut parent = Node::new(
+            "box",
+            NodeKind::Column {
+                children: vec![text("inherited"), text("negative"), text("initial")],
+            },
+        );
+        parent.classes.push("outer".into());
+
+        let styled = style_deck(&deck_with_sheet(sheet, parent));
+        let children = &styled.slides[0].root.children[0].children;
+        assert_eq!(children[0].style.text_indent, Some(Length::Pt(28.0)));
+        assert_eq!(children[1].style.text_indent, Some(Length::Pt(-6.0)));
+        assert_eq!(children[2].style.text_indent, Some(Length::Pt(0.0)));
+    }
+
+    #[test]
     fn layer_order_precedes_specificity_and_reverses_for_important_rules() {
         let style_color = |important| {
             let mut sheet = Stylesheet {
@@ -578,6 +621,7 @@ mod tests {
             ("z-index", "bogus"),
             ("margin", "1pt 2pt 3pt 4pt 5pt"),
             ("padding-top", "bogus"),
+            ("text-indent", "auto"),
         ] {
             assert!(
                 !cascade::supports_condition(
@@ -630,6 +674,8 @@ mod tests {
             ("z-index", "12"),
             ("z-index", "auto"),
             ("margin", "1pt 2pt"),
+            ("text-indent", "-8pt"),
+            ("text-indent", "10%"),
             ("box-sizing", "border-box"),
         ] {
             assert!(

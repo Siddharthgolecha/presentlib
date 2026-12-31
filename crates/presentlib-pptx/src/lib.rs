@@ -19,7 +19,7 @@ use std::io::Write;
 use std::path::Path;
 
 use cosmic_text::FontSystem;
-use presentlib_ir::{AssetProvider, AssetSource, NodeKind, ZoomKind};
+use presentlib_ir::{AssetProvider, AssetSource, CustomShow, NodeKind, ZoomKind};
 use presentlib_layout::{LayoutDeck, LayoutNode, LayoutSlide};
 use thiserror::Error;
 
@@ -83,6 +83,7 @@ pub fn render_declared_layouts(
         .as_deref()
         .map_or(0, |t| t.max_media_index);
     let slide_targets = HashMap::new();
+    let custom_show_targets = HashMap::new();
     let mut layouts = Vec::with_capacity(deck.layouts.len());
     for layout in &deck.layouts {
         if presentlib_layout::contains_zoom(&layout.root) {
@@ -101,6 +102,7 @@ pub fn render_declared_layouts(
                 theme: &deck.theme,
                 assets: source,
                 slide_targets: &slide_targets,
+                custom_show_targets: &custom_show_targets,
             },
             &mut parts,
         );
@@ -228,13 +230,20 @@ pub fn render_pptx_bytes_with(
     }
     let mut parts = new_package_parts(deck, &zoom_svg, font_system)?;
     let slide_targets = build_slide_targets(&deck.slides);
+    let custom_show_targets = build_custom_show_targets(&deck.custom_shows);
 
-    let (layouts, layout_num_by_name) =
-        render_custom_layouts(deck, source, &slide_targets, &mut parts);
+    let (layouts, layout_num_by_name) = render_custom_layouts(
+        deck,
+        source,
+        &slide_targets,
+        &custom_show_targets,
+        &mut parts,
+    );
     let slides = render_slides(
         deck,
         source,
         &slide_targets,
+        &custom_show_targets,
         &layout_num_by_name,
         &mut parts,
     );
@@ -315,6 +324,7 @@ fn render_custom_layouts<'a>(
     deck: &'a LayoutDeck,
     assets: AssetSource<'_>,
     slide_targets: &HashMap<String, usize>,
+    custom_show_targets: &HashMap<String, usize>,
     parts: &mut PackageParts,
 ) -> (Vec<RenderedPart>, HashMap<&'a str, usize>) {
     let mut layout_num_by_name: HashMap<&str, usize> = HashMap::new();
@@ -331,6 +341,7 @@ fn render_custom_layouts<'a>(
                     theme: &deck.theme,
                     assets,
                     slide_targets,
+                    custom_show_targets,
                 },
                 parts,
             ));
@@ -343,6 +354,7 @@ fn render_slides(
     deck: &LayoutDeck,
     assets: AssetSource<'_>,
     slide_targets: &HashMap<String, usize>,
+    custom_show_targets: &HashMap<String, usize>,
     layout_num_by_name: &HashMap<&str, usize>,
     parts: &mut PackageParts,
 ) -> Vec<RenderedSlide> {
@@ -358,10 +370,20 @@ fn render_slides(
                     theme: slide.theme_or(&deck.theme),
                     assets,
                     slide_targets,
+                    custom_show_targets,
                 },
                 parts,
             )
         })
+        .collect()
+}
+
+/// Map custom-show names to the one-based IDs used in `p:custShow/@id`.
+fn build_custom_show_targets(shows: &[CustomShow]) -> HashMap<String, usize> {
+    shows
+        .iter()
+        .enumerate()
+        .map(|(index, show)| (show.name.to_ascii_lowercase(), index + 1))
         .collect()
 }
 

@@ -36,6 +36,8 @@ struct LayoutEntry {
     node: presentlib_ir::Node,
     subgrid_columns: bool,
     explicit_columns: bool,
+    subgrid_rows: bool,
+    explicit_rows: bool,
     grid_info: Option<DetailedGridInfo<String>>,
     intrinsic: IntrinsicConstraints,
     cache: Cache,
@@ -52,6 +54,8 @@ struct SubtreeSnapshot {
     node: presentlib_ir::Node,
     subgrid_columns: bool,
     explicit_columns: bool,
+    subgrid_rows: bool,
+    explicit_rows: bool,
 }
 
 #[derive(Clone)]
@@ -100,6 +104,8 @@ impl LayoutTree {
         node: presentlib_ir::Node,
         subgrid_columns: bool,
         explicit_columns: bool,
+        subgrid_rows: bool,
+        explicit_rows: bool,
     ) -> NodeId {
         let id = NodeId::from(self.nodes.len());
         self.nodes.push(LayoutEntry {
@@ -110,6 +116,8 @@ impl LayoutTree {
             node,
             subgrid_columns,
             explicit_columns,
+            subgrid_rows,
+            explicit_rows,
             grid_info: None,
             intrinsic,
             cache: Cache::new(),
@@ -166,9 +174,10 @@ impl LayoutTree {
         }
 
         let mut issues = Vec::new();
-        self.collect_subgrid_context_issues(root, false, false, &mut issues);
+        self.collect_subgrid_context_issues(root, false, false, false, &mut issues);
         let mut proxy_work = MAX_SUBGRID_PROXY_NODE_WORK;
         self.add_subgrid_contributions(root, &mut issues, &mut proxy_work);
+        self.add_row_subgrid_contributions(root, &mut issues, &mut proxy_work);
         if self.has_extra_children(root) {
             self.clear_layout_cache();
             self.compute_root(root, space, &mut measurer, rounded);
@@ -432,6 +441,8 @@ impl LayoutTree {
                 entry.node.clone(),
                 entry.subgrid_columns,
                 entry.explicit_columns,
+                entry.subgrid_rows,
+                entry.explicit_rows,
             );
             target.entry_mut(copied).extra_children = extra_children;
             copied
@@ -464,6 +475,8 @@ impl LayoutTree {
             node: entry.node.clone(),
             subgrid_columns: entry.subgrid_columns,
             explicit_columns: entry.explicit_columns,
+            subgrid_rows: entry.subgrid_rows,
+            explicit_rows: entry.explicit_rows,
         }
     }
 
@@ -486,6 +499,8 @@ impl LayoutTree {
             snapshot.node,
             snapshot.subgrid_columns,
             snapshot.explicit_columns,
+            snapshot.subgrid_rows,
+            snapshot.explicit_rows,
         );
         self.entry_mut(id).extra_children = extra_children;
         id
@@ -694,11 +709,205 @@ impl LayoutTree {
         work
     }
 
+    fn add_row_subgrid_contributions(
+        &mut self,
+        root: NodeId,
+        issues: &mut Vec<SubgridIssue>,
+        proxy_work: &mut usize,
+    ) {
+        let child_ids = self.children(root).to_vec();
+        for child in child_ids {
+            self.add_row_subgrid_contributions(child, issues, proxy_work);
+        }
+        if self.entry(root).style.display != Display::Grid {
+            return;
+        }
+        if !self.entry(root).explicit_rows {
+            for child in self.children(root).iter().copied() {
+                if self.entry(child).subgrid_rows {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(child).node,
+                        "row subgrid requires explicit parent rows",
+                    );
+                }
+            }
+            return;
+        }
+        let Some(parent_info) = self.entry(root).grid_info.clone() else {
+            return;
+        };
+        if parent_info.rows.negative_implicit_tracks != 0 {
+            for child in self.children(root).iter().copied() {
+                if self.entry(child).subgrid_rows {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(child).node,
+                        "row subgrid does not support leading implicit parent rows",
+                    );
+                }
+            }
+            return;
+        }
+
+        let in_flow = self.in_flow_children(root);
+        let resolved_columns: Option<Vec<_>> = in_flow
+            .iter()
+            .zip(parent_info.items.iter())
+            .map(|(_, placement)| {
+                grid_lines_with_implicit_offset(
+                    placement.column_start,
+                    placement.column_end,
+                    parent_info.columns.negative_implicit_tracks,
+                    parent_info.columns.explicit_tracks,
+                )
+            })
+            .collect();
+        let Some(resolved_columns) = resolved_columns.filter(|cols| cols.len() == in_flow.len())
+        else {
+            for child in self.children(root).iter().copied() {
+                if self.entry(child).subgrid_rows {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(child).node,
+                        "row subgrid cannot preserve resolved parent column placements",
+                    );
+                }
+            }
+            return;
+        };
+
+        let mut additions = Vec::new();
+        for child in self.children(root).to_vec() {
+            if !self.entry(child).subgrid_rows
+                || self.entry(child).subgrid_columns
+                || self.entry(child).style.display != Display::Grid
+            {
+                continue;
+            }
+            let Some(parent_item_index) = in_flow.iter().position(|id| *id == child) else {
+                continue;
+            };
+            let Some(parent_placement) = parent_info.items.get(parent_item_index) else {
+                push_subgrid_issue(
+                    issues,
+                    &self.entry(child).node,
+                    "row subgrid could not resolve its parent grid placement",
+                );
+                continue;
+            };
+            if !valid_explicit_row_range(
+                &parent_info,
+                parent_placement.row_start,
+                parent_placement.row_end,
+            ) {
+                push_subgrid_issue(
+                    issues,
+                    &self.entry(child).node,
+                    "row subgrid must span explicit rows of its parent grid",
+                );
+                continue;
+            }
+            if self.children(child).is_empty() {
+                continue;
+            }
+            if has_vertical_box_edges(self.layout(child)) {
+                push_subgrid_issue(
+                    issues,
+                    &self.entry(child).node,
+                    "row subgrid with vertical padding, border, or margin is unsupported",
+                );
+                continue;
+            }
+            let Some(subgrid_info) = self.entry(child).grid_info.clone() else {
+                push_subgrid_issue(
+                    issues,
+                    &self.entry(child).node,
+                    "row subgrid could not resolve its descendant placements",
+                );
+                continue;
+            };
+            let subgrid_children = self.in_flow_children(child);
+            if subgrid_info.items.len() < subgrid_children.len() {
+                push_subgrid_issue(
+                    issues,
+                    &self.entry(child).node,
+                    "row subgrid descendant placement details are incomplete",
+                );
+                continue;
+            }
+            for (descendant, placement) in
+                subgrid_children.into_iter().zip(subgrid_info.items.iter())
+            {
+                if !valid_explicit_row_range(&subgrid_info, placement.row_start, placement.row_end)
+                    || placement.row_end > parent_placement.row_end - parent_placement.row_start + 1
+                {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(descendant).node,
+                        "row subgrid descendants must fit within inherited explicit rows",
+                    );
+                    continue;
+                }
+                let row_start = parent_placement.row_start + placement.row_start - 1;
+                let row_end = parent_placement.row_start + placement.row_end - 1;
+                if row_end > parent_info.rows.explicit_tracks + 1 {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(descendant).node,
+                        "row subgrid descendant extends beyond the parent's explicit rows",
+                    );
+                    continue;
+                }
+                let work = self.subtree_work(descendant, *proxy_work);
+                if work > *proxy_work {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(descendant).node,
+                        "row subgrid intrinsic sizing proxy work limit exceeded",
+                    );
+                    continue;
+                }
+                *proxy_work -= work;
+                let mut proxy_style = self.entry(descendant).style.clone();
+                proxy_style.grid_row = grid_lines(row_start, row_end);
+                proxy_style.grid_column = resolved_columns[parent_item_index].clone();
+                let descendant_layout = self.layout(descendant);
+                let mut width = descendant_layout.size.width;
+                if proxy_style.box_sizing == taffy::BoxSizing::ContentBox {
+                    width -= descendant_layout.padding.left
+                        + descendant_layout.padding.right
+                        + descendant_layout.border.left
+                        + descendant_layout.border.right;
+                }
+                proxy_style.size.width = length(width.max(0.0));
+                let snapshot = self.snapshot_subtree(descendant);
+                additions.push((snapshot, proxy_style));
+            }
+        }
+        if !additions.is_empty() {
+            for ((child, placement), column) in in_flow
+                .iter()
+                .zip(parent_info.items.iter())
+                .zip(resolved_columns.iter())
+            {
+                let child_style = &mut self.entry_mut(*child).style;
+                child_style.grid_row = grid_lines(placement.row_start, placement.row_end);
+                child_style.grid_column = column.clone();
+            }
+        }
+        for (snapshot, style) in additions {
+            let proxy = self.append_snapshot(snapshot, Some(style));
+            self.entry_mut(root).extra_children.push(proxy);
+        }
+    }
+
     fn collect_subgrid_context_issues(
         &self,
         id: NodeId,
         parent_is_grid: bool,
         parent_has_explicit_columns: bool,
+        parent_has_explicit_rows: bool,
         issues: &mut Vec<SubgridIssue>,
     ) {
         let entry = self.entry(id);
@@ -723,15 +932,50 @@ impl LayoutTree {
                 );
             }
         }
+        if entry.subgrid_rows {
+            if entry.subgrid_columns {
+                push_subgrid_issue(
+                    issues,
+                    &entry.node,
+                    "combined row and column subgrid is not supported",
+                );
+            } else if entry.style.display != Display::Grid {
+                push_subgrid_issue(
+                    issues,
+                    &entry.node,
+                    "row subgrid requires display:grid and was ignored",
+                );
+            } else if !parent_is_grid {
+                push_subgrid_issue(
+                    issues,
+                    &entry.node,
+                    "row subgrid requires a parent grid with explicit rows",
+                );
+            } else if !parent_has_explicit_rows {
+                push_subgrid_issue(
+                    issues,
+                    &entry.node,
+                    "row subgrid requires explicit parent rows",
+                );
+            }
+        }
         let is_grid = entry.style.display == Display::Grid;
         let has_explicit_columns = entry.explicit_columns;
+        let has_explicit_rows = entry.explicit_rows;
         for child in self.layout_children(id) {
-            self.collect_subgrid_context_issues(child, is_grid, has_explicit_columns, issues);
+            self.collect_subgrid_context_issues(
+                child,
+                is_grid,
+                has_explicit_columns,
+                has_explicit_rows,
+                issues,
+            );
         }
     }
 
     fn contains_subgrid(&self, id: NodeId) -> bool {
         self.entry(id).subgrid_columns
+            || self.entry(id).subgrid_rows
             || self
                 .layout_children(id)
                 .any(|child| self.contains_subgrid(child))
@@ -766,7 +1010,7 @@ impl LayoutTree {
             }
             return;
         };
-        if !self.entry(parent).explicit_columns {
+        if !self.entry(parent).explicit_columns && !self.entry(parent).explicit_rows {
             for child in self.layout_children(parent).collect::<Vec<_>>() {
                 self.resolve_subgrid_children(child, issues, changed);
             }
@@ -774,8 +1018,10 @@ impl LayoutTree {
         }
         let in_flow = self.in_flow_children(parent);
         let children = self.children(parent).to_vec();
-        for child in children {
-            if self.entry(child).subgrid_columns && self.entry(child).style.display == Display::Grid
+        for child in children.iter().copied() {
+            if self.entry(parent).explicit_columns
+                && self.entry(child).subgrid_columns
+                && self.entry(child).style.display == Display::Grid
             {
                 let Some(item_index) = in_flow.iter().position(|id| *id == child) else {
                     continue;
@@ -841,6 +1087,81 @@ impl LayoutTree {
                 {
                     child_style.grid_template_columns = next_tracks;
                     child_style.gap.width = length(inherited_gap);
+                    *changed = true;
+                }
+            }
+        }
+        if self.entry(parent).explicit_rows {
+            for child in children.iter().copied() {
+                if !self.entry(child).subgrid_rows
+                    || self.entry(child).subgrid_columns
+                    || self.entry(child).style.display != Display::Grid
+                {
+                    continue;
+                }
+                let Some(item_index) = in_flow.iter().position(|id| *id == child) else {
+                    continue;
+                };
+                let Some(placement) = parent_info.items.get(item_index) else {
+                    continue;
+                };
+                if !valid_explicit_row_range(&parent_info, placement.row_start, placement.row_end) {
+                    continue;
+                }
+                if has_vertical_box_edges(self.layout(child)) {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(child).node,
+                        "row subgrid with vertical padding, border, or margin is unsupported",
+                    );
+                    continue;
+                }
+                let first = usize::from(placement.row_start - 1);
+                let last = usize::from(placement.row_end - 1);
+                let Some(tracks) = parent_info.rows.positions.get(first..last) else {
+                    push_subgrid_issue(
+                        issues,
+                        &self.entry(child).node,
+                        "row subgrid parent track positions are unavailable",
+                    );
+                    continue;
+                };
+                let heights: Vec<f32> = tracks
+                    .iter()
+                    .map(|track| (track.end - track.start).max(0.0))
+                    .collect();
+                if heights.is_empty() {
+                    continue;
+                }
+                let parent_inner_height = {
+                    let layout = self.layout(parent);
+                    (layout.size.height
+                        - layout.padding.top
+                        - layout.padding.bottom
+                        - layout.border.top
+                        - layout.border.bottom)
+                        .max(0.0)
+                };
+                let inherited_gap = match self.entry(parent).style.gap.height.expand() {
+                    taffy::style::ExpandedLengthPercentage::Length(value) => value,
+                    taffy::style::ExpandedLengthPercentage::Percent(ratio) => {
+                        parent_inner_height * ratio
+                    }
+                    taffy::style::ExpandedLengthPercentage::Calc(handle) => {
+                        self.resolve(handle, parent_inner_height)
+                    }
+                }
+                .max(0.0);
+                let child_style = &mut self.entry_mut(child).style;
+                let next_tracks = heights
+                    .into_iter()
+                    .map(|height| length(height.max(0.0)))
+                    .collect::<Vec<_>>();
+                if child_style.grid_template_rows != next_tracks
+                    || child_style.gap.height != length(inherited_gap)
+                {
+                    child_style.grid_template_rows = next_tracks;
+                    child_style.gap.height = length(inherited_gap);
                     *changed = true;
                 }
             }
@@ -939,6 +1260,13 @@ fn valid_explicit_range(info: &DetailedGridInfo, start: u16, end: u16) -> bool {
         && end <= info.columns.explicit_tracks.saturating_add(1)
 }
 
+fn valid_explicit_row_range(info: &DetailedGridInfo, start: u16, end: u16) -> bool {
+    info.rows.negative_implicit_tracks == 0
+        && start >= 1
+        && end > start
+        && end <= info.rows.explicit_tracks.saturating_add(1)
+}
+
 fn has_horizontal_box_edges(layout: &Layout) -> bool {
     [
         layout.padding.left,
@@ -947,6 +1275,19 @@ fn has_horizontal_box_edges(layout: &Layout) -> bool {
         layout.border.right,
         layout.margin.left,
         layout.margin.right,
+    ]
+    .into_iter()
+    .any(|edge| edge != 0.0)
+}
+
+fn has_vertical_box_edges(layout: &Layout) -> bool {
+    [
+        layout.padding.top,
+        layout.padding.bottom,
+        layout.border.top,
+        layout.border.bottom,
+        layout.margin.top,
+        layout.margin.bottom,
     ]
     .into_iter()
     .any(|edge| edge != 0.0)

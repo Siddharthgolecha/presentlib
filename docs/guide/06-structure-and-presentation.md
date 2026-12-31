@@ -32,7 +32,7 @@ The features in this chapter map to native PowerPoint objects, so they keep work
 | `<section>` | A native PowerPoint section (slide sorter and sidebar) |
 | `<header>`, `<footer>`, `<slide-number />`, `<slide-count />` | Ordinary slide content, plus live number and count fields |
 | `<notes>`, `notes` | The notes pane |
-| `<a href="#name">` | A native slide-jump action |
+| `<a href="#name">` | A native slide-jump action; use [`#show:Name`](../html-reference.md#custom-show) to start a named custom show, with `?return=true` to return afterward |
 | `transition` | A slide transition |
 | CSS `animation` and `animate-sequence` | A native animation timing tree |
 | `transition-sound`, `animation-sound`, `background-audio` | Native transition and effect sounds, and an audio object that plays across slides |

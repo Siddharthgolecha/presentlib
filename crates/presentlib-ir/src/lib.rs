@@ -15,6 +15,7 @@ pub mod freeform;
 pub mod highlight;
 pub mod icons;
 pub mod line_spacing;
+pub mod links;
 pub mod model3d;
 pub mod picture_mask;
 pub mod security;

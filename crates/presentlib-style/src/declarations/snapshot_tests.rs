@@ -213,8 +213,10 @@ fn fnv1a(text: &str) -> u64 {
 }
 
 fn stable_style_dump(style: &ComputedStyle) -> String {
-    // Background-position has focused assertions and should not churn unrelated property hashes.
-    format!("{style:?}").replace(", background_position: [Percent(50.0), Percent(50.0)]", "")
+    format!("{style:?}")
+        .replace(", background_position: [Percent(50.0), Percent(50.0)]", "")
+        .replace("grid_template_rows_subgrid: false, ", "")
+        .replace("text_indent: None, ", "")
 }
 
 #[test]
@@ -253,4 +255,19 @@ fn declarations_produce_the_same_computed_style() {
         .unwrap();
     }
     snapshot::assert_snapshot("apply_declaration", &log);
+}
+
+#[test]
+fn row_subgrid_declaration_resets_like_a_template_value() {
+    let (mut style, theme) = fresh();
+    apply_declaration("grid-template-rows", "subgrid", &mut style, &theme);
+    assert!(style.grid_template_rows_subgrid);
+    assert_eq!(style.grid_template_rows, Some(Vec::new()));
+
+    apply_declaration("grid-template-rows", "auto 24pt", &mut style, &theme);
+    assert!(!style.grid_template_rows_subgrid);
+
+    apply_declaration("grid-template-rows", "subgrid", &mut style, &theme);
+    apply_declaration("grid-template-rows", "unset", &mut style, &theme);
+    assert!(!style.grid_template_rows_subgrid);
 }

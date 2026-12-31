@@ -186,7 +186,19 @@ pub(super) fn check_text_fit(
     Option<Vec<Vec<presentlib_ir::RichSpan>>>,
 ) {
     let mut effective_font_size = styled.style.font_size;
-    let flow = presentlib_ir::native_text::TextFlow::from_attrs(&styled.node.attrs);
+    let mut flow = presentlib_ir::native_text::TextFlow::from_attrs(&styled.node.attrs);
+    let indent_basis = if flow.rotation.is_some() {
+        layout.size.height - layout.padding.top - layout.padding.bottom
+    } else {
+        layout.size.width - layout.padding.left - layout.padding.right
+    };
+    if matches!(
+        &styled.node.kind,
+        NodeKind::Text { .. } | NodeKind::Shape { label: Some(_), .. }
+    ) && let Some(indent) = resolved_text_indent(&styled.style, indent_basis)
+    {
+        flow.indent = indent;
+    }
     let native_flow =
         flow.columns > 1 || flow.rotation.is_some() || flow.margin != 0.0 || flow.indent != 0.0;
     let clamp_requested = styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis
@@ -339,6 +351,17 @@ pub(super) fn check_text_fit(
         );
     }
     (effective_font_size, Some(usage), visible_text)
+}
+
+pub(super) fn resolved_text_indent(
+    style: &presentlib_style::ComputedStyle,
+    width: f32,
+) -> Option<f32> {
+    style
+        .text_indent?
+        .resolve_pt(Some(width.max(0.0)))
+        .filter(|points| points.is_finite())
+        .map(|points| points.clamp(-1000.0, 1000.0))
 }
 
 /// Warn for each axis along which `required` text size exceeds the `inner` box.

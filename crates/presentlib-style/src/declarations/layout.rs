@@ -515,10 +515,20 @@ fn apply_grid_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> boo
 fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "grid-template-columns" | "grid-template-rows" | "grid-auto-columns" | "grid-auto-rows" => {
-            if name == "grid-template-columns" && v.trim().eq_ignore_ascii_case("subgrid") {
-                style.grid_template_columns = Some(Vec::new());
-                style.grid_template_columns_repeat = None;
-                style.grid_template_columns_subgrid = true;
+            if v.trim().eq_ignore_ascii_case("subgrid") {
+                match name {
+                    "grid-template-columns" => {
+                        style.grid_template_columns = Some(Vec::new());
+                        style.grid_template_columns_repeat = None;
+                        style.grid_template_columns_subgrid = true;
+                    }
+                    "grid-template-rows" => {
+                        style.grid_template_rows = Some(Vec::new());
+                        style.grid_template_rows_repeat = None;
+                        style.grid_template_rows_subgrid = true;
+                    }
+                    _ => return false,
+                }
                 return true;
             }
             let Some((tracks, auto_repeat)) = parse_grid_tracks(v) else {
@@ -533,6 +543,7 @@ fn apply_grid_track_declaration(name: &str, v: &str, style: &mut ComputedStyle) 
                 "grid-template-rows" => {
                     style.grid_template_rows = Some(tracks);
                     style.grid_template_rows_repeat = auto_repeat;
+                    style.grid_template_rows_subgrid = false;
                 }
                 "grid-auto-columns" if auto_repeat.is_none() => style.grid_auto_columns = tracks,
                 "grid-auto-rows" if auto_repeat.is_none() => style.grid_auto_rows = tracks,

@@ -25,6 +25,7 @@ pub(super) fn apply_text_declaration(
                 | "font-style"
                 | "line-height"
                 | "text-align"
+                | "text-indent"
                 | "vertical-align"
                 | "direction"
                 | "text-overflow"
@@ -251,6 +252,20 @@ fn apply_text_effect_declaration(name: &str, v: &str, style: &mut ComputedStyle)
             } else {
                 return false;
             }
+        }
+        "text-indent" => {
+            let Ok(length) = parse_length(v) else {
+                return false;
+            };
+            style.text_indent = Some(match length {
+                Length::Pt(points) if points.is_finite() => {
+                    Length::Pt(points.clamp(-1000.0, 1000.0))
+                }
+                Length::Percent(percent) if percent.is_finite() => {
+                    Length::Percent(percent.clamp(-1000.0, 1000.0))
+                }
+                Length::Pt(_) | Length::Percent(_) | Length::Auto => return false,
+            });
         }
         "text-transform" => match v.to_ascii_lowercase().as_str() {
             "none" => style.text_transform = TextTransform::None,

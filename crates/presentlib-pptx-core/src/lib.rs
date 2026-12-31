@@ -7,7 +7,10 @@
 pub mod drawingml;
 pub mod parts;
 
-use presentlib_ir::{Animation, AssetSource, Theme};
+use presentlib_ir::{
+    Animation, AssetSource, Theme,
+    links::{format_custom_show_action, resolve_custom_show_target},
+};
 use presentlib_layout::LayoutNode;
 use presentlib_xml::El;
 use std::collections::HashMap;
@@ -40,6 +43,7 @@ pub struct EmitterInputs<'a> {
     pub theme: &'a Theme,
     pub assets: AssetSource<'a>,
     pub slide_targets: &'a HashMap<String, usize>,
+    pub custom_show_targets: &'a HashMap<String, usize>,
 }
 
 /// Mutable state threaded through the emission of one slide (or slide layout).
@@ -56,6 +60,7 @@ pub struct SlideEmitter<'a> {
     pub assets: AssetSource<'a>,
     pub parts: &'a mut PackageParts,
     pub slide_targets: &'a HashMap<String, usize>,
+    pub custom_show_targets: &'a HashMap<String, usize>,
     shape_ids: HashMap<*const LayoutNode, u32>,
     /// IDs emitted for animation and interactive click targets.
     pub object_ids: HashMap<*const LayoutNode, u32>,
@@ -84,6 +89,7 @@ impl<'a> SlideEmitter<'a> {
             assets: inputs.assets,
             parts,
             slide_targets: inputs.slide_targets,
+            custom_show_targets: inputs.custom_show_targets,
             shape_ids: HashMap::new(),
             object_ids: HashMap::new(),
             companion_ids: HashMap::new(),
@@ -98,9 +104,17 @@ impl<'a> SlideEmitter<'a> {
     }
 
     /// Register an external URL or internal `#slide-*` jump relationship on this slide.
-    pub fn register_hyperlink(&mut self, href: &str) -> Option<(String, Option<&'static str>)> {
+    pub fn register_hyperlink(&mut self, href: &str) -> Option<(String, Option<String>)> {
         if !presentlib_ir::security::safe_hyperlink(href) {
             return None;
+        }
+        if let Some((show_id, show_and_return)) =
+            resolve_custom_show_target(href, self.custom_show_targets)
+        {
+            return Some((
+                String::new(),
+                Some(format_custom_show_action(show_id, show_and_return)),
+            ));
         }
         if href.trim_start().starts_with('#') {
             let slide_num = resolve_slide_target(href, self.slide_targets)?;
@@ -110,7 +124,7 @@ impl<'a> SlideEmitter<'a> {
                 format!("slide{slide_num}.xml"),
                 false,
             );
-            return Some((rid, Some("ppaction://hlinksldjump")));
+            return Some((rid, Some("ppaction://hlinksldjump".into())));
         }
         let rid = add_rel(
             &mut self.rels,
@@ -134,7 +148,7 @@ impl<'a> SlideEmitter<'a> {
             Some(
                 El::new("a:hlinkClick")
                     .attr("r:id", rid)
-                    .attr_opt("action", action)
+                    .attr_opt("action", action.as_deref())
                     .attr_opt("tooltip", tooltip.as_deref()),
             )
         });

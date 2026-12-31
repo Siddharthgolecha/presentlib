@@ -16,6 +16,9 @@ pub(crate) struct GridParentContext {
     columns: usize,
     column_gap: LengthPercentage,
     explicit_columns: bool,
+    rows: usize,
+    row_gap: LengthPercentage,
+    explicit_rows: bool,
 }
 
 pub(crate) fn build_taffy_node(
@@ -65,6 +68,8 @@ pub(crate) fn build_taffy_node(
             styled.node.clone(),
             styled.style.grid_template_columns_subgrid,
             has_explicit_grid_columns(&styled.node, &styled.style, parent_grid),
+            styled.style.grid_template_rows_subgrid,
+            has_explicit_grid_rows(&styled.node, &styled.style, parent_grid),
         )
     } else {
         let is_stack = styled.style.display == Display::Stack;
@@ -87,6 +92,13 @@ pub(crate) fn build_taffy_node(
             },
             column_gap: tstyle.gap.width,
             explicit_columns: has_explicit_grid_columns(&styled.node, &styled.style, parent_grid),
+            rows: if styled.style.grid_template_rows_subgrid {
+                initial_subgrid_row_count(&styled.style, parent_grid.map_or(0, |p| p.rows))
+            } else {
+                explicit_grid_row_count(&styled.style)
+            },
+            row_gap: tstyle.gap.height,
+            explicit_rows: has_explicit_grid_rows(&styled.node, &styled.style, parent_grid),
         });
         let child_ids: Vec<NodeId> = layout_child_order(styled)
             .into_iter()
@@ -110,6 +122,8 @@ pub(crate) fn build_taffy_node(
             styled.node.clone(),
             styled.style.grid_template_columns_subgrid,
             has_explicit_grid_columns(&styled.node, &styled.style, parent_grid),
+            styled.style.grid_template_rows_subgrid,
+            has_explicit_grid_rows(&styled.node, &styled.style, parent_grid),
         )
     }
 }
@@ -333,10 +347,19 @@ fn apply_grid(
             vec![minmax(length(0.0_f32), fr(1.0_f32)); 2]
         };
     }
-    ts.grid_template_rows = grid_template(
-        style.grid_template_rows.as_deref().unwrap_or_default(),
-        style.grid_template_rows_repeat.as_ref(),
-    );
+    if style.grid_template_rows_subgrid {
+        let inherited = parent_grid.map_or(2, |parent| parent.rows);
+        let count = initial_subgrid_row_count(style, inherited).clamp(1, 1024);
+        ts.grid_template_rows = vec![auto(); count];
+        if let Some(parent) = parent_grid {
+            ts.gap.height = parent.row_gap;
+        }
+    } else {
+        ts.grid_template_rows = grid_template(
+            style.grid_template_rows.as_deref().unwrap_or_default(),
+            style.grid_template_rows_repeat.as_ref(),
+        );
+    }
     let area_columns = style.grid_areas.columns;
     let area_rows = style.grid_areas.rows;
     if style.grid_template_columns_repeat.is_none() && ts.grid_template_columns.len() < area_columns
@@ -414,6 +437,40 @@ fn has_explicit_grid_columns(
         || (matches!(&node.kind, NodeKind::Grid { .. }) && node.attrs.contains_key("columns"))
 }
 
+fn explicit_grid_row_count(style: &ComputedStyle) -> usize {
+    style
+        .grid_template_rows
+        .as_ref()
+        .map_or(0, Vec::len)
+        .saturating_add(
+            style
+                .grid_template_rows_repeat
+                .as_ref()
+                .map_or(0, |repeat| repeat.tracks.len()),
+        )
+        .max(style.grid_areas.rows)
+        .max(1)
+}
+
+fn has_explicit_grid_rows(
+    node: &Node,
+    style: &ComputedStyle,
+    parent_grid: Option<GridParentContext>,
+) -> bool {
+    if style.grid_template_rows_subgrid {
+        return parent_grid.is_some_and(|parent| parent.explicit_rows);
+    }
+    if style.grid_template_rows_repeat.is_some() {
+        return false;
+    }
+    style
+        .grid_template_rows
+        .as_ref()
+        .is_some_and(|tracks| !tracks.is_empty())
+        || style.grid_areas.rows != 0
+        || matches!(&node.kind, NodeKind::Grid { .. }) && node.attrs.contains_key("rows")
+}
+
 fn initial_subgrid_column_count(style: &ComputedStyle, parent_columns: usize) -> usize {
     let parent_columns = parent_columns.clamp(1, 1024);
     let line = |line: GridLine| match line {
@@ -441,6 +498,31 @@ fn initial_subgrid_column_count(style: &ComputedStyle, parent_columns: usize) ->
     } else {
         parent_columns
     }
+}
+
+fn initial_subgrid_row_count(style: &ComputedStyle, parent_rows: usize) -> usize {
+    let parent_rows = parent_rows.clamp(1, 1024);
+    let line = |line: GridLine| match line {
+        GridLine::Line(value) if value > 0 => Some(value as usize),
+        GridLine::Line(value) => {
+            let line = parent_rows as i32 + 2 + i32::from(value);
+            (line > 0).then_some(line as usize)
+        }
+        GridLine::Auto | GridLine::Span(_) => None,
+    };
+    if let Some([start, end]) = style.grid_row {
+        let span = match (start, end) {
+            (GridLine::Line(_), GridLine::Line(_)) => {
+                line(start).and_then(|start| line(end).and_then(|end| end.checked_sub(start)))
+            }
+            (GridLine::Span(span), _) | (_, GridLine::Span(span)) => Some(span as usize),
+            _ => Some(1),
+        };
+        if let Some(span) = span.filter(|span| *span > 0) {
+            return span.min(parent_rows);
+        }
+    }
+    1
 }
 
 fn grid_template(

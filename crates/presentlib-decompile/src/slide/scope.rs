@@ -14,6 +14,7 @@ pub struct ParseContext<'a, 'b> {
     pub asset_map: &'a mut HashMap<String, String>,
     pub stats: &'a mut ElementStats,
     pub(crate) zoom_targets: &'a crate::package::ZoomTargets,
+    pub(crate) custom_show_names: &'a HashMap<usize, String>,
     pub warnings: &'a mut Vec<DecompileWarning>,
 }
 
