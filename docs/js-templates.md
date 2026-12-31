@@ -45,7 +45,7 @@ The CLI, Python module, and [Playground](playground.md) run template expansion. 
 
 - Scripts can be inline or loaded with `src`. They run in document order, in one shared global scope. Put `<script>` at deck level. A script inside a slide receives a placement advisory and still runs in the shared scope.
 - Every top-level `const`, `let`, `var`, and `function` is available to expressions in the template.
-- A leading `export ` at the start of a line is removed, so `export const x = 1` and `const x = 1` behave the same. Put each `export` on its own line. A second `export` later on the same line is a `JavaScript error: unsupported keyword: export`. For ES `import` and `export default`, use a module script.
+- For compatibility, a classic script accepts up to 128 leading `export` keywords on declaration lines, so `export const x = 1` and `const x = 1` behave the same. Put each `export` on its own line. Text inside strings and comments is unchanged. For ES `import` and `export default`, use a module script.
 - The language is the QuickJS ES2020-level engine, so `map`, `filter`, `reduce`, arrow functions, destructuring, template literals and `??` all work. There is no `window`, `document`, `fetch`, `require`, timers or network.
 - `<script>` elements are removed from the output.
 
@@ -71,12 +71,15 @@ See the [library visits example](../examples/guide/05-data-driven-decks/modules/
 
 ## Loading data
 
-Two global functions are available. Paths must be **relative**, and are resolved from the directory of the main deck file.
+File paths must be **relative**, and are resolved from the directory of the main deck file.
 
 | Function | Returns |
 |---|---|
 | `loadJSON("data/q4.json")` | The parsed JSON value. |
+| `loadJSONBlock("q4-data")` | The parsed contents of an inline `<script type="application/json" id="q4-data">` block. |
 | `loadCSV("metrics.csv")` | An array of objects, one per row, keyed by the header row. |
+
+JSON blocks are inert and never run as JavaScript. A deck with only inert blocks does not need the script worker. To read a block, call `loadJSONBlock` from a script or template expression. Use a unique ID for each block in a scripted deck. Malformed JSON is reported when read, with the block's source location.
 
 `loadCSV` details: the first non-empty line is the header. Fields can be quoted with `"` and a doubled `""` is a literal quote. Values that parse as numbers become numbers (so `r.solar_2025` can be summed). Empty cells stay `""`. Blank lines are skipped.
 

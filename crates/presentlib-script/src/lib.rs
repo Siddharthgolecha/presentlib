@@ -94,6 +94,9 @@ pub fn needs_expansion(nodes: &[RawNode], known_components: &[&str]) -> bool {
                 }
             }
             RawNode::Element(el) => {
+                if el.is_json_data_block() {
+                    continue;
+                }
                 if el.tag == "script"
                     || matches!(el.tag.as_str(), "component" | "template")
                     || known_components.iter().any(|c| *c == el.tag)
@@ -157,11 +160,13 @@ pub fn expand_dom_with_extensions(
     }
     let mut components: HashMap<String, RawElement> = HashMap::new();
     let mut preloaded_scripts = Vec::new();
+    let mut data = HashMap::new();
     collect_scripts_and_components(
         preloaded_components,
         base_dir,
         &mut preloaded_scripts,
         &mut components,
+        &mut data,
     )?;
 
     let known_names: Vec<&str> = components.keys().map(|s| s.as_str()).collect();
@@ -169,14 +174,13 @@ pub fn expand_dom_with_extensions(
         return Ok(nodes.to_vec());
     }
 
+    // Pass 1: collect deck-local <script> blocks and <component> definitions (overriding stdlib)
+    let mut scripts = preloaded_scripts;
+    collect_scripts_and_components(nodes, base_dir, &mut scripts, &mut components, &mut data)?;
     let timed_out = Arc::new(AtomicBool::new(false));
     let runtime = build_runtime(&timed_out)?;
     let context = Context::full(&runtime).map_err(js_err)?;
-    install_prelude(&context, base_dir, &timed_out, extensions)?;
-
-    // Pass 1: collect deck-local <script> blocks and <component> definitions (overriding stdlib)
-    let mut scripts = preloaded_scripts;
-    collect_scripts_and_components(nodes, base_dir, &mut scripts, &mut components)?;
+    install_prelude(&context, base_dir, &timed_out, extensions, data)?;
     if scripts.iter().any(|source| source.module) {
         modules::install_module_loader(&runtime, base_dir);
     }
@@ -215,6 +219,72 @@ mod tests {
             span: SourceSpan::default(),
             source_file: None,
         })
+    }
+
+    #[test]
+    fn legacy_exports_do_not_rewrite_script_literals() {
+        let input = "const literal = `start\r\nexport const untouched = 'literal';\nend`;\n/*\nexport const comment = 5;\n*/\nexport const suffix = 'live';";
+        let dom = [
+            el("script", &[], vec![RawNode::Text(input.into())]),
+            RawNode::Text("{{ literal }} / {{ suffix }}".into()),
+        ];
+        let expanded = expand_dom(&dom, None).unwrap();
+        assert!(
+            matches!(&expanded[..], [RawNode::Text(value)] if value == "start\nexport const untouched = 'literal';\nend / live")
+        );
+    }
+
+    #[test]
+    fn inline_json_is_inert_and_read_by_id() {
+        let block = el(
+            "script",
+            &[
+                ("type", "application/json; charset=utf-8"),
+                ("id", "metrics"),
+            ],
+            vec![RawNode::Text(
+                r#"{"quoted key":{"value":"{{ untouched }}"}}"#.into(),
+            )],
+        );
+        assert!(!needs_expansion(std::slice::from_ref(&block), &[]));
+        let output = expand_dom(
+            &[
+                block.clone(),
+                RawNode::Text(r#"{{ loadJSONBlock('metrics')['quoted key'].value }}"#.into()),
+            ],
+            None,
+        )
+        .unwrap();
+        assert!(matches!(&output[..], [RawNode::Text(value)] if value == "{{ untouched }}"));
+        let err = expand_dom(
+            &[block.clone(), block, RawNode::Text("{{ 1 }}".into())],
+            None,
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("duplicate JSON data block"));
+        let invalid = el_at(
+            "script",
+            &[("type", "application/json"), ("id", "broken")],
+            vec![RawNode::Text("not JSON".into())],
+            "deck.html",
+            4,
+            2,
+        );
+        let output = expand_dom(&[invalid.clone(), RawNode::Text("{{ 1 }}".into())], None);
+        assert!(output.is_ok());
+        let err = expand_dom(
+            &[
+                invalid,
+                RawNode::Text("{{ loadJSONBlock('broken') }}".into()),
+            ],
+            None,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            err.contains("JSON data block 'broken' at deck.html:4:2"),
+            "{err}"
+        );
     }
 
     fn el_at(

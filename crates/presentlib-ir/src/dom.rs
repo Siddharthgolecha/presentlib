@@ -27,6 +27,23 @@ pub struct RawElement {
     pub source_file: Option<PathBuf>,
 }
 
+pub fn is_json_script_type(value: &str) -> bool {
+    value
+        .split(';')
+        .next()
+        .is_some_and(|mime| mime.trim().eq_ignore_ascii_case("application/json"))
+}
+
+impl RawElement {
+    pub fn is_json_data_block(&self) -> bool {
+        self.tag == "script"
+            && self
+                .attrs
+                .get("type")
+                .is_some_and(|value| is_json_script_type(value))
+    }
+}
+
 /// Postorder transport from the script worker, keeping JSON depth independent
 /// of markup nesting. Each element consumes its immediately preceding children.
 #[derive(Debug, Clone, Deserialize, Serialize)]

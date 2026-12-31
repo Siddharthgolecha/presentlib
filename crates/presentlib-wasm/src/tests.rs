@@ -97,6 +97,16 @@ fn invalid_html_is_a_located_diagnostic_and_the_next_compile_recovers() {
 }
 
 #[test]
+fn inline_json_does_not_require_the_script_worker() {
+    let mut session = Session::default();
+    let result = session.compile(&request(
+        r#"<deck><slide><p>Static slide</p><script type="application/json; charset=utf-8" id="payload">{"literal":"{{ untouched }}"}</script></slide></deck>"#,
+    ));
+    assert!(result.ok, "{:?}", result.diagnostics);
+    assert!(codes(&result).is_empty(), "{:?}", result.diagnostics);
+}
+
+#[test]
 fn unsupported_script_constructs_are_reported_not_ignored() {
     if presentlib_parse::SCRIPT_ENGINE {
         // A workspace-wide build unifies Cargo features and enables the QuickJS engine, which

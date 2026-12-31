@@ -444,6 +444,7 @@ impl<'js> Expander<'_, 'js> {
         out: &mut Vec<RawNode>,
     ) -> Result<(), ScriptError> {
         match el.tag.as_str() {
+            "script" if el.is_json_data_block() => return Ok(()),
             "script" if self.inside_slide.get() => {
                 // Scripts have already run. Preserve the source site for the placement advisory.
                 let mut marker = el.clone();

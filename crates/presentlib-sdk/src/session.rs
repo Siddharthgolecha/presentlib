@@ -363,6 +363,11 @@ impl Session {
                     );
                 }
             } else if element.tag == "script" {
+                if element.attrs.iter().any(|(name, value)| {
+                    name == "type" && presentlib_ir::dom::is_json_script_type(value)
+                }) {
+                    continue;
+                }
                 out.push(
                     Diagnostic::error(
                         "unsupported-script",

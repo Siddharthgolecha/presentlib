@@ -62,11 +62,17 @@ pub(crate) struct ScriptSource {
     pub path: Option<String>,
 }
 
+pub(crate) struct JsonDataBlock {
+    pub text: String,
+    pub site: String,
+}
+
 pub(crate) fn collect_scripts_and_components(
     nodes: &[RawNode],
     base_dir: Option<&Path>,
     scripts: &mut Vec<ScriptSource>,
     components: &mut HashMap<String, RawElement>,
+    data: &mut HashMap<String, JsonDataBlock>,
 ) -> Result<(), ScriptError> {
     for node in nodes {
         let RawNode::Element(el) = node else {
@@ -78,6 +84,28 @@ pub(crate) fn collect_scripts_and_components(
                 .as_deref()
                 .map_or_else(|| "<deck>".to_owned(), |path| path.display().to_string());
             let site = format!("{file}:{}:{}", el.span.line, el.span.col);
+            if el.is_json_data_block() {
+                if let Some(id) = el.attrs.get("id").filter(|id| !id.trim().is_empty()) {
+                    if let Some(previous) = data.get(id) {
+                        return Err(ScriptError::Js(format!(
+                            "source at {site}: duplicate JSON data block {id:?} (first at {})",
+                            previous.site
+                        )));
+                    }
+                    let text = el
+                        .children
+                        .iter()
+                        .filter_map(|node| match node {
+                            RawNode::Text(text) | RawNode::LocatedText { text, .. } => {
+                                Some(text.as_str())
+                            }
+                            RawNode::Element(_) => None,
+                        })
+                        .collect();
+                    data.insert(id.clone(), JsonDataBlock { text, site });
+                }
+                continue;
+            }
             let module = el
                 .attrs
                 .get("type")
@@ -126,25 +154,8 @@ pub(crate) fn collect_scripts_and_components(
                 components.insert(name.to_ascii_lowercase(), el.clone());
             }
         } else {
-            collect_scripts_and_components(&el.children, base_dir, scripts, components)?;
+            collect_scripts_and_components(&el.children, base_dir, scripts, components, data)?;
         }
     }
     Ok(())
-}
-
-/// Convert `export const/let/var/function` at line starts into plain top-level declarations
-/// so scripts work smoothly inside QuickJS `eval`.
-pub(crate) fn normalize_exports(src: &str) -> String {
-    src.lines()
-        .map(|line| {
-            let trimmed = line.trim_start();
-            if let Some(rest) = trimmed.strip_prefix("export ") {
-                let indent = &line[..line.len() - trimmed.len()];
-                format!("{indent}{rest}")
-            } else {
-                line.to_string()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n")
 }

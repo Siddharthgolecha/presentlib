@@ -109,7 +109,7 @@ fn check_element(
     let mut report = |message| out.push(advisory(slide_index, el, message));
     match tag {
         "style" => report("<style> inside <slide> is ignored. Move it to deck level.".into()),
-        "script" => {
+        "script" if !el.is_json_data_block() => {
             report("<script> inside <slide> has no slide scope. Move it to deck level.".into());
         }
         "chart" => {

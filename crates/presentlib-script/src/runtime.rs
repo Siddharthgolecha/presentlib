@@ -10,11 +10,12 @@ use std::time::Instant;
 use presentlib_ir::security::limits;
 
 use rquickjs::context::EvalOptions;
+use rquickjs::function::Constructor;
 use rquickjs::{Context, Function, Runtime};
 use serde_json::Value;
 
 use crate::extensions::ExtensionKind;
-use crate::sources::{ScriptSource, normalize_exports, read_script_asset};
+use crate::sources::{JsonDataBlock, ScriptSource, read_script_asset};
 use crate::{ExtensionRegistry, ScriptError};
 
 const JS_MAX_STACK_BYTES: usize = 1024 * 1024;
@@ -128,6 +129,17 @@ function loadJSON(relPath) {
   return JSON.parse(__presentlib_read_file(String(relPath)));
 }
 
+const loadJSONBlock = (() => {
+  const read = __presentlib_read_json_block;
+  const parse = JSON.parse;
+  return id => {
+    const [text, site] = read(String(id));
+    if (site === undefined) throw new Error(`Unknown JSON data block '${id}'`);
+    try { return parse(text); }
+    catch (error) { throw new SyntaxError(`JSON data block '${id}' at ${site}: ${error.message}`); }
+  };
+})();
+
 function loadCSV(relPath, options = {}) {
   const path = String(relPath);
   const raw = __presentlib_read_file(path);
@@ -236,6 +248,7 @@ pub(crate) fn install_prelude(
     base_dir: Option<&Path>,
     timed_out: &AtomicBool,
     extensions: &ExtensionRegistry,
+    data: HashMap<String, JsonDataBlock>,
 ) -> Result<(), ScriptError> {
     let extensions = extensions.clone();
     let extension_base = base_dir.map(Path::to_path_buf);
@@ -253,6 +266,15 @@ pub(crate) fn install_prelude(
 
         ctx.globals()
             .set("__presentlib_read_file", read_fn)
+            .map_err(js_err)?;
+        let read_data = Function::new(ctx.clone(), move |id: String| {
+            data.get(&id).map_or_else(Vec::new, |block| {
+                vec![block.text.clone(), block.site.clone()]
+            })
+        })
+        .map_err(js_err)?;
+        ctx.globals()
+            .set("__presentlib_read_json_block", read_data)
             .map_err(js_err)?;
         let remaining = std::cell::Cell::new(limits().template_nodes.min(4096));
         let max_bytes = limits().input_bytes.min(limits().script_heap_bytes as u64);
@@ -306,6 +328,74 @@ pub(crate) fn install_prelude(
     })
 }
 
+fn legacy_export_offsets(source: &str) -> HashMap<usize, usize> {
+    let mut offset = 0;
+    source
+        .split_inclusive('\n')
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let trimmed = line.trim_start_matches([' ', '\t']);
+            let start = offset + line.len() - trimmed.len();
+            offset += line.len();
+            trimmed
+                .strip_prefix("export ")
+                .and_then(|rest| rest.split_whitespace().next())
+                .filter(|word| matches!(*word, "const" | "let" | "var" | "function" | "class"))
+                .map(|_| (index + 1, start))
+        })
+        .collect()
+}
+
+fn normalize_exports(
+    ctx: &rquickjs::Ctx<'_>,
+    constructor: &Constructor<'_>,
+    source: &str,
+) -> rquickjs::Result<String> {
+    let mut offsets = legacy_export_offsets(source);
+    let mut normalized = source.to_owned();
+    for _ in 0..offsets.len().min(128) {
+        let probe = format!("\"use strict\";\n{normalized}");
+        match constructor.construct::<_, Function<'_>>((probe,)) {
+            Ok(_) => break,
+            Err(error) if error.is_exception() => {
+                let exception = ctx.catch();
+                let Some(object) = exception.as_object() else {
+                    break;
+                };
+                if object.get::<_, String>("message").ok().as_deref()
+                    != Some("unsupported keyword: export")
+                {
+                    break;
+                }
+                let stack: String = object.get("stack")?;
+                let Some((line, column)) = stack
+                    .lines()
+                    .find_map(|frame| frame.trim().strip_prefix("at <input>:"))
+                    .and_then(|site| site.split_once(':'))
+                    .and_then(|(line, column)| {
+                        Some((
+                            line.parse::<usize>().ok()?.checked_sub(3)?,
+                            column.parse::<usize>().ok()?,
+                        ))
+                    })
+                else {
+                    break;
+                };
+                let Some(offset) = offsets.remove(&line) else {
+                    break;
+                };
+                let line_start = source[..offset].rfind('\n').map_or(0, |index| index + 1);
+                if offset - line_start + 1 != column {
+                    break;
+                }
+                normalized.replace_range(offset..offset + "export ".len(), "       ");
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(normalized)
+}
+
 /// Evaluates the collected scripts in document order.
 pub(crate) fn run_scripts(
     context: &Context,
@@ -313,6 +403,7 @@ pub(crate) fn run_scripts(
     timed_out: &AtomicBool,
 ) -> Result<(), ScriptError> {
     context.with(|ctx| {
+        let classic_constructor: Constructor<'_> = ctx.globals().get("Function").map_err(js_err)?;
         let mut publish: Option<Function<'_>> = None;
         let mut published = Vec::new();
         for (index, src) in scripts.iter().enumerate() {
@@ -320,7 +411,8 @@ pub(crate) fn run_scripts(
                 if !src.module {
                     let mut options = EvalOptions::default();
                     options.filename = Some(src.source_name.clone());
-                    return ctx.eval_with_options::<(), _>(normalize_exports(&src.text), options);
+                    let source = normalize_exports(&ctx, &classic_constructor, &src.text)?;
+                    return ctx.eval_with_options::<(), _>(source, options);
                 }
                 let publisher = match &publish {
                     Some(publisher) => publisher,
