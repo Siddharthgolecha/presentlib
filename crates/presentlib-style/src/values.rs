@@ -3,7 +3,9 @@
 use std::collections::{HashMap, HashSet};
 
 use presentlib_ir::units::parse_pt;
-use presentlib_ir::{Align, Color, Gradient, GradientKind, GradientStop, Justify, Shadow, Theme};
+use presentlib_ir::{
+    Align, Color, Gradient, GradientCorner, GradientKind, GradientStop, Justify, Shadow, Theme,
+};
 
 /// Default blur radius (pt) when a `box-shadow` omits it.
 const DEFAULT_SHADOW_BLUR_PT: f32 = 8.0;
@@ -52,12 +54,16 @@ pub(crate) fn parse_linear_gradient(v: &str, theme: &Theme) -> Option<Gradient> 
         return None;
     }
     let mut angle = 180.0f32;
+    let mut corner = None;
     let mut start_idx = 0;
     let p0 = parts[0].to_ascii_lowercase();
     if let Some(deg_str) = p0.strip_suffix("deg")
         && let Ok(deg) = deg_str.trim().parse::<f32>()
     {
         angle = deg;
+        start_idx = 1;
+    } else if let Some(direction) = parse_corner_direction(&p0) {
+        corner = Some(direction);
         start_idx = 1;
     } else if p0 == "to right" {
         angle = 90.0;
@@ -77,6 +83,7 @@ pub(crate) fn parse_linear_gradient(v: &str, theme: &Theme) -> Option<Gradient> 
     Some(Gradient {
         kind: GradientKind::Linear,
         angle,
+        corner,
         stops,
     })
 }
@@ -117,7 +124,28 @@ pub(crate) fn parse_radial_gradient(v: &str, theme: &Theme) -> Option<Gradient> 
     Some(Gradient {
         kind: GradientKind::Radial { cx, cy },
         angle: 0.0,
+        corner: None,
         stops,
+    })
+}
+
+fn parse_corner_direction(direction: &str) -> Option<GradientCorner> {
+    let words: Vec<_> = direction.split_whitespace().collect();
+    if words.len() != 3 || words[0] != "to" {
+        return None;
+    }
+    let (vertical, horizontal) = match (words[1], words[2]) {
+        ("top", "left") | ("left", "top") => (true, false),
+        ("top", "right") | ("right", "top") => (true, true),
+        ("bottom", "left") | ("left", "bottom") => (false, false),
+        ("bottom", "right") | ("right", "bottom") => (false, true),
+        _ => return None,
+    };
+    Some(match (vertical, horizontal) {
+        (true, false) => GradientCorner::TopLeft,
+        (true, true) => GradientCorner::TopRight,
+        (false, false) => GradientCorner::BottomLeft,
+        (false, true) => GradientCorner::BottomRight,
     })
 }
 
@@ -525,6 +553,34 @@ pub(crate) fn function_end(input: &str) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_all_linear_gradient_corner_directions_in_either_order() {
+        let theme = Theme::default_theme();
+        for (direction, expected) in [
+            ("to top left", GradientCorner::TopLeft),
+            ("to left top", GradientCorner::TopLeft),
+            ("to top right", GradientCorner::TopRight),
+            ("to right top", GradientCorner::TopRight),
+            ("to bottom left", GradientCorner::BottomLeft),
+            ("to left bottom", GradientCorner::BottomLeft),
+            ("to bottom right", GradientCorner::BottomRight),
+            ("to right bottom", GradientCorner::BottomRight),
+        ] {
+            let gradient = parse_gradient(
+                &format!("linear-gradient({direction}, #ff0000, #0000ff)"),
+                &theme,
+            )
+            .unwrap();
+            assert_eq!(gradient.corner, Some(expected), "{direction}");
+        }
+        let numeric = parse_gradient("linear-gradient(135deg, #ff0000, #0000ff)", &theme).unwrap();
+        assert_eq!(numeric.angle, 135.0);
+        assert_eq!(numeric.corner, None);
+        let cardinal = parse_gradient("linear-gradient(to top, #ff0000, #0000ff)", &theme).unwrap();
+        assert_eq!(cardinal.angle, 0.0);
+        assert_eq!(cardinal.corner, None);
+    }
 
     #[test]
     fn gradient_stops_follow_surrounding_positions_and_never_decrease() {

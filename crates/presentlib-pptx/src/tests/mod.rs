@@ -92,6 +92,74 @@ fn custom_shows_emit_native_membership_in_requested_order() {
     );
 }
 
+#[test]
+fn native_corner_gradient_uses_slide_and_codeblock_dimensions() {
+    for (corner, expected_angle) in [
+        ("bottom right", 63.435_f32),
+        ("bottom left", 116.565),
+        ("top left", 243.435),
+        ("top right", 296.565),
+    ] {
+        let html = format!(
+            r#"<deck size="400x200"><style>
+            slide {{ padding: 0; background: linear-gradient(to {corner}, #ff0000, #0000ff); }}
+            codeblock {{ width: 240pt; height: 120pt; flex-shrink: 0;
+                         background: linear-gradient(to {corner}, #ff0000, #0000ff); }}
+        </style><slide><codeblock>let value = 1;</codeblock></slide></deck>"#
+        );
+        let deck = lay_out(&html);
+        assert_eq!((deck.width_pt, deck.height_pt), (400.0, 200.0));
+        let xml = read_entry(
+            &mut open_zip(render_pptx_bytes(&deck, None).unwrap()),
+            "ppt/slides/slide1.xml",
+        );
+        let doc = roxmltree::Document::parse(&xml).unwrap();
+        for scope in ["bg", "sp"] {
+            let angles: Vec<f32> = doc
+                .descendants()
+                .filter(|node| {
+                    node.tag_name().name() == "lin"
+                        && node
+                            .ancestors()
+                            .any(|ancestor| ancestor.tag_name().name() == scope)
+                })
+                .map(|node| node.attribute("ang").unwrap().parse::<f32>().unwrap() / 60_000.0)
+                .collect();
+            assert_eq!(angles.len(), 1, "{corner} {scope}: {angles:?}");
+            assert!(
+                (angles[0] - expected_angle).abs() < 0.01,
+                "{corner} {scope}: {angles:?}"
+            );
+        }
+
+        let codeblock = doc
+            .descendants()
+            .find(|node| {
+                node.tag_name().name() == "sp"
+                    && node.descendants().any(|descendant| {
+                        descendant.tag_name().name() == "cNvPr"
+                            && descendant.attribute("name") == Some("codeblock")
+                    })
+                    && node
+                        .descendants()
+                        .any(|descendant| descendant.tag_name().name() == "gradFill")
+            })
+            .expect("editable codeblock gradient shape");
+        let ext = codeblock
+            .descendants()
+            .find(|node| node.tag_name().name() == "ext")
+            .expect("codeblock shape extent");
+        assert_eq!(
+            ext.attribute("cx").unwrap().parse::<i64>().unwrap(),
+            240 * 12_700
+        );
+        assert_eq!(
+            ext.attribute("cy").unwrap().parse::<i64>().unwrap(),
+            120 * 12_700
+        );
+    }
+}
+
 fn open_zip(bytes: Vec<u8>) -> Archive {
     zip::ZipArchive::new(Cursor::new(bytes)).unwrap()
 }

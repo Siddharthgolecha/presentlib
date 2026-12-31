@@ -271,3 +271,42 @@ fn css_background_layers_stay_ordered_editable_and_geometry_matched() {
         n.has_tag_name("clipPath") && n.children().any(|c| c.has_tag_name("polygon"))
     }));
 }
+
+#[test]
+fn css_corner_gradient_uses_magic_corner_on_non_square_editable_panel() {
+    let assets = example_assets();
+    let html = r#"<deck size="400x200"><style>
+        slide { padding: 0 }
+        .panel { width: 240pt; height: 120pt; background: linear-gradient(to right top, #ff0000, #0000ff); }
+    </style><slide><div class="panel"/></slide></deck>"#;
+    let deck = layout(html, &assets);
+    let panel = &deck.slides[0].root.children[0];
+    assert!(panel.rect.width > panel.rect.height, "{:?}", panel.rect);
+
+    let svg = render_deck_svgs(&deck, SvgOptions::default());
+    let width = panel.rect.width;
+    let height = panel.rect.height;
+    // CSS magic-corner projection for top-right on a non-square box.
+    let norm = (width * width + height * height).sqrt();
+    let dx = 100.0 * height * height / (norm * norm);
+    let dy = 100.0 * width * width / (norm * norm);
+    let expected = format!(
+        "x1=\"{:.1}%\" y1=\"{:.1}%\" x2=\"{:.1}%\" y2=\"{:.1}%\"",
+        50.0 - dx,
+        50.0 + dy,
+        50.0 + dx,
+        50.0 - dy
+    );
+    assert!(svg[0].contains(&expected), "expected {expected}: {svg:?}");
+
+    let bytes = render_pptx_bytes(&deck, Some(&assets)).unwrap();
+    let xml = slide_xml(&bytes);
+    let angle = height.atan2(width).to_degrees().rem_euclid(360.0);
+    let ooxml_angle = ((angle - 90.0).rem_euclid(360.0) * 60_000.0).round() as i32;
+    assert!(
+        xml.contains(&format!("<a:lin ang=\"{ooxml_angle}\" scaled=\"1\"")),
+        "angle {ooxml_angle}: {xml}"
+    );
+    assert!(xml.contains("<a:gradFill"));
+    assert!(xml.contains("<p:sp>") && !xml.contains("<p:pic>"));
+}

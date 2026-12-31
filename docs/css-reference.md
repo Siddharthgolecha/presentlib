@@ -249,7 +249,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 
 **Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
 
-- The linear angle is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0).
+- The linear direction is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0). Diagonal corner directions accept either order, such as `to top right` or `to right top`; their angle is resolved against the painted box width and height, retaining CSS magic-corner colors on non-square shapes. PowerPoint keeps these as editable gradient fills, and SVG previews use the same box-aware direction.
 - A radial gradient centre is `at <x>% <y>%` (or `center`, `left`, `right`, `top`, `bottom`); the default is `50% 50%`. It maps to `<a:path path="circle">` in PPTX and `<radialGradient>` in SVG.
 - A stop is a colour with an optional `%` position. Unpositioned endpoints default to `0%` and `100%`. Other unpositioned stops are spread evenly between their nearest positioned neighbors, and a descending explicit position is raised to the preceding position. Any number of stops (two or more) is allowed.
 - Write colours as tokens, hex, `var()`, or `rgb()`/`rgba()`.

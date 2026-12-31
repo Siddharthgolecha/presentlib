@@ -21,12 +21,25 @@ pub enum GradientKind {
     },
 }
 
+/// A CSS `to <side> [<side>]` linear-gradient direction, retained until export knows the box.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum GradientCorner {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Gradient {
     #[serde(default)]
     pub kind: GradientKind,
     /// CSS angle in degrees (0 = to top, 90 = to right, 180 = to bottom).
     pub angle: f32,
+    /// A keyword corner direction resolved against the painted box at export time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corner: Option<GradientCorner>,
     pub stops: Vec<GradientStop>,
 }
 
