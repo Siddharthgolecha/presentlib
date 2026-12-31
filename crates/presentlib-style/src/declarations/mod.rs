@@ -233,6 +233,7 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
         "background" => {
             style.background = unset.background.clone();
             style.background_image = unset.background_image.clone();
+            style.background_position = unset.background_position;
         }
         "background-color" => {
             style.background = unset.background.clone();
@@ -253,6 +254,7 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
                     .map_or(presentlib_ir::ImageFit::Cover, |base| base.fit);
             }
         }
+        "background-position" => style.background_position = unset.background_position,
         "opacity" => style.opacity = unset.opacity,
         "border-radius" => {
             style.border_radius = unset.border_radius;

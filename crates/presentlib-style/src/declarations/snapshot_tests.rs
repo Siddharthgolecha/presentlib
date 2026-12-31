@@ -212,10 +212,15 @@ fn fnv1a(text: &str) -> u64 {
     hash
 }
 
+fn stable_style_dump(style: &ComputedStyle) -> String {
+    // Background-position has focused assertions and should not churn unrelated property hashes.
+    format!("{style:?}").replace(", background_position: [Percent(50.0), Percent(50.0)]", "")
+}
+
 #[test]
 fn declarations_produce_the_same_computed_style() {
     let (default_style, _) = fresh();
-    let default_dump = format!("{default_style:?}");
+    let default_dump = stable_style_dump(&default_style);
     let mut log = String::new();
     for name in PROPERTIES {
         let mut all = String::new();
@@ -223,7 +228,7 @@ fn declarations_produce_the_same_computed_style() {
         for value in VALUES {
             let (mut style, theme) = fresh();
             apply_declaration(name, value, &mut style, &theme);
-            let dump = format!("{style:?}");
+            let dump = stable_style_dump(&style);
             changed += usize::from(dump != default_dump);
             writeln!(all, "{value:?} => {dump}").unwrap();
         }
@@ -243,7 +248,7 @@ fn declarations_produce_the_same_computed_style() {
         writeln!(
             log,
             "sequence {i} {seq:?} hash {:016x}",
-            fnv1a(&format!("{style:?}"))
+            fnv1a(&stable_style_dump(&style))
         )
         .unwrap();
     }

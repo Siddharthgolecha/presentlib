@@ -1342,6 +1342,84 @@ fn emits_svg_icons_rounded_images_gradients_bg_image_and_media() {
 }
 
 #[test]
+fn background_position_moves_cover_crops_in_pptx_and_svg_without_tiling() {
+    let base = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap();
+    let html = r##"
+        <deck title="Background positions">
+          <style>
+            .square-left {
+              width: 120pt; height: 120pt;
+              background-image: url("docs/images/guide/02-layout-and-styling/editable-paint.png");
+              background-size: cover;
+              background-position: left top;
+            }
+            .wide-right {
+              width: 200pt; height: 80pt;
+              background-image: url("docs/images/guide/02-layout-and-styling/editable-paint.png");
+              background-size: cover;
+              background-position: right bottom;
+            }
+            .overlay {
+              width: 120pt; height: 60pt;
+              background: linear-gradient(180deg, transparent, #00000099),
+                url("docs/images/guide/02-layout-and-styling/editable-paint.png");
+              background-size: cover;
+              background-position: 25% 75%;
+            }
+          </style>
+          <slide><box class="square-left"/></slide>
+          <slide><box class="wide-right"/></slide>
+          <slide><box class="overlay"/></slide>
+        </deck>
+        "##;
+    let deck = parse_deck_str(html, Some(&base)).unwrap();
+    let styled = style_deck(&deck);
+    let laid = presentlib_layout::layout_deck_with(
+        &styled,
+        presentlib_layout::LayoutOptions {
+            base_dir: Some(&base),
+            ..Default::default()
+        },
+    );
+
+    let svgs = presentlib_svg::render_deck_svgs(
+        &laid,
+        presentlib_svg::SvgOptions {
+            base_dir: Some(base.clone()),
+            ..Default::default()
+        },
+    );
+    assert_eq!(svgs.len(), 3);
+    for svg in &svgs {
+        assert_eq!(svg.matches("<image ").count(), 1, "{svg}");
+    }
+    let square = laid.slides[0].root.children[0].rect;
+    assert!(svgs[0].contains(&format!(
+        "x=\"{:.2}\" y=\"{:.2}\" width=\"213.33\" height=\"120.00\"",
+        square.x, square.y
+    )));
+    let wide = laid.slides[1].root.children[0].rect;
+    assert!(svgs[1].contains(&format!(
+        "x=\"{:.2}\" y=\"{:.2}\" width=\"200.00\" height=\"112.50\"",
+        wide.x,
+        wide.y - 32.5
+    )));
+    assert!(svgs[2].contains("linearGradient") && svgs[2].contains("preserveAspectRatio=\"none\""));
+
+    let mut archive = open_zip(render_pptx_bytes(&laid, Some(&base)).unwrap());
+    let square_xml = read_entry(&mut archive, "ppt/slides/slide1.xml");
+    assert!(square_xml.contains("<a:srcRect l=\"0\" t=\"0\" r=\"43750\" b=\"0\"/>"));
+    let wide_xml = read_entry(&mut archive, "ppt/slides/slide2.xml");
+    assert!(wide_xml.contains("<a:srcRect l=\"0\" t=\"28889\" r=\"0\" b=\"0\"/>"));
+    let overlay_xml = read_entry(&mut archive, "ppt/slides/slide3.xml");
+    assert!(overlay_xml.contains("<a:srcRect l=\"0\" t=\"8333\" r=\"0\" b=\"2778\"/>"));
+    assert!(overlay_xml.contains("<a:gradFill"));
+}
+
+#[test]
 fn emits_mermaid_diagrams_as_native_shapes_and_connectors() {
     let html = r#"
         <deck title="Diagrams">

@@ -1,8 +1,8 @@
 //! Fills, strokes and backing rectangles.
 
 use crate::escape::svg_escape;
-use presentlib_ir::{GradientCorner, GradientKind, ImageFit};
-use presentlib_layout::LayoutNode;
+use presentlib_ir::{GradientCorner, GradientKind, ImageFit, Length};
+use presentlib_layout::{LayoutNode, Rect, fit_background_image, image_dimensions_from_bytes};
 use presentlib_style::{Background, BackgroundImage, BorderStyle, ComputedStyle};
 
 use crate::renderer::SvgRenderer;
@@ -154,7 +154,45 @@ pub(crate) fn preserve_aspect_ratio(fit: ImageFit) -> &'static str {
     }
 }
 
+pub(crate) fn positioned_preserve_aspect_ratio(fit: ImageFit, position: [Length; 2]) -> String {
+    if fit == ImageFit::Stretch {
+        return "none".to_string();
+    }
+    let align = |axis: usize| match position[axis] {
+        Length::Percent(value) if value <= 0.0 => "Min",
+        Length::Percent(value) if value >= 100.0 => "Max",
+        _ => "Mid",
+    };
+    format!(
+        "x{}Y{} {}",
+        align(0),
+        align(1),
+        match fit {
+            ImageFit::Cover => "slice",
+            ImageFit::Contain => "meet",
+            ImageFit::Stretch => unreachable!(),
+        }
+    )
+}
+
 impl SvgRenderer<'_> {
+    pub(crate) fn background_image_geometry(
+        &self,
+        frame: Rect,
+        image: &BackgroundImage,
+        position: [Length; 2],
+    ) -> (Rect, String) {
+        if let Some((_, bytes)) = self.opts.asset_source().read_image(&image.src)
+            && let Some(dimensions) = image_dimensions_from_bytes(&bytes, &image.src)
+        {
+            return (
+                fit_background_image(frame, dimensions, image.fit, position),
+                "none".to_string(),
+            );
+        }
+        (frame, positioned_preserve_aspect_ratio(image.fit, position))
+    }
+
     /// Register a `<clipPath>` named `{prefix}-{n}` and return its id. It follows `corner` (a
     /// per-corner rounded path) when given, else a rectangle of `rect` rounded by `rx`.
     pub(crate) fn add_clip_path(
@@ -362,11 +400,10 @@ impl SvgRenderer<'_> {
         clip: &str,
         opacity: &str,
     ) {
-        let r = ln.rect;
-        let par = preserve_aspect_ratio(image.fit);
+        let (r, par) = self.background_image_geometry(ln.rect, image, ln.style.background_position);
         self.out.push_str(&format!(
-            "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{par}\" clip-path=\"url(#{clip})\"{opacity}/>\n",
-            r.x, r.y, r.width, r.height, svg_escape(href)
+            "  <image x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"{:.2}\" href=\"{}\" preserveAspectRatio=\"{}\" clip-path=\"url(#{clip})\"{opacity}/>\n",
+            r.x, r.y, r.width, r.height, svg_escape(href), par
         ));
     }
 
