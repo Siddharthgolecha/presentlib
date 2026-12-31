@@ -1,45 +1,18 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>presentlib — Presentations as code.</title><link rel="icon" type="image/svg+xml" href="assets/landing/favicon.svg"><meta name="description" content="Compile HTML, CSS and optional build-time JavaScript into native, editable PowerPoint. Built in Rust; no headless browser required."><meta property="og:title" content="presentlib — Presentations as code."><meta property="og:description" content="HTML + CSS to native, editable PowerPoint. Built in Rust. No headless browser required."><meta property="og:type" content="website"><meta property="og:url" content="https://siddharthgolecha.github.io/presentlib/"><meta property="og:image" content="https://siddharthgolecha.github.io/presentlib/assets/landing/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta name="twitter:card" content="summary_large_image"><script>(()=>{let p='system';try{p=localStorage.getItem('presentlib-theme')||'system'}catch(e){}const d=document.documentElement;d.dataset.themePref=p;d.dataset.theme=p==='dark'||(p!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'})()</script><script>(()=>{let p='system';try{p=localStorage.getItem('presentlib-theme')||'system'}catch(e){}const d=document.documentElement;d.dataset.themePref=p;d.dataset.theme=p==='dark'||(p!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'})()</script><script>(()=>{let p='system';try{p=localStorage.getItem('presentlib-theme')||'system'}catch(e){}const d=document.documentElement;d.dataset.themePref=p;d.dataset.theme=p==='dark'||(p!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'})()</script><script>(()=>{let p='system';try{p=localStorage.getItem('presentlib-theme')||'system'}catch(e){}const d=document.documentElement;d.dataset.themePref=p;d.dataset.theme=p==='dark'||(p!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'})()</script><style>:root{--font:"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
---page:#E9EEEC;--frame:#F7F9F8;--code:#FFFFFF;--line:#D8E0DC;--line-strong:#C2CDC9;
---ink:#172D38;--slate:#526469;--accent:#159A91;--accent-text:#0E7068;--primary:#172D38;--on-primary:#FFFFFF;--primary-hover:#23404E;
---shadow:0 1px 2px rgba(23,45,56,.06),0 12px 32px -16px rgba(23,45,56,.22);
---tag:#0F6E67;--attr:#3D5A6C;--str:#8A5A12;--com:#647579;--punct:#647579;color-scheme:light}
-[data-theme=dark]{--page:#081115;--frame:#0F1B21;--code:#0B161B;--line:#22353D;--line-strong:#2F4851;
---ink:#E6EEED;--slate:#9DB0B4;--accent:#48D0BF;--accent-text:#48D0BF;--primary:#48D0BF;--on-primary:#0D1A20;--primary-hover:#67DACD;
---shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px -16px rgba(0,0,0,.7);
---tag:#48D0BF;--attr:#A9C3CF;--str:#E6CA92;--com:#7F9599;--punct:#7F9599;color-scheme:dark}
-*{box-sizing:border-box;margin:0;padding:0}
-html{scroll-padding-top:24px}
-body{background:var(--page);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-a{color:inherit;text-decoration:none}
-a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-svg.i{width:1em;height:1em;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>presentlib — Presentations as code.</title><link rel="icon" type="image/svg+xml" href="assets/landing/favicon.svg"><meta name="description" content="Compile HTML, CSS and optional build-time JavaScript into native, editable PowerPoint. Built in Rust; no headless browser required."><meta property="og:title" content="presentlib — Presentations as code."><meta property="og:description" content="HTML + CSS to native, editable PowerPoint. Built in Rust. No headless browser required."><meta property="og:type" content="website"><meta property="og:url" content="https://siddharthgolecha.github.io/presentlib/"><meta property="og:image" content="https://siddharthgolecha.github.io/presentlib/assets/landing/social-preview.png"><meta property="og:image:width" content="1280"><meta property="og:image:height" content="640"><meta name="twitter:card" content="summary_large_image">@@THEME_INIT@@<style>@@SITE_CSS@@
 .t{color:var(--tag)}.a{color:var(--attr)}.s{color:var(--str)}.c{color:var(--com);font-style:italic}.p{color:var(--punct)}.x{color:var(--accent-text);font-weight:600}
 main{display:flex;flex-direction:column;gap:28px;padding:28px 0 96px}
-.frame{width:min(1360px,calc(100% - 56px));margin:0 auto;background:var(--frame);border:1px solid var(--line);container-type:inline-size}
-.in{min-height:56.25cqw;display:flex;flex-direction:column;padding:4.6cqw 6.6cqw 2.4cqw}
-h1{font-size:clamp(44px,6.6cqw,96px);line-height:1;letter-spacing:-.025em;font-weight:700}
-h2{font-size:clamp(26px,3.2cqw,46px);line-height:1.08;letter-spacing:-.02em;font-weight:700;max-width:30ch}
-.lead{font-size:clamp(16px,1.85cqw,26px);line-height:1.4;color:var(--slate);margin-top:2cqw;max-width:31ch}
+
 .sub{font-size:clamp(15px,1.45cqw,20px);line-height:1.45;color:var(--slate);margin-top:1.2cqw;max-width:62ch}
 .foot{margin-top:auto;padding-top:1cqw;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:24px;font-size:clamp(12px,1.05cqw,14px);line-height:1.45;color:var(--slate)}
 .foot .pg{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .foot a,.text-link{text-decoration:underline;text-decoration-color:var(--line-strong);text-underline-offset:3px}
 .foot a:hover,.text-link:hover{text-decoration-color:currentColor}
 /* 1: title */
-.site{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:14px}
-.brand{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px;letter-spacing:-.01em}
-.mark{width:30px;height:26px}
-nav{display:flex;align-items:center;gap:26px;color:var(--slate)}
-nav a:hover{color:var(--ink)}
-.theme{background:none;border:0;color:var(--slate);font-size:16px;width:28px;height:28px;display:inline-grid;place-items:center;cursor:pointer;border-radius:2px}
-.theme:hover{color:var(--ink)}
-.theme svg{display:none}
-[data-theme-pref=system] .theme .ti-system,[data-theme-pref=light] .theme .ti-light,[data-theme-pref=dark] .theme .ti-dark{display:block}
+
 .hero{margin-top:auto;display:grid;grid-template-columns:1fr minmax(220px,24cqw);gap:5cqw;align-items:end;padding-bottom:3.4cqw}
 .cta{display:flex;align-items:center;gap:12px 20px;margin-top:2.6cqw;flex-wrap:wrap;font-size:14px;font-weight:600}
-.primary{display:inline-flex;align-items:center;gap:10px;background:var(--primary);color:var(--on-primary);padding:12px 16px;border-radius:2px}
-.primary:hover{background:var(--primary-hover)}
+
 .secondary{display:inline-flex;align-items:center;gap:10px;border:1px solid var(--line-strong);padding:11px 15px;border-radius:2px}
 .secondary:hover{border-color:var(--ink)}
 .badge{font-weight:400;color:var(--slate);margin-left:-8px}
@@ -97,8 +70,6 @@ figcaption{margin-top:10px}
 .pc span{padding:0 8px;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:32px;min-width:52px;text-align:center}
 @media (max-width:900px){
   main{gap:16px;padding:12px 0 72px}
-  .frame{width:calc(100% - 24px)}
-  .in{min-height:0;padding:24px 22px 16px}
   .hero,.pair,.specgrid,.status,.gallery{grid-template-columns:1fr}
   .steps{grid-template-columns:1fr 1fr}
   .hero{margin-top:56px;gap:32px}
@@ -113,16 +84,14 @@ figcaption{margin-top:10px}
   .spec div{padding:10px 0 12px}
   .step,.foot{padding-top:10px}
   .foot{margin-top:24px}
-  nav{gap:16px;font-size:13px}
-  nav .wide{display:none}
-  .site{flex-wrap:wrap}
+
 }
 @media (max-width:560px){.steps{grid-template-columns:1fr}.pc{display:none}.sp{grid-template-columns:1fr}.sp code{grid-row:auto;margin-bottom:4px}}
 @media print{.pc,.theme{display:none}.frame{break-inside:avoid}}</style></head>
 <body>
 <main id="top">
 <section class="frame" id="f1" aria-labelledby="f1-h"><div class="in">
-<div class="site"><a class="brand" href="#top"><svg class="mark" viewBox="0 0 64 56" aria-hidden="true"><path d="M8 6H33Q42 6 42 15V26Q42 35 33 35H20V49H8ZM20 17V24H31V17Z" fill="currentColor" fill-rule="evenodd"/><path d="M25 40H39Q47 40 47 32V18H55V34Q55 49 40 49H25Z" fill="var(--accent)"/></svg>presentlib</a><nav aria-label="Main navigation"><a href="@@LATEST@@/">Docs</a>@@PLAYGROUND_NAV@@<a href="download/">Download</a><a class="wide" href="#f5">Examples</a><a href="https://github.com/Siddharthgolecha/presentlib">GitHub</a><button type="button" class="theme" id="theme" aria-label="Colour theme: System. Change theme"><svg class="i ti-system" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg><svg class="i ti-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i ti-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button></nav></div>
+@@SITE_HEADER@@
 <div class="hero"><div><h1 id="f1-h">Presentations<br>as code.</h1>
 <p class="lead">Write slides in HTML and CSS. presentlib lays them out with Flexbox and Grid and compiles them into native, editable PowerPoint.</p>
 <div class="cta">@@PLAYGROUND_CTA@@<a class="@@GET_STARTED_CLASS@@" href="@@GET_STARTED@@">Get started <span aria-hidden="true">↗</span></a><a class="plain" href="https://github.com/Siddharthgolecha/presentlib">@@SOURCE_LABEL@@ ↗</a></div>@@PLAYGROUND_NOTE@@</div>
@@ -177,12 +146,7 @@ figcaption{margin-top:10px}
 </main>
 <div class="pc" role="group" aria-label="Frames"><button type="button" id="pc-prev" aria-label="Previous frame"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button><span id="pc-n" aria-live="polite">1 / 6</span><button type="button" id="pc-next" aria-label="Next frame"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button></div>
 <script>
-(()=>{const root=document.documentElement,key='presentlib-theme',system=matchMedia('(prefers-color-scheme: dark)'),reduced=matchMedia('(prefers-reduced-motion: reduce)');
-const order=['system','light','dark'],names={system:'System',light:'Light',dark:'Dark'};const btn=document.getElementById('theme');
-function apply(pref){root.dataset.themePref=pref;root.dataset.theme=pref==='system'?(system.matches?'dark':'light'):pref;btn.setAttribute('aria-label','Colour theme: '+names[pref]+'. Change theme')}
-let pref='system';try{pref=localStorage.getItem(key)||'system'}catch(e){}if(!order.includes(pref))pref='system';apply(pref);
-btn.addEventListener('click',()=>{pref=order[(order.indexOf(pref)+1)%order.length];try{localStorage.setItem(key,pref)}catch(e){}apply(pref)});
-system.addEventListener('change',()=>{if(pref==='system')apply(pref)});
+(()=>{const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const frames=[...document.querySelectorAll('.frame')],label=document.getElementById('pc-n'),prev=document.getElementById('pc-prev'),next=document.getElementById('pc-next');let current=0;
 function show(i){current=i;label.textContent=(i+1)+' / '+frames.length;prev.disabled=i===0;next.disabled=i===frames.length-1}
 function go(i){i=Math.max(0,Math.min(frames.length-1,i));frames[i].scrollIntoView({behavior:reduced.matches?'auto':'smooth',block:'start'});show(i)}

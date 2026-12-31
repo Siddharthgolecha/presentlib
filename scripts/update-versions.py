@@ -69,6 +69,30 @@ def ordered(versions):
 
 
 
+def render_page(template, replacements, *, download=False):
+    """Compose the homepage and downloads from the same header and theme."""
+    shared = ROOT / "docs-assets" / "shared"
+    header = (shared / "header.html").read_text(encoding="utf-8")
+    theme = (shared / "theme.js").read_text(encoding="utf-8")
+    values = {
+        "@@SITE_HEADER@@": header,
+        "@@SITE_CSS@@": (shared / "site.css").read_text(encoding="utf-8"),
+        "@@THEME_INIT@@": f"<script>{theme}</script>",
+        "@@HOME@@": "../" if download else "#top",
+        "@@DOWNLOAD@@": "./" if download else "download/",
+        "@@CURRENT@@": 'aria-current="page" ' if download else "",
+        **replacements,
+    }
+    if download:
+        values["@@DOWNLOAD_CSS@@"] = (ROOT / "docs-assets/download/download.css").read_text(encoding="utf-8")
+    values["@@PREFIX@@"] = "../" if download else ""
+    for token, value in values.items():
+        template = template.replace(token, value)
+    if re.search(r"@@[A-Z_]+@@", template):
+        raise ValueError("unresolved page placeholder")
+    return template
+
+
 def publish_branding(site, versions, latest):
     """Refresh the landing page and Sphinx header assets in one publication."""
     playground = playground_published(site)
@@ -101,7 +125,7 @@ def publish_branding(site, versions, latest):
     # The playground call to action is rendered only when the playground exists;
     # before the first playground publication the page is the plain docs landing page.
     replacements = {
-        "@@PLAYGROUND_NAV@@": '<a href="playground/">Playground</a>' if playground else "",
+        "@@PLAYGROUND_NAV@@": '<a href="@@PREFIX@@playground/">Playground</a>' if playground else "",
         "@@PLAYGROUND_CTA@@": (
             '<a class="primary" href="playground/">Try it online <span aria-hidden="true">↗</span></a>'
             '<span class="badge">Experimental</span>'
@@ -118,15 +142,13 @@ def publish_branding(site, versions, latest):
         "@@ARCHIVE_LINKS@@": archive,
         "@@DEV_LINK@@": dev,
     }
-    for token, value in replacements.items():
-        template = template.replace(token, value)
-    if re.search(r"@@[A-Z_]+@@", template):
-        raise ValueError("unresolved landing-page placeholder")
-    (site / "index.html").write_text(template, encoding="utf-8")
-    download = site / "download"
-    download.mkdir(exist_ok=True)
-    for name in ("index.html", "download.js", "download.css"):
-        shutil.copyfile(ROOT / "docs-assets" / "download" / name, download / name)
+    (site / "index.html").write_text(render_page(template, replacements), encoding="utf-8")
+    source = ROOT / "docs-assets" / "download"
+    folder = site / "download"
+    folder.mkdir(exist_ok=True)
+    page = (source / "index.html").read_text(encoding="utf-8")
+    (folder / "index.html").write_text(render_page(page, replacements, download=True), encoding="utf-8")
+    shutil.copyfile(source / "download.js", folder / "download.js")
 
     for version in versions:
         folder = site / version
