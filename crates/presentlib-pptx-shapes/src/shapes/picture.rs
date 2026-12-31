@@ -11,7 +11,8 @@ use presentlib_ir::freeform::{NATIVE_ATTRIBUTE, NativeGeometryMetadata};
 use presentlib_ir::picture_mask::PictureMaskCommand;
 use presentlib_pptx_core::SlideEmitter;
 use presentlib_pptx_core::drawingml::{
-    RECT_GEOM, node_name, nv_pr_with_placeholder, prst_geom_xml, rounded_custom_geom, xfrm_xml_at,
+    RECT_GEOM, effect_xml, node_name, nv_pr_with_placeholder, prst_geom_xml, rounded_custom_geom,
+    xfrm_xml_at,
 };
 
 /// Radius fraction of the shorter side above which a rounded picture is clipped to an ellipse.
@@ -123,9 +124,15 @@ fn emit_pic(em: &mut SlideEmitter<'_>, ln: &LayoutNode, content: PicContent<'_>)
         .child(content.blip)
         .child_opt(content.src_rect)
         .child(El::new("a:stretch").child(El::new("a:fillRect")));
-    let sp_pr = El::new("p:spPr")
+    let mut sp_pr = El::new("p:spPr")
         .raw(xfrm_xml_at(ln, content.frame))
         .raw(picture_geom_xml(ln));
+    if let Some(shadow) = ln.style.picture_drop_shadow {
+        let mut style = ln.style.clone();
+        style.box_shadow = Some(shadow);
+        style.inner_shadow = None;
+        sp_pr = sp_pr.raw(effect_xml(&style));
+    }
     let pic = El::new("p:pic")
         .child(nv_pic_pr)
         .child(blip_fill)

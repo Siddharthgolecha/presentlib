@@ -160,6 +160,16 @@ pub(super) fn format_element_style_css(s: &ElementStyle) -> String {
     if !layers.is_empty() {
         putln!(out, "  box-shadow: {};", layers.join(", "));
     }
+    if let Some(shadow) = s.picture_drop_shadow {
+        putln!(
+            out,
+            "  filter: drop-shadow({}pt {}pt {}pt {});",
+            fmt_f(shadow.x),
+            fmt_f(shadow.y),
+            fmt_f(shadow.blur / 2.0),
+            shadow.color.to_css()
+        );
+    }
     if (s.opacity - 1.0).abs() > OPACITY_EPSILON {
         putln!(out, "  opacity: {:.2};", s.opacity);
     }

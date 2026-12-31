@@ -546,9 +546,9 @@ impl StyleCtx<'_> {
             && value
                 .get(..12)
                 .is_some_and(|prefix| prefix.eq_ignore_ascii_case("drop-shadow("))
-            && !matches!(node.kind, NodeKind::Shape { .. })
+            && !matches!(node.kind, NodeKind::Shape { .. } | NodeKind::Image { .. })
         {
-            self.notice(entry, "unsupported CSS filter: drop-shadow() requires an opaque editable shape; image-alpha and other filters are not supported".into());
+            self.notice(entry, "unsupported CSS filter: drop-shadow() supports editable shapes and images; other filters are not supported".into());
             return has_vars
                 && crate::declarations::apply_unset_declaration(&decl.name, style, unset);
         }
@@ -1047,25 +1047,36 @@ pub(crate) fn style_node(
         });
     }
     if let Some((mut shadow, uses_current_color)) = style.filter_shadow.take() {
-        let opaque = style.opacity == 1.0
-            && matches!(style.background, Some(crate::Background::Solid(color)) if color.a == 1.0)
-            && style.background_image.is_none();
-        if opaque && style.box_shadow.is_none() && style.inner_shadow.is_none() {
-            if uses_current_color {
-                shadow.color = style.color;
-            }
-            style.box_shadow = Some(shadow);
+        let image = matches!(node.kind, NodeKind::Image { .. });
+        if uses_current_color {
+            shadow.color = style.color;
+        }
+        if image && style.box_shadow.is_none() && style.inner_shadow.is_none() {
+            style.picture_drop_shadow = Some(shadow);
         } else {
-            let notice = Diagnostic {
-                level: DiagnosticLevel::Advisory,
-                slide: None,
-                node_id: node.id.clone(),
-                span: node.span,
-                message: "unsupported CSS filter: drop-shadow() requires an opaque solid shape without box-shadow".into(),
-            };
-            let mut diagnostics = cx.diagnostics.borrow_mut();
-            if !diagnostics.contains(&notice) {
-                diagnostics.push(notice);
+            let opaque = !image
+                && style.opacity == 1.0
+                && matches!(style.background, Some(crate::Background::Solid(color)) if color.a == 1.0)
+                && style.background_image.is_none();
+            if opaque && style.box_shadow.is_none() && style.inner_shadow.is_none() {
+                style.box_shadow = Some(shadow);
+            } else {
+                let message = if image {
+                    "unsupported CSS filter: drop-shadow() on an image cannot be combined with box-shadow or inset shadow"
+                } else {
+                    "unsupported CSS filter: drop-shadow() requires an opaque solid shape without box-shadow"
+                };
+                let notice = Diagnostic {
+                    level: DiagnosticLevel::Advisory,
+                    slide: None,
+                    node_id: node.id.clone(),
+                    span: node.span,
+                    message: message.into(),
+                };
+                let mut diagnostics = cx.diagnostics.borrow_mut();
+                if !diagnostics.contains(&notice) {
+                    diagnostics.push(notice);
+                }
             }
         }
     }

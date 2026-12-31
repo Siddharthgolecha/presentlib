@@ -181,13 +181,33 @@ impl SvgRenderer<'_> {
                 self.add_clip_path("img-clip", r, rx, corner.as_deref())
             }
         });
+        let picture_shadow = ln.style.picture_drop_shadow.is_some();
         let element = ImageElement {
             rect: crop.map_or(r, |crop| uncropped_image_rect(r, crop)),
             href: &href,
             preserve_aspect_ratio: preserve_aspect_ratio(fit),
-            clip_id: clip_id.as_deref(),
+            clip_id: if picture_shadow {
+                None
+            } else {
+                clip_id.as_deref()
+            },
         };
-        self.out.push_str(&element.markup());
+        let markup = element.markup();
+        if picture_shadow {
+            let filter = self.picture_drop_shadow_filter(ln);
+            self.out.push_str(&format!("  <g{filter}>\n"));
+            if let Some(clip) = clip_id.as_deref() {
+                self.out
+                    .push_str(&format!("    <g clip-path=\"url(#{clip})\">\n"));
+            }
+            self.out.push_str(&markup);
+            if clip_id.is_some() {
+                self.out.push_str("    </g>\n");
+            }
+            self.out.push_str("  </g>\n");
+        } else {
+            self.out.push_str(&markup);
+        }
     }
 
     fn emit_inline_svg(&mut self, ln: &LayoutNode, raw_svg: &str, opacity: &str) {

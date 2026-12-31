@@ -312,6 +312,100 @@ mod tests {
     ];
 
     #[test]
+    fn transparent_cropped_picture_drop_shadow_keeps_svg_alpha_and_native_roundtrip() {
+        let dir = std::env::temp_dir().join(format!(
+            "presentlib-picture-drop-shadow-{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("transparent-crop.png"),
+            include_bytes!("../../presentlib-pptx/testdata/transparent-crop.png"),
+        )
+        .unwrap();
+        let html = r##"<deck><slide><img src="transparent-crop.png" x="50pt" y="60pt" width="200pt" height="100pt" fit="stretch" crop="0.1 0.2 0.1 0.2" style="filter:drop-shadow(3pt 4pt 2pt #123456)"/></slide></deck>"##;
+        let deck = parse_deck_str(html, Some(&dir)).unwrap();
+        let layout = presentlib_layout::layout_deck_with(
+            &style_deck(&deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+
+        let original = render_pptx_bytes(&layout, Some(&dir)).unwrap();
+        let original_xml = slide_xml(&original, 1);
+        assert_eq!(original_xml.matches("<p:pic>").count(), 1, "{original_xml}");
+        assert!(
+            original_xml.contains("<a:effectLst><a:outerShdw"),
+            "{original_xml}"
+        );
+        assert!(
+            original_xml.contains(r#"<a:srcRect l="20000" t="10000" r="20000" b="10000"/>"#),
+            "{original_xml}"
+        );
+        let outer_shadow = |xml: &str| {
+            xml.split("<a:outerShdw")
+                .nth(1)
+                .unwrap()
+                .split("</a:outerShdw>")
+                .next()
+                .unwrap()
+        };
+
+        let project = decompile_pptx_bytes(
+            &original,
+            &DecompileOptions {
+                layout_mode: LayoutMode::Exact,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            project
+                .files
+                .styles_css
+                .contains("filter: drop-shadow(3pt 4pt 2pt #123456)"),
+            "{}",
+            project.files.styles_css
+        );
+        for asset in &project.assets {
+            let path = dir.join(&asset.rel_path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, &asset.bytes).unwrap();
+        }
+        let source = project.files.deck_html.replace(
+            r#"<link rel="stylesheet" href="styles.css" />"#,
+            &format!("<style>{}</style>", project.files.styles_css),
+        );
+        let rebuilt_deck = parse_deck_str(&source, Some(&dir)).unwrap();
+        let rebuilt_layout = presentlib_layout::layout_deck_with(
+            &style_deck(&rebuilt_deck),
+            presentlib_layout::LayoutOptions {
+                base_dir: Some(&dir),
+                ..Default::default()
+            },
+        );
+        let rebuilt = render_pptx_bytes(&rebuilt_layout, Some(&dir)).unwrap();
+        let rebuilt_xml = slide_xml(&rebuilt, 1);
+        assert_eq!(rebuilt_xml.matches("<p:pic>").count(), 1, "{rebuilt_xml}");
+        assert!(
+            rebuilt_xml.contains("<a:effectLst><a:outerShdw"),
+            "{rebuilt_xml}"
+        );
+        assert!(
+            rebuilt_xml.contains(r#"<a:srcRect l="20000" t="10000" r="20000" b="10000"/>"#),
+            "{rebuilt_xml}"
+        );
+        assert_eq!(
+            outer_shadow(&original_xml),
+            outer_shadow(&rebuilt_xml),
+            "native outer-shadow XML changed during roundtrip"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn custom_shows_survive_native_decompile_and_rebuild() {
         let deck = parse_deck_str(r##"<deck><slide name="intro"><a href="#show:Executive?return=true"><shape kind="rect" width="100pt" height="40pt" background="#005A9C">Menu</shape></a><p><a href="#show:Executive?return=false">Run and continue</a> · <a href="#show:Executive">Run</a></p></slide><slide name="kpis"/><slide name="decision"/><custom-show name="Executive" slides="3,1,2" /></deck>"##, None).unwrap();
         let pptx = render_pptx_bytes(&layout_deck(&style_deck(&deck)), None).unwrap();

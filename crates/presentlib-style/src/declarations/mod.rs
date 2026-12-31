@@ -276,7 +276,10 @@ fn reset_decoration_unset(name: &str, style: &mut ComputedStyle, unset: &Compute
             style.border_sides = unset.border_sides;
         }
         "box-shadow" => style.box_shadow = unset.box_shadow,
-        "filter" => style.filter_shadow = unset.filter_shadow,
+        "filter" => {
+            style.filter_shadow = unset.filter_shadow;
+            style.picture_drop_shadow = unset.picture_drop_shadow;
+        }
         "clip-path" => {
             style.clip_inset = unset.clip_inset;
             style.clip_polygon.clone_from(&unset.clip_polygon);
