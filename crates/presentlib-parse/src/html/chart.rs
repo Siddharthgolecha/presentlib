@@ -12,6 +12,7 @@ use super::util::parse_str_list;
 const DEFAULT_DOUGHNUT_HOLE_PCT: u32 = 65;
 const DOUGHNUT_HOLE_PCT_RANGE: (u32, u32) = (10, 90);
 const DEFAULT_GAP_WIDTH: u32 = 80;
+const MAX_SUNBURST_ITEMS: usize = 4096;
 const DEFAULT_PLOT_AREA: PlotArea = PlotArea {
     x: 0.08,
     y: 0.08,
@@ -58,7 +59,11 @@ pub(super) fn parse_chart_spec(el: &Element) -> Result<ChartSpec, crate::ParseEr
         }
         spec.chart_ex = Some(ChartExSpec {
             kind,
-            entries: Vec::new(),
+            entries: if kind == ChartExKind::Sunburst {
+                analyze_sunburst_items(el).entries
+            } else {
+                Vec::new()
+            },
             bin_width: el
                 .attrs
                 .get("bin-width")
@@ -76,7 +81,9 @@ pub(super) fn parse_chart_spec(el: &Element) -> Result<ChartSpec, crate::ParseEr
         };
         if let Some(cx) = spec.chart_ex.as_mut() {
             if entry_el.tag == "item" || entry_el.tag == "entry" {
-                cx.entries.push(parse_chart_ex_entry(entry_el));
+                if cx.kind != ChartExKind::Sunburst {
+                    cx.entries.push(parse_chart_ex_entry(entry_el));
+                }
                 continue;
             }
             if entry_el.tag == "categories" {
@@ -140,6 +147,124 @@ fn parse_chart_ex_entry(entry_el: &Element) -> ChartExEntry {
     }
 }
 
+struct SunburstItems {
+    entries: Vec<ChartExEntry>,
+    diagnostics: Vec<&'static str>,
+}
+
+fn is_chart_ex_item(node: &DomNode) -> bool {
+    matches!(node, DomNode::Element(el) if el.tag == "item" || el.tag == "entry")
+}
+
+/// Collect flat path entries or flatten a nested sunburst hierarchy into leaf entries.
+/// The traversal is iterative and caps both visited items and path depth.
+fn analyze_sunburst_items(el: &Element) -> SunburstItems {
+    let mut flat_entries = Vec::new();
+    let mut nested_entries = Vec::new();
+    let mut diagnostics = Vec::new();
+    let mut nested = false;
+    let mut has_path = false;
+    let mut interior_value = false;
+    let mut depth_exceeded = false;
+    let mut item_limit_exceeded = false;
+    let mut visited = 0usize;
+    let mut stack = vec![(el.children.as_slice(), 0usize, Vec::<String>::new(), true)];
+
+    while !stack.is_empty() {
+        let next = {
+            let (nodes, index, ancestors, top_level) = stack.last_mut().unwrap();
+            if *index >= nodes.len() {
+                None
+            } else {
+                let node = &nodes[*index];
+                *index += 1;
+                Some((node, ancestors.clone(), *top_level))
+            }
+        };
+        let Some((DomNode::Element(item), ancestors, top_level)) = next else {
+            if next.is_none() {
+                stack.pop();
+            }
+            continue;
+        };
+        if item.tag != "item" && item.tag != "entry" {
+            continue;
+        }
+        visited += 1;
+        if visited > MAX_SUNBURST_ITEMS {
+            item_limit_exceeded = true;
+            break;
+        }
+
+        let children = item.children.iter().any(is_chart_ex_item);
+        let label = item
+            .attrs
+            .get("label")
+            .or_else(|| item.attrs.get("name"))
+            .cloned()
+            .unwrap_or_default();
+        let mut path = ancestors;
+        path.push(label.clone());
+
+        if item.attrs.contains_key("path") {
+            has_path = true;
+            if item.attrs.get("path").is_some_and(|value| {
+                value
+                    .split('/')
+                    .nth(presentlib_ir::MAX_TREEMAP_DEPTH)
+                    .is_some()
+            }) {
+                depth_exceeded = true;
+            }
+        }
+        if top_level {
+            flat_entries.push(parse_chart_ex_entry(item));
+        }
+
+        if children {
+            nested = true;
+            interior_value |= item.attrs.contains_key("value");
+            if path.len() >= presentlib_ir::MAX_TREEMAP_DEPTH {
+                depth_exceeded = true;
+            } else {
+                stack.push((item.children.as_slice(), 0, path, false));
+            }
+        } else if path.len() <= presentlib_ir::MAX_TREEMAP_DEPTH {
+            let mut entry = parse_chart_ex_entry(item);
+            entry.path = path;
+            nested_entries.push(entry);
+        }
+    }
+
+    if nested && has_path {
+        diagnostics.push(
+            "Sunburst nested items and path= entries are mixed; the nested hierarchy was used",
+        );
+    }
+    if interior_value {
+        diagnostics.push(
+            "Sunburst interior items must not have a value attribute; interior values were ignored",
+        );
+    }
+    if depth_exceeded {
+        diagnostics
+            .push("Sunburst hierarchy depth exceeds the maximum of 16; deeper items were ignored");
+    }
+    if item_limit_exceeded {
+        diagnostics.push("Sunburst item limit of 4096 exceeded; remaining items were ignored");
+    }
+
+    SunburstItems {
+        entries: if nested { nested_entries } else { flat_entries },
+        diagnostics,
+    }
+}
+
+/// Structural parse diagnostics for sunburst markup, also used by HTML advisory collection.
+pub(super) fn sunburst_diagnostics(el: &Element) -> Vec<&'static str> {
+    analyze_sunburst_items(el).diagnostics
+}
+
 /// Without explicit entries, a chart-ex takes its entries from `categories` zipped with `values`.
 fn fill_chart_ex_entries_from_values(spec: &mut ChartSpec, el: &Element) {
     let Some(kind) = spec.chart_ex.as_ref().map(|cx| cx.kind) else {
@@ -149,6 +274,13 @@ fn fill_chart_ex_entries_from_values(spec: &mut ChartSpec, el: &Element) {
         .chart_ex
         .as_ref()
         .is_some_and(|cx| !cx.entries.is_empty())
+    {
+        return;
+    }
+    if kind == ChartExKind::Sunburst
+        && el.children.iter().any(|node| {
+            matches!(node, DomNode::Element(item) if item.tag == "item" || item.tag == "entry")
+        })
     {
         return;
     }
