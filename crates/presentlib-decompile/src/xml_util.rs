@@ -4,6 +4,8 @@ use quick_xml::events::Event;
 use quick_xml::name::ResolveResult;
 use quick_xml::{NsReader, XmlVersion};
 
+const DRAWINGML_MAIN_NS: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+
 #[derive(Debug, Clone)]
 pub struct XmlNode {
     pub local_name: String,
@@ -192,6 +194,14 @@ fn element_from_bytes(
     let namespace = match namespace {
         ResolveResult::Bound(uri) if uri.as_ref() == crate::math::OMML_NS.as_bytes() => {
             Some(crate::math::OMML_NS)
+        }
+        ResolveResult::Bound(uri)
+            if uri.as_ref() == presentlib_ir::model3d::NAMESPACE.as_bytes() =>
+        {
+            Some(presentlib_ir::model3d::NAMESPACE)
+        }
+        ResolveResult::Bound(uri) if uri.as_ref() == DRAWINGML_MAIN_NS.as_bytes() => {
+            Some(DRAWINGML_MAIN_NS)
         }
         ResolveResult::Bound(uri) => crate::slide::zoom::known_namespace(uri.as_ref())
             .or_else(|| crate::transitions::known_namespace(uri.as_ref())),

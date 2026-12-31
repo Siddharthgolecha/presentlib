@@ -115,6 +115,7 @@ pub(super) fn signatures(
         let mut view = String::new();
         for part in model.children().filter(|node| {
             node.is_element()
+                && node.tag_name().namespace() == Some(NAMESPACE)
                 && matches!(
                     node.tag_name().name(),
                     "camera"
@@ -128,7 +129,6 @@ pub(super) fn signatures(
                         | "unkLight"
                         | "extLst"
                 )
-                && node.tag_name().namespace() == Some(NAMESPACE)
         }) {
             canonical(part, &mut view);
         }
@@ -148,15 +148,26 @@ fn child<'a, 'input>(parent: Node<'a, 'input>, name: &str) -> Option<Node<'a, 'i
 
 fn canonical(node: Node<'_, '_>, output: &mut String) {
     use std::fmt::Write;
-    let _ = write!(output, "<{}", node.tag_name().name());
+    let _ = write!(
+        output,
+        "<{}|{}",
+        node.tag_name().namespace().unwrap_or_default(),
+        node.tag_name().name()
+    );
     let mut attrs: Vec<_> = node
         .attributes()
-        .map(|attr| (attr.name(), attr.value()))
+        .map(|attr| {
+            (
+                attr.namespace().unwrap_or_default(),
+                attr.name(),
+                attr.value(),
+            )
+        })
         .collect();
     attrs.sort_unstable();
-    for (name, value) in attrs {
+    for (namespace, name, value) in attrs {
         let value = canonical_value(node.tag_name().name(), name, value);
-        let _ = write!(output, " {name}={value}");
+        let _ = write!(output, " {{{namespace}}}{name}={value}");
     }
     output.push('>');
     for child in node.children().filter(Node::is_element) {
@@ -261,5 +272,27 @@ mod tests {
         canonical(first.root_element(), &mut first_canonical);
         canonical(second.root_element(), &mut second_canonical);
         assert_eq!(first_canonical, second_canonical);
+
+        let wrong_namespace = Document::parse(
+            r#"<am3d:ptLight xmlns:am3d="urn:unexpected" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" enabled="1" rad="1"><am3d:clr><a:srgbClr val="FFAABB"/></am3d:clr><am3d:intensity n="875" d="250"/><am3d:pos x="12" y="-7" z="0"/></am3d:ptLight>"#,
+        )
+        .unwrap();
+        let mut wrong_namespace_canonical = String::new();
+        canonical(
+            wrong_namespace.root_element(),
+            &mut wrong_namespace_canonical,
+        );
+        assert_ne!(first_canonical, wrong_namespace_canonical);
+
+        let wrong_attribute_namespace = Document::parse(
+            r#"<am3d:ptLight xmlns:am3d="http://schemas.microsoft.com/office/drawing/2017/model3d" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:x="urn:unexpected" x:enabled="true" rad="1"><am3d:clr><a:srgbClr val="FFAABB"/></am3d:clr><am3d:intensity n="875" d="250"/><am3d:pos x="12" y="-7" z="0"/></am3d:ptLight>"#,
+        )
+        .unwrap();
+        let mut wrong_attribute_canonical = String::new();
+        canonical(
+            wrong_attribute_namespace.root_element(),
+            &mut wrong_attribute_canonical,
+        );
+        assert_ne!(first_canonical, wrong_attribute_canonical);
     }
 }
