@@ -98,7 +98,7 @@ fn custom_show_links_emit_native_actions_for_shapes_and_text() {
     let mut archive = render_archive(
         r##"<deck>
           <slide name="agenda">
-            <a href="#show:Executive?return=true"><shape kind="rect" width="100pt" height="40pt"/></a>
+            <a href="#show:Executive?return=true"><shape kind="rect" width="100pt" height="40pt" background="#005A9C">Menu</shape></a>
             <p><a href="#show:executive">Run subset</a></p>
           </slide>
           <slide name="decision"/>
