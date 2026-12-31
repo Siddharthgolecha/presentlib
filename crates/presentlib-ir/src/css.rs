@@ -231,21 +231,38 @@ impl MediaTest {
     }
 }
 
-/// A fixed inline-size test in the supported subset of CSS container queries.
+/// A fixed content-size test in the supported subset of CSS container queries.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ContainerSizeTest {
     MinWidth(f32),
     MaxWidth(f32),
     Width(f32),
+    MinHeight(f32),
+    MaxHeight(f32),
+    Height(f32),
 }
 
 impl ContainerSizeTest {
     pub fn matches(self, width: f32) -> bool {
+        self.matches_sizes(Some(width), None)
+    }
+
+    pub fn requires_height(self) -> bool {
+        matches!(
+            self,
+            Self::MinHeight(_) | Self::MaxHeight(_) | Self::Height(_)
+        )
+    }
+
+    pub fn matches_sizes(self, width: Option<f32>, height: Option<f32>) -> bool {
         match self {
-            Self::MinWidth(value) => width >= value,
-            Self::MaxWidth(value) => width <= value,
-            Self::Width(value) => width == value,
+            Self::MinWidth(value) => width.is_some_and(|width| width >= value),
+            Self::MaxWidth(value) => width.is_some_and(|width| width <= value),
+            Self::Width(value) => width.is_some_and(|width| width == value),
+            Self::MinHeight(value) => height.is_some_and(|height| height >= value),
+            Self::MaxHeight(value) => height.is_some_and(|height| height <= value),
+            Self::Height(value) => height.is_some_and(|height| height == value),
         }
     }
 }
@@ -260,7 +277,17 @@ pub struct ContainerQuery {
 
 impl ContainerQuery {
     pub fn matches(&self, width: f32) -> bool {
-        self.tests.iter().all(|test| test.matches(width))
+        self.matches_sizes(Some(width), None)
+    }
+
+    pub fn requires_height(&self) -> bool {
+        self.tests.iter().any(|test| test.requires_height())
+    }
+
+    pub fn matches_sizes(&self, width: Option<f32>, height: Option<f32>) -> bool {
+        self.tests
+            .iter()
+            .all(|test| test.matches_sizes(width, height))
     }
 }
 

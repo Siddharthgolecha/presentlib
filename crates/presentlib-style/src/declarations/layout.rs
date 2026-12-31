@@ -23,8 +23,18 @@ pub(super) fn apply_layout_declaration(name: &str, v: &str, style: &mut Computed
 fn apply_container_declaration(name: &str, v: &str, style: &mut ComputedStyle) -> bool {
     match name {
         "container-type" => match v.trim().to_ascii_lowercase().as_str() {
-            "normal" => style.container_inline_size = false,
-            "inline-size" => style.container_inline_size = true,
+            "normal" => {
+                style.container_inline_size = false;
+                style.container_block_size = false;
+            }
+            "inline-size" => {
+                style.container_inline_size = true;
+                style.container_block_size = false;
+            }
+            "size" => {
+                style.container_inline_size = true;
+                style.container_block_size = true;
+            }
             _ => return false,
         },
         "container-name" => {

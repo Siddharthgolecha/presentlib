@@ -191,7 +191,10 @@ fn reset_layout_unset(name: &str, style: &mut ComputedStyle, unset: &ComputedSty
             style.z_index = unset.z_index;
             style.z_index_declared = unset.z_index_declared;
         }
-        "container-type" => style.container_inline_size = unset.container_inline_size,
+        "container-type" => {
+            style.container_inline_size = unset.container_inline_size;
+            style.container_block_size = unset.container_block_size;
+        }
         "container-name" => style.container_names.clone_from(&unset.container_names),
         _ => return false,
     }
