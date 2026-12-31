@@ -48,14 +48,17 @@ pub fn svg_fallback_notes(svg: &str) -> Vec<String> {
         effects[3] |= name == "image";
         effects[4] |= name == "tspan";
         effects[5] |= name == "use";
-        effects[6] |= ["opacity", "fill-opacity", "stroke-opacity"]
+        effects[6] |= ["opacity", "fill-opacity", "stroke-opacity", "stop-opacity"]
             .iter()
             .any(|attribute| node.attribute(*attribute).is_some());
         effects[7] |= node.attribute("style").is_some() || name == "style";
         effects[8] |= matches!(name, "linearGradient" | "radialGradient")
-            && node
+            && (node
                 .attributes()
-                .any(|attribute| matches!(attribute.name(), "gradientTransform" | "href"));
+                .any(|attribute| matches!(attribute.name(), "gradientTransform" | "href"))
+                || node
+                    .attribute("spreadMethod")
+                    .is_some_and(|method| method != "pad"));
         effects[9] |= name == "path"
             && node
                 .attribute("d")
@@ -72,7 +75,7 @@ pub fn svg_fallback_notes(svg: &str) -> Vec<String> {
             "use references",
             "opacity attributes",
             "CSS styling inside SVG",
-            "gradient transforms or references",
+            "gradient transforms, references, or non-padding spread methods",
             "paths exceeding the fallback path budget",
         ])
         .filter(|(present, _)| *present)
