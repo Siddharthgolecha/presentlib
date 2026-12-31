@@ -238,6 +238,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `background`, `background-color` | colour, `linear-gradient(...)`, `radial-gradient(...)`, `url(...)`, `none`, `transparent` | See below. |
 | `background-image` | `url("file.png")`, one gradient above a URL, `none` | The picture stays editable in PPTX. SVG clips it to the painted geometry. |
 | `background-size` | `cover` (default), `contain`, `stretch` | Used with `background-image`. |
+| `background-position` | One or two `left`/`center`/`right`/`top`/`bottom` keywords, lengths, or percentages | Sets the image focal point when intrinsic image dimensions are readable; defaults to `50% 50%`. One image is drawn without tiling. |
 | `border` | `none`, or width, style (`solid`, `dashed`, `dotted`), and colour (`1pt dashed #E0E0E0`) | |
 | `border-style` | `solid`, `dashed`, `dotted` | |
 | `border-width` | length | |
@@ -251,7 +252,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 | `clip-path` | `inset()`, `polygon()`, `circle()`, or `ellipse()` on images | Rectangular insets use the native picture crop. Polygons and curves become editable masks intersected with the fitted picture. Circle and ellipse take explicit length or percentage radii, with an optional `at` position. Curves crossing the edge of the fitted picture use a bounded polygon approximation. `evenodd` fill and clipping non-picture elements are not supported. |
 | `object-fit`, `object-position` | `fill`, `contain`, `cover`, `none`, `scale-down`; one or two position values, or three/four values with edge-relative offsets (for example, `right 12pt bottom 8pt`) | Uses native picture geometry and crop when the local image's intrinsic size can be read. |
 
-**Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture. PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
+**Gradients:** `linear-gradient([angle,] stop, stop, ...)` and `radial-gradient([circle|ellipse] [at X% Y%,] stop, stop, ...)`. Use `background: linear-gradient(180deg, transparent, #00000099), url("photo.png")` to draw a gradient above one local picture. `background-size` controls the picture and `background-position` moves its focal point; PPTX groups the two editable fills unless a native template placeholder needs to stay outside the group.
 
 - The linear direction is `<n>deg`, `to right` (90), `to left` (270), `to bottom` (180, the default), or `to top` (0). Diagonal corner directions accept either order, such as `to top right` or `to right top`; their angle is resolved against the painted box width and height, retaining CSS magic-corner colors on non-square shapes. PowerPoint keeps these as editable gradient fills, and SVG previews use the same box-aware direction.
 - A radial gradient centre is `at <x>% <y>%` (or `center`, `left`, `right`, `top`, `bottom`); the default is `50% 50%`. It maps to `<a:path path="circle">` in PPTX and `<radialGradient>` in SVG.
@@ -261,7 +262,7 @@ An explicit `auto` track retains the PresentLib shorthand for one fraction. In `
 ```css
 .accent-panel { background: linear-gradient(135deg, #0F62FE 0%, #8A3FFC 100%); }
 .spotlight   { background: radial-gradient(circle at 20% 25%, #3b82f6 0%, #0f62fe 55%, #002d9c 100%); }
-.photo       { background-image: url("assets/sample.png"); background-size: cover; }
+.photo       { background-image: url("assets/sample.png"); background-size: cover; background-position: 72% 35%; }
 ```
 
 ### `@font-face`

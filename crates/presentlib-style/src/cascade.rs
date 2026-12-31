@@ -276,7 +276,11 @@ fn affected_properties(name: &str) -> Vec<&str> {
         ],
         "flex" => vec!["flex-grow", "flex-shrink", "flex-basis"],
         "flex-flow" => vec!["flex-direction", "flex-wrap"],
-        "background" => vec!["background-color", "background-image"],
+        "background" => vec![
+            "background-color",
+            "background-image",
+            "background-position",
+        ],
         _ => vec![name],
     }
 }
@@ -965,6 +969,7 @@ fn takes_lengths(name: &str) -> bool {
                 | "padding"
                 | "margin"
                 | "background-size"
+                | "background-position"
                 | "object-position"
                 | "clip-path"
         )
