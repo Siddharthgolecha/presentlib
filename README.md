@@ -120,6 +120,7 @@ See the [CLI reference](docs/api-reference.md#command-line) for command options.
 - Compile PPTX and export SVG, PNG and PDF directly through the CLI; optional independent verification uses LibreOffice.
 - Decompile PPTX into source-like HTML, CSS and assets; fidelity varies.
 - Integrate via Rust crates, Python bindings and WebAssembly. The direct WebAssembly exports compile static decks; the Playground SDK adds an isolated script worker (see [WASM limitations](docs/api-reference.md#webassembly)).
+- Build slides with the [TypeScript deck API](docs/sdk/typescript.md), compile them with the [native Node package](docs/sdk/npm-packaging.md), or run the [standalone WASM worker](docs/sdk/browser.md). The [browser example](examples/typescript/browser-app/README.md) includes preview and editable download.
 - Author a deck directly in [Python](examples/python/README.md), [Rust](crates/presentlib-sdk/examples/results.rs), [TypeScript](examples/sdk/author.ts) or the [browser worker](examples/sdk/worker.ts). The [Python quickstart](examples/python/quickstart.py) creates an editable sales brief with a native chart, a table, and SVG previews. See the [SDK installation guide](examples/sdk/README.md) and [version 1 request contract](docs/sdk/public-contract.md).
 
 ## Why I created presentlib
@@ -182,4 +183,3 @@ cargo check -p presentlib-wasm
 ## License
 
 [Apache License 2.0](LICENSE)
-

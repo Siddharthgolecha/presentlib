@@ -34,6 +34,7 @@ await build({
 });
 await copyFile(resolve(root, "../../playground/node_modules/@bjorn3/browser_wasi_shim/LICENSE-APACHE"), resolve(dist, "WASI-LICENSE-APACHE"));
 await copyFile(resolve(root, "../../playground/node_modules/@bjorn3/browser_wasi_shim/LICENSE-MIT"), resolve(dist, "WASI-LICENSE-MIT"));
+createRequire(import.meta.url)("../../scripts/pack-font-licenses.cjs")(dist);
 await copyFile(resolve(root, "../../LICENSE"), resolve(dist, "LICENSE"));
 await copyFile(resolve(root, "../../docs/sdk/browser.md"), resolve(dist, "README.md"));
 for (const file of ["author.d.ts", "spec.d.ts"]) {

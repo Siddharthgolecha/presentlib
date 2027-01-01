@@ -33,15 +33,15 @@ async function main() {
   const jobs = 24;
   for (let i = 0; i < jobs; i++)
     asyncDeck.addSlide("overview" + i).addTitle("title" + i, "Asynchronous metrics " + i);
-  let timerRan = false;
-  const tick = setTimeout(() => {
-    timerRan = true;
-  }, 0);
-  const preview = await asyncDeck.compile({ outputs: ["svg", "layout"] });
-  clearTimeout(tick);
+  // A zero-delay timer can miss a short job on coarse Windows clocks.
+  // Schedule a check-phase callback after submitting a real native request.
+  const active = asyncDeck.compile({ outputs: ["svg", "layout"] });
+  let progressed = false;
+  const tick = setImmediate(() => { progressed = true; });
+  const preview = await active.finally(() => clearImmediate(tick));
   assert.ok(preview.ok, JSON.stringify(preview.diagnostics));
   assert.equal(preview.svgs.length, jobs);
-  assert.ok(timerRan, "event loop stayed blocked throughout a 24-slide export");
+  assert.ok(progressed, "event loop stayed blocked throughout a 24-slide export");
   if (process.env.SDK_NATIVE_ONLY === "1") return;
   const workspace = path.resolve(__dirname, "../../playground");
   const tool = createRequire(path.join(workspace, "package.json"));

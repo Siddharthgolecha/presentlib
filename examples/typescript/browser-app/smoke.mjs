@@ -120,6 +120,9 @@ try {
       }
       const failure = await compiler.ready().catch(error => error);
       check(failure instanceof Error, "Use after disposal");
+      const skewed = new BrowserCompiler({ workerUrl: "./sdk/runtime/skewed.js" });
+      const skew = await skewed.ready().catch(error => error);
+      check(skew.message?.includes("Incompatible"), "Worker version skew accepted");
       for (const options of [{ workerUrl: "./missing.js" }, { wasmUrl: "./missing.wasm" }, { timeoutMs: 1 }]) {
         const invalid = new BrowserCompiler(options);
         try {
@@ -130,6 +133,42 @@ try {
       }
     });
     console.log("Standalone module and lifecycle checks passed");
+  }
+  if (process.env.PRESENTLIB_COMPARE) {
+    const { readFileSync } = local("node:fs");
+    const { gzipSync } = local("node:zlib");
+    for (const name of ["presentlib", "pptxgenjs"]) {
+      const tab = await browser.newPage();
+      tab.on("pageerror", e => console.error(e.message));
+      const files = new Set();
+      tab.on("response", response => files.add(response.url()));
+      await tab.route("**/*", route => route.request().url().startsWith("http://127.0.0.1:4187/")
+        ? route.continue() : route.abort());
+      const start = performance.now();
+      await tab.goto("http://127.0.0.1:4187/reports/compare.html?" + name);
+      await tab.waitForFunction(() => !document.querySelector("button").disabled);
+      const coldMs = performance.now() - start;
+      const warmMs = [];
+      let size;
+      for (let i = 0; i < 3; i++) {
+        const tick = performance.now();
+        const event = tab.waitForEvent("download");
+        await tab.locator("button").evaluate(button => button.click());
+        const data = readFileSync(await (await event).path());
+        warmMs.push(performance.now() - tick);
+        size = data.length;
+        const parts = unzipSync(data);
+        assert.match(strFromU8(parts["ppt/slides/slide1.xml"]), /Regional sales/);
+        assert.match(Object.keys(parts).filter(p=>p.startsWith("ppt/charts/chart") && p.endsWith(".xml")).map(p=>strFromU8(parts[p])).join(""), /Paris, France/);
+        assert(Object.keys(parts).some(path => path.endsWith(".xlsx")));
+      }
+      const payload = [...files].filter(url => /[.](js|wasm)$/.test(url))
+        .map(url => readFileSync("dist/" + url.split("/reports/")[1]));
+      console.log(JSON.stringify({ name, coldMs, warmMs, size,
+        raw: payload.reduce((total, file) => total + file.length, 0),
+        gzip: payload.reduce((total, file) => total + gzipSync(file).length, 0) }));
+      await tab.close();
+    }
   }
   assert.deepEqual(uncaught, []);
   if (process.env.PRESENTLIB_CORPUS) {

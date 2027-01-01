@@ -32,10 +32,11 @@ jobs:
           esac
           node scripts/stage-native.cjs "$RUNNER_TEMP/prebuild" "target/release/$addon"
           mkdir -p "$RUNNER_TEMP/production"
-          cp examples/typescript/installed.mjs crates/presentlib-node/native.test.cjs "$RUNNER_TEMP/production/"
+          cp examples/typescript/installed.mjs examples/typescript/resolution.mjs crates/presentlib-node/native.test.cjs "$RUNNER_TEMP/production/"
           cd "$RUNNER_TEMP/production"
           npm install --offline --ignore-scripts --omit=dev --no-audit --no-fund ../prebuild/*.tgz
           node installed.mjs
+          node resolution.mjs
           PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
       - name: Stage unpublished SDK packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -111,6 +112,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/crates/presentlib-node/native.test.cjs" .
           PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
           node --test "$GITHUB_WORKSPACE/crates/presentlib-node/author.test.cjs"
+          cp "$GITHUB_WORKSPACE/examples/typescript/node-stress.cjs" .
+          PRESENTLIB_PACKAGE=@presentlib/native node node-stress.cjs
           node author.cjs
           node -e 'const {Presentation}=require("@presentlib/native");const d=new Presentation("Smoke");d.addSlide("overview").addTitle("heading","Editable text");if(d.pptxBytes().length<1000)process.exit(1)'
           "$runner" "$GITHUB_WORKSPACE/examples/sdk/corpus.py" "$GITHUB_WORKSPACE/target/sdk-input"
@@ -127,6 +130,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           npm --prefix playground ci
+          node examples/typescript/reference.cjs --check
           node playground/node_modules/typescript/bin/tsc --noEmit --strict --skipLibCheck false --module nodenext --target es2022 crates/presentlib-node/author.test.ts
           python -m pip install -r playground/requirements-fonts.txt
           npm --prefix playground run fonts
@@ -137,11 +141,14 @@ jobs:
           node playground/node_modules/typescript/bin/tsc --noEmit -p playground/tsconfig.json
           node examples/sdk/hosts.cjs "$RUNNER_TEMP/sdk" target/sdk-input target/sdk-parity
           "$SDK_PY" -I examples/sdk/parity.py target/sdk-input target/sdk-parity target/debug/examples/conformance
+          # Release archives must exclude the Playground debug hook feature.
+          PLAYGROUND_DEBUG_HOOKS=0 bash scripts/build-wasm.sh
           node crates/presentlib-browser/stage.mjs
           PRESENTLIB_CORPUS="$GITHUB_WORKSPACE/target/sdk-input" \
             PRESENTLIB_REPORTS="$GITHUB_WORKSPACE/target/sdk-parity/browser" \
             node examples/typescript/browser-app/offline.mjs
           cp crates/presentlib-browser/dist/*.tgz "$RUNNER_TEMP/sdk/"
+          (cd "$RUNNER_TEMP/sdk" && sha256sum *.tgz > SHA256SUMS)
       - name: Stage unpublished SDK packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -151,6 +158,7 @@ jobs:
           path: |
             ${{ runner.temp }}/sdk/*.whl
             ${{ runner.temp }}/sdk/*.tgz
+            ${{ runner.temp }}/sdk/SHA256SUMS
             ${{ runner.temp }}/sdk/sha256.json
       - name: Check static host security in the unified workspace
         run: cargo test --locked -p presentlib-sdk --features native --test contract

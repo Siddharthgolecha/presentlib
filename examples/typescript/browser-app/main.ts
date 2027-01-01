@@ -1,3 +1,4 @@
+import { categories, values } from "./sales.js";
 import { BrowserCompiler, CompileError, Deck, chart, h1, image } from "@presentlib/browser";
 
 const button = document.querySelector("button")!;
@@ -11,7 +12,7 @@ const compiler = new BrowserCompiler({
 });
 
 function salesChart(values: readonly number[]) {
-  return chart({ categories: ["Paris, France", "Tokyo"], series: [{ name: "Revenue", values: [...values] }] },
+  return chart({ categories, series: [{ name: "Revenue", values: [...values] }] },
     { id: "sales", height: 210 });
 }
 
@@ -24,7 +25,7 @@ async function generate() {
   }
   try {
     const deck = new Deck("Report");
-    const slide = deck.addSlide("report").add(h1(heading.value, { id: "heading" }), salesChart([112, 106]));
+    const slide = deck.addSlide("report").add(h1(heading.value, { id: "heading" }), salesChart(values));
     const file = logo.files?.[0];
     const assets: Record<string, Uint8Array> = {};
     if (file) {

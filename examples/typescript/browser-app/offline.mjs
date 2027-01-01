@@ -13,15 +13,19 @@ const archive = resolve(app, dependencies["@presentlib/browser"].slice("file:".l
 writeFileSync(resolve(cwd, "package.json"), JSON.stringify({
   private: true, type: "module", dependencies: { "@presentlib/browser": "file:" + archive },
 }));
-for (const path of ["main.ts", "index.html", "vite.config.js", "tsconfig.json"]) {
+for (const path of ["compare.html", "sales.js", "sales.d.ts", "main.ts", "index.html", "vite.config.js", "tsconfig.json"]) {
   cpSync(resolve(app, path), resolve(cwd, path));
 }
 const env = { ...process.env, PRESENTLIB_PLAIN_TEST: "1", PRESENTLIB_PLAYGROUND_TOOLS: "1" };
 const options = { cwd, env, stdio: "inherit" };
 console.log("Offline runtime consumer", cwd);
-execFileSync("npm", ["install", "--ignore-scripts", "--offline", "--no-audit", "--no-fund"], {
-  ...options, shell: process.platform === "win32",
-});
+// All arguments are constants. In particular, the user checkout path is
+// carried in cwd and package.json and never interpolated into a shell string.
+if (process.platform === "win32") {
+  execFileSync("cmd.exe", ["/d", "/c", "npm.cmd install --ignore-scripts --offline --no-audit --no-fund"], options);
+} else {
+  execFileSync("npm", ["install", "--ignore-scripts", "--offline", "--no-audit", "--no-fund"], options);
+}
 execFileSync(process.execPath, [resolve(playground, "node_modules/typescript/bin/tsc"), "--noEmit"], options);
 execFileSync(process.execPath, [resolve(playground, "node_modules/vite/bin/vite.js"), "build"], options);
 execFileSync(process.execPath, [resolve(app, "smoke.mjs")], options);

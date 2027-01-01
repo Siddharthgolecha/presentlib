@@ -1,0 +1,7 @@
+# Sales report browser comparison
+
+Stage the browser SDK following docs/sdk/browser.md. Install the example dependencies with npm install. For this test build only, set PRESENTLIB_PLAIN_TEST=1 and PRESENTLIB_COMPARE=1 for both npm run build and npm test. Install Chromium with npx playwright install chromium or select installed Chrome with CHROME_CHANNEL=chrome. The offline.mjs variant also accepts an absolute directory containing an installed pptxgenjs 4.0.1 package as PRESENTLIB_COMPARE.
+
+Open /reports/compare.html?presentlib and /reports/compare.html?pptxgenjs on the preview server. Each page offers a download with the same heading and sales series from sales.js. PresentLib uses a persistent WASM compiler with automatic placement. PptxGenJS uses explicit dimensions in inches and its standalone bundle with ZIP support. Both request a presentation only. The application with preview, heading controls and logo upload lives at /reports/.
+
+The smoke test opens a fresh context per library, disables external traffic, measures navigation to ready, then times three exports through Playwright download completion and reading the file. It checks heading XML, chart category and workbook presence after each timing. Raw and gzip sizes sum unique loaded JavaScript and WASM resources from disk, excluding HTML. The script engine remains lazy for this typed workload. Timings include browser automation overhead. A single cold run and three exports serve as a local smoke comparison. Cache state, hardware and load affect results.

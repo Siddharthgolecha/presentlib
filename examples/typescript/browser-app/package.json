@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": { "@presentlib/browser": "file:../../../crates/presentlib-browser/dist/presentlib-browser-0.12.0.tgz" },
   "devDependencies": {
+    "pptxgenjs": "4.0.1",
     "@playwright/test": "1.66.0",
     "fflate": "0.8.4",
     "typescript": "5.9.3",

@@ -156,6 +156,23 @@ function chart(input, options = {}, ...children) {
   return node;
 }
 
+function icon(name, options = {}) {
+  if (typeof name !== "string" || !name.trim()) throw new TypeError("Expected icon name");
+  const { size, ...rest } = record(options);
+  const dimensions = size === undefined ? {} : {width: size, height: size};
+  return element("icon", { ...dimensions, ...rest, name });
+}
+
+function extendedChart(kind, items, options = {}) {
+  const children = list(items).map(item => {
+    const {label, value, ...rest} = record(item);
+    if (typeof label !== "string") throw new TypeError("Expected item label");
+    return element("item", {label, value:numeric(value), ...rest});
+  });
+  if (!children.length) throw new RangeError("Expected chart items");
+  return element("chart", {...record(options), kind}, children);
+}
+
 function descriptorsArray(array) {
   if (!Array.isArray(array) || array.length > 256) throw new TypeError("Expected up to 256 series");
   return Array.from({length:array.length}, (_, i) => Object.getOwnPropertyDescriptor(array, i)?.value);
@@ -408,5 +425,6 @@ module.exports = {
   shape, image, connector, math:leaf("math"), codeBlock:leaf("codeblock"),
   diagram:leaf("diagram"), smartArt:(options, ...items) => element("smartart", options,
     items.map(item => typeof item === "string" ? leafItem(item) : item)), chart, table, chartFromRecords,
-  tableFromRecords, Animation, Transition, kpiCard, callout, comparison, section,
+  tableFromRecords, Animation, Transition, kpiCard, callout, comparison, section, extendedChart,
+  svg:leaf("svg"), icon,
 };

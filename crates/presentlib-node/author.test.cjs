@@ -71,3 +71,10 @@ test("rejects getters, prototypes, unsafe numbers and cycles before mutation", (
   for (const item of [cycle, Object.create({id:"x"}), {size:NaN}, JSON.parse('{"__proto__":{}}')])
     assert.throws(() => text("bad", item));
 });
+
+test("icons name their engine resource and size the frame", () => {
+  const {icon} = require("./author.cjs");
+  const node = icon("check", {size: 48, height: 36});
+  assert.deepEqual(node.attrs, {name: "check", width: "48pt", height: "36pt"});
+  assert.throws(() => icon("  "), TypeError);
+});

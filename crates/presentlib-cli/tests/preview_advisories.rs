@@ -331,6 +331,22 @@ fn log_axes_keep_both_authored_decade_ticks() {
 }
 
 #[test]
+fn strict_lint_accepts_named_show_and_return_links() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(
+        dir.path().join("deck.html"),
+        include_str!("../../../examples/guide/06-structure-and-presentation/custom-show.html"),
+    )
+    .unwrap();
+    let output = run(dir.path(), &["lint", "deck.html", "--strict"]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
+#[test]
 fn build_and_lint_share_missing_slide_link_diagnostics() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(

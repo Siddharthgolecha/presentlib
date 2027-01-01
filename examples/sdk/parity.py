@@ -31,6 +31,65 @@ assert len(lines) == len(names)
 maximum = 0
 
 
+def shape_ids(element, case, part):
+    """Reject duplicate IDs in any single rendering of a compatibility tree."""
+    if element.tag.endswith("}cNvPr"):
+        return {element.attrib["id"]}
+    alternate = element.tag == "{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent"
+    ids = set()
+    for child in element:
+        branch = shape_ids(child, case, part)
+        # A ChartEx object and its fallback can share the same shape identity.
+        # Each branch must still be unique internally and against its siblings
+        # outside the AlternateContent container.
+        if not alternate:
+            assert ids.isdisjoint(branch), (case, part, "duplicate native ID", ids & branch)
+        ids.update(branch)
+    return ids
+
+
+def check_authored_parts(package, case):
+    """Assert authoring intent separately from byte agreement between hosts."""
+    def xml(part):
+        return ET.fromstring(package.read(part))
+
+    slide = xml("ppt/slides/slide1.xml")
+    assert slide.find(".//{*}transition") is not None, case
+    assert "Review goals" in "".join(xml("ppt/notesSlides/notesSlide1.xml").itertext())
+    if case in ("ts-chart", "ts-combo"):
+        chart = xml("ppt/charts/chart1.xml")
+        series = chart.findall(".//{*}ser")
+        assert len(series) == 2
+        assert chart.find(".//{*}barChart") is not None
+        if case == "ts-combo":
+            for kind in ("lineChart", "trendline", "errBars"):
+                assert chart.find(".//{*}" + kind) is not None, kind
+        workbook = next(path for path in package.namelist() if path.endswith(".xlsx"))
+        with zipfile.ZipFile(io.BytesIO(package.read(workbook))) as book:
+            sheet = ET.fromstring(book.read("xl/worksheets/sheet1.xml"))
+            cells = {c.get("r"): "".join(c.itertext()) for c in sheet.findall(".//{*}c")}
+            assert cells["B1"] == "Plan" and float(cells["B2"]) == 10
+            if case == "ts-chart":
+                assert cells["A2"] == "Paris, France" and cells["A3"] == "東京"
+                assert cells["A4"] == "O'Brien"
+    elif case == "ts-waterfall":
+        assert xml("ppt/charts/chartEx1.xml").find(".//{*}series").get("layoutId") == "waterfall"
+        assert slide.find(".//{*}Fallback") is not None
+    elif case == "ts-smartart":
+        assert slide.find(".//{*}relIds") is not None
+        assert "Approve" in "".join(xml("ppt/diagrams/data1.xml").itertext())
+    elif case in ("ts-svg", "ts-icon"):
+        assert slide.find(".//{*}pic") is not None
+        assert any(part.endswith(".svg") for part in package.namelist())
+        assert any(part.endswith(".png") for part in package.namelist())
+    elif case == "ts-motion":
+        assert slide.find(".//{*}animEffect") is not None
+    elif case == "ts-math":
+        assert slide.find(".//{*}oMath") is not None
+    elif case == "ts-table":
+        assert slide.find(".//{*}tbl") is not None
+
+
 def normalize(result, case, host):
     assert result["version"] == 1
     if case.startswith("bad-"):
@@ -58,6 +117,8 @@ def normalize(result, case, host):
             if re.fullmatch(r"ppt/slides/slide[0-9]+.xml", key)
         ]
         assert len(slides) == result["slideCount"] > 0
+        if case.startswith("ts-") and case != "ts-template":
+            check_authored_parts(z, case)
         types = ET.fromstring(z.read("[Content_Types].xml"))
         fallbacks = {e.attrib["Extension"] for e in types.findall("{*}Default")}
         overrides = {
@@ -78,8 +139,6 @@ def normalize(result, case, host):
             ]
             # Generic template paragraphs share the default name "p". PowerPoint
             # targets cNvPr IDs; only explicit authored names must be unique.
-            ids = [n.attrib["id"] for n in native.findall(".//{*}cNvPr")]
-            assert len(ids) == len(set(ids)), (case, key, "duplicate native ID")
             for element in native.findall(".//{*}spTgt"):
                 assert (
                     names.count(
@@ -91,7 +150,7 @@ def normalize(result, case, host):
                     )
                     == 1
                 )
-            if case == "bound":
+            if case in ("bound", "ts-template"):
                 assert names.count("brandtitle") == names.count("brandbody") == 1
             for timing in native.findall(".//{*}spTgt"):
                 assert (
@@ -126,8 +185,7 @@ def normalize(result, case, host):
                             assert path in z.namelist(), (case, key, path)
                     root[:] = sorted(root, key=lambda rel: rel.attrib["Id"])
                 if key in slides:
-                    ids = [node.attrib["id"] for node in root.findall(".//{*}cNvPr")]
-                    assert len(ids) == len(set(ids)), (case, key)
+                    ids = shape_ids(root, case, key)
                     for node in root.findall(".//{*}spTgt"):
                         assert node.attrib["spid"] in ids
                 if key == "docProps/core.xml":

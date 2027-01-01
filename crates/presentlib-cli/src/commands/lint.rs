@@ -152,6 +152,8 @@ fn check_slide_node_links(
     }
     let mut check = |href: Option<&str>| {
         if let Some(href) = href.filter(|value| value.trim().starts_with('#'))
+            // The parser resolves custom shows against the deck's show list.
+            && !matches!(presentlib_ir::links::parse_custom_show_href(href), Some(Ok(_)))
             && presentlib_layout::slide_links::resolve_slide_target(href, targets).is_none()
         {
             diagnostics.push(Diagnostic {

@@ -22,18 +22,26 @@ function report(i) {
 }
 
 function present() {
-  const {Deck, h1, chart, table, text, image, shape, math, column} = sdk;
+  const {
+    Deck, h1, chart, table, text, image, shape, math, column, smartArt, Animation, Transition
+  } = sdk;
   const deck = new Deck("Sales", {stylesheet: "slide { padding: 24pt; gap: 12pt; } h1 { color: #173e43; }"});
   for (let i = 0; i < Number(count); i++) {
     const {title, categories, series, rows} = report(i);
-    const slide = deck.addSlide("page-" + i, {notes: "Review assumptions"});
+    const slide = deck.addSlide("page-" + i, {
+      notes: "Review assumptions",
+      ...(scenario === "technical" && {transition: Transition.fade({duration: 400})})
+    });
     slide.add(h1(title, {size: 26}));
     if (scenario === "basic") {
       slide.add(shape("rect", {width: 120, height: 30, fill: "#173e43"}), image("logo.png", {width: 36, height: 36}));
     } else if (scenario === "data" || scenario === "responsive") {
       slide.add(column({gap: 8}, chart({categories, series}, {kind: "column", height: 200}), table(rows)));
     } else if (scenario === "technical") {
-      slide.add(math("E=mc^2"));
+      slide.add(
+        math("E=mc^2", {animation: Animation.fade({duration: 500, trigger: "on-click"})}),
+        smartArt({layout: "chevron", height: 100, alt: "Review stages"}, "Review", "Approve")
+      );
     } else {
       slide.add(text("Quarterly review"));
     }
@@ -60,6 +68,13 @@ function competitor() {
         {barDir: "col", x: .33, y: 1, w: 12, h: 200/72});
       slide.addTable(rows, {x: .33, y: 4, w: 12, fontSize: 12});
     } else {
+      if (scenario === "technical") {
+        ["Review", "Approve"].forEach((label, j) => {
+          const frame = {x: .33 + j * 2.6, y: 1.9, w: 2.5, h: 1.2};
+          slide.addShape(deck.ShapeType.chevron, {...frame, fill: {color: brand}});
+          slide.addText(label, {...frame, color: "FFFFFF", align: "center"});
+        });
+      }
       slide.addText(scenario === "technical" ? "E = mc²" : "Quarterly review", {x: .33, y: 1, w: 12, h: .5});
     }
   }

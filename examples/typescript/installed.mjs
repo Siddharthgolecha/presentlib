@@ -2,8 +2,11 @@ import { createRequire } from "node:module";
 import { strict as assert } from "node:assert";
 import { Deck, chart, h1, capabilities } from "@presentlib/native";
 
+import * as esm from "@presentlib/native";
+
 const cjs = createRequire(import.meta.url)("@presentlib/native");
-assert.equal(Deck, cjs.Deck);
+assert.deepEqual(Object.keys(esm).filter(key => key !== "default").sort(), Object.keys(cjs).sort());
+for (const name of Object.keys(cjs)) assert.equal(esm[name], cjs[name], name);
 assert.equal(capabilities().engine, cjsVersion());
 
 function cjsVersion() {

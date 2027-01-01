@@ -138,6 +138,11 @@ export interface ChartData {
   categories: Iterable<string>;
   series: readonly ChartSeries[];
 }
+export const svg: Leaf;
+export function icon(name: string, options?: ElementOptions): AuthoredElement;
+export function extendedChart(kind: "waterfall" | "funnel" | "treemap" | "sunburst" | "histogram" | "box-whisker",
+  items: Iterable<{label:string;value:number;total?:boolean;path?:string;color?:string}>,
+  options?: ElementOptions): AuthoredElement;
 export interface ChartOptions extends ElementOptions {
   kind?: "column" | "bar" | "stacked-column" | "stacked-bar" | "stacked-column-100" | "stacked-bar-100" |
     "line" | "area" | "stacked-area" | "pie" | "doughnut" | "radar" | "combo" |
