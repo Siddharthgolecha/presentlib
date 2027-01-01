@@ -7,12 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2027-01-01
+
 ### SDK preview
 
 - Author slides from Rust, Python, Node.js/TypeScript, or the browser worker using the same Rust compiler. Static HTML/CSS and typed documents share a pipeline for editable PPTX, SVG previews, layout inspection, and lint diagnostics.
-- Build decks in the existing Python module with `Presentation`, `Slide`, and `Container`, including native tables, charts, notes, and virtual assets. The wheel includes type hints; existing source APIs remain available.
+- Build decks in Python with the context-manager `presentlib` API (`Deck`, `Slide`, `with row()/column()/card()`), including `Theme` presets, `presentlib.components`, typed `Animation`/`Transition` presets, rich native charts (axes, legends, trendlines, error bars, combo charts, and ChartEx), styled tables, inline rich text and Markdown, `box_of()` layout inspection, and `preview()`. Documents compile in one GIL-released Rust call via SDK v1 (`rich-document`), with zero runtime Python dependencies and full `presentlib_rs` compatibility.
 - Compile [version 1 SDK requests](docs/sdk/public-contract.md) asynchronously through the private native Node addon or the existing browser worker. The [SDK examples](examples/sdk/README.md) cover local installation and migration.
-- Compose decks with immutable `presentlib` objects and edit attached copies through typed handles. The same wheel keeps the existing `presentlib_rs` API.
 - Build editable charts from ordered data with comma and Unicode labels, and adapt records or optional NumPy, pandas, and Polars inputs without adding core Python dependencies.
 - Compile Python-authored documents and static virtual source directly to PPTX bytes, SVG and layout in one call, with typed diagnostics and atomic file saves.
 

@@ -1,4 +1,4 @@
-﻿name: SDK conformance
+name: SDK conformance
 on: [push, pull_request]
 permissions:
   contents: read
@@ -61,6 +61,8 @@ jobs:
           "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_objects_smoke.py"
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/quickstart.py" "$RUNNER_TEMP/sdk/python-quickstart"
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/migration/reports.py" "$RUNNER_TEMP/sdk/python-reports"
+          "$runner" -I "$GITHUB_WORKSPACE/examples/python/showcase.py" "$RUNNER_TEMP/sdk/python-showcase"
+          "$runner" -m unittest discover -s "$GITHUB_WORKSPACE/crates/presentlib-py/tests" -p 'test_*.py' -v
           node author.cjs
           node -e 'const {Presentation}=require("@presentlib/native");const d=new Presentation("Smoke");d.addSlide("overview").addTitle("heading","Editable text");if(d.pptxBytes().length<1000)process.exit(1)'
           "$runner" "$GITHUB_WORKSPACE/examples/sdk/corpus.py" "$GITHUB_WORKSPACE/target/sdk-input"
@@ -150,6 +152,7 @@ jobs:
           "$runner" -m pip install --no-index ./*.whl
           "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/wheel_smoke.py"
           "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_objects_smoke.py"
+          "$runner" -m unittest discover -s "$GITHUB_WORKSPACE/crates/presentlib-py/tests" -p 'test_*.py' -v
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.14"
@@ -162,6 +165,8 @@ jobs:
           "$runner" -m pip install --no-index ./*.whl
           "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_objects_smoke.py"
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/quickstart.py" python-quickstart
+          "$runner" -I "$GITHUB_WORKSPACE/examples/python/showcase.py" python-showcase
+          "$runner" -m unittest discover -s "$GITHUB_WORKSPACE/crates/presentlib-py/tests" -p 'test_*.py' -v
       - name: Retain private CI artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
