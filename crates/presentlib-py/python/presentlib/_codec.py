@@ -103,11 +103,17 @@ def decode_element(node: Mapping[str, Any]) -> Element:
     """Decode one SDK v1 JSON element node using ``_ELEMENT_REGISTRY``."""
     kind = node["kind"]
     raw_attrs = dict(node.get("attrs", {}))
+    animate_order_raw = raw_attrs.pop("animate-order", None)
     common: dict[str, Any] = {
         "id": node.get("id"),
         "classes": raw_attrs.pop("class", None),
         "style": raw_attrs.pop("style", None),
         "animate": raw_attrs.pop("animate", None),
+        "animate_order": int(animate_order_raw) if animate_order_raw and animate_order_raw.isdigit() else None,
+        "animate_trigger": raw_attrs.pop("animate-trigger", None),
+        "animate_duration": raw_attrs.pop("animate-duration", None),
+        "animate_delay": raw_attrs.pop("animate-delay", None),
+        "animate_dir": raw_attrs.pop("animate-dir", None),
         "placeholder": raw_attrs.pop("placeholder", None),
         "_attach": False,
     }

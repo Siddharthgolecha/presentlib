@@ -67,6 +67,40 @@ round-trips, and `SourceProject` for static virtual HTML/CSS projects. See
 [data](python-data.md), [migration](python-migration.md), and
 [package staging](python-packaging.md).
 
+## Milestone 2: Rich charts, tables & motion
+
+```python
+import presentlib as pl
+
+deck = pl.Deck("Executive review", transition=pl.Transition.fade(duration=400))
+with deck.slide(transition=pl.Transition.push(direction="left", advance_after=5000)):
+    pl.h1("Revenue vs Margin", animate=pl.Animation.fly_in(direction="left", delay=150))
+    data = pl.ChartData(
+        ["Q1", "Q2", "Q3"],
+        [
+            pl.ChartSeries("Revenue", [100, 120, 135], kind="column", color="#173e43",
+                           trendlines=[pl.Trendline("linear", display_r2=True)],
+                           error_bars=pl.ErrorBars("fixed", value=5)),
+            pl.ChartSeries("Margin %", [18, 21, 24], kind="line", axis="right", smooth=True),
+        ],
+    )
+    pl.chart(
+        data,
+        kind="combo",
+        legend=pl.Legend(pos="top"),
+        data_labels=pl.DataLabels(position="above"),
+        axes=[pl.Axis("left", title="$M"), pl.Axis("right", title="%")],
+        ref_lines=[pl.RefLine(110, label="Target")],
+        height=240,
+    )
+```
+
+Use `pl.ChartItem` for ChartEx visuals (`waterfall`, `funnel`, `treemap`,
+`histogram`, `box-whisker`, `sunburst`). `pl.table(...)` supports
+`header_style`, `stripe_fill`, `cell_padding`, `col_widths`, `caption`, and
+`footer_rows`, or compose custom spanned tables with `pl.thead`/`pl.tbody`/
+`pl.tfoot`/`pl.tr`/`pl.th`/`pl.td`.
+
 ## Native compatibility interface
 
 `presentlib_rs` keeps its original builder and compiler exports:

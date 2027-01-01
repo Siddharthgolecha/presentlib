@@ -13,6 +13,7 @@ import presentlib_rs as _native
 from ._codec import deserialize_deck, serialize_deck
 from ._context import adopt_children
 from ._elements import Image
+from ._motion import Transition
 from ._node import ContainerMixin, Element
 from ._preview import preview_result
 from ._result import CompiledResult, snapshot_assets
@@ -102,7 +103,7 @@ class Deck:
         theme: str | Theme | None = None,
         template: str | PathLike[str] | None = None,
         stylesheet: str = "",
-        transition: str | None = None,
+        transition: str | Transition | None = None,
         transition_duration: int | str | None = None,
         assets: Mapping[str, bytes] | None = None,
     ) -> None:
@@ -111,8 +112,14 @@ class Deck:
         self.author = author
         self.theme = theme
         self.stylesheet = stylesheet
-        self.transition = transition
-        self.transition_duration = transition_duration
+        if isinstance(transition, Transition):
+            self.transition: str | None = transition.kind
+            self.transition_duration = (
+                transition_duration if transition_duration is not None else transition.duration
+            )
+        else:
+            self.transition = transition
+            self.transition_duration = transition_duration
         self._assets: dict[str, bytes] = snapshot_assets(assets)
 
         if isinstance(template, PathLike):
@@ -144,7 +151,7 @@ class Deck:
         id: str | None = None,
         notes: str = "",
         layout: str | None = None,
-        transition: str | None = None,
+        transition: str | Transition | None = None,
         transition_duration: int | str | None = None,
         transition_dir: str | None = None,
         fade: bool = False,

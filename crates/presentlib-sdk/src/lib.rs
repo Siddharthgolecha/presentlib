@@ -140,18 +140,30 @@ pub enum Kind {
     Ol,
     Li,
     Table,
+    Caption,
+    Colgroup,
+    Col,
     Thead,
     Tbody,
+    Tfoot,
     Tr,
     Th,
     Td,
     Chart,
     Series,
+    Item,
     Axis,
     Legend,
     Datalabels,
     #[serde(rename = "ref-line")]
     RefLine,
+    #[serde(rename = "plot-area")]
+    PlotArea,
+    #[serde(rename = "data-table")]
+    DataTable,
+    Trendline,
+    #[serde(rename = "error-bars")]
+    ErrorBars,
     Divider,
     Spacer,
     Codeblock,
@@ -187,9 +199,79 @@ pub struct ChartData {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct ChartTrendline {
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dashed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_eq: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_r2: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChartErrorBars {
+    pub kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plus: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub minus: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ChartSeries {
     pub name: String,
     pub values: Vec<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub axis: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smooth: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub marker: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub show_values: Option<bool>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trendlines: Vec<ChartTrendline>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_bars: Option<ChartErrorBars>,
+}
+
+impl ChartSeries {
+    pub(crate) fn has_rich_options(&self) -> bool {
+        self.color.is_some()
+            || self.kind.is_some()
+            || self.axis.is_some()
+            || self.smooth.is_some()
+            || self.marker.is_some()
+            || self.format.is_some()
+            || self.show_values.is_some()
+            || !self.trendlines.is_empty()
+            || self.error_bars.is_some()
+    }
 }
 
 use presentlib_ir::{ExpandedNode, SourceSpan, normalize_asset_path};
@@ -301,6 +383,47 @@ const RICH_ATTRS: &[&str] = &[
     "type",
     "marker",
     "smartart",
+    "colors",
+    "show-legend",
+    "show-values",
+    "show-percent",
+    "label-color",
+    "hole",
+    "gap-width",
+    "first-angle",
+    "bin-width",
+    "quartile-method",
+    "pos",
+    "visible",
+    "gridlines",
+    "min",
+    "max",
+    "scale",
+    "log-base",
+    "major-unit",
+    "minor-unit",
+    "gridline-color",
+    "gridline-width",
+    "gridline-dash",
+    "value",
+    "total",
+    "path",
+    "label-size",
+    "axis",
+    "order",
+    "period",
+    "display-eq",
+    "display-r2",
+    "direction",
+    "plus",
+    "minus",
+    "valign",
+    "x",
+    "y",
+    "w",
+    "h",
+    "span",
+    "smooth",
 ];
 
 const ALLOWED_SLIDE_ATTRS: &[&str] = &["class", "style", "background", "padding", "gap"];
@@ -369,7 +492,44 @@ fn validate_length_attr(key: &str, value: &str, owner: &str) -> Result<(), Strin
     Ok(())
 }
 
-fn validate_attr(key: &str, value: &str, owner: &str) -> Result<(), String> {
+const STANDARD_CHART_KINDS: &[&str] = &[
+    "column",
+    "bar",
+    "stacked-column",
+    "stacked-bar",
+    "stacked-column-100",
+    "stacked-bar-100",
+    "line",
+    "area",
+    "stacked-area",
+    "pie",
+    "doughnut",
+    "radar",
+    "combo",
+];
+
+const CHART_EX_KINDS: &[&str] = &[
+    "waterfall",
+    "funnel",
+    "treemap",
+    "histogram",
+    "box-whisker",
+    "sunburst",
+];
+
+fn is_chart_decoration(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Axis
+            | Kind::Legend
+            | Kind::Datalabels
+            | Kind::RefLine
+            | Kind::PlotArea
+            | Kind::DataTable
+    )
+}
+
+fn validate_attr(kind: Kind, key: &str, value: &str, owner: &str) -> Result<(), String> {
     if !is_allowed_attr(key) {
         return Err(format!("Unsupported attribute: {key}"));
     }
@@ -389,7 +549,10 @@ fn validate_attr(key: &str, value: &str, owner: &str) -> Result<(), String> {
     if key == "columns" && !value.parse::<u16>().is_ok_and(|n| (1..=256).contains(&n)) {
         return Err(format!("Invalid grid columns on {owner}"));
     }
-    if key == "position" && !matches!(value, "absolute" | "relative" | "static") {
+    if key == "position"
+        && !matches!(kind, Kind::Datalabels | Kind::Series)
+        && !matches!(value, "absolute" | "relative" | "static")
+    {
         return Err(format!("Invalid positioning on {owner}"));
     }
     if key == "values"
@@ -435,8 +598,14 @@ fn validate_table(element: &Element) -> Result<(), String> {
     let mut rows: Vec<&Element> = Vec::new();
     for child in &element.children {
         match child.kind {
+            Kind::Caption => {}
+            Kind::Colgroup => {
+                if child.children.iter().any(|c| c.kind != Kind::Col) {
+                    return Err(format!("Colgroup may only contain col on {}", element.id));
+                }
+            }
             Kind::Tr => rows.push(child),
-            Kind::Thead | Kind::Tbody => {
+            Kind::Thead | Kind::Tbody | Kind::Tfoot => {
                 if child.children.is_empty() {
                     return Err(format!("Expected rectangular table on {}", element.id));
                 }
@@ -466,21 +635,27 @@ fn validate_table(element: &Element) -> Result<(), String> {
 }
 
 fn validate_chart(element: &Element) -> Result<(), String> {
+    if element.kind != Kind::Chart {
+        return Ok(());
+    }
+    let kind_str = element.attrs.get("kind").map(String::as_str);
     if let Some(data) = &element.chart_data {
-        if !matches!(element.kind, Kind::Chart)
-            || !element.children.is_empty()
-            || element.attrs.contains_key("categories")
+        if element.attrs.contains_key("categories")
             || element.attrs.contains_key("values")
             || !element.text.is_empty()
+            || element
+                .children
+                .iter()
+                .any(|c| !is_chart_decoration(c.kind))
         {
             return Err(format!(
                 "Structured chart data cannot be combined with legacy data on {}",
                 element.id
             ));
         }
-        if !element.attrs.get("kind").is_some_and(|kind| {
-            ["column", "bar", "line", "area", "pie", "doughnut", "radar"].contains(&kind.as_str())
-                && (!matches!(kind.as_str(), "pie" | "doughnut") || data.series.len() == 1)
+        if !kind_str.is_some_and(|kind| {
+            STANDARD_CHART_KINDS.contains(&kind)
+                && (!matches!(kind, "pie" | "doughnut") || data.series.len() == 1)
         }) {
             return Err(format!(
                 "Unsupported structured chart kind or series count on {}",
@@ -489,35 +664,161 @@ fn validate_chart(element: &Element) -> Result<(), String> {
         }
         return data.validate();
     }
-    if matches!(element.kind, Kind::Chart) {
-        let categories = element
-            .attrs
-            .get("categories")
-            .ok_or("Expected chart categories")?;
-        let count = categories.split(',').count();
-        let series_children: Vec<&Element> = element
-            .children
-            .iter()
-            .filter(|child| {
-                !matches!(
-                    child.kind,
-                    Kind::Axis | Kind::Legend | Kind::Datalabels | Kind::RefLine
-                )
-            })
-            .collect();
-        if series_children.is_empty()
-            || categories.split(',').any(|x| x.trim().is_empty())
-            || series_children.iter().any(|child| {
-                child.kind != Kind::Series
-                    || child
-                        .attrs
-                        .get("values")
-                        .is_none_or(|v| v.split(',').count() != count)
-            })
-        {
-            return Err(format!("Expected one value per category on {}", element.id));
+    if kind_str.is_some_and(|k| CHART_EX_KINDS.contains(&k)) {
+        let mut has_item = false;
+        for child in &element.children {
+            if child.kind == Kind::Item {
+                has_item = true;
+            } else if !is_chart_decoration(child.kind) {
+                return Err(format!(
+                    "ChartEx {} only accepts item and decoration children",
+                    element.id
+                ));
+            }
         }
+        if !has_item {
+            return Err(format!("ChartEx {} requires at least one item", element.id));
+        }
+        return Ok(());
     }
+    let categories = element
+        .attrs
+        .get("categories")
+        .ok_or("Expected chart categories")?;
+    let count = categories.split(',').count();
+    let series_children: Vec<&Element> = element
+        .children
+        .iter()
+        .filter(|child| !is_chart_decoration(child.kind))
+        .collect();
+    if series_children.is_empty()
+        || categories.split(',').any(|x| x.trim().is_empty())
+        || series_children.iter().any(|child| {
+            child.kind != Kind::Series
+                || child
+                    .attrs
+                    .get("values")
+                    .is_none_or(|v| v.split(',').count() != count)
+        })
+    {
+        return Err(format!("Expected one value per category on {}", element.id));
+    }
+    Ok(())
+}
+
+fn push_series_node(out: &mut Vec<ExpandedNode>, series: &ChartSeries) -> Result<(), String> {
+    let mut nested = 0usize;
+    for tl in &series.trendlines {
+        let mut attrs = vec![("type".into(), tl.kind.clone())];
+        if let Some(c) = &tl.color {
+            validate_static_text(c, "trendline color")?;
+            attrs.push(("color".into(), c.clone()));
+        }
+        if let Some(dashed) = tl.dashed {
+            attrs.push(("dashed".into(), dashed.to_string()));
+        }
+        if let Some(label) = &tl.label {
+            validate_static_text(label, "trendline label")?;
+            attrs.push(("label".into(), label.clone()));
+        }
+        if let Some(order) = tl.order {
+            attrs.push(("order".into(), order.to_string()));
+        }
+        if let Some(period) = tl.period {
+            attrs.push(("period".into(), period.to_string()));
+        }
+        if let Some(eq) = tl.display_eq {
+            attrs.push(("display-eq".into(), eq.to_string()));
+        }
+        if let Some(r2) = tl.display_r2 {
+            attrs.push(("display-r2".into(), r2.to_string()));
+        }
+        out.push(element("trendline", attrs, 0));
+        nested += 1;
+    }
+    if let Some(eb) = &series.error_bars {
+        let mut attrs = vec![("type".into(), eb.kind.clone())];
+        if let Some(v) = eb.value {
+            if !v.is_finite() || v < 0.0 {
+                return Err("Invalid error-bars value".into());
+            }
+            attrs.push(("value".into(), v.to_string()));
+        }
+        if !eb.plus.is_empty() {
+            if eb.plus.iter().any(|v| !v.is_finite() || *v < 0.0) {
+                return Err("Invalid error-bars plus values".into());
+            }
+            attrs.push((
+                "plus".into(),
+                eb.plus
+                    .iter()
+                    .map(f64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            ));
+        }
+        if !eb.minus.is_empty() {
+            if eb.minus.iter().any(|v| !v.is_finite() || *v < 0.0) {
+                return Err("Invalid error-bars minus values".into());
+            }
+            attrs.push((
+                "minus".into(),
+                eb.minus
+                    .iter()
+                    .map(f64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            ));
+        }
+        if let Some(dir) = &eb.direction {
+            attrs.push(("direction".into(), dir.clone()));
+        }
+        if let Some(c) = &eb.color {
+            validate_static_text(c, "error-bars color")?;
+            attrs.push(("color".into(), c.clone()));
+        }
+        if let Some(ax) = &eb.axis {
+            attrs.push(("axis".into(), ax.clone()));
+        }
+        out.push(element("error-bars", attrs, 0));
+        nested += 1;
+    }
+    let mut attrs = vec![
+        ("name".into(), series.name.clone()),
+        (
+            "values".into(),
+            series
+                .values
+                .iter()
+                .map(f64::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+    ];
+    if let Some(c) = &series.color {
+        validate_static_text(c, "series color")?;
+        attrs.push(("color".into(), c.clone()));
+    }
+    if let Some(k) = &series.kind {
+        attrs.push(("kind".into(), k.clone()));
+    }
+    if let Some(ax) = &series.axis {
+        attrs.push(("axis".into(), ax.clone()));
+    }
+    if let Some(smooth) = series.smooth {
+        attrs.push(("smooth".into(), smooth.to_string()));
+    }
+    if let Some(m) = &series.marker {
+        attrs.push(("marker".into(), m.clone()));
+    }
+    if let Some(f) = &series.format {
+        validate_static_text(f, "series format")?;
+        attrs.push(("format".into(), f.clone()));
+    }
+    if let Some(sv) = series.show_values {
+        attrs.push(("show-values".into(), sv.to_string()));
+    }
+    out.push(element("series", attrs, nested));
     Ok(())
 }
 
@@ -552,7 +853,7 @@ impl Element {
             validate_table(self)?;
         }
         for (key, value) in &self.attrs {
-            validate_attr(key, value, &self.id)?;
+            validate_attr(self.kind, key, value, &self.id)?;
         }
         if !self.text.is_empty() {
             out.push(ExpandedNode::Text(self.text.clone()));
@@ -572,24 +873,9 @@ impl Element {
                     .join(","),
             );
             for series in &data.series {
-                out.push(element(
-                    "series",
-                    [
-                        ("name".into(), series.name.clone()),
-                        (
-                            "values".into(),
-                            series
-                                .values
-                                .iter()
-                                .map(f64::to_string)
-                                .collect::<Vec<_>>()
-                                .join(","),
-                        ),
-                    ],
-                    0,
-                ));
+                push_series_node(out, series)?;
             }
-            out.push(element(tag, attrs, data.series.len()));
+            out.push(element(tag, attrs, data.series.len() + self.children.len()));
             return Ok(());
         }
         out.push(element(
@@ -1152,5 +1438,148 @@ mod rich_tests {
         s.transition = Some("push".into());
         let mut session = Session::new(None);
         assert!(conflict.compile(&mut session, false).is_err());
+    }
+
+    #[test]
+    fn combo_chart_with_secondary_axis_trendline_and_error_bars_compiles() {
+        let mut deck = Presentation::new("Combo Chart");
+        let slide = deck.add_slide("s1");
+        let mut chart = Element::new(Kind::Chart, "ch1").attr("kind", "combo");
+        chart.chart_data = Some(ChartData {
+            categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
+            series: vec![
+                ChartSeries {
+                    name: "Revenue".into(),
+                    values: vec![100.0, 120.0, 135.0],
+                    color: Some("#173e43".into()),
+                    kind: Some("column".into()),
+                    axis: None,
+                    smooth: None,
+                    marker: None,
+                    format: None,
+                    show_values: Some(true),
+                    trendlines: vec![ChartTrendline {
+                        kind: "linear".into(),
+                        color: Some("#17665b".into()),
+                        dashed: Some(true),
+                        label: None,
+                        order: None,
+                        period: None,
+                        display_eq: None,
+                        display_r2: Some(true),
+                    }],
+                    error_bars: Some(ChartErrorBars {
+                        kind: "fixed".into(),
+                        value: Some(5.0),
+                        plus: vec![],
+                        minus: vec![],
+                        direction: Some("both".into()),
+                        color: None,
+                        axis: None,
+                    }),
+                },
+                ChartSeries {
+                    name: "Margin".into(),
+                    values: vec![18.0, 21.0, 24.0],
+                    color: Some("#e07a5f".into()),
+                    kind: Some("line".into()),
+                    axis: Some("right".into()),
+                    smooth: Some(true),
+                    marker: None,
+                    format: None,
+                    show_values: None,
+                    trendlines: vec![],
+                    error_bars: None,
+                },
+            ],
+        });
+        chart.add(Element::new(Kind::Legend, "leg1").attr("pos", "top"));
+        chart.add(
+            Element::new(Kind::Axis, "ax1")
+                .attr("pos", "right")
+                .attr("title", "%"),
+        );
+        chart.add(Element::new(Kind::Datalabels, "dl1").attr("position", "above"));
+        chart.add(
+            Element::new(Kind::RefLine, "rl1")
+                .attr("value", "110")
+                .attr("label", "Target"),
+        );
+        slide.add(chart);
+        let mut session = Session::new(None);
+        let mut compiled = deck.compile(&mut session, false).unwrap();
+        assert!(compiled.pptx_bytes().unwrap().starts_with(b"PK"));
+        assert_eq!(compiled.svgs().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn chart_ex_and_rich_table_compile() {
+        let mut deck = Presentation::new("ChartEx and Table");
+        let slide = deck.add_slide("s1");
+        let mut wf = Element::new(Kind::Chart, "wf1").attr("kind", "waterfall");
+        wf.add(
+            Element::new(Kind::Item, "i1")
+                .attr("label", "Start")
+                .attr("value", "100")
+                .attr("total", "true"),
+        );
+        wf.add(
+            Element::new(Kind::Item, "i2")
+                .attr("label", "Growth")
+                .attr("value", "25"),
+        );
+        wf.add(
+            Element::new(Kind::Item, "i3")
+                .attr("label", "End")
+                .attr("value", "125")
+                .attr("total", "true"),
+        );
+        slide.add(wf);
+
+        let mut fnl = Element::new(Kind::Chart, "fn1").attr("kind", "funnel");
+        fnl.add(
+            Element::new(Kind::Item, "f1")
+                .attr("label", "Leads")
+                .attr("value", "500"),
+        );
+        fnl.add(
+            Element::new(Kind::Item, "f2")
+                .attr("label", "Closed")
+                .attr("value", "120"),
+        );
+        slide.add(fnl);
+
+        let mut tbl = Element::new(Kind::Table, "t1");
+        tbl.add(Element::new(Kind::Caption, "cap1").text("Quarterly summary"));
+        let mut cg = Element::new(Kind::Colgroup, "cg1");
+        cg.add(Element::new(Kind::Col, "col1").attr("width", "120pt"));
+        cg.add(Element::new(Kind::Col, "col2").attr("width", "80pt"));
+        tbl.add(cg);
+        let mut th = Element::new(Kind::Thead, "th1");
+        let mut hr = Element::new(Kind::Tr, "hr1");
+        hr.add(
+            Element::new(Kind::Th, "hc1")
+                .attr("colspan", "2")
+                .text("Summary"),
+        );
+        th.add(hr);
+        tbl.add(th);
+        let mut tb = Element::new(Kind::Tbody, "tb1");
+        let mut br = Element::new(Kind::Tr, "br1");
+        br.add(Element::new(Kind::Td, "bc1").text("East"));
+        br.add(Element::new(Kind::Td, "bc2").text("112"));
+        tb.add(br);
+        tbl.add(tb);
+        let mut tf = Element::new(Kind::Tfoot, "tf1");
+        let mut fr = Element::new(Kind::Tr, "fr1");
+        fr.add(Element::new(Kind::Td, "fc1").text("Total"));
+        fr.add(Element::new(Kind::Td, "fc2").text("112"));
+        tf.add(fr);
+        tbl.add(tf);
+        slide.add(tbl);
+
+        let mut session = Session::new(None);
+        let mut compiled = deck.compile(&mut session, false).unwrap();
+        assert!(compiled.pptx_bytes().unwrap().starts_with(b"PK"));
     }
 }

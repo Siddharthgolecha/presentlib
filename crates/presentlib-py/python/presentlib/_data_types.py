@@ -8,21 +8,32 @@ from datetime import date
 from decimal import Decimal
 from itertools import islice
 from math import isfinite
-from typing import Literal, TypeVar
+from typing import Any, Literal, TypeVar
+
+from ._chart_spec import ErrorBars, Trendline
 
 Item = TypeVar("Item")
 ChartKind = Literal[
     "column",
     "bar",
+    "stacked-column",
+    "stacked-bar",
+    "stacked-column-100",
+    "stacked-bar-100",
     "line",
     "area",
+    "stacked-area",
     "pie",
     "doughnut",
     "radar",
     "scatter",
+    "combo",
     "waterfall",
     "funnel",
     "treemap",
+    "histogram",
+    "box-whisker",
+    "sunburst",
 ]
 Cell = str | int | float | Decimal | date | None
 
@@ -45,12 +56,35 @@ def _label(value: str) -> str:
 
 @dataclass(frozen=True)
 class ChartSeries:
-    """A single named numeric series in a chart."""
+    """A single named numeric series with optional styling, trendlines, and error bars."""
 
     name: str
     values: tuple[float, ...]
+    color: str | None = None
+    kind: Literal["column", "line", "area"] | None = None
+    axis: Literal["left", "right", "secondary", "y2"] | None = None
+    smooth: bool | None = None
+    marker: str | None = None
+    format: str | None = None
+    show_values: bool | None = None
+    trendlines: tuple[Trendline, ...] = ()
+    error_bars: ErrorBars | None = None
 
-    def __init__(self, name: str, values: Iterable[float | Decimal]) -> None:
+    def __init__(
+        self,
+        name: str,
+        values: Iterable[float | Decimal],
+        *,
+        color: str | None = None,
+        kind: Literal["column", "line", "area"] | None = None,
+        axis: Literal["left", "right", "secondary", "y2"] | None = None,
+        smooth: bool | None = None,
+        marker: str | None = None,
+        format: str | None = None,
+        show_values: bool | None = None,
+        trendlines: Iterable[Trendline] = (),
+        error_bars: ErrorBars | None = None,
+    ) -> None:
         normalized: list[float] = []
         for index, value in enumerate(bounded(values, 10_000, "Series")):
             if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
@@ -68,6 +102,27 @@ class ChartSeries:
             normalized.append(number)
         object.__setattr__(self, "name", _label(name))
         object.__setattr__(self, "values", tuple(normalized))
+        object.__setattr__(self, "color", color)
+        object.__setattr__(self, "kind", kind)
+        object.__setattr__(self, "axis", axis)
+        object.__setattr__(self, "smooth", smooth)
+        object.__setattr__(self, "marker", marker)
+        object.__setattr__(self, "format", format)
+        object.__setattr__(self, "show_values", show_values)
+        object.__setattr__(self, "trendlines", tuple(trendlines))
+        object.__setattr__(self, "error_bars", error_bars)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize series, omitting unset optional fields for lean v1 JSON."""
+        out: dict[str, Any] = {"name": self.name, "values": list(self.values)}
+        for key in ("color", "kind", "axis", "smooth", "marker", "format", "show_values"):
+            if (val := getattr(self, key)) is not None:
+                out[key] = val
+        if self.trendlines:
+            out["trendlines"] = [tl.to_dict() for tl in self.trendlines]
+        if self.error_bars is not None:
+            out["error_bars"] = self.error_bars.to_dict()
+        return out
 
 
 @dataclass(frozen=True)
@@ -94,6 +149,12 @@ class ChartData:
                 raise ValueError(f"Series {item.name!r}: expected {len(labels)} values")
         object.__setattr__(self, "categories", labels)
         object.__setattr__(self, "series", ordered)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "categories": list(self.categories),
+            "series": [s.to_dict() for s in self.series],
+        }
 
 
 @dataclass(frozen=True)

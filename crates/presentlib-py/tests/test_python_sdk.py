@@ -310,5 +310,161 @@ class DataAssetAndRichElementTests(unittest.TestCase):
         self.assertTrue(ran.is_set())
 
 
+class Milestone2FeaturesTests(unittest.TestCase):
+    def test_combo_chart_decorations_and_roundtrip(self) -> None:
+        data = pl.ChartData(
+            ["Q1", "Q2", "Q3"],
+            [
+                pl.ChartSeries(
+                    "Revenue",
+                    [100, 120, 135],
+                    color="#173e43",
+                    kind="column",
+                    show_values=True,
+                    trendlines=[pl.Trendline("linear", color="#17665b", display_r2=True)],
+                    error_bars=pl.ErrorBars("fixed", value=5, direction="both"),
+                ),
+                pl.ChartSeries(
+                    "Margin %",
+                    [18, 21, 24],
+                    color="#e07a5f",
+                    kind="line",
+                    axis="right",
+                    smooth=True,
+                ),
+            ],
+        )
+        deck = pl.Deck("Combo")
+        with deck.slide():
+            pl.chart(
+                data,
+                kind="combo",
+                title="Revenue vs Margin",
+                colors=["#173e43", "#e07a5f"],
+                legend=pl.Legend(pos="top"),
+                data_labels=pl.DataLabels(position="above", color="#333333"),
+                axes=[
+                    pl.Axis("left", title="$M", gridlines=True),
+                    pl.Axis("right", title="%", min=0, max=40),
+                ],
+                ref_lines=[pl.RefLine(110, label="Target", color="#c62828")],
+                height=280,
+            )
+        encoded = deck.to_json()
+        restored = pl.Deck.from_json(encoded)
+
+        def strip_decoration_ids(doc: dict[str, object]) -> dict[str, object]:
+            raw = json.loads(json.dumps(doc))
+            for ch in raw["slides"][0]["children"][0].get("children", ()):
+                ch.pop("id", None)
+            return raw
+
+        self.assertEqual(
+            strip_decoration_ids(json.loads(restored.to_json())),
+            strip_decoration_ids(json.loads(encoded)),
+        )
+        res = deck.compile(outputs=("pptx", "svg"))
+        assert res.pptx and res.svgs
+        self.assertTrue(res.pptx.startswith(b"PK"))
+
+        # Verify data_table=True on standard column chart
+        col_deck = pl.Deck("Column DataTable")
+        with col_deck.slide():
+            pl.chart(
+                pl.ChartData(["Q1", "Q2"], [pl.ChartSeries("Sales", [10, 15])]),
+                kind="column",
+                data_table=True,
+                height=240,
+            )
+        col_res = col_deck.compile(outputs=("pptx", "svg"))
+        assert col_res.pptx and col_res.pptx.startswith(b"PK")
+
+    def test_chart_ex_waterfall_and_funnel(self) -> None:
+        deck = pl.Deck("ChartEx")
+        with deck.slide():
+            pl.chart(
+                kind="waterfall",
+                items=[
+                    pl.ChartItem("Start", 100, total=True),
+                    pl.ChartItem("Growth", 25),
+                    pl.ChartItem("Churn", -10),
+                    pl.ChartItem("End", 115, total=True),
+                ],
+                height=220,
+            )
+            pl.chart(
+                kind="funnel",
+                items=[
+                    pl.ChartItem("Leads", 500),
+                    pl.ChartItem("Qualified", 240),
+                    pl.ChartItem("Closed", 90),
+                ],
+                height=220,
+            )
+        res = deck.compile(outputs=("pptx", "svg"))
+        assert res.pptx and res.svgs
+        self.assertTrue(res.pptx.startswith(b"PK"))
+
+    def test_rich_tables_styled_and_manual_spanned(self) -> None:
+        deck = pl.Deck("Tables")
+        rows = [
+            ["Region", "Q1", "Q2"],
+            ["East", 100, 112],
+            ["West", 90, 96],
+            ["North", 80, 88],
+            ["Total", 270, 296],
+        ]
+        with deck.slide():
+            pl.table(
+                rows,
+                header_rows=1,
+                footer_rows=1,
+                col_widths=[160, 80, 80],
+                header_style=pl.Style(bold=True, color="#ffffff", background="#173e43"),
+                stripe_fill="#f4f7f7",
+                cell_padding=(6, 10),
+                caption="Quarterly Performance",
+            )
+            with pl.table():
+                with pl.thead(), pl.tr():
+                    pl.th("Summary", colspan=2)
+                with pl.tbody(), pl.tr():
+                    pl.td("Growth ", pl.b("+12%"))
+                    pl.td(pl.span("On track", color="#17665b", bold=True))
+        res = deck.compile(outputs=("pptx", "svg"))
+        assert res.pptx and res.svgs
+        with ZipFile(BytesIO(res.pptx)) as archive:
+            xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+            self.assertIn("<a:tbl>", xml)
+            self.assertIn("Summary", xml)
+            self.assertIn("+12%", xml)
+
+    def test_animation_and_transition_presets(self) -> None:
+        deck = pl.Deck("Motion", transition=pl.Transition.fade(duration=400))
+        with deck.slide(
+            transition=pl.Transition.push(
+                direction="left", duration=500, advance_after=3000
+            )
+        ):
+            pl.h1(
+                "Animated title",
+                animate=pl.Animation.fly_in(
+                    direction="left",
+                    delay=200,
+                    duration=600,
+                    trigger="after-previous",
+                ),
+            )
+            pl.p("Second item", animate=pl.Animation.fade(order=2, delay=100))
+        encoded = deck.to_json()
+        self.assertEqual(pl.Deck.from_json(encoded).to_json(), encoded)
+        res = deck.compile(outputs=("pptx",))
+        assert res.pptx
+        with ZipFile(BytesIO(res.pptx)) as archive:
+            xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+            self.assertIn("<p:transition", xml)
+            self.assertIn("<p:timing", xml)
+
+
 if __name__ == "__main__":
     unittest.main()

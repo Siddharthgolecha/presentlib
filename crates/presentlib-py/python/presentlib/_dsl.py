@@ -7,6 +7,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Any, Literal
 
+from ._chart_spec import Axis, ChartItem, DataLabels, Legend, RefLine
 from ._context import current_deck
 from ._data_types import ChartKind
 from ._elements import (
@@ -44,11 +45,16 @@ from ._elements import (
     Superscript,
     Svg,
     Table,
+    TableBody,
+    TableCell,
+    TableFoot,
+    TableHead,
+    TableRow,
     Underline,
 )
 from ._markdown import render_markdown
 from ._node import Element
-from ._style import Length
+from ._style import Length, Spacing, Style
 from .data import coerce_chart_data, coerce_image_source, coerce_table_data
 
 # Direct class aliases preserve real constructor signatures, docstrings, and IDE completion.
@@ -84,9 +90,33 @@ icon = Icon
 smartart = SmartArt
 diagram = Diagram
 connector = Connector
+tr = TableRow
+thead = TableHead
+tbody = TableBody
+tfoot = TableFoot
 
 markdown = render_markdown
 md = render_markdown
+
+
+def th(
+    *content: Element | str,
+    colspan: int | None = None,
+    rowspan: int | None = None,
+    **kwargs: Any,
+) -> TableCell:
+    """Table header cell supporting rich inline content and spans."""
+    return TableCell(*content, header=True, colspan=colspan, rowspan=rowspan, **kwargs)
+
+
+def td(
+    *content: Element | str,
+    colspan: int | None = None,
+    rowspan: int | None = None,
+    **kwargs: Any,
+) -> TableCell:
+    """Table data cell supporting rich inline content and spans."""
+    return TableCell(*content, header=False, colspan=colspan, rowspan=rowspan, **kwargs)
 
 
 def h1(*content: Element | str, **kwargs: Any) -> Heading:
@@ -153,34 +183,48 @@ def bullets(items: Iterable[Element | str], **kwargs: Any) -> BulletList:
 
 
 def chart(
-    source: Any,
+    source: Any = None,
     *,
     kind: ChartKind = "column",
+    items: Sequence[ChartItem] | None = None,
     x: str | None = None,
     y: str | Sequence[str] | None = None,
     categories: Iterable[str | date] | None = None,
     series: Sequence[str] | Mapping[str, Iterable[float | Decimal]] | None = None,
     title: str | None = None,
-    legend: str | None = None,
-    data_labels: bool | str | None = None,
-    stacked: bool | None = None,
-    horizontal: bool | None = None,
-    y_min: float | None = None,
-    y_max: float | None = None,
+    colors: Sequence[str] | None = None,
+    legend: Legend | Literal["top", "bottom", "left", "right"] | bool | None = None,
+    data_labels: DataLabels | bool | None = None,
+    axes: Sequence[Axis] = (),
+    ref_lines: Sequence[RefLine] = (),
+    data_table: bool | None = None,
+    hole: int | str | None = None,
+    gap_width: int | None = None,
+    first_angle: int | None = None,
+    format: str | None = None,
     **kwargs: Any,
 ) -> Chart:
-    """Create a native editable PowerPoint chart from DataFrames, arrays, dicts, or records."""
-    data = coerce_chart_data(source, x=x, y=y, categories=categories, series=series)
+    """Create a native editable PowerPoint chart or ChartEx diagram."""
+    data = (
+        None
+        if source is None
+        else coerce_chart_data(source, x=x, y=y, categories=categories, series=series)
+    )
     return Chart(
         data,
         chart_type=kind,
+        items=items,
         title=title,
+        colors=colors,
         legend=legend,
         data_labels=data_labels,
-        stacked=stacked,
-        horizontal=horizontal,
-        y_min=y_min,
-        y_max=y_max,
+        axes=axes,
+        ref_lines=ref_lines,
+        data_table=data_table,
+        hole=hole,
+        gap_width=gap_width,
+        first_angle=first_angle,
+        format=format,
         **kwargs,
     )
 
@@ -192,7 +236,12 @@ def table(
     headers: Sequence[str] | None = None,
     header: bool = True,
     header_rows: int = 1,
+    footer_rows: int = 0,
     col_widths: Sequence[Length] | None = None,
+    header_style: Style | None = None,
+    stripe_fill: str | None = None,
+    cell_padding: Spacing | None = None,
+    caption: str | None = None,
     **kwargs: Any,
 ) -> Table:
     """Create a native editable PowerPoint table from DataFrames, records, or 2D sequences."""
@@ -202,7 +251,17 @@ def table(
         else coerce_table_data(source, columns=columns, headers=headers, header=header)
     )
     eff_header_rows = header_rows if (header or headers is not None) else 0
-    return Table(data, header_rows=eff_header_rows, col_widths=col_widths, **kwargs)
+    return Table(
+        data,
+        header_rows=eff_header_rows,
+        footer_rows=footer_rows,
+        col_widths=col_widths,
+        header_style=header_style,
+        stripe_fill=stripe_fill,
+        cell_padding=cell_padding,
+        caption=caption,
+        **kwargs,
+    )
 
 
 def image(

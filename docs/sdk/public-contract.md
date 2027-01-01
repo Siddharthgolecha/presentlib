@@ -85,11 +85,14 @@ For rich authoring, include `"rich-document"` in the wire request’s `require`
 array whenever a document uses:
 - Element kinds beyond the original 14 `v1` kinds (such as bare `text` runs for
   interleaved rich paragraphs, `h2`–`h6`, `b`/`i`/`u`/`s`/`code`/`a`/`br`/`sup`/`sub`/`mark`,
-  `stack`, `card`, `ul`/`ol`/`li`, `thead`/`tbody`/`th`, `divider`, `spacer`,
-  `codeblock`, `math`, `svg`, `icon`, `smartart`, `diagram`, `connector`, and
-  chart sub-elements `axis`, `legend`, `datalabels`, `ref-line`).
+  `stack`, `card`, `ul`/`ol`/`li`, `caption`/`colgroup`/`col`/`thead`/`tbody`/`tfoot`/`th`,
+  `divider`, `spacer`, `codeblock`, `math`, `svg`, `icon`, `smartart`, `diagram`,
+  `connector`, chart sub-elements `item`/`axis`/`legend`/`datalabels`/`ref-line`/
+  `plot-area`/`data-table`/`trendline`/`error-bars`).
 - Attributes beyond the original 26 `v1` attributes (including `class`, `style`,
-  and element-specific rich attributes) or extended `animate` values.
+  and element-specific rich chart/table/animation attributes) or extended `animate` values.
+- Rich `ChartSeries` options (`color`, `kind`, `axis`, `smooth`, `marker`,
+  `format`, `show_values`, `trendlines`, `error_bars`) or stacked/combo/ChartEx chart kinds.
 - Slide-level `transition`, `transition_duration`, `transition_dir`,
   `advance_on_click`, `advance_after`, or `attrs`, or deck-level `transition` /
   `transition_duration`.

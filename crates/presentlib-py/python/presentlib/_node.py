@@ -14,6 +14,7 @@ from ._context import (
     pop_container,
     push_container,
 )
+from ._motion import Animation
 from ._style import (
     Frame,
     Style,
@@ -191,7 +192,7 @@ class Element:
         style: Style | str | None = None,
         classes: str | Sequence[str] | None = None,
         frame: Frame | None = None,
-        animate: str | None = None,
+        animate: str | Animation | None = None,
         animate_order: int | None = None,
         animate_trigger: str | None = None,
         animate_duration: int | str | None = None,
@@ -207,17 +208,26 @@ class Element:
             unexpected = ", ".join(sorted(style_kwargs))
             raise TypeError(f"Unexpected keyword argument(s): {unexpected}")
 
+        if isinstance(animate, Animation):
+            self.animate: str | None = animate.kind
+            self.animate_order = animate_order if animate_order is not None else animate.order
+            self.animate_trigger = animate_trigger if animate_trigger is not None else animate.trigger
+            self.animate_duration = animate_duration if animate_duration is not None else animate.duration
+            self.animate_delay = animate_delay if animate_delay is not None else animate.delay
+            self.animate_dir = animate_dir if animate_dir is not None else animate.direction
+        else:
+            self.animate = animate
+            self.animate_order = animate_order
+            self.animate_trigger = animate_trigger
+            self.animate_duration = animate_duration
+            self.animate_delay = animate_delay
+            self.animate_dir = animate_dir
+
         self.id = id
         self.style = style
         self._extra_style = inline_style
         self.classes = normalize_classes(classes)
         self.frame = frame
-        self.animate = animate
-        self.animate_order = animate_order
-        self.animate_trigger = animate_trigger
-        self.animate_duration = animate_duration
-        self.animate_delay = animate_delay
-        self.animate_dir = animate_dir
         self.placeholder = placeholder
         self.attrs: dict[str, str] = dict(attrs) if attrs else {}
         self._parent: ContainerMixin | None = None

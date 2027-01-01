@@ -56,12 +56,12 @@
       "type":"object","additionalProperties":false,"required":["kind","id"],
       "properties":{
         "id":{"$ref":"#/$defs/id"},
-        "kind":{"enum":["h1","h2","h3","h4","h5","h6","p","span","text","b","strong","i","em","u","s","code","a","br","sup","sub","mark","row","column","grid","stack","card","box","shape","img","ul","ol","li","table","thead","tbody","tr","th","td","chart","series","axis","legend","datalabels","ref-line","divider","spacer","codeblock","math","svg","icon","smartart","diagram","connector"]},
+        "kind":{"enum":["h1","h2","h3","h4","h5","h6","p","span","text","b","strong","i","em","u","s","code","a","br","sup","sub","mark","row","column","grid","stack","card","box","shape","img","ul","ol","li","table","caption","colgroup","col","thead","tbody","tfoot","tr","th","td","chart","series","item","axis","legend","datalabels","ref-line","plot-area","data-table","trendline","error-bars","divider","spacer","codeblock","math","svg","icon","smartart","diagram","connector"]},
         "text":{"type":"string"},
         "chart_data":{"$ref":"#/$defs/chartData"},
         "attrs":{
           "type":"object",
-          "propertyNames":{"enum":["flex","categories","fill","gap","padding","width","height","align","color","font-size","font-weight","background","src","kind","values","name","animate","columns","position","left","fit","crop","radius","placeholder","font-family","top","class","style","href","target","colspan","rowspan","lang","line-numbers","highlight","title","code-theme","size","layout","provider","from","to","from-anchor","to-anchor","routing","arrow","dashed","label","x1","y1","x2","y2","stroke","stroke-width","shape","orientation","thickness","animate-order","animate-duration","animate-trigger","animate-delay","animate-dir","alt","legend","data-labels","stacked","horizontal","y-min","y-max","format","color-scheme","viewbox","d","start","type","marker","smartart"]},
+          "propertyNames":{"enum":["flex","categories","fill","gap","padding","width","height","align","color","font-size","font-weight","background","src","kind","values","name","animate","columns","position","left","fit","crop","radius","placeholder","font-family","top","class","style","href","target","colspan","rowspan","lang","line-numbers","highlight","title","code-theme","size","layout","provider","from","to","from-anchor","to-anchor","routing","arrow","dashed","label","x1","y1","x2","y2","stroke","stroke-width","shape","orientation","thickness","animate-order","animate-duration","animate-trigger","animate-delay","animate-dir","alt","legend","data-labels","stacked","horizontal","y-min","y-max","format","color-scheme","viewbox","d","start","type","marker","smartart","colors","show-legend","show-values","show-percent","label-color","hole","gap-width","first-angle","bin-width","quartile-method","pos","visible","gridlines","min","max","scale","log-base","major-unit","minor-unit","gridline-color","gridline-width","gridline-dash","value","total","path","label-size","axis","order","period","display-eq","display-r2","direction","plus","minus","valign","x","y","w","h","span","smooth"]},
           "additionalProperties":{"type":"string","minLength":1}
         },
         "children":{"type":"array","items":{"$ref":"#/$defs/element"}}
@@ -72,7 +72,35 @@
       "series":{"type":"array","minItems":1,"maxItems":256,"items":{"$ref":"#/$defs/chartSeries"}}
     }},
     "chartSeries":{"type":"object","additionalProperties":false,"required":["name","values"],"properties":{
-      "name":{"type":"string"},"values":{"type":"array","items":{"type":"number"}}
+      "name":{"type":"string"},"values":{"type":"array","items":{"type":"number"}},
+      "color":{"type":["string","null"]},
+      "kind":{"type":["string","null"]},
+      "axis":{"type":["string","null"]},
+      "smooth":{"type":["boolean","null"]},
+      "marker":{"type":["string","null"]},
+      "format":{"type":["string","null"]},
+      "show_values":{"type":["boolean","null"]},
+      "trendlines":{"type":"array","items":{"$ref":"#/$defs/chartTrendline"}},
+      "error_bars":{"oneOf":[{"$ref":"#/$defs/chartErrorBars"},{"type":"null"}]}
+    }},
+    "chartTrendline":{"type":"object","additionalProperties":false,"required":["kind"],"properties":{
+      "kind":{"type":"string"},
+      "color":{"type":["string","null"]},
+      "dashed":{"type":["boolean","null"]},
+      "label":{"type":["string","null"]},
+      "order":{"type":["integer","null"]},
+      "period":{"type":["integer","null"]},
+      "display_eq":{"type":["boolean","null"]},
+      "display_r2":{"type":["boolean","null"]}
+    }},
+    "chartErrorBars":{"type":"object","additionalProperties":false,"required":["kind"],"properties":{
+      "kind":{"type":"string"},
+      "value":{"type":["number","null"]},
+      "plus":{"type":"array","items":{"type":"number"}},
+      "minus":{"type":"array","items":{"type":"number"}},
+      "direction":{"type":["string","null"]},
+      "color":{"type":["string","null"]},
+      "axis":{"type":["string","null"]}
     }}
   }
 }

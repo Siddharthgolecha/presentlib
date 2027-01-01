@@ -72,6 +72,17 @@ impl Presentation {
             if !is_base_v1_kind(element.kind) {
                 return true;
             }
+            if let Some(data) = &element.chart_data
+                && (data.series.iter().any(|s| s.has_rich_options())
+                    || element.attrs.get("kind").is_some_and(|k| {
+                        !matches!(
+                            k.as_str(),
+                            "column" | "bar" | "line" | "area" | "pie" | "doughnut" | "radar"
+                        )
+                    }))
+            {
+                return true;
+            }
             for (key, value) in &element.attrs {
                 if !BASE_V1_ATTRS.contains(&key.as_str()) {
                     return true;

@@ -31,10 +31,10 @@ export type SlideSpec = {
 
 export type ElementSpec = {
   id: AuthorId;
-  kind: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" | "text" | "b" | "strong" | "i" | "em" | "u" | "s" | "code" | "a" | "br" | "sup" | "sub" | "mark" | "row" | "column" | "grid" | "stack" | "card" | "box" | "shape" | "img" | "ul" | "ol" | "li" | "table" | "thead" | "tbody" | "tr" | "th" | "td" | "chart" | "series" | "axis" | "legend" | "datalabels" | "ref-line" | "divider" | "spacer" | "codeblock" | "math" | "svg" | "icon" | "smartart" | "diagram" | "connector";
+  kind: "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "p" | "span" | "text" | "b" | "strong" | "i" | "em" | "u" | "s" | "code" | "a" | "br" | "sup" | "sub" | "mark" | "row" | "column" | "grid" | "stack" | "card" | "box" | "shape" | "img" | "ul" | "ol" | "li" | "table" | "caption" | "colgroup" | "col" | "thead" | "tbody" | "tfoot" | "tr" | "th" | "td" | "chart" | "series" | "item" | "axis" | "legend" | "datalabels" | "ref-line" | "plot-area" | "data-table" | "trendline" | "error-bars" | "divider" | "spacer" | "codeblock" | "math" | "svg" | "icon" | "smartart" | "diagram" | "connector";
   text?: string;
   chart_data?: ChartDataSpec;
-  attrs?: Partial<Record<"flex" | "categories" | "fill" | "gap" | "padding" | "width" | "height" | "align" | "color" | "font-size" | "font-weight" | "background" | "src" | "kind" | "values" | "name" | "animate" | "columns" | "position" | "left" | "fit" | "crop" | "radius" | "placeholder" | "font-family" | "top" | "class" | "style" | "href" | "target" | "colspan" | "rowspan" | "lang" | "line-numbers" | "highlight" | "title" | "code-theme" | "size" | "layout" | "provider" | "from" | "to" | "from-anchor" | "to-anchor" | "routing" | "arrow" | "dashed" | "label" | "x1" | "y1" | "x2" | "y2" | "stroke" | "stroke-width" | "shape" | "orientation" | "thickness" | "animate-order" | "animate-duration" | "animate-trigger" | "animate-delay" | "animate-dir" | "alt" | "legend" | "data-labels" | "stacked" | "horizontal" | "y-min" | "y-max" | "format" | "color-scheme" | "viewbox" | "d" | "start" | "type" | "marker" | "smartart", string>>;
+  attrs?: Partial<Record<"flex" | "categories" | "fill" | "gap" | "padding" | "width" | "height" | "align" | "color" | "font-size" | "font-weight" | "background" | "src" | "kind" | "values" | "name" | "animate" | "columns" | "position" | "left" | "fit" | "crop" | "radius" | "placeholder" | "font-family" | "top" | "class" | "style" | "href" | "target" | "colspan" | "rowspan" | "lang" | "line-numbers" | "highlight" | "title" | "code-theme" | "size" | "layout" | "provider" | "from" | "to" | "from-anchor" | "to-anchor" | "routing" | "arrow" | "dashed" | "label" | "x1" | "y1" | "x2" | "y2" | "stroke" | "stroke-width" | "shape" | "orientation" | "thickness" | "animate-order" | "animate-duration" | "animate-trigger" | "animate-delay" | "animate-dir" | "alt" | "legend" | "data-labels" | "stacked" | "horizontal" | "y-min" | "y-max" | "format" | "color-scheme" | "viewbox" | "d" | "start" | "type" | "marker" | "smartart" | "colors" | "show-legend" | "show-values" | "show-percent" | "label-color" | "hole" | "gap-width" | "first-angle" | "bin-width" | "quartile-method" | "pos" | "visible" | "gridlines" | "min" | "max" | "scale" | "log-base" | "major-unit" | "minor-unit" | "gridline-color" | "gridline-width" | "gridline-dash" | "value" | "total" | "path" | "label-size" | "axis" | "order" | "period" | "display-eq" | "display-r2" | "direction" | "plus" | "minus" | "valign" | "x" | "y" | "w" | "h" | "span" | "smooth", string>>;
   children?: Array<ElementSpec>;
 };
 
@@ -46,6 +46,36 @@ export type ChartDataSpec = {
 export type ChartSeriesSpec = {
   name: string;
   values: Array<number>;
+  color?: string | null;
+  kind?: string | null;
+  axis?: string | null;
+  smooth?: boolean | null;
+  marker?: string | null;
+  format?: string | null;
+  show_values?: boolean | null;
+  trendlines?: Array<ChartTrendlineSpec>;
+  error_bars?: ChartErrorBarsSpec | null;
+};
+
+export type ChartTrendlineSpec = {
+  kind: string;
+  color?: string | null;
+  dashed?: boolean | null;
+  label?: string | null;
+  order?: integer | null;
+  period?: integer | null;
+  display_eq?: boolean | null;
+  display_r2?: boolean | null;
+};
+
+export type ChartErrorBarsSpec = {
+  kind: string;
+  value?: number | null;
+  plus?: Array<number>;
+  minus?: Array<number>;
+  direction?: string | null;
+  color?: string | null;
+  axis?: string | null;
 };
 
 export type SdkRequest = {
