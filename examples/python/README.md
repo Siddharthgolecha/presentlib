@@ -13,6 +13,7 @@ PowerPoint uses native editable text, chart, and table objects.
 | Example | What it demonstrates |
 |---|---|
 | [Sales brief](quickstart.py) | Context-manager authoring, reusable `kpi_card` component, `Theme`/`Style`, rich inline text, native chart and table, `box_of()`, strict validation, and SVG previews. |
+| [SDK showcase](showcase.py) | Four-slide deck combining `Theme.corporate()`, `presentlib.components`, combo charts, styled tables, and motion presets. |
 | [Five migration workflows](migration/reports.py) | Basic authoring, CSV reporting, company templates, responsive grids, and pure-Python native math, transitions, and animations. |
 | [Benchmark](migration/benchmark.py) | Measures equivalent title/body decks, separating authoring from export. |
 | [Data adapters](../sdk/python_data_smoke.py) | The same chart from optional NumPy, pandas and Polars packages. |

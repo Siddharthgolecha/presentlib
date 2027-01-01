@@ -2,6 +2,7 @@
 
 from presentlib_rs import CompileError, Diagnostic
 
+from . import components
 from ._chart_spec import (
     Axis,
     ChartItem,
@@ -210,6 +211,7 @@ __all__ = [
     "codeblock",
     "col",
     "column",
+    "components",
     "connector",
     "diagram",
     "divider",

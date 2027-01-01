@@ -101,6 +101,21 @@ Use `pl.ChartItem` for ChartEx visuals (`waterfall`, `funnel`, `treemap`,
 `footer_rows`, or compose custom spanned tables with `pl.thead`/`pl.tbody`/
 `pl.tfoot`/`pl.tr`/`pl.th`/`pl.td`.
 
+## Theme presets & starter components
+
+Choose from built-in themes (`pl.Theme.corporate()`, `pl.Theme.dark()`,
+`pl.Theme.minimal()`, `pl.Theme.editorial()`, each accepting keyword overrides)
+and pure-Python recipes in `presentlib.components` that automatically inherit
+the active theme's CSS custom properties:
+
+- `pl.components.section_divider(title, eyebrow=..., subtitle=...)`
+- `pl.components.kpi_card(label, value, delta=...)` and `pl.components.kpi_strip(...)`
+- `pl.components.callout(title, body, tone="info"|"success"|"warning"|"danger")`
+- `pl.components.comparison(left_title, left_items, right_title, right_items)`
+- `pl.components.code_with_notes(code, notes, lang="python", title=...)`
+
+See the four-slide [SDK showcase](../../examples/python/showcase.py).
+
 ## Native compatibility interface
 
 `presentlib_rs` keeps its original builder and compiler exports:

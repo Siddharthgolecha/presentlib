@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from math import isfinite
 from types import MappingProxyType
 from typing import Literal, TypeAlias
@@ -333,3 +333,71 @@ class Theme:
         if self.mono_font is not None:
             blocks.append(f"code, pre, codeblock {{ font-family: {self.mono_font}; }}")
         return "\n".join(blocks)
+
+    @classmethod
+    def corporate(cls, **overrides: object) -> Theme:
+        """Crisp slate-and-teal corporate theme preset."""
+        base = cls(
+            background="#f8fafc",
+            surface="#ffffff",
+            text="#0f172a",
+            muted="#475569",
+            primary="#173e43",
+            secondary="#334155",
+            accent="#17665b",
+            border="#cbd5e1",
+            slide_padding=40,
+            base_size=14,
+        )
+        return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]
+
+    @classmethod
+    def dark(cls, **overrides: object) -> Theme:
+        """High-contrast dark-slate presentation theme preset."""
+        base = cls(
+            background="#0f172a",
+            surface="#1e293b",
+            text="#f8fafc",
+            muted="#94a3b8",
+            primary="#38bdf8",
+            secondary="#818cf8",
+            accent="#34d399",
+            border="#334155",
+            slide_padding=40,
+            base_size=14,
+        )
+        return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]
+
+    @classmethod
+    def minimal(cls, **overrides: object) -> Theme:
+        """Clean monochrome theme preset with crisp blue accent."""
+        base = cls(
+            background="#ffffff",
+            surface="#f3f4f6",
+            text="#111827",
+            muted="#6b7280",
+            primary="#111827",
+            secondary="#374151",
+            accent="#2563eb",
+            border="#e5e7eb",
+            slide_padding=44,
+            base_size=14,
+        )
+        return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]
+
+    @classmethod
+    def editorial(cls, **overrides: object) -> Theme:
+        """Warm paper-and-rust editorial theme preset."""
+        base = cls(
+            background="#fbf9f5",
+            surface="#f5f0e8",
+            text="#1c1917",
+            muted="#57534e",
+            primary="#7c2d12",
+            secondary="#44403c",
+            accent="#b45309",
+            border="#e7e0d6",
+            slide_padding=44,
+            base_size=14,
+        )
+        return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]

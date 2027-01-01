@@ -466,5 +466,56 @@ class Milestone2FeaturesTests(unittest.TestCase):
             self.assertIn("<p:timing", xml)
 
 
+class Milestone3ComponentsAndThemesTests(unittest.TestCase):
+    def test_theme_presets_and_overrides(self) -> None:
+        presets = [
+            pl.Theme.corporate(accent="#0f766e"),
+            pl.Theme.dark(),
+            pl.Theme.minimal(),
+            pl.Theme.editorial(),
+        ]
+        for theme in presets:
+            deck = pl.Deck("Preset test", theme=theme)
+            with deck.slide():
+                pl.h1("Title")
+                pl.components.kpi_card("Revenue", "$100M", delta="+10%")
+            res = deck.compile(outputs=("pptx", "svg"))
+            assert res.pptx and res.svgs
+            self.assertTrue(res.pptx.startswith(b"PK"))
+
+    def test_starter_components_compile_strict(self) -> None:
+        deck = pl.Deck("Components", theme=pl.Theme.corporate())
+        with deck.slide():
+            pl.components.section_divider(
+                "Overview", eyebrow="Section 1", subtitle="Key themes"
+            )
+        with deck.slide():
+            pl.components.kpi_strip(
+                [("Rev", "$10M", "+5%"), ("Margin", "62%")]
+            )
+            for tone in ("info", "success", "warning", "danger"):
+                pl.components.callout(
+                    tone.title(),
+                    f"Message for {tone}.",
+                    tone=tone,  # type: ignore[arg-type]
+                )
+        with deck.slide():
+            pl.components.code_with_notes(
+                "print('hello world')",
+                ["Fast", "Native OOXML"],
+                title="demo.py",
+            )
+            pl.components.comparison(
+                "Option A",
+                ["Simple"],
+                "Option B",
+                ["Flexible"],
+            )
+        res = deck.compile(outputs=("pptx", "svg", "layout"), strict=True)
+        assert res.pptx and res.svgs
+        self.assertEqual(res.slide_count, 3)
+        self.assertEqual(res.errors, ())
+
+
 if __name__ == "__main__":
     unittest.main()
