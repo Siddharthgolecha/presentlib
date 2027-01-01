@@ -81,7 +81,7 @@ export class PresentationAudio {
     node.addEventListener("error", () => {
       if (clip.released) return;
       this.release(clip);
-      this.onError?.(new Error("Presentation audio could not be decoded"));
+      this.onError?.(new DOMException("Presentation audio could not be decoded", "NotSupportedError"));
     }, {once:true});
     return clip;
   }

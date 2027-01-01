@@ -12,6 +12,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+import shutil
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parent
@@ -91,7 +92,7 @@ class GitPagesTestCase(unittest.TestCase):
     # -- helpers ----------------------------------------------------------------------------
     def run_script(self, script, *args, env=None, expect=0):
         result = subprocess.run(
-            ["bash", str(script), *map(str, args)],
+            [shutil.which("bash") or "bash", str(script), *map(str, args)],
             capture_output=True, text=True, env=git_env(**(env or {})),
         )
         self.assertEqual(result.returncode, expect, result.stdout + result.stderr)

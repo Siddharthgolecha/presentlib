@@ -45,7 +45,7 @@ pub(crate) fn stroke_attrs(style: &ComputedStyle) -> String {
 /// CSS paint for a background; gradients are registered in `defs` and referenced by `url(#id)`.
 pub(crate) fn svg_fill(
     bg: &Background,
-    rect: Option<presentlib_layout::Rect>,
+    rect: Option<Rect>,
     defs: &mut String,
     counter: &mut usize,
 ) -> String {
@@ -128,7 +128,7 @@ fn corner_y(corner: GradientCorner) -> f32 {
     }
 }
 
-pub(crate) fn corner_path(ln: &LayoutNode, rect: presentlib_layout::Rect) -> Option<String> {
+pub(crate) fn corner_path(ln: &LayoutNode, rect: Rect) -> Option<String> {
     use presentlib_layout::{RoundedPathStep, rounded_path};
     use std::fmt::Write;
     let mut path = String::new();
@@ -198,7 +198,7 @@ impl SvgRenderer<'_> {
     pub(crate) fn add_clip_path(
         &mut self,
         prefix: &str,
-        rect: presentlib_layout::Rect,
+        rect: Rect,
         rx: f32,
         corner: Option<&str>,
     ) -> String {
@@ -208,7 +208,7 @@ impl SvgRenderer<'_> {
     pub(crate) fn add_clip_path_with_rule(
         &mut self,
         prefix: &str,
-        rect: presentlib_layout::Rect,
+        rect: Rect,
         rx: f32,
         corner: Option<&str>,
         even_odd: bool,

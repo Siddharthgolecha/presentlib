@@ -415,6 +415,12 @@ fn apply_css_wide_keyword(
         // callers still need this to count as an accepted value for a recognized property.
         return property_supported(name, theme);
     }
+    // Both template axes are non-inherited, so unset restores their initial tracks.
+    if value.eq_ignore_ascii_case("unset")
+        && matches!(name, "grid-template-columns" | "grid-template-rows")
+    {
+        return reset_layout_unset(name, style, &ComputedStyle::root_default(theme));
+    }
     if !value.eq_ignore_ascii_case("initial") {
         return false;
     }

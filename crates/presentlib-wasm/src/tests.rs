@@ -103,7 +103,13 @@ fn inline_json_does_not_require_the_script_worker() {
         r#"<deck><slide><p>Static slide</p><script type="application/json; charset=utf-8" id="payload">{"literal":"{{ untouched }}"}</script></slide></deck>"#,
     ));
     assert!(result.ok, "{:?}", result.diagnostics);
-    assert!(codes(&result).is_empty(), "{:?}", result.diagnostics);
+    assert!(
+        result.diagnostics.iter().all(|diagnostic| {
+            diagnostic.severity == Severity::Info && diagnostic.code == "missing-font"
+        }),
+        "{:?}",
+        result.diagnostics
+    );
 }
 
 #[test]

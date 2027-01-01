@@ -12,6 +12,8 @@
 //! cargo test -p presentlib-cli --test golden -- --ignored
 //! ```
 //!
+//! Windows uses `manifest.windows.txt` for its system font metrics.
+//!
 //! To regenerate the manifest after an intentional output change:
 //!
 //! ```text
@@ -46,7 +48,12 @@ fn workspace_root() -> PathBuf {
 }
 
 fn manifest_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/manifest.txt")
+    let directory = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden");
+    if cfg!(target_os = "windows") {
+        directory.join("manifest.windows.txt")
+    } else {
+        directory.join("manifest.txt")
+    }
 }
 
 /// FNV-1a 64-bit: stable across runs and platforms, no extra dependency.
@@ -151,8 +158,9 @@ fn pipeline_output_matches_golden_manifest() {
     }
 
     let expected = std::fs::read_to_string(manifest_path())
-        .expect("missing tests/golden/manifest.txt; run with PRESENTLIB_UPDATE_GOLDEN=1");
-    if expected != actual {
+        .expect("missing platform golden manifest; run with PRESENTLIB_UPDATE_GOLDEN=1");
+    // Git may check out the manifest with CRLF. Keep every rendered byte hash exact.
+    if expected.replace("\r\n", "\n") != actual {
         let changed: Vec<String> = expected
             .lines()
             .filter(|l| !actual.lines().any(|a| a == *l))

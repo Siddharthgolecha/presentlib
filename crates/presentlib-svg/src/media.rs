@@ -67,20 +67,9 @@ impl SvgRenderer<'_> {
     }
 
     /// Cropped or rounded images use an SVG `<clipPath>`.
-    fn emit_image(&mut self, ln: &LayoutNode, src: &str, fit: ImageFit) {
-        let Some(href) = self.opts.asset_source().image_data_url(src) else {
-            return;
-        };
+    fn picture_mask_path(ln: &LayoutNode) -> Option<String> {
         let r = ln.picture_frame();
-        if r.width <= 0.0 || r.height <= 0.0 {
-            return;
-        }
-        let rx = if ln.style.border_radius > 0.0 {
-            ln.style.border_radius.min(r.width.min(r.height) * 0.5)
-        } else {
-            0.0
-        };
-        let mask_path = ln.picture_mask().map(|mask| {
+        ln.picture_mask().map(|mask| {
             let mut path = String::new();
             let to_svg = |(x, y): (f64, f64)| {
                 (
@@ -166,7 +155,23 @@ impl SvgRenderer<'_> {
                 }
             }
             path
-        });
+        })
+    }
+
+    fn emit_image(&mut self, ln: &LayoutNode, src: &str, fit: ImageFit) {
+        let Some(href) = self.opts.asset_source().image_data_url(src) else {
+            return;
+        };
+        let r = ln.picture_frame();
+        if r.width <= 0.0 || r.height <= 0.0 {
+            return;
+        }
+        let rx = if ln.style.border_radius > 0.0 {
+            ln.style.border_radius.min(r.width.min(r.height) * 0.5)
+        } else {
+            0.0
+        };
+        let mask_path = Self::picture_mask_path(ln);
         let crop = ln.image_src_rect;
         let fit = if crop.is_some() || mask_path.is_some() || ln.image_content_rect.is_some() {
             ImageFit::Stretch

@@ -48206,6 +48206,10 @@
       "description": "The picture stays editable in PPTX. SVG clips it to the painted geometry."
     },
     {
+      "name": "background-position",
+      "description": "Sets the image focal point when intrinsic image dimensions are readable; defaults to `50% 50%`. One image is drawn without tiling."
+    },
+    {
       "name": "background-size",
       "description": "Used with `background-image`.",
       "values": [
@@ -48462,7 +48466,7 @@
     },
     {
       "name": "filter",
-      "description": "Supported on an opaque, solid-filled editable `<shape>` without `box-shadow`. The color defaults to `currentColor`. Image-alpha shadows and filter chains are diagnosed rather than approximated."
+      "description": "Supported on an opaque solid-filled `<shape>` without `box-shadow`, or an `<img>` without an outer `box-shadow`. The color defaults to `currentColor`. SVG uses the clipped image's alpha; PPTX writes a native picture effect. Filter chains are unsupported."
     },
     {
       "name": "flex",
@@ -49127,6 +49131,10 @@
       ]
     },
     {
+      "name": "text-indent",
+      "description": "Inherited. Applies to ordinary text boxes and labeled shapes, not list items. Percentages resolve against the text box width. PowerPoint keeps the first-line indent editable. SVG shifts the first line, while preview wrapping still uses the full text box width, so wrapped lines can differ from PowerPoint."
+    },
+    {
       "name": "text-overflow",
       "description": "`ellipsis` shortens fixed-width text to one line, even with `line-clamp` set; `overflow` and `white-space: nowrap` are not needed. Not inherited."
     },
@@ -49147,6 +49155,10 @@
     {
       "name": "text-warp-adjustment",
       "description": "Preserves editable PowerPoint warp guides."
+    },
+    {
+      "name": "text-wrap",
+      "description": "[Balances short headings](features/text-wrap-balance.md) with two or three lines using the resolved text-box width. Exports editable PowerPoint text with soft breaks; editing in PowerPoint does not recalculate balance."
     },
     {
       "name": "top",

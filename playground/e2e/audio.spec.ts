@@ -60,8 +60,39 @@ async function openRehearsal(page: Page, blockMusic: boolean): Promise<void> {
   await expect(page.locator(".pl-object-scene")).toContainText("Evening departures");
 }
 
+// Windows Playwright WebKit advertises MP3 support even when it lacks a media backend.
+// Probe the fixture independently of the player so application errors still fail the test.
+async function musicUnsupported(page: Page): Promise<boolean> {
+  if (process.platform !== "win32") return false;
+  const data = readFileSync(new URL("../../examples/animations/audio/harbor-loop.mp3", import.meta.url));
+  return page.evaluate(async base64 => {
+    const bytes = Uint8Array.from(atob(base64), ch => ch.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], {type:"audio/mpeg"}));
+    const audio = new Audio();
+    try {
+      return await new Promise<boolean>(resolve => {
+        audio.onloadedmetadata = () => resolve(false);
+        audio.onerror = () => resolve(audio.error?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED);
+        audio.src = url;
+        audio.load();
+      });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }, data.toString("base64"));
+}
+
 test("presentation audio follows effects and continues across the music range", async ({page}) => {
+  const unsupported = await musicUnsupported(page);
   await openRehearsal(page, false);
+  if (unsupported) {
+    await expect(page.getByText("This browser could not play the presentation audio.").first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.audioTrace.music?.getAttribute("src"))).toBeNull();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByTestId("slide-label")).toHaveText("2 / 3");
+    await expect(page.locator(".pl-finish")).toContainText("Now boarding");
+    return;
+  }
   // The track precedes the delayed gate sound, and actual media time advances.
   await expect.poll(() => page.evaluate(() => window.audioTrace.music?.currentTime ?? 0)).toBeGreaterThan(0.1);
   await expect.poll(() => page.evaluate(() => window.audioTrace.cues.length)).toBe(1);
@@ -82,9 +113,16 @@ test("presentation audio follows effects and continues across the music range", 
 });
 
 test("enable audio retries a blocked track and presenter exit releases it", async ({page}) => {
+  const unsupported = await musicUnsupported(page);
   await page.emulateMedia({reducedMotion:"reduce"});
   await openRehearsal(page, true);
   const enable = page.getByRole("button", {name:"Enable audio"});
+  if (unsupported) {
+    await expect(page.getByText("This browser could not play the presentation audio.").first()).toBeVisible();
+    await expect(enable).toBeHidden();
+    await expect.poll(() => page.evaluate(() => window.audioTrace.music?.getAttribute("src"))).toBeNull();
+    return;
+  }
   await expect(enable).toBeVisible();
   await enable.click();
   await expect(enable).toBeHidden();

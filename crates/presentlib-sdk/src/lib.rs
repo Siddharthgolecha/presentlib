@@ -970,7 +970,7 @@ impl Presentation {
         self.slides.last_mut().expect("just inserted")
     }
 
-    fn nodes(&self) -> Result<Vec<ExpandedNode>, String> {
+    fn validate_limits(&self) -> Result<(), String> {
         if self.version != 1 || self.slides.is_empty() || self.slides.len() > session::MAX_SLIDES {
             return Err("Expected version 1 and 1 to 200 slides".into());
         }
@@ -996,6 +996,11 @@ impl Presentation {
         if serde_json::to_vec(self).map_err(|e| e.to_string())?.len() > session::MAX_SOURCE_BYTES {
             return Err("Document exceeds source limit".into());
         }
+        Ok(())
+    }
+
+    fn nodes(&self) -> Result<Vec<ExpandedNode>, String> {
+        self.validate_limits()?;
         let mut ids = BTreeSet::new();
         let mut nodes = Vec::new();
         if self.stylesheet.contains("{{") || self.stylesheet.contains("{%") {

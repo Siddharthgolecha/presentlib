@@ -19,7 +19,7 @@ export interface PreviewPaneCallbacks {
   onToggleBoxes(): void;
   onSlideChange(slideIndex: number): void;
   preparePlayback?(revision: number, index: number, mode: LayerMode): Promise<PlaybackArtwork>;
-  onPlaybackError?(): void;
+  onPlaybackError?(error: unknown): void;
   /** Opens the problems panel from the stale-preview banner. */
   onShowProblems?(): void;
 }
@@ -94,7 +94,7 @@ export class PreviewPane {
         this.callbacks.onSlideChange(index+1);
         this.showFullscreenCounter();
       },
-      onError: () => this.callbacks.onPlaybackError?.(),
+      onError: (error: unknown) => this.callbacks.onPlaybackError?.(error),
     });
     this.bindEvents();
 

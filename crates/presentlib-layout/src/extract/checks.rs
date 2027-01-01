@@ -174,18 +174,10 @@ pub(super) fn check_line_categories(cx: &mut ExtractCtx<'_>, styled: &StyledNode
     }
 }
 
-/// Text overflow check and autofit. Returns the effective font size for the node.
-#[allow(clippy::too_many_lines)]
-pub(super) fn check_text_fit(
-    cx: &mut ExtractCtx<'_>,
+fn resolved_text_flow(
     styled: &StyledNode,
     layout: &Layout,
-) -> (
-    f32,
-    Option<crate::TextUsage>,
-    Option<Vec<Vec<presentlib_ir::RichSpan>>>,
-) {
-    let mut effective_font_size = styled.style.font_size;
+) -> presentlib_ir::native_text::TextFlow {
     let mut flow = presentlib_ir::native_text::TextFlow::from_attrs(&styled.node.attrs);
     let indent_basis = if flow.rotation.is_some() {
         layout.size.height - layout.padding.top - layout.padding.bottom
@@ -199,6 +191,77 @@ pub(super) fn check_text_fit(
     {
         flow.indent = indent;
     }
+    flow
+}
+
+fn supports_heading_balance(
+    styled: &StyledNode,
+    flow: &presentlib_ir::native_text::TextFlow,
+    wrap: bool,
+    autofit: bool,
+    clamp_requested: bool,
+) -> bool {
+    let heading_tag = matches!(
+        styled.node.tag.as_str(),
+        "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+    );
+    let title_placeholder = matches!(
+        styled.node.placeholder.as_deref(),
+        Some("title" | "ctrTitle")
+    );
+    (heading_tag || title_placeholder)
+        && wrap
+        && !autofit
+        && !clamp_requested
+        && flow.columns == 1
+        && flow.rotation.is_none()
+        && flow.margin == 0.0
+        && flow.indent == 0.0
+        && styled.style.text_overflow == presentlib_style::TextOverflow::Clip
+        && styled
+            .style
+            .white_space
+            .is_none_or(|value| value == presentlib_style::WhiteSpace::Normal)
+}
+
+fn warn_unsupported_text_options(
+    cx: &mut ExtractCtx<'_>,
+    styled: &StyledNode,
+    balance_requested: bool,
+    clamp_requested: bool,
+) {
+    if balance_requested {
+        cx.warn(
+            styled,
+            "text-wrap: balance requires a short heading in an editable text box".into(),
+        );
+    }
+    if clamp_requested
+        && matches!(
+            styled.node.kind,
+            NodeKind::Bullets { .. } | NodeKind::Shape { label: Some(_), .. }
+        )
+    {
+        cx.warn(
+            styled,
+            "CSS text clamping is supported on text boxes and labelled shapes only".into(),
+        );
+    }
+}
+
+/// Text overflow check and autofit. Returns the effective font size for the node.
+#[allow(clippy::too_many_lines)]
+pub(super) fn check_text_fit(
+    cx: &mut ExtractCtx<'_>,
+    styled: &StyledNode,
+    layout: &Layout,
+) -> (
+    f32,
+    Option<crate::TextUsage>,
+    Option<Vec<Vec<presentlib_ir::RichSpan>>>,
+) {
+    let mut effective_font_size = styled.style.font_size;
+    let flow = resolved_text_flow(styled, layout);
     let native_flow =
         flow.columns > 1 || flow.rotation.is_some() || flow.margin != 0.0 || flow.indent != 0.0;
     let clamp_requested = styled.style.text_overflow == presentlib_style::TextOverflow::Ellipsis
@@ -230,23 +293,7 @@ pub(super) fn check_text_fit(
             (&list_rows, true, false, false)
         }
         _ => {
-            if balance_requested {
-                cx.warn(
-                    styled,
-                    "text-wrap: balance requires a short heading in an editable text box".into(),
-                );
-            }
-            if clamp_requested
-                && matches!(
-                    styled.node.kind,
-                    NodeKind::Bullets { .. } | NodeKind::Shape { label: Some(_), .. }
-                )
-            {
-                cx.warn(
-                    styled,
-                    "CSS text clamping is supported on text boxes and labelled shapes only".into(),
-                );
-            }
+            warn_unsupported_text_options(cx, styled, balance_requested, clamp_requested);
             return (effective_font_size, None, None);
         }
     };
@@ -313,30 +360,9 @@ pub(super) fn check_text_fit(
         was_truncated = visible_text.is_some();
     }
 
-    let heading_tag = matches!(
-        styled.node.tag.as_str(),
-        "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
-    );
-    let title_placeholder = matches!(
-        styled.node.placeholder.as_deref(),
-        Some("title" | "ctrTitle")
-    );
-    let supported_balance_frame = (heading_tag || title_placeholder)
-        && wrap
-        && !autofit
-        && !clamp_requested
-        && flow.columns == 1
-        && flow.rotation.is_none()
-        && flow.margin == 0.0
-        && flow.indent == 0.0
-        && styled.style.text_overflow == presentlib_style::TextOverflow::Clip
-        && styled
-            .style
-            .white_space
-            .is_none_or(|value| value == presentlib_style::WhiteSpace::Normal);
     let mut balance_diagnostic = None;
     if balance_requested {
-        if !supported_balance_frame {
+        if !supports_heading_balance(styled, &flow, wrap, autofit, clamp_requested) {
             balance_diagnostic = Some(
                 "text-wrap: balance requires a wrapped, single-column, unrotated h1–h6 or title placeholder without autofit, clamping, margins, or indentation",
             );
@@ -366,10 +392,10 @@ pub(super) fn check_text_fit(
                 Ok(balanced) => visible_text = Some(vec![balanced]),
                 Err(reason) => {
                     balance_diagnostic = Some(match reason {
-                        "the heading is longer than the 240-byte balance limit" => reason,
-                        "balanced headings must contain 2 to 18 words" => reason,
-                        "balanced headings must resolve to two or three lines" => reason,
-                        "no balanced two- or three-line break fits the text box" => reason,
+                        "the heading is longer than the 240-byte balance limit"
+                        | "balanced headings must contain 2 to 18 words"
+                        | "balanced headings must resolve to two or three lines"
+                        | "no balanced two- or three-line break fits the text box" => reason,
                         _ => "text-wrap: balance could not find a fixed two- or three-line layout",
                     });
                 }
@@ -423,10 +449,7 @@ pub(super) fn check_text_fit(
     (effective_font_size, Some(usage), visible_text)
 }
 
-pub(super) fn resolved_text_indent(
-    style: &presentlib_style::ComputedStyle,
-    width: f32,
-) -> Option<f32> {
+pub(super) fn resolved_text_indent(style: &ComputedStyle, width: f32) -> Option<f32> {
     style
         .text_indent?
         .resolve_pt(Some(width.max(0.0)))

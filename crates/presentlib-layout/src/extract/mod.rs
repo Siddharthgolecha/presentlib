@@ -51,6 +51,31 @@ impl ExtractCtx<'_> {
     }
 }
 
+fn resolve_image_source(
+    styled: &StyledNode,
+    rect: Rect,
+    cx: &mut ExtractCtx<'_>,
+) -> Option<StyledNode> {
+    let mut resolved_styled = None;
+    if matches!(styled.node.kind, NodeKind::Image { .. }) {
+        let mut image = styled.clone();
+        let selection = select_responsive_image(
+            &image.node,
+            Some(rect.width),
+            cx.env.viewport_pt,
+            cx.env.image_density,
+        );
+        for warning in selection.warnings {
+            cx.diag.warn(&image.node, warning);
+        }
+        if let NodeKind::Image { src, .. } = &mut image.node.kind {
+            *src = selection.src;
+        }
+        resolved_styled = Some(image);
+    }
+    resolved_styled
+}
+
 #[allow(clippy::too_many_lines)]
 pub(crate) fn extract_layout_node(
     tree: &LayoutTree,
@@ -81,23 +106,7 @@ pub(crate) fn extract_layout_node(
         };
     }
     let rect = resolved_rect(tree, node_id, origin);
-    let mut resolved_styled = None;
-    if matches!(styled.node.kind, NodeKind::Image { .. }) {
-        let mut image = styled.clone();
-        let selection = select_responsive_image(
-            &image.node,
-            Some(rect.width),
-            cx.env.viewport_pt,
-            cx.env.image_density,
-        );
-        for warning in selection.warnings {
-            cx.diag.warn(&image.node, warning);
-        }
-        if let NodeKind::Image { src, .. } = &mut image.node.kind {
-            *src = selection.src;
-        }
-        resolved_styled = Some(image);
-    }
+    let resolved_styled = resolve_image_source(styled, rect, cx);
     let styled = resolved_styled.as_ref().unwrap_or(styled);
 
     let inherited_offslide = cx.allow_offslide;

@@ -59,37 +59,6 @@ pub(crate) fn apply_indent(pr: El, ln: &LayoutNode, default: Option<(i64, i64)>)
     )
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use presentlib_ir::{Node, NodeKind, RichSpan, Theme};
-    use presentlib_layout::{LayoutNode, Rect};
-    use presentlib_style::ComputedStyle;
-
-    #[test]
-    fn first_line_indent_is_written_as_editable_drawingml_paragraph_indent() {
-        let mut node = Node::new(
-            "p",
-            NodeKind::Text {
-                paragraphs: vec![vec![RichSpan::plain("Accessible paragraph.")]],
-                text_style: None,
-                wrap: true,
-                autofit: false,
-            },
-        );
-        node.attrs.insert("first-line-indent".into(), "-8pt".into());
-        let layout = LayoutNode::leaf(
-            Rect::default(),
-            node,
-            ComputedStyle::root_default(&Theme::default_theme()),
-            14.0,
-        );
-
-        let xml = apply_indent(El::new("a:pPr"), &layout, None).to_xml();
-        assert!(xml.contains("indent=\"-101600\""), "{xml}");
-    }
-}
-
 pub(crate) fn tabs(ln: &LayoutNode) -> Option<El> {
     let stops = tab_stops(ln.node.attrs.get("tab-stops")?)?;
     Some(
@@ -150,4 +119,35 @@ pub(crate) fn paragraph_bullet_font(ln: &LayoutNode) -> Option<El> {
         return None;
     }
     bullet_font(attrs.get("bullet-char").map(String::as_str))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use presentlib_ir::{Node, NodeKind, RichSpan, Theme};
+    use presentlib_layout::{LayoutNode, Rect};
+    use presentlib_style::ComputedStyle;
+
+    #[test]
+    fn first_line_indent_is_written_as_editable_drawingml_paragraph_indent() {
+        let mut node = Node::new(
+            "p",
+            NodeKind::Text {
+                paragraphs: vec![vec![RichSpan::plain("Accessible paragraph.")]],
+                text_style: None,
+                wrap: true,
+                autofit: false,
+            },
+        );
+        node.attrs.insert("first-line-indent".into(), "-8pt".into());
+        let layout = LayoutNode::leaf(
+            Rect::default(),
+            node,
+            ComputedStyle::root_default(&Theme::default_theme()),
+            14.0,
+        );
+
+        let xml = apply_indent(El::new("a:pPr"), &layout, None).to_xml();
+        assert!(xml.contains("indent=\"-101600\""), "{xml}");
+    }
 }

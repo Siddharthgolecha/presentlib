@@ -112,6 +112,8 @@ test("renders the model after the fullscreen slide becomes ready", async ({ page
   await page.getByRole("button", { name: "Present fullscreen" }).click();
   await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
   await expect(page.locator(".fullscreen-slide-counter")).toHaveText("1 / 2");
+  // The counter updates before the player has mounted the first slide.
+  await expect(page.locator(".pl-finish")).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".fullscreen-slide-counter")).toHaveText("2 / 2");
   const image = page.getByTestId("preview").locator("svg image").nth(0);

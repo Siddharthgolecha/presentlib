@@ -182,7 +182,7 @@ impl SvgRenderer<'_> {
         if let Some(bg) = bg_opt {
             let fill = svg_fill(
                 bg,
-                Some(presentlib_layout::Rect {
+                Some(Rect {
                     x: 0.0,
                     y: 0.0,
                     width: slide.width_pt,

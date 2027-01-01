@@ -777,6 +777,40 @@ impl LayoutTree {
             return;
         };
 
+        let additions = self.row_subgrid_proxies(
+            root,
+            &parent_info,
+            &in_flow,
+            &resolved_columns,
+            issues,
+            proxy_work,
+        );
+        if !additions.is_empty() {
+            for ((child, placement), column) in in_flow
+                .iter()
+                .zip(parent_info.items.iter())
+                .zip(resolved_columns.iter())
+            {
+                let child_style = &mut self.entry_mut(*child).style;
+                child_style.grid_row = grid_lines(placement.row_start, placement.row_end);
+                child_style.grid_column = column.clone();
+            }
+        }
+        for (snapshot, style) in additions {
+            let proxy = self.append_snapshot(snapshot, Some(style));
+            self.entry_mut(root).extra_children.push(proxy);
+        }
+    }
+
+    fn row_subgrid_proxies(
+        &self,
+        root: NodeId,
+        parent_info: &DetailedGridInfo<String>,
+        in_flow: &[NodeId],
+        resolved_columns: &[Line<GridPlacement<String>>],
+        issues: &mut Vec<SubgridIssue>,
+        proxy_work: &mut usize,
+    ) -> Vec<(SubtreeSnapshot, Style)> {
         let mut additions = Vec::new();
         for child in self.children(root).to_vec() {
             if !self.entry(child).subgrid_rows
@@ -797,7 +831,7 @@ impl LayoutTree {
                 continue;
             };
             if !valid_explicit_row_range(
-                &parent_info,
+                parent_info,
                 parent_placement.row_start,
                 parent_placement.row_end,
             ) {
@@ -874,7 +908,7 @@ impl LayoutTree {
                 proxy_style.grid_column = resolved_columns[parent_item_index].clone();
                 let descendant_layout = self.layout(descendant);
                 let mut width = descendant_layout.size.width;
-                if proxy_style.box_sizing == taffy::BoxSizing::ContentBox {
+                if proxy_style.box_sizing == BoxSizing::ContentBox {
                     width -= descendant_layout.padding.left
                         + descendant_layout.padding.right
                         + descendant_layout.border.left
@@ -885,21 +919,7 @@ impl LayoutTree {
                 additions.push((snapshot, proxy_style));
             }
         }
-        if !additions.is_empty() {
-            for ((child, placement), column) in in_flow
-                .iter()
-                .zip(parent_info.items.iter())
-                .zip(resolved_columns.iter())
-            {
-                let child_style = &mut self.entry_mut(*child).style;
-                child_style.grid_row = grid_lines(placement.row_start, placement.row_end);
-                child_style.grid_column = column.clone();
-            }
-        }
-        for (snapshot, style) in additions {
-            let proxy = self.append_snapshot(snapshot, Some(style));
-            self.entry_mut(root).extra_children.push(proxy);
-        }
+        additions
     }
 
     fn collect_subgrid_context_issues(
@@ -1092,82 +1112,93 @@ impl LayoutTree {
             }
         }
         if self.entry(parent).explicit_rows {
-            for child in children.iter().copied() {
-                if !self.entry(child).subgrid_rows
-                    || self.entry(child).subgrid_columns
-                    || self.entry(child).style.display != Display::Grid
-                {
-                    continue;
-                }
-                let Some(item_index) = in_flow.iter().position(|id| *id == child) else {
-                    continue;
-                };
-                let Some(placement) = parent_info.items.get(item_index) else {
-                    continue;
-                };
-                if !valid_explicit_row_range(&parent_info, placement.row_start, placement.row_end) {
-                    continue;
-                }
-                if has_vertical_box_edges(self.layout(child)) {
-                    push_subgrid_issue(
-                        issues,
-                        &self.entry(child).node,
-                        "row subgrid with vertical padding, border, or margin is unsupported",
-                    );
-                    continue;
-                }
-                let first = usize::from(placement.row_start - 1);
-                let last = usize::from(placement.row_end - 1);
-                let Some(tracks) = parent_info.rows.positions.get(first..last) else {
-                    push_subgrid_issue(
-                        issues,
-                        &self.entry(child).node,
-                        "row subgrid parent track positions are unavailable",
-                    );
-                    continue;
-                };
-                let heights: Vec<f32> = tracks
-                    .iter()
-                    .map(|track| (track.end - track.start).max(0.0))
-                    .collect();
-                if heights.is_empty() {
-                    continue;
-                }
-                let parent_inner_height = {
-                    let layout = self.layout(parent);
-                    (layout.size.height
-                        - layout.padding.top
-                        - layout.padding.bottom
-                        - layout.border.top
-                        - layout.border.bottom)
-                        .max(0.0)
-                };
-                let inherited_gap = match self.entry(parent).style.gap.height.expand() {
-                    taffy::style::ExpandedLengthPercentage::Length(value) => value,
-                    taffy::style::ExpandedLengthPercentage::Percent(ratio) => {
-                        parent_inner_height * ratio
-                    }
-                    taffy::style::ExpandedLengthPercentage::Calc(handle) => {
-                        self.resolve(handle, parent_inner_height)
-                    }
-                }
-                .max(0.0);
-                let child_style = &mut self.entry_mut(child).style;
-                let next_tracks = heights
-                    .into_iter()
-                    .map(|height| length(height.max(0.0)))
-                    .collect::<Vec<_>>();
-                if child_style.grid_template_rows != next_tracks
-                    || child_style.gap.height != length(inherited_gap)
-                {
-                    child_style.grid_template_rows = next_tracks;
-                    child_style.gap.height = length(inherited_gap);
-                    *changed = true;
-                }
-            }
+            self.resolve_subgrid_rows(parent, &parent_info, &in_flow, issues, changed);
         }
         for child in self.layout_children(parent).collect::<Vec<_>>() {
             self.resolve_subgrid_children(child, issues, changed);
+        }
+    }
+
+    fn resolve_subgrid_rows(
+        &mut self,
+        parent: NodeId,
+        parent_info: &DetailedGridInfo<String>,
+        in_flow: &[NodeId],
+        issues: &mut Vec<SubgridIssue>,
+        changed: &mut bool,
+    ) {
+        for child in self.children(parent).to_vec() {
+            if !self.entry(child).subgrid_rows
+                || self.entry(child).subgrid_columns
+                || self.entry(child).style.display != Display::Grid
+            {
+                continue;
+            }
+            let Some(item_index) = in_flow.iter().position(|id| *id == child) else {
+                continue;
+            };
+            let Some(placement) = parent_info.items.get(item_index) else {
+                continue;
+            };
+            if !valid_explicit_row_range(parent_info, placement.row_start, placement.row_end) {
+                continue;
+            }
+            if has_vertical_box_edges(self.layout(child)) {
+                push_subgrid_issue(
+                    issues,
+                    &self.entry(child).node,
+                    "row subgrid with vertical padding, border, or margin is unsupported",
+                );
+                continue;
+            }
+            let first = usize::from(placement.row_start - 1);
+            let last = usize::from(placement.row_end - 1);
+            let Some(tracks) = parent_info.rows.positions.get(first..last) else {
+                push_subgrid_issue(
+                    issues,
+                    &self.entry(child).node,
+                    "row subgrid parent track positions are unavailable",
+                );
+                continue;
+            };
+            let heights: Vec<f32> = tracks
+                .iter()
+                .map(|track| (track.end - track.start).max(0.0))
+                .collect();
+            if heights.is_empty() {
+                continue;
+            }
+            let parent_inner_height = {
+                let layout = self.layout(parent);
+                (layout.size.height
+                    - layout.padding.top
+                    - layout.padding.bottom
+                    - layout.border.top
+                    - layout.border.bottom)
+                    .max(0.0)
+            };
+            let inherited_gap = match self.entry(parent).style.gap.height.expand() {
+                taffy::style::ExpandedLengthPercentage::Length(value) => value,
+                taffy::style::ExpandedLengthPercentage::Percent(ratio) => {
+                    parent_inner_height * ratio
+                }
+                taffy::style::ExpandedLengthPercentage::Calc(handle) => {
+                    self.resolve(handle, parent_inner_height)
+                }
+            }
+            .max(0.0);
+            let child_style = &mut self.entry_mut(child).style;
+            let next_tracks = heights
+                .into_iter()
+                .map(|height| length(height.max(0.0)))
+                .collect::<Vec<_>>();
+            if child_style.grid_template_rows != next_tracks
+                || child_style.gap.height != length(inherited_gap)
+            {
+                child_style.grid_template_rows = next_tracks;
+                child_style.gap.height = length(inherited_gap);
+                *changed = true;
+            }
         }
     }
 

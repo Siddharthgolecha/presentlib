@@ -959,8 +959,8 @@ impl TextMeasurer<'_> {
         let mut best_score = f32::INFINITY;
         let mut best_cuts = None;
         if line_count == 2 {
-            for cut in 1..words.len() {
-                let parts = [widths[0][cut], widths[cut][words.len()]];
+            for (cut, suffix) in widths.iter().enumerate().take(words.len()).skip(1) {
+                let parts = [widths[0][cut], suffix[words.len()]];
                 consider_balance(
                     &parts,
                     safe_width,

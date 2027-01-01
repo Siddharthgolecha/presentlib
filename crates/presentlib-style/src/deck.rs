@@ -123,17 +123,22 @@ pub fn style_deck_with_container_sizes(deck: &Deck, sizes: &ContainerSizes) -> S
     style_deck_with_cascade_budget(deck, sizes, MAX_CASCADE_WORK_PER_PASS)
 }
 
-fn style_deck_with_cascade_budget(
-    deck: &Deck,
-    sizes: &ContainerSizes,
-    budget: usize,
-) -> StyledDeck {
+fn deck_theme(deck: &Deck) -> Theme {
     let mut theme = Theme::by_name(&deck.theme);
     if !deck.theme_explicit
         && let Some(tpl) = &deck.template_pkg
     {
         tpl.apply_to_theme(&mut theme);
     }
+    theme
+}
+
+fn style_deck_with_cascade_budget(
+    deck: &Deck,
+    sizes: &ContainerSizes,
+    budget: usize,
+) -> StyledDeck {
+    let mut theme = deck_theme(deck);
     let layers = layer_indices(&deck.stylesheets);
     let (vars, font_faces, diagnostics) = collect_deck_root_inputs(deck, &layers);
     let empty_vars = crate::values::VarScope::empty();
