@@ -11754,6 +11754,398 @@
       ]
     },
     {
+      "name": "details",
+      "description": "Disclosure block: with `static`, the summary only; with `static open`, the summary and the body",
+      "attributes": [
+        {
+          "name": "align",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-items",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-self",
+          "description": "Self alignment on cross-axis",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "alt",
+          "description": "Accessible description for screen readers and reading order"
+        },
+        {
+          "name": "animate",
+          "description": "Slide animation effect",
+          "values": [
+            "appear",
+            "fade",
+            "fly-in",
+            "fly_in",
+            "fly",
+            "wipe",
+            "zoom",
+            "float-in",
+            "split",
+            "fade-out",
+            "disappear",
+            "pulse",
+            "grow"
+          ]
+        },
+        {
+          "name": "animate-delay",
+          "description": "Animation delay in milliseconds (e.g. 200ms)"
+        },
+        {
+          "name": "animate-dir",
+          "description": "Animation direction",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        },
+        {
+          "name": "animate-duration",
+          "description": "Animation duration in milliseconds"
+        },
+        {
+          "name": "animate-order",
+          "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
+          "name": "animate-trigger",
+          "description": "Animation trigger timing",
+          "values": [
+            "on-click",
+            "click",
+            "with-previous",
+            "with",
+            "after-previous",
+            "after"
+          ]
+        },
+        {
+          "name": "aria-hidden",
+          "description": "Exclude element from assistive reading order",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "aria-label",
+          "description": "Accessible description alias for alt"
+        },
+        {
+          "name": "background",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "bg",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "border",
+          "description": "Border shorthand (width style color)"
+        },
+        {
+          "name": "border-color",
+          "description": "Border line colour"
+        },
+        {
+          "name": "border-radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "border-width",
+          "description": "Border line thickness"
+        },
+        {
+          "name": "class",
+          "description": "Space-separated CSS class names"
+        },
+        {
+          "name": "color",
+          "description": "Foreground text / stroke colour"
+        },
+        {
+          "name": "column-gap",
+          "description": "Column spacing gap"
+        },
+        {
+          "name": "decorative",
+          "description": "Mark visual as decorative/non-informative",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "dir",
+          "description": "Text directionality",
+          "values": [
+            "ltr",
+            "rtl"
+          ]
+        },
+        {
+          "name": "fill",
+          "description": "Background fill colour alias"
+        },
+        {
+          "name": "flex",
+          "description": "Flex grow factor shorthand integer"
+        },
+        {
+          "name": "font",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-family",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-size",
+          "description": "Font size length"
+        },
+        {
+          "name": "font-weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "gap",
+          "description": "Spacing gap between child items"
+        },
+        {
+          "name": "group",
+          "description": "Group children into a single PowerPoint group shape",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "height",
+          "description": "Element height (length, %, or auto)"
+        },
+        {
+          "name": "hidden",
+          "description": "Hide element from layout, SVG, and PPTX export",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "id",
+          "description": "Unique element identifier for anchoring and selectors"
+        },
+        {
+          "name": "justify",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "justify-content",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "lang",
+          "description": "Language tag (e.g. en-US, ar-SA) emitted on OOXML text runs"
+        },
+        {
+          "name": "left",
+          "description": "Absolute left coordinate"
+        },
+        {
+          "name": "line",
+          "description": "Border line colour alias"
+        },
+        {
+          "name": "line-width",
+          "description": "Border line thickness alias"
+        },
+        {
+          "name": "margin",
+          "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
+          "name": "opacity",
+          "description": "Opacity between 0 and 1"
+        },
+        {
+          "name": "padding",
+          "description": "Internal padding"
+        },
+        {
+          "name": "placeholder",
+          "description": "Layout placeholder target (title, subTitle, body, pic, tbl)"
+        },
+        {
+          "name": "radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "row-gap",
+          "description": "Row spacing gap"
+        },
+        {
+          "name": "size",
+          "description": "Font size length (e.g. 18pt)"
+        },
+        {
+          "name": "span",
+          "description": "Grid column span count"
+        },
+        {
+          "name": "style",
+          "description": "Inline CSS style declarations"
+        },
+        {
+          "name": "text-align",
+          "description": "Horizontal text alignment",
+          "values": [
+            "left",
+            "start",
+            "center",
+            "right",
+            "end",
+            "justify"
+          ]
+        },
+        {
+          "name": "title",
+          "description": "Tooltip text for links and abbreviations"
+        },
+        {
+          "name": "top",
+          "description": "Absolute top coordinate"
+        },
+        {
+          "name": "valign",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "vertical-align",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "width",
+          "description": "Element width (length, %, or auto)"
+        },
+        {
+          "name": "x",
+          "description": "Absolute left coordinate (switches position to absolute)"
+        },
+        {
+          "name": "y",
+          "description": "Absolute top coordinate (switches position to absolute)"
+        }
+      ]
+    },
+    {
       "name": "diagram",
       "description": "Mermaid flowchart / sequence diagram as native shapes",
       "attributes": [
@@ -39799,6 +40191,398 @@
       ]
     },
     {
+      "name": "summary",
+      "description": "Disclosure block: with `static`, the summary only; with `static open`, the summary and the body",
+      "attributes": [
+        {
+          "name": "align",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-items",
+          "description": "Cross-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "align-self",
+          "description": "Self alignment on cross-axis",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "stretch",
+            "baseline"
+          ]
+        },
+        {
+          "name": "alt",
+          "description": "Accessible description for screen readers and reading order"
+        },
+        {
+          "name": "animate",
+          "description": "Slide animation effect",
+          "values": [
+            "appear",
+            "fade",
+            "fly-in",
+            "fly_in",
+            "fly",
+            "wipe",
+            "zoom",
+            "float-in",
+            "split",
+            "fade-out",
+            "disappear",
+            "pulse",
+            "grow"
+          ]
+        },
+        {
+          "name": "animate-delay",
+          "description": "Animation delay in milliseconds (e.g. 200ms)"
+        },
+        {
+          "name": "animate-dir",
+          "description": "Animation direction",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ]
+        },
+        {
+          "name": "animate-duration",
+          "description": "Animation duration in milliseconds"
+        },
+        {
+          "name": "animate-order",
+          "description": "Explicit animation sequence order integer"
+        },
+        {
+          "name": "animate-sequence",
+          "description": "JSON array of ordered PowerPoint animation steps"
+        },
+        {
+          "name": "animate-trigger",
+          "description": "Animation trigger timing",
+          "values": [
+            "on-click",
+            "click",
+            "with-previous",
+            "with",
+            "after-previous",
+            "after"
+          ]
+        },
+        {
+          "name": "aria-hidden",
+          "description": "Exclude element from assistive reading order",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "aria-label",
+          "description": "Accessible description alias for alt"
+        },
+        {
+          "name": "background",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "bg",
+          "description": "Background fill colour, gradient, or token"
+        },
+        {
+          "name": "border",
+          "description": "Border shorthand (width style color)"
+        },
+        {
+          "name": "border-color",
+          "description": "Border line colour"
+        },
+        {
+          "name": "border-radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "border-width",
+          "description": "Border line thickness"
+        },
+        {
+          "name": "class",
+          "description": "Space-separated CSS class names"
+        },
+        {
+          "name": "color",
+          "description": "Foreground text / stroke colour"
+        },
+        {
+          "name": "column-gap",
+          "description": "Column spacing gap"
+        },
+        {
+          "name": "decorative",
+          "description": "Mark visual as decorative/non-informative",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "dir",
+          "description": "Text directionality",
+          "values": [
+            "ltr",
+            "rtl"
+          ]
+        },
+        {
+          "name": "fill",
+          "description": "Background fill colour alias"
+        },
+        {
+          "name": "flex",
+          "description": "Flex grow factor shorthand integer"
+        },
+        {
+          "name": "font",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-family",
+          "description": "Font family name or theme font token",
+          "values": [
+            "heading",
+            "body",
+            "mono"
+          ]
+        },
+        {
+          "name": "font-size",
+          "description": "Font size length"
+        },
+        {
+          "name": "font-weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "gap",
+          "description": "Spacing gap between child items"
+        },
+        {
+          "name": "group",
+          "description": "Group children into a single PowerPoint group shape",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "height",
+          "description": "Element height (length, %, or auto)"
+        },
+        {
+          "name": "hidden",
+          "description": "Hide element from layout, SVG, and PPTX export",
+          "values": [
+            "true",
+            "false"
+          ]
+        },
+        {
+          "name": "id",
+          "description": "Unique element identifier for anchoring and selectors"
+        },
+        {
+          "name": "justify",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "justify-content",
+          "description": "Main-axis alignment",
+          "values": [
+            "start",
+            "center",
+            "end",
+            "space-between",
+            "space-around",
+            "space-evenly"
+          ]
+        },
+        {
+          "name": "lang",
+          "description": "Language tag (e.g. en-US, ar-SA) emitted on OOXML text runs"
+        },
+        {
+          "name": "left",
+          "description": "Absolute left coordinate"
+        },
+        {
+          "name": "line",
+          "description": "Border line colour alias"
+        },
+        {
+          "name": "line-width",
+          "description": "Border line thickness alias"
+        },
+        {
+          "name": "margin",
+          "description": "External margin"
+        },
+        {
+          "name": "morph-id",
+          "description": "Match the same editable object on adjacent slides"
+        },
+        {
+          "name": "opacity",
+          "description": "Opacity between 0 and 1"
+        },
+        {
+          "name": "padding",
+          "description": "Internal padding"
+        },
+        {
+          "name": "placeholder",
+          "description": "Layout placeholder target (title, subTitle, body, pic, tbl)"
+        },
+        {
+          "name": "radius",
+          "description": "Corner border radius"
+        },
+        {
+          "name": "row-gap",
+          "description": "Row spacing gap"
+        },
+        {
+          "name": "size",
+          "description": "Font size length (e.g. 18pt)"
+        },
+        {
+          "name": "span",
+          "description": "Grid column span count"
+        },
+        {
+          "name": "style",
+          "description": "Inline CSS style declarations"
+        },
+        {
+          "name": "text-align",
+          "description": "Horizontal text alignment",
+          "values": [
+            "left",
+            "start",
+            "center",
+            "right",
+            "end",
+            "justify"
+          ]
+        },
+        {
+          "name": "title",
+          "description": "Tooltip text for links and abbreviations"
+        },
+        {
+          "name": "top",
+          "description": "Absolute top coordinate"
+        },
+        {
+          "name": "valign",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "vertical-align",
+          "description": "Vertical alignment",
+          "values": [
+            "top",
+            "middle",
+            "center",
+            "bottom"
+          ]
+        },
+        {
+          "name": "weight",
+          "description": "Font weight",
+          "values": [
+            "light",
+            "normal",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ]
+        },
+        {
+          "name": "width",
+          "description": "Element width (length, %, or auto)"
+        },
+        {
+          "name": "x",
+          "description": "Absolute left coordinate (switches position to absolute)"
+        },
+        {
+          "name": "y",
+          "description": "Absolute top coordinate (switches position to absolute)"
+        }
+      ]
+    },
+    {
       "name": "sup",
       "description": "Superscript text",
       "attributes": [
@@ -49158,7 +49942,7 @@
     },
     {
       "name": "text-wrap",
-      "description": "[Balances short headings](features/text-wrap-balance.md) with two or three lines using the resolved text-box width. Exports editable PowerPoint text with soft breaks; editing in PowerPoint does not recalculate balance."
+      "description": "[Balances short headings](features/text-wrap-balance.md) with two or three lines using the resolved text-box width. Text that fits on one line or needs four or more gets the warning `balanced headings must resolve to two or three lines`. Exports editable PowerPoint text with soft breaks; editing in PowerPoint does not recalculate balance."
     },
     {
       "name": "top",

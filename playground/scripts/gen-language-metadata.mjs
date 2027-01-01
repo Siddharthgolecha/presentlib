@@ -163,6 +163,9 @@ function extractRustTags() {
   tags.add("style");
   tags.add("script");
   tags.add("notes");
+  // These special tags are handled conditionally or as nested disclosure content.
+  tags.add("details");
+  tags.add("summary");
 
   // deck.rs: collect_deck_element
   const deckSrc = readText("crates/presentlib-parse/src/html/deck.rs");

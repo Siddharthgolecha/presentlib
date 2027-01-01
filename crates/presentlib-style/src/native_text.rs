@@ -599,6 +599,72 @@ fn append_generated_content(
     }
 }
 
+/// Append one CSS escape from a generated content string.
+fn append_css_escape(
+    chars: &mut std::iter::Peekable<std::str::CharIndices<'_>>,
+    content: &mut String,
+) -> Option<()> {
+    let (_, escape) = chars.next()?;
+    if let Some(mut code) = escape.to_digit(16) {
+        for _ in 1..6 {
+            let Some(digit) = chars.peek().and_then(|(_, ch)| ch.to_digit(16)) else {
+                break;
+            };
+            chars.next();
+            code = code * 16 + digit;
+        }
+        if let Some((_, whitespace @ (' ' | '\t' | '\n' | '\r' | '\x0c'))) = chars.peek().copied() {
+            chars.next();
+            if whitespace == '\r' && chars.peek().is_some_and(|(_, ch)| *ch == '\n') {
+                chars.next();
+            }
+        }
+        content.push(
+            char::from_u32(code)
+                .filter(|&ch| ch != '\0')
+                .unwrap_or('\u{fffd}'),
+        );
+    } else if escape == '\r' {
+        if chars.peek().is_some_and(|(_, ch)| *ch == '\n') {
+            chars.next();
+        }
+    } else if !matches!(escape, '\n' | '\x0c') {
+        content.push(escape);
+    }
+    Some(())
+}
+
+fn append_quoted_generated<'a>(
+    raw: &'a str,
+    content: &mut String,
+    max_bytes: usize,
+) -> Option<&'a str> {
+    let mut chars = raw.char_indices().peekable();
+    let (_, quote) = chars.next()?;
+    if !matches!(quote, '\'' | '"') {
+        return None;
+    }
+    while let Some((index, ch)) = chars.next() {
+        if ch == quote {
+            return Some(&raw[index + 1..]);
+        }
+        if content.len() >= max_bytes {
+            return None;
+        }
+        if ch == '\\' {
+            append_css_escape(&mut chars, content)?;
+        } else if matches!(ch, '\r' | '\n' | '\x0c') {
+            return None;
+        } else {
+            content.push(ch);
+        }
+        if content.len() > max_bytes {
+            return None;
+        }
+    }
+    None
+}
+
 /// Resolve the supported pieces of CSS generated content in authored order.
 pub(crate) fn generated_value(
     mut raw: &str,
@@ -646,65 +712,7 @@ pub(crate) fn generated_value(
             }
             raw = &arguments[stop + 1..];
         } else {
-            let mut chars = raw.char_indices().peekable();
-            let (_, quote) = chars.next()?;
-            if !matches!(quote, '\'' | '"') {
-                return None;
-            }
-            let mut found = false;
-            while let Some((index, ch)) = chars.next() {
-                if ch == quote {
-                    raw = &raw[index + 1..];
-                    found = true;
-                    break;
-                }
-                if content.len() >= MAX_GENERATED_TEXT_BYTES {
-                    return None;
-                }
-                if ch == '\\' {
-                    let (_, escape) = chars.next()?;
-                    if let Some(mut code) = escape.to_digit(16) {
-                        for _ in 1..6 {
-                            let Some(digit) = chars.peek().and_then(|(_, ch)| ch.to_digit(16))
-                            else {
-                                break;
-                            };
-                            chars.next();
-                            code = code * 16 + digit;
-                        }
-                        if let Some((_, whitespace @ (' ' | '\t' | '\n' | '\r' | '\x0c'))) =
-                            chars.peek().copied()
-                        {
-                            chars.next();
-                            if whitespace == '\r' && chars.peek().is_some_and(|(_, ch)| *ch == '\n')
-                            {
-                                chars.next();
-                            }
-                        }
-                        content.push(
-                            char::from_u32(code)
-                                .filter(|&ch| ch != '\0')
-                                .unwrap_or('\u{fffd}'),
-                        );
-                    } else if escape == '\r' {
-                        if chars.peek().is_some_and(|(_, ch)| *ch == '\n') {
-                            chars.next();
-                        }
-                    } else if !matches!(escape, '\n' | '\x0c') {
-                        content.push(escape);
-                    }
-                } else if matches!(ch, '\r' | '\n' | '\x0c') {
-                    return None;
-                } else {
-                    content.push(ch);
-                }
-                if content.len() > MAX_GENERATED_TEXT_BYTES {
-                    return None;
-                }
-            }
-            if !found {
-                return None;
-            }
+            raw = append_quoted_generated(raw, &mut content, MAX_GENERATED_TEXT_BYTES)?;
         }
     }
     Some(Some(content))
