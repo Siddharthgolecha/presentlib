@@ -401,8 +401,8 @@ fn apply_grid(
 }
 
 fn explicit_grid_column_count(node: &Node, style: &ComputedStyle) -> usize {
-    let tracks = style.grid_template_columns.as_ref().map_or_else(
-        || match &node.kind {
+    let tracks = style.grid_template_columns.as_ref().map_or(
+        match &node.kind {
             NodeKind::Grid { columns, .. } => columns.len(),
             _ => 0,
         },

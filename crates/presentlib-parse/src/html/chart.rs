@@ -204,7 +204,7 @@ fn analyze_sunburst_items(el: &Element) -> SunburstItems {
             .cloned()
             .unwrap_or_default();
         let mut path = ancestors;
-        path.push(label.clone());
+        path.push(label);
 
         let path_attribute = item.attrs.contains_key("path");
         let path_too_deep = if let Some(value) = item.attrs.get("path") {
