@@ -15,7 +15,7 @@ use crate::pipeline::{CliResult, FidelityProfileArg, file_stem_or_deck};
 pub(crate) struct RenderArgs {
     /// Path to the input .html deck file
     input: PathBuf,
-    /// Directory for slide-N.svg files (defaults to <input-stem>-preview)
+    /// Directory for slide-N.svg files (defaults to `input-stem`-preview)
     #[arg(short, long)]
     output: Option<PathBuf>,
     /// Extra .css / .pcss stylesheet file(s) to apply (repeatable)
