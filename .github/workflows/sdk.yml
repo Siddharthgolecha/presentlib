@@ -57,6 +57,9 @@ jobs:
           cp "$GITHUB_WORKSPACE/examples/sdk/author.py" "$GITHUB_WORKSPACE/examples/sdk/wheel_smoke.py" "$GITHUB_WORKSPACE/examples/sdk/author.cjs" "$GITHUB_WORKSPACE/examples/sdk/author.ts" "$GITHUB_WORKSPACE/examples/sdk/native.ts" .
           "$runner" -I author.py
           "$runner" -I wheel_smoke.py
+          "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_compile_smoke.py"
+          "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_objects_smoke.py"
+          "$runner" -I "$GITHUB_WORKSPACE/examples/python/migration/reports.py" "$RUNNER_TEMP/sdk/python-reports"
           node author.cjs
           node -e 'const {Presentation}=require("@presentlib/native");const d=new Presentation("Smoke");d.addSlide("overview").addTitle("heading","Editable text");if(d.pptxBytes().length<1000)process.exit(1)'
           "$runner" "$GITHUB_WORKSPACE/examples/sdk/corpus.py" "$GITHUB_WORKSPACE/target/sdk-input"

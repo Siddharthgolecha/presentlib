@@ -1659,6 +1659,7 @@ dependencies = [
  "presentlib-svg",
  "pyo3",
  "serde_json",
+ "tempfile",
  "zip",
 ]
 

@@ -4,12 +4,12 @@ import argparse
 import base64
 import io
 import json
-from pathlib import Path
 import posixpath
 import re
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
 import presentlib_rs
 
@@ -32,7 +32,6 @@ maximum = 0
 
 
 def normalize(result, case, host):
-    global maximum
     assert result["version"] == 1
     if case.startswith("bad-"):
         assert not result["ok"] and result["diagnostics"], (case, host)

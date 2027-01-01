@@ -249,6 +249,47 @@ impl Presentation {
         serde_json::to_string(&*lock(&self.deck)?).map_err(|e| PyValueError::new_err(e.to_string()))
     }
 
+    /// Load an authored v1 document, not an existing PowerPoint package.
+    #[staticmethod]
+    fn from_json(py: Python<'_>, json: &str) -> PyResult<Self> {
+        let deck = py
+            .detach(|| {
+                let deck = presentlib_sdk::document_request(json)?;
+                deck.validate_authored()?;
+                Ok::<_, String>(deck)
+            })
+            .map_err(PyValueError::new_err)?;
+        Ok(Self {
+            deck: Arc::new(Mutex::new(deck)),
+        })
+    }
+
+    fn _replace_authored(&self, json: &str) -> PyResult<()> {
+        let replacement = presentlib_sdk::document_request(json).map_err(PyValueError::new_err)?;
+        lock(&self.deck)?
+            .replace_authored(replacement)
+            .map_err(PyValueError::new_err)
+    }
+
+    /// Compile all requested artifacts from one snapshot of the presentation.
+    #[pyo3(signature=(*, outputs=None, strict=false, assets=None))]
+    fn compile(
+        &self,
+        py: Python<'_>,
+        outputs: Option<Vec<String>>,
+        strict: bool,
+        assets: Option<BTreeMap<String, Vec<u8>>>,
+    ) -> PyResult<crate::result::CompiledResult> {
+        let document = lock(&self.deck)?.clone();
+        crate::result::compile(
+            py,
+            presentlib_sdk::contract::Input::Document { document },
+            outputs,
+            strict,
+            assets,
+        )
+    }
+
     #[pyo3(signature=(strict=false,*,assets=None))]
     fn pptx_bytes<'py>(
         &self,
