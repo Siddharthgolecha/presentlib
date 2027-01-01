@@ -58,12 +58,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Report original file locations for failing template expressions and imported modules, with component use-site context where available.
 - Position implicit CSS gradient stops between their neighboring stops and keep descending explicit positions from reversing the stop order. SVG and editable PowerPoint fills use the same positions.
 - Report unknown built-in icon names as errors with `--fail-on-unsupported` and suggest a known name for simple typos.
+- Preserve native soft breaks and significant whitespace in decompiled text, including balanced titles and indented code. Native verification now retains all 37 animated slides in the launch film.
+- Preserve literal custom shape paths and fractional absolute positions and sizes on rebuild. Native verification no longer reports lost rounded rectangles in the animation catalog or lost custom paths in Guide 02.
+- Resolve named custom-show links in `lint --strict`, and place a log chart's category-axis crossing at the value-axis minimum instead of zero.
+- Keep whole-point layout rounding when an absolute size or offset uses mixed percentage and length math. Decode CSS string escapes such as `\2002` in generated content.
+- Reject `<ref-line>` on native ChartEx charts, including histograms, instead of silently dropping it.
+- Reuse SVG fallback fonts within a PPTX build and index class and ID selectors so large decompiled decks stay within the CSS cascade budget. Local three-run median build times fell from 7.34 s to 1.37 s for Escape Velocity and from 1.93 s to 0.30 s for Annual Review.
 
 ### Security
 
 - Bound CSS cascade work across the deck, cap condition and layer nesting, and avoid repeatedly scanning stylesheet prefixes for source locations.
 - Limit aggregate XML tree construction when importing PowerPoint packages, without raising the per-part limit.
 - Bound expanded local SVG references before displaying Playground previews, and close idle Studio WebSockets when the client disconnects.
+
+### Validation and known limitations
+
+- Added a pixel regression test for mixed raster/SVG picture order in `--png` exports. The reported missing picture did not reproduce; no renderer change was needed for the tested cases.
+- Explicit connector coordinates are relative to the nearest explicitly grouped ancestor, or to the slide otherwise. Add `group` to a positioned stack to use stack-local coordinates; animating the connector itself does not change its coordinate origin.
+- SVG and PNG previews still draw matrix delimiters as vertical bars. Native PowerPoint equations retain the authored delimiters.
 
 ## [0.11.0] - 2026-12-31
 

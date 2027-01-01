@@ -207,6 +207,8 @@ pub fn build_themed_chartex(
         .chart_ex
         .as_ref()
         .ok_or_else(|| ChartError::InvalidChartEx("missing ChartEx data".into()))?;
+    spec.validate_native_features()
+        .map_err(ChartError::InvalidChartEx)?;
     let theme = crate::chart_theme(spec, theme);
     build_chartex(cx, idx, spec.title.as_deref(), spec.into(), &theme)
 }

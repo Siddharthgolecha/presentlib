@@ -7,7 +7,7 @@ use super::css::{
     append_abs_rect, fmt_extent, format_element_style_css, gap_attr, push_gap_decl,
     push_padding_decl,
 };
-use super::format::{fmt_f, format_class_attr, indent_pad};
+use super::format::{format_class_attr, indent_pad};
 use super::leaf::{emit_leaf, format_accessibility_attrs};
 use crate::layout_infer::{InferredKind, InferredNode};
 
@@ -80,14 +80,8 @@ pub(super) fn emit_node(
 /// Record the exact absolute-position CSS rule for `HybridWithExactOverrides` mode.
 fn record_exact_override(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>) {
     let node = site.node;
-    let r = node.rel_rect;
-    let mut decls = format!(
-        "  position: absolute;\n  left: {}pt;\n  top: {}pt;\n  width: {}pt;\n  height: {}pt;",
-        fmt_f(r.x),
-        fmt_f(r.y),
-        fmt_extent(r.width),
-        fmt_extent(r.height),
-    );
+    let mut decls = String::new();
+    append_abs_rect(&mut decls, node.rel_rect);
     if is_container(&node.kind) {
         decls.push_str("\n  padding: 0pt;\n  gap: 0pt;");
     }
@@ -103,7 +97,7 @@ fn is_container(kind: &InferredKind) -> bool {
 fn container_class_attr(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>) -> String {
     let mut decls = String::new();
     if site.node.is_absolute {
-        append_abs_rect(&mut decls, site.node.rel_rect, fmt_extent);
+        append_abs_rect(&mut decls, site.node.rel_rect);
     }
     let mut classes = Vec::new();
     cx.tag_layout_class(&site.el_cls, &decls, &mut classes);
@@ -183,7 +177,7 @@ fn emit_box(site: &NodeSite<'_>, cx: &mut EmitCtx<'_>, out: &mut String) {
 
     let mut layout = String::new();
     if node.is_absolute {
-        append_abs_rect(&mut layout, node.rel_rect, fmt_extent);
+        append_abs_rect(&mut layout, node.rel_rect);
     } else {
         putln!(layout, "  width: {}pt;", fmt_extent(node.slide_rect.width));
         putln!(

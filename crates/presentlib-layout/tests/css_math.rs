@@ -101,3 +101,17 @@ fn applies_cascade_and_presentational_attributes_to_deferred_lengths() {
     let attr = by_id(root, "attr").unwrap().rect;
     assert_eq!((attr.x, attr.width), (90.0, 25.0));
 }
+
+#[test]
+fn mixed_absolute_math_does_not_disable_flow_rounding() {
+    let source = r#"
+        <deck><slide><row width="101pt">
+          <shape id="flow" width="50%" height="20pt" />
+          <shape id="calc" width="calc(50% - 3pt)" x="calc(25% + 1pt)" height="20pt" />
+        </row></slide></deck>"#;
+    let deck = layout_deck(&style_deck(&parse_deck_str(source, None).unwrap()));
+    let root = &deck.slides[0].root;
+    assert_eq!(by_id(root, "flow").unwrap().rect.width, 51.0);
+    let calculated = by_id(root, "calc").unwrap().rect;
+    assert_eq!((calculated.x, calculated.width), (26.0, 48.0));
+}

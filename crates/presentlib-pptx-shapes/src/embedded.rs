@@ -114,13 +114,13 @@ pub fn emit_svg(em: &mut SlideEmitter<'_>, ln: &LayoutNode, raw_svg: &str) {
     }
     let fitted = fit_svg_to_frame(raw_svg, frame.width, frame.height);
     let svg = fitted.as_deref().unwrap_or(raw_svg);
-    let rasterized = if fallback.is_none() {
-        let mut fonts = cosmic_text::FontSystem::new();
-        rasterize_svg_fallback_with_fonts(svg, frame.width, frame.height, &mut fonts).0
-    } else {
-        Vec::new()
-    };
-    let png_bytes = fallback.unwrap_or(rasterized);
+    let png_bytes = fallback.unwrap_or_else(|| {
+        let fonts = em
+            .parts
+            .svg_fallback_fonts
+            .get_or_insert_with(cosmic_text::FontSystem::new);
+        rasterize_svg_fallback_with_fonts(svg, frame.width, frame.height, fonts).0
+    });
     let png_target = em.parts.embed_media_bytes("png", png_bytes);
     let svg_target = em.parts.embed_media_bytes("svg", svg.as_bytes().to_vec());
     let png_rid = add_rel(&mut em.rels, office_rel_type("image"), png_target, false);

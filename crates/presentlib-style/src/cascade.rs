@@ -22,7 +22,7 @@ use crate::{ComputedStyle, Display, StyledNode};
 /// Read-only inputs shared by every node of one styling pass.
 #[derive(Clone, Copy)]
 pub(crate) struct StyleCtx<'a> {
-    pub(crate) stylesheets: &'a [Stylesheet],
+    pub(crate) rules: &'a RuleIndex<'a>,
     pub(crate) layers: &'a HashMap<&'a str, usize>,
     pub(crate) cascade_work: &'a Cell<usize>,
     pub(crate) vars: &'a VarScope<'a>,
@@ -43,6 +43,46 @@ pub(crate) struct StyleCtx<'a> {
     pub(crate) source_nodes: &'a crate::native_text::SourceNodes,
     /// The corporate template and slide layout name, while styling a slide of a templated deck.
     pub(crate) template: Option<(&'a presentlib_ir::TemplatePackage, Option<&'a str>)>,
+}
+
+type RulePosition = (usize, usize);
+
+pub(crate) struct RuleIndex<'a> {
+    sheets: &'a [Stylesheet],
+    ids: HashMap<&'a str, Vec<RulePosition>>,
+    classes: HashMap<&'a str, Vec<RulePosition>>,
+    fallback: Vec<RulePosition>,
+}
+
+impl<'a> RuleIndex<'a> {
+    pub(crate) fn new(sheets: &'a [Stylesheet]) -> Self {
+        let mut index = Self {
+            sheets,
+            ids: HashMap::new(),
+            classes: HashMap::new(),
+            fallback: Vec::new(),
+        };
+        for (sheet_idx, sheet) in sheets.iter().enumerate() {
+            for (rule_idx, rule) in sheet.rules.iter().enumerate() {
+                let position = (sheet_idx, rule_idx);
+                for selector in &rule.selectors {
+                    let subject = selector
+                        .rest
+                        .last()
+                        .map_or(&selector.head, |(_, part)| part);
+                    if let Some(id) = subject.id.as_deref() {
+                        index.ids.entry(id).or_default().push(position);
+                    } else if let Some(class) = subject.classes.first() {
+                        index.classes.entry(class).or_default().push(position);
+                    } else {
+                        index.fallback.push(position);
+                        break;
+                    }
+                }
+            }
+        }
+        index
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -316,88 +356,99 @@ impl StyleCtx<'_> {
     /// `(important, specificity, sheet_idx, rule_order)`.
     fn matching_declarations(&self, site: NodeSite<'_>) -> Vec<MatchedDecl<'_>> {
         let mut matched = Vec::new();
-        if !self.charge_cascade_work(self.stylesheets.len()) {
+        let index = self.rules;
+        let candidates = std::iter::once(&index.fallback)
+            .chain(site.node.id.as_deref().and_then(|id| index.ids.get(id)))
+            .chain(
+                site.node
+                    .classes
+                    .iter()
+                    .filter_map(|class| index.classes.get(class.as_str())),
+            );
+        let mut positions = Vec::new();
+        for bucket in candidates {
+            if !self.charge_cascade_work(bucket.len()) {
+                return matched;
+            }
+            positions.extend(bucket);
+        }
+        positions.sort_unstable();
+        positions.dedup();
+        if !self.charge_cascade_work(index.sheets.len()) {
             return matched;
         }
-        for (sheet_idx, sheet) in self.stylesheets.iter().enumerate() {
-            for rule in &sheet.rules {
-                if !self.charge_cascade_work(1) {
+        for (sheet_idx, rule_idx) in positions {
+            let sheet = &index.sheets[sheet_idx];
+            let rule = &sheet.rules[rule_idx];
+            let source = sheet.sources.get(rule.order);
+            if source.is_some_and(|source| {
+                !source.applies(self.viewport.width_pt, self.viewport.height_pt)
+                    || !source.container_queries.iter().all(|query| {
+                        self.container_ancestors
+                            .borrow()
+                            .iter()
+                            .rev()
+                            .find(|container| {
+                                (!query.requires_height() || container.supports_block_size)
+                                    && query.name.as_ref().is_none_or(|name| {
+                                        container.names.iter().any(|candidate| candidate == name)
+                                    })
+                            })
+                            .is_some_and(|container| container.matches(query))
+                    })
+            }) {
+                continue;
+            }
+            let mut best_spec: Option<(u32, u32, u32)> = None;
+            for sel in &rule.selectors {
+                let mut work = self.cascade_work.get();
+                let matches = match_selector(sel, site, self.generated, &mut work);
+                self.cascade_work.set(work);
+                if work == 0 {
                     return Vec::new();
                 }
-                let source = sheet.sources.get(rule.order);
+                if matches {
+                    let spec = sel.specificity();
+                    if best_spec.is_none_or(|b| spec > b) {
+                        best_spec = Some(spec);
+                    }
+                }
+            }
+            if let Some(specificity) = best_spec {
+                if !self.charge_cascade_work(rule.declarations.len()) {
+                    return Vec::new();
+                }
                 if source.is_some_and(|source| {
-                    !source.applies(self.viewport.width_pt, self.viewport.height_pt)
-                        || !source.container_queries.iter().all(|query| {
-                            self.container_ancestors
-                                .borrow()
-                                .iter()
-                                .rev()
-                                .find(|container| {
-                                    (!query.requires_height() || container.supports_block_size)
-                                        && query.name.as_ref().is_none_or(|name| {
-                                            container
-                                                .names
-                                                .iter()
-                                                .any(|candidate| candidate == name)
-                                        })
-                                })
-                                .is_some_and(|container| container.matches(query))
-                        })
+                    !source
+                        .supports
+                        .iter()
+                        .all(|condition| supports_condition(condition, self.theme))
                 }) {
                     continue;
                 }
-                let mut best_spec: Option<(u32, u32, u32)> = None;
-                for sel in &rule.selectors {
-                    let mut work = self.cascade_work.get();
-                    let matches = match_selector(sel, site, self.generated, &mut work);
-                    self.cascade_work.set(work);
-                    if work == 0 {
-                        return Vec::new();
-                    }
-                    if matches {
-                        let spec = sel.specificity();
-                        if best_spec.is_none_or(|b| spec > b) {
-                            best_spec = Some(spec);
-                        }
-                    }
-                }
-                if let Some(specificity) = best_spec {
-                    if !self.charge_cascade_work(rule.declarations.len()) {
-                        return Vec::new();
-                    }
-                    if source.is_some_and(|source| {
-                        !source
-                            .supports
-                            .iter()
-                            .all(|condition| supports_condition(condition, self.theme))
-                    }) {
-                        continue;
-                    }
-                    let mut audio_spans =
-                        source.into_iter().flat_map(|s| &s.audio_spans).peekable();
-                    for (index, decl) in rule.declarations.iter().enumerate() {
-                        let span = audio_spans
-                            .next_if(|(i, _)| *i == index)
-                            .map(|(_, span)| *span)
-                            .or_else(|| source.map(|s| s.span));
-                        matched.push(MatchedDecl {
-                            important: decl.important,
-                            layer_order: cascade_layer_order(
-                                rule.layer.as_deref(),
-                                decl.important,
-                                self.layers,
-                            ),
-                            specificity,
-                            sheet_idx,
-                            rule_order: rule.order,
-                            declaration_order: index,
-                            layer: rule.layer.as_deref(),
-                            decl,
-                            origin: sheet.origin.as_deref(),
-                            span,
-                            reverted_components: 0,
-                        });
-                    }
+                let mut audio_spans = source.into_iter().flat_map(|s| &s.audio_spans).peekable();
+                for (index, decl) in rule.declarations.iter().enumerate() {
+                    let span = audio_spans
+                        .next_if(|(i, _)| *i == index)
+                        .map(|(_, span)| *span)
+                        .or_else(|| source.map(|s| s.span));
+                    matched.push(MatchedDecl {
+                        important: decl.important,
+                        layer_order: cascade_layer_order(
+                            rule.layer.as_deref(),
+                            decl.important,
+                            self.layers,
+                        ),
+                        specificity,
+                        sheet_idx,
+                        rule_order: rule.order,
+                        declaration_order: index,
+                        layer: rule.layer.as_deref(),
+                        decl,
+                        origin: sheet.origin.as_deref(),
+                        span,
+                        reverted_components: 0,
+                    });
                 }
             }
         }

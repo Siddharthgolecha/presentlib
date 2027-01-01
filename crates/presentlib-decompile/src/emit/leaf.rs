@@ -9,9 +9,7 @@ use presentlib_ir::{
 
 use super::EmitCtx;
 use super::chart::{emit_chart, format_chart_data_js};
-use super::css::{
-    append_abs_rect, fmt_extent, fmt_preset_extent, format_element_style_css, format_text_style_css,
-};
+use super::css::{append_abs_rect, fmt_extent, format_element_style_css, format_text_style_css};
 use super::format::{
     fmt_f, format_animation_attrs, format_class_attr, html_attr_escape, html_text_escape,
     indent_pad,
@@ -278,22 +276,10 @@ fn emit_connector(
 /// Layout declarations (absolute rect, or intrinsic width/height) for a leaf element.
 fn leaf_layout_decls(el: &ParsedElement, site: &NodeSite<'_>) -> String {
     let mut decls = String::new();
-    let extent = if matches!(
-        el.payload,
-        ElementPayload::Shape {
-            kind: ShapeKind::Rounded,
-            ..
-        }
-    ) && el.style.preset_adjustments[0].is_some()
-    {
-        fmt_preset_extent
-    } else {
-        fmt_extent
-    };
     if site.node.is_absolute {
-        append_abs_rect(&mut decls, site.node.rel_rect, extent);
+        append_abs_rect(&mut decls, site.node.rel_rect);
     } else {
-        putln!(decls, "  width: {}pt;", extent(el.rect.width));
+        putln!(decls, "  width: {}pt;", fmt_extent(el.rect.width));
         let plain_text = matches!(&el.payload, ElementPayload::Text(tx) if !tx.display_math)
             && el.style.background.is_none()
             && el.style.background_image.is_none()
@@ -301,7 +287,7 @@ fn leaf_layout_decls(el: &ParsedElement, site: &NodeSite<'_>) -> String {
             && el.style.border_radius_pt == 0.0
             && el.style.corner_radii_pt.is_none();
         if !plain_text {
-            putln!(decls, "  height: {}pt;", extent(el.rect.height));
+            putln!(decls, "  height: {}pt;", fmt_extent(el.rect.height));
         }
     }
     decls

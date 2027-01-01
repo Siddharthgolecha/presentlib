@@ -1622,6 +1622,7 @@ dependencies = [
 name = "presentlib-pptx-core"
 version = "0.12.0"
 dependencies = [
+ "cosmic-text",
  "presentlib-ir",
  "presentlib-layout",
  "presentlib-style",

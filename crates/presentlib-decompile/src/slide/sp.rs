@@ -228,6 +228,7 @@ pub(super) fn parse_sp(
         (style.freeform, style.native_geometry) =
             recover_freeform(sp_pr, rect, name.as_deref(), scope, ctx);
     } else if let Some(custom) = sp_pr.and_then(|properties| properties.child("custGeom")) {
+        style.freeform = super::freeform::parse_geometry(custom, rect).map(Box::new);
         style.native_geometry = recover_geometry_metadata(custom, name.as_deref(), scope, ctx);
     }
 

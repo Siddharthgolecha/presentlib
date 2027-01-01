@@ -83,6 +83,7 @@ pub struct SlideCtx {
 /// Parts shared by every slide of the package (media, charts, diagrams).
 #[derive(Default)]
 pub struct PackageParts {
+    pub svg_fallback_fonts: Option<cosmic_text::FontSystem>,
     media: Vec<MediaItem>,
     images: HashMap<u64, Vec<usize>>,
     sounds: HashMap<u64, Vec<usize>>,

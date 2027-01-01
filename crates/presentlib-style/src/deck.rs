@@ -13,7 +13,7 @@ use presentlib_ir::{
 };
 use serde::{Deserialize, Serialize};
 
-use crate::cascade::{StyleCtx, style_node, supports_condition};
+use crate::cascade::{RuleIndex, StyleCtx, style_node, supports_condition};
 use crate::computed::{Background, ComputedStyle, Position};
 use crate::layers::layer_indices;
 use crate::selectors::SiblingPos;
@@ -162,8 +162,9 @@ fn style_deck_with_cascade_budget(
     let container_ancestors = RefCell::new(Vec::new());
 
     let root_default = root_default_for_deck(deck, &theme);
+    let rules = RuleIndex::new(&deck.stylesheets);
     let cx = StyleCtx {
-        stylesheets: &deck.stylesheets,
+        rules: &rules,
         layers: &layers,
         cascade_work: &cascade_work,
         vars: &root_scope,

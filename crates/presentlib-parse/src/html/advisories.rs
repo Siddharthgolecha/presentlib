@@ -404,6 +404,7 @@ fn check_attributes(el: &RawElement, report: &mut impl FnMut(String)) {
     names.sort_unstable();
     for name in names {
         match (tag, name) {
+            ("br", "soft") => {}
             ("img" | "image" | "picture" | "svg", "crop") if el.attrs.get(name).is_some_and(|value| super::util::parse_crop_rect(value).is_none()) => {
                 report("Invalid crop rectangle; use one to four fractions or percentages with a nonempty source area.".into());
             }

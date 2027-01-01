@@ -286,8 +286,8 @@ pub(super) fn axes_els(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
         axis_title_size(spec, cat_pos),
         theme,
     );
-    let value_axis_has_negative = spec.kind != ChartKind::Radar
-        && ValueAxis::resolve_with_theme(spec, val_pos, Some(theme)).min < 0.0;
+    let scale = ValueAxis::resolve_with_theme(spec, val_pos, Some(theme));
+    let value_axis_has_negative = spec.kind != ChartKind::Radar && scale.min < 0.0;
     let labels = if value_axis_has_negative {
         "low"
     } else {
@@ -304,7 +304,11 @@ pub(super) fn axes_els(spec: &ChartSpec, theme: &Theme) -> Vec<El> {
             cat,
             VAL_AXIS_ID,
             labels,
-            "autoZero",
+            if scale.log_base.is_some() {
+                "min"
+            } else {
+                "autoZero"
+            },
             if is_horizontal_bar(spec.kind)
                 || matches!(
                     spec.kind,

@@ -145,6 +145,7 @@ pub(super) fn check(pptx: &Path, layout: LayoutDeck) -> CliResult<NativeReport> 
         pptx,
         dir.path(),
         &DecompileOptions {
+            layout_mode: presentlib_decompile::LayoutMode::Exact,
             extract_data_js: false,
             ..Default::default()
         },
@@ -215,6 +216,13 @@ fn rebuild_package(project_dir: &Path) -> CliResult<PackageScan> {
             ..Default::default()
         },
     );
+    if let Some(diagnostic) = layout
+        .diagnostics
+        .iter()
+        .find(|diagnostic| diagnostic.level == presentlib_ir::DiagnosticLevel::Error)
+    {
+        return Err(format!("rebuild failed: {}", diagnostic.message).into());
+    }
     let output = project_dir.join("rebuilt.pptx");
     presentlib_pptx::write_pptx_file(&layout, &output, Some(project_dir))?;
     scan_package(&output)

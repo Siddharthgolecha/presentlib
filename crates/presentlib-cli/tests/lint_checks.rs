@@ -40,6 +40,31 @@ fn lint(source: &str, args: &[&str]) -> (Output, String) {
     (output, text)
 }
 
+#[test]
+fn strict_lint_resolves_named_show_links_but_rejects_unknown_shows() {
+    let source = r##"<deck><slide name="intro">
+      <p><a href="#show:Short%20Version?return=true">Launch</a></p>
+      </slide><slide name="part"/><custom-show name="Short Version" slides="part"/></deck>"##;
+    let (output, text) = lint(source, &["--strict"]);
+    assert!(output.status.success(), "{text}");
+
+    let (output, text) = lint(&source.replace("Short%20Version", "Missing"), &["--strict"]);
+    assert!(!output.status.success(), "{text}");
+    assert!(text.contains("unknown show 'Missing'"), "{text}");
+}
+
+#[test]
+fn histogram_reference_lines_are_rejected_instead_of_dropped() {
+    let source = r#"<deck><slide><chart kind="histogram" width="300pt" height="240pt"
+      bin-width="5" values="1,2,6"><ref-line axis="left" value="2"/></chart></slide></deck>"#;
+    let (output, text) = lint(source, &[]);
+    assert!(!output.status.success(), "{text}");
+    assert!(
+        text.contains("reference lines are not supported on native ChartEx charts"),
+        "{text}"
+    );
+}
+
 fn slide_xml(pptx: &Path, slide: usize) -> String {
     let mut package = zip::ZipArchive::new(std::fs::File::open(pptx).unwrap()).unwrap();
     let mut xml = String::new();

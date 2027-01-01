@@ -382,12 +382,16 @@ fn style_paragraphs(
     if paragraphs
         .iter()
         .flatten()
-        .any(|span| span.text.contains('\n'))
+        .any(|span| !span.soft_break && span.text.contains('\n'))
     {
         let original = std::mem::take(paragraphs);
         for paragraph in original {
             let mut line = Vec::new();
             for span in paragraph {
+                if span.soft_break {
+                    line.push(span);
+                    continue;
+                }
                 for (i, text) in span.text.split('\n').enumerate() {
                     if i > 0 {
                         paragraphs.push(std::mem::take(&mut line));
@@ -642,7 +646,7 @@ pub(crate) fn generated_value(
             }
             raw = &arguments[stop + 1..];
         } else {
-            let mut chars = raw.char_indices();
+            let mut chars = raw.char_indices().peekable();
             let (_, quote) = chars.next()?;
             if !matches!(quote, '\'' | '"') {
                 return None;
@@ -659,12 +663,43 @@ pub(crate) fn generated_value(
                 }
                 if ch == '\\' {
                     let (_, escape) = chars.next()?;
-                    if !matches!(escape, '\'' | '"' | '\\') {
-                        return None;
+                    if let Some(mut code) = escape.to_digit(16) {
+                        for _ in 1..6 {
+                            let Some(digit) = chars.peek().and_then(|(_, ch)| ch.to_digit(16))
+                            else {
+                                break;
+                            };
+                            chars.next();
+                            code = code * 16 + digit;
+                        }
+                        if let Some((_, whitespace @ (' ' | '\t' | '\n' | '\r' | '\x0c'))) =
+                            chars.peek().copied()
+                        {
+                            chars.next();
+                            if whitespace == '\r' && chars.peek().is_some_and(|(_, ch)| *ch == '\n')
+                            {
+                                chars.next();
+                            }
+                        }
+                        content.push(
+                            char::from_u32(code)
+                                .filter(|&ch| ch != '\0')
+                                .unwrap_or('\u{fffd}'),
+                        );
+                    } else if escape == '\r' {
+                        if chars.peek().is_some_and(|(_, ch)| *ch == '\n') {
+                            chars.next();
+                        }
+                    } else if !matches!(escape, '\n' | '\x0c') {
+                        content.push(escape);
                     }
-                    content.push(escape);
+                } else if matches!(ch, '\r' | '\n' | '\x0c') {
+                    return None;
                 } else {
                     content.push(ch);
+                }
+                if content.len() > MAX_GENERATED_TEXT_BYTES {
+                    return None;
                 }
             }
             if !found {
@@ -673,4 +708,20 @@ pub(crate) fn generated_value(
         }
     }
     Some(Some(content))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generated_content_decodes_css_string_escapes() {
+        let node = Node::new("p", NodeKind::Spacer);
+        let value = generated_value(r#"counter(step) "\2002 A\000042\!\0\D800""#, &node, |_| 3);
+        assert_eq!(value, Some(Some("3\u{2002}AB!\u{fffd}\u{fffd}".into())));
+        assert_eq!(
+            generated_value("\"a\\\r\nb\"", &node, |_| 0),
+            Some(Some("ab".into()))
+        );
+    }
 }

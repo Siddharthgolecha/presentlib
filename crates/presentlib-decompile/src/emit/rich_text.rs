@@ -96,15 +96,20 @@ pub(super) fn format_rich_paragraphs(paragraphs: &[Vec<RichSpan>]) -> String {
 pub(super) fn format_rich_spans(spans: &[RichSpan]) -> String {
     spans
         .iter()
-        .map(format_span)
+        .enumerate()
+        .map(|(index, span)| {
+            let first = index == 0 || spans[index - 1].text == "\n";
+            let last = spans.get(index + 1).is_none_or(|next| next.text == "\n");
+            format_span(span, first, last)
+        })
         .collect::<String>()
         .replace("{{", "&#123;&#123;")
 }
 
 /// Wrap a span's text in the inline tags its formatting calls for (innermost first).
-fn format_span(s: &RichSpan) -> String {
+fn format_span(s: &RichSpan, first: bool, last: bool) -> String {
     if s.text == "\n" {
-        return "<br />".to_string();
+        return "<br soft />".to_string();
     }
     let body = match s.field {
         Some(presentlib_ir::TextField::SlideNumber) => "<slide-number />".to_owned(),
@@ -115,6 +120,15 @@ fn format_span(s: &RichSpan) -> String {
         ),
     };
     let mut inner = wrap_script_and_decorations(s, body);
+    if s.math.is_none()
+        && s.field.is_none()
+        && !s.text.contains('\t')
+        && ((first && s.text.starts_with(' '))
+            || (last && s.text.ends_with(' '))
+            || s.text.contains("  "))
+    {
+        inner = format!("<span style=\"white-space: pre-wrap\">{inner}</span>");
+    }
     if let Some(hl) = &s.highlight {
         inner = format!("<mark bg=\"{}\">{inner}</mark>", html_attr_escape(hl));
     }

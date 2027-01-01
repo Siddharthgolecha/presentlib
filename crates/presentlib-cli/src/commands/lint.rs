@@ -136,8 +136,20 @@ pub(crate) fn run(args: LintArgs) -> CliResult<ExitCode> {
 
 pub(super) fn check_slide_links(laid: &mut presentlib_layout::LayoutDeck) {
     let targets = presentlib_layout::slide_links::build_slide_targets(&laid.slides);
+    let shows = laid
+        .custom_shows
+        .iter()
+        .enumerate()
+        .map(|(index, show)| (show.name.to_ascii_lowercase(), index + 1))
+        .collect();
     for slide in &laid.slides {
-        check_slide_node_links(&slide.root, slide.index, &targets, &mut laid.diagnostics);
+        check_slide_node_links(
+            &slide.root,
+            slide.index,
+            &targets,
+            &shows,
+            &mut laid.diagnostics,
+        );
     }
 }
 
@@ -145,6 +157,7 @@ fn check_slide_node_links(
     node: &LayoutNode,
     slide: usize,
     targets: &std::collections::HashMap<String, usize>,
+    shows: &std::collections::HashMap<String, usize>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
     if node.style.display == presentlib_style::Display::None {
@@ -152,7 +165,11 @@ fn check_slide_node_links(
     }
     let mut check = |href: Option<&str>| {
         if let Some(href) = href.filter(|value| value.trim().starts_with('#'))
-            && presentlib_layout::slide_links::resolve_slide_target(href, targets).is_none()
+            && if href.starts_with("#show:") {
+                presentlib_ir::links::resolve_custom_show_target(href, shows).is_none()
+            } else {
+                presentlib_layout::slide_links::resolve_slide_target(href, targets).is_none()
+            }
         {
             diagnostics.push(Diagnostic {
                 level: DiagnosticLevel::Warning,
@@ -177,7 +194,7 @@ fn check_slide_node_links(
         _ => {}
     }
     for child in &node.children {
-        check_slide_node_links(child, slide, targets, diagnostics);
+        check_slide_node_links(child, slide, targets, shows, diagnostics);
     }
 }
 

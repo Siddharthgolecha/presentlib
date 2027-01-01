@@ -409,6 +409,8 @@ pub struct SourceBranch {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct RichSpan {
     pub text: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub soft_break: bool,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
     pub underline: Option<bool>,

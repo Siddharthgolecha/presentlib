@@ -42,6 +42,79 @@ fn roundtrip(pptx: &Path, project: &Path) -> Vec<u8> {
 }
 
 #[test]
+fn native_verify_keeps_animated_balanced_titles_and_fractional_paths() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("deck.html");
+    std::fs::write(
+        &source,
+        r#"<deck><slide>
+          <h1 x="30pt" y="30pt" width="240pt" height="90pt"
+            style="text-wrap: balance; font-size: 24pt" animate="appear">One carefully balanced title across two lines</h1>
+          <p x="26pt" y="122pt" width="240pt" height="35pt" animate="appear"><span style="white-space: pre-wrap">    indented code</span></p>
+          <shape x="12.27pt" y="181.32pt" width="17.68pt" height="21.03pt"
+            style="border-radius: 2pt 3pt 0 0; background: red" />
+          <shape x="38pt" y="180pt" width="48pt" height="96pt"
+            style="border-radius: 6pt; background: blue" />
+          </slide></deck>"#,
+    ).unwrap();
+    let report = cli(
+        &["verify", "--native", "--fail-on-loss", "--json", "-o"],
+        &[dir.path(), &source],
+    );
+    let report: serde_json::Value = serde_json::from_str(&report).unwrap();
+    assert!(report["lost"].as_object().unwrap().is_empty());
+    assert_eq!(report["animations"][0]["preserved"], true);
+    assert!(
+        report["emitted"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .any(|key| key.starts_with("custGeom path"))
+    );
+    let xml = zip_part(
+        &std::fs::read(dir.path().join("deck.pptx")).unwrap(),
+        "ppt/slides/slide1.xml",
+    );
+    assert!(String::from_utf8(xml).unwrap().contains("<a:br>"));
+}
+
+#[test]
+fn png_keeps_raster_and_svg_pictures_in_paint_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("deck.html");
+    image::RgbaImage::from_pixel(20, 20, image::Rgba([0, 128, 0, 255]))
+        .save(dir.path().join("picture.png"))
+        .unwrap();
+    std::fs::write(
+        &source,
+        r##"<deck><slide>
+      <img src="picture.png" x="10pt" y="10pt" width="60pt" height="60pt"/>
+      <svg x="40pt" y="10pt" width="60pt" height="60pt" viewBox="0 0 60 60">
+        <rect width="60" height="60" fill="#0000ff"/>
+      </svg>
+      <svg x="70pt" y="10pt" width="60pt" height="60pt" viewBox="0 0 60 60">
+        <rect width="60" height="60" fill="#ff0000"/>
+      </svg></slide></deck>"##,
+    )
+    .unwrap();
+    cli(
+        &["build", "--png"],
+        &[
+            dir.path(),
+            Path::new("-o"),
+            &dir.path().join("deck.pptx"),
+            &source,
+        ],
+    );
+    let png = image::open(dir.path().join("slide-1.png"))
+        .unwrap()
+        .to_rgba8();
+    assert_eq!(png.get_pixel(25, 25).0, [0, 128, 0, 255]);
+    assert_eq!(png.get_pixel(55, 25).0, [0, 0, 255, 255]);
+    assert_eq!(png.get_pixel(85, 25).0, [255, 0, 0, 255]);
+}
+
+#[test]
 fn large_chart_numbers_survive_the_cache_workbook_and_decompile() {
     let dir = tempfile::tempdir().unwrap();
     let source = dir.path().join("source.html");

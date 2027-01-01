@@ -308,7 +308,10 @@ fn collect_inline_span(
         DomNode::Element(el) => {
             let next = ctx.entering(el, source);
             match el.tag.as_str() {
-                "br" => current_paragraph(paragraphs).push(next.span("\n".to_owned())),
+                "br" => current_paragraph(paragraphs).push(RichSpan {
+                    soft_break: el.attrs.contains_key("soft"),
+                    ..next.span("\n".to_owned())
+                }),
                 "p" => {
                     if !current_paragraph(paragraphs).is_empty() {
                         paragraphs.push(Vec::new());

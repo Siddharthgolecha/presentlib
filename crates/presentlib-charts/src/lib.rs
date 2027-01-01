@@ -253,8 +253,9 @@ mod tests {
             categories: vec!["0".into(), "1".into(), "2".into(), "3".into()],
             series: vec![ChartSeries {
                 name: "Paths".into(),
-                values: vec![1.0, 20.0, 400.0, 8902.0],
+                values: vec![0.001, 0.02, 0.04, 0.89],
                 label_points: vec![0, 3],
+                format: Some("0.00".into()),
                 ..Default::default()
             }],
             axes: vec![ChartAxis {
@@ -265,7 +266,7 @@ mod tests {
             }],
             ref_lines: vec![ReferenceLine {
                 axis: AxisPos::Left,
-                value: 100.0,
+                value: 0.1,
                 label: Some("Threshold".into()),
                 label_size_pt: None,
                 color: Some("muted".into()),
@@ -275,12 +276,15 @@ mod tests {
         };
         let pkg = build_ooxml_chart(&spec, 1, &theme).unwrap();
         assert!(pkg.chart_xml.contains("<c:logBase val=\"10\"/>"));
+        let category = pkg.chart_xml.split_once("<c:catAx>").unwrap().1;
+        let category = category.split_once("</c:catAx>").unwrap().0;
+        assert!(category.contains("<c:crosses val=\"min\"/>"));
         assert!(pkg.chart_xml.contains("<c:dLbl><c:idx val=\"3\"/>"));
         assert!(pkg.chart_xml.contains("<a:prstDash val=\"dash\"/>"));
 
         let mut svg_out = String::new();
         render_chart_svg(&spec, 0.0, 0.0, 300.0, 200.0, &theme, &mut svg_out);
-        assert!(svg_out.contains("8902"));
+        assert!(svg_out.contains("0.89"));
         assert!(svg_out.contains("Threshold"));
         assert!(svg_out.contains("stroke-dasharray=\"4,3\""));
     }

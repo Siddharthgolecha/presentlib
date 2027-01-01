@@ -400,18 +400,17 @@ fn has_fractional_geometry(node: &StyledNode) -> bool {
     use presentlib_ir::{Length, NodeKind};
     let style = &node.style;
     let authored = matches!(style.position, presentlib_style::Position::Absolute)
-        && (style.layout_math.is_some()
-            || [
-                Some(style.width),
-                Some(style.height),
-                style.left,
-                style.top,
-                style.right,
-                style.bottom,
-            ]
-            .into_iter()
-            .flatten()
-            .any(|length| matches!(length, Length::Pt(points) if points.fract() != 0.0)));
+        && [
+            Some(style.width),
+            Some(style.height),
+            style.left,
+            style.top,
+            style.right,
+            style.bottom,
+        ]
+        .into_iter()
+        .flatten()
+        .any(|length| matches!(length, Length::Pt(points) if points.fract() != 0.0));
     let endpoint = if let NodeKind::Connector { x1, y1, x2, y2, .. } = node.node.kind {
         [x1, y1, x2, y2]
             .into_iter()

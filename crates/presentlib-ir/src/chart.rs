@@ -728,6 +728,9 @@ impl ChartSpec {
 
     pub fn validate_native_features(&self) -> Result<(), String> {
         if let Some(chart) = &self.chart_ex {
+            if !self.ref_lines.is_empty() {
+                return Err("reference lines are not supported on native ChartEx charts".into());
+            }
             if self.data_table
                 || !self.callouts.is_empty()
                 || self.series.iter().any(|series| series.error_bars.is_some())
