@@ -2,6 +2,8 @@
 
 Started from clean release/v0.12.0 at abe28b899d363db4dab022df685f5c07d114f8d95a21382cab7c300181904667. The predecessor used git archive of that commit with a separate locked release build. The checkout previously contained an ignored 0.11 addon and Python extension. Both had to be rebuilt. Use git log -1 --format=%H -- crates/presentlib-node to identify the implementation revision. The review branch stages unpublished 0.12.0 packages.
 
+Implementation commit 75bc79e0f645567bb3c5d528c329971a996f309188cf630e90543686a619b968. The subsequent documentation commit records this identifier. The two ignored workspace cases were the host-font golden manifest and a fonts documentation example.
+
 ## Contract and support
 
 [ADR](adr-003-typescript-sdk.md) · [host coverage](typescript-coverage.md) · [authoring](typescript.md) · [worker](browser.md) · [migration results](pptxgenjs-migration.md) · [npm staging](npm-packaging.md)
