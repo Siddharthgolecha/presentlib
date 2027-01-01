@@ -4,6 +4,37 @@
   "private": true,
   "main": "index.cjs",
   "types": "index.d.ts",
-  "engines": { "node": ">=18" },
-  "files": ["index.cjs", "index.d.ts", "spec.d.ts", "presentlib_node.node"]
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "index.cjs",
+    "index.mjs",
+    "index.d.ts",
+    "spec.d.ts",
+    "author.cjs",
+    "author.d.ts",
+    "loader.cjs",
+    "LICENSE"
+  ],
+  "optionalDependencies": {
+    "@presentlib/native-win32-x64": "0.12.0",
+    "@presentlib/native-linux-x64": "0.12.0",
+    "@presentlib/native-linux-arm64": "0.12.0",
+    "@presentlib/native-darwin-x64": "0.12.0",
+    "@presentlib/native-darwin-arm64": "0.12.0"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./index.cjs"
+    },
+    "./package.json": "./package.json",
+    "./spec": {
+      "types": "./spec.d.ts"
+    },
+    "./index.cjs": "./index.cjs"
+  },
+  "license": "Apache-2.0"
 }

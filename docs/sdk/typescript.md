@@ -1,31 +1,34 @@
-﻿# TypeScript and staged native Node package
+# TypeScript and Node
 
-Use the [clean-install steps](../../examples/sdk/README.md) on a supported host. The platform tarball includes index.cjs, package.json, index.d.ts, a generated spec.d.ts and the target-specific addon. The package is private. Use the tarball in a local application with no imports from the source checkout.
+Install the wrapper and matching platform tarball together as described in [npm packaging](npm-packaging.md). Use Node 18+ with TypeScript 5.6 or newer for the examples. CommonJS and ECMAScript imports share the same constructors. The portable API also ships with [the browser worker](browser.md).
 
 ```ts
-import { Presentation, capabilities } from "@presentlib/native";
-
-export async function report() {
-  const deck = new Presentation("Quarterly results");
-  const overview = deck.addSlide("overview");
-  overview.addTitle("headline","Quarterly results");
-  const group = overview.row("results",{gap:"16pt"});
-  group.addText("sales","Revenue grew by 12%",{flex:"1"});
-  group.addText("costs","Operating margin increased",{flex:"1"});
-  if (capabilities().schemaVersion !== 1) throw Error("Incompatible authoring module");
-  const result = await deck.compile({strict:false,outputs:["pptx","layout"]});
-  if (!result.ok) throw Error(JSON.stringify(result.diagnostics));
-  if (!result.pptxBase64) throw Error("Missing slide output");
-  return Uint8Array.from(atob(result.pptxBase64), c => c.charCodeAt(0));
-}
+import { Deck, chart, h1, row, kpiCard } from "@presentlib/native";
+const deck = new Deck("Regional sales");
+deck.addSlide("review", {notes: "Discuss regional targets", gap: 12}).add(
+  h1("Regional sales", {id: "heading", size: 32}),
+  row({gap: 16}, kpiCard("East", "$112M"), kpiCard("West", "$104M")),
+  chart({ categories: ["Paris, France", "Tokyo"], series: [
+    {name:"Plan",values:[100,104]}, {name:"Actual",values:[112,106]}
+  ]}, {kind:"column",height:200})
+);
+const result = await deck.compile({ outputs: ["pptx", "layout", "svg"] });
+console.log(result.boxOf("heading"), result.diagnostics);
+await result.savePptx("regional.pptx");
 ```
 
-Both native source and direct operations have a shared typed request. The result can be consumed without the convenience builder. Use [the async executable](../../examples/sdk/author.cjs) from a clean folder, [author.ts](../../examples/sdk/author.ts) to see argument types and [native.ts](../../examples/sdk/native.ts) for the negative type checks. For a deck data structure use the explicit version-one object. addSlide accepts a specification or creates a slide from a string ID. addText and the container methods construct authored intent. A complete element can also be attached through add.
+## Ownership and units
 
-Use await compile(request) for off-thread work. Strict validation, virtual paths, asset key conflicts, capability requests, overflow and incomplete input are in the Rust compiler. The synchronous pptxBytes convenience returns native bytes. A failed compile reports structured errors. Check ok before using the optional data fields. For trusted large workloads bound the number of concurrent jobs at the service, because the native task pool is also used by other Node internals. There are no cross-platform file claims beyond the checks recorded in the [evidence](phase-2-1-evidence.md).
+Numbers used as lengths denote points. Pass explicit strings for other engine units. Supply a frame for placement and use row, column or grid for flow. Factories return detached values. Add a group of siblings in one add call. Deck owns copies and assigns deterministic IDs. Use slide.get, update, move and remove for edits. Keep an explicit ID for layout queries. Reacquire slide handles after removal. Use Deck.fromJSON with a snapshot for a new independent copy. Application code must supply virtual assets again at compile time.
 
-Regenerate declarations with node examples/sdk/generate-types.cjs from the repository root and run the command again with --check. The browser consumes only TypeScript types. Run node playground/node_modules/typescript/bin/tsc --noEmit --strict --module node16 --target es2022 author.ts native.ts against those two example files in the staging directory with the installed package. Copy the compiler's absolute path before changing directories.
+Chart categories are ordered strings. Use explicit date formatting such as date.toISOString() and choose a rounding policy before converting large integers. Reject nonfinite, missing or unsafe numeric data before sending JSON. For a CSV export, use a CSV parser that retains quoted commas, map numeric fields explicitly and pass records to chartFromRecords or tableFromRecords. Pass a table header via headers.
 
-### Platform policy
+## Async compilation
 
-Use [Node-API](https://nodejs.org/api/n-api.html) 6 or newer and an installed binary for the same target triple. The staging matrix uses Node 22 and 24 on Windows and Linux x64. The recorded local host ran Node 26.15.1. See [the official release schedule](https://nodejs.org/en/about/previous-releases). Linux and hosted multi-version results are pending on a maintainer CI run. External registry ownership, publishing, automatic downloads, signing and ARM64 distribution remain outside this branch.
+Request pptx for binary bytes, svg for per-slide previews, layout for geometry and lint for validation. Catch CompileError and inspect code and diagnostics. Request strict mode to reject warnings. Use pptxBytes() to require that artifact. savePptx writes via a temporary sibling and rename. writePptx ends the supplied writable and can leave partial output on failure. For HTTP responses, set the presentation content type before writing.
+
+The default compiler runs two jobs and queues four more per JS instance. A separate Compiler accepts concurrency up to four and maxQueued up to sixteen. close rejects waiting work and drains active tasks. AbortSignal abandons a running result while its native work continues to occupy a slot. Resource limits apply per job and per compiler. Account separately for engine memory and copies retained by callers.
+
+Use compileDeck for explicit static projects. Read permitted files with your own host code, pass bytes in assets keyed by virtual names, and supply entry and files in the source input. Templates create new decks. The legacy Presentation builder retains mutable references and compile retains JSON responses.
+
+See [authoring signatures](../../crates/presentlib-node/author.d.ts), [native signatures](../../crates/presentlib-node/index.d.ts) and the [generated contract](../../crates/presentlib-node/spec.d.ts).

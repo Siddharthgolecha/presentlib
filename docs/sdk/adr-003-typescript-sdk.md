@@ -1,0 +1,4 @@
+# ADR 003 — Portable TypeScript SDK
+
+Start at clean release/v0.12.0 abe28b899d363db4dab022df685f5c07d114f8d95a21382cab7c300181904667.
+Ship a single portable authoring implementation in both npm archives, with generated schema v1 types. Explicit factories compose detached intent in points. Deck owns copies and submits a snapshot per job. Require matching schema and rich-document capabilities for rich input. Rust owns validation and layout. Preserve the legacy mutable Presentation and JSON transport. Node adds asynchronous binary transport and file output. Browser uses a dedicated module worker with the existing WASM compiler and explicit virtual assets. Both adapters expose deck.compile and share artifact semantics. Keep native binaries in version-matched optional platform packages. Stage only.

@@ -14,6 +14,7 @@ test = false
 unsafe_code = "deny"
 
 [dependencies]
+serde_json.workspace = true
 presentlib-sdk = { path = "../presentlib-sdk" }
 napi = { version = "3", default-features = false, features = ["napi6", "dyn-symbols"] }
 napi-derive = "3"

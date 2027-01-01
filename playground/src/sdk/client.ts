@@ -2,6 +2,7 @@ import type { LayerMode, PlaybackArtwork } from "../../../crates/presentlib-cli/
 
 import type {
   BuildInfo,
+  SdkInfo,
   CompileOutcome,
   CompileRequest,
   CompileResponse,
@@ -30,7 +31,7 @@ export type CrashListener = (event: { reason: string; count: number }) => void;
 type DistributiveOmit<T, K extends keyof any> = T extends any ? Omit<T, K> : never;
 type RequestPayload = DistributiveOmit<WorkerRequest, "id">;
 
-type ReadyPayload = { info: BuildInfo; fonts: FontInfo[]; initMs: number };
+type ReadyPayload = { sdk?: SdkInfo; info: BuildInfo; fonts: FontInfo[]; initMs: number };
 
 const MAX_REPLAY_FONT_BYTES = 64 * 1024 * 1024;
 const MAX_REPLAY_FONT_FILES = 64;
@@ -211,6 +212,14 @@ export class PresentlibClient {
     if (this._status === "loading" || this._status === "recovering") await this.ready();
     if (this.isDisposed) throw new Error("Client is disposed");
     return this.sendRequest({ type:"sdkCompile", json:JSON.stringify(request) });
+  }
+
+  /** Transfer the decoded PPTX from the worker while retaining the JSON-compatible compileRequest API. */
+  async compileBinary(request: import("../../../crates/presentlib-node/spec").SdkRequest):
+    Promise<Omit<import("../../../crates/presentlib-node/index").SdkResult, "pptxBase64"> & { pptx?: Uint8Array }> {
+    const json = JSON.stringify(request);
+    await this.ready();
+    return this.sendRequest({ type: "sdkCompile", json, binary: true });
   }
 
   /**
@@ -473,6 +482,7 @@ export class PresentlibClient {
       case "ready":
         this.takePendingRequest(res.id)?.resolve({
           info: res.info,
+          sdk: res.sdk,
           fonts: res.fonts,
           initMs: res.initMs,
         });
@@ -584,7 +594,11 @@ export class PresentlibClient {
     }
     this.pendingRequests.clear();
 
-    // Trigger recovery
+    if (this._status === "loading" || this._status === "recovering") {
+      this.cleanupWorker();
+      this.setStatus("failed");
+      return;
+    }
     this.recover();
     // After recover() has started: status is "recovering", so a listener that recompiles waits for the new worker.
     this.emitCrash("trap");
@@ -628,7 +642,12 @@ export class PresentlibClient {
     }
     this.pendingRequests.clear();
 
-    // Trigger recovery
+    // A missing module must fail initialization rather than cause an infinite restart loop.
+    if (this._status === "loading" || this._status === "recovering") {
+      this.cleanupWorker();
+      this.setStatus("failed");
+      return;
+    }
     this.recover();
     this.emitCrash("timeout");
   }
@@ -701,8 +720,7 @@ export class PresentlibClient {
 
     return new Promise<T>((resolve, reject) => {
       const timeoutTimer = setTimeout(() => {
-        this.pendingRequests.delete(id);
-        reject(new Error(`Request ${req.type} timed out after ${this.timeoutMs}ms`));
+        this.handleTimeout(id, req.type);
       }, this.timeoutMs);
 
       this.pendingRequests.set(id, {

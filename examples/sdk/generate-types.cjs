@@ -13,7 +13,7 @@ function type(node, depth = 0) {
   if (node.const !== undefined) return JSON.stringify(node.const);
   if (node.enum) return node.enum.map((s) => JSON.stringify(s)).join(" | ");
   if (node.oneOf) return node.oneOf.map((branch) => type(branch, depth)).join(" | ");
-  if (Array.isArray(node.type)) return node.type.join(" | ");
+  if (Array.isArray(node.type)) return node.type.map((item) => type({type: item}, depth)).join(" | ");
   if (node.type === "integer") return "number";
   if (node.type === "array") return "Array<" + type(node.items, depth) + ">";
   if (node.type !== "object") return node.type;

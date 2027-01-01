@@ -1,0 +1,9 @@
+{"concurrency":1,"batch":false,"buildMs":1.5893600000000006}
+{"concurrency":1,"batch":true,"buildMs":0.8910750000000007}
+{"concurrency":1,"errors":[],"elapsed":259.18699999999995,"perSecond":30.865745581375613,"p99Ms":19.382271,"peakKiB":53920}
+{"concurrency":2,"batch":false,"buildMs":0.6031949999999995}
+{"concurrency":2,"batch":true,"buildMs":0.6936699999999973}
+{"concurrency":2,"errors":[],"elapsed":111.12729999999999,"perSecond":71.98951112822863,"p99Ms":17.809407,"peakKiB":56548}
+{"concurrency":4,"batch":false,"buildMs":0.49194499999999836}
+{"concurrency":4,"batch":true,"buildMs":0.6812000000000011}
+{"concurrency":4,"errors":[],"elapsed":91.36530000000005,"perSecond":87.56059466777864,"p99Ms":17.088511,"peakKiB":59544}

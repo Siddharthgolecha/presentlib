@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Added portable TypeScript deck factories, structured reports and atomic authoring edits. See the [Node walkthrough](docs/sdk/typescript.md).
+- Added asynchronous native binary transport and [platform staging](docs/sdk/npm-packaging.md).
+- Added the [browser package](docs/sdk/browser.md) with a standalone worker, WASM and bundled fonts.
+- Fixed generated numeric declarations for nullable integer fields.
+
+
 ## [0.12.0] - 2027-01-01
 
 ### SDK preview

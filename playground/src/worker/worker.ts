@@ -91,6 +91,7 @@ async function handleInit(req: Extract<WorkerRequest, { type: "init" }>): Promis
       type: "ready",
       id: req.id,
       info: buildInfo,
+      sdk: JSON.parse(compiler.sdkInfo()),
       fonts,
       initMs,
     });
@@ -159,7 +160,17 @@ async function handleMessage(event: MessageEvent<WorkerRequest>): Promise<void> 
       }
 
       case "sdkCompile": {
-        postResponse({ type: "ok", id: req.id, data: JSON.parse(compiler.compileRequest(req.json)) });
+        const data = JSON.parse(compiler.compileRequest(req.json));
+        const transfers: ArrayBuffer[] = [];
+        if (req.binary && data.pptxBase64) {
+          const decoded = atob(data.pptxBase64);
+          const bytes = new Uint8Array(decoded.length);
+          for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+          delete data.pptxBase64;
+          data.pptx = bytes;
+          transfers.push(bytes.buffer);
+        }
+        postResponse({ type: "ok", id: req.id, data }, transfers);
         break;
       }
       case "pptx": {

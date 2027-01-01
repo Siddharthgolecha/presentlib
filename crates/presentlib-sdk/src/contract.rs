@@ -74,6 +74,24 @@ fn invalid(message: impl Into<String>) -> Vec<Diagnostic> {
 
 impl CompileRequest {
     pub fn export(self, session: &mut Session) -> Result<CompileResult, Vec<Diagnostic>> {
+        let result = self.export_with_assets(session, BTreeMap::new())?;
+        Ok(CompileResult {
+            version: super::SCHEMA_VERSION,
+            ok: true,
+            diagnostics: result.diagnostics,
+            slide_count: result.slide_count,
+            pptx_base64: result.pptx.map(|bytes| STANDARD.encode(bytes)),
+            svgs: result.svgs,
+            layout: result.layout,
+        })
+    }
+
+    /// N-API callers can pass owned binary assets alongside the same v1 request.
+    pub fn export_with_assets(
+        self,
+        session: &mut Session,
+        assets: BTreeMap<String, Vec<u8>>,
+    ) -> Result<NativeResult, Vec<Diagnostic>> {
         if self.version != super::SCHEMA_VERSION {
             return Err(invalid("Expected SDK request version 1"));
         }
@@ -90,7 +108,7 @@ impl CompileRequest {
         if self.outputs.len() > 4 || self.require.len() > MAX_FILES {
             return Err(invalid("Too many outputs or capabilities"));
         }
-        if self.assets.len() > MAX_FILES {
+        if self.assets.len() + assets.len() > MAX_FILES {
             return Err(invalid("Too many virtual assets"));
         }
         if let Input::Document { document } = &self.input {
@@ -111,6 +129,15 @@ impl CompileRequest {
                 return Err(invalid("Rich document elements require rich-document"));
             }
         }
+        for (path, data) in assets {
+            if presentlib_ir::normalize_asset_path(&path).as_deref() != Some(&path)
+                || path.contains(':')
+                || self.assets.contains_key(&path)
+            {
+                return Err(invalid("Assets require unique canonical virtual paths"));
+            }
+            session.add_asset(&path, data).map_err(invalid)?;
+        }
         for (path, encoded) in self.assets {
             if presentlib_ir::normalize_asset_path(&path).as_deref() != Some(&path)
                 || path.contains(':')
@@ -122,16 +149,7 @@ impl CompileRequest {
                 .map_err(|_| invalid(format!("Invalid base64 asset {path}")))?;
             session.add_asset(&path, data).map_err(invalid)?;
         }
-        let result = export_native(session, self.input, self.strict, &self.outputs)?;
-        Ok(CompileResult {
-            version: super::SCHEMA_VERSION,
-            ok: true,
-            diagnostics: result.diagnostics,
-            slide_count: result.slide_count,
-            pptx_base64: result.pptx.map(|bytes| STANDARD.encode(bytes)),
-            svgs: result.svgs,
-            layout: result.layout,
-        })
+        export_native(session, self.input, self.strict, &self.outputs)
     }
 }
 

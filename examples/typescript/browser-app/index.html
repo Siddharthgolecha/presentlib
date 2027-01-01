@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>PresentLib sales report</title>
+<style>
+  body { max-width: 56rem; margin: 3rem auto; font: 1rem system-ui; color: #163c42; }
+  label, img, output { display: block; margin-block: 1rem; }
+  input, button { padding: .5rem; font: inherit; }
+  img { width: 100%; background: #eee; }
+</style>
+<h1>Sales report</h1>
+<label>Heading <input id="heading" value="Regional sales"></label>
+<label>Logo <input id="logo" type="file" accept="image/png,image/jpeg"></label>
+<button disabled>Generate</button>
+<output>Loading compiler...</output>
+<img alt="First slide preview" hidden>
+<a download="report.pptx" hidden>Download presentation</a>
+<script type="module" src="./main.ts"></script>
+</html>

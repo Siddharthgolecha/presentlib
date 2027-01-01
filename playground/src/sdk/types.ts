@@ -112,10 +112,20 @@ export type CompileOutcome =
   | { kind: "stale"; requestId: number }
   | { kind: "error"; response?: CompileResponse; diagnostics: Diagnostic[]; requestId: number };
 
+export interface SdkInfo {
+  engine: string;
+  schemaVersion: number;
+  capabilities: string[];
+  security: string;
+  scripts: boolean;
+  filesystem: boolean;
+  fonts: string;
+}
+
 export type WorkerRequest =
   | { type: "init"; id: number; wasmUrl?: string; debug?: boolean }
   | { type: "compile"; id: number; request: CompileRequest }
-  | { type: "sdkCompile"; id:number; json:string }
+  | { type: "sdkCompile"; id: number; json: string; binary?: boolean }
   | { type: "pptx"; id: number; request: CompileRequest | { document: unknown } }
   | { type: "preparePlayback"; id: number; revision: number; index: number; mode: LayerMode }
   | { type: "addAsset"; id: number; path: string; bytes: ArrayBuffer }
@@ -128,7 +138,7 @@ export type WorkerRequest =
   | { type: "debugHang"; id: number };
 
 export type WorkerResponse =
-  | { type: "ready"; id: number; info: BuildInfo; fonts: FontInfo[]; initMs: number }
+  | { type: "ready"; id: number; sdk?: SdkInfo; info: BuildInfo; fonts: FontInfo[]; initMs: number }
   | { type: "compiled"; id: number; response: CompileResponse; elapsedMs: number }
   | { type: "pptx"; id: number; bytes: ArrayBuffer; diagnostics: Diagnostic[] }
   | { type: "inspected"; id: number; inspection: Inspection }

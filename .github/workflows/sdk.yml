@@ -4,6 +4,49 @@ permissions:
   contents: read
 
 jobs:
+  release-addon:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: playground/package-lock.json
+      - name: Build and test production tarballs
+        run: |
+          cargo build --locked --release -p presentlib-node
+          case "$RUNNER_OS" in
+            Windows) addon=presentlib_node.dll ;;
+            macOS) addon=libpresentlib_node.dylib ;;
+            Linux) addon=libpresentlib_node.so ;;
+          esac
+          node scripts/stage-native.cjs "$RUNNER_TEMP/prebuild" "target/release/$addon"
+          mkdir -p "$RUNNER_TEMP/production"
+          cp examples/typescript/installed.mjs crates/presentlib-node/native.test.cjs "$RUNNER_TEMP/production/"
+          cd "$RUNNER_TEMP/production"
+          npm install --offline --ignore-scripts --omit=dev --no-audit --no-fund ../prebuild/*.tgz
+          node installed.mjs
+          PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
+      - name: Stage unpublished SDK packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-release-${{ matrix.os }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            ${{ runner.temp }}/prebuild/*.tgz
+            ${{ runner.temp }}/prebuild/sha256.json
+
   installed:
     strategy:
       fail-fast: false
@@ -50,7 +93,7 @@ jobs:
             runner="$RUNNER_TEMP/sdk/py/bin/python"
           fi
           echo "SDK_PY=$runner" >> "$GITHUB_ENV"
-          npm pack ./crates/presentlib-node --pack-destination "$RUNNER_TEMP/sdk" --ignore-scripts
+          node scripts/stage-native.cjs "$RUNNER_TEMP/sdk" crates/presentlib-node/presentlib_node.node
           cd "$RUNNER_TEMP/sdk"
           npm install --offline --ignore-scripts --no-audit --no-fund ./*.tgz
           "$runner" -m pip install --no-index ./*.whl
@@ -63,9 +106,15 @@ jobs:
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/migration/reports.py" "$RUNNER_TEMP/sdk/python-reports"
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/showcase.py" "$RUNNER_TEMP/sdk/python-showcase"
           "$runner" -m unittest discover -s "$GITHUB_WORKSPACE/crates/presentlib-py/tests" -p 'test_*.py' -v
+          cp "$GITHUB_WORKSPACE/examples/typescript/installed.mjs" .
+          node installed.mjs
+          cp "$GITHUB_WORKSPACE/crates/presentlib-node/native.test.cjs" .
+          PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
+          node --test "$GITHUB_WORKSPACE/crates/presentlib-node/author.test.cjs"
           node author.cjs
           node -e 'const {Presentation}=require("@presentlib/native");const d=new Presentation("Smoke");d.addSlide("overview").addTitle("heading","Editable text");if(d.pptxBytes().length<1000)process.exit(1)'
           "$runner" "$GITHUB_WORKSPACE/examples/sdk/corpus.py" "$GITHUB_WORKSPACE/target/sdk-input"
+          node "$GITHUB_WORKSPACE/examples/typescript/corpus.cjs" "$GITHUB_WORKSPACE/target/sdk-input"
           SDK_NATIVE_ONLY=1 node "$GITHUB_WORKSPACE/examples/sdk/hosts.cjs" "$RUNNER_TEMP/sdk" "$GITHUB_WORKSPACE/target/sdk-input" "$GITHUB_WORKSPACE/target/sdk-parity"
       - name: Check installed native packages against Rust
         run: |
@@ -74,6 +123,25 @@ jobs:
             reference+=.exe
           fi
           "$SDK_PY" -I examples/sdk/parity.py --native-only target/sdk-input target/sdk-parity "$reference"
+      - name: Stage browser worker and check against clean packages
+        if: runner.os == 'Linux'
+        run: |
+          npm --prefix playground ci
+          node playground/node_modules/typescript/bin/tsc --noEmit --strict --skipLibCheck false --module nodenext --target es2022 crates/presentlib-node/author.test.ts
+          python -m pip install -r playground/requirements-fonts.txt
+          npm --prefix playground run fonts
+          node playground/node_modules/@playwright/test/cli.js install --with-deps chromium
+          node playground/node_modules/typescript/bin/tsc --noEmit --strict --module node16 --target es2022 "$RUNNER_TEMP/sdk/author.ts" "$RUNNER_TEMP/sdk/native.ts"
+          cargo install wasm-bindgen-cli --version "$(python scripts/wasm-bindgen-version.py)" --locked
+          bash scripts/build-wasm.sh
+          node playground/node_modules/typescript/bin/tsc --noEmit -p playground/tsconfig.json
+          node examples/sdk/hosts.cjs "$RUNNER_TEMP/sdk" target/sdk-input target/sdk-parity
+          "$SDK_PY" -I examples/sdk/parity.py target/sdk-input target/sdk-parity target/debug/examples/conformance
+          node crates/presentlib-browser/stage.mjs
+          PRESENTLIB_CORPUS="$GITHUB_WORKSPACE/target/sdk-input" \
+            PRESENTLIB_REPORTS="$GITHUB_WORKSPACE/target/sdk-parity/browser" \
+            node examples/typescript/browser-app/offline.mjs
+          cp crates/presentlib-browser/dist/*.tgz "$RUNNER_TEMP/sdk/"
       - name: Stage unpublished SDK packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -83,19 +151,7 @@ jobs:
           path: |
             ${{ runner.temp }}/sdk/*.whl
             ${{ runner.temp }}/sdk/*.tgz
-      - name: Stage browser worker and check against clean packages
-        if: runner.os == 'Linux'
-        run: |
-          npm --prefix playground ci
-          python -m pip install -r playground/requirements-fonts.txt
-          npm --prefix playground run fonts
-          node playground/node_modules/@playwright/test/cli.js install --with-deps chromium
-          node playground/node_modules/typescript/bin/tsc --noEmit --strict --module node16 --target es2022 "$RUNNER_TEMP/sdk/author.ts" "$RUNNER_TEMP/sdk/native.ts"
-          cargo install wasm-bindgen-cli --version "$(python scripts/wasm-bindgen-version.py)" --locked
-          PLAYGROUND_DEBUG_HOOKS=1 bash scripts/build-wasm.sh
-          node playground/node_modules/typescript/bin/tsc --noEmit -p playground/tsconfig.json
-          node examples/sdk/hosts.cjs "$RUNNER_TEMP/sdk" target/sdk-input target/sdk-parity
-          "$SDK_PY" -I examples/sdk/parity.py target/sdk-input target/sdk-parity target/debug/examples/conformance
+            ${{ runner.temp }}/sdk/sha256.json
       - name: Check static host security in the unified workspace
         run: cargo test --locked -p presentlib-sdk --features native --test contract
 

@@ -57,7 +57,7 @@ Build the native Rust crate and copy the platform file before packing the stagin
 cargo build --locked -p presentlib-node
 Copy-Item target/debug/presentlib_node.dll crates/presentlib-node/presentlib_node.node
 New-Item -Force -ItemType Directory target/sdk-js
-npm pack ./crates/presentlib-node --pack-destination target/sdk-js --ignore-scripts
+node scripts/stage-native.cjs target/sdk-js crates/presentlib-node/presentlib_node.node
 Copy-Item examples/sdk/author.cjs target/sdk-js/
 Push-Location target/sdk-js
 npm install --offline --no-audit --no-fund --ignore-scripts (Get-Item *.tgz).FullName

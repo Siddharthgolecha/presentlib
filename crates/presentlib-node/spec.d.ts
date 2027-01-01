@@ -62,8 +62,8 @@ export type ChartTrendlineSpec = {
   color?: string | null;
   dashed?: boolean | null;
   label?: string | null;
-  order?: integer | null;
-  period?: integer | null;
+  order?: number | null;
+  period?: number | null;
   display_eq?: boolean | null;
   display_r2?: boolean | null;
 };
