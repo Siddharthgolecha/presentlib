@@ -19,6 +19,11 @@ Start with the [technical guide](guide/index.md) for complete decks and integrat
 3. [`css-reference.md`](css-reference.md): what CSS is supported and how it maps to PowerPoint.
 4. [`js-templates.md`](js-templates.md): load CSV or JSON, loop, and build components. Runs in the CLI, Python and the Playground, but not in the direct WebAssembly exports.
 
+### I am generating decks from code
+1. [`sdk/python.md`](sdk/python.md): author decks in Python with `presentlib.Deck`, new in 0.12. [`sdk/python-data.md`](sdk/python-data.md) covers charts and tables from records and DataFrames.
+2. [`sdk/hosts.md`](sdk/hosts.md): what the Rust, Python, Node.js and browser SDK hosts support, with links to each guide.
+3. [`guide/08-integration.md`](guide/08-integration.md): compile deck files from Python, Rust or WebAssembly.
+
 ### I am changing the compiler
 1. [`rust-architecture.md`](rust-architecture.md): the crates and how they ship.
 2. [`extending.md`](extending.md): add an HTML tag, attribute or CSS property, with SmartArt as a worked example, plus tests and a checklist.
@@ -35,6 +40,8 @@ Start with the [technical guide](guide/index.md) for complete decks and integrat
 | [CSS reference](css-reference.md) | Selectors, cascade, units, colours and theme tokens, properties, SmartArt properties, compatibility and editability |
 | [JavaScript and templates](js-templates.md) | Scripts, `loadCSV`/`loadJSON`, `{{ }}`, `p-for`, `p-if`, components, sandbox limits, errors |
 | [API reference](api-reference.md) | CLI commands and flags, Python `presentlib_rs`, WASM exports, diagnostics |
+| [Python SDK](sdk/python.md) | Author decks in Python with `presentlib.Deck`: layout, themes, components, charts, tables, motion, previews |
+| [SDK hosts](sdk/hosts.md) | The SDK preview in Rust, Python, Node.js and the browser worker, and the [version 1 request contract](sdk/public-contract.md) |
 | [Extending presentlib](extending.md) | Pipeline map, steps to add tags and properties, diagnostics, tests, checklist |
 | [Playground](playground.md) | The experimental in-browser editor: features, supported subset, preview versus PowerPoint, privacy, limits, deployment |
 | [Playground architecture](playground-architecture.md) | Layers, WebAssembly SDK, compiler sessions, workers, security, performance targets, roadmap |

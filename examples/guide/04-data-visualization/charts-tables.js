@@ -198,16 +198,16 @@ export const ukMix = (() => {
 
 // Slide 6: solar generation in four markets, on a linear and on a log axis.
 const SOLAR_AREAS = [
-  { area: "China", color: "primary", label: true },
-  { area: "United States", color: "teal", label: false },
-  { area: "EU", color: "purple", label: false },
-  { area: "India", color: "navy", label: true },
+  { area: "China", color: "primary", position: "right" },
+  { area: "United States", color: "teal", position: "above" },
+  { area: "EU", color: "purple", position: "right" },
+  { area: "India", color: "navy", position: "right" },
 ];
 export const solar = (() => {
   const years = range(BASE, YEAR);
   const series = SOLAR_AREAS.map((s) => {
     const rows = years.map((y) => at(s.area, y));
-    return { name: short(s.area), color: s.color, values: list(rows.map((r) => r1(r.solar))), rate: cagr(rows[rows.length - 1].solar, rows[0].solar, years.length - 1), label: s.label };
+    return { name: short(s.area), color: s.color, values: list(rows.map((r) => r1(r.solar))), rate: cagr(rows[rows.length - 1].solar, rows[0].solar, years.length - 1), position: s.position };
   });
   const [china, , , india] = series;
   check(Math.abs(china.rate - india.rate) < 2, "China and India grew solar at about the same rate");

@@ -1,6 +1,6 @@
 # API Reference
 
-The CLI and Python compile HTML, CSS and build-time JavaScript. WebAssembly uses a subset of the input language. For complete examples, including the underlying Rust crates, see the [integration guide](guide/08-integration.md).
+The CLI and Python compile HTML, CSS and build-time JavaScript. WebAssembly uses a subset of the input language. The Python SDK, new in 0.12, builds decks from Python code instead of HTML files. For complete examples, including the underlying Rust crates, see the [integration guide](guide/08-integration.md).
 
 - [Command line](#command-line)
 - [Python](#python)
@@ -12,6 +12,7 @@ flowchart LR
     S[HTML, CSS and JS source] --> CLI[CLI presentlib]
     S --> PY[Python presentlib_rs]
     S --> WA[WebAssembly]
+    SDK[Python code with presentlib] --> O4[pptx bytes, svg strings, layout boxes]
     CLI --> O1[pptx, svg, png, pdf, JSON, HTML]
     PY --> O2[pptx bytes or file, svg strings, lint warnings]
     WA --> O3[pptx bytes, svg JSON, diagnostics JSON]
@@ -261,14 +262,48 @@ See [Templates and reuse](guide/07-templates-and-reuse.md).
 
 ## Python
 
-The Rust extension module is `presentlib_rs`. Build a wheel with:
+The `presentlib-rs` wheel installs two modules. `presentlib` is the Python SDK for authoring decks in code. `presentlib_rs` is the Rust extension module that compiles deck files and version 1 SDK requests.
+
+Build the wheel with:
 
 ```bash
 cd crates/presentlib-py
 uvx maturin build --release
 ```
 
-All functions raise `ValueError` on parse, script, or build errors. Scripts and templates are supported.
+Install it with `pip`. See [Stage the Python SDK](sdk/python-packaging.md) for a clean-environment check.
+
+### Python SDK (new in 0.12)
+
+Build slides with context managers and compile them in one Rust call. [Authoring from Python](sdk/python.md) documents the API, and [Data-driven Python reports](sdk/python-data.md) covers charts and tables from records, pandas, Polars and NumPy.
+
+```python
+import presentlib as pl
+
+deck = pl.Deck("Quarterly review", theme=pl.Theme.corporate())
+with deck.slide(id="summary", transition="fade"):
+    pl.h1("Revenue grew 12%")
+    with pl.row(gap=16):
+        pl.components.kpi_card("Revenue", "$112M", delta="+12%")
+        pl.components.kpi_card("Operating margin", "21%", delta="+2 pts")
+result = deck.compile(outputs=("pptx", "layout"), strict=True)
+result.save_pptx("quarterly-review.pptx")
+```
+
+`presentlib_rs` also takes [version 1 SDK requests](sdk/public-contract.md) directly. These run under the `untrusted` profile: no scripts and no file access. Pass files and binary assets in memory.
+
+| Function | Returns | Description |
+|---|---|---|
+| `sdk_info()` | `dict` | Engine version, `schemaVersion`, capabilities, bundled fonts and security profile. |
+| `compile_request(json: str)` | `str` | Compile a whole version 1 request given as JSON text. Returns a JSON report; check `ok` before decoding `pptxBase64`. |
+| `compile_source(entry: str, files: dict[str, str], *, outputs=None, strict=False, assets=None)` | `CompiledResult` | Compile static virtual HTML and CSS. `outputs` is a sequence of `"pptx"`, `"svg"`, `"layout"` and `"lint"`. `assets` maps project paths to bytes. |
+| `compile_document(document_json: str, *, outputs=None, strict=False, assets=None)` | `CompiledResult` | Compile a version 1 authored document. `Deck.compile` calls this. |
+
+`CompiledResult` has `ok`, `pptx`, `svgs`, `layout`, `diagnostics` and `save_pptx()`. A failed compile raises `presentlib_rs.CompileError`, a `ValueError` subclass with a `diagnostics` attribute. The module also has a low-level `Presentation` builder; see [the type stubs](../crates/presentlib-py/python/presentlib_rs/__init__.pyi).
+
+### Deck files
+
+The deck-file functions below raise `ValueError` on parse, script, or build errors. Scripts and templates are supported.
 
 ```python
 import presentlib_rs
@@ -283,12 +318,13 @@ problems = presentlib_rs.lint_file("deck.html")              # list[str]
 
 | Function | Returns | Description |
 |---|---|---|
-| `build_file(input_path: str, output_path: str, strict: bool = False)` | `list[str]` | Compile a file to a `.pptx` file. Returns diagnostics, including CSS advisories. |
-| `build_str(html: str, base_dir: str \| None = None, strict: bool = False)` | `bytes` | Compile a string to `.pptx` bytes in memory. |
-| `render_svgs(html: str, base_dir: str \| None = None, show_boxes: bool = False)` | `list[str]` | One SVG string per slide. |
-| `lint_file(input_path: str)` | `list[str]` | Layout diagnostics and CSS advisories. Strings include the line and column when available. Linked stylesheet advisories also name the stylesheet. |
+| `build_file(input_path: str, output_path: str, strict: bool = False, *, security: str = "trusted-local")` | `list[str]` | Compile a file to a `.pptx` file. Returns diagnostics, including CSS advisories. |
+| `build_str(html: str, base_dir: str \| None = None, strict: bool = False, *, security: str = "trusted-local")` | `bytes` | Compile a string to `.pptx` bytes in memory. |
+| `render_svgs(html: str, base_dir: str \| None = None, show_boxes: bool = False, *, security: str = "trusted-local")` | `list[str]` | One SVG string per slide. |
+| `lint_file(input_path: str, *, security: str = "trusted-local")` | `list[str]` | Layout diagnostics and CSS advisories. Strings include the line and column when available. Linked stylesheet advisories also name the stylesheet. |
 
 - `base_dir` is the directory used to resolve `<link>`, `<include>`, images, data files and scripts. Without it, the string cannot read files, not even from the current working directory: an `<include>` fails with `asset is unavailable under the compiler security policy`.
+- `security` selects a [compiler security profile](#compiler-security-profiles): `"trusted-local"`, `"restricted"` or `"untrusted"`.
 - With `strict=True`, any warning raises `ValueError("strict layout check failed:\n...")` and no output is produced.
 - Warnings are strings like `[slide 2] <p> text overflows box vertically (needs 40.0pt, has 28.0pt)`.
 - The CLI `--css` option has no Python equivalent. Put the CSS in the deck with `<style>` or `<link>`.
@@ -317,7 +353,7 @@ resource limits; its methods are documented in [Playground architecture](playgro
 Limits of the WebAssembly build:
 
 - **Fonts.** Layout and SVG use only the bundled, open-licensed fonts (Liberation, Carlito, Caladea) plus fonts you add to the session; the browser has no operating-system font database. Other family names fall back predictably to a bundled face. See [Playground fonts](playground-fonts.md) for the fallback table and for how PowerPoint substitutes fonts.
-- **Template expansion.** The direct WebAssembly exports use the static compiler and diagnose dynamic script constructs as `unsupported-script`. The Playground SDK (`PresentlibClient`) expands scripts, components, loops and interpolations in a separate QuickJS worker before compilation. Its compile, inspect and export requests take `scriptMode: "isolated"` (the default) or `scriptMode: "disabled"`, which skips expansion and returns the static compiler's `unsupported-script` diagnostics. See the [Playground architecture](playground-architecture.md).
+- **Template expansion.** The direct WebAssembly exports use the static compiler. It expands `<component>` and `<template>` definitions whose props and slots are static: plain attributes such as `class`, `id`, `style` and `title` pass to the component's single root element, and `<slot>` receives the caller's children, with named slots and fallback content. Dynamic props such as `bind:title="{{ title }}"`, `{{ }}` interpolation in slot content, and other script constructs are diagnosed as `unsupported-script`. The Playground SDK (`PresentlibClient`) expands scripts, components, loops and interpolations in a separate QuickJS worker before compilation. Its compile, inspect and export requests take `scriptMode: "isolated"` (the default) or `scriptMode: "disabled"`, which skips expansion and returns the static compiler's `unsupported-script` diagnostics. See the [Playground architecture](playground-architecture.md).
 - **Project assets.** File references resolve against the source files and assets registered with the session. Upload a corporate `.potx` or `.pptx` and reference it with `<deck template="…">` to use its theme, masters, and layouts in the exported deck. Register binary assets for embedded media, animation sounds, transition sounds, and background music. A missing file produces a `missing-asset` diagnostic.
 
 The WASM bindings apply the untrusted compiler profile. The one-shot functions also offer `compile_to_svgs_with_assets`, `compile_to_pptx_with_assets`, and `lint_html_with_assets` with a JSON map from project-relative paths to byte arrays.

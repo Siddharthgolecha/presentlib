@@ -84,9 +84,9 @@
       </column>
       <column class="finding" flex="1">
         <p class="finding-value" p-if="EXCEPTIONS.length > 0">{{ cap(WORDS[EXCEPTIONS.length]) }} exception{{ EXCEPTIONS.length > 1 ? "s" : "" }}</p>
+        <p class="finding-value" p-else>No exceptions</p>
         <p class="finding-text" p-if="EXCEPTIONS.length > 0">{{ exceptionList }} on a year earlier, past the ±{{ LIMIT }}% limit. See slide 6.</p>
-        <p class="finding-value" p-if="EXCEPTIONS.length == 0">No exceptions</p>
-        <p class="finding-text" p-if="EXCEPTIONS.length == 0">No mode moved by more than {{ LIMIT }}% on a year earlier.</p>
+        <p class="finding-text" p-else>No mode moved by more than {{ LIMIT }}% on a year earlier.</p>
       </column>
     </row>
     <spacer />
@@ -197,7 +197,7 @@
           <td align="right">{{ r.change }}</td>
           <td align="right">{{ r.key === "elizabeth" ? r.times + "×" : r.index + "%" }}</td>
           <td><sparkline values="{{ r.spark }}" color="{{ r.color }}" /></td>
-          <td align="center" bg="{{ r.status.fill }}" color="{{ r.status.ink }}"><b p-if="r.flagged">{{ r.chip }}</b><span p-if="!r.flagged">{{ r.status.label }}</span></td>
+          <td align="center" bg="{{ r.status.fill }}" color="{{ r.status.ink }}"><b p-if="r.flagged">{{ r.chip }}</b><span p-else>{{ r.status.label }}</span></td>
         </tr>
       </tbody>
       <tfoot>
@@ -220,7 +220,7 @@
   <!-- 6 · Exceptions: a callout appears only for a mode past the limit -->
   <slide name="Exceptions" notes="{{ NOTES.exceptions }}">
     <h1 p-if="EXCEPTIONS.length > 0">{{ EXCEPTION_TITLE }}</h1>
-    <h1 p-if="EXCEPTIONS.length == 0">No mode moved by more than {{ LIMIT }}% on a year earlier in {{ PERIOD.name }}</h1>
+    <h1 p-else>No mode moved by more than {{ LIMIT }}% on a year earlier in {{ PERIOD.name }}</h1>
     <row class="panels" flex="1">
       <column class="panel" flex="3">
         <p class="panel-title">Journeys a day, % change on {{ PERIOD.prior }}; dashed lines at ±{{ LIMIT }}%</p>
@@ -262,7 +262,7 @@
         </column>
         <p class="rule-text" p-if="EXCEPTIONS.length > 3">Also past the limit: {{ EXCEPTIONS.slice(3).map(e => e.name + " " + e.change).join(", ") }}.</p>
         <p class="panel-note" p-if="EXCEPTIONS.length > 0">The data gives no cause. Ask TfL about closures or counting changes before the report goes out.</p>
-        <column p-if="EXCEPTIONS.length == 0" class="card">
+        <column p-else class="card">
           <p class="panel-title">No exceptions</p>
           <p class="rule-text">Every mode with at least {{ MIN_JOURNEYS }}m journeys stayed within ±{{ LIMIT }}% of {{ PERIOD.prior }}.</p>
         </column>

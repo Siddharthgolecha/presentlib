@@ -25,10 +25,11 @@ The examples for this chapter are in [`examples/guide/04-data-visualization/`](.
 | [`charts-tables.html`](../../examples/guide/04-data-visualization/charts-tables.html) | Twelve slides of electricity, income and CO₂ data: column and line charts, small multiples, a combo chart with a trendline, a doughnut and a 100% stacked bar, a stacked area, a log axis, a waterfall, error bars from published margins of error, a fitted curve, two tables, a table against a chart, and data bars and sparklines |
 | [`smartart.html`](../../examples/guide/04-data-visualization/smartart.html) | The three SmartArt authoring forms, every layout family from process to picture, quick styles and colour schemes |
 | [`operations-review.html`](../../examples/guide/04-data-visualization/operations-review.html) | Five slides on A&E waiting times in NHS Scotland: headline figures with a derived status, the trend against the standard, a table of boards, a waterfall and a funnel, and a treemap |
+| [`dispatch-review.html`](../../examples/guide/04-data-visualization/dispatch-review.html) | One slide of illustrative depot data: a histogram, box-and-whisker plots and a sunburst |
 
-All the data is real and openly licensed. [`data/SOURCES.md`](../../examples/guide/04-data-visualization/data/SOURCES.md) lists each dataset with its publisher, licence and retrieval date, and `data/fetch_data.py` downloads the data again and rewrites the small files in `data/`. Builds read only those files, so they work offline. Each data deck has a script, `charts-tables.js` or `operations-review.js`, that computes every figure on the slides. The script stops the build with a message if the data does not reconcile or a claim in a heading no longer holds. [Chapter 5](05-data-driven-decks.md) covers deck scripts.
+All the data in the charts, tables and operations review decks is real and openly licensed; the dispatch review says on its slide that its data is illustrative. [`data/SOURCES.md`](../../examples/guide/04-data-visualization/data/SOURCES.md) lists each dataset with its publisher, licence and retrieval date, and `data/fetch_data.py` downloads the data again and rewrites the small files in `data/`. Builds read only those files, so they work offline. Each data deck has a script, `charts-tables.js` or `operations-review.js`, that computes every figure on the slides. The script stops the build with a message if the data does not reconcile or a claim in a heading no longer holds. [Chapter 5](05-data-driven-decks.md) covers deck scripts.
 
-For every chart kind, see [`examples/charts_gallery.html`](../../examples/charts_gallery.html): all 18 kinds on three slides, one per card, each captioned with the markup it uses. For every SmartArt layout, see [`examples/smartart_gallery.html`](../../examples/smartart_gallery.html). For slide density, use the [annual results review](../../examples/guide/10-cookbook/annual-review/) ([chapter 10](10-cookbook.md#scenario-1-annual-results-review-from-published-statements)) as the reference: its slides combine charts, flow diagrams, waffles and a key-figures table, and a deck script derives every figure from the published statements.
+For every chart kind, see [`examples/charts_gallery.html`](../../examples/charts_gallery.html): all 21 kinds on four slides, one per card, each captioned with the markup it uses. For every SmartArt layout, see [`examples/smartart_gallery.html`](../../examples/smartart_gallery.html). For slide density, use the [annual results review](../../examples/guide/10-cookbook/annual-review/) ([chapter 10](10-cookbook.md#scenario-1-annual-results-review-from-published-statements)) as the reference: its slides combine charts, flow diagrams, waffles and a key-figures table, and a deck script derives every figure from the published statements.
 
 ## The problem
 
@@ -109,14 +110,14 @@ What each part does:
 - **Data is text.** `categories` and `values` are comma-separated strings, so a script can build them. Here `{{ shares.categories }}` becomes `Germany, UK, EU, Brazil, China, US, India, Japan`, ranked by the 2025 share. This is what makes charts easy to drive from data ([chapter 5](05-data-driven-decks.md)).
 - **`<series>`** carries `name`, `color` and `values`. A colour is a theme token (`primary`, `teal`, `neutral`) or a hex value, so the chart follows the deck theme. Give each entity one colour and keep it: solar is `primary` and wind is `teal` wherever a chart colours them by source.
 - **`<legend>`** takes `pos` (`bottom`, `top`, `left`, `right`) or `visible="false"`.
-- **`<axis>`** titles an axis and controls bounds and appearance: `pos` (`left`, `bottom`, `top`, `right`), `min`, `max`, `scale="log"`, `major-interval`, `minor-interval`, `tick-direction` (`none`, `inside`, `outside`, `cross`), `minor-tick-direction`, `major-gridlines`, `minor-gridlines`, and `autoscale` (`locked` default vs `auto`).
+- **`<axis>`** titles an axis and controls bounds and appearance: `pos` (`left`, `bottom`, `top`, `right`), `min`, `max`, `scale="log"`, `major-interval`, `minor-interval`, `tick-direction` (`none`, `inside`, `outside`, `cross`), `minor-tick-direction`, `major-gridlines`, `minor-gridlines`, and `autoscale` (`locked` default vs `auto`). `format` sets the number format of a value axis's tick labels, such as `#,##0`, `0%` or `0E+0`, without changing the values. PowerPoint stores the Excel format and the preview follows it.
 - **Styling gridlines with CSS:** Rules targeting `chart axis[pos="left"]` accept `gridline-color`, `gridline-width`, and `gridline-dash` (`solid`, `dashed`, `dotted`) plus `minor-gridline-*` equivalents, updating both the browser preview and the editable PowerPoint chart.
 - **Axis scale.** presentlib uses the same value-axis scale and tick intervals in the preview and the exported chart by default (`autoscale="locked"`), so PowerPoint retains those bounds when you edit the chart data. Set `autoscale="auto"` on `<axis>` to leave unauthored bounds and intervals automatic in PowerPoint so charts rescale after **Edit Data**. In `auto` mode PowerPoint may choose a different scale from the browser preview.
 - **`title`** on `<chart>` adds a title above the plot in PowerPoint and the previews. The example slides put the title in a paragraph above the chart instead, so it matches the other text on the slide.
-- **`<series marker="...">`** supports `none`, `circle`, `square`, `diamond`, `triangle`, and `auto` for line, combo and scatter series, in PowerPoint and the previews, and `<plot-area x y w h>` lets you tune plot margins explicitly.
-- **`<ref-line>`** draws a horizontal (`axis="left"`) or vertical (`axis="bottom"`) reference at a value, with an optional `label`. Here it marks the world share in 2025. On horizontal bar and stacked bar charts, use the bottom value axis for a vertical line. The line appears in the PowerPoint chart without adding a series.
+- **`<series marker="...">`** supports `none`, `circle`, `square`, `diamond`, `triangle`, and `auto` for line, combo and scatter series, in PowerPoint and the previews, and `<plot-area x y w h>` lets you tune plot margins explicitly. A scatter series draws markers only. Add `connect-points` to join its points with a line as well, in the order they are listed, as in `<series connect-points marker="circle" x="…" values="…" />`. `marker="none"` draws the line alone.
+- **`<ref-line>`** draws a horizontal (`axis="left"`) or vertical (`axis="bottom"`) reference at a value, with an optional `label`. Here it marks the world share in 2025. `color` sets the line and label colour, `dashed="false"` draws a solid line, and `label-size="10pt"` sizes the label apart from the axis labels. On horizontal bar and stacked bar charts, use the bottom value axis for a vertical line. The line appears in the PowerPoint chart without adding a series.
 - **`<callout>`** adds an editable label with a leader line at one point. `series` and `point` are zero-based, and `dx` and `dy` are offsets from the point. Here `point` is the index of 2025, the year solar passed wind, and the label sits 330pt to the left of the point and 50pt below it.
-- Use `label-interval="2"` on a category axis to show every second label. On a crowded line chart, an explicit interval keeps the preview and PowerPoint on the same set of labels. Use `<data-labels position="below" />` to place line or scatter values below their points. The other positions are `above`, `left` and `right`.
+- Use `label-interval="2"` on a category axis to show every second label. On a crowded line chart, an explicit interval keeps the preview and PowerPoint on the same set of labels. Use `<data-labels position="below" />` to place line or scatter values below their points. The other positions are `above`, `left` and `right`. Line series default to `right` and scatter series to `above`. `label-position` on one line, scatter, bubble or radar `<series>` overrides the chart's position for that series, as on the log axis chart below.
 - **Missing values** keep their category positions. For example, `values="1,,2,,3"` leaves the second and fourth workbook cells blank, and a line chart breaks at those points in the preview.
 - **Data labels** come from `show-values="true"` on the chart or on one series, as on the 2025 series here, or from a `<datalabels visible="true" color="white" />` child. `show-percent`, `format`, `label-color` and per-series `label-points` refine them. `format` is a number format code such as `0.0`, set on the chart or on one series, and the preview labels follow it. The 2025 series uses `format="0"` to label whole percentages.
 - **`<data-table />`** inside a chart adds PowerPoint's data table under the plot. The preview draws its text at its natural width and shrinks labels that exceed their cells.
@@ -132,8 +133,9 @@ A log axis compares growth rates. The sixth slide draws the same solar series tw
 ```html
 <chart kind="line" flex="1" categories="{{ solar.years }}"
        alt="The same solar generation on a log axis. China's and India's lines rise with the same slope.">
-  <series p-for="s in solar.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" label-points="{{ s.label ? solar.lastPoint : '' }}" format="#,##0" />
-  <axis pos="left" scale="log" min="1" max="10000" />
+  <series p-for="s in solar.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" label-points="{{ solar.lastPoint }}"
+          label-position="{{ s.position }}" format="#,##0" />
+  <axis pos="left" scale="log" min="1" max="10000" format="#,##0" />
   <!-- The plot stops short of the right edge, so the end labels sit beside their points,
        and starts below the legend: the fractions are of the whole chart -->
   <plot-area x="0.09" y="0.09" w="0.83" h="0.84" />
@@ -141,7 +143,7 @@ A log axis compares growth rates. The sixth slide draws the same solar series tw
 </chart>
 ```
 
-`p-for` on `<series>` writes one series per market. `label-points` labels the last point of the China and India lines only, the two markets that grew at about the same rate. With `min="1"` and `max="10000"`, the gridlines fall on the powers of ten. Without `<plot-area>` the plot runs to the chart's right edge, and PowerPoint and the preview both pull a label that doesn't fit back over its point.
+`p-for` on `<series>` writes one series per market. `label-points` labels the last point of each line. The US and EU lines end close together, so their labels would overlap at the default `right` position. The script gives the US `label-position="above"` and the other three `right`. With `min="1"` and `max="10000"`, the gridlines fall on the powers of ten, and `format="#,##0"` writes them as 1, 10, 100, 1,000 and 10,000; the linear chart's axis uses the same format. Without `<plot-area>` the plot runs to the chart's right edge, and PowerPoint and the preview both pull a label that doesn't fit back over its point.
 
 ![Preview of the log axis slide](../images/guide/04-data-visualization/log-axis.png)
 *Slide preview rendered by presentlib: solar generation in China, the US, the EU and India from 2015 to 2025 on a linear axis and on a log axis, where China and India rise with the same slope.*
@@ -241,6 +243,15 @@ A `combo` chart gives each series its own `kind`. On the third slide, Germany's 
 Two survey estimates differ significantly at the 90% level when the gap between them is larger than the square root of the sum of their squared margins of error. The deck script applies that test to every pair of states, and the heading reports the result: no gap between Maine, North Dakota, Wyoming and South Dakota is significant, so those four cannot be ranked. Overlapping error bars alone do not settle the question, because two estimates can differ significantly while their bars overlap.
 
 The SVG preview draws error bars along the value axis, including horizontal bars and each series' own axis in combo charts. Stacks place preview error bars at the end of each segment. In a 100% stack the preview divides the error amount by the total for that sign and category. Area charts get preview error bars too. The editable PowerPoint chart stores the authored values, and on a horizontal `bar` chart its error bars stay horizontal.
+
+`color` on `<error-bars>` sets the stroke. Without it, error bars on clustered columns take a darker shade of the series colour, and value labels move to the base of the column, away from the caps. On a scatter series, add one `<error-bars>` with `axis="x"` and another with `axis="y"` for horizontal and vertical uncertainty. `direction="plus"` or `direction="minus"` draws one side only; `both` is the default:
+
+```html
+<series name="Samples" x="1.2, 2.4, 3.1" values="4.0, 5.5, 7.2">
+  <error-bars axis="x" type="fixed" value="0.2" />
+  <error-bars axis="y" type="custom" plus="0.4, 0.3, 0.6" direction="plus" color="muted" />
+</series>
+```
 
 Custom error bars need one plus value and one minus value per point. `type="fixed" value="2"` and `type="percentage" value="10"` take a single amount. In PowerPoint, **Edit Data** opens each chart with its workbook, and custom error amounts are part of it. They sit in their own columns after the series values, here `Median household income ($ thousands) Error +` and `Median household income ($ thousands) Error -`, so they can be edited with the rest of the data.
 
@@ -584,7 +595,7 @@ Picture layouts draw each item's `img`. The path resolves relative to the deck f
 
 ## ChartEx kinds
 
-Three kinds use `<item>` children instead of series. The seventh slide of `charts-tables.html` bridges UK generation from 2010 to 2025 by source:
+Six kinds compile to PowerPoint's ChartEx parts instead of ordinary chart parts: waterfall, funnel, treemap, histogram, box-and-whisker and sunburst. The first three use `<item>` children instead of series. The seventh slide of `charts-tables.html` bridges UK generation from 2010 to 2025 by source:
 
 ```html
 <chart kind="waterfall" flex="1"
@@ -664,7 +675,7 @@ Nest `<item>` elements to name groups and assign a `value` only to leaves. The n
 
 All three kinds compile to native ChartEx parts with editable workbooks. As with waterfall, funnel and treemap, recent PowerPoint versions support them; older PowerPoint versions and some other viewers may show a placeholder.
 
-The [dispatch review example](../../examples/guide/04-data-visualization/dispatch-review.html) uses the same illustrative queue observations in a histogram and a box-and-whisker plot, then shows shipment volume by destination in a sunburst.
+The [dispatch review example](../../examples/guide/04-data-visualization/dispatch-review.html) uses the same illustrative queue observations in a histogram and a box-and-whisker plot, then shows shipment volume by destination in a sunburst. The fourth slide of the [chart gallery](../../examples/charts_gallery.html) draws the three kinds from published data: under-5 mortality in 196 countries in bins of 5, September Arctic sea ice by decade, and world electricity generation by source.
 
 ![Dispatch review slide with a queue-time histogram, a box-and-whisker plot by shift, and a shipment mix sunburst](../images/guide/04-data-visualization/dispatch-review.png)
 
@@ -741,7 +752,7 @@ presentlib lint charts-tables.html --strict --accessibility --typography
 presentlib build charts-tables.html --strict -o charts.pptx --svg charts-svg
 ```
 
-All three example decks pass both commands. `lint --accessibility` reports informative visuals without alt text, including SmartArt written as a list or a row, so every chart and SmartArt object in the examples carries an `alt` description. `lint --typography` flags short text that wraps in the previews and numbers split from their units. `presentlib verify` builds the deck and renders a PDF with LibreOffice when it is installed, and `presentlib verify --native` also checks the package's native features and compares a decompile and rebuild.
+All four example decks pass both commands. `lint --accessibility` reports informative visuals without alt text, including SmartArt written as a list or a row, so every chart and SmartArt object in the examples carries an `alt` description. `lint --typography` flags short text that wraps in the previews and numbers split from their units. `presentlib verify` builds the deck and renders a PDF with LibreOffice when it is installed, and `presentlib verify --native` also checks the package's native features and compares a decompile and rebuild.
 
 ## Edge cases
 
@@ -752,6 +763,7 @@ All three example decks pass both commands. `lint --accessibility` reports infor
 - **Picture SmartArt without `img`** passes strict lint and draws empty tiles, so no message warns you.
 - **Short data lists.** A `values` list of two numbers for four categories passes strict lint and strict build with no message. Data lists are matched by position, so count them yourself, or build them in a script.
 - **Treemap with no positive value** is an error: `<chart>: treemap values must have a positive total`. As with empty SmartArt, `build` stops and `lint` also fails.
+- **Reference lines on ChartEx kinds.** A `<ref-line>` inside a histogram passes strict lint and strict build, and neither PowerPoint nor the preview draws it. Say the threshold in the title or a caption, as the chart gallery's histogram does with the 2030 target.
 - **Waterfall axis bounds.** A waterfall honours `min`, `max` and `major-interval` on `<axis pos="left">`, in PowerPoint and the previews. Keep `min` at zero. A higher minimum, such as `min="40000"` under totals of about 46,000, makes the movements look larger but cuts off the total bars, so their lengths no longer compare. Both example waterfalls start at zero and label each movement instead.
 - **`<legend>`, `<axis>` and friends are only valid inside `<chart>`.** A `<legend>` directly in a slide passes strict lint, because it is treated as a generic container. For a manual legend entry, use the `legend-item` component, as the doughnut key on the parts-of-a-whole slide does.
 - **Table visuals are placed at build time.** Rebuild from source when a layout change should update cells and their visuals together.

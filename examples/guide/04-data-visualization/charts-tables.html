@@ -209,6 +209,7 @@
         <chart kind="line" flex="1" categories="{{ solar.years }}"
                alt="Solar generation in China, the US, the EU and India on a linear axis. China's line dwarfs the others.">
           <series p-for="s in solar.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" />
+          <axis pos="left" format="#,##0" />
           <legend pos="top" />
         </chart>
       </column>
@@ -216,8 +217,9 @@
         <p class="panel-title">The same data, log axis</p>
         <chart kind="line" flex="1" categories="{{ solar.years }}"
                alt="The same solar generation on a log axis. China's and India's lines rise with the same slope.">
-          <series p-for="s in solar.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" label-points="{{ s.label ? solar.lastPoint : '' }}" format="#,##0" />
-          <axis pos="left" scale="log" min="1" max="10000" />
+          <series p-for="s in solar.series" name="{{ s.name }}" color="{{ s.color }}" values="{{ s.values }}" label-points="{{ solar.lastPoint }}"
+                  label-position="{{ s.position }}" format="#,##0" />
+          <axis pos="left" scale="log" min="1" max="10000" format="#,##0" />
           <!-- The plot stops short of the right edge, so the end labels sit beside their points,
                and starts below the legend: the fractions are of the whole chart -->
           <plot-area x="0.09" y="0.09" w="0.83" h="0.84" />

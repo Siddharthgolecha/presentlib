@@ -1,5 +1,5 @@
 /* The Arabic edition only: deck.html links this file when the locale is Arabic, so the English
-   and French files do not embed Noto Sans Arabic. Every slide carries lang="ar", so :lang(ar) sets
+   and French files do not embed Noto Sans Arabic. The deck sets lang="ar", so :lang(ar) sets
    the Arabic face; text with class="latin" keeps Noto Sans. Chart text takes the theme body font,
    not CSS, so the body font is Noto Sans Arabic too: previews then draw the Arabic categories with
    the embedded face on any machine. PowerPoint draws them with its own Arabic font, because chart

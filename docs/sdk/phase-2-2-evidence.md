@@ -1,5 +1,7 @@
 # Phase 2.2 implementation and verification
 
+> This page records the evidence collected before the 0.12.0 release and is kept unchanged. For the public Python API, see [Authoring from Python](python.md).
+
 Base: `dc2a29f7f5aa01ff53aafeacb3f25cf2abbeb6ac89794aa6cb844a26ef012eba`.
 Phase 2.2 source: `aa77ab3f576f0ac83e7335b8d3b640d923a127f0305d0ffb329fbb8f578492f7`.
 The evidence below was collected before integration into `release/v0.12.0`;

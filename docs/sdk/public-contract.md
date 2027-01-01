@@ -1,6 +1,6 @@
 # SDK version 1
 
-The workspace package version and the authored document version are independent. A compiler at 0.11.0 accepts request version 1 and document version 1. See the [request schema](v1.schema.json), [quarterly deck](../../examples/sdk/results.json), [all-language examples](../../examples/sdk/README.md) and [local acceptance report](phase-2-1-evidence.md).
+The workspace package version and the authored document version are independent. A compiler at 0.12.0 accepts request version 1 and document version 1. See the [request schema](v1.schema.json), [quarterly deck](../../examples/sdk/results.json), [all-language examples](../../examples/sdk/README.md) and [local acceptance report](phase-2-1-evidence.md).
 
 ## One request
 

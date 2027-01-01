@@ -1,29 +1,35 @@
 # 8. Integration
 
-Split a deck across files, build it from Python, Rust or WebAssembly, run diagram providers, and pick the interface that fits your workflow.
+Split a deck across files, author decks in Python, build deck files from Python, Rust or WebAssembly, compile SDK requests from Node.js, run diagram providers, and pick the interface that fits your workflow.
 
 - [Splitting a deck across files](#splitting-a-deck-across-files)
+- [Author decks in Python](#author-decks-in-python)
 - [Python](#python)
 - [Rust](#rust)
 - [WebAssembly](#webassembly)
+- [Node.js and TypeScript](#nodejs-and-typescript)
 - [Diagram providers](#diagram-providers)
 - [Security profiles](#security-profiles)
 - [Choosing an interface](#choosing-an-interface)
 - [Edge cases](#edge-cases)
 - [See also](#see-also)
 
-The diagram compares the four interfaces by how a deck gets in and what comes out. Details are in [Choosing an interface](#choosing-an-interface).
+The diagram compares the interfaces by how a deck gets in and what comes out. Details are in [Choosing an interface](#choosing-an-interface).
 
 ```mermaid
 flowchart LR
   Deck[deck.html and files] --> CLI[CLI: build, lint, dev, verify]
   Deck --> Py[Python: presentlib_rs]
   Deck --> Rs[Rust crates]
+  Code[Python code] --> Sdk[Python SDK: presentlib.Deck]
+  Req[Version 1 SDK request] --> Node[Node.js addon and browser worker]
   Html[HTML string and optional asset map] --> Wasm[WebAssembly: lint_html, compile_to_svgs, compile_to_pptx]
   CLI --> Files[PPTX, SVG, PNG, PDF files]
   Py --> Bytes[PPTX bytes and SVG strings]
   Rs --> Model[PPTX bytes, SVG strings and the layout model]
   Wasm --> Bytes2[PPTX bytes and SVG strings]
+  Sdk --> Bytes3[PPTX bytes, SVG strings and layout boxes]
+  Node --> Report[PPTX, SVG and layout in one report]
   CLI --> Studio[Studio live preview]
   CLI -.-> Prov[External diagram providers]
 ```
@@ -199,11 +205,44 @@ A path that does not exist warns `missing-asset: image 'missing.png' could not b
 | Review diffs mix every slide | One file per slide |
 | Works with every interface | Needs a file system, or every file passed to WebAssembly as an asset |
 
-The last row is the main trade-off. A split deck that uses scripts, such as this one, needs the CLI, Python, Rust or the Playground SDK's script worker. For the direct WebAssembly exports, expand the scripts first and pass the remaining files as assets (see [WebAssembly](#webassembly)).
+The last row is the main trade-off. A split deck that uses scripts, such as this one, needs the CLI, the Python deck-file functions, Rust or the Playground SDK's script worker. For the direct WebAssembly exports, expand the scripts first and pass the remaining files as assets (see [WebAssembly](#webassembly)).
+
+## Author decks in Python
+
+New in 0.12, the `presentlib` package builds a deck in Python code instead of HTML. Slides, rows, cards, text, charts and tables are Python objects nested with `with` blocks, and `Deck.compile` lays them out in one Rust call. The same `presentlib-rs` wheel installs it. See [Authoring from Python](../sdk/python.md) for the API, and [Data-driven Python reports](../sdk/python-data.md) for charts and tables from records and DataFrames.
+
+This script reads the same [`solar-leaders.csv`](../../examples/guide/08-integration/solar-leaders.csv) as the full Python example below and builds an editable bar chart. Run it from the repository root:
+
+```python
+import csv
+import presentlib as pl
+
+path = "examples/guide/08-integration/solar-leaders.csv"
+with open(path, newline="", encoding="utf-8") as handle:
+    rows = [
+        {"country": row["country"], "share": float(row["solar_share_pct"])}
+        for row in csv.DictReader(handle)
+    ]
+rows.sort(key=lambda row: row["share"])  # a bar chart draws its first category at the bottom
+
+deck = pl.Deck("Solar leaders, 2025", stylesheet="slide { padding: 40pt; gap: 16pt; }")
+with deck.slide(id="solar"):
+    title = pl.h1(f"{rows[-1]['country']} had the highest solar share in 2025")
+    pl.chart(rows, x="country", y="share", kind="bar", height=320)
+
+result = deck.compile(outputs=("pptx", "svg", "layout"), strict=True)
+box = result.box_of(title)
+print(f"title at ({box.x}, {box.y}) pt, {len(result.svgs)} slide")
+result.save_pptx("solar-leaders.pptx")
+```
+
+It prints `title at (40.0, 40.0) pt, 1 slide` and writes `solar-leaders.pptx`, whose title reads "Spain had the highest solar share in 2025". The chart is native and editable, and the category labels need no escaping because the SDK passes data to the compiler as structured values, not comma-joined strings. `strict=True` raises `presentlib.CompileError` on any layout warning, and `box_of` returns the computed position of an element.
+
+The SDK builds static decks. Loops, conditions and reusable pieces are ordinary Python, and `presentlib.components` has ready-made cards, callouts and dividers. It runs no `<script>`, reads only the image and template files you pass as `Path` objects, and has no diagram providers. To compile an existing `deck.html`, use the deck-file functions in the next section.
 
 ## Python
 
-Python fits applications that produce reports from data and want PPTX bytes in memory, without calling a subprocess. The module is `presentlib_rs`.
+Use `presentlib_rs` to compile existing deck files from Python, for applications that produce reports from HTML templates and want PPTX bytes in memory without calling a subprocess.
 
 ### Minimal example
 
@@ -290,7 +329,7 @@ Shelling out is still the right choice when you need CLI-only features such as `
 - **`--css` has no Python equivalent.** Put CSS in the deck with `<style>` or `<link>`.
 - **One exception type.** Parse, script and build failures all raise `ValueError`. Read the message to tell them apart. The strict message starts with `strict layout check failed:`.
 - **No diagram configuration.** The Python functions take no diagram config. A deck with `<diagram engine="steps">` raises `ValueError: <diagram engine="steps">: external diagram providers require a configured CLI or Studio host`, with or without `strict`. Use the CLI for external providers.
-- **Scripts and templates work.** `<script>`, `<component>`, `p-for` and `<include>` all work from Python.
+- **Scripts and templates work.** `<script>`, `<component>`, `p-for` and `<include>` all work in the `presentlib_rs` deck-file functions.
 - **Security profile.** Every function takes a keyword-only `security` argument: `"trusted-local"` (the default), `"restricted"` or `"untrusted"`, as described in [Security profiles](#security-profiles). Any other value raises `ValueError: security must be trusted-local, restricted, or untrusted`.
 
 ## Rust
@@ -359,7 +398,7 @@ Registered callbacks run in the compiler process with the host's authority. WebA
 
 ## WebAssembly
 
-Use the direct WebAssembly exports when a browser or Node process owns the input and the output and the deck needs no scripts or templates. For scripted decks in a browser, use the Playground SDK's `PresentlibClient`, which expands scripts in an isolated QuickJS worker (`scriptMode: "isolated"`, the default) before it compiles.
+Use the direct WebAssembly exports when a browser or Node process owns the input and the output and the deck needs no scripts. The direct exports expand `<component>` and `<template>` definitions whose props and slots are static; dynamic props and `{{ }}` interpolation are reported as `unsupported-script`. For scripted decks in a browser, use the Playground SDK's `PresentlibClient`, which expands scripts in an isolated QuickJS worker (`scriptMode: "isolated"`, the default) before it compiles.
 
 ### Minimal example
 
@@ -420,7 +459,7 @@ The WebAssembly build measures default-theme text with a bundled substitute. The
 | Limit | Consequence |
 |---|---|
 | Bundled fonts only | There is no operating-system font database. Layout and SVG use the bundled Liberation, Carlito and Caladea families, and other family names fall back to one of them. See [Playground fonts](../playground-fonts.md). |
-| Standalone WebAssembly compiles static markup | The Playground SDK runs template expansion in a separate QuickJS worker. When using direct WebAssembly exports, pass static or pre-expanded markup. |
+| Standalone WebAssembly compiles static markup | The Playground SDK runs template expansion in a separate QuickJS worker. The direct WebAssembly exports expand components with static props and slots, and report scripts, loops and `{{ }}` interpolation as `unsupported-script`. Pass static or pre-expanded markup. |
 | No file system and no base directory | Files come only from memory: the asset map of the `*_with_assets` functions, or the stateful `Compiler` session, which also accepts fonts and multiple source files (see [Playground architecture](../playground-architecture.md)). The three plain functions see no files at all. `<icon>`, inline `<svg>` and `<diagram>` need no files and work everywhere. |
 | Verbatim slide reuse requires the native CLI | A `.pptx` or `.potx` supplied as an asset can be used with `<deck template>`. The browser does not support importing an entire slide with `<slide pptx>`. |
 | External diagram engines | Not available. The default diagram provider is used and selecting another engine reports an error. |
@@ -430,6 +469,12 @@ Compilation errors are thrown as strings. Run `lint_html` before compiling and s
 ### Alternative: expand with the CLI, compile in the browser
 
 If you need scripts in a browser without the Playground SDK, expand the deck on a server first and send only the expanded result, with its files as assets. The alternative is to build the whole deck on the server with the CLI or Python and send the `.pptx` instead. Choose WebAssembly only when sending the deck to a server is not an option.
+
+## Node.js and TypeScript
+
+New in 0.12, the `@presentlib/native` package compiles [version 1 SDK requests](../sdk/public-contract.md) in a Node.js process with a native Rust addon. It takes a typed document or a static virtual source project, and `await compile(request)` returns PPTX, SVG and layout in one report without blocking the event loop. It needs no CLI, browser or WebAssembly. The package is not published yet: build the platform tarball locally as described in the [SDK examples](../../examples/sdk/README.md#native-node).
+
+Requests are static. They carry their files and assets in memory, a script element is rejected, and components expand only with static props and slots. See [TypeScript and the native Node package](../sdk/typescript.md) for the API, and [Browser and WebAssembly](../sdk/browser.md) for the same requests in the Playground worker through `PresentlibClient.compileRequest`. [SDK host support](../sdk/hosts.md) compares the Rust, Python, Node and browser hosts.
 
 ## Diagram providers
 
@@ -572,25 +617,26 @@ A path outside the allowed directories reports `a path led outside of the filesy
 
 ## Choosing an interface
 
-| | CLI | Python | Rust | WebAssembly |
-|---|---|---|---|---|
-| Scripts, `p-for`, `{{ }}`, components | Yes | Yes | Yes (parse stage) | No |
-| File access (`<include>`, images, data) | Yes | Yes, from the file or `base_dir` | Yes, through `base_dir` | Only from an in-memory asset map |
-| `--css`, `--template` | Yes | Template in the deck only, no `--css` | Through the crate APIs | No, and no templates |
-| External diagram providers | Yes, `--diagram-config` | No | Not covered here | No |
-| Output | Files: PPTX, SVG, PNG, PDF | PPTX bytes, SVG strings | PPTX bytes, SVG strings, layout model | PPTX bytes, SVG strings |
-| Diagnostics | `lint --strict`, `build --strict` | `lint_file`, `strict=True` | `layout.diagnostics` | `lint_html` |
-| Live preview | `dev` | No | No | You build it |
+| | CLI | Python SDK (`presentlib`) | Python deck files (`presentlib_rs`) | Rust | Node.js SDK | WebAssembly |
+|---|---|---|---|---|---|---|
+| Scripts, `p-for`, `{{ }}`, components | Yes | No markup: write loops and reusable pieces in Python | Yes | Yes (parse stage) | No scripts. Source requests expand components with static props and slots | Direct exports: components with static props and slots only. `PresentlibClient`: yes, in a QuickJS worker |
+| File access (`<include>`, images, data) | Yes | Images and templates passed as `Path` objects, read by Python | Yes, from the file or `base_dir` | Yes, through `base_dir` | Only files and assets passed in the request | Only from an in-memory asset map or session files |
+| `--css`, `--template` | Yes | `Deck(stylesheet=...)` and `Deck(template=Path(...))` | Template in the deck only, no `--css` | Through the crate APIs | Stylesheet and template in the request, template bytes as an asset | No `--css`. `<deck template>` with an uploaded `.potx` or `.pptx` |
+| External diagram providers | Yes, `--diagram-config` | No | No | Not covered here | No | No |
+| Output | Files: PPTX, SVG, PNG, PDF | PPTX bytes or file, SVG strings, layout boxes | PPTX bytes, SVG strings | PPTX bytes, SVG strings, layout model | PPTX, SVG and layout in one report | PPTX bytes, SVG strings |
+| Diagnostics | `lint --strict`, `build --strict` | `deck.validate()`, `strict=True`, `result.warnings` | `lint_file`, `strict=True` | `layout.diagnostics` | `result.diagnostics`, `strict` | `lint_html`, session diagnostics |
+| Live preview | `dev` | `deck.preview()` and notebook display | No | No | No | You build it, as the [Playground](../playground.md) does |
 
-The CLI row for `--template` and the Python row follow the [API reference](../api-reference.md). Rust is covered through its crates, not a single function.
+The CLI row for `--template` and the Python deck-file column follow the [API reference](../api-reference.md). The SDK columns follow [SDK host support](../sdk/hosts.md). Rust is covered through its crates, not a single function.
 
 Choose by the question you are asking:
 
 1. **Authors edit decks and want live preview, or CI needs files on disk.** Use the CLI.
-2. **An application produces decks from data or returns bytes.** Use Python.
-3. **An application needs positions or several outputs from one layout.** Use Rust.
-4. **The deck needs no scripts or templates, and the browser or Node owns input and output.** Use WebAssembly, and run `lint_html` first.
-5. **You need a diagram type the built-in provider does not draw.** Use the CLI with a provider config.
+2. **An application produces decks from data in Python.** Use the Python SDK. To render existing deck files from Python, use `presentlib_rs`.
+3. **An application needs positions or several outputs from one layout.** Use Rust, or the Python SDK's `box_of` for element positions.
+4. **A Node.js service builds decks from data.** Use the Node.js SDK.
+5. **The browser owns input and output.** Use WebAssembly and run `lint_html` first, or the Playground's `PresentlibClient` when the deck has scripts.
+6. **You need a diagram type the built-in provider does not draw.** Use the CLI with a provider config.
 
 ## Edge cases
 
@@ -605,6 +651,8 @@ Choose by the question you are asking:
 ## See also
 
 - [API reference](../api-reference.md): every CLI flag, the Python and WebAssembly signatures, diagnostics
+- [Authoring from Python](../sdk/python.md): the Python SDK, with [data-driven reports](../sdk/python-data.md)
+- [SDK host support](../sdk/hosts.md): the Rust, Python, Node.js and browser SDK hosts
 - [Diagram providers](../diagram-providers.md): setup and protocol reference
 - [HTML reference: composing files](../html-reference.md#composing-files)
 - [JS and templates](../js-templates.md): sandbox limits and path rules

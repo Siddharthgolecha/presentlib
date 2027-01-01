@@ -90,6 +90,8 @@ The PPTX uses Microsoft's MS-PPTX section 2.2.15 `mc:AlternateContent` Zoom exte
 | `title` | text. Falls back to `<title>` in `<head>`. | none |
 | `theme` | `default`, `plex`, `dark`. Unknown names use `default`. | `default` |
 | `size` | `16:9` (960x540 pt), `4:3` (720x540 pt), or `WxH` in points such as `1280x720`. Invalid values use 16:9. With `template`, the template's slide size is used unless `size` is set. | `16:9` |
+| `kiosk` | `true` presents the PowerPoint file in kiosk mode: full screen, and a click does not advance. Give each slide `advance-after`. Browser playback ignores it. See [kiosk mode and slideshow loop](transitions.md#kiosk-mode-and-slideshow-loop). | `false` |
+| `show-loop` | `true` restarts the PowerPoint slide show after the last slide. Browser playback ignores it. | `false` |
 | `start-slide-number` | First displayed slide number for `<slide-number />` and native slide-number fields, an integer from 0 to 32767. Other values are ignored without a warning. Hyperlinks and Zoom targets still use physical slide order. Decompile keeps it, and `verify --native` compares it. | `1` |
 | `author`, `subject`, `company`, `description`, `keywords` | Document properties written to `docProps/core.xml` and `docProps/app.xml`. | none |
 | `template` | Path to a corporate `.pptx` or `.potx`. Its theme colours and fonts become the deck theme (unless `theme` is set), and its slide masters, layouts and media are copied into the output. See [Templates](#templates). | none |
@@ -258,6 +260,7 @@ Only the attributes in this table work. Other CSS property names, such as `min-w
 | `a` | Inline or block-level hyperlink (`href`, `title`) | [Text](#text-and-inline-markup) |
 | `ul`, `ol`, `bullets` | List | [Lists](#lists) |
 | `progress`, `meter`, `fieldset`, `label`, `input` | Native editable HTML5 widgets (`input type="checkbox"`) | [HTML5 widgets](#html5-widgets) |
+| `details`, `summary` | Disclosure block: with `static`, the summary only; with `static open`, the summary and the body | [Common mistakes](#common-mistakes) |
 | `picture`, `source` | Responsive/fallback image container | [Shapes](#shapes-images-dividers-math) |
 | `shape` | Native shape | [Shapes](#shapes-images-dividers-math) |
 | `img`, `image` | Picture | [Shapes](#shapes-images-dividers-math) |
@@ -351,6 +354,7 @@ Inline elements work inside any text-like element:
 | `<sup>`, `<sub>` | Superscript, subscript |
 | `<a href="url" title="...">` | External hyperlink or internal slide jump (`#slide-3` or `#Slide Name`) with optional tooltip |
 | `<br />` | New paragraph |
+| `<br soft />` | Line break within the same native paragraph |
 | `<m>x^2</m>` | Inline LaTeX |
 | `<slide-number />`, `<slide-count />` | Live slide number, total slides |
 | `color="primary"` or `style="color: #0F62FE"` on any inline element | Coloured run |
@@ -699,13 +703,13 @@ after export.
 
 ![Preview of the chart gallery's third slide, six native charts of parts and relationships: a pie chart of major project delivery ratings, a doughnut chart of TfL journeys by service with the total in the hole, a treemap of published project cost by category, a funnel of this repository's CI runs, a scatter chart of temperature against CO₂ with a linear trendline and a bubble chart of child mortality against life expectancy by region on a log axis](images/reference/chart-gallery-3.png)
 
-*Previews of the three slides of [`examples/charts_gallery.html`](../examples/charts_gallery.html), which draws all 18 chart kinds, one per card: the 15 `kind` values in the table below and the [waterfall, funnel and treemap](#waterfall-funnel-and-treemap) kinds. Each card names the markup it uses, and every value comes from a data file committed under `examples/guide/`: public datasets and this repository's CI history. Each chart is a native PowerPoint chart with an embedded workbook. Previews approximate PowerPoint.*
+*Previews of the first three slides of [`examples/charts_gallery.html`](../examples/charts_gallery.html), which draws all 21 chart kinds, one per card: the 15 `kind` values in the table below, the [waterfall, funnel and treemap](#waterfall-funnel-and-treemap) kinds, and on its fourth slide the [histogram, box-and-whisker and sunburst](#histogram-box-and-whisker-and-sunburst) kinds. Each card names the markup it uses, and every value comes from a data file committed under `examples/guide/`: public datasets and this repository's CI history. Each chart is a native PowerPoint chart with an embedded workbook. Previews approximate PowerPoint.*
 
 ### `<chart>` attributes
 
 | Attribute | Values | Default |
 |---|---|---|
-| `kind` (alias `chart-type`) | `column`, `bar`, `stacked_column`, `stacked_bar`, `stacked_column_100`, `stacked_bar_100`, `line`, `area`, `stacked_area`, `pie`, `doughnut` (`donut`), `scatter`, `bubble`, `radar`, `combo`. Hyphens work in place of underscores. Unknown values give `column`. | `column` |
+| `kind` (alias `chart-type`) | `column`, `bar`, `stacked_column`, `stacked_bar`, `stacked_column_100`, `stacked_bar_100`, `line`, `area`, `stacked_area`, `pie`, `doughnut` (`donut`), `scatter`, `bubble`, `radar`, `combo`. Hyphens work in place of underscores. The ChartEx kinds `waterfall`, `funnel`, `treemap`, `histogram`, `box-whisker` and `sunburst` take [`<item>` children](#waterfall-funnel-and-treemap) instead. Unknown values give `column`. | `column` |
 | `title` | text | none |
 | `categories` (alias `labels`) | comma-separated list | none |
 | `colors` | comma-separated colours or tokens, used per series or per slice | theme palette |
@@ -767,6 +771,29 @@ values are nonnegative. For treemaps use `path="Group/Item"` to express
 hierarchy. A treemap needs at least one positive value. PowerPoint 2016 or
 later shows these as native charts with an embedded workbook. Earlier
 versions display a placeholder.
+
+### Histogram, box-and-whisker, and sunburst
+
+These are ChartEx kinds too, with the same viewer support. PowerPoint computes
+the bins, quartiles and ring totals from the editable workbook, and the
+previews draw the same results.
+
+| Kind | Data | Attributes |
+|---|---|---|
+| `histogram` | One `<series values="...">` of raw observations, or `values` on the chart | `bin-width`, a positive bin size. Native ChartEx does not support `<ref-line>`. |
+| `box-whisker` | One `<item label="Ward A" value="12" />` per observation. Items with the same `label` form one box. | `quartile-method`: `inclusive` (default) or `exclusive` |
+| `sunburst` | Nested `<item label="...">` elements with `value` on the leaves only, or flat `<item path="Food/Fruit/Apples" value="12" />` leaves. Use one form per chart. | `show-values` |
+
+```html
+<chart kind="histogram" bin-width="5" alt="Travel times in five-minute bins">
+  <series name="Minutes" values="-2, 0, 1, 5, 9, 10" />
+</chart>
+```
+
+A sunburst is at most 16 levels deep and 4,096 items. A `value` on an item
+that has children, or nested items mixed with `path=` items, is ignored with
+an advisory. [Chapter 4](guide/04-data-visualization.md#histogram) has an
+example of each kind.
 
 ### Chart callouts
 

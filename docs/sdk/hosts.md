@@ -5,12 +5,12 @@ The reference artifact is an editable PPTX with native text, native tables and e
 | Operation | Rust | Python | TypeScript / Node | Browser |
 |---|---|---|---|---|
 | Version/capabilities | version, build_info, capabilities | sdk_info | capabilities | compiler.sdkInfo() in WASM, request.require in the client |
-| Authored input | Presentation, FrozenDocument, Element | Presentation, Slide, Container | Presentation, Slide, Container, DocumentSpec | DocumentSpec in the worker |
-| Static source, project and binary data | SourceProject and session assets | compile_request | compile | client.compileRequest |
+| Authored input | Presentation, FrozenDocument, Element | presentlib.Deck, Slide and elements, or presentlib_rs.compile_document; low-level presentlib_rs.Presentation, Slide, Container | Presentation, Slide, Container, DocumentSpec | DocumentSpec in the worker |
+| Static source, project and binary data | SourceProject and session assets | presentlib.SourceProject, compile_source, compile_request | compile | client.compileRequest |
 | Native file project | native feature, explicit options | Existing build_file and lint_file | Caller stages bytes and source files | Virtual files only |
 | Build scripts | Native policy with script feature | Legacy native functions and profile | Static JSON only | Existing isolated script worker on source requests |
-| Inspection, warnings and strict mode | CompiledPresentation | compile_request | compile | compileRequest |
-| Static SVG and PPTX | svgs and pptx_bytes | render_svgs and pptx_bytes | compile and pptxBytes | exportPptx and compileRequest |
+| Inspection, warnings and strict mode | CompiledPresentation | Deck.compile, Deck.validate and CompiledResult.box_of; compile_request | compile | compileRequest |
+| Static SVG and PPTX | svgs and pptx_bytes | CompiledResult.svgs and save_pptx; render_svgs and pptx_bytes | compile and pptxBytes | exportPptx and compileRequest |
 | External tools and presentation UI | Native CLI can enable providers | Host-gated legacy features | SDK rejects unsupported capability requests | UI owns preview, sandbox and downloads |
 | Import for analysis | Existing native decompile command | Native CLI if separately installed | Native CLI if separately installed | No decompile operation |
 
@@ -22,7 +22,9 @@ Session and the virtual compile request are the static entry points on all hosts
 
 ## Python
 
-Maturin packages the existing presentlib_rs PyO3 extension. The installed stub is presentlib_rs/__init__.pyi. See [author.py](../../examples/sdk/author.py) for direct editable output. Containers return handles for nested layout. Their parent slide is recovered by ID after reordering, where the children are append-only. Geometry is computed only in Rust. The presentation snapshot owns all strings and asset bytes while the GIL is released for compilation. Use a unique ID for each authoring call.
+Maturin packages one wheel with two modules. `presentlib`, new in 0.12, is the Python SDK: build a `Deck` with context managers and compile it with one `compile_document` call. See [Authoring from Python](python.md) and the [Python examples](../../examples/python/README.md). `presentlib_rs` is the PyO3 extension underneath it. Its installed stub is presentlib_rs/__init__.pyi.
+
+`presentlib_rs` also has a low-level `Presentation` builder. See [author.py](../../examples/sdk/author.py) for direct editable output. Containers return handles for nested layout. Their parent slide is recovered by ID after reordering, where the children are append-only. Geometry is computed only in Rust. The presentation snapshot owns all strings and asset bytes while the GIL is released for compilation. Use a unique ID for each authoring call.
 
 - pptx_bytes returns bytes. Pass binary assets as a mapping with canonical project names. render_svgs returns one XML string per page. CompileError is a ValueError subclass carrying JSON diagnostics. Invalid Python arguments and immediate builder errors can raise TypeError, ValueError or OverflowError.
 - compile_request accepts JSON text and returns JSON text. Use json.loads and check ok before decoding pptxBase64 with base64.b64decode. to_json returns an owned authored document. Reuse a versioned request to get a single layout and multiple exports.

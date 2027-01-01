@@ -26,6 +26,6 @@ Use await compile(request) for off-thread work. Strict validation, virtual paths
 
 Regenerate declarations with node examples/sdk/generate-types.cjs from the repository root and run the command again with --check. The browser consumes only TypeScript types. Run node playground/node_modules/typescript/bin/tsc --noEmit --strict --module node16 --target es2022 author.ts native.ts against those two example files in the staging directory with the installed package. Copy the compiler's absolute path before changing directories.
 
-### Platform policy
+## Platform policy
 
 Use [Node-API](https://nodejs.org/api/n-api.html) 6 or newer and an installed binary for the same target triple. The staging matrix uses Node 22 and 24 on Windows and Linux x64. The recorded local host ran Node 26.15.1. See [the official release schedule](https://nodejs.org/en/about/previous-releases). Linux and hosted multi-version results are pending on a maintainer CI run. External registry ownership, publishing, automatic downloads, signing and ARM64 distribution remain outside this branch.

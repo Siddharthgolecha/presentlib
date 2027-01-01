@@ -13,6 +13,7 @@ h1 { font-size: 20pt; line-height: 1.15; color: text; }
   grid-template-rows: 1fr 1fr;
   gap: 10pt 12pt;
 }
+.cards.one-row { grid-template-rows: 1fr; }
 .card { border: 0.75pt solid border; border-radius: 5pt; padding: 8pt 10pt 6pt; gap: 2pt; }
 .card-title { font-size: 10.5pt; font-weight: bold; line-height: 1.2; color: text; }
 .markup { font-size: 8.5pt; line-height: 1.2; color: muted; }

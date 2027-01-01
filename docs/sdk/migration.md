@@ -2,7 +2,42 @@
 
 Existing .html projects can stay on the existing source path indefinitely. Scripted data loaders, advanced diagrams, media and HTML-rich CSS presets keep their current host. Use a static source request for editable PPTX plus layout inspection or SVG in a single call. Use a direct document when an application already has titles, chart data and authored structure.
 
+## Author the slide in Python
+
+The `presentlib` package, new in 0.12, builds the deck as Python objects and compiles it in one Rust call. See [Authoring from Python](python.md) for the full API.
+
+```python
+import presentlib as pl
+
+deck = pl.Deck("Quarterly results")
+with deck.slide(id="intro"):
+    heading = pl.h1("Quarterly results", id="heading")
+result = deck.compile(outputs=("layout", "pptx"), strict=True)
+print(result.box_of(heading).width)
+result.save_pptx("quarterly-results.pptx")
+```
+
+`Deck.compile` serializes the deck and calls `presentlib_rs.compile_document`. An application that already holds a version 1 document can call that function directly:
+
+```python
+import json
+from presentlib_rs import compile_document
+
+document = {
+    "version": 1,
+    "title": "Quarterly results",
+    "slides": [
+        {"id": "intro", "children": [{"kind": "h1", "id": "heading", "text": "Quarterly results"}]}
+    ],
+}
+result = compile_document(json.dumps(document), outputs=["layout", "pptx"], strict=True)
+print(result.layout["slides"][0]["width"])
+editable_bytes = result.pptx
+```
+
 ## Compile virtual source from Python
+
+To keep existing markup, pass it as a static virtual project. `pl.SourceProject("deck.html", files).compile(...)` returns the same result type as `Deck.compile`. The low-level route sends a version 1 request as JSON text:
 
 ```python
 from base64 import b64decode
@@ -22,18 +57,7 @@ print(report["layout"]["slides"][0]["width"])
 editable_bytes = b64decode(report["pptxBase64"], validate=True)
 ```
 
-## Author the same slide from Python
-
-```python
-from presentlib_rs import Presentation
-
-deck = Presentation("Quarterly results")
-summary = deck.add_slide("intro")
-summary.add_title("heading", "Quarterly results")
-editable_bytes = deck.pptx_bytes()
-```
-
-The paired source and object controls in [the test corpus](../../examples/sdk/corpus.py) use the same title, size, body, author IDs and decoded punctuation. The [comparison](../../examples/sdk/parity.py) checks the actual native XML and geometry. The title is an editable placeholder when a compatible template is supplied. Ordinary decks keep native text. Markup-looking text stays literal in object mode.
+The paired source and document requests in [the test corpus](../../examples/sdk/corpus.py) use the same title, size, body, author IDs and decoded punctuation. The [comparison](../../examples/sdk/parity.py) checks the actual native XML and geometry. The title is an editable placeholder when a compatible template is supplied. Ordinary decks keep native text. Markup-looking text stays literal in document mode.
 
 ## Existing host choices
 
@@ -41,7 +65,7 @@ The paired source and object controls in [the test corpus](../../examples/sdk/co
 |---|---|
 | CLI with build scripts, local assets and template policy | Keep the CLI. Static project requests accept explicitly staged virtual files. Use the native Rust feature to compile a file under a selected policy. |
 | Python legacy HTML input | Continue using build_file, build_str, render_svgs and lint_file with the original arguments and types. See [clean-wheel compatibility test](../../examples/sdk/wheel_smoke.py). |
-| Python authoring | Install the wheel and import Presentation from presentlib_rs. [Full working deck](../../examples/sdk/author.py). |
+| Python authoring | Install the wheel and import `presentlib`. Start with the [sales brief quickstart](../../examples/python/quickstart.py) and [Authoring from Python](python.md). `presentlib_rs` also has a low-level `Presentation` builder; see the [full working deck](../../examples/sdk/author.py). |
 | server-side Node preview | Install the native tarball matching your operating system. Await compile with both outputs. [CommonJS](../../examples/sdk/author.cjs) and [typed example](../../examples/sdk/author.ts). |
 | browser programmatic input | Pass the same typed object to compileRequest. This import is type-only and does not load the native addon. Continue sending markup with isolated script expansion through the existing compile API. |
 | existing .pptx file | Use native analysis or supply a supported master as a virtual template. Rebuilding a source deck is a fresh export. File-preserving editing belongs to Phase 2.4. |

@@ -37,6 +37,8 @@ The features in this chapter map to native PowerPoint objects, so they keep work
 | CSS `animation` and `animate-sequence` | A native animation timing tree |
 | `transition-sound`, `animation-sound`, `background-audio` | Native transition and effect sounds, and an audio object that plays across slides |
 | `<zoom>` | A native PowerPoint Zoom object |
+| `<custom-show>` | A named PowerPoint custom show: a subset of slides in its own order |
+| `<deck kiosk show-loop>`, `<slide hidden>` | Slide Show settings: kiosk mode, looping, and slides the show skips |
 
 The diagram shows how the source features reach the three people who use a deck: the editor, the presenter and the audience.
 
@@ -230,6 +232,28 @@ The three link cards on the `Agenda` slide of `deck.html`:
 
 Use unique slide names so a name resolves to one slide. Use `#slide-N` when you want to link by position. It points to a different slide if you insert slides before it.
 
+### Custom shows
+
+A custom show is a named list of the deck's slides, in an order of its own, that PowerPoint plays as a separate show. One file then serves a short version and a full one. [`custom-show.html`](../../examples/guide/06-structure-and-presentation/custom-show.html) is a four-slide supplier briefing:
+
+```html
+<deck title="Supplier decision" theme="plex">
+  <custom-show name="Executive" slides="Decision,Next steps" />
+  <slide name="Menu" padding="48pt" gap="16pt">
+    <h1>Supplier pilot briefing</h1>
+    <p><a href="#show:Executive?return=true">Play the executive briefing and return here</a></p>
+    <p><a href="#Analysis">Open the full-deck analysis</a></p>
+  </slide>
+  …
+</deck>
+```
+
+- `<custom-show>` goes directly inside `<deck>`. `slides` lists slide names or 1-based slide numbers, in the order the show plays them. The Executive show plays Decision and then Next steps, although Next steps comes first in the file, and it leaves out Analysis. The deck itself is unchanged.
+- `<a href="#show:Executive">` starts the show in Slide Show. `?return=true` comes back to the slide with the link when the show ends, PowerPoint's Show and Return setting. Without it, PowerPoint does not come back to the link's slide.
+- An unknown slide in `slides`, a repeated show name, or a link to an unknown show fails the build. Decompile writes the show back with slide numbers.
+- In PowerPoint, the show is listed under Slide Show > Custom Slide Show, where it can also be started or edited.
+- Lint currently reports each `#show:` link as `slide link target "#show:Executive?return=true" was not found`, a warning, so `lint --strict` and `build --strict` fail on this example although the link is written correctly. Build it without `--strict` for now, and check the rest of the deck with lint.
+
 ## Transitions
 
 A transition plays when you enter a slide. Set a default on `<deck>` and customize the destination slide. From `deck.html`, abridged:
@@ -253,6 +277,19 @@ The `Title` slide enters with no effect. `Record` pushes in from the right over 
 | `transition-duration` | Whole milliseconds or decimal seconds. | Exported as exact duration in current PowerPoint |
 | `advance-on-click`, `advance-after` | Click advance and an optional timer such as `4s`. | Inherited independently of the effect. Use `advance-after="none"` to clear the timer. |
 | `transition-sound` | A PCM WAV file such as `boarding.wav`. | Plays with the incoming slide's transition. See [Sound](#sound). |
+
+### Kiosk mode and looping
+
+A deck on a lobby screen runs by itself. [`kiosk-loop.html`](../../examples/guide/06-structure-and-presentation/kiosk-loop.html) shows two slides for five seconds each and starts again:
+
+```html
+<deck title="Pilot status display" kiosk="true" show-loop="true" advance-on-click="false" advance-after="5s">
+```
+
+- `kiosk="true"` makes PowerPoint present the file full screen in kiosk mode ("Browsed at a kiosk"), where clicks do not advance it, so every slide needs `advance-after`.
+- `show-loop="true"` restarts the show after the last slide. Esc ends the show in either mode.
+- Both settings are written to the file's Slide Show settings and survive decompile. Browser playback in Studio and the Playground does not apply kiosk mode or loop.
+- `hidden` slides are skipped in the loop too (see [Hidden slides and the first slide number](#hidden-slides-and-the-first-slide-number)).
 
 For Morph, give the matching objects the same `morph-id` on consecutive slides. Set `transition="morph"` and `transition-option="objects"`, `words` or `characters` on the destination. Each name must be unique within its slide. The [transition reference](../transitions.md) lists effects, options and browser playback behavior.
 
@@ -723,7 +760,7 @@ A Section Zoom with a missing target (`Nope`) gives `section target "Nope" was n
 
 ## Running the examples
 
-Run these from the repository root. Each example passes `lint --strict --accessibility --typography` and `build --strict`. `OUT` can be any folder outside the repository. `build` creates it.
+Run these from the repository root. Each example except `custom-show.html` passes `lint --strict --accessibility --typography` and `build --strict`. `OUT` can be any folder outside the repository. `build` creates it.
 
 ```bash
 OUT=~/presentlib-out/chapter-6
@@ -738,6 +775,12 @@ presentlib build zoom-handoff.html --strict -o "$OUT/zoom.pptx" --svg "$OUT/zoom
 presentlib lint backup-slides.html --strict --accessibility --typography
 presentlib build backup-slides.html --strict -o "$OUT/backup-slides.pptx"
 
+presentlib lint kiosk-loop.html --strict --accessibility --typography
+presentlib build kiosk-loop.html --strict -o "$OUT/kiosk-loop.pptx"
+
+# Not --strict: lint reports the #show: link as a missing slide (see Custom shows).
+presentlib build custom-show.html -o "$OUT/custom-show.pptx"
+
 presentlib lint motion-deck.html --strict --accessibility --typography
 presentlib build motion-deck.html --strict -o "$OUT/motion.pptx"
 
@@ -749,7 +792,7 @@ Add `--show-boxes` with `--svg` to draw the layout boxes. Open the `.pptx` in Po
 
 ## See also
 
-- [HTML reference: document structure](../html-reference.md#document-structure), including [`<zoom>`](../html-reference.md#zoom), [`<slide>`](../html-reference.md#slide), [`<section>`](../html-reference.md#section) and [attributes on every element](../html-reference.md#attributes-on-every-element)
+- [HTML reference: document structure](../html-reference.md#document-structure), including [`<zoom>`](../html-reference.md#zoom), [`<deck>`](../html-reference.md#deck), [`<slide>`](../html-reference.md#slide), [`<section>`](../html-reference.md#section), [`<custom-show>`](../html-reference.md#custom-show) and [attributes on every element](../html-reference.md#attributes-on-every-element)
 - [API reference: `dev`](../api-reference.md#dev-input) and [diagnostics](../api-reference.md#diagnostics)
 - [CSS reference](../css-reference.md) for deck-level styles
 - [Slide transition reference](../transitions.md) and [object animation reference](../animations.md)

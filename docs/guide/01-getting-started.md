@@ -37,7 +37,17 @@ flowchart LR
 
 ## The workflow
 
-Build the CLI once from the repository root and add it to your shell's search path. Use a current Rust toolchain with Cargo.
+Install the CLI first. The [download page](https://siddharthgolecha.github.io/presentlib/download/) picks the file for your system and shows how to install it. Each [release](https://github.com/Siddharthgolecha/presentlib/releases) has these installers and a `SHA256SUMS` file:
+
+| Platform | File |
+|---|---|
+| Windows x64 | `presentlib-x86_64-pc-windows-gnu-setup.exe`, which installs for the current user and adds presentlib to the user `PATH`. A ZIP of the binary is also available. |
+| macOS, Apple Silicon or Intel | `presentlib-aarch64-apple-darwin.pkg` or `presentlib-x86_64-apple-darwin.pkg`, which install `/usr/local/bin/presentlib`. Or use Homebrew: `brew install siddharthgolecha/presentlib/presentlib` |
+| Linux x86-64 or ARM64 | `presentlib-x86_64-linux-gnu.deb` or `.rpm`, and `presentlib-aarch64-linux-gnu.deb` or `.rpm`. They need glibc 2.39 or newer. |
+
+The Windows and macOS installers are not signed yet, so the system may warn before opening them. Check the install with `presentlib --version`.
+
+To build from source instead, run this from the repository root with a current Rust toolchain, and add the binary to your shell's search path:
 
 ```bash
 cargo build --locked -p presentlib-cli

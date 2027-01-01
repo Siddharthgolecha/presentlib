@@ -78,10 +78,18 @@ File paths must be **relative**, and are resolved from the directory of the main
 | `loadJSON("data/q4.json")` | The parsed JSON value. |
 | `loadJSONBlock("q4-data")` | The parsed contents of an inline `<script type="application/json" id="q4-data">` block. |
 | `loadCSV("metrics.csv")` | An array of objects, one per row, keyed by the header row. |
+| `loadCSV("accounts.csv", { strings: ["account_id"] })` | The same, but the listed columns stay strings, so `00412` keeps its leading zeros. |
 
 JSON blocks are inert and never run as JavaScript. A deck with only inert blocks does not need the script worker. To read a block, call `loadJSONBlock` from a script or template expression. Use a unique ID for each block in a scripted deck. Malformed JSON is reported when read, with the block's source location.
 
-`loadCSV` details: the first non-empty line is the header. Fields can be quoted with `"` and a doubled `""` is a literal quote. Values that parse as numbers become numbers (so `r.solar_2025` can be summed). Empty cells stay `""`. Blank lines are skipped.
+`loadCSV` details: the first non-empty line is the header. Fields can be quoted with `"` and a doubled `""` is a literal quote. Values that parse as numbers become numbers (so `r.solar_2025` can be summed), except in the columns named in `strings`. Empty cells stay `""`, and a row with fewer fields than the header gets `""` for the rest. Blank lines are skipped.
+
+These stop the build with the file and the CSV record number (the header is record 1):
+
+- A duplicate header: `data/dup.csv record 1: duplicate header 'a' at columns 1 and 3`.
+- A `strings` name that is not a header: `strings selector 'acount_id' does not match a header`. Another option name: `unknown option 'x'`.
+- A row with more fields than the header: `record 4: record has 5 fields; header has 4`.
+- Malformed quoting: `unterminated quoted CSV field`, `unexpected quote in CSV field`, or `unexpected text after quoted CSV field` (as in `"x"y`).
 
 ```csv
 area,solar_2024,solar_2025,total_2025,color
@@ -157,7 +165,26 @@ When both are present on one element, `p-for` runs first, so `p-if` can use the 
 <p p-for="(it, i) in items" p-if="it.ok">{{ i }}:{{ it.name }}</p>
 ```
 
-There is no `else`. Use two `p-if` elements with opposite conditions.
+### `p-else-if` and `p-else`
+
+Put `p-else-if="expr"` and `p-else` on the siblings that directly follow a `p-if` element. The first branch whose condition is truthy is kept, and the others are removed. Only whitespace may come between the branches; any other element or text ends the chain.
+
+```html
+<p p-if="r.growth >= 30">Fast growth</p>
+<p p-else-if="r.growth >= 10">Steady growth</p>
+<p p-else>Flat</p>
+```
+
+- Inside a `p-for` element, the chain is evaluated again for each item.
+- When the `p-if` element itself has `p-for`, the chain is evaluated once per item, and the loop variable is in scope in every branch. The kept elements come out in loop order:
+
+  ```html
+  <li p-for="r in rows" p-if="r.growth >= 20">{{ r.region }}: fast</li>
+  <li p-else>{{ r.region }}: slow</li>
+  ```
+
+- A later branch can have a `p-for` of its own, with its own loop variable. A `p-else-if` with a loop is chosen when its condition holds for at least one item, and repeats only those items. A `p-else` with a loop repeats every item.
+- A `p-else-if` or `p-else` without a `p-if` before it stops the build: `orphan p-else branch (expected an adjacent p-if branch)`.
 
 ## Components
 
@@ -183,7 +210,7 @@ A component is a reusable fragment, defined once and used as a custom tag.
 - To keep the JavaScript type, use `bind:prop="{{ expression }}"` on a component call. The value must be exactly one `{{ expression }}`, and `bind:` on an element that is not a component call is an error. For example, `bind:below="{{ row.gap < 0 }}"` passes a boolean; ordinary `below="{{ row.gap < 0 }}"` passes text. Supply each prop only once.
 - `<slot />` is replaced by the default (unnamed) children of the use site, and `<slot name="...">` matches children with a matching `slot="..."` attribute. Any children inside `<slot>...</slot>` act as fallback content when no matching children are provided.
 - Components can use `p-for`, `p-if` and other components. A use site can have `p-for` and `p-if` too.
-- `<template>` definitions without JS expressions, `p-for`, or `p-if` are expanded even without QuickJS, including in the direct `presentlib-wasm` exports. Those exports reject every `<component>` tag with `unsupported-script`, so use `<template id>` there, or compile through the CLI, Python or the Playground's script worker.
+- `<template>` and `<component>` definitions are expanded even without QuickJS, including in the direct `presentlib-wasm` exports, when neither the definition nor the use site has `{{ }}`, `bind:` or `p-` attributes. Literal attributes on the use site are forwarded to the root, and the use site's children fill the slots. Props read with `{{ label }}`, and `{{ }}` in slot content, are `unsupported-script` errors there, so compile those decks through the CLI, Python or the Playground's script worker.
 - Use a template ID as the invocation tag, for example `<template id="badge">…</template>` and `<badge x="40pt" y="30pt" />`. One root receives the call site’s `class`, `id`, `style`, `x`, `y`, `width`, `height`, `morph-id`, `data-*`, and `aria-*`. A multi-root template expands as siblings. When the invocation carries root attributes, Presentlib wraps those roots in an editable group so the attributes have a target.
 - Access props with reserved names through the object, for example `props.class` or `props["display.name"]`. Hyphenated attributes use underscores in the object, so `value-color` becomes `props.value_color`.
 - Components can be defined in the deck, or in a separate file loaded with `<link rel="component" href="components.html">`. A deck's own definition overrides a linked one, which overrides a built-in with the same name.
@@ -445,6 +472,9 @@ Script and template errors stop the build with a message starting `error: Script
 | `Unsupported p-for input type '...'` | The loop expression is `null`, `undefined`, a string or another value that is not an array, plain object or nonnegative integer. |
 | `JavaScript error: bind: attributes can only be used on a component` | A `bind:` attribute is on an ordinary element. |
 | `JavaScript error: expected a binding expression written as {{ expression }}` | A `bind:` or `p-style-vars` value is not a single `{{ … }}`. |
+| `JavaScript error: element at deck.html:7:5: orphan p-else branch (expected an adjacent p-if branch)` | A `p-else` or `p-else-if` does not directly follow a `p-if` sibling. |
+| `JavaScript error: ...: data/accounts.csv record 1: duplicate header ...` | A CSV problem, with the record number. See [Loading data](#loading-data). |
+| `JavaScript error: ...: Unknown JSON data block 'q4-data'` | No `<script type="application/json">` has that `id`. Malformed JSON reports the block's source location. |
 
 Debugging tips:
 

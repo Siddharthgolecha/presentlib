@@ -543,7 +543,7 @@ The 12 slides: an opening with both circuits; three Bell steps (H, CNOT, measure
 - **Kets in plain text.** Arial has no ⟩, ⟨, ⊗ or ⊕, so those glyphs come from a fallback font and look out of place beside the Arial around them. The deck writes bit strings in text and titles, and kets only in `<math>`, which sets them in the math font.
 - **`<math>` is centred in its box** unless it has `text-align`. The state equations on the Bell slides are `text-align="left"`, so they line up with the State heading.
 - **Equations morph by name.** |ψ₁⟩ carries `morph-id="psi1"` on slides 2 and 3, so it moves up and shrinks into the previous-state line instead of cross-fading. `morph-id` also works on connectors.
-- **`p-for` items are copied as data.** Methods on a loop item are gone inside the template, so `tutorial.js` stores the values the slides need, such as `b.then`, instead of calling `b.state.measure()` in markup.
+- **`p-for` items keep their identity.** A loop item is the script's own object, so its methods work in markup and `it === items[i]` holds. `tutorial.js` still stores the values the slides need, such as `b.then`, so the markup stays free of logic. A component prop written as `x="{{ obj }}"` arrives as a string: pass objects with `bind:x`.
 - **A gate after a measurement on the same qubit stops the build.** So does any amplitude that is not real where the bars expect real values.
 - **Changing the marked item** on slide 9 is safe. Changing `MARKED` in `tutorial.js` also changes the Qiskit comparison, so edit `marked` in `grover.py` on slide 11 and rerun the tool, or the build stops.
 
@@ -561,15 +561,24 @@ The 12 slides: an opening with both circuits; three Bell steps (H, CNOT, measure
 
 ### The problem
 
-A research talk on a recent result has to get every number, symbol and citation right, and a
+A talk that presents one paper has to carry every number, symbol and citation from it, and a
 specialist audience will check them. Values copied by hand from a PDF lose their uncertainties and
-drift from the source. A summary figure such as Λ is easy to state and hard to check. This deck reads
-two published surface-code memory experiments, from 2023 and 2025, and recomputes their headline
-numbers from the open data at build time. The build stops if a recomputed value does not match the
-published one.
+drift from the source, and a summary figure such as Λ is easy to state and hard to check. The talk
+also has to work twice: presented live, building each slide as the speaker reaches it, and read alone
+as a demo, with each slide complete without the speaker.
 
-**Files.** [`deck.html`](../../examples/guide/10-cookbook/qec-threshold/deck.html),
-[`qec.js`](../../examples/guide/10-cookbook/qec-threshold/qec.js), the
+This deck presents the 2025 surface-code memory experiment in 49 slides, as a hero's journey in six
+parts, each opened by a divider that asks the part's question. It recomputes the paper's key numbers
+from the open data at build time and stops the build if one does not match. The 2023 experiment
+comes in as the trial on the way.
+
+**Files.** [`deck.html`](../../examples/guide/10-cookbook/qec-threshold/deck.html) and the
+[`slides/`](../../examples/guide/10-cookbook/qec-threshold/slides) it includes,
+[`narrative.md`](../../examples/guide/10-cookbook/qec-threshold/narrative.md) (the story and the
+slide plan), [`qec.js`](../../examples/guide/10-cookbook/qec-threshold/qec.js) (facts, fits and
+checks), [`figures.js`](../../examples/guide/10-cookbook/qec-threshold/figures.js) (chart and
+drawing geometry), [`parts.html`](../../examples/guide/10-cookbook/qec-threshold/parts.html)
+(shared components), [`styles.css`](../../examples/guide/10-cookbook/qec-threshold/styles.css), the
 [`data/`](../../examples/guide/10-cookbook/qec-threshold/data) folder,
 [`references.json`](../../examples/guide/10-cookbook/qec-threshold/references.json), the
 [`tools/`](../../examples/guide/10-cookbook/qec-threshold/tools) scripts and
@@ -584,13 +593,14 @@ shows no lab or company logo.
 |---|---|---|
 | `data/zenodo-logical-errors.json` | 858 rows of shots and logical errors, one per experiment, patch, basis, number of cycles and decoder | Two Zenodo records, CC BY 4.0 |
 | `data/zenodo-patches.json` | Qubit coordinates of the 14 surface code patches on the 105-qubit processor | The 2025 Zenodo record |
-| `data/published.json` | Values quoted from the papers, each with a `where` field naming the table, figure or section | The papers |
+| `data/published.json` | Values quoted from the papers, each with a `where` field naming the table, figure or section: SI Tables S1, S5, S6 and S7, Fig. S14 and the main text | The papers |
 | `references.json` | 11 references with authors, title, journal, volume, pages, year, DOI and arXiv number | The papers |
+| `assets/check-z.svg`, `check-x.svg` | The two stabiliser circuits, drawn by Qiskit | `tools/render_circuits.py` |
 
 The Zenodo archives are 5.7 GB and 315 MB. `tools/fetch_zenodo.py` uses only the standard library.
 It reads each zip's central directory with HTTP Range requests and fetches the 1,366 members it
-needs, about 11 MB compressed. It checks every member against its CRC-32. The committed JSON is
-77 KB, and the deck builds offline from it.
+needs, about 11 MB compressed, and checks every member against its CRC-32. The committed JSON is
+88 KB, and the deck builds offline from it.
 
 The 2025 article is CC BY-NC-ND 4.0, so the deck quotes its numbers and redraws none of its figures.
 Every chart is drawn from the Zenodo data or from tabulated values.
@@ -598,19 +608,23 @@ Every chart is drawn from the Zenodo data or from tabulated values.
 ### Build it
 
 ```sh
-presentlib lint  examples/guide/10-cookbook/qec-threshold/deck.html --strict --accessibility --typography
-presentlib build examples/guide/10-cookbook/qec-threshold/deck.html --strict -o qec.pptx --png qec-preview
-python3 -I examples/guide/10-cookbook/qec-threshold/tools/fit_lambda.py
+cd examples/guide/10-cookbook/qec-threshold
+presentlib lint  deck.html --strict --fail-on-unsupported --accessibility --typography
+presentlib build deck.html --strict --fail-on-unsupported -o qec.pptx --png qec-preview
+presentlib build deck.html -o qec.pptx --svg qec-boxes --show-boxes   # layout review
+python3 -I tools/fit_lambda.py
 ```
 
-`fit_lambda.py` prints the same fits in Python. It exits with an error if the fitting-code slide no
-longer quotes its functions verbatim. `tools/stabilizer_qiskit.py` does the same for the circuit
-slide and needs Qiskit. `SOURCES.md` gives the commands to refetch the data and to run both checks.
+`fit_lambda.py` prints the same fits in Python. It exits with an error if a slide no longer quotes
+one of its functions verbatim. `tools/stabilizer_qiskit.py` does the same for the circuit code and
+needs Qiskit, and `tools/render_circuits.py` redraws the two circuit SVGs from the same function.
+`SOURCES.md` gives the commands to refetch the data and to run all three.
 
 ### The core
 
-The deck script fits Λ the way the paper does. It takes a weighted least-squares fit of ln ε_d
-against (d + 1)/2, where the slope is −ln Λ. It then compares the result with the published value:
+**Facts, fits and checks.** `qec.js` fits Λ the way the paper does: a weighted least-squares fit of
+ln ε_d against (d + 1)/2, where the slope is −ln Λ. It then compares the result with the published
+value:
 
 ```js
 function fitLambda(distances, eps, sigma) {
@@ -627,135 +641,180 @@ check(within(FIT_NN.lambda, P25.lambda.nn.value, P25.lambda.nn.sigma),
 ```
 
 `check()` throws, and a throw stops the build. The same pattern covers every other figure:
-- the Libra decoder's ε_d recomputed from 18.2 million Zenodo shots, against SI Table S1;
-- Λ from those values, against the published 2.04 ± 0.02;
+- the Libra decoder's ε_d recomputed from 18.2 million Zenodo shots, against SI Table S1, and Λ from
+  those values, against the published 2.04 ± 0.02;
+- SI Table S7's per-grid values, which must average to Table S1;
 - the 2023 distance-3 and distance-5 errors;
-- patch, shot and qubit counts;
-- the distance-27 extrapolation.
+- the error budget of SI Table S6: each row's p × w, the sum that gives Λ = 2.25, the 14%
+  overprediction and the 17% share of leakage and stray interactions the main text quotes;
+- SI Table S5's coherence and cycle time against the main text;
+- patch, shot and qubit counts, and the distance-27 extrapolation.
 
 The fit gives Λ = 2.137 ± 0.021 from Table S1, where the paper reports 2.14 ± 0.02. The
 recomputation gives 2.038 ± 0.020, where the paper reports 2.04 ± 0.02.
 
-The stabiliser slide uses the shared `<q-circuit>` component from
-[`quantum-circuit`](../../examples/guide/10-cookbook/quantum-circuit). The script describes the two
-checks, and the component draws them as native shapes and connectors:
+**The patch as native shapes.** The recurring figure is the distance-7 patch, placed from the Zenodo
+qubit coordinates. `figures.js` draws each check as a freeform tile (a diamond through the four data
+qubits of a weight-4 check, a triangle for a weight-2 one) and each qubit as an ellipse, and names
+every shape by its coordinates:
 
-```js
-function stabilizerSpec(basis) {
-  const x = basis === "X";
-  const h = x ? [{ gate: "H", on: ANCILLA }] : [];
-  return {
-    qubits: ["q_0", "q_1", "q_2", "q_3", "q_4"],
-    steps: [
-      [{ gate: "reset", on: ANCILLA, label: "|0⟩" }],
-      h,
-      ...DATA_WIRES.map((q) => [x ? { gate: "CNOT", control: ANCILLA, target: q } : { gate: "CNOT", control: q, target: ANCILLA }]),
-      h,
-      [{ gate: "M", on: ANCILLA }],
-    ],
-    groups: [{ from: 2, to: 5, label: x ? "q₄ controls, data targets" : "data controls, q₄ targets" }],
-  };
-}
-const Z_CHECK = stabilizerSpec("Z"), X_CHECK = stabilizerSpec("X");
+```html
+<component name="code-patch">
+  <stack width="{{ props.g.size }}pt" height="{{ props.g.size }}pt" group>
+    <shape p-for="t in props.g.tiles" x="{{ t.x }}pt" y="{{ t.y }}pt" width="{{ t.w }}pt" height="{{ t.h }}pt"
+           freeform-geometry="{{ t.geom }}" fill="{{ t.lit ? 'lit' : t.fill }}" line="background" line-width="1.5pt"
+           morph-id="{{ t.name }}" decorative />
+    …
+  </stack>
+</component>
+```
+
+Because a qubit keeps its name from slide to slide, Morph zooms from one plaquette to the
+distance-3 patch, grows it to distance 7 with every qubit in place, and lights the checks an error
+flips. An inline `<svg>` would export as one picture, which Morph can only scale. The Zenodo metadata
+gives positions but not check types, so the tiles follow the textbook CSS convention by row, labelled
+on the slides; the 2025 device measures ZXXZ on every check, which differs by Hadamards on alternate
+data qubits. The script checks that every Z check commutes with every X check on all 14 patches, and
+that the logical operator it draws is a string no Z check sees.
+
+**Circuits from Qiskit.** `tools/render_circuits.py` draws `stabilizer_circuit()` with Qiskit's
+matplotlib drawer in the deck's palette and cleans the SVG so presentlib embeds it as a vector: it
+removes the DOCTYPE, the style and clip-path elements and every id, and inlines the glyph references.
+The drawing, the listing on the Qiskit slide and the parity checks all come from one function.
+
+**Layout and motion.** Every content slide is a tree of flow containers from `styles.css`: `.page`
+under the title, `.band` rows, `.pane` columns, `.block` for a heading and its text, `.fig` for a
+visual and its caption. Fixed positions appear only inside a figure's `<stack>`, for chart overlays
+and the patch. Motion is one effect class plus one step class, all With Previous:
+
+```css
+.fade { animation: pptx-entrance-fade 450ms; animation-trigger: with-previous; animation-order: 1; }
+.t5 { animation-delay: 1000ms; }
 ```
 
 ```html
-    <q-circuit spec="{{ Z_CHECK }}" x="40" y="108" width="430" height="134" prefix="zc"
-               alt="Z-type check on wires q0 to q4: reset q4 to 0, then CNOTs from q0, q1, q2 and q3 in turn onto q4, then measure q4." />
+<col class="block fade t8" group>
 ```
 
-The Z check leaves the two Hadamard columns empty, so both circuits share one column grid. The
-script also simulates both drawn circuits on real amplitudes. The measure qubit must return the data
-parity on all 16 computational basis states and all 16 X-basis product states, and must read 0 on a
-four-qubit GHZ state.
+so each slide builds itself in reading order within about four seconds, with no clicks. The one
+question that holds its answer for a click uses `.reveal`, an on-click fade.
 
-![Preview of the QEC talk's main result: logical error per cycle against code distance 3, 5 and 7 on a log scale, published neural-network values and Libra values recomputed from Zenodo, with error bars, the divide-by-Lambda steps, a comparison table and maps of the averaged patches](../images/guide/10-cookbook/qec-threshold-distance.png)
+![Preview of the recomputed-result slide: logical error per cycle against code distance 3, 5 and 7 on a log scale, the published neural-network values in blue and the Libra values recomputed from Zenodo in teal, beside a table of both and the recomputed Lambda of 2.04 ± 0.02](../images/guide/10-cookbook/qec-threshold-distance.png)
 
-*The main result. Logical error per cycle against code distance, with the published values and the
-values recomputed from Zenodo, which reproduce SI Table S1. This is a preview rendered by presentlib,
-not a PowerPoint screenshot.*
+*The main result, recomputed: Libra values from the Zenodo shots reproduce SI Table S1 and its Λ.
+This is a preview rendered by presentlib, not a PowerPoint screenshot.*
 
-![Preview of the stabiliser slide: Z-type and X-type weight-4 check circuits drawn as native shapes by the shared circuit component, the same circuits as a Qiskit code block, and one plaquette of the rotated surface code with its CNOT order](../images/guide/10-cookbook/qec-threshold-stabiliser.png)
+![Preview of the detection slide: the distance-7 patch drawn as native tiles and qubits, one data qubit ringed in purple and the two Z checks beside it lit, with text on detection events and the 1,108 ns cycle](../images/guide/10-cookbook/qec-threshold-patch.png)
 
-*The stabiliser slide. The circuits are native shapes from the shared component, and
-`tools/stabilizer_qiskit.py` checks the Qiskit code beside them. Preview.*
+*The patch from the Zenodo coordinates, with one bit flip lighting the checks beside it. Every tile
+and qubit is a named native shape, so the patch slides Morph. Preview.*
 
-![Preview of the fitting-code slide: the Python fitting functions in a code block beside a log-scale chart of logical fidelity against cycles for distances 3, 5 and 7 and three numbered method steps](../images/guide/10-cookbook/qec-threshold-fit.png)
+![Preview of the Z-check slide: the Qiskit drawing of the Z-type weight-4 check on wires q0 to q4, three numbered steps on reset, CNOTs and measurement, and a panel on what the check reports](../images/guide/10-cookbook/qec-threshold-stabiliser.png)
 
-*The fitting-code slide. The listing is `tools/fit_lambda.py`, the Python equivalent of the deck
-script's fits. Preview.*
+*The Z check, drawn by Qiskit from the same function the check script runs. Preview.*
 
-![Preview of the scaling slide: the definition of Lambda and the surface-code scaling law as native equations, and the fitted line carried from distance 7 to 27 in a shaded extrapolation band, crossing a dashed 10 to the minus 6 target](../images/guide/10-cookbook/qec-threshold-scaling.png)
+![Preview of the fitting-code slide: error_per_cycle and fit_lambda from tools/fit_lambda.py in two code blocks beside three numbered method steps](../images/guide/10-cookbook/qec-threshold-fit.png)
 
-*The scaling law as native equations, and the fit carried to d = 27 inside a band marked as an
-extrapolation. Preview.*
+*The two fits, quoted verbatim from `tools/fit_lambda.py`. Preview.*
 
-![Preview of the 2023 to 2025 slide: logical error against distance for both experiments on one log scale, a comparison table, and lifetimes of the distance-7 logical qubit and the median and best physical qubits as bars with error bars](../images/guide/10-cookbook/qec-threshold-step.png)
+![Preview of the extrapolation slide: measured logical error at distance 3, 5 and 7 and the fitted line carried to distance 27 in a shaded band marked extrapolation, not measured, crossing a dashed 10 to the minus 6 line, beside a table of distances, qubit counts and fitted errors](../images/guide/10-cookbook/qec-threshold-scaling.png)
 
-*The step from 2023 to 2025 on one log scale, with the lifetimes that put the 2025 memory beyond
-breakeven. Preview.*
+*The fit carried to d = 27 inside a band marked as an extrapolation. Preview.*
+
+![Preview of the 2023 slide: logical error per cycle of the 2023 distance-3 and distance-5 codes in orange, 3.03% and 2.91%, on the same log scale as the 2025 result, with Lambda of 1.04 ± 0.01 and the authors' reading that the device was close to threshold](../images/guide/10-cookbook/qec-threshold-step.png)
+
+*2023 as the trial: Λ = 1.04 on the same vertical scale as the 2025 result. Preview.*
 
 ### What it shows
 
-1. **Cover.** Λ = 2.14 ± 0.02, ε₇ = 0.143% per cycle, a logical lifetime 2.4 ± 0.3 times the best
-   physical qubit's, and 63 ± 17 μs real-time decoder latency. The distance-7 patch is drawn from the
-   Zenodo qubit coordinates.
-2. **Stabiliser cycle.** Z- and X-type weight-4 checks, the same circuits in Qiskit, and one cycle of
-   the distance-7 memory.
-3. **Main result.** ε_d against d on a log scale, with the published neural-network values and Libra
-   values recomputed from Zenodo.
-4. **Fitting code.** The Python fits, logical fidelity against cycles, and the three method steps.
-5. **Scaling law.** Λ = ε_d/ε_{d+2}, ε_d ≈ A(p/p_th)^((d+1)/2) and Λ ≈ p_th/p, with the fit carried
-   to d = 27 and marked as an extrapolation.
-6. **2023 to 2025.** Λ rises from 1.04 ± 0.01 to 2.14 ± 0.02, and the logical qubit outlives the
-   best physical qubit.
-7. **Decoders.** Λ by decoder, real-time against offline decoding, throughput and latency.
-8. **Limits.** The error budget, leakage removal, rare correlated bursts and the power of p under
-   injected errors, each sourced to the paper.
-9. **Code overhead.** 288 qubits for 12 logical qubits in a bivariate bicycle code, against 2,892 in
-   distance-11 surface code patches, in circuit-noise simulation.
-10. **References.** Generated from `references.json`.
+1. **Cover, contents and notation.** The point, Λ = 2.14 ± 0.02, and the distance-7 patch. The
+   contents slide lists the six questions, each a link to its divider, and links to the 20-minute
+   custom show with `#show:Short`. Slide 3 defines the six quantities the results are stated in: d,
+   ε<sub>d</sub> per cycle, Λ, detection events, p<sub>th</sub>, and the decoder behind each number.
+2. **Part 1: Why can't a qubit just keep its state?** Physical lifetimes against the 1.1 μs cycle, then
+   component errors, the logical error and the 10⁻⁶ yardstick on one log axis, with the cycle count
+   T/t<sub>cycle</sub> and the 3.2-decade gap worked out.
+3. **Part 2: How do you check a qubit without looking at it?** The three-bit repetition code, its
+   syndrome as XORs and its threshold, computed exactly and labelled as illustrations; bit and phase
+   flips on a Bloch-sphere slice, with the Pauli matrices and the discretisation of errors; the Z and
+   X checks drawn by Qiskit, with the parity map, HZH = X and why the two kinds commute; the Qiskit
+   code; the plaquette, the distance-3 patch with its [[n, k, d]] and logical operator, the growth to
+   distance 7; a detection event as a time strip with D<sub>t</sub> = m<sub>t</sub> ⊕ m<sub>t−1</sub>; and
+   the decoder as a least-weight matching.
+4. **Part 3: When does bigger help?** The scaling law and Λ built term by term; what Λ compounds to,
+   drawn for Λ = 0.9, 1, 2 and 4; 2023's Λ = 1.04; and what changed between the processors.
+5. **Part 4: Below threshold?** Memory decay, the two fits, the main result with its fitted line
+   written out, the same result recomputed from Zenodo, the patch atlas, beyond breakeven, Λ by decoder and real-time decoding.
+6. **Part 5: What stands in the way?** The extrapolation to distance 27, solved for d; what one
+   logical qubit then costs, with the three patches' data qubits drawn to one scale and the check
+   results the decoder reads each cycle; the 1/Λ error budget as Σ w<sub>i</sub>p<sub>i</sub>; leakage
+   removal, rare bursts and the power of p under injected errors.
+7. **Part 6: Is there a cheaper code?** A bivariate bicycle code against surface-code patches, to
+   scale, with the net encoding rate k/2n and qubits per logical qubit, and the close, which brings back the cover's patch with the answer.
+8. **Appendix.** SI Tables S1, S5 and S7, 2023 against 2025 in full, real-time decoding, the
+   weighted line fit, and the references.
 
 ### Design decisions
 
 | Decision | Reason |
 |---|---|
+| `narrative.md` written and approved before any slide | The story template, the carried question and the slide plan are fixed first, so the slides are checked against a plan rather than patched afterwards. |
+| Hero's journey, with part dividers that ask each part's question | Read alone, the titles tell the story: the question, the trial of 2023, the result, the limits and the return. |
+| Each slide complete on its own, with the reasoning as context blocks that build in last | The deck is presented, but as a demo it is also read alone. Speaker notes hold the spoken joins, "but" and "therefore". |
 | Fit Λ in the deck script, and stop the build on disagreement | A typed Λ cannot be checked. A fitted one is checked against the paper on every build. |
-| Values the deck cannot recompute live in `published.json` with a `where` field | A reviewer can find each quoted number in the paper. |
-| Blue for the published neural-network results, teal for values recomputed from Zenodo, orange for 2023 | Colour follows the source on every slide. The three hues pass an all-pairs colour-vision check, and every series also has a direct label or its own marker. |
-| Log value axis hidden, with the gridlines and 10ⁿ labels drawn by the script | The native log-axis labels print as decimals or as 1E-07. The plot area is fixed with `<plot-area>`, so the drawn grid lines up in the preview and in PowerPoint. |
-| Value labels placed beyond each error bar, not native data labels | Native labels sit on the error-bar caps. |
-| The Λ = 1 threshold is a native `<ref-line>` with its own `label` | The line and its label belong to the chart, so they move and scale with it in PowerPoint. On a horizontal bar chart the label sits above the plot, clear of the first bar. |
+| Values the deck cannot recompute live in `published.json` with a `where` field | A reviewer can find each quoted number in the paper and its SI tables. |
+| Blue for the published neural-network results, teal for values recomputed from Zenodo, orange for 2023, purple for an error | Colour follows the source on every slide, and every series also has a direct label. |
+| The patch as named native shapes, not an inline SVG | Morph can move each qubit; an inline SVG exports as one picture. |
+| Circuits drawn by Qiskit, cleaned to a vector SVG | Qiskit's drawings read better than hand-placed gates, and the drawing comes from the checked function. |
+| Log value axes hidden, with the 10ⁿ grid drawn in the chart's `<stack>` | A native log axis labels decades as 1E-3. The plot area is fixed with `<plot-area>`, so the drawn grid lines up in the preview and in PowerPoint. The category axis stays native. |
+| Every explanation pairs a drawing with its equation | The talk teaches as well as reports: the Bloch slice sits by the Pauli matrices, the time strip by D<sub>t</sub>, the fan chart by ε<sub>d</sub> ∝ Λ<sup>−(d+1)/2</sup>, the drawn patches by 2d² − 1. Each number in an equation comes from the script. |
+| Bars to scale as native shapes (`<scale-bars>` in `parts.html`) | Lifetimes, decoder Λ, time per cycle and leakage gains need their own labels and error whiskers, and the lifetime bars return with one more bar on the breakeven slide. |
 | Extrapolation in a shaded band labelled "not measured" | The talk states what was measured and what is assumed. |
-| Fitting code shown as Python, checked by a script | Code blocks are not interpolated, so `fit_lambda.py` and `stabilizer_qiskit.py` compare the slide text with their own source. |
-| Wires numbered q₀ to q₄ as in Qiskit | The drawn circuit, the Qiskit code and the text use the same indices. Qiskit bitstrings are little-endian, so the check scripts index qubits explicitly. |
+| Fitting and circuit code quoted verbatim, checked by the tools | Code blocks are not interpolated, so `fit_lambda.py` and `stabilizer_qiskit.py` compare the slide text with their own source. |
+| `text-wrap: balance` only on titles that take two lines | Lint warns on a balanced heading that fits on one line or needs four. |
+| Step numbers from a CSS counter, slide numbers from `<slide-number />` | A new step or slide renumbers the rest. |
+| Slide numbers in text from `ORDER` in `figures.js` | The contents slide, the "same scale as slide 5" label and the appendix notes call `slideNo(name)`, so a new slide cannot leave a stale number. `ORDER` must list the `<slide name>`s in deck order. |
+| The paper's six quantities defined on slide 3, and the less obvious symbols again beside their first formula | The audience knows quantum computing but not necessarily this paper. ε<sub>d</sub> is per cycle, fitted from the fidelity 1 − 2p<sub>L</sub>; Λ and p<sub>th</sub> are never the raw error rate. Captions define only what an intermediate reader might not know (T<sub>2,CPMG</sub>, w<sub>e</sub>, the budget weights w<sub>i</sub>, leakage), never kets, Paulis or circuit symbols. |
 | Footnote numbers from the order of `references.json` | A new reference renumbers every slide consistently. |
 
 ### Edge cases
 
-- **Commas split categories.** Quote a category name that contains a comma using CSV-style double quotes.
+- **Balanced titles and `verify --native`.** Decompile preserves the native soft break and the
+  space before it, so the title still matches its animation target on rebuild.
+- **`#show:` links.** Strict lint accepts valid named custom-show links such as `#show:Short` and
+  rejects unknown or malformed targets.
 - **Kets in running text.** U+27E9 (⟩) is not in the default font, so a ket typed as plain text
-  takes that glyph from a fallback font. Inside an inline `<m>` it is drawn as math, and the text
-  after it keeps the paragraph's font.
+  takes that glyph from a fallback font. The deck writes kets in an inline `<m>`.
+- **A counter with two spaces.** `content: counter(step) "  "` loses a space on the round trip;
+  the deck uses one en space.
+- **A category with no value.** The 2023 series has values for d = 3 and 5 only. A blank third
+  value keeps d = 7 on the axis, so the chart shares the 2025 chart's scale in PowerPoint too.
+- **Connectors in a figure.** Give a `<connector>` with explicit coordinates no animation class of
+  its own: animate the figure's `<stack>` as one group (the Bloch-sphere slide does).
+- **Circuit SVGs.** PowerPoint draws hairlines along the edges of a full-size background rectangle
+  in an SVG picture, so `render_circuits.py` drops Qiskit's white canvas.
 - **Fit windows.** The 2025 fit uses cycles 10 to 250. The 13-cycle runs are decoder calibration
   data, and only Libra and correlated matching predictions are on Zenodo. The 2023 fit starts at
   t = 3, as in the paper.
-- **The script budget.** The deck builds in about 160 ms at the default 500 ms budget, because the
-  heavy reading happens once in `fetch_zenodo.py`.
+- **The script budget.** Both scripts run well inside the default 500 ms budget (the deck still
+  builds with `--script-timeout-ms 60`), because the heavy reading happens once in `fetch_zenodo.py`.
 
 ### Adaptation checklist
 
-1. Fetch your own data with a script, and commit only the small derived JSON.
-2. Put every quoted value in `published.json` with a `where` field. Add a `check()` for each value
+1. Write the narrative first: the story template, the carried question and one line per slide.
+2. Fetch your own data with a script, and commit only the small derived JSON.
+3. Put every quoted value in `published.json` with a `where` field. Add a `check()` for each value
    the deck can recompute.
-3. Re-read every title. A computed number in a title is still an editorial claim.
-4. Order `references.json` the way the footnotes should number.
-5. Keep `circuit.js` and `circuit.html` byte-identical to `../quantum-circuit/`.
-6. After editing code shown on a slide, run `tools/fit_lambda.py` and `tools/stabilizer_qiskit.py`.
-7. Change the palette in `:root`, and the mirrored `INK` values in `qec.js` for the inline SVG.
-8. Keep the disclaimer when the data comes from another group, and show no logos.
-9. Run `lint --strict --accessibility --typography`, `build --strict` and `verify --native`, then look
-   at every slide.
+4. Re-read every title. A computed number in a title is still an editorial claim.
+5. Keep `ORDER` in `figures.js` in step with the `<slide name>`s: the contents slide, the part
+   numbers and every slide number in the text come from it. `tools/fit_lambda.py` fails if it drifts.
+6. Order `references.json` the way the footnotes should number.
+7. After editing code shown on a slide, run `tools/fit_lambda.py`, `tools/stabilizer_qiskit.py` and
+   `tools/render_circuits.py`.
+8. Change the palette in `:root`, and the mirrored `INK` values in `qec.js` for the inline SVG.
+9. Keep the disclaimer when the data comes from another group, and show no logos.
+10. Run `lint --strict --fail-on-unsupported --accessibility --typography` and `build --strict`, look
+    at every slide, and at the layout boxes with `--svg --show-boxes`.
 
 ## Scenario 5: Engineering conference talk from the repository
 
@@ -767,7 +826,7 @@ An engineering talk about a system has to show how the system works and back eac
 
 ### The data
 
-Every figure comes from the repository, read on 19 December 2026. Two standard-library Python scripts write the JSON; the deck reads only the committed files, so it builds offline.
+Every figure comes from the repository, read on 1 January 2027 from the `release/v0.12.0` branch before its tag. Two standard-library Python scripts write the JSON; the deck reads only the committed files, so it builds offline.
 
 | File | Written by | From |
 |---|---|---|
@@ -778,7 +837,7 @@ Every figure comes from the repository, read on 19 December 2026. Two standard-l
 | `data/drawingml.json` | `tools/fetch_repo_data.py` | `snippet/card.html`, built with `--strict`, an excerpt of its `ppt/slides/slide1.xml`, and `inspect --layout` |
 | `data/demo.json` | `tools/make_demo_video.py` | The five rebuilds in `media/rebuild-demo.mp4` |
 
-The line and test counts are of the working tree, and `data/crates.json` records the commit and how many files under `crates/` differ from it, so the source lines say "the working tree of commit 5f0fdf7a" rather than claiming the commit. `talk.js` derives every figure and stops the build when the data does not reconcile: every crate is in exactly one stage and one layer, stage lines add up to the workspace, every dependency points down a layer, every deck has its five timed runs and decompiled cleanly, the census adds up per deck, and the snippet's geometry matches the EMU values in the XML excerpt.
+The line and test counts are of the working tree, and `data/crates.json` records the commit and how many files under `crates/` differ from it. When files differ, the source lines say "the working tree of commit …" rather than claiming the commit; for this snapshot none did, so they say "commit c5d32223". `talk.js` derives every figure and stops the build when the data does not reconcile: every crate is in exactly one stage and one layer, stage lines add up to the workspace, every dependency points down a layer, every deck has its five timed runs and decompiled cleanly, the census adds up per deck, and the snippet's geometry matches the EMU values in the XML excerpt.
 
 ### Build it
 
@@ -859,10 +918,10 @@ check(V.box.fill === SNIP.surface.toUpperCase(), "surface token resolved to its 
 check(V.h2.sz === DML.layout.find((b) => b.tag === "h2").fontSize * 100, "font size in hundredths of a point");
 ```
 
-**The layer rule, checked at build time.** `talk.js` places each crate in a layer from `docs/rust-architecture.md` and checks every dependency from `cargo metadata`. One edge runs sideways, because the guide's table has no row for `presentlib-fonts`; it is listed, and the build fails if it disappears or another one appears:
+**The layer rule, checked at build time.** `talk.js` places each crate in a layer from `docs/rust-architecture.md` and checks every dependency from `cargo metadata`. The guide's table predates `presentlib-sdk`, `presentlib-node` and `presentlib-script-worker`, so `talk.js` places them by their dependencies: the SDK beside the reverse path, because the entry points depend on it, and the other two with the entry points. One edge runs sideways: the guide puts `presentlib-math` and `presentlib-fonts` among the engines, which may depend on layer 0 only, and math now measures equations with the bundled fonts. The edge is listed, and the build fails if it disappears or another one appears:
 
 ```js
-const SIDEWAYS = ["presentlib-charts -> presentlib-fonts"];
+const SIDEWAYS = ["presentlib-math -> presentlib-fonts"];
 const EDGES = [];
 CRATES.forEach((c) => c.deps.filter((d) => d.kind === "normal").forEach((d) => {
   const e = { from: c.name, to: d.name, optional: d.optional, id: c.name + " -> " + d.name };
@@ -914,7 +973,7 @@ const PIPELINE = [
 </smartart>
 ```
 
-**The video demo.** `make_demo_video.py` builds five versions of one slide with `presentlib build --png`, builds a frames deck that shows each version's source, preview and terminal output, and joins the frames with ffmpeg: 11.4 s, 960 × 540, 175 KB, no audio track. `talk.js` checks that the file has only a video stream and is under 1 MB. The poster is the last frame, and a hairline frame keeps it apart from the slide:
+**The video demo.** `make_demo_video.py` builds five versions of one slide with `presentlib build --png`, builds a frames deck that shows each version's source, preview and terminal output, and joins the frames with ffmpeg: 11.4 s, 960 × 540, 177 KB, no audio track. `talk.js` checks that the file has only a video stream and is under 1 MB. The poster is the last frame, and a hairline frame keeps it apart from the slide:
 
 ```html
 <shape class="frame" x="31.5pt" y="83.5pt" width="577pt" height="325pt" decorative />
@@ -950,17 +1009,17 @@ The talk has five sections and a slide number on every slide. Every slide has sp
 
 | Section | Slide | What it shows |
 |---|---|---|
-| Why native | 1. Cover | The headline counts (19 crates, 86,712 lines, 467 tests, 9 releases), the table of contents and the lines of Rust per compiler stage |
+| Why native | 1. Cover | The headline counts (22 crates, 129,836 lines, 923 tests, 12 releases), the table of contents and the lines of Rust per compiler stage |
 | | 2. Native objects | 95.3% of the 6,846 objects in 12 example decks are native text, shapes, charts and tables, as a 100% stacked bar per deck |
 | The pipeline | 3. Pipeline | The Mermaid flowchart and the stage table with share-of-code data bars |
-| | 4. Crate layers | Each crate as a box as wide as its code, in eight layers; 69 of 70 dependencies point down, and the sideways one is drawn in red |
+| | 4. Crate layers | Each crate as a box as wide as its code, in eight layers; 84 of 85 dependencies point down, and the sideways one is drawn in red |
 | One box, end to end | 5–8. Parse, Style, Layout, Write | The same two code blocks with different highlighted lines, joined by Morph, and the facts of each stage |
 | | 9. Demo | The rebuild video, the three steps that made it and the rebuild log |
-| Keeping it honest | 10. Round trip | 99.9% of native signatures and all 102 transitions survive decompile and rebuild; 12 of 556 animated slides change |
+| Keeping it honest | 10. Round trip | 94.2% of native signatures and all 102 transitions survive decompile and rebuild; 4 of 556 animated slides change |
 | | 11. Tests and CI | Tests per crate, the steps of the latest CI run on main, and every CI run as a strip of squares |
 | | 12. Build times | Median build time per deck, and time per slide |
-| History and next | 13. Releases | Changelog entries per release by section, and commits per day |
-| | 14. Next | The two most recent releases and the two open gaps as a chevron SmartArt, the build commands, and the close |
+| History and next | 13. Releases | Changelog entries per release by section, and commits per day. "next" is v0.12.0, dated in the changelog but not yet tagged |
+| | 14. Next | v0.11.0, v0.12.0 and the two open gaps as a chevron SmartArt, the build commands, and the close |
 
 ### Design decisions
 
@@ -972,7 +1031,7 @@ The talk has five sections and a slide number on every slide. Every slide has sp
 | Hand-drawn boxes and SVG edges for the crate layers | Box widths encode lines of code and rows encode layers, which a flowchart layout would not keep. |
 | Bars for objects, not time, in the demo's rebuild log | Time hardly changes from step to step; the number of objects is what changes. The note states the time range. |
 | No error bars on the build-time chart | The labels sit at the bar ends, where the whiskers would cross them. The note gives the spread instead: how far the furthest run strays from its deck's median. |
-| Wall-clock time, with the CLI's own timer reported beside it | Wall time is what an engineer waits for. The median difference was 14 ms. The run sampled a one-minute system load of 23.96–25.11. |
+| Wall-clock time, with the CLI's own timer reported beside it | Wall time is what an engineer waits for. The median difference was 14 ms. The run sampled a one-minute system load of 8.73–12.49. |
 | Closing panels enter with `after-previous` | The last slide builds itself without clicks while the speaker takes questions. |
 | Inter for text and Liberation Mono for code, embedded | The slides look the same on any machine, and both fonts are under the SIL Open Font License. |
 
@@ -983,6 +1042,8 @@ The talk has five sections and a slide number on every slide. Every slide has sp
 - **A back edge reshapes a Mermaid layout.** A dashed edge from Decompile back to Parse put the flowchart on two rows. The pipeline runs one way and ends at Decompile; the round trip has its own slide.
 - **The demo times are the CLI's own.** Each rebuild's time comes from the "N slides in X ms" line the CLI prints, so process start is not included; the build-time slide uses wall-clock time and says how much the two differ.
 - **Timings belong to one machine.** Rerunning `fetch_repo_data.py` elsewhere changes the build-time slide. The numbers in the titles follow the data, but read the wording again.
+- **A release is dated before it is tagged.** When `[Unreleased]` in the changelog is empty and the newest dated release has no tag, `talk.js` treats that release as "next" and counts the commits since the last tag as its own. After the tag, the check `the changelog has a release in preparation` stops the build until `[Unreleased]` has entries again.
+- **Words the data cannot give.** The Next slide names what the last release and the next one brought from a short table in `talk.js`. A version missing from the table stops the build, so a rerun after a release asks for new words instead of repeating old ones.
 - **Typography lint checks units.** `lint --typography` reports a number split from its unit, so the machine line joins "32 GB" with a non-breaking space in `talk.js`.
 - **The talk's own round trip.** `verify --native` on this deck loses nothing: every signature, transition and the closing animation come back after decompile and rebuild.
 
@@ -1155,14 +1216,14 @@ Legends are slide objects in a row rather than the chart's own legend, so they m
 - **A letter mark before Arabic percentages.** After Arabic letters, Western digits take the bidi class of Arabic numbers, and the sign moves after the number in reading order. A standalone figure has no letter before it, so it would show the sign on the other side. The Arabic letter mark (U+061C) at the start of the pattern makes both read the same.
 - **No decimals or grouping in chart labels.** OOXML number formats use the viewer's system separators, not the deck's language, so a French label could show a decimal point. Chart labels are whole numbers with format `0`, and units go in the title or subtitle.
 - **Region names outside the charts.** Previews fit category labels on one line, and the Arabic region names are long. Region names are slide text above each small chart, and the categories are only years or two short words.
-- **No tables, no horizontal bars, no chart legends.** The deck uses rows to control the layout of its keys and checks, including their reading direction. The key on slide 3 and the checks on slide 6 are rows, which mirror.
+- **No tables, no horizontal bars, no chart legends.** The deck uses rows to control the layout of its keys and checks, including their reading direction. The key on slide 3 and the checks on slide 6 are rows, which mirror. A native table would mirror too: in a right-to-left deck its first column is on the right, and PowerPoint gets a right-to-left table. The rows are a choice of layout, not a workaround.
 - **Line breaks chosen by the translator.** Long region names in the narrow small-multiple headings break where the locale file puts a `\n`, with `white-space: pre-line`. Each language breaks its own names in a sensible place, and `lint --typography` does not report an unplanned wrap.
 - **One colour per region on every slide.** The seven region colours are fixed by region, not by rank, and were checked for colour-vision separation. The lighter ones always have a direct label or a key with the value.
 
 ### Edge cases
 
 - **Language and direction inherit from the deck.** Use `:lang(ar)` and `:dir(rtl)` to match the edition, and set either attribute on a slide or object to override it.
-- **Some characters are missing from Noto Sans Arabic.** It has no Latin letters, no brackets and no `%` or `−`. The Arabic text avoids them, and the build stops if a translation or a formatted value uses one. Latin text in the Arabic edition, the indicator codes and the licence code, is set in Noto Sans with `class="latin"`.
+- **Some characters are missing from Noto Sans Arabic.** It has no Latin letters, no brackets and no `%` or `−`. The Arabic text avoids them, and the build stops if a translation or a formatted value uses one. Latin text in the Arabic edition, the indicator codes and the licence code, is set in Noto Sans with `class="latin"`. A fallback list, `font-family: "Noto Sans Arabic", "Noto Sans"`, would also find the Latin letters, but Noto Sans Arabic has the full stop and the digits, so `SH.DYN.MORT` and `4.0` would mix the two faces and split into several runs in PowerPoint.
 - **Missing translations.** A key, list item or placeholder missing from `fr.json` or `ar.json` stops the build with its path, for example `locales/ar.json: share.both uses {...}, English uses {...}`.
 - **The World Bank API was unreliable.** On 19 December 2026 most v2 indicator requests returned HTTP 502 or 503. `fetch-wdi.py` retries, can resume from `--cache`, and has `--api data360` for the same values from the Data360 API. The committed file came from Data360.
 - **Region names in sentences.** French and Arabic region names need articles and prepositions that depend on the name. Each region has `name`, `the` and `in` forms in each locale file, and the templates use `{Top}`, `{top}` and `{inTop}`. The Arabic templates are phrased so that no adjective has to agree with a region.
@@ -1307,11 +1368,11 @@ function statusOf(m) {
 
 The reason for 10% is computed and printed on the slide: over the previous 26 periods, all modes together moved by at most 6.0% on a year earlier. If the network's own range ever reaches the limit, the slide says so instead of repeating the reason.
 
-**`p-if` shows a callout only when the rule fires.** There is no `else`, so the exceptions slide has two titles with opposite conditions:
+**`p-if` shows a callout only when the rule fires.** The exceptions slide has two titles. `p-else` on the adjacent sibling gives the second one when there are no exceptions:
 
 ```html
     <h1 p-if="EXCEPTIONS.length > 0">{{ EXCEPTION_TITLE }}</h1>
-    <h1 p-if="EXCEPTIONS.length == 0">No mode moved by more than {{ LIMIT }}% on a year earlier in {{ PERIOD.name }}</h1>
+    <h1 p-else>No mode moved by more than {{ LIMIT }}% on a year earlier in {{ PERIOD.name }}</h1>
 ```
 
 Each small multiple gets a chart callout only when its mode is flagged:
@@ -1332,7 +1393,7 @@ Each small multiple gets a chart callout only when its mode is flagged:
           <td align="right">{{ r.change }}</td>
           <td align="right">{{ r.key === "elizabeth" ? r.times + "×" : r.index + "%" }}</td>
           <td><sparkline values="{{ r.spark }}" color="{{ r.color }}" /></td>
-          <td align="center" bg="{{ r.status.fill }}" color="{{ r.status.ink }}"><b p-if="r.flagged">{{ r.chip }}</b><span p-if="!r.flagged">{{ r.status.label }}</span></td>
+          <td align="center" bg="{{ r.status.fill }}" color="{{ r.status.ink }}"><b p-if="r.flagged">{{ r.chip }}</b><span p-else>{{ r.status.label }}</span></td>
         </tr>
 ```
 
@@ -1709,12 +1770,14 @@ Then rebuild and read every slide again.
 
 A closed panel keeps 104 pt and the open one takes the rest. Each panel's background shape and name keep their `morph-id`s on every slide, and a closed panel's value and sparkline keep theirs while it stays closed, so Morph moves and resizes them. Each closed panel or card links directly to its slide. Select its background, heading or value to open it.
 
-**Kiosk advance.** The deck turns off click advance, so the tabs and the panels are the only way to move:
+**Kiosk advance.** The deck turns off click advance, so the tabs and the panels are the only way to move, and `kiosk="true"` sets PowerPoint's kiosk show type. In a kiosk show PowerPoint takes input only from links and action buttons, and returns to the first slide after five minutes without input. Esc still ends the show:
 
 ```html
 <deck title="Climate indicators explorer" author="presentlib examples" size="16:9" lang="en"
-      advance-on-click="false">
+      advance-on-click="false" kiosk="true">
 ```
+
+No slide advances on a timer, so the deck does not set `show-loop`. Browser playback applies neither setting.
 
 **Reconcile, then derive.** `explorer.js` checks each file before it computes anything. Each carbon dioxide annual mean must be the mean of its twelve monthly means, within the 0.01 that rounding allows. The sea level rate fitted to every 10-day value must agree with the rate the publisher states in the file:
 
@@ -1819,7 +1882,7 @@ Every slide has a source line for its record and the "not an official product" n
 - **New data.** When a new year arrives, a figure can move out of a chart's range, or a ratio can stop being near a whole number. Both stop the build instead of producing a wrong slide. Read every headline after a refresh.
 - **A year in progress.** GISTEMP publishes 2026 month by month. Only complete years are charted; the months published so far appear as a fact, and only the last year may be incomplete.
 - **Category labels count from the first year.** `label-interval="10"` on the carbon dioxide chart labels 1959, 1969 and so on, because the record starts in 1959. Round decades need a series that starts on one, as the temperature record does in 1880. Without `label-interval`, the preview leaves out overlapping labels by itself and PowerPoint picks its own interval.
-- **Keyboard navigation.** `advance-on-click="false"` stops clicks on the stage. The keyboard still moves to the next slide. presentlib does not set PowerPoint's kiosk show type; set it in PowerPoint if the screen has a keyboard.
+- **Keyboard navigation.** `advance-on-click="false"` stops clicks on the stage, but in an ordinary show the keyboard still moves to the next slide. `kiosk="true"` makes PowerPoint ignore it too. Decompile reads the setting back into the `<deck>` attributes; `verify --native` does not compare it, so check it in PowerPoint under Slide Show, Set Up Slide Show.
 - **Round trip.** `verify --native` checks that each slide's Morph transition and advance settings survive a decompile and rebuild. Test the links and the pacing in Slide Show.
 
 ### Adaptation checklist

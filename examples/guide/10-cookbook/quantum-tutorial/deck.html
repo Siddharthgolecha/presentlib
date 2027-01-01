@@ -86,7 +86,7 @@
     <connector from="#how1" to="#how2" from-anchor="right" to-anchor="left" line="subtle" line-width="1.25pt" />
     <connector from="#how2" to="#how3" from-anchor="right" to-anchor="left" line="subtle" line-width="1.25pt" />
     <p class="src" morph-id="footer">Simulated at build time by the deck script. Notation and algorithms follow Nielsen and Chuang (2010) and Grover (1996); full references on slide 12.</p>
-    <p class="pn" morph-id="page">1</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>This deck walks through two small quantum circuits. Every number you will see was computed while the deck was built: the deck script holds the full state vector and applies each gate exactly.</p>
       <p>Part one: two qubits. A Hadamard and a CNOT turn 00 into a Bell state, where each qubit alone is a fair coin but the pair always agrees.</p>
@@ -119,7 +119,7 @@
     </chart>
     <p class="lede" x="496pt" y="412pt" width="432pt">Measured now, q0 reads 0 or 1 at random and q1 always reads 0. Learning q0 tells you nothing new about q1: the two qubits are independent.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): exact state vector, complex amplitudes. Composite systems: Nielsen and Chuang (2010), §2.2.8.</p>
-    <p class="pn" morph-id="page">2</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>We start with both qubits in 0. One convention first: kets and bit strings are written q1 then q0, so q0 is the bit on the right. That is the order Qiskit prints, and the chart uses it too.</p>
       <p>A Hadamard on q0 sends 0 to an equal superposition of 0 and 1. The two-qubit state is now one over root two, 00 plus 01.</p>
@@ -152,7 +152,7 @@
     </chart>
     <p class="lede" x="496pt" y="412pt" width="432pt">Each qubit on its own is now a fair coin, yet the two coins never disagree. 01 and 10 have probability exactly 0.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): exact state vector, complex amplitudes. Bell states: Nielsen and Chuang (2010), §1.3.6.</p>
-    <p class="pn" morph-id="page">3</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>Now the CNOT, with q0 as control and q1 as target. It flips q1 only when q0 is 1. So 00 stays 00, and 01 becomes 11.</p>
       <p>The result is the Bell state phi plus: one over root two, 00 plus 11. The determinant is one half, not zero, so this state cannot be written as a state of q1 times a state of q0. That is entanglement.</p>
@@ -193,7 +193,7 @@
     <math x="496pt" y="418pt" width="432pt" height="28pt" size="13pt">\left\langle \mathrm{ZZ}\right\rangle + \left\langle \mathrm{XX}\right\rangle \le 1 \;\text{ for every separable state}</math>
     <p class="small" x="496pt" y="452pt" width="432pt">For a product state the sum is a<sub>x</sub>b<sub>x</sub> + a<sub>z</sub>b<sub>z</sub> ≤ 1 for Bloch vectors a and b, and mixing cannot raise it. The Bell state reaches 2. Measuring and forgetting the result keeps ZZ but loses XX.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): projective measurement and Pauli expectation values. Entanglement witnesses: Gühne and Tóth (2009).</p>
-    <p class="pn" morph-id="page">4</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>Now measure. Suppose we read q0 first. Half the time it gives 0, and the state collapses to 00; then q1 is 0 with certainty. The other half, 11, and q1 is 1.</p>
       <p>Is that just a shared coin? The table says no. A coin flipped in advance and copied to both qubits reproduces the ZZ agreement, but gives zero XX correlation. The Bell state has both at plus one.</p>
@@ -216,7 +216,7 @@
     <p class="lede" morph-id="note" x="624pt" y="300pt" width="304pt">One Grover iteration is an oracle call and a diffuser. The oracle marks w by flipping its sign; the diffuser turns that sign into amplitude.</p>
     <p class="lede" morph-id="note2" x="624pt" y="372pt" width="304pt">With {{ K_OPT }} oracle calls Grover finds w with probability {{ pct(P_SIM[K_OPT]) }}. A classical search with {{ K_OPT }} lookups, then a guess among the other {{ N - K_OPT }}, succeeds {{ pct(P_CLASSICAL) }} of the time.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js): exact state vector of 8 amplitudes. Algorithm: Grover (1996); Nielsen and Chuang (2010), §6.1.</p>
-    <p class="pn" morph-id="page">5</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>Part two. We have eight items, labelled by three bits, and one of them, 110, is marked. The oracle is a black box that recognises it. The question is how many oracle calls we need.</p>
       <p>Hadamards on all three qubits give the equal superposition. Every bar is one over root eight, about 0.354, so measuring now is a blind guess: 12.5 percent.</p>
@@ -239,7 +239,7 @@
     <p class="lede" morph-id="note" x="624pt" y="300pt" width="304pt">The oracle is a reflection: it multiplies the amplitude of w by −1 and leaves the other seven alone. The mean amplitude falls from {{ fix(bars('uniform').mean.value) }} to {{ fix(bars('oracle 1').mean.value) }}: seven items at {{ fix(bars('oracle 1').rest) }} and one at {{ fix(bars('oracle 1').amp) }}, divided by {{ N }}.</p>
     <p class="lede" morph-id="note2" x="624pt" y="372pt" width="304pt">On its own the oracle has changed nothing you could observe. The diffuser makes the difference visible.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js); the build stops unless this step is exactly a sign flip of 110. Phase oracle: Nielsen and Chuang (2010), §6.1.1.</p>
-    <p class="pn" morph-id="page">6</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>The oracle. Written as gates, it is an X on q0, which maps 110 to 111, a doubly controlled Z, which flips the sign of 111, and the X again.</p>
       <p>The result: the bar for 110 is now negative. Every probability is the same as before, because a sign does not change a squared magnitude. If you measured now, you would still have a 1 in 8 chance.</p>
@@ -262,7 +262,7 @@
     <p class="lede" morph-id="note" x="624pt" y="300pt" width="304pt">The gates are H, X, a controlled-controlled-Z, X and H on every qubit. They make −D: the same reflection times a global phase of −1, which no measurement can see.</p>
     <p class="lede" morph-id="note2" x="624pt" y="372pt" width="304pt">The simulation and the Qiskit code add that phase back (global_phase = π), so these bars show D itself, the inversion about the mean.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js); the build stops unless this step is exactly 2&nbsp;×&nbsp;mean − a and keeps the mean. Inversion about the mean: Grover (1996).</p>
-    <p class="pn" morph-id="page">7</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>The diffuser reflects every amplitude about the mean. An amplitude a becomes two times the mean, minus a.</p>
       <p>The seven unmarked items sit just above the mean, so they drop to about 0.177. The marked item sits far below it, at minus 0.354, so it jumps to 0.884. The mean itself does not move.</p>
@@ -289,7 +289,7 @@
     <p class="small" x="624pt" y="388pt" width="304pt">Same scale as the large bars. The marked bar points down at {{ fix(bars('oracle 2').amp) }}; the seven others stand at {{ fix(bars('oracle 2').rest) }}.</p>
     <p class="lede" morph-id="note2" x="624pt" y="430pt" width="304pt">The other seven items now have small negative amplitudes: the state has turned slightly past w.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js); every step is checked against its closed form before the slide is drawn. Grover (1996); Boyer, Brassard, Høyer and Tapp (1998).</p>
-    <p class="pn" morph-id="page">8</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>Run the iteration again. The oracle flips 110 down to minus 0.884, which drags the mean down to about 0.044.</p>
       <p>Reflect about that mean, and 110 lands at 0.972, while the other seven go slightly negative, to minus 0.088.</p>
@@ -340,7 +340,7 @@
       </tbody>
     </table>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js). Probabilities in bit order q2 q1 q0. Each of the other seven outcomes has probability {{ pct(state.probability(otherThan(circuit.marked)), 2) }}.</p>
-    <p class="pn" morph-id="page">9</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>Here is the whole pipeline on one slide. Three lines of deck script: build the Grover circuit as JSON, simulate it, and take the probabilities.</p>
       <p>The diagram above the chart is drawn from that same JSON, as native shapes. The chart is a native PowerPoint chart, so its data opens in the workbook.</p>
@@ -374,7 +374,7 @@
     <math x="480pt" y="360pt" width="448pt" height="30pt" size="14pt">P_k = \sin^{2}\left((2k+1)\theta\right) \qquad k_{\mathrm{opt}} = \left\lfloor \frac{\pi}{4}\sqrt{N} \right\rfloor = {{ K_OPT }}</math>
     <p class="lede" x="480pt" y="404pt" width="448pt">The simulated chance equals sin²((2k + 1)θ) for every k from 0 to 7, within 10<sup>−12</sup>; the build stops otherwise. At k = 6 it climbs to {{ pct(P_SIM[6], 2) }}, but for three times the oracle calls. Stop at the first peak.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js). Success probability and optimal count: Boyer, Brassard, Høyer and Tapp (1998); Nielsen and Chuang (2010), §6.1.3–6.1.4.</p>
-    <p class="pn" morph-id="page">10</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>Why two? Grover's state never leaves a plane: the marked item w, and s prime, the equal mix of the other seven. It starts at angle theta, about 20.7 degrees, and each iteration turns it by two theta.</p>
       <p>After one iteration it is at 62 degrees; after two, at 103.5, just past w. The chance of w is the sine squared of that angle: 94.5 percent.</p>
@@ -439,7 +439,7 @@ probs = Statevector(grover).probabilities_dict()
       <p class="small">qiskit.qasm3.dumps(grover) exports the circuit as OpenQASM 3. The export leaves out the global phase, which no measurement sees.</p>
     </column>
     <p class="src" morph-id="footer">Qiskit {{ QISKIT.qiskit }} (Javadi-Abhari et al., 2024), Statevector simulation, run by tools/qiskit_check.py with Python {{ QISKIT.python }}. Compared at build time with tutorial.js.</p>
-    <p class="pn" morph-id="page">11</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>The same two circuits in Qiskit. Qiskit writes bit strings with q0 on the right, which is why this deck has used that order from the start.</p>
       <p>The oracle and diffuser are written out gate by gate. Note the global phase of pi on the diffuser: it makes the Qiskit amplitudes match the bars exactly, not just the probabilities.</p>
@@ -489,7 +489,7 @@ probs = Statevector(grover).probabilities_dict()
     <math x="648pt" y="432pt" width="272pt" height="30pt" size="13pt">\sin\theta = \frac{1}{\sqrt{N}}</math>
     <p class="small" x="652pt" y="466pt" width="264pt" color="text">θ = {{ deg(THETA) }} for N = {{ N }}. After k iterations the state is at (2k + 1)θ from s′, the unmarked items.</p>
     <p class="src" morph-id="footer">Simulated at build time by the deck script (tutorial.js). Qiskit results recorded by tools/qiskit_check.py in data/qiskit.json.</p>
-    <p class="pn" morph-id="page">12</p>
+    <p class="pn" morph-id="page"><slide-number /></p>
     <notes>
       <p>The standard references: Nielsen and Chuang for notation and both algorithms; Grover's 1996 paper; Boyer, Brassard, Høyer and Tapp for the exact success probability; Gühne and Tóth for entanglement witnesses; and the OpenQASM 3 and Qiskit papers for the code.</p>
       <p>On the right, the checks that run every time this deck builds. If any of them fails, there is no deck.</p>

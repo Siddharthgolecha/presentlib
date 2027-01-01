@@ -214,15 +214,18 @@
     .hero  { grid-area: hero; border-radius: var(--radius); }
     .gap   { grid-area: gap; }
     .trend { grid-area: trend; }
-    .hero-photo { background-image: url("assets/iss-sunrise-limb.jpg"); background-size: cover; border-radius: var(--radius); }
-    .hero-scrim { background: linear-gradient(to bottom, transparent 25%, navy 85%); border-radius: var(--radius); }
+    .hero-photo {
+      background: linear-gradient(to bottom, transparent 25%, navy 85%), url("assets/iss-sunrise-limb.jpg");
+      background-size: cover;
+      border-radius: var(--radius);
+    }
     .hero-text { padding: 18pt; gap: 4pt; justify-content: end; }
     .hero-text p { color: white; }
     .dumbbell { position: relative; flex: 1; height: 12pt; background: white; border-radius: 6pt; }
     .key-row { gap: 8pt; align-items: center; }
     .key-row p { font-size: 10pt; color: muted; }
     .dumbbell-line { position: absolute; top: 5pt; height: 2pt; background: neutral; }
-    .dumbbell-dot  { position: absolute; top: 1pt; width: 10pt; height: 10pt; border-radius: 5pt; margin-left: -5pt; }
+    .dumbbell-dot  { position: absolute; top: 1pt; width: 10pt; height: 10pt; border-radius: 5pt; }
     .rural-dot { background: teal; }
     .urban-dot { background: navy; }
     .plot { position: relative; flex: 1; border-bottom: 0.75pt solid subtle; margin-left: 40pt; }
@@ -614,7 +617,6 @@
     <box class="together">
       <stack class="hero">
         <box class="hero-photo" alt="Sunrise over Earth's limb, photographed from the International Space Station"></box>
-        <box class="hero-scrim"></box>
         <col class="hero-text">
           <p class="big">{{ heroFigure }}</p>
           <p>{{ heroText }}</p>
@@ -635,8 +637,8 @@
             <p class="bar-name">{{ r.name }}</p>
             <box class="dumbbell">
               <box class="dumbbell-line" style="left: {{ r.rural }}; width: {{ r.span }};"></box>
-              <box class="dumbbell-dot rural-dot" style="left: {{ r.rural }};"></box>
-              <box class="dumbbell-dot urban-dot" style="left: {{ r.urban }};"></box>
+              <box class="dumbbell-dot rural-dot" style="left: calc({{ r.rural }} - 5pt);"></box>
+              <box class="dumbbell-dot urban-dot" style="left: calc({{ r.urban }} - 5pt);"></box>
             </box>
             <p class="bar-value">{{ r.ruralText }}</p>
             <p class="bar-value">{{ r.urbanText }}</p>
@@ -650,7 +652,7 @@
           <box class="grid-line" style="top: 0;"></box>
           <box class="grid-line" style="top: 50%;"></box>
           <p class="grid-label" style="top: -6pt;">100</p>
-          <p class="grid-label" style="top: 50%; margin-top: -6pt;">50</p>
+          <p class="grid-label" style="top: calc(50% - 6pt);">50</p>
           <p class="y-title">% of rural people</p>
           <col class="year-col" p-for="c in ruralSeries">
             <box class="year-bar" height="{{ c.height }}" p-if="c.value !== null"></box>

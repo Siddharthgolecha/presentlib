@@ -12,24 +12,25 @@
   fonts/          Noto Sans (Latin subset) and Noto Sans Arabic, SIL Open Font License
   build.sh        builds, previews and checks all three editions into build/
 
-  Each slide repeats the edition's lang and dir: the deck-level attributes reach the text, but not
-  the :lang() and :dir() selectors in styles.css.
+  The deck sets the edition's lang and dir once. Every slide and object inherits them, including the
+  :lang() and :dir() selectors in styles.css and arabic.css.
 -->
 <deck title="{{ TITLE }}" author="{{ L.deck.author }}" size="16:9" lang="{{ L.lang }}" dir="{{ L.dir }}">
   <script src="deck.js"></script>
   <link rel="stylesheet" href="styles.css" />
   <link p-if="L.code === 'ar'" rel="stylesheet" href="arabic.css" />
 
-  <!-- The source line and page number. The licence code is Latin in every edition. -->
+  <!-- The source line and page number. The licence code is Latin in every edition. The page number
+       is a live slide-number field inside the locale's "{n} of {total}" words. -->
   <component name="page-foot">
     <row class="foot">
       <p class="src" flex="1">{{ SOURCE }} <span class="latin">{{ D.source.licence }}</span></p>
-      <p class="pn">{{ page(n) }}</p>
+      <p class="pn">{{ PAGE.before }}<slide-number />{{ PAGE.between }}<slide-count />{{ PAGE.after }}</p>
     </row>
   </component>
 
   <!-- 1 · The world: under-5 and neonatal rates since 1990, with three figures beside the chart. -->
-  <slide name="trend" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ trend.notes }}">
+  <slide name="trend" notes="{{ trend.notes }}">
     <h1 class="t">{{ trend.title }}</h1>
     <p class="st">{{ trend.subtitle }}</p>
     <row class="body" flex="1">
@@ -57,11 +58,11 @@
         </column>
       </column>
     </row>
-    <page-foot n="1" />
+    <page-foot />
   </slide>
 
   <!-- 2 · Seven regions on one scale, ranked by their latest rate. -->
-  <slide name="regions" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ regions.notes }}">
+  <slide name="regions" notes="{{ regions.notes }}">
     <h1 class="t">{{ regions.title }}</h1>
     <p class="st">{{ regions.subtitle }}</p>
     <row class="minis" flex="1">
@@ -80,11 +81,11 @@
         <p class="lede">{{ f.text }}</p>
       </column>
     </row>
-    <page-foot n="2" />
+    <page-foot />
   </slide>
 
   <!-- 3 · Where children are born against where they die, as two 100% columns. -->
-  <slide name="share" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ shares.notes }}">
+  <slide name="share" notes="{{ shares.notes }}">
     <h1 class="t">{{ shares.title }}</h1>
     <p class="st">{{ shares.subtitle }}</p>
     <row class="body" flex="1">
@@ -115,11 +116,11 @@
         </row>
       </column>
     </row>
-    <page-foot n="3" />
+    <page-foot />
   </slide>
 
   <!-- 4 · The SDG target: economies above it, and one dot for each economy still above it. -->
-  <slide name="target" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ target.notes }}">
+  <slide name="target" notes="{{ target.notes }}">
     <h1 class="t">{{ target.title }}</h1>
     <p class="st">{{ target.subtitle }}</p>
     <row class="body" flex="1">
@@ -151,11 +152,11 @@
         </row>
       </column>
     </row>
-    <page-foot n="4" />
+    <page-foot />
   </slide>
 
   <!-- 5 · Life expectancy since 1990, one small line chart per region on one scale. -->
-  <slide name="life" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ life.notes }}">
+  <slide name="life" notes="{{ life.notes }}">
     <h1 class="t">{{ life.title }}</h1>
     <p class="st">{{ life.subtitle }}</p>
     <row class="minis" flex="1">
@@ -177,11 +178,11 @@
         <p class="lede">{{ f.text }}</p>
       </column>
     </row>
-    <page-foot n="5" />
+    <page-foot />
   </slide>
 
   <!-- 6 · Sources, indicator codes and the reconciliation the build ran. Codes are Latin in every edition. -->
-  <slide name="sources" lang="{{ L.lang }}" dir="{{ L.dir }}" notes="{{ notesSlide.notes }}">
+  <slide name="sources" notes="{{ notesSlide.notes }}">
     <h1 class="t">{{ notesSlide.title }}</h1>
     <p class="st">{{ notesSlide.subtitle }}</p>
     <row class="body" flex="1">
@@ -213,6 +214,6 @@
         <column class="note-item" p-for="n in notesSlide.right"><p class="h">{{ n.h }}</p><p>{{ n.p }}</p></column>
       </column>
     </row>
-    <page-foot n="6" />
+    <page-foot />
   </slide>
 </deck>

@@ -23,7 +23,7 @@ Template expansion runs after `<include>` files are merged and before CSS stylin
 
 - A `<script>` tag
 - A `<component>` or `<template>` definition, or a use of a component, including the built-in ones
-- A `p-for` or `p-if` attribute
+- A `p-for` or `p-if` attribute (`p-else-if` and `p-else` follow a `p-if`)
 - A `{{ ... }}` template expression in text or attributes
 
 Plain static slide decks skip JavaScript initialization entirely.
@@ -159,8 +159,26 @@ error: Script error: JavaScript error: deck.html:25:3: data does not reconcile: 
 
 Key rules for loading data:
 
-- **`loadCSV(path)`** parses CSV text into an array of objects keyed by the header row. Values that parse as numbers are automatically cast to JavaScript numbers. Empty cells remain empty strings `""`.
+- **`loadCSV(path)`** parses CSV text into an array of objects keyed by the header row. Values that parse as numbers are automatically cast to JavaScript numbers. Empty cells remain empty strings `""`. A duplicate header, a row with more fields than the header, or broken quoting stops the build with the file name and the record number, such as `data/internet-use.csv record 1: duplicate header 'year' at columns 2 and 3`.
+- **`loadCSV(path, { strings: [...] })`** keeps the named columns as text. An identifier such as `00412` would otherwise become the number `412`:
+
+  ```js
+  // account_id,region,amount
+  // 00412,North,12.5
+  const accounts = loadCSV("data/accounts.csv", { strings: ["account_id"] });
+  // accounts[0].account_id is "00412"; accounts[0].amount is 12.5
+  ```
+
+  A name that is not a header stops the build: `strings selector 'acount_id' does not match a header`.
 - **`loadJSON(path)`** parses JSON files into structured objects or arrays.
+- **`loadJSONBlock(id)`** parses an inline `<script type="application/json" id="...">` block in the deck, for a few values that do not need their own file. The block never runs as JavaScript. An unknown `id` stops the build with `Unknown JSON data block`, and malformed JSON reports the block's line and column.
+
+  ```html
+  <script type="application/json" id="targets">{ "world": 75, "regions": 7 }</script>
+  <script>
+    export const targets = loadJSONBlock("targets");
+  </script>
+  ```
 - **Paths are relative** to the directory containing the main deck file, even when called from an included partial. Absolute paths and paths containing `..` are rejected by the sandbox.
 - **Top-level declarations are globals.** Top-level `const`, `let`, `var`, and `function` declarations become accessible across all slide expressions. A leading `export ` at the beginning of a line is stripped automatically. Put each `export` on its own line. The example marks the names its slides use with `export`, and leaves it off names such as `profile` and `rows` that only the script reads. Both kinds are globals.
 - **Validate before rendering.** Throw descriptive JavaScript errors during data transformation to halt the build if rows are missing or malformed.
@@ -184,13 +202,13 @@ export const frInt = v => v.toLocaleString("fr-FR", { maximumFractionDigits: 0 }
 Use `{{ expression }}` anywhere in element text or attribute values.
 
 ```html
-<h1>{{ headline(r) }}</h1>
+<p class="fact-note">{{ ordinal(r.rank) }} of {{ ranked.length }} regions</p>
 <p class="panel-value">{{ pct(r.latest) }}</p>
 <stat value="{{ fr(world.latest) }}&nbsp;%" label="Monde" detail="part de la population en {{ LATEST }}" value-size="30" />
 ```
 
 - Expressions evaluate in JavaScript. Results are converted to text. `null` and `undefined` become empty strings. Objects and arrays format as JSON.
-- An expression can call any function the script defines. `headline(r)` returns each region slide's title, a sentence built from that region's figures.
+- An expression can call any function the script defines. `ordinal(r.rank)` turns the rank 5 into `5th`, and `pct(r.latest)` formats a share as `62.8%`.
 - Literal characters around expressions are preserved. In `value="{{ pts(r.gain) }} pts"`, the trailing ` pts` remains plain text, producing `+60.7 pts` on the South Asia slide.
 - Unclosed expressions like `{{ unclosed` are left as literal text without stopping the build.
 - Content inside `<style>` tags is never interpolated. To parameterize styles from data, apply values via element attributes or inline `style` properties.
@@ -205,8 +223,8 @@ The `p-for` attribute repeats its host element once per collection item. The ove
 <column class="panel" p-for="r in [...ranked, world]">
   <p class="panel-name">{{ r.short }}</p>
   <p class="panel-value">{{ pct(r.latest) }}</p>
-  <p class="panel-note" p-if="!r.isFastest">{{ pts(r.gain) }} points since {{ FIRST }}</p>
   <p class="panel-note" p-if="r.isFastest"><b>{{ pts(r.gain) }} points since {{ FIRST }}, the largest rise</b></p>
+  <p class="panel-note" p-else>{{ pts(r.gain) }} points since {{ FIRST }}</p>
   <chart kind="line" height="110pt" categories="{{ yearList }}"
          alt="Internet users in {{ r.name }}, {{ FIRST }} to {{ LATEST }}: {{ pct(r.first) }} rising to {{ pct(r.latest) }}.">
     <series p-for="s in lines(r)" name="{{ s.short }}" color="{{ s.color }}" values="{{ s.values }}" marker="none" />
@@ -227,19 +245,32 @@ The `p-for` attribute repeats its host element once per collection item. The ove
 
 If the expression evaluates to `null`, `undefined`, a string or anything else that is not an array, plain object or number, the build stops with `Unsupported p-for input type`. Invalid loop syntax raises a build error: `Invalid p-for syntax`. Each `p-for` runs at most 5,000 times by default (500 in the Playground), over an array, an object or a number. A longer loop stops the build with `template expansion limit exceeded`. Set `--template-iterations` on `build`, `lint`, `inspect`, `dev` or `verify` to change the limit.
 
-**Loop bindings keep their JavaScript identity.** A template can call an item method or compare an item to a saved object using `===`. This example computes the highlight flag in the deck script alongside the rest of the derived data.
+**Loop bindings keep their JavaScript identity.** The loop variable is the array's own item, not a copy. A template can call an item method, compare an item to a saved object using `===`, or follow a reference from one item to another, even a circular one. This example computes the highlight flag in the deck script alongside the rest of the derived data.
 
-### `p-if`
+### `p-if`, `p-else-if` and `p-else`
 
-The `p-if` attribute conditionally includes the host element when the JavaScript expression evaluates to a truthy value. The overview title has two versions, and the build keeps the one whose condition holds:
+The `p-if` attribute conditionally includes the host element when the JavaScript expression evaluates to a truthy value. The overview title has two versions, and `p-else` on the second keeps it when the first condition fails:
 
 ```html
 <h1 p-if="allRose">Internet use rose in every region since {{ FIRST }}, but {{ laggard.short }} is still {{ num(laggard.gap) }} points below the world</h1>
-<h1 p-if="!allRose">{{ laggard.short }} is {{ num(laggard.gap) }} points below the world average in internet use</h1>
+<h1 p-else>{{ laggard.short }} is {{ num(laggard.gap) }} points below the world average in internet use</h1>
 ```
 
-- When `p-for` and `p-if` appear on the same element, `p-for` executes first. The `p-if` expression can reference the loop variable.
-- There is no `p-else` directive. Use two sibling elements with inverted `p-if` conditions, as the title above and each panel's note (`p-if="!r.isFastest"` and `p-if="r.isFastest"`) do.
+Each region slide's title has five versions. The build keeps the first whose condition holds:
+
+```html
+<h1 p-if="r.isFastest">{{ r.short }} added {{ num(r.gain) }} points since {{ FIRST }}, more than any other region</h1>
+<h1 p-else-if="r.isLeader">{{ r.short }} has the highest internet use of any region: {{ pct(r.latest) }} of people in {{ LATEST }}</h1>
+<h1 p-else-if="r.isLaggard">{{ r.short }} has the lowest internet use, {{ num(r.gap) }} points below the world average</h1>
+<h1 p-else-if="r.gap > 0">{{ r.short }} rose {{ num(r.gain) }} points to {{ pct(r.latest) }}, {{ num(r.gap) }} above the world average</h1>
+<h1 p-else>{{ r.short }} rose {{ num(r.gain) }} points but is still {{ num(r.gap) }} below the world average</h1>
+```
+
+The titles are claims, so their wording stays in the markup where a reviewer reads it, and only the numbers are expressions.
+
+- `p-else-if` and `p-else` must be on the siblings that directly follow the `p-if` element. Whitespace may come between them, but any other element ends the chain. A `p-else` with no `p-if` before it stops the build with `orphan p-else branch (expected an adjacent p-if branch)`.
+- Inside a loop, as in each overview panel's note, the chain is evaluated again for every item.
+- When `p-for` and `p-if` appear on the same element, `p-for` executes first. The `p-if` expression can reference the loop variable. A `p-else` after such an element is evaluated for each item too, so `<li p-for="r in rows" p-if="r.gain > 50">…</li><li p-else>…</li>` writes one item per row, in row order. See [`p-else-if` and `p-else`](../js-templates.md#p-else-if-and-p-else) for branches with loops of their own.
 
 ![Preview of the overview slide: eight small line charts of internet use from 2005 to 2024, one per World Bank region ranked by 2024 and one for the world, each region drawn in its own colour against the grey world line](../images/guide/05-data-driven-decks/regional-overview.png)
 *Slide preview rendered by presentlib: the overview. `p-for` makes the eight panels, the title comes from `laggard`, and `p-if` picks the bold note for the region with the largest rise.*
@@ -251,7 +282,12 @@ Applying `p-for` directly to a `<slide>` generates one complete slide per item i
 ```html
 <!-- One slide per region, in rank order -->
 <slide p-for="r in ranked" name="{{ r.short }}">
-  <h1>{{ headline(r) }}</h1>
+  <!-- The title is a claim, so its wording stays here. The first branch that holds is kept. -->
+  <h1 p-if="r.isFastest">{{ r.short }} added {{ num(r.gain) }} points since {{ FIRST }}, more than any other region</h1>
+  <h1 p-else-if="r.isLeader">{{ r.short }} has the highest internet use of any region: {{ pct(r.latest) }} of people in {{ LATEST }}</h1>
+  <h1 p-else-if="r.isLaggard">{{ r.short }} has the lowest internet use, {{ num(r.gap) }} points below the world average</h1>
+  <h1 p-else-if="r.gap > 0">{{ r.short }} rose {{ num(r.gain) }} points to {{ pct(r.latest) }}, {{ num(r.gap) }} above the world average</h1>
+  <h1 p-else>{{ r.short }} rose {{ num(r.gain) }} points but is still {{ num(r.gap) }} below the world average</h1>
   <p class="lead">{{ r.name }}: internet users went from {{ pct(r.first) }} to {{ pct(r.latest) }} of the population between {{ FIRST }} and {{ LATEST }}, while access to electricity reached {{ pct(r.electricity[1]) }}.</p>
   <row flex="1" gap="26pt">
     <chart kind="line" flex="3" categories="{{ yearLabels }}"
@@ -502,15 +538,15 @@ JavaScript execution is sandboxed to ensure fast, deterministic, and safe builds
 
 - **Component props evaluate as strings:** Passing a boolean expression like `below="{{ r.gap < 0 }}"` passes the string `"true"` or `"false"`. In JavaScript, non-empty strings are truthy, so `"false"` evaluates as true. Use `bind:below="{{ r.gap < 0 }}"` to pass the boolean itself; see [Typed props, object loops and style variables](#typed-props-object-loops-and-style-variables).
 - **A leading `+` is lost.** A prop that parses as a number arrives as a number, so `value="+60.7"` becomes `60.7`. The example appends a unit (`value="{{ pts(r.gain) }} pts"`), which keeps the value a string. A value that starts with the minus sign `−` (U+2212) is not a number, so it stays as written.
-- **Loop items keep their identity.** `item === leader` works inside a loop, and so do item methods ([`p-for`](#p-for)).
+- **Loop items keep their identity.** `item === leader` works inside a loop, and so do item methods and circular references between items ([`p-for`](#p-for)).
 - **Component prop scope.** Use `props.class` for a reserved name and `props.label` when a script variable named `label` already exists.
 - **A misspelt component tag builds as a box.** `<fact-crad>` prints `Undefined component <fact-crad> was lowered as a generic box` and does not fail `--strict`, so read the advisories.
 - **`<script>` belongs on the deck.** A `<script>` inside a `<slide>` still runs, in the same global scope as the others, and prints `<script> inside <slide> has no slide scope. Move it to deck level.`
 - **Paths resolve relative to main deck:** `loadCSV` and `loadJSON` resolve relative to the main deck file directory, regardless of whether the call appears in an included sub-file.
-- **`{{ }}` in `<style>` blocks:** Stylesheets are parsed as static CSS before template evaluation. Interpolation expressions inside `<style>` are not evaluated. Pass dynamic colors or sizes via element attributes or inline `style="..."`.
+- **`{{ }}` in `<style>` blocks:** Stylesheets are parsed as static CSS before template evaluation. Interpolation expressions inside `<style>` are not evaluated. Pass dynamic colors or sizes through [`p-style-vars`](#typed-props-object-loops-and-style-variables), which sets custom properties that the stylesheet reads with `var()`, or through element attributes or inline `style="..."`.
 - **Empty CSV values:** Missing or empty cells in CSV rows parse as empty strings `""` rather than `null` or `0`. Use `Number(r.val) || 0` when performing arithmetic on optional columns.
 - **Loop limit:** A `p-for` over more than 5,000 items, or a number above 5,000, stops the build. Raise the limit with `--template-iterations`, or aggregate the data in the script.
-- **WebAssembly limitations:** The [Playground](../playground.md) and its SDK expand scripts in an isolated worker, with the Playground's tighter limits. The direct `presentlib-wasm` exports do not: `<script>`, `<component>` and `p-*` attributes are `unsupported-script` errors, and `{{ }}` is printed literally with a warning. Static `<template id>` definitions still expand there. Use the CLI, Python or the Playground SDK for data-driven decks.
+- **WebAssembly limitations:** The [Playground](../playground.md) and its SDK expand scripts in an isolated worker, with the Playground's tighter limits. The direct `presentlib-wasm` exports do not: `<script>` and `p-*` attributes are `unsupported-script` errors, and `{{ }}` is printed literally with a warning. Static `<template id>` definitions still expand there, and so do components whose definition and use sites have no `{{ }}`, `bind:` or `p-*`: literal attributes are forwarded to the root and children fill the slots. `fact-card` reads `{{ value }}`, so it needs script expansion. Use the CLI, Python or the Playground SDK for data-driven decks.
 
 ## Debugging with inspect
 
@@ -537,7 +573,8 @@ Each message starts with `error: Script error:`.
 | `Script execution exceeded its time budget` | An infinite loop or heavy computation exceeded the sandbox time limit. | Simplify calculations, pre-process data before compilation, or raise `--script-timeout-ms`. |
 | `template expansion limit exceeded: p-for iteration count` (or `p-for array length`) | A `p-for` ran past the iteration limit. | Aggregate the data in the script, or raise `--template-iterations`. |
 | `Invalid p-for syntax` | The directive was not formatted as `item in expr` or `(item, i) in expr`. | Correct the loop expression syntax. |
-| `JavaScript error: ...: circular reference` | A `p-for` item refers to itself, directly or through another object, so it cannot be copied into the loop. | Keep links between items out of the looped objects, for example in a function such as `lines(r)`. |
+| `JavaScript error: element at deck.html:…: orphan p-else branch (expected an adjacent p-if branch)` | A `p-else` or `p-else-if` does not directly follow a `p-if` sibling. | Move it next to the `p-if` element, or turn it into a `p-if`. |
+| `JavaScript error: ...: data/internet-use.csv record 1: duplicate header ...` | The CSV has a repeated header, a row with more fields than the header, or broken quoting. The record number counts the header as 1. | Fix the file at that record. |
 
 ## See also
 

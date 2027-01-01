@@ -1,11 +1,11 @@
 {
  "source": "tools/make_demo_video.py: presentlib build --png for each step, then a frames deck built the same way, joined with ffmpeg",
- "binary": "presentlib 0.8.0",
+ "binary": "presentlib 0.12.0",
  "video": {
   "file": "media/rebuild-demo.mp4",
   "poster": "media/rebuild-demo-poster.png",
   "seconds": 11.4,
-  "bytes": 179205,
+  "bytes": 181549,
   "width": 960,
   "height": 540,
   "streams": [
@@ -29,10 +29,10 @@
     7,
     8
    ],
-   "ms": 37.2,
+   "ms": 69.0,
    "slides": 1,
    "objects": 1,
-   "terminal": "$ presentlib build step-1.html --strict -o step-1.pptx --png step-1\nwrote step-1.pptx (1 slides in 37.2ms)\nwrote step-1/slide-1.png"
+   "terminal": "$ presentlib build step-1.html --strict -o step-1.pptx --png step-1\nwrote step-1.pptx (1 slides in 69.0ms)\nwrote step-1/slide-1.png"
   },
   {
    "n": 2,
@@ -45,10 +45,10 @@
     10,
     11
    ],
-   "ms": 39.3,
+   "ms": 46.3,
    "slides": 1,
    "objects": 7,
-   "terminal": "$ presentlib build step-2.html --strict -o step-2.pptx --png step-2\nwrote step-2.pptx (1 slides in 39.3ms)\nwrote step-2/slide-1.png"
+   "terminal": "$ presentlib build step-2.html --strict -o step-2.pptx --png step-2\nwrote step-2.pptx (1 slides in 46.3ms)\nwrote step-2/slide-1.png"
   },
   {
    "n": 3,
@@ -61,10 +61,10 @@
     15,
     16
    ],
-   "ms": 37.2,
+   "ms": 36.2,
    "slides": 1,
    "objects": 8,
-   "terminal": "$ presentlib build step-3.html --strict -o step-3.pptx --png step-3\nwrote step-3.pptx (1 slides in 37.2ms)\nwrote step-3/slide-1.png"
+   "terminal": "$ presentlib build step-3.html --strict -o step-3.pptx --png step-3\nwrote step-3.pptx (1 slides in 36.2ms)\nwrote step-3/slide-1.png"
   },
   {
    "n": 4,
@@ -73,10 +73,10 @@
    "changed": [
     4
    ],
-   "ms": 37.7,
+   "ms": 42.2,
    "slides": 1,
    "objects": 11,
-   "terminal": "$ presentlib build step-4.html --strict -o step-4.pptx --png step-4\nwrote step-4.pptx (1 slides in 37.7ms)\nwrote step-4/slide-1.png"
+   "terminal": "$ presentlib build step-4.html --strict -o step-4.pptx --png step-4\nwrote step-4.pptx (1 slides in 42.2ms)\nwrote step-4/slide-1.png"
   },
   {
    "n": 5,
@@ -85,10 +85,10 @@
    "changed": [
     1
    ],
-   "ms": 37.5,
+   "ms": 40.8,
    "slides": 1,
    "objects": 11,
-   "terminal": "$ presentlib build step-5.html --strict -o step-5.pptx --png step-5\nwrote step-5.pptx (1 slides in 37.5ms)\nwrote step-5/slide-1.png"
+   "terminal": "$ presentlib build step-5.html --strict -o step-5.pptx --png step-5\nwrote step-5.pptx (1 slides in 40.8ms)\nwrote step-5/slide-1.png"
   }
  ]
 }

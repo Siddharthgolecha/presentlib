@@ -1,7 +1,7 @@
 # Examples
 
 Run `bash scripts/check-examples.sh` from the repository root to generate the templates and check
-all 60 examples. The script builds 55 decks and checks the [five intentional failures](#guide-examples)
+all 65 example decks. The script builds 60 of them and checks the [five intentional failures](#guide-examples)
 for the expected diagnostics. Keep each deck with its data and assets.
 
 On Windows, start Git Bash with Python 3 on your PATH. Point `PRESENTLIB` at the extracted CLI.
@@ -25,11 +25,11 @@ Each chapter of the [user guide](../docs/guide/index.md) explains its examples a
 | Chapter | Folder | What the examples show |
 |---|---|---|
 | 1. Getting started | [`guide/01-getting-started/`](guide/01-getting-started) | presentlib's own release history as stat cards; deck settings, themes and slide sizes, absolute positions, silent mistakes |
-| 2. Layout and styling | [`guide/02-layout-and-styling/`](guide/02-layout-and-styling) | A World Bank electricity and internet dashboard: flex, grid areas, wrapping and order, aspect ratio, `@media`, theme tokens, variables, gradients, background images; `modern-css.html` adds `@import`, cascade layers, `:has()`, container queries, auto-fit grids, logical spacing, counters, `clip-path` and a rotated group |
+| 2. Layout and styling | [`guide/02-layout-and-styling/`](guide/02-layout-and-styling) | A World Bank electricity and internet dashboard: flex, grid areas, wrapping and order, aspect ratio, `@media`, theme tokens, variables, gradients, background images; `editable-paint.html` and `balanced-title-picture-shadow.html` show diagonal gradients, `background-position`, `text-wrap: balance`, `text-indent`, picture clips and `drop-shadow`; `modern-css.html` adds `@import`, cascade layers, `:has()`, container queries, auto-fit grids, logical spacing, counters, `clip-path` and a rotated group |
 | 3. Content | [`guide/03-content/`](guide/03-content) | Apollo 11: rich text, semantic HTML and widgets, lists, paragraph controls, code, math, image fit and crop, SVG, icons, shape presets, connector routing, Mermaid, video with WebVTT captions and sound cues |
-| 4. Data visualization | [`guide/04-data-visualization/`](guide/04-data-visualization) | Ember electricity, US Census income and Public Health Scotland A&E data: native charts with error bars and log axes, tables, in-cell visuals, ChartEx, SmartArt |
+| 4. Data visualization | [`guide/04-data-visualization/`](guide/04-data-visualization) | Ember electricity, US Census income and Public Health Scotland A&E data: native charts with error bars and log axes, tables, in-cell visuals, ChartEx, SmartArt; `dispatch-review.html` draws a histogram, box-and-whisker plots and a sunburst |
 | 5. Data-driven decks | [`guide/05-data-driven-decks/`](guide/05-data-driven-decks) | Internet use by region: CSV and JSON data, validation, loops, conditions, components and slots, locale number formats; `modules/` adds ES modules, object loops, `bind:` props and `p-style-vars` |
-| 6. Structure and presentation | [`guide/06-structure-and-presentation/`](guide/06-structure-and-presentation) | Artemis II: sections, headers and footers, hidden slides and `start-slide-number`, notes, links, transitions, sound, animation, `presentlib.motion`, Zoom |
+| 6. Structure and presentation | [`guide/06-structure-and-presentation/`](guide/06-structure-and-presentation) | Artemis II: sections, headers and footers, hidden slides and `start-slide-number`, notes, links, transitions, sound, animation, `presentlib.motion`, Zoom; `custom-show.html` links to a named custom show and `kiosk-loop.html` sets kiosk mode and looping |
 | 7. Templates and reuse | [`guide/07-templates-and-reuse/`](guide/07-templates-and-reuse) | UK Major Projects data on a generated corporate template (`.pptx` and `.potx`): placeholders, layouts, slide reuse, decompile |
 | 8. Integration | [`guide/08-integration/`](guide/08-integration) | Ember and IEA data: multi-file decks, extensions, diagram providers, Python, Rust and WebAssembly |
 | 9. Quality and pitfalls | [`guide/09-quality-and-pitfalls/`](guide/09-quality-and-pitfalls) | HadCRUT5 temperatures: lint diagnostics, accessibility, timing and wraps, a CI script |
@@ -43,7 +43,7 @@ Five decks fail lint on purpose and the check expects them to:
 
 | Deck | Shows | Documented in |
 |---|---|---|
-| [`charts_gallery.html`](charts_gallery.html) | All 18 native chart kinds on three slides grouped by job (comparison, change over time, parts and relationships), one per card, each captioned with its markup. Data from NASA GISS, NOAA, the World Bank, Ember, NISTA, Public Health Scotland, Transport for London and this repository's CI history, read from `guide/` | [HTML reference](../docs/html-reference.md) |
+| [`charts_gallery.html`](charts_gallery.html) | All 21 native chart kinds on four slides grouped by job (comparison, change over time, parts and relationships, distributions and hierarchies), one per card, each captioned with its markup. Data from NASA GISS, NOAA, NSIDC, the World Bank, Ember, NISTA, Public Health Scotland, Transport for London and this repository's CI history, read from `guide/` | [HTML reference](../docs/html-reference.md) |
 | [`smartart_gallery.html`](smartart_gallery.html) | All 23 SmartArt layouts grouped by family, the three authoring forms on slide 1, and every quick style and colour scheme, each diagram captioned with its markup. Text from NASA, HM Treasury, NISTA, the National Audit Office, a surface-code paper and this repository; NASA photographs | [HTML reference](../docs/html-reference.md) |
 | [`data_driven.html`](data_driven.html) | A slide generated from `metrics.csv`: solar generation from Ember's Yearly Electricity Data (CC BY 4.0) | [Template reference](../docs/js-templates.md) |
 | [`hello.html`](hello.html) | A theme stylesheet | [CSS reference](../docs/css-reference.md) |
@@ -51,6 +51,17 @@ Five decks fail lint on purpose and the check expects them to:
 | [`transitions/`](transitions) | Every transition, a launch sequence and the presentlib trailer | [Transitions](../docs/transitions.md) |
 | [`diagram-providers/`](diagram-providers) | Mermaid CLI and draw.io diagrams | [Diagram providers](../docs/diagram-providers.md) |
 | [`model3d/`](model3d) | An editable glTF 2.0 cube with a PNG poster, `inspect --native` and `verify --native --fail-on-loss` | [HTML reference](../docs/html-reference.md) |
+
+## SDK examples
+
+These build decks from code instead of HTML, with the same Rust compiler.
+
+| Folder | Shows | Documented in |
+|---|---|---|
+| [`python/`](python/README.md) | The `presentlib` Python package: a quickstart, a showcase of themes, components, charts and tables, and five report workflows beside a python-pptx baseline | [Python SDK](../docs/sdk/python.md) |
+| [`sdk/`](sdk/README.md) | Version 1 SDK requests from Python, Rust, Node.js, TypeScript and the browser worker, with parity and smoke checks | [SDK contract](../docs/sdk/public-contract.md) |
+
+`scripts/check-examples.sh` checks only the HTML decks. Each README says how to run its examples.
 
 ## Test fixtures
 

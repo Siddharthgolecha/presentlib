@@ -27,6 +27,7 @@ const short = (name) => name.replace("presentlib-", "");
 const median = (xs) => { const s = xs.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const day = (iso) => +iso.slice(8, 10) + " " + MONTH[+iso.slice(5, 7) - 1];
+const date = (iso) => day(iso) + " " + iso.slice(0, 4);
 const plural = (n, one, many) => fmt(n) + " " + (n === 1 ? one : many);
 
 // ---------------------------------------------------------------------------------------------
@@ -63,7 +64,7 @@ const STAGES = [
   { name: "SVG writer", crates: ["presentlib-svg"], does: "Exact-layout previews, which the CLI turns into PNG and PDF" },
   { name: "Decompile", crates: ["presentlib-decompile"], does: "Reads a .pptx back into deck.html, styles.css and assets" },
   { name: "IR", crates: ["presentlib-ir"], does: "The typed deck model that every stage passes on" },
-  { name: "Entry points", crates: ["presentlib-cli", "presentlib-py", "presentlib-wasm"], does: "The CLI with build, lint and verify, Python and WebAssembly" },
+  { name: "Entry points", crates: ["presentlib-cli", "presentlib-sdk", "presentlib-py", "presentlib-wasm", "presentlib-node", "presentlib-script-worker"], does: "The CLI, the SDK and its Python, WebAssembly and Node hosts" },
 ].map((s) => Object.assign(s, {
   lines: sum(s.crates.map((n) => crate(n).srcLines)), tests: sum(s.crates.map((n) => tests(crate(n)))),
   list: s.crates.map(short).join(", "),
@@ -72,23 +73,26 @@ check(sum(STAGES.map((s) => s.crates.length)) === CRATES.length &&
   CRATES.every((c) => STAGES.filter((s) => s.crates.includes(c.name)).length === 1), "every crate is in exactly one stage");
 check(sum(STAGES.map((s) => s.lines)) === LINES, "stage lines add up to the workspace");
 
+// The guide's table predates the SDK. presentlib-sdk depends on the PPTX facade and the entry
+// points depend on it, so it sits beside the reverse path; node and script-worker are entry points.
+const NEWER = ["presentlib-sdk", "presentlib-node", "presentlib-script-worker"];
 const LAYERS = [
-  { n: 7, name: "Entry points", crates: ["presentlib-cli", "presentlib-wasm", "presentlib-py"], color: "mint" },
-  { n: 6, name: "Reverse path", crates: ["presentlib-decompile"], color: "plum" },
+  { n: 7, name: "Entry points", crates: ["presentlib-cli", "presentlib-wasm", "presentlib-py", "presentlib-node", "presentlib-script-worker"], color: "mint" },
+  { n: 6, name: "Reverse path, SDK", crates: ["presentlib-decompile", "presentlib-sdk"], color: "plum" },
   { n: 5, name: "PPTX facade", crates: ["presentlib-pptx"], color: "ink" },
   { n: 4, name: "Shape emitters", crates: ["presentlib-pptx-shapes"], color: "ink" },
   { n: 3, name: "Emitters", crates: ["presentlib-pptx-core", "presentlib-svg"], color: "ink" },
-  { n: 2, name: "Input and layout", crates: ["presentlib-parse", "presentlib-layout"], color: "teal" },
-  { n: 1, name: "Engines", crates: ["presentlib-style", "presentlib-script", "presentlib-smartart", "presentlib-diagram", "presentlib-math", "presentlib-charts", "presentlib-fonts"], color: "amber" },
+  { n: 2, name: "Input, layout, charts", crates: ["presentlib-parse", "presentlib-layout", "presentlib-charts"], color: "teal" },
+  { n: 1, name: "Engines", crates: ["presentlib-style", "presentlib-script", "presentlib-smartart", "presentlib-diagram", "presentlib-math", "presentlib-fonts"], color: "amber" },
   { n: 0, name: "Foundation", crates: ["presentlib-ir", "presentlib-xml"], color: "slate" },
 ];
 const layerOf = (name) => LAYERS.find((l) => l.crates.includes(name)).n;
 check(sum(LAYERS.map((l) => l.crates.length)) === CRATES.length, "every crate is in one layer");
 // Every normal dependency, optional ones included, must point to a lower layer. Dev-dependencies
-// are exempt, as the architecture guide says. The guide's table has no row for presentlib-fonts:
-// it depends on ir and charts depends on it, so with fonts among the engines one edge runs
-// sideways. That edge is listed here; any other sideways or upward edge stops the build.
-const SIDEWAYS = ["presentlib-charts -> presentlib-fonts"];
+// are exempt, as the architecture guide says. The guide puts math and fonts among the engines,
+// which depend on layer 0 only, but math now measures equations with the bundled fonts, so one
+// edge runs sideways. That edge is listed here; any other sideways or upward edge stops the build.
+const SIDEWAYS = ["presentlib-math -> presentlib-fonts"];
 const EDGES = [];
 CRATES.forEach((c) => c.deps.filter((d) => d.kind === "normal").forEach((d) => {
   const e = { from: c.name, to: d.name, optional: d.optional, id: c.name + " -> " + d.name };
@@ -160,6 +164,8 @@ check(LOST <= SIG && TRANS_KEPT <= TRANS && ANIM_KEPT <= ANIM, "kept counts are 
 const LOSS_KINDS = [
   { match: (k) => k.startsWith("roundRect corner-radius="), one: "rounded corner", many: "rounded corners", short: "corner radii" },
   { match: (k) => k === "smartArt picture", one: "SmartArt picture", many: "SmartArt pictures", short: "SmartArt pictures" },
+  { match: (k) => k.startsWith("custGeom path"), one: "freeform path command", many: "freeform path commands", short: "freeform path commands" },
+  { match: (k) => k.startsWith("animEffect ") || k.startsWith("cTn "), one: "animation effect setting", many: "animation effect settings", short: "animation effect settings" },
 ];
 const andList = (xs) => xs.length < 3 ? xs.join(" and ") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
 const LOSSES = LOSS_KINDS.map((kind) => {
@@ -175,8 +181,11 @@ check(sum(LOSSES.map((l) => l.n)) === LOST, "every lost signature is one of the 
 // "3 rounded corners, with radii of 12.91pt and 22.31pt, in the Content deck and 7 SmartArt pictures in …"
 const LOSS_TEXT = LOSSES.length ? andList(LOSSES.map((l) => l.text)) : "nothing";
 const LOSS_SHORT = andList(LOSSES.map((l) => l.short));
-check(RT.filter((r) => r.animatedSlidesKept < r.animatedSlides).every((r) => /film|Annual review/.test(r.label)),
-  "the animated slides that change are all in the films and the annual review, as the notes say");
+// The Next slide's chevron has room for a count, not the list: "443 signatures in 3 decks".
+const LOSS_DECKS = RT.filter((r) => r.lost).length;
+const LOSS_ITEM = `${fmt(LOST)} ${LOST === 1 ? "signature" : "signatures"} in ${LOSS_DECKS} ${LOSS_DECKS === 1 ? "deck" : "decks"}`;
+// The decks whose animated slides change, named in the notes: "the Launch film and Escape Velocity film".
+const ANIM_DECKS = andList(RT.filter((r) => r.animatedSlidesKept < r.animatedSlides).map((r) => "the " + r.label));
 const roundTrip = memo(() => RT.slice().sort((a, b) => b.signatures - a.signatures).map((r) => ({
   label: r.label, slides: r.slides, sig: fmt(r.signatures), lost: r.lost ? fmt(r.lost) : "none",
   trans: r.transitions ? `${r.transitionsKept} of ${r.transitions}` : "none",
@@ -189,8 +198,11 @@ const roundTrip = memo(() => RT.slice().sort((a, b) => b.signatures - a.signatur
 const timing = memo(() => {
   const rows = DECKS.slice().sort((a, b) => b.ms - a.ms);   // the slowest at the bottom of the chart
   check(rows.every((d) => !d.label.includes(",")), "deck labels have no commas");
-  const top = Math.ceil(Math.max(...rows.map((d) => d.ms)) / 250) * 250;
-  return {
+  // At most eight gridlines: the step grows from 250 ms as the slowest deck gets slower.
+  const slowestMs = Math.max(...rows.map((d) => d.ms));
+  const step = [250, 500, 1000, 2000, 5000].find((st) => slowestMs / st <= 8) || 10000;
+  const top = Math.ceil(slowestMs / step) * step;
+  return { step,
     categories: rows.map((d) => `${d.label} (${d.slides})`).join(", "),
     values: rows.map((d) => d.ms.toFixed(0)).join(", "),
     top, alt: "Median build time per deck in milliseconds: " + rows.slice().reverse().map((d) => `${d.label} ${d.ms.toFixed(0)}`).join(", ") + ".",
@@ -298,6 +310,13 @@ const mostTested = CRATES.reduce((a, b) => (tests(b) > tests(a) ? b : a));
 const untested = CRATES.filter((c) => tests(c) === 0).map((c) => short(c.name));
 
 const RUN = CI.latestMain;
+// The workspace job runs the build, the tests and the example checks; other jobs run beside it.
+const JOB = "Rust workspace and CLI";
+const JOB_STEPS = CI.steps.filter((s) => s.job === JOB);
+check(JOB_STEPS.length > 0, "the latest run on main has the " + JOB + " job");
+const OTHER_JOBS = [...new Set(CI.steps.map((s) => s.job))].filter((j) => j !== JOB)
+  .map((j) => ({ name: j, s: sum(CI.steps.filter((s) => s.job === j).map((s) => s.seconds || 0)) }));
+const OTHER_JOBS_NOTE = OTHER_JOBS.length ? andList(OTHER_JOBS.map((j) => `${j.name} (${j.s} s)`)) + (OTHER_JOBS.length === 1 ? " runs" : " run") + " beside it." : "";
 const STEP_GROUPS = [
   { name: "cargo test", re: /cargo test/, color: "teal" },
   { name: "clippy", re: /cargo clippy/, color: "ink" },
@@ -308,7 +327,7 @@ const STEP_GROUPS = [
 ];
 const ciSteps = memo(() => {
   const groups = STEP_GROUPS.map((g) => Object.assign({ s: 0 }, g));
-  CI.steps.forEach((s) => { groups.find((g) => g.re.test(s.name)).s += s.seconds || 0; });
+  JOB_STEPS.forEach((s) => { groups.find((g) => g.re.test(s.name)).s += s.seconds || 0; });
   const total = sum(groups.map((g) => g.s));
   check(total <= RUN.seconds, "CI steps fit inside the run");
   let x = 520;
@@ -319,14 +338,17 @@ const ciSteps = memo(() => {
   }) };
 });
 const TEST_SECONDS = ciSteps().groups.find((g) => g.name === "cargo test").s;
+// One column of squares per day with runs, three across, in 408 pt: the pitch shrinks as days are added.
 const ciHistory = memo(() => {
   const days = [...new Set(CI.runs.map((r) => r.date))];
+  const slot = Math.min(39, 408 / days.length), pitch = Math.min(9, Math.floor((slot - 3) / 3));
+  check(pitch >= 5, "the CI strip has room for every day");
   let x = 520;
-  const cols = days.map((d) => {
+  const cols = days.map((d, i) => {
     const runs = CI.runs.filter((r) => r.date === d);
-    const out = { d, label: day(d), x: r1(x), cells: runs.map((r, j) => ({ x: r1(x + (j % 3) * 9), y: 448 - Math.floor(j / 3) * 9,
+    const out = { d, label: slot >= 36 || i % 2 === 0 ? day(d) : "", x: r1(x), size: pitch - 2, cells: runs.map((r, j) => ({ x: r1(x + (j % 3) * pitch), y: 448 - Math.floor(j / 3) * pitch,
       color: r.conclusion === "success" ? "teal" : r.conclusion === "failure" ? "coral" : "slate" })) };
-    x += 27 + 12;
+    x += slot;
     return out;
   });
   return cols;
@@ -347,26 +369,39 @@ const worstDay = memo(() => {
 // Releases
 // ---------------------------------------------------------------------------------------------
 const KINDS = [
+  { key: "SDK preview", name: "SDK preview", color: "plum" },
   { key: "Added", name: "Added", color: "teal" },
   { key: "Changed", name: "Changed", color: "mint" },
   { key: "Fixed", name: "Fixed", color: "ink" },
   { key: "Security", name: "Security", color: "amber" },
   { key: "Breaking Changes", name: "Breaking", color: "coral" },
 ];
-const REL = RL.releases.slice().reverse();   // oldest first
-const SHIPPED = REL.filter((r) => r.date);
-const NEXT = REL.find((r) => r.version === "Unreleased");
-REL.forEach((r) => Object.keys(r.entries).forEach((key) => check(KINDS.some((kd) => kd.key === key), "changelog section " + key)));
 const entries = (r) => sum(Object.values(r.entries));
+const ALL = RL.releases.slice().reverse();   // oldest first
+// The next release is the Unreleased section when it has entries. A release is dated in the
+// changelog before its tag is pushed, so when Unreleased is empty, a newest release without a tag
+// is the next one; its commits are the ones since the last tag.
+const UNRELEASED = ALL.find((r) => r.version === "Unreleased");
+const NEWEST = ALL.filter((r) => r.date).pop();
+const NEXT = UNRELEASED && entries(UNRELEASED) ? UNRELEASED
+  : !NEWEST.tag ? Object.assign(NEWEST, { commits: UNRELEASED ? UNRELEASED.commits : null }) : null;
+check(NEXT, "the changelog has a release in preparation");
+const REL = ALL.filter((r) => r !== UNRELEASED || r === NEXT);
+const SHIPPED = REL.filter((r) => r.date && r !== NEXT);
+const NEXT_NAME = NEXT === UNRELEASED ? "the unreleased changelog" : "v" + NEXT.version;
+REL.forEach((r) => Object.keys(r.entries).forEach((key) => check(KINDS.some((kd) => kd.key === key), "changelog section " + key)));
 const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const SPAN = daysBetween(SHIPPED[0].date, SHIPPED[SHIPPED.length - 1].date) + 1;
 check(SHIPPED.every((r, i) => i === 0 || r.date >= SHIPPED[i - 1].date), "releases are in date order");
 const releaseChart = memo(() => ({
-  categories: REL.map((r) => (r.version === "Unreleased" ? "next" : r.version)).join(", "),
+  categories: REL.map((r) => (r === NEXT ? "next" : r.version)).join(", "),
   series: KINDS.map((kd) => ({ kd, values: REL.map((r) => r.entries[kd.key] || 0).join(", ") })),
   top: Math.ceil(Math.max(...REL.map(entries)) / 10) * 10,
   alt: "Changelog entries per release: " + REL.map((r) => `${r.version} ${entries(r)}`).join(", ") + ".",
 }));
+// Two releases on one day need a second label row, so the bars move up to make room.
+const TWO_RELEASE_ROWS = SHIPPED.some((r, i) => i > 0 && r.date === SHIPPED[i - 1].date);
+const COMMIT_BASE = TWO_RELEASE_ROWS ? 462 : 472;
 const commitDays = memo(() => {
   const days = Object.keys(RL.commitsByDay).sort(), first = days[0];
   const last = SHIPPED[SHIPPED.length - 1].date > days[days.length - 1] ? SHIPPED[SHIPPED.length - 1].date : days[days.length - 1];
@@ -376,12 +411,26 @@ const commitDays = memo(() => {
   for (let i = 0; i < n; i++) {
     const d = new Date(Date.parse(first) + i * 864e5).toISOString().slice(0, 10), c = RL.commitsByDay[d] || 0;
     const rels = SHIPPED.filter((r) => r.date === d).map((r) => r.version);
-    out.push({ d, label: day(d), c, x: r1(44 + i * slot), w: r1(slot - 6), h: r1(Math.max(c / top * 54, c ? 1.5 : 0)), rels: rels.join(", ") });
+    // Narrow slots show the month only on the first day and on the first of a month.
+    const label = slot >= 36 || i === 0 || d.endsWith("-01") ? day(d) : String(+d.slice(8, 10));
+    out.push({ d, label, c, x: r1(44 + i * slot), w: r1(slot - 6), h: r1(Math.max(c / top * (TWO_RELEASE_ROWS ? 46 : 54), c ? 1.5 : 0)), rels });
   }
   return out;
 });
+// One line per release under its day, so two releases on one day stack instead of wrapping.
+const releaseLabels = memo(() => commitDays().flatMap((c) => c.rels.map((v, j) => ({ x: c.x, w: c.w, y: (TWO_RELEASE_ROWS ? 479 : 490) + j * 11, v }))));
 const busiest = SHIPPED.filter((r) => r.commits).reduce((a, b) => (b.commits > a.commits ? b : a));
 const FIXES_NEXT = NEXT.entries.Fixed || 0;
+// New features: the Added section and the SDK preview. The Releases title says "mostly new features".
+const ADDED_NEXT = (NEXT.entries.Added || 0) + (NEXT.entries["SDK preview"] || 0);
+check(ADDED_NEXT * 2 > entries(NEXT), "most of the next release's changelog entries are new features");
+// What the last release and the next one brought, for the Next slide, in a few words each.
+const HEADLINES = {
+  "0.11.0": "3D models, captions and modern CSS",
+  "0.12.0": "An SDK preview and " + (NEXT.entries.Added || 0) + " additions",
+};
+const LAST = SHIPPED[SHIPPED.length - 1];
+check(HEADLINES[LAST.version] && HEADLINES[NEXT.version], "the Next slide has words for v" + LAST.version + " and " + NEXT_NAME);
 const BREAKING = sum(SHIPPED.map((r) => r.entries["Breaking Changes"] || 0));
 const LAST_BREAKING = SHIPPED.filter((r) => r.entries["Breaking Changes"]).pop();
 const AFTER_BREAKING = SHIPPED[SHIPPED.indexOf(LAST_BREAKING) + 1];
@@ -403,8 +452,10 @@ const SECTIONS = [
 // ---------------------------------------------------------------------------------------------
 const layerRows = memo(() => {
   const X0 = 150, W = 560, GAP = 6, MIN = 46;
+  // A box is never narrower than its name on one line, nor than MIN.
+  const least = (n) => Math.max(MIN, short(n).length * 5.6 + 10);
   // One scale for every row: the widest row, with minimum widths, fits in W.
-  const widthAt = (s) => Math.max(...LAYERS.map((l) => sum(l.crates.map((n) => Math.max(MIN, crate(n).srcLines * s))) + GAP * (l.crates.length - 1)));
+  const widthAt = (s) => Math.max(...LAYERS.map((l) => sum(l.crates.map((n) => Math.max(least(n), crate(n).srcLines * s))) + GAP * (l.crates.length - 1)));
   let s = W / 26000;
   while (widthAt(s) > W) s *= 0.98;
   const boxes = {};
@@ -412,7 +463,7 @@ const layerRows = memo(() => {
     let x = X0;
     const y = 88 + i * 52;
     const items = l.crates.map((n) => {
-      const c = crate(n), w = r1(Math.max(MIN, c.srcLines * s));
+      const c = crate(n), w = r1(Math.max(least(n), c.srcLines * s));
       const b = { c, name: short(n), x: r1(x), y, w, h: 34, v: k(c.srcLines), color: l.color, ink: l.color === "mint" || l.color === "amber" ? "text" : "white" };
       boxes[n] = b;
       x += w + GAP;
@@ -434,6 +485,9 @@ const layerRows = memo(() => {
 const biggest = CRATES.reduce((a, b) => (b.srcLines > a.srcLines ? b : a));
 const WRITER = STAGES.find((st) => st.name === "PPTX writer");
 const IR_DEPENDENTS = dependents("presentlib-ir");
+const NOT_IR = CRATES.filter((c) => c.name !== "presentlib-ir" && !EDGES.some((e) => e.from === c.name && e.to === "presentlib-ir")).map((c) => short(c.name));
+const NOT_IR_NOTE = `Only ${NOT_IR.join(" and ")} ${NOT_IR.length === 1 ? "does" : "do"} not.`;
+check(NEWER.every((n) => crate(n)), "the crates newer than the guide's table are in the workspace");
 const OPTIONAL = EDGES.filter((e) => e.optional);
 
 // ---------------------------------------------------------------------------------------------

@@ -2,8 +2,8 @@
    the Arabic face for the Arabic edition only.
 
    Type is Noto Sans, subset to Latin, under the SIL Open Font License (fonts/OFL-NotoSans.txt) and
-   embedded in each .pptx. Every slide carries the edition's lang and dir, so :dir(rtl) mirrors the
-   rows. Region colours follow the region on every slide, in a fixed order checked for colour-vision
+   embedded in each .pptx. Every slide inherits the edition's lang and dir from the deck, so
+   :dir(rtl) mirrors the rows. Region colours follow the region on every slide, in a fixed order checked for colour-vision
    separation. */
 @font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Regular.ttf"); font-weight: normal; }
 @font-face { font-family: "Noto Sans"; src: url("fonts/NotoSans-Bold.ttf"); font-weight: bold; }

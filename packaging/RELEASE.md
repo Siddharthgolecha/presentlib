@@ -3,11 +3,11 @@
 ## Before tagging
 
 Use GitHub Actions → **Release candidate** → **Run workflow** and choose
-`release/v0.11.0`. The workflow must exist on the default branch. From a checkout
+`release/v0.12.0`. The workflow must exist on the default branch. From a checkout
 of the candidate, the equivalent commands are:
 
 ```sh
-gh workflow run release-candidate.yml --ref release/v0.11.0
+gh workflow run release-candidate.yml --ref release/v0.12.0
 gh run list --workflow release-candidate.yml --limit 3
 ```
 
@@ -38,10 +38,10 @@ and creates no tag or public release.
 
 ## After approval
 
-1. Tag the verified SHA with an annotated tag (`v0.11.0`) and push
+1. Tag the verified SHA with an annotated tag (`v0.12.0`) and push
    that tag. The Docs workflow builds the tagged site.
 2. From the downloaded directory, run
-   `gh release create v0.11.0 --repo Siddharthgolecha/presentlib --verify-tag --draft --title "Presentlib v0.11.0" --notes-file notes.md presentlib-*.tar.gz presentlib-*.zip presentlib-*.pkg presentlib-*.exe presentlib-*.deb presentlib-*.rpm SHA256SUMS`.
+   `gh release create v0.12.0 --repo Siddharthgolecha/presentlib --verify-tag --draft --title "Presentlib v0.12.0" --notes-file notes.md presentlib-*.tar.gz presentlib-*.zip presentlib-*.pkg presentlib-*.exe presentlib-*.deb presentlib-*.rpm SHA256SUMS`.
    Inspect the draft, check the downloads against SHA256SUMS and publish it.
    Use the tested archives unchanged. Publishing triggers release-note sync.
 3. Once both Mac URLs work, update the version and both SHA-256 values in
@@ -62,7 +62,7 @@ artifacts and update the checksums after any signing step.
 
 ## Native editability checks
 
-For v0.11, keep PowerPoint-authored references separate from Presentlib-generated
+From v0.11 on, keep PowerPoint-authored references separate from Presentlib-generated
 round-trip tests. Save references containing a filled and stroked freeform with
 straight and Bézier segments, a rotated group with an attached connector, a
 video with selectable WebVTT tracks, and two embedded 3D models with default

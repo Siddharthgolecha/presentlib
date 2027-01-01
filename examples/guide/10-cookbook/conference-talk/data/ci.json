@@ -1,6 +1,6 @@
 {
  "source": "gh run list -R Siddharthgolecha/presentlib --workflow ci.yml --json databaseId,conclusion,createdAt,startedAt,updatedAt,headBranch,event; gh run view <id> --json jobs",
- "retrieved": "2026-12-19",
+ "retrieved": "2027-01-01",
  "runs": [
   {
    "id": 48148929770,
@@ -433,27 +433,441 @@
    "event": "push",
    "conclusion": "success",
    "seconds": 273.0
+  },
+  {
+   "id": 50751718564,
+   "date": "2026-12-21",
+   "created": "2026-12-21T07:29:57Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 76.0
+  },
+  {
+   "id": 50752177952,
+   "date": "2026-12-21",
+   "created": "2026-12-21T07:33:00Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 77.0
+  },
+  {
+   "id": 50752276667,
+   "date": "2026-12-21",
+   "created": "2026-12-21T07:33:42Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 96.0
+  },
+  {
+   "id": 50752586337,
+   "date": "2026-12-21",
+   "created": "2026-12-21T07:35:52Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 263.0
+  },
+  {
+   "id": 50753464437,
+   "date": "2026-12-21",
+   "created": "2026-12-21T07:42:08Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 404.0
+  },
+  {
+   "id": 50754406558,
+   "date": "2026-12-21",
+   "created": "2026-12-21T07:48:47Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 362.0
+  },
+  {
+   "id": 50754999788,
+   "date": "2026-12-21",
+   "created": "2026-12-21T07:52:58Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 348.0
+  },
+  {
+   "id": 50756080125,
+   "date": "2026-12-21",
+   "created": "2026-12-21T08:00:41Z",
+   "branch": "merge/v0.9.0",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 397.0
+  },
+  {
+   "id": 50766483847,
+   "date": "2026-12-21",
+   "created": "2026-12-21T09:07:14Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 349.0
+  },
+  {
+   "id": 50774049474,
+   "date": "2026-12-21",
+   "created": "2026-12-21T09:51:00Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 295.0
+  },
+  {
+   "id": 50787738618,
+   "date": "2026-12-21",
+   "created": "2026-12-21T11:11:37Z",
+   "branch": "docs/homebrew-install",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 279.0
+  },
+  {
+   "id": 50796295034,
+   "date": "2026-12-21",
+   "created": "2026-12-21T12:03:01Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 332.0
+  },
+  {
+   "id": 50797844296,
+   "date": "2026-12-21",
+   "created": "2026-12-21T12:12:04Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 351.0
+  },
+  {
+   "id": 50801269088,
+   "date": "2026-12-21",
+   "created": "2026-12-21T12:31:50Z",
+   "branch": "docs/quickstart-brew-skill",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 291.0
+  },
+  {
+   "id": 51087243907,
+   "date": "2026-12-22",
+   "created": "2026-12-22T14:50:01Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 351.0
+  },
+  {
+   "id": 51672893918,
+   "date": "2026-12-24",
+   "created": "2026-12-24T21:48:23Z",
+   "branch": "fix/reserve-template-layout-ids",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 91.0
+  },
+  {
+   "id": 51763084678,
+   "date": "2026-12-25",
+   "created": "2026-12-25T09:28:44Z",
+   "branch": "codex/picture-mask-warning",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 63.0
+  },
+  {
+   "id": 52013519893,
+   "date": "2026-12-26",
+   "created": "2026-12-26T21:48:01Z",
+   "branch": "fix/reserve-template-layout-ids",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 84.0
+  },
+  {
+   "id": 52014072123,
+   "date": "2026-12-26",
+   "created": "2026-12-26T21:52:51Z",
+   "branch": "fix/reserve-template-layout-ids",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 42.0
+  },
+  {
+   "id": 52014314304,
+   "date": "2026-12-26",
+   "created": "2026-12-26T21:55:01Z",
+   "branch": "fix/reserve-template-layout-ids",
+   "event": "pull_request",
+   "conclusion": "failure",
+   "seconds": 97.0
+  },
+  {
+   "id": 52014683490,
+   "date": "2026-12-26",
+   "created": "2026-12-26T21:58:23Z",
+   "branch": "fix/reserve-template-layout-ids",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 322.0
+  },
+  {
+   "id": 52016166225,
+   "date": "2026-12-26",
+   "created": "2026-12-26T22:10:57Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 404.0
+  },
+  {
+   "id": 52016605825,
+   "date": "2026-12-26",
+   "created": "2026-12-26T22:14:49Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 55.0
+  },
+  {
+   "id": 52016739646,
+   "date": "2026-12-26",
+   "created": "2026-12-26T22:15:56Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 68.0
+  },
+  {
+   "id": 52018792255,
+   "date": "2026-12-26",
+   "created": "2026-12-26T22:33:41Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 277.0
+  },
+  {
+   "id": 52019592585,
+   "date": "2026-12-26",
+   "created": "2026-12-26T22:40:48Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 316.0
+  },
+  {
+   "id": 52107052476,
+   "date": "2026-12-27",
+   "created": "2026-12-27T12:15:40Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 283.0
+  },
+  {
+   "id": 52107772730,
+   "date": "2026-12-27",
+   "created": "2026-12-27T12:21:44Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 345.0
+  },
+  {
+   "id": 52109628933,
+   "date": "2026-12-27",
+   "created": "2026-12-27T12:37:31Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 301.0
+  },
+  {
+   "id": 52109871197,
+   "date": "2026-12-27",
+   "created": "2026-12-27T12:39:40Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 319.0
+  },
+  {
+   "id": 52111365845,
+   "date": "2026-12-27",
+   "created": "2026-12-27T12:52:33Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 338.0
+  },
+  {
+   "id": 52112030982,
+   "date": "2026-12-27",
+   "created": "2026-12-27T12:58:27Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 367.0
+  },
+  {
+   "id": 52270413937,
+   "date": "2026-12-28",
+   "created": "2026-12-28T09:54:07Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 256.0
+  },
+  {
+   "id": 52278052942,
+   "date": "2026-12-28",
+   "created": "2026-12-28T10:41:44Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 301.0
+  },
+  {
+   "id": 52293111646,
+   "date": "2026-12-28",
+   "created": "2026-12-28T12:16:55Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 212.0
+  },
+  {
+   "id": 52293534269,
+   "date": "2026-12-28",
+   "created": "2026-12-28T12:19:27Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "failure",
+   "seconds": 208.0
+  },
+  {
+   "id": 52294390126,
+   "date": "2026-12-28",
+   "created": "2026-12-28T12:24:39Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 318.0
+  },
+  {
+   "id": 52586978005,
+   "date": "2026-12-29",
+   "created": "2026-12-29T18:34:19Z",
+   "branch": "release/v0.11.0",
+   "event": "workflow_dispatch",
+   "conclusion": "failure",
+   "seconds": 182.0
+  },
+  {
+   "id": 52588210544,
+   "date": "2026-12-29",
+   "created": "2026-12-29T18:41:09Z",
+   "branch": "release/v0.11.0",
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "seconds": 345.0
+  },
+  {
+   "id": 52824352846,
+   "date": "2026-12-30",
+   "created": "2026-12-30T19:32:50Z",
+   "branch": "release/v0.11.0",
+   "event": "workflow_dispatch",
+   "conclusion": "cancelled",
+   "seconds": 4601.0
+  },
+  {
+   "id": 52827173346,
+   "date": "2026-12-30",
+   "created": "2026-12-30T19:49:31Z",
+   "branch": "release/v0.11.0",
+   "event": "workflow_dispatch",
+   "conclusion": "success",
+   "seconds": 12932.0
+  },
+  {
+   "id": 52829924562,
+   "date": "2026-12-30",
+   "created": "2026-12-30T20:05:56Z",
+   "branch": "release/v0.11.0",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 11977.0
+  },
+  {
+   "id": 52918644712,
+   "date": "2026-12-31",
+   "created": "2026-12-31T06:49:26Z",
+   "branch": "release/v0.11.0",
+   "event": "pull_request",
+   "conclusion": "success",
+   "seconds": 402.0
+  },
+  {
+   "id": 52921427628,
+   "date": "2026-12-31",
+   "created": "2026-12-31T07:11:17Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 457.0
+  },
+  {
+   "id": 52921992534,
+   "date": "2026-12-31",
+   "created": "2026-12-31T07:15:34Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 349.0
+  },
+  {
+   "id": 52933022746,
+   "date": "2026-12-31",
+   "created": "2026-12-31T08:39:40Z",
+   "branch": "main",
+   "event": "push",
+   "conclusion": "success",
+   "seconds": 379.0
   }
  ],
  "latestMain": {
-  "id": 50070049109,
-  "date": "2026-12-17",
-  "created": "2026-12-17T13:59:50Z",
+  "id": 52933022746,
+  "date": "2026-12-31",
+  "created": "2026-12-31T08:39:40Z",
   "branch": "main",
   "event": "push",
   "conclusion": "success",
-  "seconds": 273.0
+  "seconds": 379.0
  },
  "steps": [
   {
    "job": "Rust workspace and CLI",
    "name": "Set up job",
-   "seconds": 2.0
+   "seconds": 3.0
   },
   {
    "job": "Rust workspace and CLI",
    "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
-   "seconds": 1.0
+   "seconds": 5.0
   },
   {
    "job": "Rust workspace and CLI",
@@ -463,32 +877,32 @@
   {
    "job": "Rust workspace and CLI",
    "name": "Install native dependencies",
-   "seconds": 13.0
+   "seconds": 10.0
   },
   {
    "job": "Rust workspace and CLI",
    "name": "Run dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1",
-   "seconds": 3.0
+   "seconds": 11.0
   },
   {
    "job": "Rust workspace and CLI",
    "name": "Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
-   "seconds": 28.0
+   "seconds": 26.0
   },
   {
    "job": "Rust workspace and CLI",
    "name": "Run cargo fmt --all -- --check",
-   "seconds": 2.0
+   "seconds": 4.0
   },
   {
    "job": "Rust workspace and CLI",
    "name": "Run cargo clippy --workspace --all-targets --locked -- -D warnings",
-   "seconds": 46.0
+   "seconds": 16.0
   },
   {
    "job": "Rust workspace and CLI",
    "name": "Run cargo test --workspace --locked --no-fail-fast",
-   "seconds": 100.0
+   "seconds": 109.0
   },
   {
    "job": "Rust workspace and CLI",
@@ -498,7 +912,7 @@
   {
    "job": "Rust workspace and CLI",
    "name": "Run cargo run --locked -p presentlib-cli -- build examples/hello.html -o \"$RUNNER_TEMP/hello.pptx\"",
-   "seconds": 40.0
+   "seconds": 26.0
   },
   {
    "job": "Rust workspace and CLI",
@@ -507,18 +921,53 @@
   },
   {
    "job": "Rust workspace and CLI",
-   "name": "Run cargo check --locked -p presentlib-wasm --target wasm32-unknown-unknown",
-   "seconds": 13.0
+   "name": "Verify native Zoom round trips",
+   "seconds": 5.0
   },
   {
    "job": "Rust workspace and CLI",
-   "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
+   "name": "Build and lint every example deck",
+   "seconds": 103.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Check the presentlib-deck skill",
+   "seconds": 0.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Rebuild the transit ridership report from its committed data",
+   "seconds": 4.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Build the branded deck against both brand templates",
+   "seconds": 11.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Build the multilingual deck in English, French and Arabic",
+   "seconds": 24.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
    "seconds": 2.0
   },
   {
    "job": "Rust workspace and CLI",
-   "name": "Run node playground/scripts/gen-language-metadata.mjs --check",
+   "name": "Run cargo check --locked -p presentlib-wasm --target wasm32-unknown-unknown",
+   "seconds": 6.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
    "seconds": 1.0
+  },
+  {
+   "job": "Rust workspace and CLI",
+   "name": "Run node playground/scripts/gen-language-metadata.mjs --check",
+   "seconds": 0.0
   },
   {
    "job": "Rust workspace and CLI",
@@ -528,7 +977,7 @@
   {
    "job": "Rust workspace and CLI",
    "name": "Post Run Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0",
-   "seconds": 14.0
+   "seconds": 0.0
   },
   {
    "job": "Rust workspace and CLI",
@@ -538,10 +987,40 @@
   {
    "job": "Rust workspace and CLI",
    "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
-   "seconds": 0.0
+   "seconds": 1.0
   },
   {
    "job": "Rust workspace and CLI",
+   "name": "Complete job",
+   "seconds": 0.0
+  },
+  {
+   "job": "Windows x64 GNU CLI smoke test",
+   "name": "Set up job",
+   "seconds": 0.0
+  },
+  {
+   "job": "Windows x64 GNU CLI smoke test",
+   "name": "Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+   "seconds": 11.0
+  },
+  {
+   "job": "Windows x64 GNU CLI smoke test",
+   "name": "Build with MinGW-w64",
+   "seconds": 172.0
+  },
+  {
+   "job": "Windows x64 GNU CLI smoke test",
+   "name": "Check startup and the generated PowerPoint package",
+   "seconds": 2.0
+  },
+  {
+   "job": "Windows x64 GNU CLI smoke test",
+   "name": "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+   "seconds": 2.0
+  },
+  {
+   "job": "Windows x64 GNU CLI smoke test",
    "name": "Complete job",
    "seconds": 0.0
   }

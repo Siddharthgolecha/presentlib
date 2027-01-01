@@ -453,7 +453,16 @@ The bar track on slide 3 takes its width from `flex: 1` and sets only a height:
 - `padding` and `margin` accept 1 to 4 lengths or percentages following standard CSS shorthand order. `margin` also accepts `auto`.
 - Per-side properties (`padding-top`, `padding-right`, `margin-bottom`, etc.) are fully supported.
 - Percentages on `padding` and `margin` resolve against the width of the containing box, on all four sides, as in CSS.
-- `width` and `height` take lengths, percentages or `auto`; `min-width`, `min-height`, `max-width` and `max-height` take lengths or percentages.
+- `width` and `height` take lengths, percentages or `auto`; `min-width`, `min-height`, `max-width` and `max-height` take lengths, percentages, `min-content`, `max-content` or `fit-content()`.
+
+`fit-content(length or %)` in a min or max size clamps its argument between the content's narrowest and widest sizes:
+
+```css
+/* As wide as its words, up to 180pt. Longer text wraps at 180pt. */
+.tag { max-width: fit-content(180pt); padding: 4pt 8pt; background: surface; }
+```
+
+In a column, a `.tag` with two words shrinks to their width instead of stretching across the column. A tag whose text is wider than 180 pt stops at 180 pt and wraps.
 
 ---
 
@@ -500,6 +509,15 @@ Slide 5 sizes photo frames with `aspect-ratio`, fills them with `background-imag
 - `cover` (the default) scales the picture to fill the box and crops what is left over, using the native picture crop.
 - `contain` shows the whole picture. `background-color` fills the space around it.
 - `stretch` fills the box without keeping the picture's proportions.
+
+`background-position` chooses which part of the picture a `cover` crop keeps. It takes one or two keywords (`left`, `center`, `right`, `top`, `bottom`), lengths or percentages, and defaults to `50% 50%`:
+
+```css
+.photo-low { background-position: 50% 80%; }  /* keep the horizon near the bottom of the photo */
+.photo-top { background-position: top; }
+```
+
+The picture is drawn once, without tiling, and the offset needs a local image whose size presentlib can read. One gradient can also go over the picture, as in the hero on slide 8: `background: linear-gradient(...), url(...)` (see [Putting it together](#putting-it-together)).
 
 ### Slide-size `@media` rules
 
@@ -682,6 +700,26 @@ presentlib build examples/guide/02-layout-and-styling/modern-css.html --strict -
 - [`base.css`](../../examples/guide/02-layout-and-styling/modern-css/base.css) wraps its rules in `@layer base`, and the deck's own rules sit in `@layer components`. A later layer wins over an earlier one whatever the specificity, and rules outside any layer win over both.
 - [`tokens.css`](../../examples/guide/02-layout-and-styling/modern-css/tokens.css) declares the theme tokens and `counter-reset: figure` on `:root`.
 
+A file you do not control, such as a vendor stylesheet, can be imported into a layer of its own. `@supports` keeps a rule only when presentlib accepts a declaration, and `revert-layer` hands a property back to the layer below:
+
+```css
+@layer vendor, deck;
+@import "vendor.css" layer(vendor);   /* every rule in vendor.css is in the vendor layer */
+
+@layer deck {
+  .card { background: surface; padding: 12pt; }
+  .card.plain { background: revert-layer; }   /* use vendor.css's background instead */
+}
+
+@supports (text-wrap: balance) {
+  h2 { text-wrap: balance; }
+}
+```
+
+- `layer(vendor)` puts the imported rules, including the file's unlayered ones, in `vendor`. A `@layer reset` block inside `vendor.css` becomes `vendor.reset`, beneath `vendor`. Important declarations reverse the layer order, as in the [specificity rules](#specificity-calculation).
+- `@supports` tests declarations: `(property: value)`, combined with `not`, `and` and `or`. It asks whether presentlib supports the declaration, not a browser. Other conditions, such as `selector(...)`, print `unsupported CSS @supports condition` and the block is skipped.
+- `revert-layer` works on any supported property and on custom properties. It takes the value from the previous layer that sets one; an unlayered rule reverts to the last layer. `revert` is not supported: `unsupported CSS declaration`.
+
 ### Relational selectors and container queries
 
 ```css
@@ -758,6 +796,18 @@ These are supported but not covered in detail in this chapter:
 | `object-fit`, `object-position` | Fits or crops an `<img>` using the native picture crop. | [Visual](../css-reference.md#visual) |
 | `allow-offslide` attribute | Lets an object extend past the slide edge without a bounds warning. | [HTML reference](../html-reference.md#shapes-images-dividers-math) |
 | `text-overflow: ellipsis`, `line-clamp` | Shortens fixed-width text to one or N lines, keeping the visible text editable. Shortening is reported as a warning. | [Typography](../css-reference.md#typography) |
+| `text-indent` | Indents the first line of a text box or a labeled shape. | [Typography](../css-reference.md#typography) |
+| `text-wrap: balance` | Evens out the lines of a two- or three-line heading. | [Typography](../css-reference.md#typography) |
+
+`text-indent` takes a signed length or a percentage of the text box width, and is inherited:
+
+```css
+.lead { text-indent: 18pt; }
+```
+
+The first line starts 18 pt in, and the lines that wrap after it start at the left edge. PowerPoint keeps the indent as an editable paragraph setting. List items ignore it; use `hanging-indent` and `first-line-indent` there ([chapter 3](03-content.md#native-paragraph-controls)). In the SVG preview, line breaks can differ from PowerPoint's, because preview wrapping uses the full box width.
+
+`text-wrap: balance` needs a heading that wraps to two or three lines at its width. A heading that fits on one line, or needs four, gets the warning `balanced headings must resolve to two or three lines`, which fails `--strict`.
 
 ---
 
@@ -815,13 +865,20 @@ Each fixed card is 50 pt tall, room for two lines. To see the difference, append
 
 ## Putting it together
 
-Slide 8 combines the chapter: the `.together` grid with named areas and its `@media` rule, a stack with a background photo and a gradient scrim, and two charts drawn with flex rows and absolute positions.
+Slide 8 combines the chapter: the `.together` grid with named areas and its `@media` rule, a stack with a background photo under a gradient scrim, and two charts drawn with flex rows and absolute positions.
+
+```css
+.hero-photo {
+  background: linear-gradient(to bottom, transparent 25%, navy 85%), url("assets/iss-sunrise-limb.jpg");
+  background-size: cover;
+  border-radius: var(--radius);
+}
+```
 
 ```html
 <box class="together">
   <stack class="hero">
     <box class="hero-photo" alt="Sunrise over Earth's limb, photographed from the International Space Station"></box>
-    <box class="hero-scrim"></box>
     <col class="hero-text">
       <p class="big">{{ heroFigure }}</p>
       <p>{{ heroText }}</p>
@@ -839,12 +896,12 @@ Slide 8 combines the chapter: the `.together` grid with named areas and its `@me
 </box>
 ```
 
-- **The hero** stacks three boxes. The photo is a `background-image`, the scrim is a `linear-gradient(to bottom, transparent 25%, navy 85%)` that darkens the lower part so white text stays readable, and `justify-content: end` puts the text at the bottom.
-- **The urban and rural chart** is a dumbbell plot. Each region is a row with a white track; the two dots and the line between them are absolutely positioned at `left` percentages that `access.js` computes, and `margin-left: -5pt` centres each 10 pt dot on its value.
+- **The hero** stacks the photo and the text. One `background` paints the photo and, above it, a `linear-gradient(to bottom, transparent 25%, navy 85%)` scrim that darkens the lower part so white text stays readable. In PowerPoint the picture and the gradient are two editable layers, grouped with the box. `justify-content: end` puts the text at the bottom.
+- **The urban and rural chart** is a dumbbell plot. Each region is a row with a white track; the two dots and the line between them are absolutely positioned at `left` percentages that `access.js` computes. Each dot is 10 pt wide, so `style="left: calc({{ r.rural }} - 5pt);"` centres it on its value. The `50` gridline label uses `top: calc(50% - 6pt)` the same way.
 - **The trend chart** is a row of 25 columns, one per year from 2000 to 2024, each with `flex: 1` and a bar whose `height` is the rural access percentage. The source has no rural estimate for Sub-Saharan Africa in 2002, so that column has no bar (`p-if="c.value !== null"`), and the chart says so. The axis title is a text box rotated with `transform: rotate(-90deg)`.
 
 ![Slide 8 of the layout deck: a photo of sunrise over Earth's limb with the figure 579 million, a dumbbell chart of rural and urban access to electricity by region, and orange columns showing rural access in Sub-Saharan Africa rising from 11.7% in 2000 to 35.7% in 2024](../images/guide/02-layout-and-styling/putting-it-together.png)
-*Slide 8: named grid areas, a stack with a scrim, and two charts built from boxes.*
+*Slide 8: named grid areas, a photo under a gradient scrim, and two charts built from boxes.*
 
 ---
 
@@ -904,7 +961,7 @@ presentlib implements a CSS subset designed for presentation slides. Unsupported
 
 | Unsupported feature | Example | What happens / Alternative |
 |---|---|---|
-| Skipped at-rules | `@supports`, `@keyframes` | Advisory. Use [PowerPoint animation presets](../animations.md) instead of `@keyframes`. `@import`, `@layer` and `@container` are supported; see [Modern CSS](#modern-css). |
+| Skipped at-rules and conditions | `@keyframes`, `@supports selector(:has(img))` | Advisory. Use [PowerPoint animation presets](../animations.md) instead of `@keyframes`. `@supports` with declaration conditions, `@import`, `@layer` and `@container` are supported; see [Modern CSS](#modern-css). |
 | Non-slide media queries | `@media print` | Advisory. `@media` on slide width, height or orientation is supported. |
 | Browser states | `:hover`, `:focus` | Advisory; the rule is skipped. `:has()` is supported. |
 | Other pseudo-elements | `::first-line` | Advisory; only `::before` and `::after` are supported. |
@@ -912,7 +969,7 @@ presentlib implements a CSS subset designed for presentation slides. Unsupported
 | Matrix and skew transforms | `matrix()`, `skew()` | Advisory. `translate()`, `rotate()` and `scale()` are supported. |
 | Outline | `outline: 2pt solid red` | Advisory. Use `border` or nested containers. |
 | Shadow spread | `box-shadow: 0 2pt 4pt 3pt #000` | Advisory. Use a spread of `0` or omit it. |
-| Filters, blending, and other background layers | `filter: blur(2pt)`, `mix-blend-mode`, or an image placed on top of a gradient | Advisory. One gradient on top of one local image is supported. |
+| Filters, blending, and other background layers | `filter: blur(2pt)`, two `drop-shadow()` filters in one `filter`, `mix-blend-mode`, or an image placed on top of a gradient | Advisory. One `filter: drop-shadow(...)` on an opaque solid `<shape>` or a picture, and one gradient on top of one local image, are supported. |
 | Browser-only properties | `float`, `overflow`, `transition`, `cursor`, `text-shadow` | Advisory. |
 
 ---

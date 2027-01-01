@@ -172,6 +172,12 @@ const SOURCE = t(L.deck.source, { updated: date(D.source.lastUpdated), retrieved
 const TITLE = t(L.deck.title, { yN: YN });
 const SLIDES = 6;
 const page = (n) => t(L.deck.page, { n, total: SLIDES });
+// The page line with live fields: the words around {n} and {total} come from the locale file.
+const PAGE = (() => {
+  const m = L.deck.page.match(/^(.*)\{n\}(.*)\{total\}(.*)$/);
+  if (!m) throw new Error(`locales/${CODE}.json: deck.page must contain {n} before {total}`);
+  return { before: m[1], between: m[2], after: m[3] };
+})();
 
 // 1 · World trend ---------------------------------------------------------------------------------
 const TREND_YEARS = [1990, 2000, YN];

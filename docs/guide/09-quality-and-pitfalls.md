@@ -197,7 +197,7 @@ A wrapped label still fits inside the card, so plain lint has nothing to report.
 ```
 
 ```css
-/* 1. calc() in one unit, or no width at all: a row already fills the slide's content box. */
+/* 1. Multiply by a unitless number, or mix units (calc(100% - 40pt)), or set no width: a row already fills the slide's content box. */
 .cards { gap: 16pt; }
 ```
 
@@ -243,7 +243,7 @@ presentlib inspect deck.html --layout > layout.json   # positions and sizes afte
 presentlib inspect deck.html > ir.json                # the parsed deck, before layout
 ```
 
-For [`fixed.html`](../../examples/guide/09-quality-and-pitfalls/fixed.html) the layout JSON is about 820 KB and the pre-layout JSON about 140 KB, so write them to a file. The layout JSON has the top-level keys `title`, `metadata`, `sections`, `theme`, `width_pt`, `height_pt`, `layouts`, `slides` and `diagnostics`. Each slide has a `root`. Each node has `rect` (`x`, `y`, `width`, `height` in points), `node` (with `tag`), `style` and `children`. A script can assert positions:
+For [`fixed.html`](../../examples/guide/09-quality-and-pitfalls/fixed.html) the layout JSON is about 850 KB and the pre-layout JSON about 140 KB, so write them to a file. The layout JSON has the top-level keys `title`, `metadata`, `sections`, `kiosk_mode`, `show_loop`, `theme`, `width_pt`, `height_pt`, `layouts`, `slides` and `diagnostics`. Each slide has a `root`. Each node has `rect` (`x`, `y`, `width`, `height` in points), `node` (with `tag`), `style` and `children`. A script can assert positions:
 
 ```python
 import json, subprocess
@@ -514,17 +514,20 @@ These inputs build in strict mode. Check the advisory lines for skipped declarat
 
 | You write | What happens | Do this instead |
 |---|---|---|
-| `@keyframes`, `@supports` | The rule is skipped: `unsupported CSS at-rule`. The next rule still applies. | [PowerPoint animation presets](../animations.md) |
+| `@keyframes` | The rule is skipped: `unsupported CSS at-rule`. The next rule still applies. | [PowerPoint animation presets](../animations.md) |
+| `@supports selector(...)` or another condition that is not a declaration | The block is skipped: `unsupported CSS @supports condition`. `@supports (property: value)` with `not`, `and` and `or` works. | A declaration condition, such as `@supports (text-wrap: balance)` |
 | `@import` in an inline `<style>`, or after another rule | Nothing is imported: `CSS @import … cannot be resolved from an embedded stylesheet` or `CSS @import must precede all rules at the top level`. Only a `@layer` order statement may come before the imports. | Put the `@import` lines at the top of a linked stylesheet (`<link rel="stylesheet">` or `--css`) |
 | `:hover` and other browser states, or `:has()` inside `:is()`, `:not()` or `:where()` | The whole rule is skipped: `unsupported or invalid CSS selector`. | A plain class, or `:has()` at the top level of the selector |
-| `outline`, `filter` | The declaration is skipped: `unsupported CSS declaration`. | `border` |
+| `outline`, `filter: blur()` and other filters, or two `drop-shadow()` in one `filter` | The declaration is skipped: `unsupported CSS declaration`. | `border` for an outline. One `filter: drop-shadow(...)` works on an opaque solid `<shape>` or a picture. |
+| `filter: drop-shadow(...)` on text or a `<box>` | Not applied: `unsupported CSS filter: drop-shadow() supports editable shapes and images; other filters are not supported`. | A `<shape>`, or `box-shadow` on the box |
+| `filter: drop-shadow(...)` on a `<shape>` with a semi-transparent fill or a `box-shadow` | Not applied: `unsupported CSS filter: drop-shadow() requires an opaque solid shape without box-shadow`. | An opaque fill, and one of the two shadows |
 | A supported property with an invalid value (`padding: banana`) | The declaration is skipped: `unsupported CSS declaration`. The previous value stays. | Check the value in the [CSS reference](../css-reference.md) |
 | `calc()` that multiplies two dimensions (`calc(100% * 40pt)`) | The declaration is skipped. The previous value stays. | Multiply a dimension by a unitless number, such as `calc(100% * 0.4)`. |
 | `var(--name)` that is never declared, such as `var(--primary)` | An `unresolved or unsupported CSS value for` advisory, and the property is reset to its initial or inherited value, as in CSS, rather than keeping an earlier declaration. | Declare `--name`, add a fallback (`var(--name, primary)`), or write the bare token (`primary`) |
 | `transform: scale(2)` on text | Not applied: `CSS transform cannot be expressed for this editable element`. | A larger `font-size`, `width` and `height` |
 | `grid-template-columns: repeat(auto-fit, 1fr)` | The declaration is skipped because auto-repeat needs a definite length or percentage for each track. | Use `repeat(auto-fit, minmax(160pt, 1fr))` to fit columns with a minimum width. |
 
-These work as in a browser and need no workaround: `calc()`, `min()`, `max()` and `clamp()`, including percentages mixed with lengths in sizes and offsets; project-local `@import`, `@layer` and `:has()`; `@container` width queries; `repeat(auto-fit, minmax(…))`; logical margins and padding; `font-family` fallback lists; CSS counters; `em`, `rem`, `vw`, `vh`, `vmin` and `vmax`; `@media` on the slide size and orientation; attribute selectors; the `+` and `~` combinators; `:not()`, `:is()` and `:where()`; `::before` and `::after` with `content`; `white-space`; `transform: scale()` on shapes and pictures; and custom properties declared on any selector, not only `:root`. The [CSS reference](../css-reference.md) lists the accepted values, and its [compatibility table](../css-reference.md#compatibility-and-editability) lists what is skipped.
+These work as in a browser and need no workaround: `calc()`, `min()`, `max()` and `clamp()`, including percentages mixed with lengths in sizes and offsets; project-local `@import` (including `layer(name)`), `@layer`, `revert-layer` and `:has()`; `@supports` declaration conditions, which test what presentlib supports; `@container` width queries, and height queries on a `container-type: size` ancestor; `repeat(auto-fit, minmax(…))`; logical margins and padding; `font-family` fallback lists; CSS counters; `em`, `rem`, `vw`, `vh`, `vmin` and `vmax`; `@media` on the slide size and orientation; attribute selectors; the `+` and `~` combinators; `:not()`, `:is()` and `:where()`; `::before` and `::after` with `content`; `white-space`; `transform: scale()` on shapes and pictures; and custom properties declared on any selector, not only `:root`. The [CSS reference](../css-reference.md) lists the accepted values, and its [compatibility table](../css-reference.md#compatibility-and-editability) lists what is skipped.
 
 ### Misplaced attributes and elements
 
@@ -546,7 +549,7 @@ These work as in a browser and need no workaround: `calc()`, `min()`, `max()` an
 |---|---|---|
 | `<headr>` | Generic container, with the advisory `HTML element <headr> is not recognized and was lowered as a generic box` | A supported element from the [element index](../html-reference.md) |
 | `<custom-typo>` with no matching component | Generic container, with the advisory `Undefined component <custom-typo> was lowered as a generic box` | A supported element, or a [component](05-data-driven-decks.md) |
-| `<icon name="no-such-icon">` | Advisory: `Unknown name='no-such-icon' on <icon> (the icon will not render)` | A built-in icon name |
+| `<icon name="no-such-icon">` | Advisory: `Unknown name='no-such-icon' on <icon> (the icon will not render)`. With `--fail-on-unsupported` it is an error. A simple typo gets a suggestion: `Unknown name='calender' on <icon> (the icon will not render). Did you mean 'calendar'?` | A built-in icon name |
 
 ### Selector aliases
 

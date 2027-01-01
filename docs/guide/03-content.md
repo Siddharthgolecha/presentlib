@@ -1,6 +1,6 @@
 # 3. Content
 
-This chapter covers the content primitives in presentlib: rich text, semantic HTML and widgets, lists, native paragraph controls, syntax-highlighted code, equations, images, vector graphics and icons, native shapes with connectors, Mermaid diagrams, embedded video and audio with sound cues, and custom fonts. Wherever it can, presentlib compiles each element into a native, editable PowerPoint object rather than a picture.
+This chapter covers the content primitives in presentlib: rich text, semantic HTML and widgets, lists, native paragraph controls, syntax-highlighted code, equations, images, vector graphics and icons, native shapes with connectors, Mermaid diagrams, embedded video and audio with sound cues, 3D models, and custom fonts. Wherever it can, presentlib compiles each element into a native, editable PowerPoint object rather than a picture.
 
 - [What becomes what](#what-becomes-what)
 - [Headings, text styles, and inline markup](#headings-text-styles-and-inline-markup)
@@ -86,6 +86,7 @@ When presentlib builds a `.pptx` presentation, it maps each HTML element to an O
 | `<connector>` | Native connector lines bound to shape connection sites | Glued lines that move with shapes |
 | `<diagram>` | Native shapes and connectors laid out automatically | Fully editable nodes and labels |
 | `<audio>`, `<video>` | Embedded media objects with poster frames | Playable media in PowerPoint |
+| `<model3d>` | An embedded glTF 2.0 3D model with a PNG poster | Rotatable in PowerPoint versions with 3D model support |
 | `@font-face` | Embedded font data (`ppt/fonts/*.fntdata`) | Embedded typeface across machines |
 
 ## Headings, text styles, and inline markup
@@ -213,6 +214,15 @@ meter {
 - **Figures:** `<figure>` is a container, and `<figcaption>` uses the 11pt muted caption style.
 - **Progress bars and meters:** `<progress value max>` and `<meter value min max>` compile to a grouped track and fill. On a progress bar, `accent-color` colours the fill. On both, `background` and `border-radius` style the track. A meter picks a green, orange or red fill from `low`, `high`, and `optimum`.
 - **Linked cards:** An `<a href title>` around a container puts the hyperlink and its tooltip on every shape inside, so a click anywhere on the card follows it. In Slide Show, Tab moves between links and Enter follows one.
+- **Disclosure blocks:** A slide has no click-to-expand, so choose the state when you build. `<details static>` shows only its first `<summary>`, and `<details static open>` shows the summary and the body. A `<details>` without `static` renders expanded with an advisory.
+
+  ```html
+  <details static open>
+    <summary>Landing site</summary>
+    <p>Sea of Tranquility, 0.67° N 23.47° E</p>
+  </details>
+  ```
+
 - **Other widgets:** `<fieldset>`, `<legend>`, `<label>` and `<input type="checkbox">` also compile to native shapes. Each checkbox and its label get a line of their own, and the `<legend>` sits on the group's top border, above the first item, in the PPTX and in the previews. The test fixture [`v060_features.html`](../../crates/presentlib-cli/tests/fixtures/features/v060_features.html) puts every widget on one slide.
 
 ![Slide 2 of the content deck: Armstrong's first words in a block quote above three defined abbreviations, beside a progress bar, a meter and a linked card](../images/guide/03-content/semantic-html-and-widgets.png)
@@ -380,11 +390,16 @@ Glossaries with hanging bullets, logs in aligned columns, sideways labels and ri
 
 ### How it works
 - **Bullet characters:** `bullet-char="▸"` replaces the bullet with any single character. `bullet-char="none"` removes it.
-- **Indents:** `paragraph-margin` sets the paragraph's left margin, and `hanging-indent` pulls the first line, with its bullet, back out by that amount, so wrapped lines align under the text rather than the bullet. `first-line-indent` indents only the first line, as in the note under the log.
+- **Indents:** `paragraph-margin` sets the paragraph's left margin, and `hanging-indent` pulls the first line, with its bullet, back out by that amount, so wrapped lines align under the text rather than the bullet. `first-line-indent` indents only the first line, as in the note under the log. On a paragraph, CSS `text-indent: 18pt` does the same from a stylesheet and is inherited. It does not apply to list items. See [`text-indent`](../css-reference.md#typography).
 - **Tab stops:** `tab-stops="78pt:left"` writes native tab stops. Each entry is a position and `left`, `right`, `center`, or `decimal`, separated by commas. A literal tab or `&#9;` in the text advances to the next stop, as between each time and its call in the log, which is two such paragraphs side by side. The SVG and PNG previews place text at left, center, right and decimal stops. Layout uses those stops to measure the line, and lint warns when the final field extends beyond the box. Static previews keep each tabbed line together, while PowerPoint may wrap a line that exceeds its box.
 - **Vertical text:** `text-writing="vertical-270"` turns the text to read from bottom to top, `vertical` from top to bottom, and `stacked` stacks the letters. Give the box the `width` and `height` of the turned text.
 - **Right-to-left text:** `dir="rtl"` marks each paragraph as right-to-left (`<a:pPr rtl="1">`), and `lang="ar"` tags its runs as Arabic for PowerPoint's proofing tools. The theme's Helvetica Neue has no Arabic letters, so `.plaque[lang="ar"]` sets Arial, which has them on Windows and macOS. Without it, PowerPoint and the previews each fall back to a font of their own, so the Arabic looks different in each.
 - **Columns:** `text-columns` and `text-column-gap` flow a text box into native columns. See [Native PowerPoint authoring controls](../html-reference.md#native-powerpoint-authoring-controls).
+- **Text warp:** CSS `text-warp: arch-up` or `arch-down` bends the text along a PowerPoint WordArt arch, and the text stays editable. `text-warp-adjustment: adj=42%` sets the preset's named guide. PowerPoint draws the warp; the SVG and PNG previews show the text flat, and lint prints an advisory saying so, so check it in PowerPoint.
+
+  ```css
+  .badge-title { text-warp: arch-up; width: 300pt; height: 70pt; font-size: 26pt; text-align: center; }
+  ```
 - **Checking:** `presentlib inspect --native deck.html` counts each authored control and lists those that the static preview only approximates, such as `tab-stops`.
 
 ![Slide 4 of the content deck: a glossary of flight-loop roles, a two-column log of the descent calls with each call tabbed to the same stop, and the Apollo 11 plaque in English and Arabic](../images/guide/03-content/paragraph-controls.png)
@@ -562,7 +577,7 @@ Slide layouts often require images to fill specific dimensions, crop out unneces
   </col>
   <col class="card" flex="1" align="center">
     <img class="bootprint" src="assets/aldrin-bootprint.jpg" fit="cover" crop="6%, 6%, 6%, 6%" width="200pt" height="200pt" alt="A sharp bootprint pressed into fine grey lunar soil, clipped to a circle." />
-    <p><code>crop</code> trims 6% per edge. A 999pt <code>border-radius</code> clips the circle.</p>
+    <p><code>crop</code> trims 6% per edge. <code>circle(50%)</code> clips it round.</p>
     <p class="credit">Aldrin's bootprint, a soil test.<br />NASA/JSC, AS11-40-5878</p>
   </col>
 </row>
@@ -574,7 +589,7 @@ Slide layouts often require images to fill specific dimensions, crop out unneces
 }
 
 .bootprint {
-  border-radius: 999pt;
+  clip-path: circle(50%);
 }
 ```
 
@@ -584,11 +599,18 @@ Slide layouts often require images to fill specific dimensions, crop out unneces
   - `fit="contain"` (default): Scales the image to fit entirely within the box while preserving aspect ratio.
   - `fit="cover"`: Scales the image to fill the entire box, clipping overflowing edges.
   - `fit="stretch"`: Stretches the image directly to the box width and height.
-- **Focal point:** CSS `object-fit` and `object-position`, in `style` or a stylesheet, choose which part of a covered photo stays in the frame. `78% 50%` keeps the right of the moonwalk photo, where Eagle stands. The result is a native crop that stays adjustable in PowerPoint.
+- **Focal point:** CSS `object-fit` and `object-position`, in `style` or a stylesheet, choose which part of a covered photo stays in the frame. `78% 50%` keeps the right of the moonwalk photo, where Eagle stands. Edge offsets also work: `object-position: right 12pt bottom 8pt` puts the photo's right edge 12 pt from the frame's right edge and its bottom edge 8 pt from the bottom. The result is a native crop that stays adjustable in PowerPoint.
 - **Cropping:** `crop="top, right, bottom, left"` accepts percentage or fractional values (for example `crop="6%, 6%, 6%, 6%"`) to slice inwards from image edges before applying layout fitting.
-- **Border radius:** CSS `border-radius` on `<img>` clips the picture shape itself. Setting `border-radius: 999pt` (or any radius greater than or equal to half the shorter side) clips the image to a perfect circle or ellipse.
-- **Polygon clips:** CSS `clip-path: polygon(...)` with percentage or length points cuts a picture to that outline, inside any crop. PowerPoint keeps it as an editable picture mask. See [`clip-path`](../css-reference.md#visual).
-- **Responsive sources:** `<picture>` picks the first `<source>` whose `media` query matches the slide's width, height or orientation, then the best local `srcset` candidate. Its `<img>` is the fallback and carries `alt`, `fit` and `crop`. See [`<picture>` and `<source>`](../html-reference.md#picture-and-source).
+- **Border radius:** CSS `border-radius` on `<img>` clips the picture shape itself. A radius of at least half the shorter side, such as `999pt`, rounds the ends fully.
+- **Clip paths:** CSS `clip-path` cuts a picture to an outline, inside any crop, and PowerPoint keeps it as an editable picture mask. `circle(50%)` clips the bootprint to a circle. `circle()` and `ellipse()` need explicit radii and take an optional centre, as in `ellipse(45% 40% at 60% 50%)`. `polygon(...)` takes percentage or length points. Only pictures can be clipped. See [`clip-path`](../css-reference.md#visual).
+- **Responsive sources:** `<picture>` picks the first `<source>` whose `media` query matches the slide's width, height or orientation, then the best local `srcset` candidate. Its `<img>` is the fallback and carries `alt`, `fit` and `crop`; give the size to `<picture>`. Builds select for 1× by default. `presentlib build --image-density 2` picks the `2x` (or wide enough `w`) candidates for the `.pptx` and previews, and `presentlib render --image-density 2` does the same for SVG previews. See [`<picture>` and `<source>`](../html-reference.md#picture-and-source).
+
+  ```html
+  <picture width="80pt" height="80pt">
+    <source srcset="assets/earth-240.png 1x, assets/earth-480.png 2x" />
+    <img src="assets/earth-240.png" alt="Earth seen from space" />
+  </picture>
+  ```
 - **Alt text:** Give every informative picture an `alt` description, or mark it `decorative`. `presentlib lint --accessibility` reports pictures that have neither.
 
 ![Slide 6 of the content deck: four NASA photographs framed with cover, contain, object-position and a circular crop](../images/guide/03-content/images.png)
@@ -1025,6 +1047,7 @@ The `.pptx` is about 860 KB, most of it the film. Open it in PowerPoint and star
 - **Sound cues:** `animation-sound: url("quindar-intro.wav")` attaches a PCM WAV file to an animation effect, and it plays when the effect starts. The `.houston` rule gives each reply an on-click fade with the cue. `transition-sound` plays a WAV as a slide enters instead. See [animation sounds](../animations.md#animation-sounds) and [transition sounds](../transitions.md#transition-sounds-and-background-music).
 - **Preview rendering:** PNG and SVG previews draw each media element as its poster, or the dark card, with a centered play glyph and the file name along the bottom. They show the full slide, including lines that only fade in during Slide Show.
 - **Alt text:** `alt` on `<video>` and `<audio>` describes what the clip shows or sounds like.
+- **3D models:** `<model3d src="cube.glb" poster="cube.png" yaw="35" pitch="-25">` embeds a self-contained binary glTF 2.0 file as a PowerPoint 3D model, which can be rotated in versions with 3D model support. `yaw`, `pitch` and `roll` set the first view. The PNG poster is the SVG preview and the fallback for other viewers, so draw it at the same view. Try [`examples/model3d`](../../examples/model3d/README.md), and see [`<model3d>`](../html-reference.md#model3d).
 
 ![Slide 1 of the media deck: the poster frame of the Apollo 11 launch film beside six launch-day figures](../images/guide/03-content/video.png)
 *Slide preview rendered by presentlib. The poster shows the Saturn V beside its red launch tower with a play button. The card lists the 9:32 a.m. EDT liftoff, the rocket's 363 ft height and 7.5 million lb of thrust, 12 minutes to orbit, and the S-IVB burn at 2 h 44 min that lasted 5 min 48 s.*
@@ -1057,7 +1080,7 @@ Decks shared across different operating systems often experience broken text wra
 ## Edge cases and important considerations
 
 - **Mermaid errors:** A diagram type presentlib does not support, such as `classDiagram` or `erDiagram`, gives a warning, `<diagram> failed to compile: unsupported or unrecognized diagram header: 'classDiagram'`, so `lint --strict` fails, and the diagram's box stays empty. A line presentlib can't use in a supported diagram gives an advisory, which doesn't fail `lint --strict`: each `loop`, `alt`, `else`, `opt`, `par` and `end` line of a sequence diagram (`<diagram>: unsupported Mermaid sequence directive "alt"`), an unknown flowchart direction (`unsupported Mermaid flowchart direction "XY"`), and an edge with no target (`Mermaid flowchart edge is missing an endpoint: "B -->"`). The diagram draws what parsed, so the messages inside a block come out as plain messages. Check the preview.
-- **Image border-radius clipping:** `border-radius` on `<img>` clips the picture raster geometry. To make a circular crop, set `border-radius: 999pt` on a square image, as the bootprint on slide 6 does.
+- **Circular crops:** `clip-path: circle(50%)` on a square image, as on the bootprint on slide 6, or `border-radius: 999pt`, both give a circle. `circle()` and `ellipse()` without radii, and clip paths on elements other than pictures, are not supported.
 - **Missing fonts and fallback metrics:** If an `@font-face` file cannot be read, presentlib warns (`@font-face 'Brand Sans' failed to read ...`), builds anyway and measures the text with fallback metrics, so line breaks can differ from the real font. A font whose OS/2 `fsType` flag prohibits embedding also produces a warning.
 - **Escaping rules and raw text blocks:**
   - Inside `<codeblock>`, `<math>`, `<m>`, `<svg>`, and `<diagram>`, text is parsed as raw character data. Characters like `<`, `>`, `&`, and `\` must be written directly without escaping.
@@ -1066,7 +1089,7 @@ Decks shared across different operating systems often experience broken text wra
 - **Connector attachment sites:** `<connector from="#a" to="#b">` connects to cardinal points on rectangles, rounded rectangles, ellipses, diamonds, text boxes, and container boxes. Attaching a connector to another preset, such as a chevron, brace, hexagon, or star, triggers a lint warning. Wrap the preset in a container and connect to that.
 - **Tab characters:** Whitespace in text collapses. A tab, written literally or as `&#9;`, survives only in a paragraph that sets `tab-stops`. Anywhere else it becomes a space.
 - **Nested list settings:** A nested list can set its own marker, numbering, indent and item spacing. Decompile recovers nested bullet markers and numbering from PowerPoint paragraphs. See [Lists and nested levels](#lists-and-nested-levels).
-- **SVG PNG fallback limitations:** Complex SVG features like gradients, embedded text, and CSS filter effects are preserved in the native SVG vector blip for modern viewers, but are omitted from the legacy PNG fallback image.
+- **SVG PNG fallback limitations:** PowerPoint 2019 and Microsoft 365 draw the native SVG. Older versions draw a PNG that presentlib rasterizes from it. The PNG includes rounded corners, elliptical arcs, basic gradients defined in the SVG, and transformed text. Filters, blurs, masks, clip paths, embedded `<image>` elements and `<foreignObject>` are left out of the PNG, with an advisory such as `SVG PNG fallback does not fully render filter effects; retained in SVG.` Nested `<tspan>` positioning is simplified. The SVG itself keeps everything.
 
 ## See also
 

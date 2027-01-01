@@ -11,21 +11,78 @@
   "2026-12-14": 17,
   "2026-12-15": 12,
   "2026-12-16": 1,
-  "2026-12-17": 7
+  "2026-12-17": 7,
+  "2026-12-21": 18,
+  "2026-12-22": 20,
+  "2026-12-24": 1,
+  "2026-12-25": 1,
+  "2026-12-26": 1,
+  "2026-12-27": 15,
+  "2026-12-28": 10,
+  "2026-12-29": 80,
+  "2026-12-30": 4,
+  "2026-12-31": 152,
+  "2027-01-01": 54
  },
- "totalCommits": 213,
+ "totalCommits": 569,
  "releases": [
   {
    "version": "Unreleased",
    "date": null,
-   "entries": {
-    "Added": 4,
-    "Changed": 1,
-    "Fixed": 34
-   },
+   "entries": {},
    "tag": null,
    "tagDate": null,
-   "commits": 4
+   "commits": 204
+  },
+  {
+   "version": "0.12.0",
+   "date": "2027-01-01",
+   "entries": {
+    "SDK preview": 5,
+    "Added": 26,
+    "Changed": 1,
+    "Fixed": 6,
+    "Security": 3
+   },
+   "tag": null,
+   "tagDate": null
+  },
+  {
+   "version": "0.11.0",
+   "date": "2026-12-31",
+   "entries": {
+    "Added": 31,
+    "Changed": 2,
+    "Fixed": 29,
+    "Security": 3
+   },
+   "tag": "v0.11.0",
+   "tagDate": "2026-12-31",
+   "commits": 95
+  },
+  {
+   "version": "0.10.0",
+   "date": "2026-12-27",
+   "entries": {
+    "Added": 20,
+    "Changed": 10,
+    "Fixed": 33
+   },
+   "tag": "v0.10.0",
+   "tagDate": "2026-12-28",
+   "commits": 55
+  },
+  {
+   "version": "0.9.0",
+   "date": "2026-12-21",
+   "entries": {
+    "Added": 6,
+    "Changed": 7,
+    "Fixed": 88
+   },
+   "tag": "v0.9.0",
+   "tagDate": "2026-12-21",
+   "commits": 6
   },
   {
    "version": "0.8.0",

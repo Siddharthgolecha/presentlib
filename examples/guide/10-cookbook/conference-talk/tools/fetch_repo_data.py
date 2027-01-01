@@ -34,6 +34,7 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 from pathlib import Path
@@ -214,6 +215,18 @@ def examples(root: Path, binary: Path, runs: int) -> dict:
     version = run([str(binary), "--version"], root).stdout.strip()
     scratch = Path(tempfile.mkdtemp(prefix="conference-talk-"))
     decks = []
+    # Sample the one-minute load average once per second while the decks build, so the data
+    # says how busy the machine was. os.getloadavg is not available on Windows.
+    loads, done = [], threading.Event()
+    def sample() -> None:
+        while not done.is_set():
+            try:
+                loads.append(round(os.getloadavg()[0], 2))
+            except (AttributeError, OSError):
+                return
+            done.wait(1)
+    sampler = threading.Thread(target=sample, daemon=True)
+    sampler.start()
     try:
         for label, rel in DECKS:
             deck = root / rel
@@ -242,7 +255,10 @@ def examples(root: Path, binary: Path, runs: int) -> dict:
             decks.append(entry)
             print(f"  {label}: median {statistics.median(wall):.0f} ms over {runs} runs")
     finally:
+        done.set()
+        sampler.join()
         shutil.rmtree(scratch, ignore_errors=True)
+    load = {"min": min(loads), "max": max(loads), "samples": len(loads)} if loads else None
     return {
         "source": f"{binary.relative_to(root).as_posix()} build <deck> -o <file>.pptx, {runs} timed runs after one warm-up; "
                   "object counts from the slide XML of the last build; presentlib verify --native --json",
@@ -250,6 +266,7 @@ def examples(root: Path, binary: Path, runs: int) -> dict:
         "binary": version,
         "machine": machine(),
         "runs": runs,
+        "oneMinuteLoad": load,
         "decks": decks,
     }
 

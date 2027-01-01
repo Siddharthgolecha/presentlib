@@ -1,4 +1,4 @@
-"""Exercise the redesigned public API from an installed wheel."""
+"""Exercise the presentlib SDK from an installed wheel."""
 
 import json
 import sys

@@ -56,7 +56,7 @@
       <shape p-for="b in coverBars()" x="660pt" y="{{ b.y + 2 }}pt" width="{{ b.w }}pt" height="10pt" fill="{{ b.s.name === 'Decompile' ? 'plum' : b.s.name === 'IR' || b.s.name === 'Entry points' ? 'slate' : 'teal' }}" decorative />
       <p p-for="b in coverBars()" class="ln" x="{{ 666 + b.w }}pt" y="{{ b.y }}pt" width="60pt">{{ b.v }}</p>
       <p p-for="b in coverBars()" class="ll" x="660pt" y="{{ b.y + 15 }}pt" width="268pt">{{ b.s.list }}</p>
-      <foot src="Source: cargo metadata --no-deps and a count of non-blank lines in crates/*/src in {{ TREE }}, {{ day(CR.retrieved) }} 2026; changelog and git tags for releases." />
+      <foot src="Source: cargo metadata --no-deps and a count of non-blank lines in crates/*/src in {{ TREE }}, {{ date(CR.retrieved) }}; changelog and git tags for releases." />
     </slide>
 
     <slide name="Native objects"
@@ -75,7 +75,7 @@
       <p p-for="r in census().rows" class="h" x="658pt" y="{{ r.y }}pt" width="270pt">{{ r.p.name }}</p>
       <p p-for="r in census().rows" class="fine" x="658pt" y="{{ r.y + 15 }}pt" width="270pt">{{ fmt(r.p.n) }} objects, {{ r.share }}</p>
       <p class="note" x="640pt" y="404pt" width="288pt">Groups are not counted as objects: the {{ fmt(sum(DECKS.map((d) => d.objects.groups))) }} groups keep composite elements, such as stat cards and widgets, together. Counts leave out the picture copies PowerPoint shows when it cannot read the native part.</p>
-      <foot src="Source: presentlib {{ EX.binary.split(' ')[1] }} build of each deck in examples/, objects counted in ppt/slides/slide*.xml (p:sp, p:cxnSp, p:graphicFrame, p:pic), {{ day(EX.retrieved) }} 2026." />
+      <foot src="Source: presentlib {{ EX.binary.split(' ')[1] }} build of each deck in examples/, objects counted in ppt/slides/slide*.xml (p:sp, p:cxnSp, p:graphicFrame, p:pic), {{ date(EX.retrieved) }}." />
     </slide>
   </section>
 
@@ -96,7 +96,7 @@
     </slide>
 
     <slide name="Crate layers"
-           notes="This is the same code as a dependency graph. {{ CRATES.length }} crates sit in eight layers, and the build checks the rule the architecture guide states: every dependency points to a lower layer. {{ DOWN }} of the {{ EDGES.length }} normal dependencies do. The red one does not: presentlib-fonts is newer than the guide's layer table, it depends on ir, and charts depends on it, so it needs a layer of its own between the foundation and the engines. The dashed edge is optional: parse reaches script only through a feature the WebAssembly build turns off.">
+           notes="This is the same code as a dependency graph. {{ CRATES.length }} crates sit in eight layers, and the build checks the rule the architecture guide states: every dependency points to a lower layer. {{ DOWN }} of the {{ EDGES.length }} normal dependencies do. The red one does not: the guide puts math and fonts among the engines, which may depend on layer 0 only, and math now measures equations with the bundled fonts. The guide's table also predates {{ NEWER.map(short).join(', ') }}; talk.js places them by their dependencies, the SDK beside the reverse path and the other two with the entry points. The dashed edge is optional: parse reaches script only through a feature the WebAssembly build turns off.">
       <h1 class="t">{{ CRATES.length }} crates in eight layers, and {{ DOWN }} of {{ EDGES.length }} dependencies point down a layer</h1>
       <p class="st">Each box is as wide as its source code. Lines run from a crate to each crate it depends on: dashed is optional, and the red arc runs sideways.</p>
       <svg x="0pt" y="0pt" width="960pt" height="540pt" viewBox="0 0 960 540" decorative>{{ layerRows().svg }}</svg>
@@ -106,14 +106,14 @@
       <p class="h" x="740pt" y="88pt" width="188pt">The rule, checked at build time</p>
       <p class="note" x="740pt" y="106pt" width="188pt">talk.js checks every dependency in cargo metadata against the layers in docs/rust-architecture.md. {{ DOWN }} point to a lower layer; {{ DEV_EDGES }} dev-dependencies are exempt.</p>
       <p class="h" x="740pt" y="188pt" width="188pt">One edge runs sideways</p>
-      <p class="note" x="740pt" y="206pt" width="188pt">The guide's table has no row for presentlib-fonts. It depends on ir, and charts depends on it, so charts and fonts cannot share the engines layer. Fonts needs a layer of its own.</p>
+      <p class="note" x="740pt" y="206pt" width="188pt">The guide puts math and fonts among the engines, which may depend on layer 0 only. Math now measures equations with the bundled fonts, so the two cannot share a layer.</p>
       <p class="h" x="740pt" y="300pt" width="188pt">The IR is the hub</p>
-      <p class="note" x="740pt" y="318pt" width="188pt">{{ IR_DEPENDENTS }} of the other {{ CRATES.length - 1 }} crates depend on presentlib-ir. Only presentlib-xml stands alone.</p>
+      <p class="note" x="740pt" y="318pt" width="188pt">{{ IR_DEPENDENTS }} of the other {{ CRATES.length - 1 }} crates depend on presentlib-ir. {{ NOT_IR_NOTE }}</p>
       <p class="h" x="740pt" y="370pt" width="188pt">The biggest crate reads PowerPoint</p>
       <p class="note" x="740pt" y="388pt" width="188pt">{{ short(biggest.name) }} has {{ fmt(biggest.srcLines) }} lines, the most of any crate. Writing PPTX takes {{ fmt(WRITER.lines) }}, split over {{ WRITER.crates.length }} crates.</p>
       <p class="h" x="740pt" y="440pt" width="188pt">One optional edge</p>
       <p class="note" x="740pt" y="458pt" width="188pt">{{ OPTIONAL.map((e) => short(e.from) + ' reaches ' + short(e.to)).join(', ') }} through a feature the WebAssembly build turns off.</p>
-      <foot src="Source: cargo metadata --no-deps (normal and optional dependencies; dev-dependencies left out), layers from docs/rust-architecture.md, {{ TREE }}." />
+      <foot src="Source: cargo metadata --no-deps (normal and optional dependencies; dev-dependencies left out), layers from docs/rust-architecture.md ({{ NEWER.map(short).join(', ') }} placed by their dependencies), {{ TREE }}." />
     </slide>
   </section>
 
@@ -210,7 +210,7 @@
 
   <section name="Keeping it honest">
     <slide name="Round trip" transition="push" transition-dir="left" transition-duration="500ms"
-           notes="If the output is native, we should be able to read it back. verify --native builds each deck, counts the native signatures in the package, decompiles it to HTML, rebuilds that and compares. Across {{ DECKS.length }} decks, {{ fmt(SIG - LOST) }} of {{ fmt(SIG) }} signatures come back; the {{ LOST }} that do not are {{ LOSS_TEXT }}. Every one of the {{ TRANS }} transitions survives. Animation timelines are the open gap: {{ ANIM - ANIM_KEPT }} animated slides change, all of them in the films and the annual review.">
+           notes="If the output is native, we should be able to read it back. verify --native builds each deck, counts the native signatures in the package, decompiles it to HTML, rebuilds that and compares. Across {{ DECKS.length }} decks, {{ fmt(SIG - LOST) }} of {{ fmt(SIG) }} signatures come back; the {{ LOST }} that do not are {{ LOSS_TEXT }}. Every one of the {{ TRANS }} transitions survives. Animation timelines are the open gap: {{ ANIM - ANIM_KEPT }} animated slides change, all of them in {{ ANIM_DECKS }}.">
       <h1 class="t">Decompile and rebuild keep {{ pct(SIG - LOST, SIG) }} of native signatures and all {{ TRANS }} transitions</h1>
       <p class="st">presentlib verify --native on each built deck: count native signatures, decompile to HTML, rebuild, compare per slide. {{ ANIM - ANIM_KEPT }} of {{ ANIM }} animated slides change.</p>
       <table class="tt" x="32pt" y="86pt" width="596pt" borders="horizontal" header-fill="surface" col-widths="2, 0.7, 1, 0.8, 1.1, 1.2, 1.3">
@@ -232,11 +232,11 @@
       <p class="note" x="652pt" y="352pt" width="276pt">One native setting in a slide or its charts, such as a corner radius, a bullet, a chart's axis step or an animation effect, counted per slide.</p>
       <p class="h" x="652pt" y="410pt" width="276pt">What is lost</p>
       <p class="note" x="652pt" y="428pt" width="276pt">{{ LOSS_TEXT }}, and the timelines of {{ ANIM - ANIM_KEPT }} animated slides, in the decks with coral bars.</p>
-      <foot src="Source: presentlib verify --native --json on each deck, {{ day(EX.retrieved) }} 2026. Signatures and transitions are compared per slide; an animated slide is kept when its effects match after the rebuild." />
+      <foot src="Source: presentlib verify --native --json on each deck, {{ date(EX.retrieved) }}. Signatures and transitions are compared per slide; an animated slide is kept when its effects match after the rebuild." />
     </slide>
 
     <slide name="Tests and CI"
-           notes="{{ TESTS }} test functions: {{ UNIT }} unit tests next to the code and {{ INTEGRATION }} integration tests in {{ TEST_FILES }} files. {{ short(mostTested.name) }} has the most. In CI the whole workspace is checked in one job: the latest run on main took {{ RUN.seconds }} seconds, {{ TEST_SECONDS }} of them in cargo test. The strip at the bottom is every CI run so far, on every branch. The red block is {{ day(worstDay().d) }}, the day {{ RL.commitsByDay[worstDay().d] }} commits landed, among them the playground, the WebAssembly session and the security profiles; the last commits that day fix CI for a newer clippy and for fonts. main has been green since {{ day(greenSince[0].date) }}; the later failures are on a release branch.">
+           notes="{{ TESTS }} test functions: {{ UNIT }} unit tests next to the code and {{ INTEGRATION }} integration tests in {{ TEST_FILES }} files. {{ short(mostTested.name) }} has the most. In CI one job checks the whole workspace: the latest run on main took {{ RUN.seconds }} seconds, {{ TEST_SECONDS }} of them in cargo test. The strip at the bottom is every CI run so far, on every branch. The red block is {{ day(worstDay().d) }}, the day {{ RL.commitsByDay[worstDay().d] }} commits landed, among them the playground, the WebAssembly session and the security profiles; the last commits that day fix CI for a newer clippy and for fonts. main has been green since {{ day(greenSince[0].date) }}; the later failures are on a release branch.">
       <h1 class="t">{{ TESTS }} tests, and cargo test takes {{ TEST_SECONDS }} s of a {{ RUN.seconds }} s CI run; main is green since {{ day(greenSince[0].date) }}</h1>
       <p class="st">#[test] functions per crate, the steps of the latest CI run on main, and every run of the ci.yml workflow.</p>
       <chart x="32pt" y="84pt" width="456pt" height="414pt" kind="stacked_bar" categories="{{ testChart().categories }}" gap-width="40" alt="{{ testChart().alt }}">
@@ -246,22 +246,22 @@
         <axis pos="bottom" min="0" max="{{ testChart().top }}" major-interval="20" gridlines="true" />
         <legend pos="top" />
       </chart>
-      <p class="h" x="520pt" y="88pt" width="408pt">The latest CI run on main, {{ day(RUN.date) }}: {{ RUN.seconds }} s in one job</p>
+      <p class="h" x="520pt" y="88pt" width="408pt">The latest CI run on main, {{ day(RUN.date) }}: {{ RUN.seconds }} s, the workspace job</p>
       <shape p-for="g in ciSteps().groups" x="{{ g.x }}pt" y="108pt" width="{{ g.w }}pt" height="22pt" fill="{{ g.color }}" decorative />
       <shape p-for="(g, i) in ciSteps().groups" x="{{ 520 + (i % 3) * 136 }}pt" y="{{ 142 + Math.floor(i / 3) * 18 }}pt" width="9pt" height="9pt" fill="{{ g.color }}" decorative />
       <p p-for="(g, i) in ciSteps().groups" class="fine" x="{{ 534 + (i % 3) * 136 }}pt" y="{{ 139 + Math.floor(i / 3) * 18 }}pt" width="122pt"><span class="b">{{ g.name }}</span> {{ g.s }} s</p>
-      <p class="fine" x="520pt" y="180pt" width="408pt">The remaining {{ ciSteps().gap }} s is time between steps. Builds, tests and checks pass --locked, and clippy runs with -D warnings.</p>
+      <p class="fine" x="520pt" y="180pt" width="408pt">The remaining {{ ciSteps().gap }} s is time between steps. {{ OTHER_JOBS_NOTE }} Builds, tests and checks pass --locked, and clippy runs with -D warnings.</p>
       <p class="h" x="520pt" y="216pt" width="408pt">Where the tests are</p>
       <p class="note" x="520pt" y="234pt" width="408pt">{{ UNIT }} unit tests sit next to the code in src/, and {{ INTEGRATION }} integration tests in {{ TEST_FILES }} files under tests/, most of them in presentlib-cli, which builds whole decks and compares them with snapshots. {{ untested.join(' and ') }} have no #[test] functions of their own.</p>
       <p class="h" x="520pt" y="320pt" width="408pt">All {{ CI.runs.length }} CI runs: {{ CI_PASS }} passed, {{ CI_FAIL }} failed</p>
-      <shape p-for="c in ciHistory().flatMap((col) => col.cells)" x="{{ c.x }}pt" y="{{ c.y }}pt" width="7pt" height="7pt" fill="{{ c.color }}" decorative />
-      <p p-for="col in ciHistory()" class="fine" x="{{ col.x - 4 }}pt" y="460pt" width="36pt">{{ col.label }}</p>
+      <shape p-for="c in ciHistory().flatMap((col) => col.cells.map((cell) => Object.assign({ size: col.size }, cell)))" x="{{ c.x }}pt" y="{{ c.y }}pt" width="{{ c.size }}pt" height="{{ c.size }}pt" fill="{{ c.color }}" decorative />
+      <p p-for="col in ciHistory()" p-if="col.label" class="fine" x="{{ col.x - 4 }}pt" y="460pt" width="36pt">{{ col.label }}</p>
       <shape x="760pt" y="341pt" width="7pt" height="7pt" fill="teal" decorative />
       <p class="fine" x="770pt" y="338pt" width="60pt">passed</p>
       <shape x="820pt" y="341pt" width="7pt" height="7pt" fill="coral" decorative />
       <p class="fine" x="830pt" y="338pt" width="60pt">failed</p>
       <p class="fine" x="520pt" y="478pt" width="408pt">{{ worstDay().f }} of the failures came on {{ day(worstDay().d) }}. Each square is one run of ci.yml on any branch, oldest at the bottom; since {{ day(greenSince[0].date) }}, only {{ LATE_FAIL_BRANCHES }} has failed.</p>
-      <foot src="Source: #[test] attributes in crates/*/src and crates/*/tests in {{ TREE }}; gh run list and gh run view --json jobs for ci.yml, {{ day(CI.retrieved) }} 2026." />
+      <foot src="Source: #[test] attributes in crates/*/src and crates/*/tests in {{ TREE }}; gh run list and gh run view --json jobs for ci.yml, {{ date(CI.retrieved) }}." />
     </slide>
 
     <slide name="Build times"
@@ -271,7 +271,7 @@
       <chart x="32pt" y="84pt" width="600pt" height="414pt" kind="bar" categories="{{ timing().categories }}" gap-width="45" show-legend="false" alt="{{ timing().alt }}">
         <plot-area x="0.3" y="0.02" w="0.66" h="0.9" />
         <series name="Median build time (ms)" color="teal" values="{{ timing().values }}" show-values="true" format="0" />
-        <axis pos="bottom" min="0" max="{{ timing().top }}" major-interval="250" gridlines="true" />
+        <axis pos="bottom" min="0" max="{{ timing().top }}" major-interval="{{ timing().step }}" format="#,##0" gridlines="true" />
       </chart>
       <p class="h" x="660pt" y="88pt" width="268pt">Time per slide, ms</p>
       <p p-for="(r, i) in perSlide()" class="fine" x="660pt" y="{{ 108 + i * 19 }}pt" width="112pt">{{ r.label }}</p>
@@ -279,44 +279,44 @@
       <p p-for="(r, i) in perSlide()" class="fine" x="{{ 781 + r.w }}pt" y="{{ 108 + i * 19 }}pt" width="40pt">{{ r.v }}</p>
       <p class="h" x="660pt" y="352pt" width="268pt">How this was measured</p>
       <p class="note" x="660pt" y="370pt" width="268pt">{{ EX.binary }} release build on {{ MACHINE }}. One warm-up build, then {{ EX.runs }} timed builds per deck. Wall time includes starting the process; the CLI's own timer reads a median {{ startup.toFixed(0) }} ms lower. Every run is within {{ pct(spread.s, 1, 0) }} of its deck's median (widest spread: {{ spread.d.label }}). {{ LOAD_NOTE }}</p>
-      <foot src="Source: data/examples.json from tools/fetch_repo_data.py: target/release/presentlib build on each deck, {{ day(EX.retrieved) }} 2026." />
+      <foot src="Source: data/examples.json from tools/fetch_repo_data.py: target/release/presentlib build on each deck, {{ date(EX.retrieved) }}." />
     </slide>
   </section>
 
   <section name="History and next">
     <slide name="Releases" transition="push" transition-dir="left" transition-duration="500ms"
-           notes="The history so far: {{ SHIPPED.length }} releases in {{ SPAN }} days, {{ RL.totalCommits }} commits since the first on {{ day(RL.firstCommit) }}. {{ busiest.version }} was the biggest by commits. At the pre-release snapshot, v0.9.0 was different in kind: {{ FIXES_NEXT }} of its {{ entries(NEXT) }} changelog entries are fixes.">
-      <h1 class="t">{{ SHIPPED.length }} releases in {{ SPAN }} days; the next one is mostly fixes: {{ FIXES_NEXT }} of {{ entries(NEXT) }} changelog entries</h1>
-      <p class="st">Changelog entries per release by section, and commits per day. "next" is the pre-release v0.9.0 changelog snapshot.</p>
+           notes="The history so far: {{ SHIPPED.length }} releases in {{ SPAN }} days, {{ RL.totalCommits }} commits since the first on {{ day(RL.firstCommit) }}. {{ busiest.version }} was the biggest by commits. At the pre-release snapshot, {{ NEXT_NAME }} is mostly new features: {{ ADDED_NEXT }} of its {{ entries(NEXT) }} changelog entries, {{ NEXT.entries['SDK preview'] || 0 }} of them the SDK preview, and {{ FIXES_NEXT }} fixes.">
+      <h1 class="t">{{ SHIPPED.length }} releases in {{ SPAN }} days; the next one is mostly new features: {{ ADDED_NEXT }} of {{ entries(NEXT) }} changelog entries</h1>
+      <p class="st">Changelog entries per release by section, and commits per day. "next" is the pre-release {{ NEXT_NAME }} changelog snapshot.</p>
       <chart x="32pt" y="84pt" width="612pt" height="290pt" kind="stacked_column" categories="{{ releaseChart().categories }}" gap-width="55" alt="{{ releaseChart().alt }}">
         <series p-for="s in releaseChart().series" name="{{ s.kd.name }}" color="{{ s.kd.color }}" values="{{ s.values }}" />
         <axis pos="left" min="0" max="{{ releaseChart().top }}" major-interval="10" gridlines="true" />
         <legend pos="top" />
       </chart>
       <p class="h" x="32pt" y="384pt" width="300pt">Commits per day</p>
-      <shape p-for="c in commitDays()" p-if="c.c" x="{{ c.x }}pt" y="{{ 472 - c.h }}pt" width="{{ c.w }}pt" height="{{ c.h }}pt" fill="ink" decorative />
-      <p p-for="c in commitDays()" p-if="c.c" class="fine c" x="{{ c.x - 4 }}pt" y="{{ 458 - c.h }}pt" width="{{ c.w + 8 }}pt">{{ c.c }}</p>
-      <p p-for="c in commitDays()" class="fine c" x="{{ c.x - 4 }}pt" y="476pt" width="{{ c.w + 8 }}pt">{{ c.label }}</p>
-      <p p-for="c in commitDays()" p-if="c.rels" class="fine c" x="{{ c.x - 8 }}pt" y="490pt" width="{{ c.w + 16 }}pt"><span class="b">{{ c.rels }}</span></p>
+      <shape p-for="c in commitDays()" p-if="c.c" x="{{ c.x }}pt" y="{{ COMMIT_BASE - c.h }}pt" width="{{ c.w }}pt" height="{{ c.h }}pt" fill="ink" decorative />
+      <p p-for="c in commitDays()" p-if="c.c" class="fine c" x="{{ c.x - 4 }}pt" y="{{ COMMIT_BASE - 14 - c.h }}pt" width="{{ c.w + 8 }}pt">{{ c.c }}</p>
+      <p p-for="c in commitDays()" class="fine c" x="{{ c.x - 4 }}pt" y="{{ COMMIT_BASE + 4 }}pt" width="{{ c.w + 8 }}pt">{{ c.label }}</p>
+      <p p-for="r in releaseLabels()" class="fine c" x="{{ r.x - 8 }}pt" y="{{ r.y }}pt" width="{{ r.w + 16 }}pt"><span class="b">{{ r.v }}</span></p>
       <p class="h" x="672pt" y="88pt" width="256pt">{{ RL.totalCommits }} commits since {{ day(RL.firstCommit) }}</p>
       <p class="note" x="672pt" y="106pt" width="256pt">The first commit already held the compiler, charts, math and the decompiler. {{ busiest.version }} took the most work: {{ busiest.commits }} commits.</p>
       <p class="h" x="672pt" y="176pt" width="256pt">Breaking changes early, then none</p>
       <p class="note" x="672pt" y="194pt" width="256pt">{{ BREAKING }} breaking changes, the last of them in {{ LAST_BREAKING.version }}. No release since {{ AFTER_BREAKING.version }} has a Breaking Changes section.</p>
       <p class="h" x="672pt" y="276pt" width="256pt">Security sections since {{ SHIPPED.find((r) => r.entries.Security).version }}</p>
-      <p class="note" x="672pt" y="294pt" width="256pt">{{ sum(SHIPPED.map((r) => r.entries.Security || 0)) }} security entries in {{ SHIPPED.filter((r) => r.entries.Security).length }} releases: resource budgets, checks on imported PowerPoint parts, and pinned CI actions.</p>
-      <foot src="Source: CHANGELOG.md (top-level bullets per section), git for-each-ref refs/tags and git log, {{ day(CR.retrieved) }} 2026. 0.2.1 has a changelog entry but no tag." />
+      <p class="note" x="672pt" y="294pt" width="256pt">{{ sum(SHIPPED.map((r) => r.entries.Security || 0)) }} security entries in {{ SHIPPED.filter((r) => r.entries.Security).length }} releases: resource budgets, checks on imported PowerPoint parts, pinned CI actions and patched dependencies.</p>
+      <foot src="Source: CHANGELOG.md (top-level bullets per section), git for-each-ref refs/tags and git log, {{ date(CR.retrieved) }}. 0.2.1 has a changelog entry but no tag." />
     </slide>
 
     <slide name="Next"
-           notes="What's next is already measured. v0.9.0 adds audio and has {{ FIXES_NEXT }} fixes. The open items are the two gaps the round trip on slide 10 found: the animation timelines of {{ ANIM - ANIM_KEPT }} slides, and {{ LOSS_SHORT }}. Everything here is in the repository: build the talk yourself with the commands on the left. Questions?">
+           notes="What's next is already measured. {{ NEXT_NAME }} brings {{ HEADLINES[NEXT.version].toLowerCase() }}. The open items are the two gaps the round trip on slide 10 found: the animation timelines of {{ ANIM - ANIM_KEPT }} slides, and {{ LOSS_SHORT }}. Everything here is in the repository: build the talk yourself with the commands on the left. Questions?">
       <h1 class="t">What's next is already measured: the gaps the round trip found</h1>
-      <p class="st">The two most recent releases and the two open gaps from slide 10, as native SmartArt: edit the steps in PowerPoint when they move.</p>
+      <p class="st">The last release, the next one and the two open gaps from slide 10, as native SmartArt: edit the steps in PowerPoint when they move.</p>
       <smartart type="chevron" x="32pt" y="84pt" width="896pt" height="118pt" quick-style="flat" colors="slate, teal, ink, ink"
-                alt="Four steps: v0.8.0 shipped transitions, animations and Morph; v0.9.0 adds audio and {{ FIXES_NEXT }} fixes; open: the animation timelines of {{ ANIM - ANIM_KEPT }} slides, and {{ LOSS_SHORT }} that change in a round trip.">
-        <item title="v0.8.0, {{ day(SHIPPED[SHIPPED.length - 1].date) }}">Transitions, animations, Morph</item>
-        <item title="v0.9.0">Audio and {{ FIXES_NEXT }} fixes</item>
+                alt="Four steps: v{{ LAST.version }} shipped {{ HEADLINES[LAST.version].toLowerCase() }}; {{ NEXT_NAME }} brings {{ HEADLINES[NEXT.version].toLowerCase() }}; open: the animation timelines of {{ ANIM - ANIM_KEPT }} slides, and {{ LOSS_SHORT }} that change in a round trip.">
+        <item title="v{{ LAST.version }}, {{ day(LAST.date) }}">{{ HEADLINES[LAST.version] }}</item>
+        <item title="{{ NEXT_NAME }}">{{ HEADLINES[NEXT.version] }}</item>
         <item title="Open">Animation timelines on {{ ANIM - ANIM_KEPT }} slides</item>
-        <item title="Open">{{ LOSS_SHORT }}</item>
+        <item title="Open">{{ LOSS_ITEM }}</item>
       </smartart>
       <p class="h enter" x="32pt" y="222pt" width="440pt">Build this talk</p>
       <codeblock lang="bash" class="enter" x="32pt" y="240pt" width="440pt" height="96pt">
@@ -338,7 +338,7 @@
       <shape class="rule" x="32pt" y="410pt" width="896pt" height="0.75pt" decorative />
       <img src="wordmark.svg" alt="presentlib" x="32pt" y="432pt" width="164pt" height="36pt" />
       <p class="hero r" x="480pt" y="424pt" width="448pt">Questions?</p>
-      <foot src="Source: CHANGELOG.md [0.8.0] and the v0.9.0 pre-release snapshot; verify --native results on slide 10. presentlib is open source under Apache-2.0." />
+      <foot src="Source: CHANGELOG.md [{{ LAST.version }}] and the {{ NEXT_NAME }} pre-release snapshot; verify --native results on slide 10. presentlib is open source under Apache-2.0." />
     </slide>
   </section>
 </deck>

@@ -42,9 +42,9 @@ def run(cmd: list[str], cwd: Path) -> str:
 
 def steps() -> list[dict]:
     """Five versions of one slide. Each edits the one before; the figures are the changelog
-    entries of the four latest releases in data/releases.json."""
+    entries of the four latest tagged releases in data/releases.json."""
     rel = json.loads((RECIPE / "data" / "releases.json").read_text(encoding="utf-8"))["releases"]
-    tagged = [r for r in rel if r["version"] != "Unreleased"][:4][::-1]   # four latest, oldest first
+    tagged = [r for r in rel if r.get("tag")][:4][::-1]   # four latest, oldest first
     last = tagged[-1]
     e = last["entries"]
     total = sum(e.values())

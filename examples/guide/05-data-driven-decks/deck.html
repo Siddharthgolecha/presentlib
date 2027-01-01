@@ -108,15 +108,6 @@
     const usd = v => "$" + v.toLocaleString("en-US");
     export const ordinal = n => n + (["th", "st", "nd", "rd"][n] || "th");  // enough for 7 regions
 
-    export function headline(r) {
-      if (r.isFastest) return `${r.short} added ${num(r.gain)} points since ${FIRST}, more than any other region`;
-      if (r.isLeader) return `${r.short} has the highest internet use of any region: ${pct(r.latest)} of people in ${LATEST}`;
-      if (r.isLaggard) return `${r.short} has the lowest internet use, ${num(r.gap)} points below the world average`;
-      return r.gap > 0
-        ? `${r.short} rose ${num(r.gain)} points to ${pct(r.latest)}, ${num(r.gap)} above the world average`
-        : `${r.short} rose ${num(r.gain)} points but is still ${num(r.gap)} below the world average`;
-    }
-
     // The compact table on each region slide: one row per indicator, the region against the world.
     export function profileRows(r) {
       return [
@@ -164,7 +155,7 @@
 
   <slide name="All regions">
     <h1 p-if="allRose">Internet use rose in every region since {{ FIRST }}, but {{ laggard.short }} is still {{ num(laggard.gap) }} points below the world</h1>
-    <h1 p-if="!allRose">{{ laggard.short }} is {{ num(laggard.gap) }} points below the world average in internet use</h1>
+    <h1 p-else>{{ laggard.short }} is {{ num(laggard.gap) }} points below the world average in internet use</h1>
     <row gap="18pt" align="center">
       <p class="lead" flex="1">Share of people using the internet, {{ FIRST }}–{{ LATEST }}, ranked by {{ LATEST }}. Changes are in percentage points.</p>
       <legend-item color="subtle" marker="square">World average</legend-item>
@@ -173,8 +164,8 @@
       <column class="panel" p-for="r in [...ranked, world]">
         <p class="panel-name">{{ r.short }}</p>
         <p class="panel-value">{{ pct(r.latest) }}</p>
-        <p class="panel-note" p-if="!r.isFastest">{{ pts(r.gain) }} points since {{ FIRST }}</p>
         <p class="panel-note" p-if="r.isFastest"><b>{{ pts(r.gain) }} points since {{ FIRST }}, the largest rise</b></p>
+        <p class="panel-note" p-else>{{ pts(r.gain) }} points since {{ FIRST }}</p>
         <chart kind="line" height="110pt" categories="{{ yearList }}"
                alt="Internet users in {{ r.name }}, {{ FIRST }} to {{ LATEST }}: {{ pct(r.first) }} rising to {{ pct(r.latest) }}.">
           <series p-for="s in lines(r)" name="{{ s.short }}" color="{{ s.color }}" values="{{ s.values }}" marker="none" />
@@ -189,7 +180,12 @@
 
   <!-- One slide per region, in rank order -->
   <slide p-for="r in ranked" name="{{ r.short }}">
-    <h1>{{ headline(r) }}</h1>
+    <!-- The title is a claim, so its wording stays here. The first branch that holds is kept. -->
+    <h1 p-if="r.isFastest">{{ r.short }} added {{ num(r.gain) }} points since {{ FIRST }}, more than any other region</h1>
+    <h1 p-else-if="r.isLeader">{{ r.short }} has the highest internet use of any region: {{ pct(r.latest) }} of people in {{ LATEST }}</h1>
+    <h1 p-else-if="r.isLaggard">{{ r.short }} has the lowest internet use, {{ num(r.gap) }} points below the world average</h1>
+    <h1 p-else-if="r.gap > 0">{{ r.short }} rose {{ num(r.gain) }} points to {{ pct(r.latest) }}, {{ num(r.gap) }} above the world average</h1>
+    <h1 p-else>{{ r.short }} rose {{ num(r.gain) }} points but is still {{ num(r.gap) }} below the world average</h1>
     <p class="lead">{{ r.name }}: internet users went from {{ pct(r.first) }} to {{ pct(r.latest) }} of the population between {{ FIRST }} and {{ LATEST }}, while access to electricity reached {{ pct(r.electricity[1]) }}.</p>
     <row flex="1" gap="26pt">
       <chart kind="line" flex="3" categories="{{ yearLabels }}"

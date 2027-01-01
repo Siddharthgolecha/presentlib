@@ -16,7 +16,7 @@ PowerPoint uses native editable text, chart, and table objects.
 | [SDK showcase](showcase.py) | Four-slide deck combining `Theme.corporate()`, `presentlib.components`, combo charts, styled tables, and motion presets. |
 | [Five migration workflows](migration/reports.py) | Basic authoring, CSV reporting, company templates, responsive grids, and pure-Python native math, transitions, and animations. |
 | [Benchmark](migration/benchmark.py) | Measures equivalent title/body decks, separating authoring from export. |
-| [Data adapters](../sdk/python_data_smoke.py) | The same chart from optional NumPy, pandas and Polars packages. |
+| [Data adapters](../sdk/python_data_smoke.py) | The same chart from records and, when they are installed, from NumPy, pandas and Polars. |
 
 From the repository root, build and install a local wheel:
 
@@ -25,9 +25,12 @@ python3 -m pip wheel --no-deps -w target/sdk-wheels crates/presentlib-py
 python3 -m venv target/sdk-clean-env
 target/sdk-clean-env/bin/python -m pip install --no-index --find-links target/sdk-wheels presentlib-rs
 target/sdk-clean-env/bin/python -I examples/python/quickstart.py target/python-quickstart
+target/sdk-clean-env/bin/python -I examples/python/showcase.py target/python-showcase
 target/sdk-clean-env/bin/python -I examples/python/migration/reports.py target/python-reports
 ```
 
 On Windows, use `target/sdk-clean-env/Scripts/python.exe`. See the
 [macOS toolchain notes](../../docs/sdk/python-packaging.md) if the wheel will
-not load. For the original builder, see [the compatibility example](../sdk/author.py).
+not load. The [Python SDK guide](../../docs/sdk/python.md) and
+[data guide](../../docs/sdk/python-data.md) describe the API. For the low-level
+`presentlib_rs` builder, see [the compatibility example](../sdk/author.py).

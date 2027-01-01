@@ -1,5 +1,7 @@
 ﻿# Local SDK performance sample
 
+> These measurements were taken on the presentlib 0.11.0 development build, before the 0.12.0 release, and are kept as recorded. The harness times the low-level `presentlib_rs` routes, not the `presentlib` SDK described in [Authoring from Python](python.md).
+
 Run [the harness](../../examples/sdk/benchmark.py) with the final installed wheel. The reference is the legacy Python source entry on the same host. The static project submits the same markup and file map through the versioned Rust session. The document case repeats the first [authored results slide](../../examples/sdk/results.json) with distinct IDs. The slides have editable text, styled flow, speaker notes and a transition. No external libraries were timed.
 
 Each row starts a separate Python process. The import column measures module initialization. First export follows preparation of the input. There is one initial call followed by five timed calls. Values include the binding, JSON parsing when applicable, session setup, layout and export. First use is cold within the process. The OS file and font caches can already be populated. Peak memory is the process high-water mark, including the interpreter and fixture. Warm max is the largest of the five observations.
@@ -24,7 +26,7 @@ Each row starts a separate Python process. The import column measures module ini
 | 50 | project-svg | 39600 | 17.16 | 15.22 | 19.7 | 25591808 | 1.59 |
 | 50 | document-pptx | 125589 | 22.57 | 19.82 | 21.97 | 26664960 | 1.51 |
 
-### macOS follow-up
+## macOS follow-up
 
 The installed-wheel harness also completed on Apple M1 Pro / macOS 27.2.1, CPython 3.12.13, using the wheel built with macOS SDK 26.5. Values below are first/warm-median milliseconds from one run (five warm calls per row). The same bundled catalog and legacy host-font distinction apply. Other verification was running concurrently; treat these values as a smoke sample, not a platform or performance comparison.
 

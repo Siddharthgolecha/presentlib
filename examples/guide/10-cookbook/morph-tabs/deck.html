@@ -1,10 +1,11 @@
 <!doctype html>
-<!-- Scenario 6: a kiosk-style data explorer. tabs.json lists the tabs; explorer.js computes every
+<!-- Scenario 9: a kiosk-style data explorer. tabs.json lists the tabs; explorer.js computes every
      figure from the public data in data/. One slide repeats per tab with p-for, Flexbox sizes the tabs
      and the accordion, and Morph moves the panels, the tab marker and the shared labels between states.
-     Clicks on the stage do not advance the deck: the tabs and the panels are the navigation. -->
+     Clicks on the stage do not advance the deck: the tabs and the panels are the navigation, and
+     kiosk="true" sets PowerPoint's kiosk show type, which ignores the keyboard's advance keys too. -->
 <deck title="Climate indicators explorer" author="presentlib examples" size="16:9" lang="en"
-      advance-on-click="false">
+      advance-on-click="false" kiosk="true">
   <link rel="stylesheet" href="explorer.css" />
   <script src="explorer.js"></script>
 
@@ -50,7 +51,7 @@
         </column>
 
         <!-- Open panel: the full record, three facts and the decades -->
-        <row p-if="i + 1 === active" class="body">
+        <row p-else class="body">
           <chart class="full" kind="line" categories="{{ p.chart.categories }}" show-legend="false" alt="{{ p.chart.alt }}">
             <series name="{{ p.name }}" color="{{ p.color }}" values="{{ p.chart.values }}" marker="none"
                     label-points="{{ p.chart.labelPoint }}" format="{{ p.chart.format }}" />

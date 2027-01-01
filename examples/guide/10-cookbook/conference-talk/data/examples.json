@@ -1,10 +1,10 @@
 {
  "source": "target/release/presentlib build <deck> -o <file>.pptx, 5 timed runs after one warm-up; object counts from the slide XML of the last build; presentlib verify --native --json",
- "retrieved": "2026-12-21",
- "binary": "presentlib 0.9.0",
+ "retrieved": "2027-01-01",
+ "binary": "presentlib 0.12.0",
  "machine": {
-  "os": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
-  "python": "3.15.2",
+  "os": "macOS-27.2.1-arm64-arm-64bit",
+  "python": "3.12.13",
   "model": "MacBookPro18,1",
   "cpu": "Apple M1 Pro",
   "cores": 10,
@@ -12,25 +12,30 @@
   "macos": "27.2.1"
  },
  "runs": 5,
+ "oneMinuteLoad": {
+  "min": 8.73,
+  "max": 12.49,
+  "samples": 94
+ },
  "decks": [
   {
    "label": "Hello",
    "path": "examples/hello.html",
    "wallMs": [
-    64.8,
-    71.6,
-    65.8,
-    65.0,
-    68.6
+    65.3,
+    86.6,
+    65.6,
+    65.5,
+    94.4
    ],
    "reportedMs": [
+    52.6,
+    74.5,
     52.3,
-    58.8,
-    53.3,
     52.2,
-    56.1
+    75.1
    ],
-   "bytes": 10978,
+   "bytes": 10982,
    "objects": {
     "text": 35,
     "shapes": 10,
@@ -59,18 +64,18 @@
    "label": "SmartArt gallery",
    "path": "examples/smartart_gallery.html",
    "wallMs": [
-    103.8,
-    120.3,
-    137.4,
-    109.5,
-    104.5
+    100.2,
+    101.6,
+    111.9,
+    106.0,
+    140.1
    ],
    "reportedMs": [
-    90.7,
-    106.6,
-    122.1,
-    96.5,
-    91.3
+    86.5,
+    87.7,
+    97.4,
+    91.4,
+    125.5
    ],
    "bytes": 750809,
    "objects": {
@@ -88,10 +93,8 @@
    },
    "roundTrip": {
     "signatures": 250,
-    "lost": 7,
-    "lostByKind": {
-     "smartArt picture": 7
-    },
+    "lost": 0,
+    "lostByKind": {},
     "transitions": 0,
     "transitionsKept": 0,
     "animatedSlides": 0,
@@ -103,20 +106,20 @@
    "label": "Layout and styling",
    "path": "examples/guide/02-layout-and-styling/deck.html",
    "wallMs": [
-    134.5,
-    126.8,
-    127.2,
-    130.5,
-    131.6
+    128.2,
+    134.1,
+    132.9,
+    129.5,
+    128.0
    ],
    "reportedMs": [
-    118.1,
-    113.2,
-    113.8,
-    116.6,
-    116.8
+    114.5,
+    120.1,
+    117.7,
+    115.9,
+    114.2
    ],
-   "bytes": 241552,
+   "bytes": 242065,
    "objects": {
     "text": 271,
     "shapes": 254,
@@ -127,13 +130,108 @@
     "svg": 0,
     "raster": 1,
     "media": 0,
-    "groups": 5,
+    "groups": 7,
     "slides": 8
    },
    "roundTrip": {
-    "signatures": 219,
-    "lost": 0,
-    "lostByKind": {},
+    "signatures": 574,
+    "lost": 144,
+    "lostByKind": {
+     "custGeom path[0] command[1] lnTo 199136,0": 24,
+     "custGeom path[0] command[2] cubicBezTo 213164,0;224536,11372;224536,25400": 24,
+     "custGeom path[0] command[3] lnTo 224536,145507": 1,
+     "custGeom path[0] command[3] lnTo 224536,159187": 1,
+     "custGeom path[0] command[3] lnTo 224536,164161": 1,
+     "custGeom path[0] command[3] lnTo 224536,172867": 1,
+     "custGeom path[0] command[3] lnTo 224536,175354": 1,
+     "custGeom path[0] command[3] lnTo 224536,176598": 1,
+     "custGeom path[0] command[3] lnTo 224536,181573": 1,
+     "custGeom path[0] command[3] lnTo 224536,189034": 1,
+     "custGeom path[0] command[3] lnTo 224536,208933": 2,
+     "custGeom path[0] command[3] lnTo 224536,226344": 1,
+     "custGeom path[0] command[3] lnTo 224536,230075": 1,
+     "custGeom path[0] command[3] lnTo 224536,237537": 1,
+     "custGeom path[0] command[3] lnTo 224536,240024": 1,
+     "custGeom path[0] command[3] lnTo 224536,252460": 1,
+     "custGeom path[0] command[3] lnTo 224536,305937": 1,
+     "custGeom path[0] command[3] lnTo 224536,314643": 1,
+     "custGeom path[0] command[3] lnTo 224536,339516": 1,
+     "custGeom path[0] command[3] lnTo 224536,349465": 1,
+     "custGeom path[0] command[3] lnTo 224536,358170": 1,
+     "custGeom path[0] command[3] lnTo 224536,378069": 1,
+     "custGeom path[0] command[3] lnTo 224536,384287": 1,
+     "custGeom path[0] command[3] lnTo 224536,411647": 1,
+     "custGeom path[0] command[3] lnTo 224536,443982": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,145507;224536,145507;224536,145507": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,159187;224536,159187;224536,159187": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,164161;224536,164161;224536,164161": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,172867;224536,172867;224536,172867": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,175354;224536,175354;224536,175354": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,176598;224536,176598;224536,176598": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,181573;224536,181573;224536,181573": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,189034;224536,189034;224536,189034": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,208933;224536,208933;224536,208933": 2,
+     "custGeom path[0] command[4] cubicBezTo 224536,226344;224536,226344;224536,226344": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,230075;224536,230075;224536,230075": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,237537;224536,237537;224536,237537": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,240024;224536,240024;224536,240024": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,252460;224536,252460;224536,252460": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,305937;224536,305937;224536,305937": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,314643;224536,314643;224536,314643": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,339516;224536,339516;224536,339516": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,349465;224536,349465;224536,349465": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,358170;224536,358170;224536,358170": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,378069;224536,378069;224536,378069": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,384287;224536,384287;224536,384287": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,411647;224536,411647;224536,411647": 1,
+     "custGeom path[0] command[4] cubicBezTo 224536,443982;224536,443982;224536,443982": 1,
+     "custGeom path[0] command[5] lnTo 0,145507": 1,
+     "custGeom path[0] command[5] lnTo 0,159187": 1,
+     "custGeom path[0] command[5] lnTo 0,164161": 1,
+     "custGeom path[0] command[5] lnTo 0,172867": 1,
+     "custGeom path[0] command[5] lnTo 0,175354": 1,
+     "custGeom path[0] command[5] lnTo 0,176598": 1,
+     "custGeom path[0] command[5] lnTo 0,181573": 1,
+     "custGeom path[0] command[5] lnTo 0,189034": 1,
+     "custGeom path[0] command[5] lnTo 0,208933": 2,
+     "custGeom path[0] command[5] lnTo 0,226344": 1,
+     "custGeom path[0] command[5] lnTo 0,230075": 1,
+     "custGeom path[0] command[5] lnTo 0,237537": 1,
+     "custGeom path[0] command[5] lnTo 0,240024": 1,
+     "custGeom path[0] command[5] lnTo 0,252460": 1,
+     "custGeom path[0] command[5] lnTo 0,305937": 1,
+     "custGeom path[0] command[5] lnTo 0,314643": 1,
+     "custGeom path[0] command[5] lnTo 0,339516": 1,
+     "custGeom path[0] command[5] lnTo 0,349465": 1,
+     "custGeom path[0] command[5] lnTo 0,358170": 1,
+     "custGeom path[0] command[5] lnTo 0,378069": 1,
+     "custGeom path[0] command[5] lnTo 0,384287": 1,
+     "custGeom path[0] command[5] lnTo 0,411647": 1,
+     "custGeom path[0] command[5] lnTo 0,443982": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,145507;0,145507;0,145507": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,159187;0,159187;0,159187": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,164161;0,164161;0,164161": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,172867;0,172867;0,172867": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,175354;0,175354;0,175354": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,176598;0,176598;0,176598": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,181573;0,181573;0,181573": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,189034;0,189034;0,189034": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,208933;0,208933;0,208933": 2,
+     "custGeom path[0] command[6] cubicBezTo 0,226344;0,226344;0,226344": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,230075;0,230075;0,230075": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,237537;0,237537;0,237537": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,240024;0,240024;0,240024": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,252460;0,252460;0,252460": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,305937;0,305937;0,305937": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,314643;0,314643;0,314643": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,339516;0,339516;0,339516": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,349465;0,349465;0,349465": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,358170;0,358170;0,358170": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,378069;0,378069;0,378069": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,384287;0,384287;0,384287": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,411647;0,411647;0,411647": 1,
+     "custGeom path[0] command[6] cubicBezTo 0,443982;0,443982;0,443982": 1
+    },
     "transitions": 0,
     "transitionsKept": 0,
     "animatedSlides": 0,
@@ -145,20 +243,20 @@
    "label": "Content",
    "path": "examples/guide/03-content/deck.html",
    "wallMs": [
-    113.7,
-    116.2,
-    116.4,
-    121.2,
-    116.4
+    280.0,
+    268.6,
+    267.4,
+    269.9,
+    270.6
    ],
    "reportedMs": [
-    100.8,
-    103.1,
-    103.2,
-    107.7,
-    100.1
+    266.7,
+    255.6,
+    254.2,
+    256.6,
+    256.8
    ],
-   "bytes": 510692,
+   "bytes": 510298,
    "objects": {
     "text": 158,
     "shapes": 65,
@@ -173,12 +271,9 @@
     "slides": 10
    },
    "roundTrip": {
-    "signatures": 170,
-    "lost": 3,
-    "lostByKind": {
-     "roundRect corner-radius=12.91pt": 2,
-     "roundRect corner-radius=22.31pt": 1
-    },
+    "signatures": 232,
+    "lost": 0,
+    "lostByKind": {},
     "transitions": 0,
     "transitionsKept": 0,
     "animatedSlides": 0,
@@ -190,20 +285,20 @@
    "label": "Charts and tables",
    "path": "examples/guide/04-data-visualization/charts-tables.html",
    "wallMs": [
-    107.5,
-    104.8,
-    110.6,
-    110.7,
-    104.8
+    113.7,
+    111.2,
+    111.1,
+    108.8,
+    108.3
    ],
    "reportedMs": [
-    95.0,
-    92.2,
-    98.2,
-    97.8,
-    92.1
+    100.2,
+    97.5,
+    98.0,
+    95.5,
+    94.9
    ],
-   "bytes": 94891,
+   "bytes": 95284,
    "objects": {
     "text": 76,
     "shapes": 30,
@@ -218,7 +313,7 @@
     "slides": 12
    },
    "roundTrip": {
-    "signatures": 168,
+    "signatures": 218,
     "lost": 0,
     "lostByKind": {},
     "transitions": 0,
@@ -232,20 +327,20 @@
    "label": "Structure",
    "path": "examples/guide/06-structure-and-presentation/deck.html",
    "wallMs": [
-    98.9,
-    100.6,
-    99.7,
-    99.5,
-    97.4
+    93.0,
+    94.6,
+    95.3,
+    95.9,
+    94.0
    ],
    "reportedMs": [
-    85.5,
-    88.2,
-    85.4,
-    86.6,
-    83.8
+    77.6,
+    81.7,
+    81.5,
+    82.2,
+    80.3
    ],
-   "bytes": 307570,
+   "bytes": 307574,
    "objects": {
     "text": 121,
     "shapes": 20,
@@ -260,7 +355,7 @@
     "slides": 5
    },
    "roundTrip": {
-    "signatures": 56,
+    "signatures": 61,
     "lost": 0,
     "lostByKind": {},
     "transitions": 4,
@@ -274,20 +369,20 @@
    "label": "Transit ridership",
    "path": "examples/guide/10-cookbook/transit-ridership/deck.html",
    "wallMs": [
-    124.4,
-    128.6,
-    121.7,
-    120.0,
-    120.5
+    116.3,
+    118.6,
+    116.8,
+    117.4,
+    122.0
    ],
    "reportedMs": [
-    110.9,
-    111.2,
-    107.5,
-    107.8,
-    107.2
+    103.4,
+    105.0,
+    103.8,
+    104.4,
+    108.7
    ],
-   "bytes": 82676,
+   "bytes": 82859,
    "objects": {
     "text": 106,
     "shapes": 34,
@@ -302,7 +397,7 @@
     "slides": 7
    },
    "roundTrip": {
-    "signatures": 182,
+    "signatures": 186,
     "lost": 0,
     "lostByKind": {},
     "transitions": 7,
@@ -316,20 +411,20 @@
    "label": "Decision brief",
    "path": "examples/guide/10-cookbook/decision-brief/deck.html",
    "wallMs": [
-    105.5,
-    112.2,
-    103.3,
-    106.9,
-    98.7
+    90.9,
+    97.8,
+    97.0,
+    95.6,
+    95.1
    ],
    "reportedMs": [
-    91.3,
-    97.9,
-    90.1,
-    93.4,
-    85.7
+    78.3,
+    83.7,
+    83.9,
+    82.6,
+    81.6
    ],
-   "bytes": 34784,
+   "bytes": 34801,
    "objects": {
     "text": 64,
     "shapes": 108,
@@ -358,20 +453,20 @@
    "label": "Annual review",
    "path": "examples/guide/10-cookbook/annual-review/deck.html",
    "wallMs": [
-    285.5,
-    288.0,
-    281.7,
-    286.3,
-    283.9
+    1959.5,
+    1925.4,
+    1869.3,
+    1903.0,
+    1910.3
    ],
    "reportedMs": [
-    272.6,
-    273.7,
-    268.9,
-    273.2,
-    270.9
+    1945.1,
+    1911.3,
+    1855.7,
+    1888.6,
+    1896.6
    ],
-   "bytes": 290949,
+   "bytes": 291788,
    "objects": {
     "text": 255,
     "shapes": 136,
@@ -392,7 +487,7 @@
     "transitions": 14,
     "transitionsKept": 14,
     "animatedSlides": 13,
-    "animatedSlidesKept": 11,
+    "animatedSlidesKept": 13,
     "rebuildError": null
    }
   },
@@ -400,20 +495,20 @@
    "label": "Launch film",
    "path": "examples/transitions/presentlib-trailer/deck.html",
    "wallMs": [
-    231.8,
-    239.6,
-    233.6,
-    246.9,
-    234.2
+    727.6,
+    745.0,
+    733.7,
+    733.0,
+    735.6
    ],
    "reportedMs": [
-    217.4,
-    225.5,
-    219.4,
-    233.4,
-    220.9
+    713.5,
+    730.1,
+    720.0,
+    719.2,
+    721.3
    ],
-   "bytes": 2043484,
+   "bytes": 2043827,
    "objects": {
     "text": 215,
     "shapes": 187,
@@ -434,7 +529,7 @@
     "transitions": 41,
     "transitionsKept": 41,
     "animatedSlides": 37,
-    "animatedSlidesKept": 37,
+    "animatedSlidesKept": 35,
     "rebuildError": null
    }
   },
@@ -442,20 +537,20 @@
    "label": "Escape Velocity film",
    "path": "examples/guide/10-cookbook/escape-velocity/deck.html",
    "wallMs": [
-    1277.1,
-    1232.8,
-    1248.0,
-    1235.3,
-    1257.3
+    7052.2,
+    7217.1,
+    7223.8,
+    7573.5,
+    7545.7
    ],
    "reportedMs": [
-    1254.5,
-    1216.8,
-    1225.0,
-    1212.2,
-    1233.9
+    7033.3,
+    7200.9,
+    7200.5,
+    7552.5,
+    7521.6
    ],
-   "bytes": 26358307,
+   "bytes": 26459959,
    "objects": {
     "text": 1646,
     "shapes": 386,
@@ -470,13 +565,18 @@
     "slides": 33
    },
    "roundTrip": {
-    "signatures": 3141,
-    "lost": 0,
-    "lostByKind": {},
+    "signatures": 3149,
+    "lost": 8,
+    "lostByKind": {
+     "animEffect transition=in filter=fade": 2,
+     "cTn presetID=10 presetClass=entr nodeType=withEffect": 1,
+     "cTn presetID=42 presetClass=entr nodeType=withEffect": 1,
+     "roundRect corner-radius=6.00pt": 4
+    },
     "transitions": 33,
     "transitionsKept": 33,
     "animatedSlides": 33,
-    "animatedSlidesKept": 23,
+    "animatedSlidesKept": 31,
     "rebuildError": null
    }
   },
@@ -484,18 +584,18 @@
    "label": "Animation catalog",
    "path": "examples/animations/catalog.html",
    "wallMs": [
-    302.4,
-    298.3,
-    300.0,
-    306.8,
-    309.9
+    318.0,
+    317.7,
+    314.8,
+    309.7,
+    314.2
    ],
    "reportedMs": [
-    288.6,
-    284.9,
-    286.7,
-    293.2,
-    295.0
+    304.2,
+    303.7,
+    300.7,
+    296.3,
+    300.4
    ],
    "bytes": 930075,
    "objects": {
@@ -513,8 +613,10 @@
    },
    "roundTrip": {
     "signatures": 1137,
-    "lost": 0,
-    "lostByKind": {},
+    "lost": 291,
+    "lostByKind": {
+     "roundRect corner-radius=6.00pt": 291
+    },
     "transitions": 0,
     "transitionsKept": 0,
     "animatedSlides": 471,
@@ -522,10 +624,5 @@
     "rebuildError": null
    }
   }
- ],
- "oneMinuteLoad": {
-  "min": 23.96,
-  "max": 25.11,
-  "samples": 26
- }
+ ]
 }

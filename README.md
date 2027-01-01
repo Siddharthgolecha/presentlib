@@ -18,7 +18,7 @@
   <a href="CONTRIBUTING.md">Contributing</a>
 </p>
 
-presentlib is an open-source presentation compiler and toolkit for building presentations as software. It implements slide-oriented HTML and supported CSS with Flexbox and Grid, produces native PowerPoint objects where supported, and provides a modular Rust core, CLI, Python bindings and a limited WebAssembly build.
+presentlib is an open-source presentation compiler and toolkit for building presentations as software. It implements slide-oriented HTML and supported CSS with Flexbox and Grid, produces native PowerPoint objects where supported, and provides a modular Rust core, CLI, a Python SDK and bindings, and a limited WebAssembly build.
 
 ## See what you can build
 
@@ -45,7 +45,19 @@ On macOS (Apple Silicon or Intel), install presentlib with Homebrew.
 brew install siddharthgolecha/presentlib/presentlib
 ```
 
-On Windows x64, download `presentlib-x86_64-pc-windows-gnu.zip` and `SHA256SUMS` from the [same release](https://github.com/Siddharthgolecha/presentlib/releases). In PowerShell, from the download directory:
+Each [release](https://github.com/Siddharthgolecha/presentlib/releases) also has installers and a `SHA256SUMS` file:
+
+| Platform | File |
+|---|---|
+| Windows x64 | `presentlib-x86_64-pc-windows-gnu-setup.exe`, which installs for the current user and adds presentlib to the user `PATH` |
+| macOS, Apple Silicon | `presentlib-aarch64-apple-darwin.pkg`, which installs `/usr/local/bin/presentlib` |
+| macOS, Intel | `presentlib-x86_64-apple-darwin.pkg`, which installs `/usr/local/bin/presentlib` |
+| Linux x86-64 | `presentlib-x86_64-linux-gnu.deb` or `presentlib-x86_64-linux-gnu.rpm` |
+| Linux ARM64 | `presentlib-aarch64-linux-gnu.deb` or `presentlib-aarch64-linux-gnu.rpm` |
+
+The installers are not yet signed, so Windows and macOS may warn before opening them. The Linux binaries need glibc 2.39 or newer.
+
+To use the Windows x64 ZIP instead, download `presentlib-x86_64-pc-windows-gnu.zip` and `SHA256SUMS` from the same release. In PowerShell, from the download directory:
 
 ```powershell
 $zip = 'presentlib-x86_64-pc-windows-gnu.zip'
@@ -120,7 +132,7 @@ See the [CLI reference](docs/api-reference.md#command-line) for command options.
 - Compile PPTX and export SVG, PNG and PDF directly through the CLI; optional independent verification uses LibreOffice.
 - Decompile PPTX into source-like HTML, CSS and assets; fidelity varies.
 - Integrate via Rust crates, Python bindings and WebAssembly. The direct WebAssembly exports compile static decks; the Playground SDK adds an isolated script worker (see [WASM limitations](docs/api-reference.md#webassembly)).
-- Author a deck directly in [Python](examples/python/README.md), [Rust](crates/presentlib-sdk/examples/results.rs), [TypeScript](examples/sdk/author.ts) or the [browser worker](examples/sdk/worker.ts). The [Python quickstart](examples/python/quickstart.py) creates an editable sales brief with a native chart, a table, and SVG previews. See the [SDK installation guide](examples/sdk/README.md) and [version 1 request contract](docs/sdk/public-contract.md).
+- Author a deck directly in [Python](docs/sdk/python.md), [Rust](docs/sdk/rust.md), [TypeScript](docs/sdk/typescript.md) or the [browser worker](docs/sdk/browser.md) with the SDK preview, new in 0.12. The [Python quickstart](examples/python/quickstart.py) creates an editable sales brief with a native chart, a table, and SVG previews. See the [SDK host overview](docs/sdk/hosts.md), the [SDK installation guide](examples/sdk/README.md) and the [version 1 request contract](docs/sdk/public-contract.md).
 
 ## Why I created presentlib
 
@@ -161,6 +173,7 @@ The documentation is published at <https://siddharthgolecha.github.io/presentlib
 | [CSS reference](docs/css-reference.md) | Supported selectors, properties, units, theme tokens |
 | [JS and templates](docs/js-templates.md) | `<script>`, `loadCSV`, `{{ }}`, `p-for`, `p-if`, components |
 | [API reference](docs/api-reference.md) | CLI flags, Python module, WebAssembly exports |
+| [Python SDK](docs/sdk/python.md) | Author decks in Python with `presentlib.Deck`; see also the [SDK host overview](docs/sdk/hosts.md) |
 | [Extending presentlib](docs/extending.md) | Adding a tag, attribute or CSS property |
 | [Architecture](docs/rust-architecture.md) | Crates and distribution |
 | [LLM cheat sheet](docs/llms.txt) | Compact prompt for generating decks |

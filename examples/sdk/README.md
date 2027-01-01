@@ -4,7 +4,7 @@ The first example in each language creates slides using the same Rust compiler. 
 
 | Host | Entry | Result |
 |---|---|---|
-| Python | [Objects-first quickstart](../python/quickstart.py) | Two slides with notes, a chart, a table, native text and SVG files |
+| Python | [Context-manager quickstart](../python/quickstart.py) | Two slides with notes, a chart, a table, native text and SVG files |
 | Rust | [results.rs](../../crates/presentlib-sdk/examples/results.rs) | An editable deck using relative layout |
 | Node | [author.cjs](author.cjs) | An asynchronous native export with inspection |
 | TypeScript | [author.ts](author.ts) | Editable bytes from the installed local package |
@@ -13,8 +13,8 @@ The first example in each language creates slides using the same Rust compiler. 
 ## Python
 
 Start with the [Python examples](../python/README.md) for the `presentlib`
-API. The instructions below exercise the original `presentlib_rs` binding
-from the same wheel.
+SDK, which is new in 0.12. The instructions below exercise the low-level
+`presentlib_rs` binding from the same wheel.
 
 Build the wheel and install into a fresh environment. Run from the repository root in PowerShell. Replace python with a CPython 3.10+ executable available on your host.
 

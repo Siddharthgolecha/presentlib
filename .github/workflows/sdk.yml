@@ -59,6 +59,7 @@ jobs:
           "$runner" -I wheel_smoke.py
           "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_compile_smoke.py"
           "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_objects_smoke.py"
+          "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_data_smoke.py"
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/quickstart.py" "$RUNNER_TEMP/sdk/python-quickstart"
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/migration/reports.py" "$RUNNER_TEMP/sdk/python-reports"
           "$runner" -I "$GITHUB_WORKSPACE/examples/python/showcase.py" "$RUNNER_TEMP/sdk/python-showcase"

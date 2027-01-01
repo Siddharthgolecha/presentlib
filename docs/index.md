@@ -24,6 +24,33 @@ api-reference
 
 ```{toctree}
 :hidden:
+:caption: SDK
+
+sdk/python
+sdk/python-data
+sdk/python-migration
+sdk/python-packaging
+sdk/typescript
+sdk/browser
+sdk/rust
+sdk/hosts
+sdk/migration
+sdk/public-contract
+```
+
+```{toctree}
+:hidden:
+:caption: SDK design records
+
+sdk/adr-001-unified-sdk
+sdk/adr-002-python-compile
+sdk/benchmark
+sdk/phase-2-1-evidence
+sdk/phase-2-2-evidence
+```
+
+```{toctree}
+:hidden:
 :caption: Contributing
 
 rust-architecture
@@ -35,4 +62,5 @@ rust-api
 extending
 changelog
 features/v012-qualification
+features/text-wrap-balance
 ```

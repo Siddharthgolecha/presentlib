@@ -1,5 +1,7 @@
 ﻿# Phase 2.1 verification and handoff
 
+> This page records the evidence collected before the 0.12.0 release and is kept unchanged. For the public Python API, see [Authoring from Python](python.md).
+
 The installed Python wheel, staged Node addon, Rust compiler and browser worker processed the same 55 version-one requests on Windows x64. The parity gate covers **17 PPTX exports, one validation-only success and 37 rejected inputs**. Layout coordinates matched exactly on the measured cases. The checked-in application includes a clean-install smoke test and a reproducible reference corpus. Generated binaries stay in local staging directories.
 
 ## Revisions and design gates
@@ -11,7 +13,7 @@ The installed Python wheel, staged Node addon, Rust compiler and browser worker 
 | WP2 | 16f8de998 replaced the prototype markup string with static expanded nodes. Stable IDs, recursive validation, optional templates and the frozen authoring snapshot lower through shared parser rules. Dual-input controls have identical normalized native slide parts and inspection. Seven contract tests passed, including full-workspace script isolation. |
 | WP3 | The wheel smoke accepted typed builder operations, independent output and all four original Python functions. Browser changes db31d0631 passed the concrete worker and compatibility checks. 7dc750c72 added host-level theme and layout knobs and real deck smoke checks. |
 | WP4 | c3a2d5246 stages generated declarations, builder objects and the NAPI job. A fresh platform tarball produced the example without filesystem access by the engine, DOM or the CLI. The example caller wrote the bytes. |
-| WP5 | Tested source through ea7a43f717c887fa5c26e44ce7e36a511a0edbc2a264109b969b028ffbbf88c1. [Corpus](../../examples/sdk/corpus.py), [export checks](../../examples/sdk/parity.py), [PowerPoint edit script](../../examples/sdk/powerpoint.ps1), [offline install CI](../../.github/workflows/sdk.yml), [benchmark](benchmark.md) and [migration](migration.md). The remaining evidence change is documentation only. |
+| WP5 | Tested source through ea7a43f717c887fa5c26e44ce7e36a511a0edbc2a264109b969b028ffbbf88c1. [Corpus](../../examples/sdk/corpus.py), [export checks](../../examples/sdk/parity.py), [PowerPoint edit script](../../examples/sdk/powerpoint.ps1), [offline install CI](https://github.com/Siddharthgolecha/presentlib/blob/main/.github/workflows/sdk.yml), [benchmark](benchmark.md) and [migration](migration.md). The remaining evidence change is documentation only. |
 
 Branch, file and exact SHA audit: git log --oneline --reverse 7ce4e2eaf..HEAD and git diff --name-status 7ce4e2eaf..HEAD. No network publication, git push, PR, merge, tag, package registration or version increment was performed. Lockfile changes reflect actual compiler, binding and wire dependencies. The package workspace still reports 0.11.0. The distinct contract version is 1.
 
@@ -63,7 +65,7 @@ The [Office runner](../../examples/sdk/powerpoint.ps1) opened generated copies, 
 
 ## Further verification and limits
 
-[Run the clean host procedure](../../examples/sdk/README.md) or [the CI job](../../.github/workflows/sdk.yml). Test JSON and package archives belong in target. The clean-install fixture and request sources are committed instead of binaries. Generated packages stay private. The Node matrix stages checks on Windows x64 and Linux x64. Hosted executions, macOS and ARM64 installs remain unobserved. Only Windows x64 was available locally. No signed release, upload, external registry check or hosted workflow run is claimed. macOS, ARM and future package distribution stay outside this slice.
+[Run the clean host procedure](../../examples/sdk/README.md) or [the CI job](https://github.com/Siddharthgolecha/presentlib/blob/main/.github/workflows/sdk.yml). Test JSON and package archives belong in target. The clean-install fixture and request sources are committed instead of binaries. Generated packages stay private. The Node matrix stages checks on Windows x64 and Linux x64. Hosted executions, macOS and ARM64 installs remain unobserved. Only Windows x64 was available locally. No signed release, upload, external registry check or hosted workflow run is claimed. macOS, ARM and future package distribution stay outside this slice.
 
 Live UI authority, trusted scripts, filesystem projects, complex chart controls, provider diagrams, script expansion and late rendering remain policy-dependent operations. Full package-preserving editing, reverse compilation of arbitrary files without loss, provider visual parity across unpinned environments and third-party market benchmarks are deferred per the handoff. [Capabilities](hosts.md), [migration](migration.md), [performance](benchmark.md), the [ADR](adr-001-unified-sdk.md), [authoring guide](public-contract.md) and the [schema](v1.schema.json) define the local support boundary.
 
@@ -97,7 +99,7 @@ The merge into release base `58ced911918e53d8a109a3b1c369dc9db898bc35838e1553638
 
 ## Reproducing the gate
 
-Use a clean interpreter with the wheel for SDK_PY and an absolute isolated directory containing the installed addon for STAGE. Start at the workspace root with an empty target/sdk-input directory. Build the WASM and script workers and install pinned browser dependencies as in the [staging workflow](../../.github/workflows/sdk.yml). On Windows add .exe to the example path if necessary.
+Use a clean interpreter with the wheel for SDK_PY and an absolute isolated directory containing the installed addon for STAGE. Start at the workspace root with an empty target/sdk-input directory. Build the WASM and script workers and install pinned browser dependencies as in the [staging workflow](https://github.com/Siddharthgolecha/presentlib/blob/main/.github/workflows/sdk.yml). On Windows add .exe to the example path if necessary.
 
 ```sh
 cargo build --locked -p presentlib-sdk --example conformance

@@ -67,7 +67,7 @@ round-trips, and `SourceProject` for static virtual HTML/CSS projects. See
 [data](python-data.md), [migration](python-migration.md), and
 [package staging](python-packaging.md).
 
-## Milestone 2: Rich charts, tables & motion
+## Rich charts, tables and motion
 
 ```python
 import presentlib as pl
@@ -118,8 +118,9 @@ See the four-slide [SDK showcase](../../examples/python/showcase.py).
 
 ## Native compatibility interface
 
-`presentlib_rs` keeps its original builder and compiler exports:
-`Presentation`, `Slide`, `Container`, `compile_source`, `compile_request`,
-`build_file`, `build_str`, `render_svgs`, and `lint_file`, plus the new
-single-shot `compile_document`. See the [complete compatibility example](../../examples/sdk/author.py)
+`presentlib_rs` is the native module underneath `presentlib`. Its deck-file
+functions `build_file`, `build_str`, `render_svgs`, and `lint_file` keep their
+0.11 arguments and results. 0.12 adds the version 1 request functions
+`sdk_info`, `compile_request`, `compile_source`, and `compile_document`, and a
+low-level builder with `Presentation`, `Slide`, and `Container`. See the [complete compatibility example](../../examples/sdk/author.py)
 and [type stubs](../../crates/presentlib-py/python/presentlib_rs/__init__.pyi).

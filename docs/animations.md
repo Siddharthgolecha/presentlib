@@ -139,8 +139,10 @@ The [shuttle rehearsal](guide/06-structure-and-presentation.md#rehearse-animatio
 ```sh
 presentlib dev examples/animations/harbor.html
 presentlib build examples/animations/harbor.html -o harbor.pptx
-presentlib verify --native examples/animations/harbor.html
+presentlib verify --native examples/animations/harbor.html --fail-on-loss
 ```
+
+`verify --native` decompiles the built package, rebuilds it, and reports whether each slide's transition and animation timeline survived. It then counts each native feature, such as `animEffect transition=in filter=fade: 3 / 3 / 0`, as emitted / rebuilt / lost. `--fail-on-loss` makes the command fail when native signatures, animations, transitions or audio change, for use in CI.
 
 The catalog includes all 107 preset entries exposed by the PowerPoint for Mac 16.115.1 ribbon, its direction and effect choices, additional native presets, and media controls. Each sample slide shows the CSS declarations for the effect and the PowerPoint preset it writes, and the slides are grouped into native sections by class. [`scripts/gen-animation-catalog.py`](../scripts/gen-animation-catalog.py) generates the deck from the compiler's preset table, `crates/presentlib-ir/src/animation/catalog.json`; `scripts/check-examples.sh` fails if the deck is out of date. The full catalog deck is sized for Studio. Use individual catalog slides or static JSON sequences in Playground.
 
