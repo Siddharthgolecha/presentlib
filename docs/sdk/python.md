@@ -3,6 +3,9 @@
 Install the `presentlib-rs` wheel and import `presentlib` for the objects-first
 API. `presentlib_rs` still exposes the original builder and compiler functions.
 
+Run the [sales brief quickstart](../../examples/python/quickstart.py) or choose
+from the [full Python example list](../../examples/python/README.md).
+
 ```python
 from presentlib import Presentation, Row, Slide, Text, TextStyle
 

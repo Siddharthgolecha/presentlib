@@ -5,6 +5,30 @@ Phase 2.2 source: `aa77ab3f576f0ac83e7335b8d3b640d923a127f0305d0ffb329fbb8f57849
 The evidence below was collected before integration into `release/v0.12.0`;
 it is not release qualification. Phase 2.1 evidence is not counted as a new gate pass.
 
+## Checks after the v0.12.0 merge
+
+Engine source `4a7989756a99511a76d897ea589adf842ed4687250b9375e03ada7b72b7208b4`
+was rebuilt with macOS SDK 26.5 as an arm64 dev-profile wheel. Offline install
+on CPython 3.12.13 passed both legacy/compile smoke scripts, all six objects-first
+tests, the sales brief quickstart and all five migration workflows. The unpacked
+sdist rebuilt and passed all six objects-first tests in a separate offline
+install. The merged tree passed five SDK unit and eight native contract tests.
+
+Artifacts in `/tmp/phase22-v012-wheel/`:
+
+| Artifact | SHA-256 |
+|---|---|
+| `presentlib_rs-0.11.0-cp310-abi3-macosx_11_0_arm64.whl` | `bbc0bf3249d1639318041e47cbcfc941cc98865246889cbbbd2da3b43c2a6cc9` |
+| `presentlib_rs-0.11.0.tar.gz` | `330affc3543730edb56735e3a5c0c7edee57d422fd56d2cd42534050a7128ddb` |
+
+The SDK workflow now stages a release wheel on four hosted runner types and
+installs each same wheel on CPython 3.10 and 3.14. These hosted jobs have not
+run against the workflow change. Full workspace/CLI/browser qualification,
+matched release-profile benchmarks and interactive Office editing/playback
+remain open; the local disk does not have space for another full build.
+
+## Pre-merge checks
+
 | Gate | Observed result |
 |---|---|
 | Installed Python | Offline arm64 installs and objects-first smoke: 6 tests pass each on CPython 3.12.13 and 3.14.8, including Python thread progress during a 160-slide compile. On 3.12, both the legacy and native compile smoke scripts also pass. |
