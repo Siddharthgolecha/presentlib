@@ -32,3 +32,27 @@ The default compiler runs two jobs and queues four more per JS instance. A separ
 Use compileDeck for explicit static projects. Read permitted files with your own host code, pass bytes in assets keyed by virtual names, and supply entry and files in the source input. Templates create new decks. The legacy Presentation builder retains mutable references and compile retains JSON responses.
 
 See [authoring signatures](../../crates/presentlib-node/author.d.ts), [native signatures](../../crates/presentlib-node/index.d.ts) and the [generated contract](../../crates/presentlib-node/spec.d.ts).
+
+[Browse the exported classes, options and factories](typescript-api.md).
+
+## Reuse a PowerPoint template
+
+Supply the virtual name of the template when authoring and pass its bytes with the job. From a Node ES module, use the following with the distributed test fixture.
+
+```ts
+import { readFile } from "node:fs/promises";
+import { Deck, h1, text } from "@presentlib/native";
+
+const deck = new Deck("Report", {template: "brand.potx"});
+deck.addSlide("brand", {layout: "Light/Title and Content"}).add(
+  h1("Auto title", {id: "brandtitle"}),
+  text("Auto content", {id: "brandbody"})
+);
+const template = await readFile("test-support/templates/fixture-rev1.potx");
+const result = await deck.compile({assets: {"brand.potx": template}, outputs: ["pptx"]});
+await result.savePptx("brand.pptx");
+```
+
+The deck builder creates a new presentation based on the template. Browser callers can obtain the equivalent bytes via file.arrayBuffer(). The [authored fixtures](../../examples/typescript/corpus.cjs) include a label containing punctuation, a typed series, trendline, fixed error bars, a click effect and a named layout. See [the stress procedure and bounds](node-limits.md) before deploying a shared compiler.
+
+[Coverage](typescript-coverage.md) · [Application examples](../../examples/typescript/) · [Qualification](phase-2-3-evidence.md)

@@ -11,7 +11,7 @@ The script packs the platform addon with its OS and CPU constraints and the wrap
 
 | Target | Qualification |
 | --- | --- |
-| Windows x64 | Node 18.20.8 and 26.15.1, see evidence for archive hashes |
+| Windows x64 | Node 18.20.8, 22.24.0, 24.24.0 and 26.15.1 all passed the installed release smoke and native transport tests |
 | Linux glibc x64 | SDK workflow candidate, minimum glibc pending runner inspection |
 | Linux glibc arm64, macOS arm64 and x64 | Optional package names reserved in the manifest, execution pending |
 | musl, Windows arm64 | Outside staging matrix |
@@ -19,3 +19,24 @@ The script packs the platform addon with its OS and CPU constraints and the wrap
 Node 18 remains the declared minimum. Confirm each supported Node version against the same matching native binary before release. Verify architecture, engine version, npm integrity, font licenses and the wrapper version in every manifest. Check that the wrapper contains declarations and excludes the local binary and tests. Keep the native package private during staging.
 
 For an authorized future release, verify scope ownership, align optional versions with the workspace, stage each platform package first, verify installs from the intended registry, then release the wrapper and standalone browser package. If an install fails, restore the previous distribution tag and deprecate the affected version. Issue corrected archives with a new version. Keep checksums and the prior binaries for rollback.
+
+### Offline package managers
+
+The wrapper and the host-specific archive must be in the same install transaction. Windows x64 ran the release smoke on npm and pnpm 11 with lifecycle scripts disabled. Verify with node installed.mjs and PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs in the consumer. Copy resolution.mjs beside those scripts to exercise missing, corrupt and version-skewed binaries. Run this last test only against an installed wrapper.
+
+Yarn Classic 1.22.22 resolves foreign optional package names even when the application only needs one binary. For an offline smoke test use an empty staging directory and append --local-only to the staging command. That creates a private wrapper for one platform. Keep it separate from the release wrapper. Copy both archives into an empty project, reference the two relative file: tarballs in dependencies and set resolutions for the platform package to the same relative tarball. Run yarn install --offline --production --ignore-scripts --non-interactive --cache-folder ./cache with a fresh cache. The Windows test passed all three transport tests. The full multi-platform wrapper failed offline Yarn resolution because the other CPU packages were absent. Recheck it with every staged platform present before publishing.
+
+The release job in .github/workflows/sdk.yml packs on matching Windows, Linux and macOS runners. It runs the wrapper in a clean production directory with lifecycle scripts disabled. Collect prebuild hashes and the npm file list before evaluating any hosted archive. The hosted matrix needs independent execution.
+
+### Inspect a release candidate
+
+Compare every wrapper, licence and addon path with the staging log. The staging script verifies the file list before recording SHA-256. Wrappers must match across jobs before promotion. Platform and worker packages include the font notices from crates/presentlib-fonts/fonts. The browser package additionally contains both WASI shim notices. On Linux record the maximum GLIBC and GLIBCXX versioned symbols from readelf --version-info and the oldest host that actually passes the smoke. The workflow retains private artifacts for seven days.
+
+Run the following in the clean consumer after copying the installed smoke, resolution and stress scripts. Run the production test with the current working directory completely outside the repository. Import the installed package from that directory so a checkout-local addon cannot satisfy the test.
+
+```sh
+node installed.mjs
+node resolution.mjs
+PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
+PRESENTLIB_PACKAGE=@presentlib/native node node-stress.cjs
+```

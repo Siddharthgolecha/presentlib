@@ -15,7 +15,7 @@ Run both engines for basic and data at 1, 10 and 50 slides before running python
 | data | Move labels into categories once. Preserve series order and values. Use rows for editable tables and pass both parts to the slide in one operation. |
 | corporate | Replace recurring master text with reusable authored content and a shared stylesheet for new decks. Keep PptxGenJS when a programmatically constructed master is the actual requirement. |
 | responsive | Supply a variable-length title and table. PptxGenJS uses named coordinates in inches. PresentLib uses a column and engine layout. Inspect diagnostics and layout on each content change. Automatic HTML table pagination needs separate evaluation. |
-| technical | Compare math input with a text approximation. Inspect the native package manually for equation editing and playback. |
+| technical | Compare math, an editable chevron diagram, a slide transition and an object animation with literal text and separately positioned chevrons. Inspect the native package manually for equation editing and playback. |
 | browser | See the [Vite consumer](../../examples/typescript/browser-app/main.ts). Budget for worker startup and same-origin WASM. PptxGenJS can write the file in page code with fewer serving requirements. |
 
 ## Measuring the export
@@ -34,7 +34,6 @@ Warm median compile times in milliseconds, rounded to one decimal place.
 | Data 50 | 372.9 | 488.8 | 497.9 | 386.1 |
 
 Native compilation exceeded the 15% regression threshold on every workload in this run. A concurrent workspace build and test run occupied the machine during the initial native trials. The JSON control also varied substantially against the baseline. Repeat on an idle host with interleaved engine order before attributing a difference to transport. The data case at 50 slides produced approximately 305 KB with PresentLib and 2.09 MB with PptxGenJS. ZIP compression and duplicated package parts influence that difference.
-
 
 ### Repeat after the Rust builds
 
@@ -68,3 +67,13 @@ Reproduce from the consumer directory with BASELINE_DIR set, using node run.cjs 
 | data | 50 | native | 396.4 / 402.0 | 429.1 | 77.3 | 304964 |
 | data | 50 | pptxgenjs | 237.2 / 274.6 | 249.9 | 175.8 | 2090903 |
 | data | 50 | wire | 373.4 / 391.2 | 399.5 | 90.9 | 304964 |
+
+### Clean consumer and browser checks
+
+Copy the migration folder to a clean directory. Use npm ci --ignore-scripts for the benchmark dependencies and npm install --no-save --offline --ignore-scripts with the absolute local wrapper and addon archives. The manifest and lock file keep PptxGenJS out of the customer packages. Run the pinned dependency install again with --offline after populating the cache. Declaring the unreleased wrapper in a permanent lock before staging every platform can produce missing optional-package entries. The native tarballs are installed as a separate fixture step.
+
+The clean consumer exported both versions of all five reports at two slides. The technical example now uses native equation markup, SmartArt, a transition and animation XML. The paired script uses editable shapes and text for the diagram and a Unicode approximation of the equation. Both generate slides without having to run a presentation player.
+
+The [browser report](../../examples/typescript/browser-app/README.md) passes identical categories and a title into two separately served clients. The locally installed PresentLib browser package used 11,347,516 raw bytes of visited JS and WASM (4,247,664 gzip), and PptxGenJS used 461,021 (158,332 gzip). Cold navigation to ready was 101.8 ms and 77.9 ms respectively. Three local generate and download observations were 166.0, 71.2 and 71.1 ms for PresentLib and 116.7, 74.2 and 75.0 ms for PptxGenJS. Export sizes were 9,512 and 67,617 bytes. For a bandwidth-sensitive page needing just one positioned chart, the smaller competitor runtime is attractive. Cold results are single samples and browser automation adds scheduling overhead.
+
+The second [installed app run](browser-results.json) recorded a cold start and three exports per library on the final font-license-complete archive. The local cache and CPU activity can affect these samples.

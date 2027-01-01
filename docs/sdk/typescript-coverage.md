@@ -1,17 +1,21 @@
-# TypeScript coverage by host
+# Portable authoring coverage
 
-The engine still accepts version 1. The portable authoring layer projects deck intent to the generated document input and requests the rich-document and structured-chart capabilities. The same factories ship in the Node and worker packages. The exact supported attributes are in [the generated declarations](../../crates/presentlib-node/spec.d.ts). A factory constructs a node. Rust decides whether that combination can render.
+Both adapters use the v1 document model. Numeric dimensions are points. Durations are milliseconds. Pass a virtual template path in deck options and matching bytes in compile assets. Select a slide layout and set placeholder on individual elements. Template authoring starts a new presentation.
 
-| Area | Route and scope | Output and evidence |
+| Python family | Portable route | Verification |
 | --- | --- | --- |
-| P0 text and layout | Headings, plain and linked runs, lists, rows, columns, grid, stack, cards, explicit frames, theme, notes | Editable text and shapes where supported. [Authoring tests](../../crates/presentlib-node/author.test.cjs) and [installed consumer](../../examples/typescript/installed.mjs) |
-| P0 deck edits | Batch insert, snapshot, reorder, ID lookup, update and removal in authored tree | JS structure and identity checks precede engine validation. Reusing a factory with explicit ID requires changing that ID. [Mutation tests](../../crates/presentlib-node/author.test.cjs) |
-| P0 structured reports | Ordered chart data, records, typed numeric vectors, chart series options, table widths, header and span metadata | Native charts and embedded XLSX, editable tables. [Migration package inspection](../../examples/typescript/migration/check.py) |
-| P0 assets and geometry | Byte views, explicit project files, image, shape, connector, layout and preview | Native media references and layout nodes. [Node transport tests](../../crates/presentlib-node/native.test.cjs) |
-| P0 browser | Dedicated module worker, bundled fonts, static projects and downloads | [Installed app](../../examples/typescript/browser-app/smoke.mjs) |
-| P0 technical content | Math, formatted code, diagrams, SmartArt, motion and transitions | Rendering depends on engine backend. The technical migration tests generation only. Office playback and native equation or SmartArt editability remain unqualified. |
-| P1 uncommon chart options | Use raw typed element children for axes, annotations and chart extensions where the contract supports them | ChartEx variants, error bars and trendlines lack a full host-by-host inspection matrix. |
-| P1 template and advanced media | Static source and virtual files for engine-supported templates, placeholders and media | Verify the specific backend and asset policy. Asset bytes confer no permission to read host paths. |
-| Outside scope | Arbitrary package patching, HTML table pagination, JSX runtime, script execution from the portable builder | Use the separate Playground script sandbox for existing script workflows. |
+| Composition and identity | DeckBase, detached groups, slide edits and snapshots | author.test.cjs |
+| Data | chartFromRecords, tableFromRecords, chart with typed values and explicit series order | author.test.cjs |
+| Native charts | chart for standard kinds, extendedChart for ordered ChartEx items. Use generated wire attributes on axis, legend and ref-line children | ts-combo and ts-waterfall verified in PowerPoint and in the four-host gate |
+| Text and motion | richText, run, Transition and Animation presets, literal text, raw element for links and lists | author.test.cjs covers motion serialization |
+| Media | image with virtual bytes, svg and icon. Rendering and conversion depend on Rust support | asset ownership tested in author.test.cjs |
+| Technical | math, codeBlock, smartArt, diagram, connector | Office recognized the native equation slide and saved an edited diagram. Source media playback remains case-dependent |
+| Python-specific conveniences | Convert dataframe rows to plain records, format dates explicitly. Use source projects for provider-specific workflows outside v1 | No dataframe or provider runtime bundled |
 
-For strict builds check both consumer declarations and the generator. The generated wire types include nullable numbers. Keep the portable package free of Node globals. Build and run the examples before expanding platform claims.
+Table and chart factories target native objects. Preview SVG is a display artifact. Template matching, specialized ChartEx options and vector editability require verification against the chosen template and Office version.
+
+### What the ten authored fixtures verify
+
+[The requests](../../examples/typescript/corpus.cjs) exercise a chart, combination chart, waterfall chart, table, math, SmartArt, SVG, icon, motion and an actual POTX template. The [comparison script](../../examples/sdk/parity.py) checks the XML objects independently of cross-host byte agreement. For example it checks the embedded workbook for a comma-bearing category and an apostrophe, verifies the line and column combination, and tests the ChartEx fallback branch for valid shape identities.
+
+PowerPoint for Windows opened the combination series, error bars and trendline. It recognized the waterfall chart and two SmartArt nodes. Editing a diagram label persisted after reopening. The SVG and icon each produced a picture shape with a PNG fallback and SVG source. The motion fixture played an on-click fade in PowerPoint. The template bound editable content. See [the test procedure and limits](phase-2-3-evidence.md).
