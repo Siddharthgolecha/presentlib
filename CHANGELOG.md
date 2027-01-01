@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reject `<ref-line>` on native ChartEx charts, including histograms, instead of silently dropping it.
 - Reuse SVG fallback fonts within a PPTX build and index class and ID selectors so large decompiled decks stay within the CSS cascade budget. Local three-run median build times fell from 7.34 s to 1.37 s for Escape Velocity and from 1.93 s to 0.30 s for Annual Review.
 - Correct the bivariate-bicycle encoding-rate notation to `k/(2n) = 1/24` in the QEC threshold example and replace stale slide-number references with named lookups.
+- Generate valid TypeScript declarations for optional integer fields in SDK requests.
 
 ### Security
 
