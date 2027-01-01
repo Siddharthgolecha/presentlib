@@ -1,25 +1,42 @@
 # Data-driven Python reports
 
-Use immutable, reusable data objects. `ChartData` takes observations in category
-order and `ChartSeries` in displayed series order. Labels preserve commas,
-quotes, Unicode, and surrounding spaces; dates become ISO labels. Chart
-values become finite double-precision numbers. Reject missing values,
-booleans, numeric strings, and NaN/infinity rather than replacing them.
+`presentlib` accepts charts, tables, and images with zero hard runtime
+dependencies on pandas, Polars, NumPy, Pillow, or Matplotlib.
+
+## Charts and tables
+
+Pass `ChartData`/`TableData`, lists of record dicts, 2D sequences, or optional
+pandas/Polars DataFrames and NumPy arrays directly to `pl.chart(...)` and
+`pl.table(...)`:
 
 ```python
-from presentlib import Chart, ChartData, ChartSeries, Frame, Presentation, Slide
+import presentlib as pl
 
-sales = ChartData(["Paris, France", "東京"], [ChartSeries("Actual", [112, 106])])
-deck = Presentation("Sales")
-deck.slides.append(Slide(Chart(sales, frame=Frame(height=240))))
+rows = [
+    {"region": "Paris, France", "plan": 100, "actual": 112},
+    {"region": "東京", "plan": 104, "actual": 106},
+]
+
+deck = pl.Deck("Sales")
+with deck.slide():
+    pl.chart(rows, x="region", y=["plan", "actual"], kind="column", height=240)
+    pl.table(rows, columns=["region", "plan", "actual"], headers=["Region", "Plan", "Actual"])
 deck.save("sales.pptx")
 ```
 
-`presentlib.data.chart_from_records()` takes the category column and ordered
-series columns explicitly. Convert CSV numeric columns before passing records.
-`chart_from_pandas()` and `chart_from_polars()` select the same named columns;
-`chart_from_numpy()` expects an unmasked numeric matrix with observations down
-the rows. No dataframe package is imported by the SDK at runtime. `TableData`
-requires a rectangular table, converts text/date/numeric cells to display
-strings, and renders `None` as an empty cell. Oversized iterables are rejected;
-the Rust document and virtual asset limits still apply.
+For strict explicit conversion, `presentlib.data` still exposes
+`chart_from_records()`, `chart_from_pandas()`, `chart_from_polars()`,
+`chart_from_numpy()`, and `table_from_records()`. `ChartData` preserves label
+order, commas, quotes, and Unicode, converts `date` objects to ISO strings, and
+rejects booleans, missing values, numeric strings, and NaN/infinity.
+
+## Images and templates
+
+- `pl.image(Path("logo.png"))` and `pl.Deck(..., template=Path("brand.potx"))`
+  read local files on the Python side into content-addressed deduplicated virtual
+  bytes before calling Rust.
+- `pl.image(raw_bytes, ext="png")`, `pl.image(pil_image)`, and
+  `pl.image(matplotlib_fig, dpi=200)` (or `format="svg"`) encode directly into
+  virtual asset bytes.
+- Plain `str` paths (`pl.image("images/brand.png")`) remain strictly virtual
+  asset keys and never read local disk silently.

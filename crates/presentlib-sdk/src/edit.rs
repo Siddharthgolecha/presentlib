@@ -1,4 +1,5 @@
-use crate::{Element, Presentation, Slide};
+use crate::{BASE_V1_ANIMATE, BASE_V1_ATTRS, Element, Kind, Presentation, Slide};
+use std::collections::BTreeMap;
 
 impl Presentation {
     /// Validate and replace the authored document as a single transaction.
@@ -17,6 +18,12 @@ impl Presentation {
                 notes: String::new(),
                 fade: false,
                 layout: None,
+                transition: None,
+                transition_duration: None,
+                transition_dir: None,
+                advance_on_click: None,
+                advance_after: None,
+                attrs: BTreeMap::new(),
                 children: Vec::new(),
             });
             probe.nodes()?;
@@ -40,4 +47,61 @@ impl Presentation {
         }
         false
     }
+
+    pub(crate) fn uses_rich_document(&self) -> bool {
+        if self.transition.is_some() || self.transition_duration.is_some() {
+            return true;
+        }
+        for slide in &self.slides {
+            if slide.transition.is_some()
+                || slide.transition_duration.is_some()
+                || slide.transition_dir.is_some()
+                || slide.advance_on_click.is_some()
+                || slide.advance_after.is_some()
+                || !slide.attrs.is_empty()
+            {
+                return true;
+            }
+        }
+        let mut pending: Vec<&Element> = self
+            .slides
+            .iter()
+            .flat_map(|slide| &slide.children)
+            .collect();
+        while let Some(element) = pending.pop() {
+            if !is_base_v1_kind(element.kind) {
+                return true;
+            }
+            for (key, value) in &element.attrs {
+                if !BASE_V1_ATTRS.contains(&key.as_str()) {
+                    return true;
+                }
+                if key == "animate" && !BASE_V1_ANIMATE.contains(&value.as_str()) {
+                    return true;
+                }
+            }
+            pending.extend(&element.children);
+        }
+        false
+    }
+}
+
+fn is_base_v1_kind(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::H1
+            | Kind::P
+            | Kind::Span
+            | Kind::Row
+            | Kind::Column
+            | Kind::Grid
+            | Kind::Box
+            | Kind::Shape
+            | Kind::Img
+            | Kind::Table
+            | Kind::Tr
+            | Kind::Td
+            | Kind::Chart
+            | Kind::Series
+    )
 }

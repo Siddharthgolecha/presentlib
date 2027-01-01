@@ -20,6 +20,7 @@ pub const CAPABILITIES: &[&str] = &[
     "static-source",
     "document",
     "structured-chart-data",
+    "rich-document",
 ];
 pub fn capabilities() -> &'static [&'static str] {
     CAPABILITIES
@@ -71,6 +72,10 @@ pub struct Presentation {
     pub template: Option<String>,
     #[serde(default)]
     pub stylesheet: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition_duration: Option<String>,
     pub slides: Vec<Slide>,
 }
 
@@ -84,26 +89,78 @@ pub struct Slide {
     pub notes: String,
     #[serde(default)]
     pub layout: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition_duration: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transition_dir: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advance_on_click: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub advance_after: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub attrs: BTreeMap<String, String>,
     pub children: Vec<Element>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     H1,
+    H2,
+    H3,
+    H4,
+    H5,
+    H6,
     P,
     Span,
+    Text,
+    B,
+    Strong,
+    I,
+    Em,
+    U,
+    S,
+    Code,
+    A,
+    Br,
+    Sup,
+    Sub,
+    Mark,
     Row,
     Column,
     Grid,
+    Stack,
+    Card,
     Box,
     Shape,
     Img,
+    Ul,
+    Ol,
+    Li,
     Table,
+    Thead,
+    Tbody,
     Tr,
+    Th,
     Td,
     Chart,
     Series,
+    Axis,
+    Legend,
+    Datalabels,
+    #[serde(rename = "ref-line")]
+    RefLine,
+    Divider,
+    Spacer,
+    Codeblock,
+    Math,
+    Svg,
+    Icon,
+    Smartart,
+    Diagram,
+    Connector,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -163,6 +220,307 @@ fn register<'a>(ids: &mut BTreeSet<&'a str>, id: &'a str) -> Result<(), String> 
     Ok(())
 }
 
+pub(crate) const BASE_V1_ATTRS: &[&str] = &[
+    "flex",
+    "categories",
+    "fill",
+    "gap",
+    "padding",
+    "width",
+    "height",
+    "align",
+    "color",
+    "font-size",
+    "font-weight",
+    "background",
+    "src",
+    "kind",
+    "values",
+    "name",
+    "animate",
+    "columns",
+    "position",
+    "left",
+    "fit",
+    "crop",
+    "radius",
+    "placeholder",
+    "font-family",
+    "top",
+];
+
+const RICH_ATTRS: &[&str] = &[
+    "class",
+    "style",
+    "href",
+    "target",
+    "colspan",
+    "rowspan",
+    "lang",
+    "line-numbers",
+    "highlight",
+    "title",
+    "code-theme",
+    "size",
+    "layout",
+    "provider",
+    "from",
+    "to",
+    "from-anchor",
+    "to-anchor",
+    "routing",
+    "arrow",
+    "dashed",
+    "label",
+    "x1",
+    "y1",
+    "x2",
+    "y2",
+    "stroke",
+    "stroke-width",
+    "shape",
+    "orientation",
+    "thickness",
+    "animate-order",
+    "animate-duration",
+    "animate-trigger",
+    "animate-delay",
+    "animate-dir",
+    "alt",
+    "legend",
+    "data-labels",
+    "stacked",
+    "horizontal",
+    "y-min",
+    "y-max",
+    "format",
+    "color-scheme",
+    "viewbox",
+    "d",
+    "start",
+    "type",
+    "marker",
+    "smartart",
+];
+
+const ALLOWED_SLIDE_ATTRS: &[&str] = &["class", "style", "background", "padding", "gap"];
+
+const ALLOWED_ANIMATE: &[&str] = &[
+    "appear",
+    "fade",
+    "fly-in",
+    "wipe",
+    "zoom",
+    "float-in",
+    "split",
+    "fade-out",
+    "fly-out",
+    "blinds-in",
+    "disappear",
+    "pulse",
+    "grow",
+];
+
+pub(crate) const BASE_V1_ANIMATE: &[&str] = &["fade", "appear", "fly-in", "wipe"];
+
+fn is_allowed_attr(key: &str) -> bool {
+    BASE_V1_ATTRS.contains(&key) || RICH_ATTRS.contains(&key)
+}
+
+fn validate_static_text(value: &str, label: &str) -> Result<(), String> {
+    if value.trim().is_empty() {
+        return Err(format!("Empty {label}"));
+    }
+    if value.contains("{{") || value.contains("{%") || value.chars().any(char::is_control) {
+        return Err(format!("Invalid {label}"));
+    }
+    Ok(())
+}
+
+fn validate_style_value(value: &str, owner: &str) -> Result<(), String> {
+    let lower = value.to_ascii_lowercase();
+    if let Some(pos) = lower.find("url(") {
+        let rest = lower[pos + 4..]
+            .trim_start()
+            .trim_start_matches(['\'', '"']);
+        if ["http:", "https:", "file:", "data:"]
+            .iter()
+            .any(|scheme| rest.starts_with(scheme))
+        {
+            return Err(format!("Disallowed url() scheme in style on {owner}"));
+        }
+    }
+    Ok(())
+}
+
+fn validate_length_attr(key: &str, value: &str, owner: &str) -> Result<(), String> {
+    for part in value.split_whitespace() {
+        let raw = ["pt", "px", "%", "in", "cm", "mm", "em"]
+            .iter()
+            .find_map(|unit| part.strip_suffix(unit))
+            .unwrap_or(part);
+        if !raw
+            .parse::<f64>()
+            .is_ok_and(|n| n.is_finite() && n.abs() <= 1_000_000.0)
+        {
+            return Err(format!("Invalid {key} on {owner}"));
+        }
+    }
+    Ok(())
+}
+
+fn validate_attr(key: &str, value: &str, owner: &str) -> Result<(), String> {
+    if !is_allowed_attr(key) {
+        return Err(format!("Unsupported attribute: {key}"));
+    }
+    validate_static_text(value, &format!("{key} on {owner}"))?;
+    if key == "style" {
+        validate_style_value(value, owner)?;
+    }
+    if key == "animate" && !ALLOWED_ANIMATE.contains(&value) {
+        return Err(format!("Unsupported animation on {owner}"));
+    }
+    if matches!(
+        key,
+        "width" | "height" | "font-size" | "gap" | "padding" | "top" | "left" | "flex"
+    ) {
+        validate_length_attr(key, value, owner)?;
+    }
+    if key == "columns" && !value.parse::<u16>().is_ok_and(|n| (1..=256).contains(&n)) {
+        return Err(format!("Invalid grid columns on {owner}"));
+    }
+    if key == "position" && !matches!(value, "absolute" | "relative" | "static") {
+        return Err(format!("Invalid positioning on {owner}"));
+    }
+    if key == "values"
+        && value
+            .split(',')
+            .any(|n| !n.trim().parse::<f64>().is_ok_and(f64::is_finite))
+    {
+        return Err(format!("Invalid chart values on {owner}"));
+    }
+    if key == "src"
+        && (normalize_asset_path(value).as_deref() != Some(value)
+            || value.contains(':')
+            || value.starts_with(['/', '\\']))
+    {
+        return Err(format!("Expected a virtual asset path on {owner}"));
+    }
+    Ok(())
+}
+
+fn row_column_count(row: &Element, owner: &str) -> Result<usize, String> {
+    if row.kind != Kind::Tr || row.children.is_empty() {
+        return Err(format!("Expected rectangular table on {owner}"));
+    }
+    let mut total = 0usize;
+    for cell in &row.children {
+        if !matches!(cell.kind, Kind::Td | Kind::Th) {
+            return Err(format!("Expected rectangular table on {owner}"));
+        }
+        let span = match cell.attrs.get("colspan") {
+            Some(raw) => raw
+                .parse::<usize>()
+                .ok()
+                .filter(|&n| (1..=256).contains(&n))
+                .ok_or_else(|| format!("Invalid colspan on {}", cell.id))?,
+            None => 1,
+        };
+        total = total.saturating_add(span);
+    }
+    Ok(total)
+}
+
+fn validate_table(element: &Element) -> Result<(), String> {
+    let mut rows: Vec<&Element> = Vec::new();
+    for child in &element.children {
+        match child.kind {
+            Kind::Tr => rows.push(child),
+            Kind::Thead | Kind::Tbody => {
+                if child.children.is_empty() {
+                    return Err(format!("Expected rectangular table on {}", element.id));
+                }
+                for nested in &child.children {
+                    if nested.kind != Kind::Tr {
+                        return Err(format!("Expected rectangular table on {}", element.id));
+                    }
+                    rows.push(nested);
+                }
+            }
+            _ => return Err(format!("Expected rectangular table on {}", element.id)),
+        }
+    }
+    let Some((first, rest)) = rows.split_first() else {
+        return Err(format!("Expected rectangular table on {}", element.id));
+    };
+    let expected = row_column_count(first, &element.id)?;
+    if expected == 0 {
+        return Err(format!("Expected rectangular table on {}", element.id));
+    }
+    for row in rest {
+        if row_column_count(row, &element.id)? != expected {
+            return Err(format!("Expected rectangular table on {}", element.id));
+        }
+    }
+    Ok(())
+}
+
+fn validate_chart(element: &Element) -> Result<(), String> {
+    if let Some(data) = &element.chart_data {
+        if !matches!(element.kind, Kind::Chart)
+            || !element.children.is_empty()
+            || element.attrs.contains_key("categories")
+            || element.attrs.contains_key("values")
+            || !element.text.is_empty()
+        {
+            return Err(format!(
+                "Structured chart data cannot be combined with legacy data on {}",
+                element.id
+            ));
+        }
+        if !element.attrs.get("kind").is_some_and(|kind| {
+            ["column", "bar", "line", "area", "pie", "doughnut", "radar"].contains(&kind.as_str())
+                && (!matches!(kind.as_str(), "pie" | "doughnut") || data.series.len() == 1)
+        }) {
+            return Err(format!(
+                "Unsupported structured chart kind or series count on {}",
+                element.id
+            ));
+        }
+        return data.validate();
+    }
+    if matches!(element.kind, Kind::Chart) {
+        let categories = element
+            .attrs
+            .get("categories")
+            .ok_or("Expected chart categories")?;
+        let count = categories.split(',').count();
+        let series_children: Vec<&Element> = element
+            .children
+            .iter()
+            .filter(|child| {
+                !matches!(
+                    child.kind,
+                    Kind::Axis | Kind::Legend | Kind::Datalabels | Kind::RefLine
+                )
+            })
+            .collect();
+        if series_children.is_empty()
+            || categories.split(',').any(|x| x.trim().is_empty())
+            || series_children.iter().any(|child| {
+                child.kind != Kind::Series
+                    || child
+                        .attrs
+                        .get("values")
+                        .is_none_or(|v| v.split(',').count() != count)
+            })
+        {
+            return Err(format!("Expected one value per category on {}", element.id));
+        }
+    }
+    Ok(())
+}
+
 impl Element {
     fn write<'a>(
         &'a self,
@@ -174,123 +532,27 @@ impl Element {
             return Err("Document complexity limit exceeded".into());
         }
         register(ids, &self.id)?;
-        let tag = serde_json::to_value(&self.kind).map_err(|e| e.to_string())?;
+        if self.kind == Kind::Text {
+            if !self.children.is_empty() || !self.attrs.is_empty() {
+                return Err(format!(
+                    "Text run {} cannot have children or attributes",
+                    self.id
+                ));
+            }
+            out.push(ExpandedNode::Text(self.text.clone()));
+            return Ok(());
+        }
+        let tag = serde_json::to_value(self.kind).map_err(|e| e.to_string())?;
         let tag = tag.as_str().ok_or("Invalid element")?;
-        if matches!(self.kind, Kind::Img) && !self.attrs.contains_key("src") {
+        if self.kind == Kind::Img && !self.attrs.contains_key("src") {
             return Err(format!("Missing source on {}", self.id));
         }
-        if let Some(data) = &self.chart_data {
-            if !matches!(self.kind, Kind::Chart)
-                || !self.children.is_empty()
-                || self.attrs.contains_key("categories")
-                || self.attrs.contains_key("values")
-                || !self.text.is_empty()
-            {
-                return Err(format!(
-                    "Structured chart data cannot be combined with legacy data on {}",
-                    self.id
-                ));
-            }
-            if !self.attrs.get("kind").is_some_and(|kind| {
-                ["column", "bar", "line", "area", "pie", "doughnut", "radar"]
-                    .contains(&kind.as_str())
-                    && (!matches!(kind.as_str(), "pie" | "doughnut") || data.series.len() == 1)
-            }) {
-                return Err(format!(
-                    "Unsupported structured chart kind or series count on {}",
-                    self.id
-                ));
-            }
-            data.validate()?;
-        } else if matches!(self.kind, Kind::Chart) {
-            let categories = self
-                .attrs
-                .get("categories")
-                .ok_or("Expected chart categories")?;
-            let count = categories.split(',').count();
-            if self.children.is_empty()
-                || categories.split(',').any(|x| x.trim().is_empty())
-                || self.children.iter().any(|child| {
-                    !matches!(child.kind, Kind::Series)
-                        || child
-                            .attrs
-                            .get("values")
-                            .is_none_or(|v| v.split(',').count() != count)
-                })
-            {
-                return Err(format!("Expected one value per category on {}", self.id));
-            }
-        }
-        if matches!(self.kind, Kind::Table) {
-            let count = self.children.first().map_or(0, |r| r.children.len());
-            if count == 0
-                || self.children.iter().any(|row| {
-                    !matches!(row.kind, Kind::Tr)
-                        || row.children.len() != count
-                        || row
-                            .children
-                            .iter()
-                            .any(|child| !matches!(child.kind, Kind::Td))
-                })
-            {
-                return Err(format!("Expected rectangular table on {}", self.id));
-            }
+        validate_chart(self)?;
+        if self.kind == Kind::Table {
+            validate_table(self)?;
         }
         for (key, value) in &self.attrs {
-            if value.trim().is_empty() {
-                return Err(format!("Empty {key} on {}", self.id));
-            }
-            if key == "animate" && !["fade", "appear", "fly-in", "wipe"].contains(&value.as_str()) {
-                return Err(format!("Unsupported animation on {}", self.id));
-            }
-            if matches!(
-                key.as_str(),
-                "width" | "height" | "font-size" | "gap" | "padding" | "top" | "left" | "flex"
-            ) {
-                for part in value.split_whitespace() {
-                    let raw = ["pt", "px", "%", "in", "cm", "mm", "em"]
-                        .iter()
-                        .find_map(|unit| part.strip_suffix(unit))
-                        .unwrap_or(part);
-                    if !raw
-                        .parse::<f64>()
-                        .is_ok_and(|n| n.is_finite() && n.abs() <= 1_000_000.0)
-                    {
-                        return Err(format!("Invalid {key} on {}", self.id));
-                    }
-                }
-            }
-            if key == "columns" && !value.parse::<u16>().is_ok_and(|n| (1..=256).contains(&n)) {
-                return Err(format!("Invalid grid columns on {}", self.id));
-            }
-            if key == "position" && !matches!(value.as_str(), "absolute" | "relative" | "static") {
-                return Err(format!("Invalid positioning on {}", self.id));
-            }
-            if key == "values"
-                && value
-                    .split(',')
-                    .any(|n| !n.trim().parse::<f64>().is_ok_and(f64::is_finite))
-            {
-                return Err(format!("Invalid chart values on {}", self.id));
-            }
-            match key.as_str() {
-                "flex" | "categories" | "fill" | "gap" | "padding" | "width" | "height"
-                | "align" | "color" | "font-size" | "font-weight" | "background" | "src"
-                | "kind" | "values" | "name" | "animate" | "columns" | "position" | "left"
-                | "fit" | "crop" | "radius" | "placeholder" | "font-family" | "top" => (),
-                _ => return Err(format!("Unsupported attribute: {key}")),
-            }
-            if value.contains("{{") || value.contains("{%") || value.chars().any(|c| c.is_control())
-            {
-                return Err(format!("Invalid attribute on {}", self.id));
-            }
-            if key == "src"
-                && (normalize_asset_path(value).as_deref() != Some(value)
-                    || value.contains(':')
-                    || value.starts_with(['/', '\\']))
-            {
-                return Err(format!("Expected a virtual asset path on {}", self.id));
-            }
+            validate_attr(key, value, &self.id)?;
         }
         if !self.text.is_empty() {
             out.push(ExpandedNode::Text(self.text.clone()));
@@ -375,6 +637,8 @@ impl Presentation {
             theme: None,
             template: None,
             stylesheet: String::new(),
+            transition: None,
+            transition_duration: None,
             slides: vec![],
         }
     }
@@ -409,6 +673,12 @@ impl Presentation {
             fade: false,
             notes: String::new(),
             layout: None,
+            transition: None,
+            transition_duration: None,
+            transition_dir: None,
+            advance_on_click: None,
+            advance_after: None,
+            attrs: BTreeMap::new(),
             children: vec![],
         });
         self.slides.last_mut().expect("just inserted")
@@ -468,8 +738,45 @@ impl Presentation {
                 }
                 attrs.insert("layout".into(), layout.clone());
             }
+            if slide.fade && slide.transition.is_some() {
+                return Err(format!(
+                    "Slide {} cannot set both fade and transition",
+                    slide.id
+                ));
+            }
             if slide.fade {
                 attrs.insert("transition".into(), "fade".into());
+            } else if let Some(transition) = &slide.transition {
+                validate_static_text(transition, &format!("transition on {}", slide.id))?;
+                attrs.insert("transition".into(), transition.clone());
+            }
+            if let Some(duration) = &slide.transition_duration {
+                validate_static_text(duration, &format!("transition-duration on {}", slide.id))?;
+                attrs.insert("transition-duration".into(), duration.clone());
+            }
+            if let Some(direction) = &slide.transition_dir {
+                validate_static_text(direction, &format!("transition-dir on {}", slide.id))?;
+                attrs.insert("transition-dir".into(), direction.clone());
+            }
+            if let Some(on_click) = slide.advance_on_click {
+                attrs.insert("advance-on-click".into(), on_click.to_string());
+            }
+            if let Some(after) = &slide.advance_after {
+                validate_static_text(after, &format!("advance-after on {}", slide.id))?;
+                attrs.insert("advance-after".into(), after.clone());
+            }
+            for (key, value) in &slide.attrs {
+                if !ALLOWED_SLIDE_ATTRS.contains(&key.as_str()) {
+                    return Err(format!("Unsupported slide attribute: {key}"));
+                }
+                validate_static_text(value, &format!("{key} on {}", slide.id))?;
+                if key == "style" {
+                    validate_style_value(value, &slide.id)?;
+                }
+                if matches!(key.as_str(), "padding" | "gap") {
+                    validate_length_attr(key, value, &slide.id)?;
+                }
+                attrs.insert(key.clone(), value.clone());
             }
             nodes.push(element(
                 "slide",
@@ -501,6 +808,14 @@ impl Presentation {
             attrs.insert("template".into(), template.clone());
             attrs.insert("bind".into(), "auto".into());
             attrs.insert("footers".into(), "template".into());
+        }
+        if let Some(transition) = &self.transition {
+            validate_static_text(transition, "deck transition")?;
+            attrs.insert("transition".into(), transition.clone());
+        }
+        if let Some(duration) = &self.transition_duration {
+            validate_static_text(duration, "deck transition-duration")?;
+            attrs.insert("transition-duration".into(), duration.clone());
         }
         nodes.push(element(
             "deck",
@@ -725,5 +1040,117 @@ impl FrozenDocument {
 impl From<Presentation> for contract::Input {
     fn from(document: Presentation) -> Self {
         Self::Document { document }
+    }
+}
+
+#[cfg(test)]
+mod rich_tests {
+    use super::*;
+
+    #[test]
+    fn interleaved_rich_text_and_styles_compile() {
+        let mut deck = Presentation::new("Rich text");
+        deck.stylesheet = ".accent { color: #17665b; }".into();
+        let slide = deck.add_slide("s1");
+        slide.transition = Some("fade".into());
+        let mut p = Element::new(Kind::P, "p1");
+        p.add(Element::new(Kind::Text, "t1").text("Grew "));
+        p.add(Element::new(Kind::B, "b1").text("+24%"));
+        p.add(Element::new(Kind::Text, "t2").text(" "));
+        p.add(
+            Element::new(Kind::Span, "sp1")
+                .attr("class", "accent")
+                .attr("style", "font-weight: bold")
+                .text("YoY"),
+        );
+        slide.add(p);
+
+        let mut session = Session::new(None);
+        let mut compiled = deck.compile(&mut session, false).unwrap();
+        let svgs = compiled.svgs().unwrap();
+        assert_eq!(svgs.len(), 1);
+        assert!(svgs[0].contains("Grew") && svgs[0].contains("+24%") && svgs[0].contains("YoY"));
+        let pptx = compiled.pptx_bytes().unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(pptx)).unwrap();
+        let xml =
+            std::io::read_to_string(archive.by_name("ppt/slides/slide1.xml").unwrap()).unwrap();
+        assert!(xml.contains("<p:transition"));
+        assert!(xml.contains("+24%") && xml.contains("b=\"1\""));
+    }
+
+    #[test]
+    fn rich_elements_compile_cleanly() {
+        let mut deck = Presentation::new("Technical");
+        deck.transition = Some("fade".into());
+        let slide = deck.add_slide("s1");
+        slide.attrs.insert("padding".into(), "32pt".into());
+        slide.add(Element::new(Kind::H2, "h").text("Overview"));
+        let mut ul = Element::new(Kind::Ul, "list1");
+        ul.add(Element::new(Kind::Li, "li1").text("First"));
+        ul.add(Element::new(Kind::Li, "li2").text("Second"));
+        slide.add(ul);
+        let mut table = Element::new(Kind::Table, "tbl1");
+        let mut thead = Element::new(Kind::Thead, "thg1");
+        let mut hr = Element::new(Kind::Tr, "hr1");
+        hr.add(Element::new(Kind::Th, "hc1").text("A"));
+        hr.add(Element::new(Kind::Th, "hc2").text("B"));
+        thead.add(hr);
+        let mut tbody = Element::new(Kind::Tbody, "tbg1");
+        let mut br = Element::new(Kind::Tr, "br1");
+        br.add(Element::new(Kind::Td, "bc1").text("1"));
+        br.add(Element::new(Kind::Td, "bc2").text("2"));
+        tbody.add(br);
+        table.add(thead);
+        table.add(tbody);
+        slide.add(table);
+        slide.add(Element::new(Kind::Divider, "div1"));
+        slide.add(Element::new(Kind::Spacer, "spc1"));
+        let mut card = Element::new(Kind::Card, "card1");
+        card.add(Element::new(Kind::Math, "m1").text("x^2 + y^2 = z^2"));
+        slide.add(card);
+        let mut stack = Element::new(Kind::Stack, "stk1");
+        stack.add(
+            Element::new(Kind::Codeblock, "cb1")
+                .attr("lang", "python")
+                .text("def f(x):\n    return x * 2"),
+        );
+        slide.add(stack);
+
+        let mut session = Session::new(None);
+        let mut compiled = deck.compile(&mut session, false).unwrap();
+        let bytes = compiled.pptx_bytes().unwrap();
+        assert!(bytes.starts_with(b"PK"));
+    }
+
+    #[test]
+    fn wire_requires_rich_document_capability_and_rejects_fade_conflict() {
+        let mut deck = Presentation::new("Gate");
+        let slide = deck.add_slide("s1");
+        slide.add(Element::new(Kind::Math, "m1").text("a+b=c"));
+        let without_cap = serde_json::json!({
+            "version": 1,
+            "outputs": ["lint"],
+            "input": {"type": "document", "document": deck},
+        });
+        let report: serde_json::Value =
+            serde_json::from_str(&contract::compile_json(&without_cap.to_string())).unwrap();
+        assert_eq!(report["ok"], false);
+
+        let with_cap = serde_json::json!({
+            "version": 1,
+            "require": ["rich-document"],
+            "outputs": ["lint"],
+            "input": {"type": "document", "document": deck},
+        });
+        let report: serde_json::Value =
+            serde_json::from_str(&contract::compile_json(&with_cap.to_string())).unwrap();
+        assert_eq!(report["ok"], true, "{report}");
+
+        let mut conflict = Presentation::new("Conflict");
+        let s = conflict.add_slide("s1");
+        s.fade = true;
+        s.transition = Some("push".into());
+        let mut session = Session::new(None);
+        assert!(conflict.compile(&mut session, false).is_err());
     }
 }

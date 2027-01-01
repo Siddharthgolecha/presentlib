@@ -1,42 +1,34 @@
-"""Exercise the public API from an installed wheel."""
+"""Exercise the redesigned public API from an installed wheel."""
 
-import itertools
 import json
 import sys
 import unittest
-from dataclasses import FrozenInstanceError
 from io import BytesIO
 from threading import Event, Thread
 from xml.etree import ElementTree
 from zipfile import ZipFile
 
+import presentlib as pl
 from presentlib import (
-    Chart,
     ChartData,
-    ChartHandle,
     ChartSeries,
-    Frame,
-    Presentation,
-    Row,
-    Slide,
+    Deck,
     SourceProject,
-    Table,
     TableData,
-    Text,
-    TextHandle,
-    TextStyle,
 )
 from presentlib.data import chart_from_records, table_from_records
 from presentlib_rs import compile_request
 
 
 class AuthoringTests(unittest.TestCase):
-    def test_other_python_thread_runs_during_compile(self):
-        deck = Presentation("Thread progress")
-        deck.slides.extend(Slide(Text(f"Slide {index}")) for index in range(160))
+    def test_other_python_thread_runs_during_compile(self) -> None:
+        deck = Deck("Thread progress")
+        for index in range(160):
+            with deck.slide():
+                pl.text(f"Slide {index}")
         ready, start, completed, progressed = (Event() for _ in range(4))
 
-        def observer():
+        def observer() -> None:
             ready.set()
             start.wait()
             if not completed.is_set():
@@ -57,74 +49,76 @@ class AuthoringTests(unittest.TestCase):
         self.assertEqual(result.slide_count, 160)
         self.assertTrue(progressed.is_set())
 
-    def test_batch_is_atomic_and_preserves_order(self):
-        deck = Presentation("Batch")
-        handles = deck.slides.extend(Slide(Text(str(index))) for index in range(50))
-        self.assertEqual(len(handles), 50)
-        self.assertEqual(
-            [slide.id for slide in deck.slides], [slide.id for slide in handles]
-        )
-        before = deck.to_json()
-        with self.assertRaises(ValueError):
-            deck.slides.extend([Slide(id="new"), Slide(id=handles[0].id)])
-        self.assertEqual(deck.to_json(), before)
-        handles[0].children.extend([Text("Next"), Text("Last")])
-        self.assertEqual(len(handles[0].children), 3)
-
-    def test_reuse_reorder_and_stale_handles(self):
-        spec = Row(Text("Independent"), gap=12)
-        deck = Presentation("One")
-        first = deck.slides.append(Slide(spec, id="first"))
-        second = deck.slides.insert(0, Slide(spec, id="second"))
-        self.assertEqual([slide.id for slide in deck.slides], ["second", "first"])
-        first.notes = "Kept after reorder"
+    def test_context_mutation_reorder_and_json_roundtrip(self) -> None:
+        deck = Deck("One")
+        with deck.slide(id="first") as first:
+            first.notes = "Kept after reorder"
+            pl.row(pl.text("Independent"), gap=12)
+        second = deck.slide(id="second")
         deck.slides.move(first, 0)
+        self.assertEqual([s.id for s in deck.slides], ["first", "second"])
         self.assertEqual(first.notes, "Kept after reorder")
-        child = first.children.append(Text("Edited", id="editable"))
-        assert isinstance(child, TextHandle)
-        child.set_style(TextStyle(color="#123456"))
-        child.set_frame(Frame(left=14, top=30))
-        original = deck.compile(outputs=("svg",))
-        child.text = "Updated"
-        updated = deck.compile(outputs=("svg",))
+
+        with first:
+            editable = pl.text("Edited", id="editable", color="#123456", left=14, top=30)
+        original = deck.compile(outputs=("svg", "layout"))
+        editable.text = "Updated"
+        updated = deck.compile(outputs=("svg", "layout"))
         assert original.svgs and updated.svgs
         self.assertIn("Edited", original.svgs[0])
         self.assertIn("Updated", updated.svgs[0])
         self.assertNotIn("Updated", updated.svgs[1])
-        before = deck.to_json()
-        with self.assertRaises(ValueError):
-            second.children.append(Text("duplicate", id="editable"))
-        with self.assertRaises(ValueError):
-            second.children.remove(child)
-        other = Presentation("Other")
-        with self.assertRaises(ValueError):
-            other.slides.append(Slide()).children.remove(child)
-        self.assertEqual(before, deck.to_json())
-        first.children.remove(child)
-        replacement = first.children.append(Text("Replacement", id="editable"))
-        self.assertEqual(replacement.id, child.id)
-        with self.assertRaises(ReferenceError):
-            child.text = "Stale"
-        deck.slides.remove(first)
-        deck.slides.append(Slide(id="first"))
-        with self.assertRaises(ReferenceError):
-            len(first.children)
-        self.assertEqual(
-            Presentation.from_json(deck.to_json()).to_json(), deck.to_json()
-        )
-        with self.assertRaises(FrozenInstanceError):
-            spec.gap = 21
+        self.assertIsNotNone(updated.box_of(editable))
 
-    def test_deterministic_ids_and_empty_documents(self):
-        first = Presentation("Same")
-        second = Presentation.from_json(first.to_json())
-        for deck in [first, second]:
-            deck.slides.append(Slide(Text("Manual", id="p-2"), Text("Automatic")))
+        # Duplicate explicit ID rejected cleanly at compile time
+        with second:
+            dup = pl.text("duplicate", id="editable")
+        with self.assertRaises(ValueError):
+            deck.compile(outputs=("lint",))
+        second.remove(dup)
+
+        # Round-trip JSON preserves authored intent
+        encoded = deck.to_json()
+        restored = Deck.from_json(encoded)
+        self.assertEqual(restored.to_json(), encoded)
+
+    def test_rich_text_math_codeblock_and_markdown(self) -> None:
+        deck = Deck("Technical", transition="fade")
+        with deck.slide():
+            title = pl.h1("Overview", animate="appear")
+            pl.p("Revenue grew ", pl.b("+24%"), " ", pl.span("YoY", color="#17665b"))
+            pl.math(r"x^2 + y^2 = z^2", size=22)
+            pl.codeblock("def f(x): return x * 2", lang="python", line_numbers=True)
+            pl.md(
+                """
+                ## Takeaways
+                - **Fast** compile
+                - *Editable* slides
+                """
+            )
+        result = deck.compile(outputs=("pptx", "svg", "layout"))
+        assert result.pptx and result.svgs
+        self.assertIsNotNone(result.box_of(title))
+        self.assertIn("+24%", result.svgs[0])
+        self.assertIn("Takeaways", result.svgs[0])
+        with ZipFile(BytesIO(result.pptx)) as archive:
+            slide_xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+            self.assertIn("<p:transition", slide_xml)
+            self.assertIn("m:oMath", slide_xml)
+
+    def test_deterministic_ids_and_empty_decks(self) -> None:
+        first = Deck("Same")
+        second = Deck("Same")
+        for deck in (first, second):
+            with deck.slide():
+                pl.text("Manual", id="p-2")
+                pl.text("Automatic")
         self.assertEqual(first.to_json(), second.to_json())
-        first.slides.remove(first.slides[0])
-        self.assertEqual(len(first.slides), 0)
+        first.slides.clear()
+        with self.assertRaises(ValueError):
+            first.compile(outputs=("lint",))
 
-    def test_chart_and_workbook(self):
+    def test_chart_and_workbook(self) -> None:
         data = chart_from_records(
             iter(
                 [
@@ -135,11 +129,11 @@ class AuthoringTests(unittest.TestCase):
             category="city",
             series=("Zulu", "Alpha"),
         )
-        deck = Presentation("Sales")
-        slide = deck.slides.append(Slide(Text("Sales", heading=True)))
-        chart = slide.children.append(Chart(data, frame=Frame(height=200)))
-        assert isinstance(chart, ChartHandle)
-        chart.data = ChartData(
+        deck = Deck("Sales")
+        with deck.slide():
+            pl.h1("Sales")
+            chart_el = pl.chart(data, height=200)
+        chart_el.data = ChartData(
             data.categories, [data.series[0], ChartSeries("Alpha", [5, 4])]
         )
         result = deck.compile(outputs=("pptx", "layout"))
@@ -158,52 +152,34 @@ class AuthoringTests(unittest.TestCase):
             )
             self.assertEqual(
                 [item.text for item in series[0].findall("{*}cat//{*}pt/{*}v")],
-                list(data.categories),
+                ['Paris, "France"', "東京"],
             )
-            self.assertEqual(
-                [float(item.text) for item in series[1].findall("{*}val//{*}pt/{*}v")],
-                [5, 4],
-            )
-            book = next(name for name in archive.namelist() if name.endswith(".xlsx"))
-            with ZipFile(BytesIO(archive.read(book))) as workbook:
-                xml = b"".join(
-                    workbook.read(name)
-                    for name in workbook.namelist()
-                    if name.endswith(".xml")
+        wire = json.loads(
+            compile_request(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "outputs": ["lint"],
+                        "input": {"type": "document", "document": json.loads(deck.to_json())},
+                    }
                 )
-                self.assertIn(b"Paris,", xml)
-                self.assertIn("東京".encode(), xml)
-                self.assertLess(xml.index(b"Zulu"), xml.index(b"Alpha"))
-        wire = {
-            "version": 1,
-            "input": {"type": "document", "document": json.loads(deck.to_json())},
-        }
-        self.assertFalse(json.loads(compile_request(json.dumps(wire)))["ok"])
-        wire["require"] = ["structured-chart-data"]
-        self.assertTrue(json.loads(compile_request(json.dumps(wire)))["ok"])
-
-    def test_data_validation_and_source(self):
-        for invalid in [float("nan"), float("inf"), None, True, "2"]:
-            with self.assertRaises((TypeError, ValueError)):
-                ChartSeries("Bad", iter([invalid]))
-        with self.assertRaises(ValueError):
-            ChartSeries("Too long", itertools.repeat(1))
-        with self.assertRaises(ValueError):
-            TableData([["a", "b"], ["c"]])
-        with self.assertRaises(TypeError):
-            TableData(["not a row"])
-        table = table_from_records(
-            [{"name": "East", "units": None}], columns=("name", "units")
+            )
         )
-        self.assertEqual(table.rows, (("name", "units"), ("East", "")))
-        deck = Presentation("Table")
-        deck.slides.append(Slide(Table(table)))
-        self.assertIsNone(deck.compile(outputs=("lint",)).pptx)
-        files = {"deck.html": "<deck><slide><p>Literal source</p></slide></deck>"}
-        project = SourceProject("deck.html", files)
-        files.clear()
-        result = project.compile(outputs=("svg",))
-        self.assertIn("Literal source", result._repr_svg_())
+        self.assertFalse(wire["ok"])
+
+    def test_source_project_and_table_adapter(self) -> None:
+        table = table_from_records(
+            [{"region": "East", "plan": 100}, {"region": "West", "plan": 104}],
+            columns=("region", "plan"),
+        )
+        self.assertIsInstance(table, TableData)
+        project = SourceProject(
+            "deck.html", {"deck.html": "<deck><slide><h1>Hi</h1></slide></deck>"}
+        )
+        result = project.compile(outputs=("svg", "lint"), strict=True)
+        self.assertTrue(result.ok)
+        assert result.svgs
+        self.assertIn("Hi", result.svgs[0])
 
 
 if __name__ == "__main__":

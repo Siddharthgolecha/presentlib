@@ -1,92 +1,216 @@
 """Compose editable PowerPoint decks with the PresentLib Rust engine."""
 
-from presentlib_rs import CompileError as CompileError
-from presentlib_rs import Diagnostic as Diagnostic
+from presentlib_rs import CompileError, Diagnostic
 
-from ._document import (
-    ChartHandle as ChartHandle,
+from ._data_types import ChartData, ChartSeries, TableData
+from ._deck import Deck, Presentation, SlideList
+from ._dsl import (
+    b,
+    box,
+    br,
+    bullets,
+    card,
+    chart,
+    code,
+    codeblock,
+    col,
+    column,
+    connector,
+    diagram,
+    divider,
+    grid,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    i,
+    icon,
+    image,
+    li,
+    link,
+    mark,
+    markdown,
+    math,
+    md,
+    ol,
+    p,
+    placeholder,
+    row,
+    s,
+    shape,
+    smartart,
+    spacer,
+    span,
+    stack,
+    sub,
+    sup,
+    svg,
+    table,
+    text,
+    u,
+    ul,
 )
-from ._document import (
-    ContainerHandle as ContainerHandle,
+from ._elements import (
+    Bold,
+    Box,
+    BulletList,
+    Card,
+    Chart,
+    CodeBlock,
+    Column,
+    Connector,
+    Diagram,
+    Divider,
+    Grid,
+    Heading,
+    Icon,
+    Image,
+    InlineCode,
+    Italic,
+    LineBreak,
+    Link,
+    ListItem,
+    Mark,
+    Math,
+    NumberedList,
+    Paragraph,
+    Row,
+    Shape,
+    SmartArt,
+    Spacer,
+    Span,
+    Stack,
+    Strikethrough,
+    Subscript,
+    Superscript,
+    Svg,
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableRow,
+    Text,
+    TextRun,
+    Underline,
 )
-from ._document import (
-    ElementHandle as ElementHandle,
-)
-from ._document import (
-    ImageHandle as ImageHandle,
-)
-from ._document import (
-    Nodes as Nodes,
-)
-from ._document import (
-    Presentation as Presentation,
-)
-from ._document import (
-    SlideHandle as SlideHandle,
-)
-from ._document import (
-    TextHandle as TextHandle,
-)
+from ._node import Container, Element
 from ._result import (
-    CompiledResult as CompiledResult,
+    CompiledResult,
+    Inspection,
+    LayoutNode,
+    LayoutSlide,
+    SourceProject,
 )
-from ._result import (
-    Inspection as Inspection,
-)
-from ._result import (
-    LayoutNode as LayoutNode,
-)
-from ._result import (
-    LayoutSlide as LayoutSlide,
-)
-from ._result import (
-    SourceProject as SourceProject,
-)
-from ._spec import (
-    Box as Box,
-)
-from ._spec import (
-    Chart as Chart,
-)
-from ._spec import (
-    ChartData as ChartData,
-)
-from ._spec import (
-    ChartSeries as ChartSeries,
-)
-from ._spec import (
-    Column as Column,
-)
-from ._spec import (
-    Element as Element,
-)
-from ._spec import (
-    Frame as Frame,
-)
-from ._spec import (
-    Grid as Grid,
-)
-from ._spec import (
-    Image as Image,
-)
-from ._spec import (
-    Row as Row,
-)
-from ._spec import (
-    Shape as Shape,
-)
-from ._spec import (
-    Slide as Slide,
-)
-from ._spec import (
-    Table as Table,
-)
-from ._spec import (
-    TableData as TableData,
-)
-from ._spec import (
-    Text as Text,
-)
-from ._spec import (
-    TextStyle as TextStyle,
-)
+from ._slide import Slide
+from ._style import Frame, Style, Theme
+
+__all__ = [
+    "Bold",
+    "Box",
+    "BulletList",
+    "Card",
+    "Chart",
+    "ChartData",
+    "ChartSeries",
+    "CodeBlock",
+    "Column",
+    "CompileError",
+    "CompiledResult",
+    "Connector",
+    "Container",
+    "Deck",
+    "Diagnostic",
+    "Diagram",
+    "Divider",
+    "Element",
+    "Frame",
+    "Grid",
+    "Heading",
+    "Icon",
+    "Image",
+    "InlineCode",
+    "Inspection",
+    "Italic",
+    "LayoutNode",
+    "LayoutSlide",
+    "LineBreak",
+    "Link",
+    "ListItem",
+    "Mark",
+    "Math",
+    "NumberedList",
+    "Paragraph",
+    "Presentation",
+    "Row",
+    "Shape",
+    "Slide",
+    "SlideList",
+    "SmartArt",
+    "SourceProject",
+    "Spacer",
+    "Span",
+    "Stack",
+    "Strikethrough",
+    "Style",
+    "Subscript",
+    "Superscript",
+    "Svg",
+    "Table",
+    "TableBody",
+    "TableCell",
+    "TableData",
+    "TableHead",
+    "TableRow",
+    "Text",
+    "TextRun",
+    "Theme",
+    "Underline",
+    "b",
+    "box",
+    "br",
+    "bullets",
+    "card",
+    "chart",
+    "code",
+    "codeblock",
+    "col",
+    "column",
+    "connector",
+    "diagram",
+    "divider",
+    "grid",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "i",
+    "icon",
+    "image",
+    "li",
+    "link",
+    "mark",
+    "markdown",
+    "math",
+    "md",
+    "ol",
+    "p",
+    "placeholder",
+    "row",
+    "s",
+    "shape",
+    "smartart",
+    "spacer",
+    "span",
+    "stack",
+    "sub",
+    "sup",
+    "svg",
+    "table",
+    "text",
+    "u",
+    "ul",
+]

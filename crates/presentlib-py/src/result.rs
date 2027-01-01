@@ -207,3 +207,29 @@ pub(crate) fn compile_source(
         assets,
     )
 }
+
+#[pyfunction]
+#[pyo3(signature = (document_json, *, outputs=None, strict=false, assets=None))]
+pub(crate) fn compile_document(
+    py: Python<'_>,
+    document_json: &str,
+    outputs: Option<Vec<String>>,
+    strict: bool,
+    assets: Option<BTreeMap<String, Vec<u8>>>,
+) -> PyResult<CompiledResult> {
+    let document = py
+        .detach(|| presentlib_sdk::document_request(document_json))
+        .map_err(|message| {
+            crate::sdk_error(vec![presentlib_sdk::Diagnostic::error(
+                "invalid-document",
+                message,
+            )])
+        })?;
+    compile(
+        py,
+        contract::Input::Document { document },
+        outputs,
+        strict,
+        assets,
+    )
+}

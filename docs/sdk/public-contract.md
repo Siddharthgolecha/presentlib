@@ -1,4 +1,4 @@
-﻿# SDK version 1
+# SDK version 1
 
 The workspace package version and the authored document version are independent. A compiler at 0.11.0 accepts request version 1 and document version 1. See the [request schema](v1.schema.json), [quarterly deck](../../examples/sdk/results.json), [all-language examples](../../examples/sdk/README.md) and [local acceptance report](phase-2-1-evidence.md).
 
@@ -80,6 +80,24 @@ and `series: { name: string; values: number[] }[]`. Include
 Do not combine it with legacy chart children, `attrs.categories`, or
 `attrs.values`. Categories and series preserve array order; values must be
 finite and match the category count. Existing delimited chart fields are unchanged.
+
+For rich authoring, include `"rich-document"` in the wire request’s `require`
+array whenever a document uses:
+- Element kinds beyond the original 14 `v1` kinds (such as bare `text` runs for
+  interleaved rich paragraphs, `h2`–`h6`, `b`/`i`/`u`/`s`/`code`/`a`/`br`/`sup`/`sub`/`mark`,
+  `stack`, `card`, `ul`/`ol`/`li`, `thead`/`tbody`/`th`, `divider`, `spacer`,
+  `codeblock`, `math`, `svg`, `icon`, `smartart`, `diagram`, `connector`, and
+  chart sub-elements `axis`, `legend`, `datalabels`, `ref-line`).
+- Attributes beyond the original 26 `v1` attributes (including `class`, `style`,
+  and element-specific rich attributes) or extended `animate` values.
+- Slide-level `transition`, `transition_duration`, `transition_dir`,
+  `advance_on_click`, `advance_after`, or `attrs`, or deck-level `transition` /
+  `transition_duration`.
+
+`Kind::Text` emits a bare `ExpandedNode::Text` run with no wrapper tag (requiring
+empty `children` and `attrs`). Slide `fade: true` and `transition` are mutually
+exclusive. In-process bindings (`presentlib-py`, Rust callers) may emit rich
+documents without wire `require` boilerplate.
 
 ## Ownership and policy
 

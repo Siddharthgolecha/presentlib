@@ -231,6 +231,7 @@ fn presentlib_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<result::CompiledResult>()?;
     m.add_class::<result::Diagnostic>()?;
     m.add_function(wrap_pyfunction!(result::compile_source, m)?)?;
+    m.add_function(wrap_pyfunction!(result::compile_document, m)?)?;
     m.add("CompileError", m.py().get_type::<CompileError>())?;
     m.add_function(wrap_pyfunction!(sdk_info, m)?)?;
     m.add_function(wrap_pyfunction!(compile_request, m)?)?;

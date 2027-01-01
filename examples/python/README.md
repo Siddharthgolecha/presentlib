@@ -1,19 +1,19 @@
 # Python SDK examples
 
-The `presentlib-rs` wheel installs `presentlib`, the objects-first API used
-here, and `presentlib_rs`, the original binding. No PowerPoint, Node.js, or
-dataframe library is needed to run the quickstart.
+The `presentlib-rs` wheel installs `presentlib`, the Pythonic context-manager
+API used here, and `presentlib_rs`, the low-level Rust binding. No PowerPoint,
+Node.js, or dataframe library is needed to run the quickstart.
 
 ![Sales brief summary preview](previews/sales-brief-1.png)
 ![Sales brief editable chart and table preview](previews/sales-brief-2.png)
 
-These previews are rendered from the quickstart's SVG output. The corresponding
-PowerPoint uses native text, chart, and table objects.
+These previews were rendered from the quickstart's SVG output. The generated
+PowerPoint uses native editable text, chart, and table objects.
 
 | Example | What it demonstrates |
 |---|---|
-| [Sales brief](quickstart.py) | Two slides with reusable styles, editable text, a chart and table, notes, strict validation, and SVG previews. |
-| [Five migration workflows](migration/reports.py) | Basic authoring, CSV reporting, company templates, responsive layouts, and native math and motion. |
+| [Sales brief](quickstart.py) | Context-manager authoring, reusable `kpi_card` component, `Theme`/`Style`, rich inline text, native chart and table, `box_of()`, strict validation, and SVG previews. |
+| [Five migration workflows](migration/reports.py) | Basic authoring, CSV reporting, company templates, responsive grids, and pure-Python native math, transitions, and animations. |
 | [Benchmark](migration/benchmark.py) | Measures equivalent title/body decks, separating authoring from export. |
 | [Data adapters](../sdk/python_data_smoke.py) | The same chart from optional NumPy, pandas and Polars packages. |
 
@@ -27,7 +27,6 @@ target/sdk-clean-env/bin/python -I examples/python/quickstart.py target/python-q
 target/sdk-clean-env/bin/python -I examples/python/migration/reports.py target/python-reports
 ```
 
-On Windows, use `target/sdk-clean-env/Scripts/python.exe`. If you already
-have a staged wheel, install it directly instead of rebuilding. See the
+On Windows, use `target/sdk-clean-env/Scripts/python.exe`. See the
 [macOS toolchain notes](../../docs/sdk/python-packaging.md) if the wheel will
 not load. For the original builder, see [the compatibility example](../sdk/author.py).

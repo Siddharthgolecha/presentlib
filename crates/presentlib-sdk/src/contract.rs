@@ -93,14 +93,23 @@ impl CompileRequest {
         if self.assets.len() > MAX_FILES {
             return Err(invalid("Too many virtual assets"));
         }
-        if let Input::Document { document } = &self.input
-            && document.has_structured_charts()
-            && !self
-                .require
-                .iter()
-                .any(|feature| feature == "structured-chart-data")
-        {
-            return Err(invalid("Structured charts require structured-chart-data"));
+        if let Input::Document { document } = &self.input {
+            if document.has_structured_charts()
+                && !self
+                    .require
+                    .iter()
+                    .any(|feature| feature == "structured-chart-data")
+            {
+                return Err(invalid("Structured charts require structured-chart-data"));
+            }
+            if document.uses_rich_document()
+                && !self
+                    .require
+                    .iter()
+                    .any(|feature| feature == "rich-document")
+            {
+                return Err(invalid("Rich document elements require rich-document"));
+            }
         }
         for (path, encoded) in self.assets {
             if presentlib_ir::normalize_asset_path(&path).as_deref() != Some(&path)

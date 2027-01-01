@@ -11,29 +11,30 @@ from time import perf_counter
 
 def measure(backend: str, count: int) -> None:
     start = perf_counter()
-    if backend in ("presentlib", "presentlib-batch"):
-        from presentlib import Presentation, Slide, Text
+    if backend == "presentlib":
+        import presentlib as pl
     elif backend == "phase21":
         from presentlib_rs import Presentation
     else:
         from pptx import Presentation
 
     imported = perf_counter()
-    deck = (
-        Presentation()
-        if backend == "python-pptx"
-        else Presentation("Quarterly results")
-    )
-    specs = []
+    if backend == "presentlib":
+        deck = pl.Deck("Quarterly results")
+    elif backend == "python-pptx":
+        deck = Presentation()
+    else:
+        deck = Presentation("Quarterly results")
+
     for index in range(count):
         title, body = (
             f"Regional results {index + 1}",
             "Revenue increased 12% this quarter.",
         )
         if backend == "presentlib":
-            deck.slides.append(Slide(Text(title, heading=True), Text(body)))
-        elif backend == "presentlib-batch":
-            specs.append(Slide(Text(title, heading=True), Text(body)))
+            with deck.slide():
+                pl.h1(title)
+                pl.text(body)
         elif backend == "phase21":
             slide = deck.add_slide(f"slide-{index}")
             slide.add_title(f"title-{index}", title)
@@ -42,12 +43,10 @@ def measure(backend: str, count: int) -> None:
             slide = deck.slides.add_slide(deck.slide_layouts[1])
             slide.shapes.title.text = title
             slide.placeholders[1].text = body
-    if backend == "presentlib-batch":
-        deck.slides.extend(specs)
     built = perf_counter()
 
     def export() -> bytes:
-        if backend in ("presentlib", "presentlib-batch"):
+        if backend == "presentlib":
             package = deck.compile().pptx
             assert package is not None
             return package
@@ -102,9 +101,7 @@ def measure(backend: str, count: int) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "backend", choices=("presentlib", "presentlib-batch", "phase21", "python-pptx")
-    )
+    parser.add_argument("backend", choices=("presentlib", "phase21", "python-pptx"))
     parser.add_argument("slides", type=int, choices=(1, 10, 50))
     args = parser.parse_args()
     measure(args.backend, args.slides)

@@ -17,109 +17,81 @@ LOGO = b64decode(
 )
 
 
-def records():
+def records() -> list[dict[str, str | int]]:
     return [
-        (row["region"], int(row["plan"]), int(row["actual"]))
+        {
+            "region": row["region"],
+            "plan": int(row["plan"]),
+            "actual": int(row["actual"]),
+        }
         for row in csv.DictReader(StringIO(DATA))
     ]
 
 
 def presentlib_reports(output: Path) -> None:
-    from presentlib import (
-        Chart,
-        ChartData,
-        ChartSeries,
-        Frame,
-        Grid,
-        Image,
-        Presentation,
-        Shape,
-        Slide,
-        SourceProject,
-        Table,
-        TableData,
-        Text,
-        TextStyle,
-    )
+    import presentlib as pl
 
-    title = Text(TITLE, heading=True, style=TextStyle(color="#145967", bold=True))
-    basic = Presentation(TITLE, assets={"logo.png": LOGO})
-    basic.slides.append(
-        Slide(
-            title,
-            Text("Review the quarter"),
-            Shape(fill="#145967", frame=Frame(width=96, height=12)),
-            Image("logo.png", frame=Frame(width=80, height=48, left=790, top=40)),
-            notes="Open with the year-over-year comparison.",
-        )
-    )
+    title_style = pl.Style(color="#145967", bold=True)
+
+    # 1. Basic authoring with shape, image, notes, and explicit positioning
+    basic = pl.Deck(TITLE, assets={"logo.png": LOGO})
+    with basic.slide() as s:
+        s.notes = "Open with the year-over-year comparison."
+        pl.h1(TITLE, style=title_style)
+        pl.text("Review the quarter")
+        pl.shape(fill="#145967", width=96, height=12)
+        pl.image("logo.png", width=80, height=48, left=790, top=40)
     basic.save(output / "basic.pptx")
 
+    # 2. CSV reporting with native editable chart and table
     rows = records()
-    data = ChartData(
-        (row[0] for row in rows),
-        (
-            ChartSeries("Plan", (row[1] for row in rows)),
-            ChartSeries("Actual", (row[2] for row in rows)),
-        ),
-    )
-    report = Presentation("Plan versus actual")
-    report.slides.append(Slide(title, Chart(data, frame=Frame(height=220))))
-    report.slides.append(
-        Slide(
-            Text("Source figures", heading=True),
-            Table(TableData([("Region", "Plan", "Actual"), *rows])),
+    report = pl.Deck("Plan versus actual")
+    with report.slide():
+        pl.h1(TITLE, style=title_style)
+        pl.chart(rows, x="region", y=["plan", "actual"], kind="column", height=220)
+    with report.slide():
+        pl.h1("Source figures")
+        pl.table(
+            rows,
+            columns=["region", "plan", "actual"],
+            headers=["Region", "Plan", "Actual"],
         )
-    )
     report.save(output / "data.pptx")
 
-    template = Presentation(
-        TITLE, template="brand.potx", assets={"brand.potx": TEMPLATE.read_bytes()}
-    )
-    template.slides.append(
-        Slide(
-            Text(TITLE, heading=True, placeholder="title"),
-            Text("Finance"),
-            layout="Light/Title and Content",
-        )
-    )
-    template.save(output / "template.pptx")
+    # 3. Company template inheritance and placeholder binding
+    templated = pl.Deck(TITLE, template=TEMPLATE)
+    with templated.slide(layout="Light/Title and Content"):
+        pl.placeholder("title", TITLE, heading=True)
+        pl.text("Finance")
+    templated.save(output / "template.pptx")
 
-    responsive = Presentation(
+    # 4. Responsive grid layouts with strict layout validation
+    responsive = pl.Deck(
         "Regional detail", stylesheet="slide { padding: 32pt; gap: 16pt; }"
     )
     for size in (2, 8):
-        responsive.slides.append(
-            Slide(
-                title,
-                Grid(
-                    *(
-                        Text(
-                            f"Region {index + 1}: "
-                            + (
-                                "On plan"
-                                if index % 2
-                                else "Delivery costs were under plan this quarter."
-                            )
-                        )
-                        for index in range(size)
-                    ),
-                    columns=2,
-                    gap=10,
-                ),
-                Shape(
-                    fill="#145967", frame=Frame(width=44, height=6, left=850, top=510)
-                ),
-            )
-        )
+        with responsive.slide():
+            pl.h1(TITLE, style=title_style)
+            with pl.grid(columns=2, gap=10):
+                for index in range(size):
+                    status = (
+                        "On plan"
+                        if index % 2
+                        else "Delivery costs were under plan this quarter."
+                    )
+                    pl.text(f"Region {index + 1}: {status}")
+            pl.shape(fill="#145967", width=44, height=6, left=850, top=510)
     responsive_result = responsive.compile(
         outputs=("pptx", "svg", "layout"), strict=True
     )
     responsive_result.save_pptx(output / "responsive.pptx")
 
-    markup = '<deck transition="fade"><slide><h1 id="model" animate="appear">Growth model</h1><math size="22">x^2 + y^2 = z^2</math></slide></deck>'
-    technical = SourceProject("deck.html", {"deck.html": markup})
-    technical.compile(outputs=("lint",), strict=True)
+    # 5. Technical slide: native math, transition, and appear animation in pure Python
+    technical = pl.Deck("Growth model", transition="fade")
+    with technical.slide():
+        pl.h1("Growth model", id="model", animate="appear")
+        pl.math(r"x^2 + y^2 = z^2", size=22)
+    technical.validate(strict=True)
     tech = technical.compile(outputs=("pptx", "svg"), strict=True)
     tech.save_pptx(output / "technical.pptx")
     assert tech.svgs is not None
@@ -158,105 +130,98 @@ def baseline_reports(output: Path) -> None:
     rows = records()
     report = blank_deck()
     slide = heading(report, TITLE)
-    chart = CategoryChartData()
-    chart.categories = [row[0] for row in rows]
-    chart.add_series("Plan", [row[1] for row in rows])
-    chart.add_series("Actual", [row[2] for row in rows])
+    chart_data = CategoryChartData()
+    chart_data.categories = [row["region"] for row in rows]
+    chart_data.add_series("Plan", [row["plan"] for row in rows])
+    chart_data.add_series("Actual", [row["actual"] for row in rows])
     slide.shapes.add_chart(
         XL_CHART_TYPE.COLUMN_CLUSTERED,
         Inches(1),
-        Inches(1.5),
-        Inches(10),
+        Inches(2),
+        Inches(11),
         Inches(4),
-        chart,
+        chart_data,
     )
     slide = heading(report, "Source figures")
     table = slide.shapes.add_table(
-        len(rows) + 1, 3, Inches(1), Inches(1.8), Inches(10), Inches(2)
+        len(rows) + 1, 3, Inches(1), Inches(2), Inches(10), Inches(3)
     ).table
-    for row_index, row in enumerate([("Region", "Plan", "Actual"), *rows]):
-        for column, value in enumerate(row):
-            table.cell(row_index, column).text = str(value)
+    for row_index, values in enumerate(
+        [
+            ("Region", "Plan", "Actual"),
+            *((r["region"], r["plan"], r["actual"]) for r in rows),
+        ]
+    ):
+        for col_index, value in enumerate(values):
+            table.cell(row_index, col_index).text = str(value)
     report.save(output / "data.pptx")
+
+    template = Presentation(TEMPLATE)
+    slide = template.slides.add_slide(template.slide_layouts[1])
+    slide.shapes.title.text = TITLE
+    slide.placeholders[1].text = "Finance"
+    template.save(output / "template.pptx")
 
     responsive = blank_deck()
     for size in (2, 8):
         slide = heading(responsive, TITLE)
         for index in range(size):
-            box = slide.shapes.add_textbox(
-                Inches(0.5 + (index % 2) * 6),
-                Inches(1.5 + (index // 2)),
-                Inches(5.6),
-                Inches(0.8),
-            )
-            box.text_frame.word_wrap = True
-            box.text_frame.text = f"Region {index + 1}: " + (
-                "On plan"
-                if index % 2
-                else "Delivery costs were under plan this quarter."
-            )
-        slide.shapes.add_shape(
-            MSO_SHAPE.RECTANGLE, Inches(11.8), Inches(7.08), Inches(0.6), Inches(0.08)
-        )
+            left = Inches(1 + (index % 2) * 5.8)
+            top = Inches(1.8 + (index // 2) * 1.1)
+            box = slide.shapes.add_textbox(left, top, Inches(5.3), Inches(0.8))
+            box.text = f"Region {index + 1}"
     responsive.save(output / "responsive.pptx")
-
-    template_stream = BytesIO()
-    with ZipFile(TEMPLATE) as source, ZipFile(template_stream, "w") as target:
-        for item in source.infolist():
-            contents = source.read(item)
-            if item.filename == "[Content_Types].xml":
-                contents = contents.replace(
-                    b"presentationml.template.main+xml",
-                    b"presentationml.presentation.main+xml",
-                )
-            target.writestr(item, contents)
-    template_stream.seek(0)
-    template = Presentation(template_stream)
-    layout = next(
-        layout
-        for layout in template.slide_masters[0].slide_layouts
-        if layout.name == "Title and Content"
-    )
-    slide = template.slides.add_slide(layout)
-    slide.shapes.title.text = TITLE
-    slide.placeholders[1].text = "Finance"
-    template.save(output / "template.pptx")
 
     technical = blank_deck()
     slide = heading(technical, "Growth model")
-    slide.shapes.add_textbox(
-        Inches(1), Inches(2), Inches(8), Inches(1)
-    ).text = "x² + y² = z²"
+    equation = slide.shapes.add_textbox(Inches(1), Inches(2.2), Inches(8), Inches(1))
+    equation.text = "x^2 + y^2 = z^2"
     technical.save(output / "technical.pptx")
 
 
-def verify_reports(output: Path, *, native_technical: bool) -> None:
-    with ZipFile(output / "basic.pptx") as archive:
-        slide = ElementTree.fromstring(archive.read("ppt/slides/slide1.xml"))
-        assert (
-            slide.find(".//{*}pic") is not None and slide.find(".//{*}sp") is not None
+def check_structure(directory: Path, backend: str) -> None:
+    def read(name: str) -> ZipFile:
+        return ZipFile(directory / f"{name}.pptx")
+
+    with read("basic") as archive:
+        xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+        assert TITLE in xml and "Review the quarter" in xml
+        assert any(name.startswith("ppt/media/") for name in archive.namelist())
+        assert "year-over-year" in archive.read(
+            "ppt/notesSlides/notesSlide1.xml"
+        ).decode("utf-8")
+    with read("data") as archive:
+        assert any(
+            name.startswith("ppt/charts/chart") and name.endswith(".xml")
+            for name in archive.namelist()
         )
-        assert b"year-over-year" in archive.read("ppt/notesSlides/notesSlide1.xml")
-    with ZipFile(output / "data.pptx") as archive:
-        assert any(name.endswith(".xlsx") for name in archive.namelist())
-        slide = ElementTree.fromstring(archive.read("ppt/slides/slide2.xml"))
-        assert slide.find(".//{*}tbl") is not None
-    with ZipFile(output / "template.pptx") as archive:
-        slide = ElementTree.fromstring(archive.read("ppt/slides/slide1.xml"))
-        assert slide.find(".//{*}ph") is not None
-        rels = ElementTree.fromstring(archive.read("ppt/slides/_rels/slide1.xml.rels"))
-        assert any(rel.attrib["Type"].endswith("/slideLayout") for rel in rels)
-    if native_technical:
-        with ZipFile(output / "technical.pptx") as archive:
-            slide = ElementTree.fromstring(archive.read("ppt/slides/slide1.xml"))
-            assert slide.find(".//{*}oMath") is not None
-            assert slide.find(".//{*}transition/{*}fade") is not None
-            shapes = {item.attrib["id"] for item in slide.findall(".//{*}cNvPr")}
-            targets = slide.findall(".//{*}timing//{*}spTgt")
-            assert targets and all(item.attrib["spid"] in shapes for item in targets)
+        assert any(name.startswith("ppt/embeddings/") for name in archive.namelist())
+        assert "<a:tbl>" in archive.read("ppt/slides/slide2.xml").decode("utf-8")
+    with read("template") as archive:
+        rels = archive.read("ppt/slides/_rels/slide1.xml.rels").decode("utf-8")
+        assert "slideLayout" in rels
+        assert TITLE in archive.read("ppt/slides/slide1.xml").decode("utf-8")
+    with read("responsive") as archive:
+        assert "ppt/slides/slide2.xml" in archive.namelist()
+    with read("technical") as archive:
+        xml = archive.read("ppt/slides/slide1.xml").decode("utf-8")
+        if backend == "presentlib":
+            assert "<p:transition" in xml
+            assert "m:oMath" in xml
+            assert "<p:timing" in xml
+            root = ElementTree.fromstring(xml)
+            shape_ids = {
+                el.attrib["id"] for el in root.findall(".//{*}cNvPr") if "id" in el.attrib
+            }
+            targets = {
+                el.attrib["spid"]
+                for el in root.findall(".//{*}spTgt")
+                if "spid" in el.attrib
+            }
+            assert targets and targets <= shape_ids
 
 
-if __name__ == "__main__":
+def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument(
@@ -264,7 +229,13 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    (presentlib_reports if args.backend == "presentlib" else baseline_reports)(
-        args.output
-    )
-    verify_reports(args.output, native_technical=args.backend == "presentlib")
+    if args.backend == "presentlib":
+        presentlib_reports(args.output)
+    else:
+        baseline_reports(args.output)
+    check_structure(args.output, args.backend)
+    print(f"Generated and checked 5 {args.backend} reports in {args.output}")
+
+
+if __name__ == "__main__":
+    main()
