@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import TYPE_CHECKING, Any, Literal
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any, ClassVar, Literal, cast
 
 from ._chart_spec import (
     Axis,
@@ -27,6 +28,10 @@ from ._style import (
 
 if TYPE_CHECKING:
     from ._codec import SerializeContext
+
+
+def _bool_attr(value: bool) -> str:
+    return "true" if value else "false"
 
 
 # ---------------------------------------------------------------------------
@@ -321,6 +326,58 @@ class TableCol(Element):
         super().__init__(**kwargs)
 
 
+@dataclass(frozen=True)
+class _CellStyle:
+    """How the cells of one table section are tagged and styled."""
+
+    tag: str
+    css: str | None
+    stripe_fill: str | None = None
+
+    def row_css(self, row_index: int) -> str | None:
+        is_odd_row = row_index % 2 == 1
+        if self.stripe_fill is not None and is_odd_row:
+            return merge_raw_styles(self.css, f"background: {self.stripe_fill}")
+        return self.css
+
+
+def _row_node(
+    ctx: SerializeContext, cells: Sequence[str], cell_tag: str, css: str | None
+) -> dict[str, Any]:
+    row_cells: list[dict[str, Any]] = []
+    for cell in cells:
+        cell_node: dict[str, Any] = {
+            "kind": cell_tag,
+            "id": ctx.allocate(cell_tag, None),
+            "text": cell,
+        }
+        if css:
+            cell_node["attrs"] = {"style": css}
+        row_cells.append(cell_node)
+    # The row id is allocated after its cells (existing wire id order).
+    return {"kind": "tr", "id": ctx.allocate("tr", None), "children": row_cells}
+
+
+def _row_nodes(
+    ctx: SerializeContext, rows: Sequence[Sequence[str]], style: _CellStyle
+) -> list[dict[str, Any]]:
+    return [
+        _row_node(ctx, cells, style.tag, style.row_css(index))
+        for index, cells in enumerate(rows)
+    ]
+
+
+def _section_node(
+    ctx: SerializeContext,
+    kind: str,
+    rows: Sequence[Sequence[str]],
+    style: _CellStyle,
+) -> dict[str, Any]:
+    node: dict[str, Any] = {"kind": kind, "id": ctx.allocate(kind, None)}
+    node["children"] = _row_nodes(ctx, rows, style)
+    return node
+
+
 class Table(Container):
     """Native editable PowerPoint table with styling, colgroups, headers, and footers."""
 
@@ -362,44 +419,47 @@ class Table(Container):
         }
         if attrs := self._effective_attrs():
             node["attrs"] = attrs
+        node["children"] = self._data_children(ctx, self.data.rows)
+        return node
 
-        pad_css = (
-            f"padding: {format_spacing(self.cell_padding, 'cell_padding')}"
-            if self.cell_padding is not None
-            else None
-        )
-        hdr_css = merge_raw_styles(
-            pad_css,
+    def _data_children(
+        self, ctx: SerializeContext, rows: tuple[tuple[str, ...], ...]
+    ) -> list[dict[str, Any]]:
+        padding_css = self._padding_css()
+        header_style = _CellStyle("th", self._header_css(padding_css))
+        body_style = _CellStyle("td", padding_css, self.stripe_fill)
+        footer_style = _CellStyle("td", padding_css)
+
+        children = self._caption_and_colgroup_nodes(ctx)
+        header, body, footer = self._split_rows(rows)
+        if not (header and (body or footer)):
+            children.extend(_row_nodes(ctx, rows, body_style))
+            return children
+
+        children.append(_section_node(ctx, "thead", header, header_style))
+        if body:
+            children.append(_section_node(ctx, "tbody", body, body_style))
+        if footer:
+            children.append(_section_node(ctx, "tfoot", footer, footer_style))
+        return children
+
+    def _padding_css(self) -> str | None:
+        if self.cell_padding is None:
+            return None
+        return f"padding: {format_spacing(self.cell_padding, 'cell_padding')}"
+
+    def _header_css(self, padding_css: str | None) -> str | None:
+        header_declarations = (
             self.header_style.to_css_declarations()
             if self.header_style is not None
-            else None,
+            else None
         )
+        return merge_raw_styles(padding_css, header_declarations)
 
-        def make_row(
-            cells: tuple[str, ...],
-            *,
-            is_header: bool = False,
-            row_fill: str | None = None,
-        ) -> dict[str, Any]:
-            tag = "th" if is_header else "td"
-            base_css = hdr_css if is_header else pad_css
-            if not is_header and row_fill is not None:
-                base_css = merge_raw_styles(base_css, f"background: {row_fill}")
-            row_children: list[dict[str, Any]] = []
-            for cell in cells:
-                cell_node: dict[str, Any] = {
-                    "kind": tag,
-                    "id": ctx.allocate(tag, None),
-                    "text": cell,
-                }
-                if base_css:
-                    cell_node["attrs"] = {"style": base_css}
-                row_children.append(cell_node)
-            return {"kind": "tr", "id": ctx.allocate("tr", None), "children": row_children}
-
-        children: list[dict[str, Any]] = []
+    def _caption_and_colgroup_nodes(self, ctx: SerializeContext) -> list[dict[str, Any]]:
+        nodes: list[dict[str, Any]] = []
         if self.caption:
-            children.append(
+            nodes.append(
                 {
                     "kind": "caption",
                     "id": ctx.allocate("caption", None),
@@ -407,66 +467,32 @@ class Table(Container):
                 }
             )
         if self.col_widths:
-            children.append(
-                {
-                    "kind": "colgroup",
-                    "id": ctx.allocate("colgroup", None),
-                    "children": [
-                        {
-                            "kind": "col",
-                            "id": ctx.allocate("col", None),
-                            "attrs": {"width": format_length(w, "col_width")},
-                        }
-                        for w in self.col_widths
-                    ],
-                }
-            )
+            nodes.append(self._colgroup_node(ctx))
+        return nodes
 
-        rows = self.data.rows
-        h_split = max(0, min(self.header_rows, len(rows)))
-        f_count = max(0, min(self.footer_rows, len(rows) - h_split))
-        body_end = len(rows) - f_count
-        header_slice = rows[:h_split]
-        body_slice = rows[h_split:body_end]
-        footer_slice = rows[body_end:]
-
-        if header_slice and (body_slice or footer_slice):
-            children.append(
-                {
-                    "kind": "thead",
-                    "id": ctx.allocate("thead", None),
-                    "children": [make_row(r, is_header=True) for r in header_slice],
-                }
-            )
-            if body_slice:
-                children.append(
-                    {
-                        "kind": "tbody",
-                        "id": ctx.allocate("tbody", None),
-                        "children": [
-                            make_row(
-                                r,
-                                row_fill=self.stripe_fill if idx % 2 == 1 else None,
-                            )
-                            for idx, r in enumerate(body_slice)
-                        ],
-                    }
-                )
-            if footer_slice:
-                children.append(
-                    {
-                        "kind": "tfoot",
-                        "id": ctx.allocate("tfoot", None),
-                        "children": [make_row(r) for r in footer_slice],
-                    }
-                )
-        else:
-            children.extend(
-                make_row(r, row_fill=self.stripe_fill if idx % 2 == 1 else None)
-                for idx, r in enumerate(rows)
-            )
-        node["children"] = children
+    def _colgroup_node(self, ctx: SerializeContext) -> dict[str, Any]:
+        node: dict[str, Any] = {"kind": "colgroup", "id": ctx.allocate("colgroup", None)}
+        node["children"] = [
+            {
+                "kind": "col",
+                "id": ctx.allocate("col", None),
+                "attrs": {"width": format_length(w, "col_width")},
+            }
+            for w in self.col_widths or ()
+        ]
         return node
+
+    def _split_rows(
+        self, rows: tuple[tuple[str, ...], ...]
+    ) -> tuple[
+        tuple[tuple[str, ...], ...],
+        tuple[tuple[str, ...], ...],
+        tuple[tuple[str, ...], ...],
+    ]:
+        header_end = max(0, min(self.header_rows, len(rows)))
+        footer_count = max(0, min(self.footer_rows, len(rows) - header_end))
+        body_end = len(rows) - footer_count
+        return rows[:header_end], rows[header_end:body_end], rows[body_end:]
 
     @classmethod
     def _from_node(
@@ -481,34 +507,33 @@ class Table(Container):
         return tbl
 
 
-def _decode_series(raw: Mapping[str, Any]) -> ChartSeries:
-    trendlines = [
-        Trendline(
-            kind=tl["kind"],
-            color=tl.get("color"),
-            dashed=tl.get("dashed", True),
-            label=tl.get("label"),
-            order=tl.get("order"),
-            period=tl.get("period"),
-            display_eq=tl.get("display_eq", False),
-            display_r2=tl.get("display_r2", False),
-        )
-        for tl in raw.get("trendlines", ())
-    ]
-    eb_raw = raw.get("error_bars")
-    error_bars = (
-        ErrorBars(
-            kind=eb_raw["kind"],
-            value=eb_raw.get("value"),
-            plus=tuple(eb_raw.get("plus", ())),
-            minus=tuple(eb_raw.get("minus", ())),
-            direction=eb_raw.get("direction", "both"),
-            color=eb_raw.get("color"),
-            axis=eb_raw.get("axis"),
-        )
-        if eb_raw is not None
-        else None
+def _decode_trendline(raw: Mapping[str, Any]) -> Trendline:
+    return Trendline(
+        kind=raw["kind"],
+        color=raw.get("color"),
+        dashed=raw.get("dashed", True),
+        label=raw.get("label"),
+        order=raw.get("order"),
+        period=raw.get("period"),
+        display_eq=raw.get("display_eq", False),
+        display_r2=raw.get("display_r2", False),
     )
+
+
+def _decode_error_bars(raw: Mapping[str, Any]) -> ErrorBars:
+    return ErrorBars(
+        kind=raw["kind"],
+        value=raw.get("value"),
+        plus=tuple(raw.get("plus", ())),
+        minus=tuple(raw.get("minus", ())),
+        direction=raw.get("direction", "both"),
+        color=raw.get("color"),
+        axis=raw.get("axis"),
+    )
+
+
+def _decode_series(raw: Mapping[str, Any]) -> ChartSeries:
+    raw_error_bars = raw.get("error_bars")
     return ChartSeries(
         raw["name"],
         raw["values"],
@@ -519,9 +544,149 @@ def _decode_series(raw: Mapping[str, Any]) -> ChartSeries:
         marker=raw.get("marker"),
         format=raw.get("format"),
         show_values=raw.get("show_values"),
-        trendlines=trendlines,
-        error_bars=error_bars,
+        trendlines=[_decode_trendline(t) for t in raw.get("trendlines", ())],
+        error_bars=(
+            _decode_error_bars(raw_error_bars) if raw_error_bars is not None else None
+        ),
     )
+
+
+def _split_csv(text: str) -> list[str]:
+    return [part.strip() for part in text.split(",") if part.strip()]
+
+
+def _is_not_false(attrs: Mapping[str, str], key: str) -> bool:
+    """Wire booleans that default to true and are only false when explicit."""
+    return attrs.get(key, "true").lower() != "false"
+
+
+def _is_true(attrs: Mapping[str, str], key: str) -> bool:
+    """Wire booleans that default to false and are only true when explicit."""
+    return attrs.get(key, "false").lower() == "true"
+
+
+def _optional_float(
+    attrs: Mapping[str, str], key: str, *, unit_suffix: str = ""
+) -> float | None:
+    return float(attrs[key].removesuffix(unit_suffix)) if key in attrs else None
+
+
+def _decode_flag(value: str | None) -> bool | None:
+    return value.lower() == "true" if value is not None else None
+
+
+def _decode_legend(attrs: Mapping[str, str]) -> Legend:
+    return Legend(
+        pos=cast(Literal["bottom", "top", "left", "right"], attrs.get("pos", "bottom")),
+        visible=_is_not_false(attrs, "visible"),
+    )
+
+
+def _decode_data_labels(attrs: Mapping[str, str]) -> DataLabels:
+    return DataLabels(
+        visible=_is_not_false(attrs, "visible"),
+        color=attrs.get("color"),
+        show_percent=_is_true(attrs, "show-percent"),
+        format=attrs.get("format"),
+        position=attrs.get("position"),
+    )
+
+
+def _decode_axis(attrs: Mapping[str, str]) -> Axis:
+    return Axis(
+        pos=cast(Literal["left", "right", "bottom", "top"], attrs.get("pos", "left")),
+        title=attrs.get("title"),
+        visible=_is_not_false(attrs, "visible"),
+        gridlines=_decode_flag(attrs.get("gridlines")),
+        min=_optional_float(attrs, "min"),
+        max=_optional_float(attrs, "max"),
+        scale=cast(Literal["linear", "log"] | None, attrs.get("scale")),
+        log_base=_optional_float(attrs, "log-base"),
+        format=attrs.get("format"),
+        major_unit=_optional_float(attrs, "major-unit"),
+        minor_unit=_optional_float(attrs, "minor-unit"),
+        gridline_color=attrs.get("gridline-color"),
+        gridline_width=attrs.get("gridline-width"),
+        gridline_dash=attrs.get("gridline-dash"),
+    )
+
+
+def _decode_ref_line(attrs: Mapping[str, str]) -> RefLine:
+    return RefLine(
+        value=float(attrs["value"]),
+        axis=cast(Literal["left", "bottom", "x", "y"] | None, attrs.get("axis")),
+        label=attrs.get("label"),
+        label_size=_optional_float(attrs, "label-size", unit_suffix="pt"),
+        color=attrs.get("color"),
+        dashed=_is_not_false(attrs, "dashed"),
+    )
+
+
+def _decode_item(attrs: Mapping[str, str]) -> ChartItem:
+    path_raw = attrs.get("path")
+    return ChartItem(
+        label=attrs.get("label", ""),
+        value=float(attrs.get("value", "0")),
+        total=_is_true(attrs, "total"),
+        path=path_raw.split("/") if path_raw else None,
+    )
+
+
+def _decode_data_table(attrs: Mapping[str, str]) -> bool:
+    return _is_not_false(attrs, "visible")
+
+
+# Chart child kind -> (Chart keyword it sets, decoder). Single children replace the
+# keyword's value; repeated children are appended to its list.
+_SINGLE_CHILD_DECODERS = {
+    "legend": ("legend", _decode_legend),
+    "datalabels": ("data_labels", _decode_data_labels),
+    "data-table": ("data_table", _decode_data_table),
+}
+_REPEATED_CHILD_DECODERS = {
+    "axis": ("axes", _decode_axis),
+    "ref-line": ("ref_lines", _decode_ref_line),
+    "item": ("items", _decode_item),
+}
+
+
+def _decode_chart_children(node: Mapping[str, Any], parts: dict[str, Any]) -> None:
+    for child in node.get("children", ()):
+        child_kind = child.get("kind")
+        child_attrs = child.get("attrs", {})
+        if child_kind in _SINGLE_CHILD_DECODERS:
+            keyword, decode = _SINGLE_CHILD_DECODERS[child_kind]
+            parts[keyword] = decode(child_attrs)
+        elif child_kind in _REPEATED_CHILD_DECODERS:
+            keyword, decode = _REPEATED_CHILD_DECODERS[child_kind]
+            parts[keyword].append(decode(child_attrs))
+
+
+def _decode_chart_data(
+    node: Mapping[str, Any],
+    raw_attrs: dict[str, str],
+    children: list[Element],
+    *,
+    has_items: bool,
+) -> ChartData | None:
+    raw_chart = node.get("chart_data")
+    if raw_chart is not None:
+        return ChartData(
+            raw_chart["categories"],
+            [_decode_series(s) for s in raw_chart["series"]],
+        )
+    if has_items:
+        return None
+    categories = _split_csv(raw_attrs.pop("categories", ""))
+    series_list = [
+        ChartSeries(
+            ch.attrs.get("name", f"Series {idx + 1}"),
+            [float(v) for v in _split_csv(ch.attrs.get("values", ""))],
+        )
+        for idx, ch in enumerate(children)
+        if ch._kind == "series"
+    ]
+    return ChartData(categories, series_list)
 
 
 class Chart(Element):
@@ -579,29 +744,35 @@ class Chart(Element):
         if self.colors:
             attrs["colors"] = ", ".join(self.colors)
         if isinstance(self.legend, bool):
-            attrs["show-legend"] = "true" if self.legend else "false"
+            attrs["show-legend"] = _bool_attr(self.legend)
         if isinstance(self.data_labels, bool):
-            attrs["show-values"] = "true" if self.data_labels else "false"
+            attrs["show-values"] = _bool_attr(self.data_labels)
         return attrs
+
+    def _legend_node(self, ctx: SerializeContext) -> dict[str, Any] | None:
+        if isinstance(self.legend, Legend):
+            return self.legend.to_node(ctx)
+        if isinstance(self.legend, str):
+            return Legend(pos=self.legend).to_node(ctx)
+        return None
+
+    def _data_table_node(self, ctx: SerializeContext) -> dict[str, Any]:
+        return {
+            "kind": "data-table",
+            "id": ctx.allocate("data-table", None),
+            "attrs": {"visible": _bool_attr(bool(self.data_table))},
+        }
 
     def _decoration_nodes(self, ctx: SerializeContext) -> list[dict[str, Any]]:
         nodes: list[dict[str, Any]] = [item.to_node(ctx) for item in self.items]
-        nodes.extend(ax.to_node(ctx) for ax in self.axes)
-        nodes.extend(rl.to_node(ctx) for rl in self.ref_lines)
-        if isinstance(self.legend, Legend):
-            nodes.append(self.legend.to_node(ctx))
-        elif isinstance(self.legend, str):
-            nodes.append(Legend(pos=self.legend).to_node(ctx))
+        nodes.extend(axis.to_node(ctx) for axis in self.axes)
+        nodes.extend(ref_line.to_node(ctx) for ref_line in self.ref_lines)
+        if (legend_node := self._legend_node(ctx)) is not None:
+            nodes.append(legend_node)
         if isinstance(self.data_labels, DataLabels):
             nodes.append(self.data_labels.to_node(ctx))
         if self.data_table is not None:
-            nodes.append(
-                {
-                    "kind": "data-table",
-                    "id": ctx.allocate("data-table", None),
-                    "attrs": {"visible": "true" if self.data_table else "false"},
-                }
-            )
+            nodes.append(self._data_table_node(ctx))
         return nodes
 
     def _encode(self, ctx: SerializeContext, depth: int = 1) -> dict[str, Any]:
@@ -622,114 +793,25 @@ class Chart(Element):
     ) -> Element:
         spec_kwargs = cls._extract_spec_kwargs(raw_attrs)
         colors_raw = raw_attrs.pop("colors", None)
-        colors = [c.strip() for c in colors_raw.split(",") if c.strip()] if colors_raw else None
-        show_legend = raw_attrs.pop("show-legend", None)
-        show_values = raw_attrs.pop("show-values", None)
-        legend: Legend | bool | None = (
-            show_legend.lower() == "true" if show_legend is not None else None
-        )
-        data_labels: DataLabels | bool | None = (
-            show_values.lower() == "true" if show_values is not None else None
-        )
-        axes: list[Axis] = []
-        ref_lines: list[RefLine] = []
-        items: list[ChartItem] = []
-        data_table: bool | None = None
-        for child in node.get("children", ()):
-            ckind = child.get("kind")
-            cattrs = child.get("attrs", {})
-            if ckind == "legend":
-                legend = Legend(
-                    pos=cattrs.get("pos", "bottom"),
-                    visible=cattrs.get("visible", "true").lower() != "false",
-                )
-            elif ckind == "datalabels":
-                data_labels = DataLabels(
-                    visible=cattrs.get("visible", "true").lower() != "false",
-                    color=cattrs.get("color"),
-                    show_percent=cattrs.get("show-percent", "false").lower() == "true",
-                    format=cattrs.get("format"),
-                    position=cattrs.get("position"),
-                )
-            elif ckind == "axis":
-                axes.append(
-                    Axis(
-                        pos=cattrs.get("pos", "left"),
-                        title=cattrs.get("title"),
-                        visible=cattrs.get("visible", "true").lower() != "false",
-                        gridlines=(
-                            cattrs["gridlines"].lower() == "true"
-                            if "gridlines" in cattrs
-                            else None
-                        ),
-                        min=float(cattrs["min"]) if "min" in cattrs else None,
-                        max=float(cattrs["max"]) if "max" in cattrs else None,
-                        scale=cattrs.get("scale"),
-                        log_base=float(cattrs["log-base"]) if "log-base" in cattrs else None,
-                        format=cattrs.get("format"),
-                        major_unit=float(cattrs["major-unit"]) if "major-unit" in cattrs else None,
-                        minor_unit=float(cattrs["minor-unit"]) if "minor-unit" in cattrs else None,
-                        gridline_color=cattrs.get("gridline-color"),
-                        gridline_width=cattrs.get("gridline-width"),
-                        gridline_dash=cattrs.get("gridline-dash"),
-                    )
-                )
-            elif ckind == "ref-line":
-                ref_lines.append(
-                    RefLine(
-                        value=float(cattrs["value"]),
-                        axis=cattrs.get("axis"),
-                        label=cattrs.get("label"),
-                        label_size=(
-                            float(cattrs["label-size"].removesuffix("pt"))
-                            if "label-size" in cattrs
-                            else None
-                        ),
-                        color=cattrs.get("color"),
-                        dashed=cattrs.get("dashed", "true").lower() != "false",
-                    )
-                )
-            elif ckind == "item":
-                path_raw = cattrs.get("path")
-                items.append(
-                    ChartItem(
-                        label=cattrs.get("label", ""),
-                        value=float(cattrs.get("value", "0")),
-                        total=cattrs.get("total", "false").lower() == "true",
-                        path=path_raw.split("/") if path_raw else None,
-                    )
-                )
-            elif ckind == "data-table":
-                data_table = cattrs.get("visible", "true").lower() != "false"
+        colors = _split_csv(colors_raw) if colors_raw else None
+        parts: dict[str, Any] = {
+            "legend": _decode_flag(raw_attrs.pop("show-legend", None)),
+            "data_labels": _decode_flag(raw_attrs.pop("show-values", None)),
+            "data_table": None,
+            "axes": [],
+            "ref_lines": [],
+            "items": [],
+        }
+        _decode_chart_children(node, parts)
 
-        raw_chart = node.get("chart_data")
-        data: ChartData | None = None
-        if raw_chart is not None:
-            data = ChartData(
-                raw_chart["categories"],
-                [_decode_series(s) for s in raw_chart["series"]],
-            )
-        elif not items:
-            cats = [c.strip() for c in raw_attrs.pop("categories", "").split(",") if c.strip()]
-            series_list = [
-                ChartSeries(
-                    ch.attrs.get("name", f"Series {idx + 1}"),
-                    [float(v.strip()) for v in ch.attrs.get("values", "").split(",") if v.strip()],
-                )
-                for idx, ch in enumerate(children)
-                if ch._kind == "series"
-            ]
-            data = ChartData(cats, series_list)
+        items = parts.pop("items")
+        data = _decode_chart_data(node, raw_attrs, children, has_items=bool(items))
         return cls(
             data,
             items=items or None,
             colors=colors,
-            legend=legend,
-            data_labels=data_labels,
-            axes=axes,
-            ref_lines=ref_lines,
-            data_table=data_table,
             attrs=raw_attrs,
+            **parts,
             **spec_kwargs,
             **common,
         )
@@ -765,7 +847,7 @@ class Image(Element):
         self.fit = fit
         self.crop = crop
         self.alt = alt
-        self._asset_bytes = _asset_bytes
+        self.embedded_asset = _asset_bytes
         super().__init__(**kwargs)
 
     def _effective_attrs(self) -> dict[str, str]:
@@ -818,10 +900,45 @@ class Spacer(Element):
     _kind = "spacer"
 
 
-class CodeBlock(Element):
+class _TextBodyElement(Element):
+    """Element carrying a single raw text payload in ``node['text']``."""
+
+    _register = False
+    _text_field: ClassVar[str]
+    _omit_empty_text: ClassVar[bool] = False
+
+    def _encode(self, ctx: SerializeContext, depth: int = 1) -> dict[str, Any]:
+        node = super()._encode(ctx, depth)
+        text: str = getattr(self, self._text_field)
+        if text or not self._omit_empty_text:
+            node["text"] = text
+        return node
+
+    @classmethod
+    def _from_node(
+        cls,
+        node: Mapping[str, Any],
+        raw_attrs: dict[str, str],
+        children: list[Element],
+        common: dict[str, Any],
+    ) -> Element:
+        cls_any: Any = cls
+        return cast(
+            Element,
+            cls_any(
+                node.get("text", ""),
+                attrs=raw_attrs,
+                **cls._extract_spec_kwargs(raw_attrs),
+                **common,
+            ),
+        )
+
+
+class CodeBlock(_TextBodyElement):
     """Syntax-highlighted code block."""
 
     _kind = "codeblock"
+    _text_field = "code"
     _attr_specs = (
         AttrSpec("lang", "lang"),
         AttrSpec("line_numbers", "line-numbers", "bool"),
@@ -849,61 +966,26 @@ class CodeBlock(Element):
         self.code_theme = code_theme
         super().__init__(**kwargs)
 
-    def _encode(self, ctx: SerializeContext, depth: int = 1) -> dict[str, Any]:
-        node = super()._encode(ctx, depth)
-        node["text"] = self.code
-        return node
 
-    @classmethod
-    def _from_node(
-        cls,
-        node: Mapping[str, Any],
-        raw_attrs: dict[str, str],
-        children: list[Element],
-        common: dict[str, Any],
-    ) -> Element:
-        return cls(
-            node.get("text", ""),
-            attrs=raw_attrs,
-            **cls._extract_spec_kwargs(raw_attrs),
-            **common,
-        )
-
-
-class Math(Element):
+class Math(_TextBodyElement):
     """Native editable PowerPoint math equation from LaTeX."""
 
     _kind = "math"
-    _attr_specs = (AttrSpec("math_size", "size", "length"),)
+    _text_field = "latex"
+    _attr_specs = (AttrSpec("math_size", "size", "length", param="size"),)
 
     def __init__(self, latex: str, *, size: Length | None = None, **kwargs: Any) -> None:
         self.latex = latex
         self.math_size = size
         super().__init__(**kwargs)
 
-    def _encode(self, ctx: SerializeContext, depth: int = 1) -> dict[str, Any]:
-        node = super()._encode(ctx, depth)
-        node["text"] = self.latex
-        return node
 
-    @classmethod
-    def _from_node(
-        cls,
-        node: Mapping[str, Any],
-        raw_attrs: dict[str, str],
-        children: list[Element],
-        common: dict[str, Any],
-    ) -> Element:
-        spec_kwargs = cls._extract_spec_kwargs(raw_attrs)
-        if "math_size" in spec_kwargs:
-            spec_kwargs["size"] = spec_kwargs.pop("math_size")
-        return cls(node.get("text", ""), attrs=raw_attrs, **spec_kwargs, **common)
-
-
-class Svg(Element):
+class Svg(_TextBodyElement):
     """Inline or virtual-asset SVG graphic."""
 
     _kind = "svg"
+    _text_field = "content"
+    _omit_empty_text = True
     _attr_specs = (AttrSpec("src", "src"), AttrSpec("viewbox", "viewbox"))
 
     def __init__(
@@ -919,27 +1001,6 @@ class Svg(Element):
         self.viewbox = viewbox
         super().__init__(**kwargs)
 
-    def _encode(self, ctx: SerializeContext, depth: int = 1) -> dict[str, Any]:
-        node = super()._encode(ctx, depth)
-        if self.content:
-            node["text"] = self.content
-        return node
-
-    @classmethod
-    def _from_node(
-        cls,
-        node: Mapping[str, Any],
-        raw_attrs: dict[str, str],
-        children: list[Element],
-        common: dict[str, Any],
-    ) -> Element:
-        return cls(
-            node.get("text", ""),
-            attrs=raw_attrs,
-            **cls._extract_spec_kwargs(raw_attrs),
-            **common,
-        )
-
 
 class Icon(Element):
     """Built-in vector icon."""
@@ -947,7 +1008,7 @@ class Icon(Element):
     _kind = "icon"
     _attr_specs = (
         AttrSpec("name", "name"),
-        AttrSpec("icon_size", "size", "length"),
+        AttrSpec("icon_size", "size", "length", param="size"),
     )
 
     def __init__(self, name: str, *, size: Length | None = None, **kwargs: Any) -> None:
@@ -965,8 +1026,6 @@ class Icon(Element):
     ) -> Element:
         spec_kwargs = cls._extract_spec_kwargs(raw_attrs)
         name = spec_kwargs.pop("name", "")
-        if "icon_size" in spec_kwargs:
-            spec_kwargs["size"] = spec_kwargs.pop("icon_size")
         return cls(name, attrs=raw_attrs, **spec_kwargs, **common)
 
 
@@ -1007,10 +1066,11 @@ class SmartArt(Container):
         return cls(*children, layout=layout, attrs=raw_attrs, **spec_kwargs, **common)
 
 
-class Diagram(Element):
+class Diagram(_TextBodyElement):
     """Embedded diagram source block (Mermaid, Draw.io, etc.)."""
 
     _kind = "diagram"
+    _text_field = "source"
     _attr_specs = (AttrSpec("provider", "provider"),)
 
     def __init__(
@@ -1019,26 +1079,6 @@ class Diagram(Element):
         self.source = source
         self.provider = provider
         super().__init__(**kwargs)
-
-    def _encode(self, ctx: SerializeContext, depth: int = 1) -> dict[str, Any]:
-        node = super()._encode(ctx, depth)
-        node["text"] = self.source
-        return node
-
-    @classmethod
-    def _from_node(
-        cls,
-        node: Mapping[str, Any],
-        raw_attrs: dict[str, str],
-        children: list[Element],
-        common: dict[str, Any],
-    ) -> Element:
-        return cls(
-            node.get("text", ""),
-            attrs=raw_attrs,
-            **cls._extract_spec_kwargs(raw_attrs),
-            **common,
-        )
 
 
 class Connector(Element):

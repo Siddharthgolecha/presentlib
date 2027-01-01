@@ -6,13 +6,19 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from itertools import islice
 from math import isfinite
-from typing import Any, Literal, TypeVar
+from typing import Any, Literal
 
 from ._chart_spec import ErrorBars, Trendline
+from ._validation import (  # noqa: F401  (bounded is re-exported for data.py)
+    MAX_COLUMNS,
+    MAX_ITEMS,
+    bounded,
+    bounded_items,
+    finite_number,
+    printable_label,
+)
 
-Item = TypeVar("Item")
 ChartKind = Literal[
     "column",
     "bar",
@@ -37,21 +43,17 @@ ChartKind = Literal[
 ]
 Cell = str | int | float | Decimal | date | None
 
-
-def bounded(values: Iterable[Item], count: int, label: str) -> tuple[Item, ...]:
-    """Collect up to ``count`` items from ``values``, rejecting text/bytes."""
-    if isinstance(values, (str, bytes, bytearray)):
-        raise TypeError(f"{label} must be an iterable of items, not text or bytes")
-    items = tuple(islice(values, count + 1))
-    if len(items) > count:
-        raise ValueError(f"{label} exceeds {count} items")
-    return items
+_SERIES_KINDS = frozenset({"column", "line", "area"})
+_SERIES_AXES = frozenset({"left", "right", "secondary", "y2"})
 
 
-def _label(value: str) -> str:
-    if not isinstance(value, str) or not value.strip() or not value.isprintable():
-        raise ValueError("Expected a nonempty printable label")
-    return value
+def _table_cell(cell: Any, where: str) -> str:
+    """Stringify one table cell; ``None`` becomes ``""``."""
+    if isinstance(cell, (float, Decimal)) and not isfinite(cell):
+        raise ValueError(f"{where}: expected a finite value")
+    if cell is not None and not isinstance(cell, (str, int, float, Decimal, date)):
+        raise TypeError(f"{where}: unsupported value")
+    return "" if cell is None else str(cell)
 
 
 @dataclass(frozen=True)
@@ -85,23 +87,18 @@ class ChartSeries:
         trendlines: Iterable[Trendline] = (),
         error_bars: ErrorBars | None = None,
     ) -> None:
-        normalized: list[float] = []
-        for index, value in enumerate(bounded(values, 10_000, "Series")):
-            if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
-                raise TypeError(f"Series {name!r}, value {index}: expected a number")
-            try:
-                number = float(value)
-            except OverflowError as error:
-                raise ValueError(
-                    f"Series {name!r}, value {index}: out of range"
-                ) from error
-            if not isfinite(number):
-                raise ValueError(
-                    f"Series {name!r}, value {index}: expected a finite number"
-                )
-            normalized.append(number)
-        object.__setattr__(self, "name", _label(name))
-        object.__setattr__(self, "values", tuple(normalized))
+        checked_name = printable_label(name)
+        normalized = tuple(
+            finite_number(value, f"Series {checked_name!r}, value {index}")
+            for index, value in enumerate(bounded_items(values, MAX_ITEMS, "Series"))
+        )
+        if kind is not None and kind not in _SERIES_KINDS:
+            raise ValueError(f"Invalid series kind: {kind!r}")
+        if axis is not None and axis not in _SERIES_AXES:
+            raise ValueError(f"Invalid series axis: {axis!r}")
+        checked_trendlines = bounded_items(trendlines, MAX_ITEMS, "Trendlines")
+        object.__setattr__(self, "name", checked_name)
+        object.__setattr__(self, "values", normalized)
         object.__setattr__(self, "color", color)
         object.__setattr__(self, "kind", kind)
         object.__setattr__(self, "axis", axis)
@@ -109,7 +106,7 @@ class ChartSeries:
         object.__setattr__(self, "marker", marker)
         object.__setattr__(self, "format", format)
         object.__setattr__(self, "show_values", show_values)
-        object.__setattr__(self, "trendlines", tuple(trendlines))
+        object.__setattr__(self, "trendlines", checked_trendlines)
         object.__setattr__(self, "error_bars", error_bars)
 
     def to_dict(self) -> dict[str, Any]:
@@ -136,17 +133,19 @@ class ChartData:
         self, categories: Iterable[str | date], series: Iterable[ChartSeries]
     ) -> None:
         labels = tuple(
-            _label(item.isoformat() if isinstance(item, date) else item)
-            for item in bounded(categories, 10_000, "Categories")
+            printable_label(item.isoformat() if isinstance(item, date) else item)
+            for item in bounded_items(categories, MAX_ITEMS, "Categories")
         )
-        ordered = bounded(series, 256, "Series")
+        ordered = bounded_items(series, MAX_COLUMNS, "Series")
         if not labels or not ordered:
             raise ValueError("Expected categories and at least one series")
         for item in ordered:
             if not isinstance(item, ChartSeries):
                 raise TypeError("Expected ChartSeries objects")
             if len(item.values) != len(labels):
-                raise ValueError(f"Series {item.name!r}: expected {len(labels)} values")
+                raise ValueError(
+                    f"Series {item.name!r}: expected {len(labels)} values"
+                )
         object.__setattr__(self, "categories", labels)
         object.__setattr__(self, "series", ordered)
 
@@ -164,23 +163,18 @@ class TableData:
     rows: tuple[tuple[str, ...], ...]
 
     def __init__(self, rows: Iterable[Iterable[Cell]]) -> None:
-        normalized: list[tuple[str, ...]] = []
-        for index, row in enumerate(bounded(rows, 10_000, "Rows")):
-            cells = bounded(row, 256, f"Row {index}")
-            if not cells or (normalized and len(cells) != len(normalized[0])):
-                raise ValueError(f"Row {index}: expected a nonempty rectangular table")
-            converted: list[str] = []
-            for column, cell in enumerate(cells):
-                if isinstance(cell, (float, Decimal)) and not isfinite(cell):
-                    raise ValueError(
-                        f"Cell ({index}, {column}): expected a finite value"
-                    )
-                if cell is not None and not isinstance(
-                    cell, (str, int, float, Decimal, date)
-                ):
-                    raise TypeError(f"Cell ({index}, {column}): unsupported value")
-                converted.append("" if cell is None else str(cell))
-            normalized.append(tuple(converted))
+        normalized = tuple(
+            tuple(
+                _table_cell(cell, f"Cell ({index}, {column})")
+                for column, cell in enumerate(
+                    bounded_items(row, MAX_COLUMNS, f"Row {index}")
+                )
+            )
+            for index, row in enumerate(bounded_items(rows, MAX_ITEMS, "Rows"))
+        )
         if not normalized:
             raise ValueError("Expected at least one row")
-        object.__setattr__(self, "rows", tuple(normalized))
+        for index, row in enumerate(normalized):
+            if not row or len(row) != len(normalized[0]):
+                raise ValueError(f"Row {index}: expected a nonempty rectangular table")
+        object.__setattr__(self, "rows", normalized)

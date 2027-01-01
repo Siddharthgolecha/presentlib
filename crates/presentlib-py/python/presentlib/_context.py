@@ -50,6 +50,32 @@ def attach_to_current(element: Element) -> None:
     element._parent = parent
 
 
+def _coerce_child(item: Element | str) -> Element:
+    from ._elements import TextRun
+    from ._node import Element
+
+    if isinstance(item, str):
+        return TextRun(item)
+    if isinstance(item, Element):
+        return item
+    raise TypeError(f"Expected Element or str child, got {type(item).__name__}")
+
+
+def _release_from_active(
+    child: Element, parent: ContainerMixin, active: ContainerMixin | None
+) -> None:
+    """Detach ``child`` from the active container, or raise if another container owns it."""
+    if active is None or child._parent is not active or active is parent:
+        raise ValueError(
+            "Element is already attached to another container; "
+            "call .clone() or .detach() first"
+        )
+    try:
+        active.children.remove(child)
+    except ValueError:
+        pass
+
+
 def adopt_children(parent: ContainerMixin, children: Iterable[Element | str]) -> None:
     """Attach explicit children to ``parent``, re-parenting from the active stack top.
 
@@ -58,30 +84,12 @@ def adopt_children(parent: ContainerMixin, children: Iterable[Element | str]) ->
     ``with deck.slide():``) are moved into ``parent``; elements owned by any *other*
     container raise ``ValueError``.
     """
-    from ._elements import TextRun
-    from ._node import Element
-
     active = _CURRENT_CONTAINER.get()
     for item in children:
-        if isinstance(item, str):
-            child: Element = TextRun(item)
-        elif isinstance(item, Element):
-            child = item
-        else:
-            raise TypeError(f"Expected Element or str child, got {type(item).__name__}")
-
+        child = _coerce_child(item)
         if child._parent is parent:
             continue
         if child._parent is not None:
-            if active is not None and child._parent is active and active is not parent:
-                try:
-                    active.children.remove(child)
-                except ValueError:
-                    pass
-            else:
-                raise ValueError(
-                    "Element is already attached to another container; "
-                    "call .clone() or .detach() first"
-                )
+            _release_from_active(child, parent, active)
         parent.children.append(child)
         child._parent = parent

@@ -2,14 +2,78 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal, TypeAlias
+from typing import ClassVar, Literal, Protocol, TypeAlias
 
 from ._style import format_duration
 
 Trigger: TypeAlias = Literal["on-click", "with-previous", "after-previous"]
 Direction: TypeAlias = Literal["left", "right", "up", "down"]
 Duration: TypeAlias = int | str
+
+
+class _InstantAnimPreset(Protocol):
+    def __call__(
+        self,
+        *,
+        order: int | None = None,
+        trigger: Trigger | None = None,
+        delay: Duration | None = None,
+    ) -> Animation: ...
+
+
+class _AnimPreset(Protocol):
+    def __call__(
+        self,
+        *,
+        order: int | None = None,
+        trigger: Trigger | None = None,
+        duration: Duration | None = None,
+        delay: Duration | None = None,
+    ) -> Animation: ...
+
+
+class _DirectionalAnimPreset(Protocol):
+    def __call__(
+        self,
+        *,
+        direction: Direction | None = None,
+        order: int | None = None,
+        trigger: Trigger | None = None,
+        duration: Duration | None = None,
+        delay: Duration | None = None,
+    ) -> Animation: ...
+
+
+class _CutTransitionPreset(Protocol):
+    def __call__(
+        self,
+        *,
+        advance_on_click: bool | None = None,
+        advance_after: Duration | None = None,
+    ) -> Transition: ...
+
+
+class _TransitionPreset(Protocol):
+    def __call__(
+        self,
+        *,
+        duration: Duration | None = None,
+        advance_on_click: bool | None = None,
+        advance_after: Duration | None = None,
+    ) -> Transition: ...
+
+
+class _DirectionalTransitionPreset(Protocol):
+    def __call__(
+        self,
+        *,
+        direction: str | None = None,
+        duration: Duration | None = None,
+        advance_on_click: bool | None = None,
+        advance_after: Duration | None = None,
+    ) -> Transition: ...
 
 
 @dataclass(frozen=True)
@@ -22,6 +86,19 @@ class Animation:
     duration: Duration | None = None
     delay: Duration | None = None
     direction: Direction | None = None
+
+    appear: ClassVar[_InstantAnimPreset]
+    disappear: ClassVar[_InstantAnimPreset]
+    fade: ClassVar[_AnimPreset]
+    zoom: ClassVar[_AnimPreset]
+    split: ClassVar[_AnimPreset]
+    pulse: ClassVar[_AnimPreset]
+    grow: ClassVar[_AnimPreset]
+    fade_out: ClassVar[_AnimPreset]
+    fly_in: ClassVar[_DirectionalAnimPreset]
+    wipe: ClassVar[_DirectionalAnimPreset]
+    float_in: ClassVar[_DirectionalAnimPreset]
+    fly_out: ClassVar[_DirectionalAnimPreset]
 
     def to_attrs(self) -> dict[str, str]:
         """Serialize animation fields to SDK v1 attribute names."""
@@ -38,200 +115,6 @@ class Animation:
             attrs["animate-dir"] = self.direction
         return attrs
 
-    @classmethod
-    def _preset(
-        cls,
-        kind: str,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-        direction: Direction | None = None,
-    ) -> Animation:
-        return cls(
-            kind=kind,
-            order=order,
-            trigger=trigger,
-            duration=duration,
-            delay=delay,
-            direction=direction,
-        )
-
-    @classmethod
-    def appear(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset("appear", order=order, trigger=trigger, delay=delay)
-
-    @classmethod
-    def fade(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "fade", order=order, trigger=trigger, duration=duration, delay=delay
-        )
-
-    @classmethod
-    def fly_in(
-        cls,
-        *,
-        direction: Direction | None = None,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "fly-in",
-            order=order,
-            trigger=trigger,
-            duration=duration,
-            delay=delay,
-            direction=direction,
-        )
-
-    @classmethod
-    def wipe(
-        cls,
-        *,
-        direction: Direction | None = None,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "wipe",
-            order=order,
-            trigger=trigger,
-            duration=duration,
-            delay=delay,
-            direction=direction,
-        )
-
-    @classmethod
-    def zoom(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "zoom", order=order, trigger=trigger, duration=duration, delay=delay
-        )
-
-    @classmethod
-    def float_in(
-        cls,
-        *,
-        direction: Direction | None = None,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "float-in",
-            order=order,
-            trigger=trigger,
-            duration=duration,
-            delay=delay,
-            direction=direction,
-        )
-
-    @classmethod
-    def split(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "split", order=order, trigger=trigger, duration=duration, delay=delay
-        )
-
-    @classmethod
-    def pulse(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "pulse", order=order, trigger=trigger, duration=duration, delay=delay
-        )
-
-    @classmethod
-    def grow(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "grow", order=order, trigger=trigger, duration=duration, delay=delay
-        )
-
-    @classmethod
-    def fade_out(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "fade-out", order=order, trigger=trigger, duration=duration, delay=delay
-        )
-
-    @classmethod
-    def fly_out(
-        cls,
-        *,
-        direction: Direction | None = None,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        duration: Duration | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset(
-            "fly-out",
-            order=order,
-            trigger=trigger,
-            duration=duration,
-            delay=delay,
-            direction=direction,
-        )
-
-    @classmethod
-    def disappear(
-        cls,
-        *,
-        order: int | None = None,
-        trigger: Trigger | None = None,
-        delay: Duration | None = None,
-    ) -> Animation:
-        return cls._preset("disappear", order=order, trigger=trigger, delay=delay)
-
 
 @dataclass(frozen=True)
 class Transition:
@@ -243,161 +126,136 @@ class Transition:
     advance_on_click: bool | None = None
     advance_after: Duration | None = None
 
-    @classmethod
-    def _preset(
-        cls,
-        kind: str,
+    cut: ClassVar[_CutTransitionPreset]
+    fade: ClassVar[_TransitionPreset]
+    morph: ClassVar[_TransitionPreset]
+    zoom: ClassVar[_TransitionPreset]
+    push: ClassVar[_DirectionalTransitionPreset]
+    wipe: ClassVar[_DirectionalTransitionPreset]
+    split: ClassVar[_DirectionalTransitionPreset]
+    cover: ClassVar[_DirectionalTransitionPreset]
+    uncover: ClassVar[_DirectionalTransitionPreset]
+
+
+def _bind_preset(cls: type[object], kind: str, factory: Callable[..., object]) -> None:
+    name = kind.replace("-", "_")
+    factory.__name__ = name
+    factory.__qualname__ = f"{cls.__name__}.{name}"
+    factory.__doc__ = f"Create a ``{kind}`` {cls.__name__.lower()} preset."
+    setattr(cls, name, staticmethod(factory))
+
+
+def _anim_factory(kind: str, *, variant: str) -> Callable[..., Animation]:
+    if variant == "instant":
+
+        def _preset(
+            *,
+            order: int | None = None,
+            trigger: Trigger | None = None,
+            delay: Duration | None = None,
+        ) -> Animation:
+            return Animation(kind=kind, order=order, trigger=trigger, delay=delay)
+
+        return _preset
+    if variant == "directional":
+
+        def _preset_dir(
+            *,
+            direction: Direction | None = None,
+            order: int | None = None,
+            trigger: Trigger | None = None,
+            duration: Duration | None = None,
+            delay: Duration | None = None,
+        ) -> Animation:
+            return Animation(
+                kind=kind,
+                order=order,
+                trigger=trigger,
+                duration=duration,
+                delay=delay,
+                direction=direction,
+            )
+
+        return _preset_dir
+
+    def _preset_timed(
+        *,
+        order: int | None = None,
+        trigger: Trigger | None = None,
+        duration: Duration | None = None,
+        delay: Duration | None = None,
+    ) -> Animation:
+        return Animation(
+            kind=kind, order=order, trigger=trigger, duration=duration, delay=delay
+        )
+
+    return _preset_timed
+
+
+def _transition_factory(kind: str, *, variant: str) -> Callable[..., Transition]:
+    if variant == "cut":
+
+        def _preset(
+            *,
+            advance_on_click: bool | None = None,
+            advance_after: Duration | None = None,
+        ) -> Transition:
+            return Transition(
+                kind=kind,
+                advance_on_click=advance_on_click,
+                advance_after=advance_after,
+            )
+
+        return _preset
+    if variant == "directional":
+
+        def _preset_dir(
+            *,
+            direction: str | None = None,
+            duration: Duration | None = None,
+            advance_on_click: bool | None = None,
+            advance_after: Duration | None = None,
+        ) -> Transition:
+            return Transition(
+                kind=kind,
+                direction=direction,
+                duration=duration,
+                advance_on_click=advance_on_click,
+                advance_after=advance_after,
+            )
+
+        return _preset_dir
+
+    def _preset_timed(
         *,
         duration: Duration | None = None,
-        direction: str | None = None,
         advance_on_click: bool | None = None,
         advance_after: Duration | None = None,
     ) -> Transition:
-        return cls(
+        return Transition(
             kind=kind,
             duration=duration,
-            direction=direction,
             advance_on_click=advance_on_click,
             advance_after=advance_after,
         )
 
-    @classmethod
-    def fade(
-        cls,
-        *,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "fade",
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
+    return _preset_timed
 
-    @classmethod
-    def push(
-        cls,
-        *,
-        direction: str | None = None,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "push",
-            direction=direction,
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
 
-    @classmethod
-    def wipe(
-        cls,
-        *,
-        direction: str | None = None,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "wipe",
-            direction=direction,
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
+_ANIM_PRESETS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("instant", ("appear", "disappear")),
+    ("timed", ("fade", "zoom", "split", "pulse", "grow", "fade-out")),
+    ("directional", ("fly-in", "wipe", "float-in", "fly-out")),
+)
+for _variant, _kinds in _ANIM_PRESETS:
+    for _kind in _kinds:
+        _bind_preset(Animation, _kind, _anim_factory(_kind, variant=_variant))
 
-    @classmethod
-    def split(
-        cls,
-        *,
-        direction: str | None = None,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "split",
-            direction=direction,
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
-
-    @classmethod
-    def morph(
-        cls,
-        *,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "morph",
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
-
-    @classmethod
-    def cut(
-        cls,
-        *,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "cut", advance_on_click=advance_on_click, advance_after=advance_after
-        )
-
-    @classmethod
-    def cover(
-        cls,
-        *,
-        direction: str | None = None,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "cover",
-            direction=direction,
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
-
-    @classmethod
-    def uncover(
-        cls,
-        *,
-        direction: str | None = None,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "uncover",
-            direction=direction,
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
-
-    @classmethod
-    def zoom(
-        cls,
-        *,
-        duration: Duration | None = None,
-        advance_on_click: bool | None = None,
-        advance_after: Duration | None = None,
-    ) -> Transition:
-        return cls._preset(
-            "zoom",
-            duration=duration,
-            advance_on_click=advance_on_click,
-            advance_after=advance_after,
-        )
+_TRANSITION_PRESETS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("cut", ("cut",)),
+    ("timed", ("fade", "morph", "zoom")),
+    ("directional", ("push", "wipe", "split", "cover", "uncover")),
+)
+for _variant, _kinds in _TRANSITION_PRESETS:
+    for _kind in _kinds:
+        _bind_preset(Transition, _kind, _transition_factory(_kind, variant=_variant))

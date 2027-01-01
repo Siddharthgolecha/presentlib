@@ -16,11 +16,17 @@ if TYPE_CHECKING:
     from ._node import Element
 
 
+_BYTES_PER_MIB = 1024 * 1024
+_MAX_ASSET_COUNT = 64
+_MAX_ASSET_BYTES = 16 * _BYTES_PER_MIB
+_MAX_TOTAL_ASSET_BYTES = 64 * _BYTES_PER_MIB
+
+
 def snapshot_assets(assets: Mapping[str, bytes] | None) -> dict[str, bytes]:
     """Check virtual asset sizes before copying the mapping into PyO3."""
     if assets is None:
         return {}
-    if len(assets) > 64:
+    if len(assets) > _MAX_ASSET_COUNT:
         raise ValueError("Too many virtual assets")
     snapshot: dict[str, bytes] = {}
     total = 0
@@ -28,7 +34,7 @@ def snapshot_assets(assets: Mapping[str, bytes] | None) -> dict[str, bytes]:
         if not isinstance(value, bytes):
             raise TypeError(f"Asset {key!r} must be bytes")
         total += len(value)
-        if len(value) > 16 * 1024**2 or total > 64 * 1024**2:
+        if len(value) > _MAX_ASSET_BYTES or total > _MAX_TOTAL_ASSET_BYTES:
             raise ValueError(f"Virtual asset budget exceeded by {key!r}")
         snapshot[key] = value
     return snapshot

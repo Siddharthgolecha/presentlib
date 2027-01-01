@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from math import isfinite
 from types import MappingProxyType
-from typing import Literal, TypeAlias
+from typing import Any, ClassVar, Literal, Protocol, TypeAlias
 
 Length: TypeAlias = int | float | str
 Spacing: TypeAlias = (
@@ -14,6 +14,9 @@ Spacing: TypeAlias = (
 )
 Align: TypeAlias = Literal["left", "center", "right", "justify"]
 Position: TypeAlias = Literal["static", "relative", "absolute"]
+
+DEFAULT_THEME_BASE_SIZE: int = 14
+_MAX_LENGTH_PT: float = 1_000_000.0
 
 _LENGTH_PROPS: tuple[tuple[str, str], ...] = (
     ("size", "font-size"),
@@ -82,12 +85,18 @@ def _format_number(value: float, label: str, *, limit: float | None = None) -> s
     return str(int(num)) if num.is_integer() else f"{num:g}"
 
 
+def _format_text_or_number(value: float | str, label: str) -> str:
+    if isinstance(value, str):
+        return _clean_text(value, label)
+    return _format_number(value, label)
+
+
 def format_length(value: Length, label: str = "length") -> str:
     """Format a point number or CSS length string safely."""
     if isinstance(value, bool):
         raise TypeError(f"Invalid {label}: expected number or string, got bool")
     if isinstance(value, (int, float)):
-        return f"{_format_number(value, label, limit=1_000_000.0)}pt"
+        return f"{_format_number(value, label, limit=_MAX_LENGTH_PT)}pt"
     if isinstance(value, str):
         return _clean_text(value, label)
     raise TypeError(f"Invalid {label}: expected int, float, or str")
@@ -196,36 +205,41 @@ class Style:
     def to_css_dict(self) -> dict[str, str]:
         """Convert style properties to an ordered CSS declaration mapping."""
         decls: dict[str, str] = {}
-        for attr, prop in _LENGTH_PROPS:
+        self._collect_props(decls, _LENGTH_PROPS, format_length)
+        self._collect_props(decls, _SPACING_PROPS, format_spacing)
+        self._collect_props(decls, _RAW_PROPS, _clean_text)
+        self._collect_bool_props(decls)
+        self._collect_special_props(decls)
+        self._collect_extra_props(decls)
+        return decls
+
+    def _collect_props(
+        self,
+        decls: dict[str, str],
+        table: tuple[tuple[str, str], ...],
+        formatter: Callable[[Any, str], str],
+    ) -> None:
+        for attr, prop in table:
             if (val := getattr(self, attr)) is not None:
-                decls[prop] = format_length(val, attr)
-        for attr, prop in _SPACING_PROPS:
-            if (val := getattr(self, attr)) is not None:
-                decls[prop] = format_spacing(val, attr)
-        for attr, prop in _RAW_PROPS:
-            if (val := getattr(self, attr)) is not None:
-                decls[prop] = _clean_text(val, attr)
+                decls[prop] = formatter(val, attr)
+
+    def _collect_bool_props(self, decls: dict[str, str]) -> None:
         for attr, prop, truthy, falsy in _BOOL_PROPS:
             if (val := getattr(self, attr)) is not None:
                 decls[prop] = truthy if val else falsy
 
+    def _collect_special_props(self, decls: dict[str, str]) -> None:
         bg = self.background if self.background is not None else self.fill
         if bg is not None:
             decls["background"] = _clean_text(bg, "background")
         if self.line_height is not None:
-            decls["line-height"] = (
-                _clean_text(self.line_height, "line_height")
-                if isinstance(self.line_height, str)
-                else _format_number(self.line_height, "line_height")
+            decls["line-height"] = _format_text_or_number(
+                self.line_height, "line_height"
             )
         if self.opacity is not None:
             decls["opacity"] = _format_number(self.opacity, "opacity")
         if self.flex is not None:
-            decls["flex"] = (
-                _clean_text(self.flex, "flex")
-                if isinstance(self.flex, str)
-                else _format_number(self.flex, "flex")
-            )
+            decls["flex"] = _format_text_or_number(self.flex, "flex")
         if self.wrap is not None:
             decls["flex-wrap"] = (
                 ("wrap" if self.wrap else "nowrap")
@@ -240,11 +254,12 @@ class Style:
             if isinstance(self.z_index, bool):
                 raise TypeError("Invalid z_index: got bool")
             decls["z-index"] = str(int(self.z_index))
+
+    def _collect_extra_props(self, decls: dict[str, str]) -> None:
         if self.extra:
             for key, value in self.extra.items():
                 clean_key = _clean_text(key, "CSS property")
                 decls[clean_key] = _clean_text(value, f"CSS value for {clean_key}")
-        return decls
 
     def to_css_declarations(self) -> str:
         """Render declarations as a single CSS inline ``style`` string."""
@@ -269,6 +284,10 @@ def merge_raw_styles(base: str | None, override: str | None) -> str | None:
     return "; ".join(parts) if parts else None
 
 
+class _ThemePreset(Protocol):
+    def __call__(self, **overrides: object) -> Theme: ...
+
+
 @dataclass(frozen=True, kw_only=True)
 class Theme:
     """Typed design-token helper compiling to ``:root`` CSS variables and base rules."""
@@ -289,6 +308,11 @@ class Theme:
     slide_padding: Spacing | None = None
     tokens: Mapping[str, str] | None = None
 
+    corporate: ClassVar[_ThemePreset]
+    dark: ClassVar[_ThemePreset]
+    minimal: ClassVar[_ThemePreset]
+    editorial: ClassVar[_ThemePreset]
+
     def to_css(self) -> str:
         """Render CSS custom properties and baseline slide/heading rules."""
         vars_map = {
@@ -303,16 +327,27 @@ class Theme:
 
         blocks: list[str] = []
         if vars_map:
-            blocks.append(f":root {{ {' '.join(f'{k}: {v};' for k, v in vars_map.items())} }}")
+            root_rules = " ".join(f"{k}: {v};" for k, v in vars_map.items())
+            blocks.append(f":root {{ {root_rules} }}")
 
+        base_size_css = (
+            format_length(self.base_size, "base_size")
+            if self.base_size is not None
+            else None
+        )
+        slide_padding_css = (
+            format_spacing(self.slide_padding, "slide_padding")
+            if self.slide_padding is not None
+            else None
+        )
         slide_decls = [
             f"{prop}: {val};"
             for prop, val in (
                 ("background", self.background),
                 ("color", self.text),
                 ("font-family", self.font),
-                ("font-size", format_length(self.base_size, "base_size") if self.base_size is not None else None),
-                ("padding", format_spacing(self.slide_padding, "slide_padding") if self.slide_padding is not None else None),
+                ("font-size", base_size_css),
+                ("padding", slide_padding_css),
             )
             if val is not None
         ]
@@ -334,70 +369,79 @@ class Theme:
             blocks.append(f"code, pre, codeblock {{ font-family: {self.mono_font}; }}")
         return "\n".join(blocks)
 
-    @classmethod
-    def corporate(cls, **overrides: object) -> Theme:
-        """Crisp slate-and-teal corporate theme preset."""
-        base = cls(
-            background="#f8fafc",
-            surface="#ffffff",
-            text="#0f172a",
-            muted="#475569",
-            primary="#173e43",
-            secondary="#334155",
-            accent="#17665b",
-            border="#cbd5e1",
-            slide_padding=40,
-            base_size=14,
-        )
+
+_THEME_PRESETS: dict[str, tuple[str, dict[str, object]]] = {
+    "corporate": (
+        "Crisp slate-and-teal corporate theme preset.",
+        {
+            "background": "#f8fafc",
+            "surface": "#ffffff",
+            "text": "#0f172a",
+            "muted": "#475569",
+            "primary": "#173e43",
+            "secondary": "#334155",
+            "accent": "#17665b",
+            "border": "#cbd5e1",
+            "slide_padding": 40,
+        },
+    ),
+    "dark": (
+        "High-contrast dark-slate presentation theme preset.",
+        {
+            "background": "#0f172a",
+            "surface": "#1e293b",
+            "text": "#f8fafc",
+            "muted": "#94a3b8",
+            "primary": "#38bdf8",
+            "secondary": "#818cf8",
+            "accent": "#34d399",
+            "border": "#334155",
+            "slide_padding": 40,
+        },
+    ),
+    "minimal": (
+        "Clean monochrome theme preset with crisp blue accent.",
+        {
+            "background": "#ffffff",
+            "surface": "#f3f4f6",
+            "text": "#111827",
+            "muted": "#6b7280",
+            "primary": "#111827",
+            "secondary": "#374151",
+            "accent": "#2563eb",
+            "border": "#e5e7eb",
+            "slide_padding": 44,
+        },
+    ),
+    "editorial": (
+        "Warm paper-and-rust editorial theme preset.",
+        {
+            "background": "#fbf9f5",
+            "surface": "#f5f0e8",
+            "text": "#1c1917",
+            "muted": "#57534e",
+            "primary": "#7c2d12",
+            "secondary": "#44403c",
+            "accent": "#b45309",
+            "border": "#e7e0d6",
+            "slide_padding": 44,
+        },
+    ),
+}
+
+
+def _theme_preset_factory(
+    name: str, doc: str, defaults: dict[str, object]
+) -> _ThemePreset:
+    def _preset(**overrides: object) -> Theme:
+        base = Theme(base_size=DEFAULT_THEME_BASE_SIZE, **defaults)  # type: ignore[arg-type]
         return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]
 
-    @classmethod
-    def dark(cls, **overrides: object) -> Theme:
-        """High-contrast dark-slate presentation theme preset."""
-        base = cls(
-            background="#0f172a",
-            surface="#1e293b",
-            text="#f8fafc",
-            muted="#94a3b8",
-            primary="#38bdf8",
-            secondary="#818cf8",
-            accent="#34d399",
-            border="#334155",
-            slide_padding=40,
-            base_size=14,
-        )
-        return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]
+    _preset.__name__ = name
+    _preset.__qualname__ = f"Theme.{name}"
+    _preset.__doc__ = doc
+    return _preset
 
-    @classmethod
-    def minimal(cls, **overrides: object) -> Theme:
-        """Clean monochrome theme preset with crisp blue accent."""
-        base = cls(
-            background="#ffffff",
-            surface="#f3f4f6",
-            text="#111827",
-            muted="#6b7280",
-            primary="#111827",
-            secondary="#374151",
-            accent="#2563eb",
-            border="#e5e7eb",
-            slide_padding=44,
-            base_size=14,
-        )
-        return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]
 
-    @classmethod
-    def editorial(cls, **overrides: object) -> Theme:
-        """Warm paper-and-rust editorial theme preset."""
-        base = cls(
-            background="#fbf9f5",
-            surface="#f5f0e8",
-            text="#1c1917",
-            muted="#57534e",
-            primary="#7c2d12",
-            secondary="#44403c",
-            accent="#b45309",
-            border="#e7e0d6",
-            slide_padding=44,
-            base_size=14,
-        )
-        return replace(base, **overrides) if overrides else base  # type: ignore[arg-type]
+for _name, (_doc, _defaults) in _THEME_PRESETS.items():
+    setattr(Theme, _name, staticmethod(_theme_preset_factory(_name, _doc, _defaults)))

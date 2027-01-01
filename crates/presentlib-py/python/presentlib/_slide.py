@@ -7,7 +7,14 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from ._motion import Transition
-from ._node import ContainerMixin, Element, normalize_classes, reset_ids
+from ._node import (
+    ContainerMixin,
+    Element,
+    deepcopy_node,
+    normalize_classes,
+    override_from_preset,
+    reset_ids,
+)
 from ._style import (
     Length,
     Spacing,
@@ -37,7 +44,6 @@ class Slide(ContainerMixin):
         transition: str | Transition | None = None,
         transition_duration: int | str | None = None,
         transition_dir: str | None = None,
-        fade: bool = False,
         advance_on_click: bool | None = None,
         advance_after: int | str | None = None,
         style: Style | str | None = None,
@@ -47,32 +53,25 @@ class Slide(ContainerMixin):
         gap: Length | None = None,
         _deck: Deck | None = None,
     ) -> None:
-        if fade and transition is not None:
-            raise ValueError("Specify either fade=True or transition=..., not both")
         self.id = id
         self.notes = notes
         self.layout = layout
-        if isinstance(transition, Transition):
-            self.transition: str | None = transition.kind
-            self.transition_duration = (
-                transition_duration if transition_duration is not None else transition.duration
-            )
-            self.transition_dir = (
-                transition_dir if transition_dir is not None else transition.direction
-            )
-            self.advance_on_click = (
-                advance_on_click if advance_on_click is not None else transition.advance_on_click
-            )
-            self.advance_after = (
-                advance_after if advance_after is not None else transition.advance_after
-            )
-        else:
-            self.transition = transition
-            self.transition_duration = transition_duration
-            self.transition_dir = transition_dir
-            self.advance_on_click = advance_on_click
-            self.advance_after = advance_after
-        self.fade = fade
+        self.transition: str | None = (
+            transition.kind if isinstance(transition, Transition) else transition
+        )
+        (
+            self.transition_duration,
+            self.transition_dir,
+            self.advance_on_click,
+            self.advance_after,
+        ) = override_from_preset(
+            transition,
+            Transition,
+            (transition_duration, "duration"),
+            (transition_dir, "direction"),
+            (advance_on_click, "advance_on_click"),
+            (advance_after, "advance_after"),
+        )
         self.style = style
         self.classes = normalize_classes(classes)
         self.background = background
@@ -89,16 +88,7 @@ class Slide(ContainerMixin):
         return copied
 
     def __deepcopy__(self, memo: dict[int, Any]) -> Any:
-        result = self.__class__.__new__(self.__class__)
-        memo[id(self)] = result
-        for key, value in self.__dict__.items():
-            if key == "_deck":
-                result._deck = None
-            elif key == "_ctx_tokens":
-                result._ctx_tokens = []
-            else:
-                setattr(result, key, copy.deepcopy(value, memo))
-        return result
+        return deepcopy_node(self, memo, null_attr="_deck")
 
     def _slide_attrs(self) -> dict[str, str]:
         out: dict[str, str] = {}
@@ -122,7 +112,7 @@ class Slide(ContainerMixin):
     def _encode_slide(self, ctx: SerializeContext) -> dict[str, Any]:
         node: dict[str, Any] = {
             "id": ctx.allocate("slide", self.id, self),
-            "fade": self.fade,
+            "fade": False,
             "notes": self.notes,
             "layout": self.layout,
             "children": [child._encode(ctx, 1) for child in self.children],
@@ -153,7 +143,7 @@ class Slide(ContainerMixin):
             theme=owner.theme if owner is not None else None,
             template=owner.template if owner is not None else None,
             stylesheet=owner.stylesheet if owner is not None else "",
-            assets=dict(owner._assets) if owner is not None else None,
+            assets=owner.assets if owner is not None else None,
         )
         preview.slides.append(self.clone(clear_ids=False))
         result = preview.compile(outputs=("svg",))

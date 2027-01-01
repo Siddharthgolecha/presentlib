@@ -87,7 +87,7 @@ def serialize_deck(deck: Deck) -> tuple[dict[str, Any], dict[int, str]]:
         "title": deck.title,
         "size": deck.size,
         "author": deck.author,
-        "theme": deck._theme_name(),
+        "theme": deck.theme_name,
         "template": deck.template,
         "stylesheet": deck._effective_stylesheet(),
         "slides": [slide._encode_slide(ctx) for slide in deck.slides],
@@ -103,37 +103,14 @@ def decode_element(node: Mapping[str, Any]) -> Element:
     """Decode one SDK v1 JSON element node using ``_ELEMENT_REGISTRY``."""
     kind = node["kind"]
     raw_attrs = dict(node.get("attrs", {}))
-    animate_order_raw = raw_attrs.pop("animate-order", None)
-    common: dict[str, Any] = {
-        "id": node.get("id"),
-        "classes": raw_attrs.pop("class", None),
-        "style": raw_attrs.pop("style", None),
-        "animate": raw_attrs.pop("animate", None),
-        "animate_order": int(animate_order_raw) if animate_order_raw and animate_order_raw.isdigit() else None,
-        "animate_trigger": raw_attrs.pop("animate-trigger", None),
-        "animate_duration": raw_attrs.pop("animate-duration", None),
-        "animate_delay": raw_attrs.pop("animate-delay", None),
-        "animate_dir": raw_attrs.pop("animate-dir", None),
-        "placeholder": raw_attrs.pop("placeholder", None),
-        "_attach": False,
-    }
+    common = _extract_common_kwargs(node, raw_attrs)
     children = [decode_element(ch) for ch in node.get("children", ())]
 
     if kind in _HEADING_LEVELS:
-        text = node.get("text", "")
-        items: list[Element | str] = ([text] if text else []) + children
-        return Heading(*items, level=_HEADING_LEVELS[kind], attrs=raw_attrs, **common)
+        return _decode_heading(node, raw_attrs, children, common)
 
     if kind in ("td", "th"):
-        text = node.get("text", "")
-        items = ([text] if text else []) + children
-        return TableCell(
-            *items,
-            header=(kind == "th"),
-            attrs=raw_attrs,
-            **TableCell._extract_spec_kwargs(raw_attrs),
-            **common,
-        )
+        return _decode_table_cell(node, raw_attrs, children, common)
 
     cls = _KIND_ALIASES.get(kind) or _ELEMENT_REGISTRY.get(kind)
     if cls is not None:
@@ -141,6 +118,64 @@ def decode_element(node: Mapping[str, Any]) -> Element:
 
     # Preserve unrecognized future node kinds without registering or mutating ClassVars.
     return _UnknownElement(*children, kind=kind, attrs=raw_attrs, **common)
+
+
+def _extract_common_kwargs(node: Mapping[str, Any], raw_attrs: dict[str, Any]) -> dict[str, Any]:
+    """Pop the attributes shared by every element out of ``raw_attrs`` as constructor kwargs."""
+    return {
+        "id": node.get("id"),
+        "classes": raw_attrs.pop("class", None),
+        "style": raw_attrs.pop("style", None),
+        "animate": raw_attrs.pop("animate", None),
+        "animate_order": _parse_animate_order(raw_attrs.pop("animate-order", None)),
+        "animate_trigger": raw_attrs.pop("animate-trigger", None),
+        "animate_duration": raw_attrs.pop("animate-duration", None),
+        "animate_delay": raw_attrs.pop("animate-delay", None),
+        "animate_dir": raw_attrs.pop("animate-dir", None),
+        "placeholder": raw_attrs.pop("placeholder", None),
+        "_attach": False,
+    }
+
+
+def _parse_animate_order(raw: str | None) -> int | None:
+    """Return the wire ``animate-order`` as an int, or ``None`` if absent or not all digits."""
+    if raw and raw.isdigit():
+        return int(raw)
+    return None
+
+
+def _text_and_children(node: Mapping[str, Any], children: list[Element]) -> list[Element | str]:
+    text = node.get("text", "")
+    return ([text] if text else []) + children
+
+
+def _decode_heading(
+    node: Mapping[str, Any],
+    raw_attrs: dict[str, Any],
+    children: list[Element],
+    common: dict[str, Any],
+) -> Heading:
+    return Heading(
+        *_text_and_children(node, children),
+        level=_HEADING_LEVELS[node["kind"]],
+        attrs=raw_attrs,
+        **common,
+    )
+
+
+def _decode_table_cell(
+    node: Mapping[str, Any],
+    raw_attrs: dict[str, Any],
+    children: list[Element],
+    common: dict[str, Any],
+) -> TableCell:
+    return TableCell(
+        *_text_and_children(node, children),
+        header=(node["kind"] == "th"),
+        attrs=raw_attrs,
+        **TableCell._extract_spec_kwargs(raw_attrs),
+        **common,
+    )
 
 
 class _UnknownElement(Container):
@@ -174,25 +209,29 @@ def deserialize_deck(
         transition_duration=data.get("transition_duration"),
         assets=assets,
     )
-    for slide_data in data.get("slides", ()):
-        s_attrs = dict(slide_data.get("attrs", {}))
-        slide = Slide(
-            id=slide_data.get("id"),
-            notes=slide_data.get("notes", ""),
-            layout=slide_data.get("layout"),
-            transition=slide_data.get("transition"),
-            transition_duration=slide_data.get("transition_duration"),
-            transition_dir=slide_data.get("transition_dir"),
-            fade=bool(slide_data.get("fade", False)),
-            advance_on_click=slide_data.get("advance_on_click"),
-            advance_after=slide_data.get("advance_after"),
-            classes=s_attrs.pop("class", None),
-            style=s_attrs.pop("style", None),
-            background=s_attrs.pop("background", None),
-            padding=s_attrs.pop("padding", None),
-            gap=s_attrs.pop("gap", None),
-        )
-        for child in slide_data.get("children", ()):
-            slide.append(decode_element(child))
-        deck.slides.append(slide)
+    deck.slides.extend(_decode_slide(slide_data) for slide_data in data.get("slides", ()))
     return deck
+
+
+def _decode_slide(slide_data: Mapping[str, Any]) -> Slide:
+    slide_attrs = dict(slide_data.get("attrs", {}))
+    # The wire ``fade`` flag is shorthand for ``transition="fade"``.
+    transition = slide_data.get("transition") or ("fade" if slide_data.get("fade") else None)
+    slide = Slide(
+        id=slide_data.get("id"),
+        notes=slide_data.get("notes", ""),
+        layout=slide_data.get("layout"),
+        transition=transition,
+        transition_duration=slide_data.get("transition_duration"),
+        transition_dir=slide_data.get("transition_dir"),
+        advance_on_click=slide_data.get("advance_on_click"),
+        advance_after=slide_data.get("advance_after"),
+        classes=slide_attrs.pop("class", None),
+        style=slide_attrs.pop("style", None),
+        background=slide_attrs.pop("background", None),
+        padding=slide_attrs.pop("padding", None),
+        gap=slide_attrs.pop("gap", None),
+    )
+    for child in slide_data.get("children", ()):
+        slide.append(decode_element(child))
+    return slide

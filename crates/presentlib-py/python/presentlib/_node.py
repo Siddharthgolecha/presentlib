@@ -41,6 +41,7 @@ class AttrSpec:
     field: str
     attr: str
     kind: Literal["str", "length", "bool", "int", "duration", "int_or_str"] = "str"
+    param: str | None = None
 
 
 _ELEMENT_REGISTRY: dict[str, type[Element]] = {}
@@ -59,6 +60,20 @@ def reset_ids(node: ContainerMixin | Element) -> None:
     if isinstance(node, ContainerMixin):
         for child in node.children:
             reset_ids(child)
+
+
+def override_from_preset(
+    preset: object, preset_type: type, *overrides: tuple[Any, str]
+) -> list[Any]:
+    """Resolve each ``(explicit_value, preset_attr)``: explicit unless ``None``, else the preset's attribute.
+
+    If ``preset`` is not an instance of ``preset_type`` the explicit values are returned unchanged.
+    """
+    source = preset if isinstance(preset, preset_type) else None
+    return [
+        value if value is not None or source is None else getattr(source, attr)
+        for value, attr in overrides
+    ]
 
 
 def _format_attr_value(spec: AttrSpec, value: Any) -> str | None:
@@ -83,6 +98,20 @@ def _parse_attr_value(spec: AttrSpec, raw: str) -> Any:
     return raw
 
 
+def deepcopy_node(obj: Any, memo: dict[int, Any], *, null_attr: str) -> Any:
+    """Deep-copy a node while clearing its back-reference and context tokens."""
+    result = obj.__class__.__new__(obj.__class__)
+    memo[id(obj)] = result
+    for key, value in obj.__dict__.items():
+        if key == null_attr:
+            setattr(result, key, None)
+        elif key == "_ctx_tokens":
+            setattr(result, key, [])
+        else:
+            setattr(result, key, copy.deepcopy(value, memo))
+    return result
+
+
 class ContainerMixin:
     """Ordered child storage and ``with`` context-manager nesting shared by ``Container`` and ``Slide``."""
 
@@ -104,8 +133,7 @@ class ContainerMixin:
         if self._ctx_tokens:
             pop_container(self._ctx_tokens.pop())
 
-    def append(self, child: Element | str) -> Element:
-        """Append a child element (plain strings are wrapped in ``TextRun``)."""
+    def _prepare_child(self, child: Element | str) -> Element:
         from ._elements import TextRun
 
         node: Element = TextRun(child) if isinstance(child, str) else child
@@ -114,6 +142,11 @@ class ContainerMixin:
                 "Element is already attached to another container; "
                 "call .clone() or .detach() first"
             )
+        return node
+
+    def append(self, child: Element | str) -> Element:
+        """Append a child element (plain strings are wrapped in ``TextRun``)."""
+        node = self._prepare_child(child)
         if node._parent is None:
             self.children.append(node)
             node._parent = self
@@ -126,14 +159,7 @@ class ContainerMixin:
 
     def insert(self, index: int, child: Element | str) -> Element:
         """Insert a child at ``index``."""
-        from ._elements import TextRun
-
-        node: Element = TextRun(child) if isinstance(child, str) else child
-        if node._parent is not None and node._parent is not self:
-            raise ValueError(
-                "Element is already attached to another container; "
-                "call .clone() or .detach() first"
-            )
+        node = self._prepare_child(child)
         if node._parent is self:
             self.children.remove(node)
         self.children.insert(index, node)
@@ -172,6 +198,15 @@ _ANIM_ATTRS: tuple[AttrSpec, ...] = (
 )
 
 
+def _extract_inline_style(style_kwargs: dict[str, Any]) -> Style | None:
+    """Pop style keyword arguments into a ``Style``; reject any leftover keyword."""
+    inline_style = extract_style_kwargs(style_kwargs)
+    if style_kwargs:
+        unexpected = ", ".join(sorted(style_kwargs))
+        raise TypeError(f"Unexpected keyword argument(s): {unexpected}")
+    return inline_style
+
+
 class Element:
     """Base class for all mutable authored elements with declarative attr specs."""
 
@@ -203,25 +238,24 @@ class Element:
         _attach: bool = True,
         **style_kwargs: Any,
     ) -> None:
-        inline_style = extract_style_kwargs(style_kwargs)
-        if style_kwargs:
-            unexpected = ", ".join(sorted(style_kwargs))
-            raise TypeError(f"Unexpected keyword argument(s): {unexpected}")
+        inline_style = _extract_inline_style(style_kwargs)
 
-        if isinstance(animate, Animation):
-            self.animate: str | None = animate.kind
-            self.animate_order = animate_order if animate_order is not None else animate.order
-            self.animate_trigger = animate_trigger if animate_trigger is not None else animate.trigger
-            self.animate_duration = animate_duration if animate_duration is not None else animate.duration
-            self.animate_delay = animate_delay if animate_delay is not None else animate.delay
-            self.animate_dir = animate_dir if animate_dir is not None else animate.direction
-        else:
-            self.animate = animate
-            self.animate_order = animate_order
-            self.animate_trigger = animate_trigger
-            self.animate_duration = animate_duration
-            self.animate_delay = animate_delay
-            self.animate_dir = animate_dir
+        self.animate: str | None = animate.kind if isinstance(animate, Animation) else animate
+        (
+            self.animate_order,
+            self.animate_trigger,
+            self.animate_duration,
+            self.animate_delay,
+            self.animate_dir,
+        ) = override_from_preset(
+            animate,
+            Animation,
+            (animate_order, "order"),
+            (animate_trigger, "trigger"),
+            (animate_duration, "duration"),
+            (animate_delay, "delay"),
+            (animate_dir, "direction"),
+        )
 
         self.id = id
         self.style = style
@@ -253,16 +287,7 @@ class Element:
         return copied
 
     def __deepcopy__(self, memo: dict[int, Any]) -> Any:
-        result = self.__class__.__new__(self.__class__)
-        memo[id(self)] = result
-        for key, value in self.__dict__.items():
-            if key == "_parent":
-                result._parent = None
-            elif key == "_ctx_tokens":
-                setattr(result, key, [])
-            else:
-                setattr(result, key, copy.deepcopy(value, memo))
-        return result
+        return deepcopy_node(self, memo, null_attr="_parent")
 
     def add_class(self: SelfElement, *names: str) -> SelfElement:  # noqa: PYI019
         """Append one or more CSS class names to this element."""
@@ -326,7 +351,9 @@ class Element:
         kwargs: dict[str, Any] = {}
         for spec in cls._attr_specs:
             if spec.attr in raw_attrs:
-                kwargs[spec.field] = _parse_attr_value(spec, raw_attrs.pop(spec.attr))
+                kwargs[spec.param or spec.field] = _parse_attr_value(
+                    spec, raw_attrs.pop(spec.attr)
+                )
         return kwargs
 
     @classmethod
@@ -397,17 +424,7 @@ class RichText(Container):
     def _encode(self, ctx: SerializeContext, depth: int = 1) -> dict[str, Any]:
         from ._elements import TextRun
 
-        if depth > MAX_DEPTH:
-            raise ValueError(f"Authored subtree exceeds maximum nesting depth ({MAX_DEPTH})")
-        ctx.node_count += 1
-        if ctx.node_count > MAX_NODES:
-            raise ValueError("Authored document exceeds maximum node count")
-        node: dict[str, Any] = {
-            "kind": self._kind,
-            "id": ctx.allocate(self._kind, self.id, self),
-        }
-        if attrs := self._effective_attrs():
-            node["attrs"] = attrs
+        node = Element._encode(self, ctx, depth)
         if len(self.children) == 1 and isinstance(self.children[0], TextRun):
             node["text"] = self.children[0].text
         elif self.children:

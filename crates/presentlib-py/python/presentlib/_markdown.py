@@ -57,6 +57,87 @@ def _parse_inline(text: str) -> list[Element]:
     return nodes
 
 
+def _starts_new_block(stripped: str) -> bool:
+    """Whether a stripped line begins a non-paragraph block (or is blank)."""
+    return (
+        not stripped
+        or bool(_HEADING_RE.match(stripped))
+        or bool(_UL_RE.match(stripped))
+        or bool(_OL_RE.match(stripped))
+        or bool(_HR_RE.match(stripped))
+        or bool(_FENCE_RE.match(stripped))
+    )
+
+
+def _parse_fenced_code(
+    lines: list[str], idx: int, fence: re.Match[str], kwargs: dict[str, Any]
+) -> tuple[Element, int]:
+    lang = fence.group(1) or None
+    idx += 1
+    code_lines: list[str] = []
+    while idx < len(lines) and not lines[idx].strip().startswith("```"):
+        code_lines.append(lines[idx])
+        idx += 1
+    idx += 1  # consume closing fence
+    return CodeBlock("\n".join(code_lines), lang=lang, **kwargs), idx
+
+
+def _parse_rule(idx: int, kwargs: dict[str, Any]) -> tuple[Element, int]:
+    return Divider(**kwargs), idx + 1
+
+
+def _parse_heading(
+    idx: int, heading: re.Match[str], kwargs: dict[str, Any]
+) -> tuple[Element, int]:
+    level = len(heading.group(1))
+    inlines = _parse_inline(heading.group(2).strip())
+    return Heading(*inlines, level=level, **kwargs), idx + 1
+
+
+def _parse_list(
+    lines: list[str],
+    idx: int,
+    item_re: re.Pattern[str],
+    list_cls: type[BulletList | NumberedList],
+    kwargs: dict[str, Any],
+) -> tuple[Element, int]:
+    items: list[Element] = []
+    while idx < len(lines):
+        match = item_re.match(lines[idx].strip())
+        if not match:
+            break
+        items.append(ListItem(*_parse_inline(match.group(1).strip()), _attach=False))
+        idx += 1
+    return list_cls(*items, **kwargs), idx
+
+
+def _parse_paragraph(
+    lines: list[str], idx: int, kwargs: dict[str, Any]
+) -> tuple[Element, int]:
+    para_lines = [lines[idx].strip()]
+    idx += 1
+    while idx < len(lines) and not _starts_new_block(lines[idx].strip()):
+        para_lines.append(lines[idx].strip())
+        idx += 1
+    return Paragraph(*_parse_inline(" ".join(para_lines)), **kwargs), idx
+
+
+def _parse_block(lines: list[str], idx: int, kwargs: dict[str, Any]) -> tuple[Element, int]:
+    """Parse the non-blank block starting at ``lines[idx]``; return it and the next index."""
+    stripped = lines[idx].strip()
+    if fence := _FENCE_RE.match(stripped):
+        return _parse_fenced_code(lines, idx, fence, kwargs)
+    if _HR_RE.match(stripped):
+        return _parse_rule(idx, kwargs)
+    if heading := _HEADING_RE.match(stripped):
+        return _parse_heading(idx, heading, kwargs)
+    if _UL_RE.match(stripped):
+        return _parse_list(lines, idx, _UL_RE, BulletList, kwargs)
+    if _OL_RE.match(stripped):
+        return _parse_list(lines, idx, _OL_RE, NumberedList, kwargs)
+    return _parse_paragraph(lines, idx, kwargs)
+
+
 def render_markdown(source: str, **kwargs: Any) -> list[Element]:
     """Parse dedented Markdown into real PresentLib elements in the active container.
 
@@ -68,74 +149,9 @@ def render_markdown(source: str, **kwargs: Any) -> list[Element]:
     emitted: list[Element] = []
     idx = 0
     while idx < len(lines):
-        raw = lines[idx]
-        stripped = raw.strip()
-        if not stripped:
+        if not lines[idx].strip():
             idx += 1
             continue
-
-        fence = _FENCE_RE.match(stripped)
-        if fence:
-            lang = fence.group(1) or None
-            idx += 1
-            code_lines: list[str] = []
-            while idx < len(lines) and not lines[idx].strip().startswith("```"):
-                code_lines.append(lines[idx])
-                idx += 1
-            idx += 1  # consume closing fence
-            emitted.append(CodeBlock("\n".join(code_lines), lang=lang, **kwargs))
-            continue
-
-        if _HR_RE.match(stripped):
-            emitted.append(Divider(**kwargs))
-            idx += 1
-            continue
-
-        heading = _HEADING_RE.match(stripped)
-        if heading:
-            level = len(heading.group(1))
-            inlines = _parse_inline(heading.group(2).strip())
-            emitted.append(Heading(*inlines, level=level, **kwargs))
-            idx += 1
-            continue
-
-        if _UL_RE.match(stripped):
-            items: list[Element] = []
-            while idx < len(lines):
-                m = _UL_RE.match(lines[idx].strip())
-                if not m:
-                    break
-                items.append(ListItem(*_parse_inline(m.group(1).strip()), _attach=False))
-                idx += 1
-            emitted.append(BulletList(*items, **kwargs))
-            continue
-
-        if _OL_RE.match(stripped):
-            items = []
-            while idx < len(lines):
-                m = _OL_RE.match(lines[idx].strip())
-                if not m:
-                    break
-                items.append(ListItem(*_parse_inline(m.group(1).strip()), _attach=False))
-                idx += 1
-            emitted.append(NumberedList(*items, **kwargs))
-            continue
-
-        para_lines = [stripped]
-        idx += 1
-        while idx < len(lines):
-            nxt = lines[idx].strip()
-            if (
-                not nxt
-                or _HEADING_RE.match(nxt)
-                or _UL_RE.match(nxt)
-                or _OL_RE.match(nxt)
-                or _HR_RE.match(nxt)
-                or _FENCE_RE.match(nxt)
-            ):
-                break
-            para_lines.append(nxt)
-            idx += 1
-        emitted.append(Paragraph(*_parse_inline(" ".join(para_lines)), **kwargs))
-
+        element, idx = _parse_block(lines, idx, kwargs)
+        emitted.append(element)
     return emitted

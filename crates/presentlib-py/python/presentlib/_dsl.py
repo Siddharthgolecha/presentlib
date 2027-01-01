@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from ._chart_spec import Axis, ChartItem, DataLabels, Legend, RefLine
 from ._context import current_deck
-from ._data_types import ChartKind
+from ._data_types import ChartData, ChartKind, TableData
 from ._elements import (
     Bold,
     Box,
@@ -119,34 +119,25 @@ def td(
     return TableCell(*content, header=False, colspan=colspan, rowspan=rowspan, **kwargs)
 
 
-def h1(*content: Element | str, **kwargs: Any) -> Heading:
-    """Level-1 heading."""
-    return Heading(*content, level=1, **kwargs)
+class _HeadingFactory(Protocol):
+    def __call__(self, *content: Element | str, **kwargs: Any) -> Heading: ...
 
 
-def h2(*content: Element | str, **kwargs: Any) -> Heading:
-    """Level-2 heading."""
-    return Heading(*content, level=2, **kwargs)
+def _heading_factory(level: int) -> _HeadingFactory:
+    def _heading(*content: Element | str, **kwargs: Any) -> Heading:
+        return Heading(*content, level=level, **kwargs)
+
+    _heading.__name__ = f"h{level}"
+    _heading.__doc__ = f"Level-{level} heading."
+    return _heading
 
 
-def h3(*content: Element | str, **kwargs: Any) -> Heading:
-    """Level-3 heading."""
-    return Heading(*content, level=3, **kwargs)
-
-
-def h4(*content: Element | str, **kwargs: Any) -> Heading:
-    """Level-4 heading."""
-    return Heading(*content, level=4, **kwargs)
-
-
-def h5(*content: Element | str, **kwargs: Any) -> Heading:
-    """Level-5 heading."""
-    return Heading(*content, level=5, **kwargs)
-
-
-def h6(*content: Element | str, **kwargs: Any) -> Heading:
-    """Level-6 heading."""
-    return Heading(*content, level=6, **kwargs)
+h1 = _heading_factory(1)
+h2 = _heading_factory(2)
+h3 = _heading_factory(3)
+h4 = _heading_factory(4)
+h5 = _heading_factory(5)
+h6 = _heading_factory(6)
 
 
 def placeholder(
@@ -182,6 +173,31 @@ def bullets(items: Iterable[Element | str], **kwargs: Any) -> BulletList:
     return ul(*items, **kwargs)
 
 
+def _chart_data(
+    source: Any,
+    *,
+    x: str | None,
+    y: str | Sequence[str] | None,
+    categories: Iterable[str | date] | None,
+    series: Sequence[str] | Mapping[str, Iterable[float | Decimal]] | None,
+) -> ChartData | None:
+    if source is None:
+        return None
+    return coerce_chart_data(source, x=x, y=y, categories=categories, series=series)
+
+
+def _table_data(
+    source: Any,
+    *,
+    columns: Sequence[str] | None,
+    headers: Sequence[str] | None,
+    header: bool,
+) -> TableData | None:
+    if source is None:
+        return None
+    return coerce_table_data(source, columns=columns, headers=headers, header=header)
+
+
 def chart(
     source: Any = None,
     *,
@@ -205,13 +221,8 @@ def chart(
     **kwargs: Any,
 ) -> Chart:
     """Create a native editable PowerPoint chart or ChartEx diagram."""
-    data = (
-        None
-        if source is None
-        else coerce_chart_data(source, x=x, y=y, categories=categories, series=series)
-    )
     return Chart(
-        data,
+        _chart_data(source, x=x, y=y, categories=categories, series=series),
         chart_type=kind,
         items=items,
         title=title,
@@ -245,15 +256,10 @@ def table(
     **kwargs: Any,
 ) -> Table:
     """Create a native editable PowerPoint table from DataFrames, records, or 2D sequences."""
-    data = (
-        None
-        if source is None
-        else coerce_table_data(source, columns=columns, headers=headers, header=header)
-    )
-    eff_header_rows = header_rows if (header or headers is not None) else 0
+    has_header_row = header or headers is not None
     return Table(
-        data,
-        header_rows=eff_header_rows,
+        _table_data(source, columns=columns, headers=headers, header=header),
+        header_rows=header_rows if has_header_row else 0,
         footer_rows=footer_rows,
         col_widths=col_widths,
         header_style=header_style,

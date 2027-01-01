@@ -14,7 +14,7 @@ from ._codec import deserialize_deck, serialize_deck
 from ._context import adopt_children
 from ._elements import Image
 from ._motion import Transition
-from ._node import ContainerMixin, Element
+from ._node import ContainerMixin, Element, override_from_preset
 from ._preview import preview_result
 from ._result import CompiledResult, snapshot_assets
 from ._slide import Slide
@@ -112,14 +112,12 @@ class Deck:
         self.author = author
         self.theme = theme
         self.stylesheet = stylesheet
-        if isinstance(transition, Transition):
-            self.transition: str | None = transition.kind
-            self.transition_duration = (
-                transition_duration if transition_duration is not None else transition.duration
-            )
-        else:
-            self.transition = transition
-            self.transition_duration = transition_duration
+        self.transition: str | None = (
+            transition.kind if isinstance(transition, Transition) else transition
+        )
+        [self.transition_duration] = override_from_preset(
+            transition, Transition, (transition_duration, "duration")
+        )
         self._assets: dict[str, bytes] = snapshot_assets(assets)
 
         if isinstance(template, PathLike):
@@ -154,7 +152,6 @@ class Deck:
         transition: str | Transition | None = None,
         transition_duration: int | str | None = None,
         transition_dir: str | None = None,
-        fade: bool = False,
         advance_on_click: bool | None = None,
         advance_after: int | str | None = None,
         style: Style | str | None = None,
@@ -171,7 +168,6 @@ class Deck:
             transition=transition,
             transition_duration=transition_duration,
             transition_dir=transition_dir,
-            fade=fade,
             advance_on_click=advance_on_click,
             advance_after=advance_after,
             style=style,
@@ -194,7 +190,8 @@ class Deck:
             parts.append(self.stylesheet)
         return "\n".join(parts)
 
-    def _theme_name(self) -> str | None:
+    @property
+    def theme_name(self) -> str | None:
         return self.theme.name if isinstance(self.theme, Theme) else self.theme
 
     def _collect_assets(self, extra: Mapping[str, bytes] | None = None) -> dict[str, bytes]:
@@ -202,8 +199,8 @@ class Deck:
         pending: list[Element] = [c for slide in self.slides for c in slide.children]
         while pending:
             item = pending.pop()
-            if isinstance(item, Image) and item._asset_bytes is not None:
-                key, data = item._asset_bytes
+            if isinstance(item, Image) and item.embedded_asset is not None:
+                key, data = item.embedded_asset
                 collected.setdefault(key, data)
             if isinstance(item, ContainerMixin):
                 pending.extend(item.children)
