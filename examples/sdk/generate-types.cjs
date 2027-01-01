@@ -6,7 +6,7 @@ const schema = JSON.parse(
   fs.readFileSync(path.join(__dirname, "../../docs/sdk/v1.schema.json"), "utf8").replace(/^\uFEFF/, ""),
 );
 const file = path.join(__dirname, "../../crates/presentlib-node/spec.d.ts");
-const names = { id: "AuthorId", document: "DocumentSpec", slide: "SlideSpec", element: "ElementSpec" };
+const names = { id: "AuthorId", document: "DocumentSpec", slide: "SlideSpec", element: "ElementSpec", chartData: "ChartDataSpec", chartSeries: "ChartSeriesSpec" };
 
 function type(node, depth = 0) {
   if (node.$ref) return names[node.$ref.split("/").pop()];

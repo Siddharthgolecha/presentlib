@@ -25,8 +25,19 @@ export type ElementSpec = {
   id: AuthorId;
   kind: "h1" | "p" | "span" | "row" | "column" | "grid" | "box" | "shape" | "img" | "table" | "tr" | "td" | "chart" | "series";
   text?: string;
+  chart_data?: ChartDataSpec;
   attrs?: Partial<Record<"flex" | "categories" | "fill" | "gap" | "padding" | "width" | "height" | "align" | "color" | "font-size" | "font-weight" | "background" | "src" | "kind" | "values" | "name" | "animate" | "columns" | "position" | "left" | "fit" | "crop" | "radius" | "placeholder" | "font-family" | "top", string>>;
   children?: Array<ElementSpec>;
+};
+
+export type ChartDataSpec = {
+  categories: Array<string>;
+  series: Array<ChartSeriesSpec>;
+};
+
+export type ChartSeriesSpec = {
+  name: string;
+  values: Array<number>;
 };
 
 export type SdkRequest = {

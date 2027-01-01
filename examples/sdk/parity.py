@@ -3,17 +3,23 @@
 import base64
 import io
 import json
-from pathlib import Path
+import os
 import posixpath
 import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+from pathlib import Path
 
 import presentlib_rs
 
 inputs, outputs, rust = map(Path, sys.argv[1:])
+hosts = (
+    ("python", "node")
+    if os.environ.get("SDK_NATIVE_ONLY") == "1"
+    else ("python", "node", "browser")
+)
 names = sorted(inputs.glob("*.json"))
 requests = [path.read_bytes() for path in names]
 reference = subprocess.run(
@@ -25,7 +31,6 @@ maximum = 0
 
 
 def normalize(result, case, host):
-    global maximum
     assert result["version"] == 1
     if case.startswith("bad-"):
         assert not result["ok"] and result["diagnostics"], (case, host)
@@ -208,7 +213,7 @@ for path, line, request in zip(names, lines, requests, strict=True):
         assert geometry[name][1]["data"][0] < geometry[name][1]["trend"][0]
 
     python = json.loads(presentlib_rs.compile_request(request.decode()))
-    for host in ["python", "node", "browser"]:
+    for host in hosts:
         report = (
             python
             if host == "python"
@@ -248,7 +253,7 @@ assert geometry["hello"] == geometry["equivalent"], (
     geometry["hello"],
     geometry["equivalent"],
 )
-for host in ("rust", "python", "node", "browser"):
+for host in ("rust", *hosts):
     with (
         zipfile.ZipFile(outputs / host / "hello.pptx") as obj,
         zipfile.ZipFile(outputs / host / "equivalent.pptx") as html,
@@ -262,5 +267,5 @@ for host in ("rust", "python", "node", "browser"):
                 html.read(part)
             ), (host, part)
 print(
-    f"{len(names)} requests across Rust, installed Python, installed Node and browser. Max layout delta {maximum} pt."
+    f"{len(names)} requests across rust, {', '.join(hosts)}. Max layout delta {maximum} pt."
 )

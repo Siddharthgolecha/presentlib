@@ -24,6 +24,7 @@ presentlib-layout.workspace = true
 presentlib-pptx.workspace = true
 presentlib-svg.workspace = true
 pyo3.workspace = true
+tempfile = "3"
 
 [dev-dependencies]
 zip.workspace = true

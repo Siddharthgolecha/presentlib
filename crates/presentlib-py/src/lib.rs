@@ -181,12 +181,19 @@ fn build_document(py: Python<'_>, json: &str) -> PyResult<Vec<u8>> {
 }
 
 mod author;
+mod result;
 use author::{Container, Presentation, Slide};
 
 pyo3::create_exception!(presentlib_rs, CompileError, PyValueError);
 
 fn sdk_error(errors: Vec<presentlib_sdk::Diagnostic>) -> PyErr {
-    CompileError::new_err(serde_json::to_string(&errors).unwrap_or_default())
+    let error = CompileError::new_err(serde_json::to_string(&errors).unwrap_or_default());
+    Python::attach(|py| {
+        if let Ok(diagnostics) = result::diagnostics(py, errors) {
+            let _ = error.value(py).setattr("diagnostics", diagnostics);
+        }
+    });
+    error
 }
 
 #[pyfunction]
@@ -221,6 +228,9 @@ fn presentlib_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Container>()?;
     m.add_class::<Slide>()?;
     m.add_class::<Presentation>()?;
+    m.add_class::<result::CompiledResult>()?;
+    m.add_class::<result::Diagnostic>()?;
+    m.add_function(wrap_pyfunction!(result::compile_source, m)?)?;
     m.add("CompileError", m.py().get_type::<CompileError>())?;
     m.add_function(wrap_pyfunction!(sdk_info, m)?)?;
     m.add_function(wrap_pyfunction!(compile_request, m)?)?;

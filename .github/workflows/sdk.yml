@@ -53,10 +53,16 @@ jobs:
           cp "$GITHUB_WORKSPACE/examples/sdk/author.py" "$GITHUB_WORKSPACE/examples/sdk/wheel_smoke.py" "$GITHUB_WORKSPACE/examples/sdk/author.cjs" "$GITHUB_WORKSPACE/examples/sdk/author.ts" "$GITHUB_WORKSPACE/examples/sdk/native.ts" .
           "$runner" -I author.py
           "$runner" -I wheel_smoke.py
+          "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_compile_smoke.py"
+          "$runner" -I "$GITHUB_WORKSPACE/examples/sdk/python_objects_smoke.py"
+          "$runner" -I "$GITHUB_WORKSPACE/examples/python/migration/reports.py" "$RUNNER_TEMP/sdk/python-reports"
           node author.cjs
           node -e 'const {Presentation}=require("@presentlib/native");const d=new Presentation("Smoke");d.addSlide("overview").addTitle("heading","Editable text");if(d.pptxBytes().length<1000)process.exit(1)'
           "$runner" "$GITHUB_WORKSPACE/examples/sdk/corpus.py" "$GITHUB_WORKSPACE/target/sdk-input"
           SDK_NATIVE_ONLY=1 node "$GITHUB_WORKSPACE/examples/sdk/hosts.cjs" "$RUNNER_TEMP/sdk" "$GITHUB_WORKSPACE/target/sdk-input" "$GITHUB_WORKSPACE/target/sdk-parity"
+          rust="$GITHUB_WORKSPACE/target/debug/examples/conformance"
+          if [[ "$RUNNER_OS" = Windows ]]; then rust="$rust.exe"; fi
+          SDK_NATIVE_ONLY=1 "$runner" "$GITHUB_WORKSPACE/examples/sdk/parity.py" "$GITHUB_WORKSPACE/target/sdk-input" "$GITHUB_WORKSPACE/target/sdk-parity" "$rust"
       - name: Stage unpublished SDK packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

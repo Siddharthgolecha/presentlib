@@ -155,6 +155,8 @@ struct LaidOut {
 }
 
 pub struct Session {
+    #[cfg(test)]
+    pub(crate) layouts_built: usize,
     fonts: FontSystem,
     catalog: FontCatalog,
     assets: MemoryAssets,
@@ -174,6 +176,8 @@ impl Session {
         let fonts = bundled_font_system();
         let catalog = FontCatalog::from_font_system(&fonts);
         Self {
+            #[cfg(test)]
+            layouts_built: 0,
             fonts,
             catalog,
             assets: MemoryAssets::with_limits(AssetLimits::default()),
@@ -365,6 +369,10 @@ impl Session {
         request: &Request,
         expanded_markup: Option<Vec<ExpandedNode>>,
     ) -> Result<LaidOut, Vec<Diagnostic>> {
+        #[cfg(test)]
+        {
+            self.layouts_built += 1;
+        }
         let entry = Self::validate(request)?;
         let source = entry_source(request, &entry);
 

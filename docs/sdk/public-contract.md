@@ -74,6 +74,13 @@ ID strings use letters, digits, underscore and hyphen. Register one unique ID pe
 
 Version 1 rejects unknown structural fields, kinds, output names and incompatible versions. Use require to negotiate features. The list from capabilities is the authority. Future incompatible changes require a new request or document version. Generated TypeScript mirrors the wire spec. Returning a new diagnostic code does not require a schema increment. Consumers should preserve unfamiliar diagnostics and extra result fields.
 
+For a chart element, the additive `chart_data` field accepts `categories: string[]`
+and `series: { name: string; values: number[] }[]`. Include
+`"structured-chart-data"` in the wire request’s `require` array when using it.
+Do not combine it with legacy chart children, `attrs.categories`, or
+`attrs.values`. Categories and series preserve array order; values must be
+finite and match the category count. Existing delimited chart fields are unchanged.
+
 ## Ownership and policy
 
 A Rust deck supports move_slide and slide_mut by ID. snapshot validates a separately owned document. Compiling a snapshot retains a session borrow until the result is dropped. Exports need exclusive access to font caches and share a validated layout. They do not hold references into Python, JavaScript or a deleted source buffer. Recompile after changing document content, template, fonts, CSS or assets. The SDK does not cache results across unrelated wire requests.

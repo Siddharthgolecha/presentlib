@@ -11,4 +11,6 @@ license = { text = "Apache-2.0" }
 
 [tool.maturin]
 features = ["extension-module"]
-module-name = "presentlib_rs"
+module-name = "presentlib_rs.presentlib_rs"
+python-source = "python"
+python-packages = ["presentlib", "presentlib_rs"]

@@ -19,6 +19,7 @@ pub const CAPABILITIES: &[&str] = &[
     "virtual-assets",
     "static-source",
     "document",
+    "structured-chart-data",
 ];
 pub fn capabilities() -> &'static [&'static str] {
     CAPABILITIES
@@ -49,6 +50,7 @@ pub fn compile_document<'a>(
 
 pub mod contract;
 pub mod diag;
+pub mod edit;
 pub mod session;
 use serde::{Deserialize, Serialize};
 use session::{Request, Session};
@@ -115,6 +117,22 @@ pub struct Element {
     pub text: String,
     #[serde(default)]
     pub children: Vec<Element>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart_data: Option<ChartData>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChartData {
+    pub categories: Vec<String>,
+    pub series: Vec<ChartSeries>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChartSeries {
+    pub name: String,
+    pub values: Vec<f64>,
 }
 
 use presentlib_ir::{ExpandedNode, SourceSpan, normalize_asset_path};
@@ -161,7 +179,30 @@ impl Element {
         if matches!(self.kind, Kind::Img) && !self.attrs.contains_key("src") {
             return Err(format!("Missing source on {}", self.id));
         }
-        if matches!(self.kind, Kind::Chart) {
+        if let Some(data) = &self.chart_data {
+            if !matches!(self.kind, Kind::Chart)
+                || !self.children.is_empty()
+                || self.attrs.contains_key("categories")
+                || self.attrs.contains_key("values")
+                || !self.text.is_empty()
+            {
+                return Err(format!(
+                    "Structured chart data cannot be combined with legacy data on {}",
+                    self.id
+                ));
+            }
+            if !self.attrs.get("kind").is_some_and(|kind| {
+                ["column", "bar", "line", "area", "pie", "doughnut", "radar"]
+                    .contains(&kind.as_str())
+                    && (!matches!(kind.as_str(), "pie" | "doughnut") || data.series.len() == 1)
+            }) {
+                return Err(format!(
+                    "Unsupported structured chart kind or series count on {}",
+                    self.id
+                ));
+            }
+            data.validate()?;
+        } else if matches!(self.kind, Kind::Chart) {
             let categories = self
                 .attrs
                 .get("categories")
@@ -259,11 +300,67 @@ impl Element {
         }
         let mut attrs = self.attrs.clone();
         attrs.insert("id".into(), self.id.clone());
+        if let Some(data) = &self.chart_data {
+            attrs.insert(
+                "categories".into(),
+                data.categories
+                    .iter()
+                    .map(|label| format!("\"{}\"", label.replace('"', "\"\"")))
+                    .collect::<Vec<_>>()
+                    .join(","),
+            );
+            for series in &data.series {
+                out.push(element(
+                    "series",
+                    [
+                        ("name".into(), series.name.clone()),
+                        (
+                            "values".into(),
+                            series
+                                .values
+                                .iter()
+                                .map(f64::to_string)
+                                .collect::<Vec<_>>()
+                                .join(","),
+                        ),
+                    ],
+                    0,
+                ));
+            }
+            out.push(element(tag, attrs, data.series.len()));
+            return Ok(());
+        }
         out.push(element(
             tag,
             attrs,
             self.children.len() + usize::from(!self.text.is_empty()),
         ));
+        Ok(())
+    }
+}
+
+impl ChartData {
+    fn validate(&self) -> Result<(), String> {
+        let valid_label =
+            |label: &str| !label.trim().is_empty() && !label.chars().any(char::is_control);
+        if self.categories.is_empty()
+            || self.categories.len() > 10_000
+            || self.categories.iter().any(|label| !valid_label(label))
+            || self.series.is_empty()
+            || self.series.len() > 256
+        {
+            return Err("Expected 1–10000 category labels and 1–256 chart series".into());
+        }
+        for (index, series) in self.series.iter().enumerate() {
+            if !valid_label(&series.name)
+                || series.values.len() != self.categories.len()
+                || series.values.iter().any(|value| !value.is_finite())
+            {
+                return Err(format!(
+                    "Invalid chart series at index {index}: expected a name and one finite value per category"
+                ));
+            }
+        }
         Ok(())
     }
 }
@@ -508,6 +605,7 @@ impl Element {
             attrs: BTreeMap::new(),
             text: String::new(),
             children: Vec::new(),
+            chart_data: None,
         }
     }
 
