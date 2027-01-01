@@ -1,0 +1,246 @@
+<!-- Part 5 · What stands in the way? The road back: the extrapolation to 10⁻⁶, then one slide per limit
+     the paper reports: the error budget, leakage, rare bursts and weak scaling with p. -->
+
+<!-- 33 · Divider -->
+<slide name="act-5" transition="fade">
+  <p class="divider-act fade t0">Part {{ ACTS[4].n }} of {{ ACTS.length }}</p>
+  <h1 class="divider-title fade t1">{{ ACTS[4].q }}</h1>
+  <p class="divider-beats fade t3">{{ ACTS[4].b }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The road back. Below threshold is necessary, not sufficient. How big would a useful memory be, and what could stop Λ from holding?</p>
+  </notes>
+</slide>
+
+<!-- 34 · The fit carried to distance 27 -->
+<slide name="extrapolation">
+  <h1 class="h bal fade t0">If Λ held at {{ P25.lambda.nn.value }}, a distance-{{ D_TARGET }} code would reach 10⁻⁶ per cycle with {{ grp(qubits(D_TARGET)) }} qubits</h1>
+  <row class="page band">
+    <col class="fig" width="{{ FAR.w }}pt">
+      <stack width="{{ FAR.w }}pt" height="{{ FAR.h }}pt">
+        <shape x="{{ FAR.band.x }}pt" y="{{ FAR.band.y }}pt" width="{{ FAR.band.w }}pt" height="{{ FAR.band.h }}pt" fill="surface" line="none" decorative />
+        <log-grid bind:grid="{{ FAR.grid }}" w="{{ FAR.w }}" h="{{ FAR.h }}" />
+        <chart kind="line" x="0pt" y="0pt" width="{{ FAR.w }}pt" height="{{ FAR.h }}pt" categories="{{ FAR.cats }}" show-legend="false" class="chart series t1" alt="{{ FAR.alt }}">
+          <plot-area x="{{ FAR.plot.x }}" y="{{ FAR.plot.y }}" w="{{ FAR.plot.w }}" h="{{ FAR.plot.h }}" />
+          <series name="Fit, extended" color="subtle" values="{{ FAR.fit }}" marker="none" />
+          <series name="Measured, neural network" color="primary" values="{{ FAR.nn }}" marker="circle">
+            <error-bars type="custom" plus="{{ FAR.nnErr }}" minus="{{ FAR.nnErr }}" />
+          </series>
+          <axis pos="left" scale="log" min="{{ FAR.lo }}" max="{{ FAR.hi }}" visible="false" gridlines="false" />
+          <axis pos="bottom" title="Code distance d" />
+          <ref-line axis="left" value="{{ TARGET }}" color="orange" />
+        </chart>
+        <p class="label muted fade t3" x="{{ FAR.band.x + 10 }}pt" y="{{ FAR.band.y + 6 }}pt" width="220pt">Extrapolation, not measured</p>
+        <p class="label orange fade t5" x="{{ FAR.target.x }}pt" y="{{ FAR.target.y }}pt" width="150pt">10⁻⁶ per cycle</p>
+      </stack>
+      <p class="cap fade t2">Blue: measured, neural-network decoder. Grey: the fitted line, carried to d = {{ D_TARGET }}.</p>
+      <row class="flush mid fade t15" group>
+        <math size="18" text-align="left" width="400pt">d \ge \frac{2 \ln (A / 10^{-6})}{\ln \Lambda} - 1 = {{ D_SOLVE.toFixed(1) }} \;\Rightarrow\; d = {{ D_TARGET }}</math>
+        <p class="cap grow">Solve the fitted line, with its A and Λ, for 10⁻⁶ per cycle. d must be odd.</p>
+      </row>
+    </col>
+    <col class="pane grow">
+      <row class="flush fade t6" group>
+        <p class="label muted" width="50pt">d</p><p class="label muted r" width="90pt">qubits</p><p class="label muted r grow">ε<sub>d</sub> from the fit</p>
+      </row>
+      <row p-for="(r, i) in FAR_ROWS" class="flush fade t{{ 7 + i }}" group style="border-top: 1pt solid border; padding: 1pt 0pt">
+        <p class="body {{ r.d === D_TARGET ? 'b' : '' }}" width="50pt">{{ r.d }}</p><p class="body r {{ r.d === D_TARGET ? 'b' : '' }}" width="90pt">{{ r.q }}</p><p class="body r grow {{ r.d === D_TARGET ? 'b' : '' }}">{{ r.e }}</p>
+      </row>
+      <col class="block panel fade t14" group>
+        <p class="label">Does Λ hold? In simulation, so far</p>
+        <p class="body">With the device's uneven error rates, Λ from {{ P25.nonUniform.pairs[0] }} to {{ P25.nonUniform.pairs[P25.nonUniform.pairs.length - 1] }}: {{ P25.nonUniform.lambda.join(', ') }}.</p>
+      </col>
+    </col>
+  </row>
+  <p class="src">Qubits 2d² − 1, without leakage-removal qubits. {{ foot("qec2025: eq. (1), Outlook and SI Fig. S14") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Carry the straight line on. At Λ = {{ P25.lambda.nn.value }} it crosses one error in a million cycles at distance {{ D_TARGET }}, with {{ grp(qubits(D_TARGET)) }} physical qubits for one logical qubit. That is an extrapolation over twenty distances, shaded here, not a measurement.</p>
+    <p>Simulations with the device's own uneven error rates keep Λ near 2.1 up to distance 13, falling slightly at the largest sizes. But simulations only include the errors we know about. Therefore the next slides are the errors the paper found that could bend the line.</p>
+  </notes>
+</slide>
+
+<!-- 35 · What one logical qubit costs as it grows -->
+<slide name="cost">
+  <h1 class="h bal fade t0">One logical qubit at distance {{ D_TARGET }}: {{ grp(COST.rows[2].q) }} qubits and {{ COST.rows[2].bits }} check results to decode every {{ RT.cycleTime }} μs</h1>
+  <col class="page spread">
+    <row class="band">
+      <col class="fig" width="{{ COST.gw }}pt">
+        <p class="label fade t1">Data qubits, d × d, to one scale</p>
+        <stack width="{{ COST.gw }}pt" height="{{ COST.H + 24 }}pt">
+          <col p-for="(g, k) in COST.grids" x="0pt" y="0pt" width="{{ COST.gw }}pt" height="{{ COST.H + 24 }}pt" class="zoom t{{ 2 + 2 * k }}" group>
+            <stack width="{{ COST.gw }}pt" height="{{ COST.H + 24 }}pt">
+              <shape p-for="q in g.dots" kind="ellipse" x="{{ q.x }}pt" y="{{ q.y }}pt" width="{{ COST.S }}pt" height="{{ COST.S }}pt" fill="navy" line="none" decorative />
+              <p class="cap c" x="{{ g.x + g.side / 2 - 60 }}pt" y="{{ COST.H + 6 }}pt" width="120pt">d = {{ g.d }}: {{ grp(qubits(g.d)) }} qubits</p>
+            </stack>
+          </col>
+        </stack>
+      </col>
+      <col class="pane grow">
+        <p class="label fade t8">Check results to decode each cycle</p>
+        <scale-bars bind:rows="{{ build(COST.rate, 'wipe', 9, 1) }}" lw="60" w="{{ COST.W + 130 }}" rowh="38" />
+        <math size="18" text-align="left" class="fade t12">m = d^2 - 1, \qquad \frac{m}{t_{\mathrm{cycle}}} = \frac{ {{ COST.rows[2].bits }} }{ {{ RT.cycleTime }}\ \mu\mathrm{s} } \approx {{ Math.round(COST.rows[2].rate) }}\ \mu\mathrm{s}^{-1}</math>
+      </col>
+    </row>
+    <row class="band">
+      <col class="block panel fade t14" group width="{{ COST.gw }}pt">
+        <math size="18" text-align="left">n = \underbrace{d^2}_{\text{data}} + \underbrace{d^2 - 1}_{\text{checks}} = 2d^2 - 1</math>
+        <p class="body">From distance 7 to {{ D_TARGET }}: {{ fx(COST.rows[2].q / COST.rows[0].q, 0) }} times the qubits and the decoder's input, for one logical qubit.</p>
+      </col>
+      <p class="take fade t15 grow">A decoder that falls behind the cycle cannot be rescued by a bigger code: the backlog only grows.</p>
+    </row>
+  </col>
+  <p class="src">Computed from 2d² − 1 qubits, d² − 1 checks and the {{ RT.cycleTime }} μs cycle; leakage-removal qubits not counted. {{ foot("qec2025: main text and Outlook") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>What the extrapolation costs. One logical qubit at distance {{ D_TARGET }} needs {{ grp(COST.rows[2].q) }} physical qubits, and every cycle its {{ COST.rows[2].bits }} checks each report a result that the decoder has to read, about {{ Math.round(COST.rows[2].rate) }} results every microsecond.</p>
+    <p>Both numbers grow as the square of the distance. But the decoder must keep pace with the cycle however large the code gets. Therefore speed is as much a limit as fidelity, and the paper found more limits still.</p>
+  </notes>
+</slide>
+
+<!-- 36 · The 1/Λ error budget -->
+<slide name="budget">
+  <h1 class="h bal fade t0">CZ gates make up about {{ BUDGET.czSharePct }}% of the error budget, and the budget still overpredicts Λ by {{ BUDGET.overpredictPct }}%</h1>
+  <col class="page spread">
+    <col class="fig">
+      <p class="label fade t1">Share of 1/Λ: each component's error p<sub>i</sub> times its weight w<sub>i</sub>, the sensitivity of 1/Λ to it</p>
+      <stack width="880pt" height="44pt">
+        <shape p-for="(b, i) in BUDGET_BAR" class="fade t{{ 2 + i }}" x="{{ b.x }}pt" y="0pt" width="{{ b.w }}pt" height="44pt" fill="{{ b.fill }}" line="none" decorative />
+        <p p-for="b in BUDGET_BAR" p-if="b.show" class="label c fade t10" x="{{ b.x }}pt" y="13pt" width="{{ b.w }}pt" style="color: {{ b.ink }}">{{ b.share }}%</p>
+      </stack>
+    </col>
+    <col class="flush fade t11" group>
+      <row class="flush">
+        <p class="label muted" width="330pt">Component</p><p class="label muted r" width="130pt">error p, 10⁻³</p><p class="label muted r" width="120pt">weight w</p>
+        <p class="label muted r" width="150pt">p × w</p><p class="label muted r grow">share</p>
+      </row>
+      <row p-for="b in BUDGET_BAR" class="flush mid" style="border-top: 1pt solid border; padding: 2pt 0pt">
+        <row class="flush mid" width="330pt"><shape width="12pt" height="12pt" fill="{{ b.fill }}" line="none" decorative /><p class="cap" style="margin-left: 8pt; color: text">{{ b.name }}</p></row>
+        <p class="cap r" width="130pt" style="color: text">{{ b.pl }}</p><p class="cap r" width="120pt" style="color: text">{{ b.wt }}</p>
+        <p class="cap r" width="150pt" style="color: text">{{ b.c.toFixed(3) }}</p><p class="cap r grow" style="color: text">{{ b.share }}%</p>
+      </row>
+    </col>
+    <row class="band">
+      <col class="block fade t13" group width="520pt">
+        <math size="18" text-align="left">\frac{1}{\Lambda} \approx \sum_i w_i \, p_i = {{ INV_LAMBDA.toFixed(3) }} \;\Rightarrow\; \Lambda \approx {{ BUDGET.lambdaLinear }}</math>
+        <p class="body">against {{ BUDGET.lambdaExpt }} measured. Leakage and stray interactions are {{ P25.limits.budgetLeakageStrayPct }}% of the sum.</p>
+      </col>
+      <p class="take fade t14 grow">Better CZ gates are the biggest lever, but something is still missing from the model.</p>
+    </row>
+  </col>
+  <p class="src">72-qubit processor, correlated matching. {{ foot("qec2025: SI Table S6 and main text") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Where does the remaining error come from? The paper's budget weights each component's error rate by how much it moves 1/Λ. CZ gates and their crosstalk and leakage are about {{ BUDGET.czSharePct }}%, idling during measurement a fifth, readout a tenth.</p>
+    <p>But the budget adds up to Λ = {{ BUDGET.lambdaLinear }}, while the device measured {{ BUDGET.lambdaExpt }}: about {{ BUDGET.overpredictPct }}% too optimistic. Some error is not in the model. Leakage is one suspect.</p>
+  </notes>
+</slide>
+
+<!-- 37 · Leakage removal -->
+<slide name="leakage">
+  <h1 class="h bal fade t0">Removing leakage every cycle raised Λ₃/₅ by {{ P25.limits.dqlrLambdaGainPct }}% but cut detections by only {{ P25.limits.dqlrPdetDropPct }}%</h1>
+  <row class="page band">
+    <col class="pane" width="520pt">
+      <p class="label fade t1">Change with leakage removal on, against off</p>
+      <scale-bars bind:rows="{{ build(DQLR, 'wipe', 2, 3) }}" lw="220" w="300" rowh="70" />
+      <col class="block fade t7" group>
+        <p class="label">Leakage</p>
+        <p class="body">A transmon can leave its two qubit levels for a third. A leaked qubit corrupts the checks around it, cycle after cycle, until it is reset.</p>
+      </col>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t9" group>
+        <p class="label">Data-qubit leakage removal</p>
+        <p class="body">Every cycle, after measurement, leaked data qubits are returned to the qubit levels. Measure qubits are cleared by a multilevel reset.</p>
+      </col>
+      <col class="block panel fade t11" group>
+        <p class="label">Distance 3 barely changes; distance 5 gains</p>
+        <p class="body">Removal hardly moves the distance-3 error but substantially lowers distance 5's: leakage matters more as the code grows.</p>
+      </col>
+      <p class="take fade t13">Detection probability tracks logical error only when errors are uncorrelated. Leakage is not.</p>
+    </col>
+  </row>
+  <p class="src">Change with leakage removal on against off. {{ foot("qec2025: main text, 'Logical error sensitivity'") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Leakage: a superconducting qubit can be knocked into a third level, outside the code, where it spreads errors to its neighbours for many cycles. The 2025 device removes it from every data qubit in every cycle.</p>
+    <p>Turning that on raised Λ between distance 3 and 5 by {{ P25.limits.dqlrLambdaGainPct }}%, yet the detection probability fell by only {{ P25.limits.dqlrPdetDropPct }}%. So correlated errors matter far more than their share of detections suggests. Therefore the next question is about the most correlated errors of all.</p>
+  </notes>
+</slide>
+
+<!-- 38 · Rare bursts -->
+<slide name="bursts">
+  <h1 class="h bal fade t0">Rare bursts set a floor near 10⁻¹⁰ per cycle in a distance-{{ P25.limits.repDistance }} repetition code: {{ P25.limits.bursts }} in {{ P25.limits.repHours }} hours</h1>
+  <row class="page band">
+    <col class="pane spread" width="440pt">
+      <col class="block fade t1" group>
+        <p class="label muted">Apparent floor</p>
+        <p class="hero">10⁻¹⁰ <span class="lead muted">per cycle</span></p>
+      </col>
+      <col class="block fade t3" group>
+        <p class="label">One square per burst, in {{ sci(P25.limits.repCycles, 0).replace('.0', '') }} cycles</p>
+        <row class="flush">
+          <shape p-for="b in Array.from({ length: P25.limits.bursts }, (_, i) => i)" width="40pt" height="40pt" fill="purple" line="none" class="zoom t{{ 4 + b }}" style="margin-right: 14pt" decorative />
+        </row>
+      </col>
+      <col class="block fade t10" group>
+        <p class="label">Each burst</p>
+        <p class="body">About once an hour, every {{ sci(P25.limits.burstEveryCycles, 0).replace('.0', '') }} cycles. It spans about {{ P25.limits.burstQubits }} qubits and decays in {{ P25.limits.burstDecay[0] }} ± {{ P25.limits.burstDecay[1] }} μs. Its cause is not yet known.</p>
+      </col>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t12" group>
+        <p class="label">The repetition code</p>
+        <p class="body">Bit flips only, so it can grow far larger: Λ = {{ P25.limits.repLambda[0] }} ± {{ P25.limits.repLambda[1] }} from distance 5 to 11, then the floor.</p>
+      </col>
+      <col class="block fade t13" group>
+        <p class="label">The earlier floor is gone</p>
+        <p class="body">In 2023, high-energy impacts every ~{{ P25.limits.previousImpactEverySeconds }} s set a floor near 10⁻⁶. Gap-engineered junctions now mitigate them.</p>
+      </col>
+      <col class="block fade t14" group>
+        <p class="label">Stable for hours</p>
+        <p class="body">Λ = {{ P25.limits.driftLambda[0] }} ± {{ P25.limits.driftLambda[1] }} over {{ P25.limits.driftRuns }} runs in {{ P25.limits.driftHours }} h, best {{ P25.limits.driftBest[0] }} ± {{ P25.limits.driftBest[1] }}, on the 72-qubit processor.</p>
+      </col>
+      <p class="take fade t16">Far below 10⁻⁶ today, but a floor that more qubits cannot remove.</p>
+    </col>
+  </row>
+  <p class="src">{{ foot("qec2025: main text, 'A repetition code memory in the ultralow-error regime'", "qec2023") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>To see very rare errors you need a code that fails very rarely. A repetition code corrects only bit flips, but can be made much longer: at distance {{ P25.limits.repDistance }} its error falls with Λ = {{ P25.limits.repLambda[0] }}, until it hits a floor near 10⁻¹⁰ per cycle.</p>
+    <p>The floor comes from six bursts in {{ P25.limits.repHours }} hours, each spanning about {{ P25.limits.burstQubits }} qubits. The 2023 floor from cosmic-ray-like impacts is gone, but these bursts are not yet understood. Therefore there is one more question: does the error fall with p as fast as theory says?</p>
+  </notes>
+</slide>
+
+<!-- 39 · Weak scaling with p -->
+<slide name="power">
+  <h1 class="h bal fade t0">Under injected errors, logical error falls with only about {{ P25.limits.powerLawFraction * 100 }}% of the ideal power of p</h1>
+  <row class="page band">
+    <col class="pane spread" width="520pt">
+      <p class="label fade t1">Gain from halving p at distance {{ D_TARGET }}, to scale</p>
+      <scale-bars bind:rows="{{ build(POWER_ROWS, 'wipe', 2, 3) }}" lw="220" w="300" rowh="80" />
+      <col class="block fade t8" group>
+        <p class="label">What the experiment did</p>
+        <p class="body">Injected coherent errors of known size, and fitted how ε<sub>d</sub> at d = 3, 5 and 7 falls as p falls. The curves cross near a detection probability of {{ P25.limits.crossingPdet }}%.</p>
+      </col>
+    </col>
+    <col class="pane grow">
+      <col class="block panel fade t10" group>
+        <p class="label">Equation (1) says</p>
+        <math size="22" text-align="left">\varepsilon_d \approx A\, (p/p_{\mathrm{th}})^{(d+1)/2}</math>
+        <p class="body">Below the crossing, the measured power is about {{ P25.limits.powerLawFraction * 100 }}% of that.</p>
+      </col>
+      <col class="block fade t12" group>
+        <p class="label">The authors' hypothesis</p>
+        <p class="body">Excess correlations in the device, which a power law for independent errors does not capture.</p>
+      </col>
+      <p class="take fade t14">Better qubits still help, but less than the simple law promises.</p>
+    </col>
+  </row>
+  <p class="src">The d = {{ D_TARGET }} bars apply the fitted fraction outside its measured range, as an illustration. {{ foot("qec2025: main text, 'Logical error sensitivity', and Outlook") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The paper turned the physical error rate up on purpose, with injected coherent errors, and watched how the logical error responded. In theory, at distance d it goes as p to the power (d + 1)/2. Measured, the power is about {{ P25.limits.powerLawFraction * 100 }}% of that.</p>
+    <p>At distance {{ D_TARGET }}, halving p should gain 2 to the 14th, about {{ grp(POWER.ideal) }}. At 80% of the power it gains about {{ grp(Math.round(POWER.real / 100) * 100) }}. But is there a way round the size itself? Therefore part 6 asks about a different code.</p>
+  </notes>
+</slide>

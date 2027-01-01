@@ -1,0 +1,318 @@
+<!-- Part 4 · Below threshold? The ordeal and the reward: how the paper turns shots into Λ, the main
+     result, the same result recomputed from the open data, beyond breakeven, and the decoder's cost. -->
+
+<!-- 24 · Divider -->
+<slide name="act-4" transition="fade">
+  <p class="divider-act fade t0">Part {{ ACTS[3].n }} of {{ ACTS.length }}</p>
+  <h1 class="divider-title fade t1">{{ ACTS[3].q }}</h1>
+  <p class="divider-beats fade t3">{{ ACTS[3].b }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The ordeal. A 105-qubit processor, codes of distance 3, 5 and 7, up to 250 cycles each. Does the error fall as the code grows?</p>
+  </notes>
+</slide>
+
+<!-- 25 · Memory experiments decay; the slope is the error per cycle -->
+<slide name="decay">
+  <h1 class="h bal fade t0">Each memory run decays with time, and its logical error per cycle is the slope</h1>
+  <row class="page band">
+    <col class="fig" width="{{ DECAY_FIG.w }}pt">
+      <stack width="{{ DECAY_FIG.w }}pt" height="{{ DECAY_FIG.h }}pt">
+        <chart kind="line" x="0pt" y="0pt" width="{{ DECAY_FIG.w }}pt" height="{{ DECAY_FIG.h }}pt" categories="{{ DECAY_FIG.cats }}" show-legend="false" class="chart series t1"
+               alt="Logical fidelity 1 minus 2 p_L against the number of cycles, 10 to 250, on a logarithmic axis, for distance 3, 5 and 7, Libra decoder, recomputed from the Zenodo data. All three fall in straight lines; distance 7 falls slowest.">
+          <plot-area x="{{ DECAY_FIG.plot.x }}" y="{{ DECAY_FIG.plot.y }}" w="{{ DECAY_FIG.plot.w }}" h="{{ DECAY_FIG.plot.h }}" />
+          <series p-for="(s, i) in DECAY" name="d = {{ s.d }}" color="{{ ['primary-mid', 'teal', 'navy'][i] }}" values="{{ s.values }}" marker="circle" />
+          <axis pos="left" scale="log" min="{{ DECAY_FIG.lo }}" max="{{ DECAY_FIG.hi }}" title="Logical fidelity" />
+          <axis pos="bottom" title="Cycles t" label-interval="2" />
+        </chart>
+        <p p-for="l in DECAY_FIG.labels" class="label fade t6" x="{{ l.x }}pt" y="{{ l.y }}pt" width="60pt">d = {{ l.d }}</p>
+      </stack>
+      <p class="cap fade t7">Libra decoder, recomputed here from the Zenodo data, averaged over patches and the two bases</p>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t8" group>
+        <p class="label">The fit, for each patch and basis</p>
+        <math size="20" text-align="left">1 - 2p_L(t) = (1 - 2\varepsilon)^{t}</math>
+        <p class="cap">1 − 2p<sub>L</sub> is the logical fidelity: 1 at the start, 0 for a random guess. Each cycle multiplies it by 1 − 2ε.</p>
+        <p class="body">A straight line on a log scale. Its slope gives ε, the logical error per cycle.</p>
+      </col>
+      <col class="block fade t10" group>
+        <p class="label">The data behind it</p>
+        <p class="body">{{ RUNS }} runs: 14 patches × 2 bases (a stored Z or X state) × {{ ROUNDS.length }} durations, {{ grp(P25.cycles.shotsPerBasis) }} shots each, <b>{{ grp(SHOTS) }} shots</b>.</p>
+      </col>
+      <p class="take fade t12">Distance 7 decays slowest: the biggest code is the best memory.</p>
+    </col>
+  </row>
+  <p class="src">Fidelity 1 − 2p<sub>L</sub>, where p<sub>L</sub> is the fraction of shots whose decoded logical outcome is wrong. {{ foot("zenodo2025", "qec2025: SI section VI") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>A memory experiment prepares a logical state, runs t cycles, measures, decodes and asks whether the logical outcome is right. Repeat 50,000 times per basis. The fraction wrong grows with t, and one minus twice that fraction falls on a straight line on a log scale.</p>
+    <p>The slope is the logical error per cycle. Look at the three lines: distance 7 falls slowest. Therefore, before any fitting, the picture already answers the question. Next: how the slopes become Λ.</p>
+  </notes>
+</slide>
+
+<!-- 26 · The two fits, quoted verbatim from tools/fit_lambda.py -->
+<slide name="fit-code">
+  <h1 class="h fade t0">Two weighted line fits turn {{ (SHOTS / 1e6).toFixed(1) }} million shots into Λ</h1>
+  <row class="page band">
+    <col class="pane" width="560pt">
+      <codeblock lang="python" title="tools/fit_lambda.py" class="code-dense fade t1" width="560pt" height="224pt">
+def error_per_cycle(rounds, shots, errors):
+    """One code and basis: ln(1 - 2 p_L) = c + t ln(1 - 2 eps)."""
+    x, y, w = [], [], []
+    for t, n, k in zip(rounds, shots, errors):
+        p = k / n
+        x.append(t)
+        y.append(math.log(1 - 2 * p))
+        w.append((1 - 2 * p) ** 2 * n / (4 * p * (1 - p)))
+    m, sm, chi2 = weighted_line(x, y, w)
+    sm *= max(1.0, math.sqrt(chi2 / (len(x) - 2)))  # drift: excess residuals
+    return (1 - math.exp(m)) / 2, math.exp(m) * sm / 2
+      </codeblock>
+      <codeblock lang="python" title="tools/fit_lambda.py" class="code-dense fade t5" width="560pt" height="148pt">
+def fit_lambda(distances, eps, sigma):
+    """ln eps_d against x = (d + 1) / 2; the slope is m = -ln Lambda."""
+    x = [(d + 1) / 2 for d in distances]
+    y = [math.log(e) for e in eps]
+    w = [(e / s) ** 2 for e, s in zip(eps, sigma)]
+    m, sm, _ = weighted_line(x, y, w)
+    return math.exp(-m), math.exp(-m) * sm
+      </codeblock>
+    </col>
+    <col class="pane grow steps">
+      <p class="body step fade t2">For each patch and basis, fit <m>\ln(1 - 2p_L)</m> against t, weighted by the binomial variance of each point.</p>
+      <p class="body step fade t4">If the residuals exceed their noise, widen the error: drift between runs.</p>
+      <p class="body step fade t6">Average ε over patches and bases, then fit <m>\ln \varepsilon_d</m> against <m>(d + 1)/2</m>. The slope is <m>-\ln \Lambda</m>.</p>
+      <p class="take fade t8">The deck's script runs the same fits on the open data and stops the build if they miss the paper.</p>
+      <p class="cap fade t9">weighted_line() and the rest of the file are in the appendix.</p>
+    </col>
+  </row>
+  <p class="src">tools/fit_lambda.py, quoted verbatim: the script fails if the slide and the file differ. {{ foot("qec2025: SI section VI", "zenodo2025") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Two fits. The first turns each memory run into one number, the logical error per cycle, with an uncertainty widened when the points scatter more than their shot noise. The second takes the per-distance averages and fits the straight line of the scaling law: its slope is minus the log of Λ.</p>
+    <p>This is the Python version. The deck itself runs the same arithmetic in JavaScript while it builds, on the Zenodo data, and refuses to build if its answer leaves the paper's error bars. Therefore every recomputed number you see next has been checked.</p>
+  </notes>
+</slide>
+
+<!-- 27 · The main result: SI Table S1, neural-network decoder -->
+<slide name="main-result">
+  <h1 class="h bal fade t0">Logical error per cycle more than halves each time the code distance grows by two</h1>
+  <row class="page band">
+    <col class="fig" width="{{ MAIN.w }}pt">
+      <stack width="{{ MAIN.w }}pt" height="{{ MAIN.h }}pt" morph-id="main-fig" group>
+        <log-grid bind:grid="{{ MAIN.grid }}" w="{{ MAIN.w }}" h="{{ MAIN.h }}" />
+        <chart kind="line" x="0pt" y="0pt" width="{{ MAIN.w }}pt" height="{{ MAIN.h }}pt" categories="3, 5, 7" show-legend="false" class="chart series t1" alt="{{ MAIN.alt }}">
+          <plot-area x="{{ MAIN.plot.x }}" y="{{ MAIN.plot.y }}" w="{{ MAIN.plot.w }}" h="{{ MAIN.plot.h }}" />
+          <series name="Neural network (SI Table S1)" color="primary" values="{{ MAIN.nn }}" marker="circle">
+            <error-bars type="custom" plus="{{ MAIN.nnErr }}" minus="{{ MAIN.nnErr }}" />
+          </series>
+          <axis pos="left" scale="log" min="{{ MAIN.g.lo }}" max="{{ MAIN.g.hi }}" visible="false" gridlines="false" />
+          <axis pos="bottom" title="Code distance d" />
+        </chart>
+        <p p-for="l in MAIN.nnLabels" class="label blue fade t3" x="{{ l.x }}pt" y="{{ l.y }}pt" width="90pt">{{ l.v }}</p>
+        <p p-for="(s, i) in MAIN.steps" class="label fade t{{ 5 + i }}" x="{{ s.x }}pt" y="{{ s.y }}pt" width="60pt">{{ s.t }}</p>
+      </stack>
+      <p class="cap fade t4">Neural-network decoder, 105-qubit processor, ± one standard deviation</p>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t8" group>
+        <p class="label muted">Suppression factor</p>
+        <p class="hero blue">Λ = {{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }}</p>
+        <p class="body">fitted here to the three values; the build stops unless it matches the paper</p>
+        <math size="18" text-align="left">\ln \varepsilon_d = {{ FIT_EQ.lnA }} - {{ FIT_EQ.lnL }} \cdot \tfrac{d+1}{2}</math>
+        <p class="cap">The slope {{ FIT_EQ.lnL }} is ln Λ, so Λ = e<sup>{{ FIT_EQ.lnL }}</sup> = {{ FIT_NN.lambda.toFixed(2) }}.</p>
+      </col>
+      <col class="block fade t10" group>
+        <p class="label">Distance 7, and in simulation</p>
+        <p class="body">ε₇ = {{ pm(NN.eps[2], NN.sigma[2]) }} per cycle with {{ Q7.total }} qubits. Simulated to distance 11: Λ = {{ P25.lambdaSim.value }} ± {{ P25.lambdaSim.sigma }}.</p>
+      </col>
+      <p class="take fade t13">Bigger is better: the surface code is below threshold.</p>
+    </col>
+  </row>
+  <p class="src">{{ foot("qec2025: Fig. 1d and SI Table S1", "bausch2024") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The reward. Distance 3, 5, 7: the logical error per cycle falls by a factor of {{ MAIN.steps[0].t.slice(2) }}, then {{ MAIN.steps[1].t.slice(2) }}. The fit gives Λ = {{ P25.lambda.nn.value }}. On the same scale as 2023's Λ of 1.04, this is a different regime.</p>
+    <p>But this is the paper's own number with its best decoder. Therefore the next slide checks it against the open data with a decoder anyone can run.</p>
+  </notes>
+</slide>
+
+<!-- 28 · The same chart with the Libra values recomputed from Zenodo -->
+<slide name="recomputed" transition="morph">
+  <h1 class="h bal fade t0">Recomputed from the open data, Libra gives Λ = {{ FIT_ZL.lambda.toFixed(2) }} ± {{ FIT_ZL.sigma.toFixed(2) }}, as the paper does</h1>
+  <row class="page band">
+    <col class="fig" width="{{ MAIN.w }}pt">
+      <stack width="{{ MAIN.w }}pt" height="{{ MAIN.h }}pt" morph-id="main-fig" group>
+        <log-grid bind:grid="{{ MAIN.grid }}" w="{{ MAIN.w }}" h="{{ MAIN.h }}" />
+        <chart kind="line" x="0pt" y="0pt" width="{{ MAIN.w }}pt" height="{{ MAIN.h }}pt" categories="3, 5, 7" show-legend="false" alt="{{ MAIN.altZ }}">
+          <plot-area x="{{ MAIN.plot.x }}" y="{{ MAIN.plot.y }}" w="{{ MAIN.plot.w }}" h="{{ MAIN.plot.h }}" />
+          <series name="Neural network (SI Table S1)" color="primary" values="{{ MAIN.nn }}" marker="circle">
+            <error-bars type="custom" plus="{{ MAIN.nnErr }}" minus="{{ MAIN.nnErr }}" />
+          </series>
+          <series name="Libra (recomputed from Zenodo)" color="teal" values="{{ MAIN.zl }}" marker="square">
+            <error-bars type="custom" plus="{{ MAIN.zlErr }}" minus="{{ MAIN.zlErr }}" />
+          </series>
+          <axis pos="left" scale="log" min="{{ MAIN.g.lo }}" max="{{ MAIN.g.hi }}" visible="false" gridlines="false" />
+          <axis pos="bottom" title="Code distance d" />
+        </chart>
+        <p p-for="l in MAIN.nnLabels" class="label blue" x="{{ l.x }}pt" y="{{ l.y }}pt" width="90pt">{{ l.v }}</p>
+        <p p-for="l in MAIN.zlLabels" class="label teal fade t2" x="{{ l.x }}pt" y="{{ l.y }}pt" width="90pt">{{ l.v }}</p>
+      </stack>
+      <p class="cap">Blue: neural network, quoted. Teal: Libra, recomputed here from the Zenodo decoder predictions.</p>
+    </col>
+    <col class="pane grow">
+      <row class="flush fade t3" group>
+        <p class="label muted" width="40pt">d</p><p class="label blue r" width="100pt">Network</p><p class="label teal r" width="100pt">Libra, here</p><p class="label muted r grow">Libra, paper</p>
+      </row>
+      <row p-for="(r, i) in MAIN_ROWS" class="flush fade t{{ 4 + i }}" group style="border-top: 1pt solid border; padding: 5pt 0pt">
+        <p class="body" width="40pt">{{ r.d }}</p><p class="body blue r" width="100pt">{{ r.nnS }}</p><p class="body teal r" width="100pt">{{ r.zlS }}</p><p class="body r grow">{{ r.libS }}</p>
+      </row>
+      <col class="block fade t8" group>
+        <p class="label">Λ, Libra</p>
+        <p class="body"><span class="teal b">{{ FIT_ZL.lambda.toFixed(2) }} ± {{ FIT_ZL.sigma.toFixed(2) }}</span> recomputed against {{ P25.lambda.libra.value }} ± {{ P25.lambda.libra.sigma }} in the paper</p>
+      </col>
+      <p class="take fade t10">Every recomputed value lies within the combined 1σ of the paper's, or the build stops.</p>
+    </col>
+  </row>
+  <p class="src">ε<sub>d</sub> per cycle in units of 10⁻³, ± 1σ. Libra: ensembled matching synthesis. {{ foot("zenodo2025", "qec2025: SI Table S1", "jones2024", "shutty2024") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The open data includes each shot's decoded prediction from Libra, an ensemble of matching decoders. Counting its errors and running the two fits gives Λ = {{ FIT_ZL.lambda.toFixed(2) }}, the paper's 2.04. The neural network does better still, at every distance, but its predictions are not in the open data.</p>
+    <p>So the result does not rest on trusting one number: it reproduces from the shots. Therefore we can ask where those shots came from.</p>
+  </notes>
+</slide>
+
+<!-- 29 · Where the averaged patches sit on the chip -->
+<slide name="atlas">
+  <h1 class="h bal fade t0">The averages come from {{ ATLAS.counts[0].n }} distance-3 patches, {{ ATLAS.counts[1].n }} distance-5 patches and one distance-7 patch</h1>
+  <col class="page spread">
+    <col class="fig">
+      <svg viewBox="{{ ATLAS.viewBox }}" width="880pt" height="{{ r1(880 / ATLAS.aspect) }}pt" class="fade t1"
+           alt="Three copies of the distance-7 qubit grid. On the first, nine overlapping distance-3 patches are outlined; on the second, four distance-5 patches; on the third, the one distance-7 patch.">{{ ATLAS.svg }}</svg>
+      <row class="flush">
+        <p p-for="(c, i) in ATLAS.counts" class="label c fade t{{ 2 + i }}" width="{{ r1(880 / 3) }}pt">{{ c.n }} × distance {{ c.d }}</p>
+      </row>
+    </col>
+    <row class="band">
+      <col class="block fade t6" group width="420pt">
+        <p class="label">Each patch in both bases</p>
+        <p class="body">A patch is run as an X memory and as a Z memory, so ε₃ averages {{ ZL[3].n }} fits, ε₅ {{ ZL[5].n }} and ε₇ {{ ZL[7].n }}.</p>
+      </col>
+      <col class="block fade t8" group width="432pt">
+        <p class="label">Patches differ</p>
+        <p class="body">Per patch, ε₃ ranges from {{ pm(Math.min(...ZL[3].fits.map((f) => f.eps)), 0).replace(/ ± 0.00/, "") }} to {{ pm(Math.max(...ZL[3].fits.map((f) => f.eps)), 0).replace(/ ± 0.00/, "") }} with Libra; the appendix lists the paper's per-grid values.</p>
+      </col>
+    </row>
+  </col>
+  <p class="src">Outlines from the qubit coordinates of each patch. {{ foot("zenodo2025", "qec2025: SI Table S7") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The distance-3 and distance-5 numbers are averages over many overlapping patches on the same chip: nine of distance 3, four of distance 5, and the one distance-7 patch, which covers them all. Each is run in both bases.</p>
+    <p>But the spread between patches is real: some qubits are worse than others. Therefore Λ compares averages, and the distance-7 point rests on a single patch.</p>
+  </notes>
+</slide>
+
+<!-- 30 · Callback to slide 5 (lifetime): the logical qubit joins the lifetime bars -->
+<slide name="breakeven">
+  <h1 class="h bal fade t0">The distance-7 logical qubit lives {{ LT.factor[0] }} ± {{ LT.factor[1] }} times longer than its best physical qubit</h1>
+  <col class="page spread">
+    <col class="fig">
+      <scale-bars bind:rows="{{ build(LIFE.slice(0, 3), 'fade', 1, 0).concat(build(LIFE.slice(3), 'wipe', 3)) }}" lw="240" w="{{ LIFE_W + 140 }}" rowh="62" />
+      <row class="flush">
+        <spacer width="240pt" />
+        <stack width="{{ LIFE_W + 40 }}pt" height="34pt" class="fade t1" group>
+          <shape x="0pt" y="0pt" width="{{ LIFE_W }}pt" height="1pt" fill="border" line="none" decorative />
+          <p p-for="k in LIFE_TICKS" class="tick c" x="{{ k.x - 20 }}pt" y="6pt" width="40pt">{{ k.t }}</p>
+          <p class="tick" x="{{ LIFE_W + 18 }}pt" y="6pt" width="30pt">μs</p>
+        </stack>
+      </row>
+    </col>
+    <row class="band">
+      <col class="block fade t6" group width="420pt">
+        <p class="label blue">Beyond breakeven</p>
+        <p class="body">The memory outlasts every physical qubit it is built from: {{ LT.logical[0] }} ± {{ LT.logical[1] }} μs, about {{ Math.round(LT.logical[0] / RT.cycleTime) }} cycles.</p>
+      </col>
+      <col class="block fade t8" group width="432pt">
+        <p class="label">Same scale as slide {{ slideNo("lifetime") }}</p>
+        <p class="body">The talk opened by asking whether protecting a qubit with more qubits could make it better. Here it does.</p>
+      </col>
+    </row>
+  </col>
+  <p class="src">Lifetimes ± one standard deviation; the logical lifetime from ε₇ of the neural-network decoder. {{ foot("qec2025: main text") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The bars from the start of the talk, same scale. The median and best physical qubits in the patch, and now the distance-7 logical qubit built from them: {{ LT.logical[0] }} microseconds, {{ LT.factor[0] }} times the best physical qubit.</p>
+    <p>That is beyond breakeven: the protected qubit is better than any of its parts. But a memory has to be decoded, and decoding takes time. Therefore the next question is whether the decoder keeps up.</p>
+  </notes>
+</slide>
+
+<!-- 31 · Λ by decoder on the same shots -->
+<slide name="decoders">
+  <h1 class="h bal fade t0">Λ belongs to the processor and its decoder together: from {{ FIT_ZM.lambda.toFixed(2) }} to {{ P25.lambda.nn.value }} on the same data</h1>
+  <col class="page spread">
+    <col class="fig">
+      <stack width="880pt" height="{{ DEC_ROWS.length * 62 }}pt">
+        <shape x="{{ 280 + DEC_W / DEC_MAX - 1 }}pt" y="0pt" width="2pt" height="{{ DEC_ROWS.length * 62 }}pt" fill="orange" line="none" class="fade t1" decorative />
+        <scale-bars bind:rows="{{ build(DEC_ROWS, 'wipe', 2, 2) }}" lw="280" w="{{ DEC_W + 160 }}" rowh="62" />
+      </stack>
+      <row class="flush">
+        <spacer width="280pt" />
+        <stack width="{{ DEC_W + 160 }}pt" height="40pt" class="fade t1" group>
+          <shape x="0pt" y="0pt" width="{{ DEC_W }}pt" height="1pt" fill="border" line="none" decorative />
+          <p p-for="k in DEC_TICKS" class="tick c" x="{{ k.x - 20 }}pt" y="6pt" width="40pt">{{ k.t }}</p>
+          <p class="tick orange" x="{{ DEC_W / DEC_MAX + 6 }}pt" y="20pt" width="200pt">threshold, Λ = 1</p>
+        </stack>
+      </row>
+    </col>
+    <row class="band">
+      <p class="body fade t11" width="420pt"><span class="teal b">Teal</span>: recomputed here from the decoder predictions in the open data. <span class="blue b">Blue</span>: quoted from the paper.</p>
+      <p class="take fade t12 grow">A better decoder buys Λ without touching the hardware.</p>
+    </row>
+  </col>
+  <p class="src">Λ ± one standard deviation, distance 3 to 7, 105-qubit processor. {{ foot("zenodo2025", "qec2025: main text", "fowler2013", "jones2024", "bausch2024") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>On exactly the same shots, the decoder changes Λ. Correlated matching, recomputed here, gives {{ FIT_ZM.lambda.toFixed(2) }}. Libra gives 2.04, and the neural network {{ P25.lambda.nn.value }}. All are well above the threshold line at one.</p>
+    <p>So part of "below threshold" is software. But the best decoder is also the slowest. Therefore the last question of this part is time.</p>
+  </notes>
+</slide>
+
+<!-- 32 · The decoder's cost in time -->
+<slide name="real-time">
+  <h1 class="h bal fade t0">But the most accurate decoder takes {{ RT.nnPerCycle }} μs per cycle, {{ RT_RATIO }} times longer than the cycle itself</h1>
+  <row class="page band">
+    <col class="pane" width="520pt">
+      <scale-bars bind:rows="{{ build(TIME_ROWS, 'wipe', 1, 3) }}" lw="220" w="300" rowh="64" />
+      <col class="block fade t7" group>
+        <p class="label">Offline, the network can take its time</p>
+        <p class="body">Every shot in this talk was decoded after the experiment. A computer cannot wait: each cycle must be decoded as fast as the next one arrives.</p>
+      </col>
+      <col class="block fade t8" group>
+        <p class="label">Why it cannot wait</p>
+        <p class="body">A logical gate can depend on the corrections so far. If decoding falls behind, the backlog grows every cycle and the computation stalls.</p>
+      </col>
+    </col>
+    <col class="pane grow">
+      <col class="block panel fade t9" group>
+        <p class="label">A real-time decoder keeps up</p>
+        <p class="hero">{{ RT.latency[0] }} ± {{ RT.latency[1] }} μs</p>
+        <p class="body">average latency over up to {{ sci(RT.latencyCycles, 0).replace('1.0 × ', '') }} cycles, distance 5, 72-qubit processor</p>
+      </col>
+      <p class="label fade t11">Λ₃/₅ on the same runs, 72-qubit processor</p>
+      <row class="flush fade t11" group style="border-top: 1pt solid border; padding: 5pt 0pt">
+        <p class="body grow">Real-time decoder</p><p class="body b r" width="100pt">{{ RT.rt.lambda[0].toFixed(1) }} ± {{ RT.rt.lambda[1] }}</p>
+      </row>
+      <row class="flush fade t12" group style="border-top: 1pt solid border; padding: 5pt 0pt">
+        <p class="body grow">Neural network, offline</p><p class="body blue b r" width="100pt">{{ RT.nn.lambda[0] }} ± {{ RT.nn.lambda[1] }}</p>
+      </row>
+      <p class="take fade t13">Real time costs some Λ today: still below threshold, but not the best.</p>
+    </col>
+  </row>
+  <p class="src">Bars to scale. {{ foot("qec2025: Fig. 4, main text and SI Table S1", "bausch2024") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The catch. The neural network needs about {{ RT.nnPerCycle }} microseconds per cycle, while the processor produces a cycle every {{ RT.cycleTime }}. It decoded these experiments offline. A real computer has to decode as it goes, because later operations depend on the corrections.</p>
+    <p>The paper also ran a real-time decoder on the smaller processor. It kept up for up to a million cycles, with {{ RT.latency[0] }} microseconds average latency, at Λ = {{ RT.rt.lambda[0].toFixed(1) }} against {{ RT.nn.lambda[0] }} offline. But that is still a cost. Therefore part 5 asks what else stands in the way.</p>
+  </notes>
+</slide>

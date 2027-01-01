@@ -2,8 +2,11 @@
 #
 # The Python equivalent of the fits in qec.js, standard library only. It prints the logical error per
 # cycle for each distance and the fitted Lambda, so the numbers on the slides can be checked by hand.
-# The functions between the two "codeblock" markers are quoted verbatim on the fitting-code slide;
-# the script exits with an error if deck.html no longer matches them.
+# The three functions between the two "codeblock" markers are quoted verbatim in the deck:
+# error_per_cycle() and fit_lambda() on the fitting slide, weighted_line() in the appendix. The script
+# exits with an error if a listing in the deck (deck.html and slides/*.html) no longer matches.
+# It also checks ORDER in figures.js, which every slide number in the deck is computed from, against
+# the <slide name>s in the order deck.html includes them, so a moved slide cannot leave stale numbers.
 import json
 import math
 import os
@@ -86,14 +89,32 @@ def main():
     eps = by_distance(rows, "2023", "tensor_network_contraction", first_round=pub["qec2023"]["fitFrom"])
     print("2023, Zenodo, cycles 3 to 25: " + "  ".join(f"eps_{d} = ({eps[d][0] * 100:.3f} ± {eps[d][1] * 100:.3f})%" for d in sorted(eps)))
 
-    src = open(__file__, encoding="utf-8").read()
-    quoted = src.split("# codeblock: start\n")[1].split("# codeblock: end")[0].strip()
-    deck = open(os.path.join(ROOT, "deck.html"), encoding="utf-8").read()
-    block = re.search(r'<codeblock lang="python" title="tools/fit_lambda.py"[^>]*>\n(.*?)\n\s*</codeblock>', deck, re.S)
-    if not block or textwrap.dedent(block.group(1)).strip() != quoted:
-        sys.exit("deck.html does not quote the fitting functions verbatim")
-    print("ok: deck.html quotes the fitting functions verbatim")
+    # The deck quotes each fitting function on its own: error_per_cycle() and fit_lambda() on the
+    # fitting slide, weighted_line() in the appendix. Every fit_lambda.py listing must be one of them.
+    # Each function must also sit between the codeblock markers, which delimit what the deck quotes.
+    import glob
+    import inspect
 
+    src = open(__file__, encoding="utf-8").read()
+    marked = src.split("# codeblock: start\n")[1].split("# codeblock: end")[0]
+    quoted = {f.__name__: inspect.getsource(f).strip() for f in (weighted_line, error_per_cycle, fit_lambda)}
+    if any(q not in marked for q in quoted.values()):
+        sys.exit("a quoted function is outside the codeblock markers")
+    deck = "".join(open(p, encoding="utf-8").read() for p in
+                   [os.path.join(ROOT, "deck.html")] + sorted(glob.glob(os.path.join(ROOT, "slides", "*.html"))))
+    blocks = [textwrap.dedent(b).strip() for b in
+              re.findall(r'<codeblock lang="python" title="tools/fit_lambda.py"[^>]*>\n(.*?)\n\s*</codeblock>', deck, re.S)]
+    if any(b not in quoted.values() for b in blocks) or any(q not in blocks for q in quoted.values()):
+        sys.exit("the deck does not quote the fitting functions verbatim")
+    print("ok: the deck quotes the fitting functions verbatim")
+
+    order = re.search(r"const ORDER = `([^`]*)`", open(os.path.join(ROOT, "figures.js"), encoding="utf-8").read())
+    includes = re.findall(r'<include src="([^"]+)"', open(os.path.join(ROOT, "deck.html"), encoding="utf-8").read())
+    names = [n for inc in includes for n in
+             re.findall(r'<slide name="([^"]+)"', open(os.path.join(ROOT, inc), encoding="utf-8").read())]
+    if not order or order.group(1).split() != names:
+        sys.exit("ORDER in figures.js does not list the slide names in deck order:\n  " + " ".join(names))
+    print(f"ok: ORDER in figures.js matches the {len(names)} slides in deck order")
 
 if __name__ == "__main__":
     main()

@@ -1,0 +1,196 @@
+<!-- Appendix · dense reference slides for questions, then the references. They follow the close,
+     so the talk ends on its point; every value is computed or checked in qec.js. -->
+
+<!-- 43 · SI Table S1 against the open data -->
+<slide name="appendix-eps">
+  <h1 class="h">Appendix: logical error per cycle by distance and decoder</h1>
+  <col class="page">
+    <table class="tbl" width="880pt" borders="horizontal" col-widths="0.4, 0.7, 0.7, 0.8, 1.5, 1.5, 1.5, 1.5">
+      <thead><tr><th>d</th><th align="right">qubits</th><th align="right">patches</th><th align="right">p<sub>det</sub></th>
+        <th align="right" color="primary">Network, paper</th><th align="right">Libra, paper</th><th align="right" color="teal">Libra, Zenodo</th><th align="right" color="teal">Matching, Zenodo</th></tr></thead>
+      <tbody>
+        <tr p-for="(r, i) in MAIN_ROWS"><td>{{ r.d }}</td><td align="right">{{ r.q }}</td><td align="right">{{ r.patches }}</td><td align="right">{{ P25.pdet.value[i] }}%</td>
+          <td align="right">{{ r.nn }}</td><td align="right">{{ r.lib }}</td><td align="right" color="teal">{{ r.zl }}</td><td align="right" color="teal">{{ pm(ZM[r.d].eps, ZM[r.d].sigma) }}</td></tr>
+        <tr><td><b>Λ</b></td><td></td><td></td><td></td>
+          <td align="right"><b>{{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }}</b></td><td align="right"><b>{{ P25.lambda.libra.value }} ± {{ P25.lambda.libra.sigma }}</b></td>
+          <td align="right" color="teal"><b>{{ FIT_ZL.lambda.toFixed(2) }} ± {{ FIT_ZL.sigma.toFixed(2) }}</b></td><td align="right" color="teal"><b>{{ FIT_ZM.lambda.toFixed(2) }} ± {{ FIT_ZM.sigma.toFixed(2) }}</b></td></tr>
+      </tbody>
+    </table>
+    <row class="band">
+      <col class="block" width="420pt">
+        <p class="label">How the Zenodo columns are made</p>
+        <p class="cap" style="color: text">For every patch, basis and duration, count the shots whose decoder prediction differs from the observed logical flip. Fit each patch and basis as on slide {{ slideNo("decay") }}, average per distance, and fit Λ. qec.js does this while the deck builds.</p>
+      </col>
+      <col class="block grow">
+        <p class="label">Checks that stop the build</p>
+        <p class="cap" style="color: text">Each recomputed Libra ε<sub>d</sub> lies within the combined 1σ of SI Table S1; both fitted Λ values match the paper's; Table S7's per-grid values average to Table S1; every run has {{ grp(P25.cycles.shotsPerBasis) }} shots.</p>
+      </col>
+    </row>
+    <col class="block">
+      <p class="label">Λ between neighbouring distances in simulation, with the device's uneven error rates (SI Fig. S14)</p>
+      <table class="tbl" width="880pt" borders="horizontal">
+        <thead><tr><th>pair</th><th p-for="p in P25.nonUniform.pairs" align="right">{{ p }}</th></tr></thead>
+        <tbody><tr><td>Λ</td><td p-for="v in P25.nonUniform.lambda" align="right">{{ v.toFixed(2) }}</td></tr></tbody>
+      </table>
+    </col>
+  </col>
+  <p class="src">ε<sub>d</sub> per cycle ± 1σ; p<sub>det</sub> is the mean weight-4 detection probability. {{ foot("qec2025: SI Table S1 and main text", "zenodo2025") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes><p>For questions: every ε in the talk, quoted and recomputed, with the checks behind them.</p></notes>
+</slide>
+
+<!-- 44 · SI Table S7, every grid and basis -->
+<slide name="appendix-grids">
+  <h1 class="h">Appendix: the neural-network decoder on every grid and basis</h1>
+  <row class="page band">
+    <table class="tbl-dense" width="560pt" borders="horizontal" col-widths="1.6, 0.4, 1.3, 1.3">
+      <thead><tr><th>Grid</th><th align="right">d</th><th align="right">X basis</th><th align="right">Z basis</th></tr></thead>
+      <tbody>
+        <tr p-for="r in P25.nnPerGrid.rows"><td>{{ r[0] }}</td><td align="right">{{ r[1] }}</td><td align="right">{{ pm(r[2], r[3]) }}</td><td align="right">{{ pm(r[4], r[5]) }}</td></tr>
+      </tbody>
+    </table>
+    <col class="pane grow">
+      <p class="label">Reading the table</p>
+      <p class="body">Each grid is one patch, named by its corner on the processor. The mean over a distance's grids and both bases is SI Table S1's ε<sub>d</sub>, and qec.js checks that it is.</p>
+      <p class="cap">The spread between distance-3 grids shows how much qubit quality varies across the chip.</p>
+    </col>
+  </row>
+  <p class="src">ε per cycle ± 1σ. {{ foot("qec2025: SI Table S7") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes><p>For questions: the per-patch values behind the averages on the main result.</p></notes>
+</slide>
+
+<!-- 45 · SI Table S5, components of the 105-qubit processor -->
+<slide name="appendix-components">
+  <h1 class="h">Appendix: component errors of the 105-qubit processor</h1>
+  <row class="page band">
+    <table class="tbl" width="520pt" borders="horizontal" col-widths="2.2, 1, 1">
+      <thead><tr><th>Component</th><th align="right">mean error</th><th align="right">spread, 1σ</th></tr></thead>
+      <tbody>
+        <tr p-for="r in COMP.rows"><td>{{ r[0] }}</td><td align="right">{{ sci(r[1], 1) }}</td><td align="right">{{ sci(r[2], 1) }}</td></tr>
+      </tbody>
+    </table>
+    <col class="pane grow">
+      <p class="label">Inside the CZ total</p>
+      <p class="body">Crosstalk {{ sci(COMP.czCrosstalk, 1) }}, leakage {{ sci(COMP.czLeakage, 1) }} per gate; leakage from heating {{ sci(COMP.heatingLeakage, 1) }}.</p>
+      <p class="label">Coherence</p>
+      <p class="body">T₁ = {{ COMP.T1[0] }} ± {{ COMP.T1[1] }} μs, T<sub>2,CPMG</sub> = {{ COMP.T2cpmg[0] }} ± {{ COMP.T2cpmg[1] }} μs</p>
+      <p class="label">Cycle</p>
+      <p class="body">{{ grp(COMP.cycleNs) }} ns</p>
+    </col>
+  </row>
+  <p class="src">Means over the processor, spread one standard deviation over qubits or pairs. {{ foot("qec2025: SI Table S5") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes><p>For questions: the component numbers behind slide {{ slideNo("yardstick") }}.</p></notes>
+</slide>
+
+<!-- 46 · 2023 against 2025 in full -->
+<slide name="appendix-2023">
+  <h1 class="h">Appendix: the 2023 and 2025 experiments side by side</h1>
+  <col class="page">
+    <table class="tbl" width="880pt" borders="horizontal" col-widths="1.4, 1.3, 1.3">
+      <thead><tr><th></th><th color="orange">2023<sup>{{ ref('qec2023') }}</sup></th><th color="primary">2025<sup>{{ ref('qec2025') }}</sup></th></tr></thead>
+      <tbody>
+        <tr><td>Processor</td><td>{{ P23.processorQubits }} qubits</td><td>{{ P25.processorQubits.large }} qubits (and {{ P25.processorQubits.small }} for real-time decoding)</td></tr>
+        <tr><td>Mean T₁ / T<sub>2,CPMG</sub></td><td>{{ P23.coherence.T1 }} / {{ P23.coherence.T2cpmg }} μs</td><td>{{ P25.coherence.T1 }} / {{ P25.coherence.T2cpmg }} μs</td></tr>
+        <tr><td>Largest code</td><td>d = 5, {{ P23.d5Qubits.data + P23.d5Qubits.measure }} qubits</td><td>d = 7, {{ Q7.total }} qubits</td></tr>
+        <tr><td>Cycles per experiment</td><td>up to {{ P23.cycles }}</td><td>up to {{ P25.cycles.max }}</td></tr>
+        <tr><td>Weight-4 detection probability</td><td>{{ (P23.pdetW4.d3 * 100).toFixed(1) }}% (d = 3), {{ (P23.pdetW4.d5 * 100).toFixed(1) }}% (d = 5)</td><td>{{ P25.pdet.value.join('%, ') }}% (d = 3, 5, 7)</td></tr>
+        <tr><td>ε<sub>d</sub>, largest code</td><td>({{ (P23.eps5[0] * 100).toFixed(3) }} ± {{ (P23.eps5[1] * 100).toFixed(3) }})%</td><td>({{ (NN.eps[2] * 100).toFixed(3) }} ± {{ (NN.sigma[2] * 100).toFixed(3) }})%</td></tr>
+        <tr><td>Recomputed from Zenodo</td><td color="teal">ε₃ {{ pct(Z23[3].eps) }}, ε₅ {{ pct(Z23[5].eps) }}</td><td color="teal">ε₇ {{ pct(ZL[7].eps) }} (Libra)</td></tr>
+        <tr><td>Λ</td><td>{{ L23.toFixed(2) }} ± {{ L23_SIGMA.toFixed(2) }} (3 to 5)</td><td>{{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }} (3 to 7)</td></tr>
+        <tr><td>Repetition-code floor</td><td>{{ sci(P23.repetitionFloor, 1) }} per cycle</td><td>about 10⁻¹⁰ per cycle, d = {{ P25.limits.repDistance }}</td></tr>
+        <tr><td>The authors' reading</td><td>close to threshold</td><td>below threshold</td></tr>
+      </tbody>
+    </table>
+  </col>
+  <p class="src">2023: approximate maximum-likelihood decoder, fit from t = {{ P23.fitFrom }}. 2025: neural-network decoder. {{ foot("qec2023", "qec2025") }} Recomputed: Zenodo data, refs. 2 and 4.</p>
+  <p class="pn"><slide-number /></p>
+  <notes><p>For questions: the two experiments in full.</p></notes>
+</slide>
+
+<!-- 47 · Real-time against offline decoding -->
+<slide name="appendix-realtime">
+  <h1 class="h">Appendix: real-time and offline decoding on the 72-qubit processor</h1>
+  <row class="page band">
+    <table class="tbl" width="560pt" borders="horizontal" col-widths="0.8, 1.2, 1.2, 1.2">
+      <thead><tr><th></th><th align="right">real time</th><th align="right">Libra</th><th align="right" color="primary">network</th></tr></thead>
+      <tbody>
+        <tr><td>ε₃</td><td align="right">{{ pm(RT.rt.eps3[0], RT.rt.eps3[1], -3, 1) }}</td><td align="right">{{ pm(RT.libra.eps3[0], RT.libra.eps3[1], -3, 1) }}</td><td align="right">{{ pm(RT.nn.eps3[0], RT.nn.eps3[1], -3, 1) }}</td></tr>
+        <tr><td>ε₅</td><td align="right">{{ pm(RT.rt.eps5[0], RT.rt.eps5[1], -3, 1) }}</td><td align="right">{{ pm(RT.libra.eps5[0], RT.libra.eps5[1], -3, 2) }}</td><td align="right">{{ pm(RT.nn.eps5[0], RT.nn.eps5[1], -3, 2) }}</td></tr>
+        <tr><td>Λ₃/₅</td><td align="right">{{ RT.rt.lambda[0].toFixed(1) }} ± {{ RT.rt.lambda[1] }}</td><td align="right"></td><td align="right">{{ RT.nn.lambda[0] }} ± {{ RT.nn.lambda[1] }}</td></tr>
+      </tbody>
+    </table>
+    <col class="pane grow">
+      <p class="label">Latency</p>
+      <p class="body">{{ RT.latency[0] }} ± {{ RT.latency[1] }} μs on average, distance 5, for up to {{ sci(RT.latencyCycles, 0).replace('1.0 × ', '') }} cycles of {{ RT.cycleTime }} μs.</p>
+      <p class="label">Throughput</p>
+      <p class="body">The neural network needs {{ RT.nnPerCycle }} μs per cycle offline, {{ RT_RATIO }} times the cycle.</p>
+    </col>
+  </row>
+  <p class="src">ε per cycle ± 1σ. {{ foot("qec2025: Fig. 4 and SI Table S1", "bausch2024", "jones2024") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes><p>For questions: the numbers behind slide {{ slideNo("real-time") }}.</p></notes>
+</slide>
+
+<!-- 48 · weighted_line(), the last piece of tools/fit_lambda.py -->
+<slide name="appendix-fit">
+  <h1 class="h">Appendix: the weighted line fit both fits use</h1>
+  <col class="page">
+  <row class="band">
+    <codeblock lang="python" title="tools/fit_lambda.py" class="code-dense" width="600pt" height="230pt">
+def weighted_line(x, y, w):
+    """Slope, its standard error and chi-squared of a weighted straight-line fit."""
+    sw = sum(w)
+    xm = sum(wi * xi for wi, xi in zip(w, x)) / sw
+    ym = sum(wi * yi for wi, yi in zip(w, y)) / sw
+    sxx = sum(wi * (xi - xm) ** 2 for wi, xi in zip(w, x))
+    m = sum(wi * (xi - xm) * (yi - ym) for wi, xi, yi in zip(w, x, y)) / sxx
+    chi2 = sum(wi * (yi - ym - m * (xi - xm)) ** 2 for wi, xi, yi in zip(w, x, y))
+    return m, 1 / math.sqrt(sxx), chi2
+    </codeblock>
+    <col class="pane grow">
+      <p class="label">Rerun it</p>
+      <p class="body"><code>python3 -I tools/fit_lambda.py</code> prints ε<sub>d</sub> and Λ from the Zenodo files with the standard library only.</p>
+      <p class="cap">qec.js mirrors these three functions line for line in JavaScript, so the deck and the script agree. Both fail if the slides stop quoting them verbatim.</p>
+    </col>
+  </row>
+  <row class="band">
+    <col class="block" width="275pt">
+      <p class="label">The data</p>
+      <p class="cap" style="color: text">data/zenodo-logical-errors.json: shots and logical errors for every run, counted from the two Zenodo records by tools/fetch_zenodo.py.</p>
+    </col>
+    <col class="block" width="275pt">
+      <p class="label">The quoted values</p>
+      <p class="cap" style="color: text">data/published.json: every number quoted from a paper, with the table, figure or section it comes from.</p>
+    </col>
+    <col class="block" width="274pt">
+      <p class="label">The checks</p>
+      <p class="cap" style="color: text">qec.js and figures.js stop the build if a recomputed value leaves the paper's error bars or two sources disagree.</p>
+    </col>
+  </row>
+  </col>
+  <p class="src">SOURCES.md lists every source, its licence and the tool versions. {{ foot("zenodo2025") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes><p>For questions: the fit itself.</p></notes>
+</slide>
+
+<!-- 49 · References -->
+<slide name="references">
+  <h1 class="h">References</h1>
+  <row class="page band">
+    <col class="bib" width="426pt">
+      <p p-for="r in BIBLIO.slice(0, 6)"><b>{{ r.n }}.</b> {{ r.head }} <i>{{ r.where }}</i> {{ r.note }}</p>
+    </col>
+    <col class="bib grow">
+      <p p-for="r in BIBLIO.slice(6)"><b>{{ r.n }}.</b> {{ r.head }} <i>{{ r.where }}</i> {{ r.note }}</p>
+      <p><b>Data and method.</b> Logical errors were counted from the decoder predictions in the two Zenodo records and fitted as on slide {{ slideNo("decay") }}. Values marked “paper” are quoted from the articles and their Supplementary Information. Circuits drawn with Qiskit 2.6.3.</p>
+      <p><b>Notes.</b> {{ DISCLAIMER }}</p>
+    </col>
+  </row>
+  <p class="src">Data: Zenodo 10.5281/zenodo.13273331 and 10.5281/zenodo.6804040, CC BY 4.0. Independent talk, not endorsed by the cited groups.</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Every number in this talk comes from these papers and datasets. The Zenodo data is CC BY 4.0; the 2025 article is CC BY-NC-ND 4.0, so this talk cites its numbers and redraws nothing from its figures.</p>
+  </notes>
+</slide>

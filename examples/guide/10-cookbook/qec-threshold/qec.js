@@ -1,11 +1,11 @@
-// QEC below threshold: build-time figures for deck.html.
+// QEC below threshold: the facts, fits and checks behind every number in the deck.
 // Runs once in presentlib's QuickJS sandbox while the deck compiles.
 //   data/zenodo-logical-errors.json  shots and logical errors per memory experiment (tools/fetch_zenodo.py)
 //   data/zenodo-patches.json         qubit coordinates of each surface code patch (same script)
 //   data/published.json              values quoted from the papers, with where each appears
 //   references.json                  the bibliography; footnotes and the reference slide come from it
 // Every number on the slides is computed or checked here. The build stops if a recomputed value does
-// not reconcile with the published one.
+// not reconcile with the published one. figures.js turns these values into chart and drawing geometry.
 
 const PUB = loadJSON("data/published.json");
 const ZEN = loadJSON("data/zenodo-logical-errors.json");
@@ -148,6 +148,7 @@ check(Math.floor(Math.log10(HALVING)) === P25.halving.orders, "four orders of ma
 // The same halving if the power of p were the fraction of (d + 1)/2 fitted under injected errors.
 const HALVING_80 = 2 ** (P25.limits.powerLawFraction * (D_TARGET + 1) / 2);
 const LT = P25.lifetime;
+const RT = P25.realTime;
 check(within(LT.logical[0] / LT.best[0], LT.factor[0], LT.factor[1]), "logical lifetime over the best physical qubit");
 // Bivariate bicycle [[144,12,12]]: n data and n check qubits. Twelve distance-11 surface code patches for comparison.
 const BB_TOTAL = 2 * BB.code.n;
@@ -158,6 +159,29 @@ check(BB.connectionsPerQubit === BB.degree + 1 && BB.cnotLayers === BB.depth - 1
 // Physical qubits per logical qubit, drawn to scale on the overhead slide.
 const PER_LOGICAL = { bb: BB_TOTAL / BB.code.k, sc: qubits(SC_D), scale: 1.2 };
 check(Number.isInteger(PER_LOGICAL.bb) && PER_LOGICAL.sc * BB.code.k === SC_TOTAL, "qubits per logical qubit");
+
+
+// Component errors of the 105-qubit processor (SI Table S5); T1 and T2 agree with the main text.
+const COMP = P25.components;
+check(COMP.T1[0] === P25.coherence.T1 && COMP.T2cpmg[0] === P25.coherence.T2cpmg, "Table S5 coherence against the main text");
+check(within(COMP.cycleNs / 1000, RT.cycleTime, 0.05), "Table S5 cycle time against the 1.1 us cycle");
+// The 1/Lambda error budget (SI Table S6, 72-qubit processor): each contribution is weight x error,
+// they add to 1/Lambda = 1/2.25, which overpredicts the measured 1.97 by about 14%; the CZ rows make
+// about 60% of it and leakage plus stray interactions the 17% the main text quotes.
+const BUDGET = P25.budget;
+BUDGET.rows.forEach(([name, p, w, c]) => check(within(p * w, c, 0.0012), `budget row ${name}: ${p} x ${w} is not ${c}`));
+const INV_LAMBDA = sum(BUDGET.rows.map((r) => r[3]));
+check(within(1 / INV_LAMBDA, BUDGET.lambdaLinear, 0.01), `the budget adds to Lambda = ${(1 / INV_LAMBDA).toFixed(3)}, not ${BUDGET.lambdaLinear}`);
+check(within(BUDGET.lambdaExpt, P25.limits.cmLambda72[0], 1e-9), "measured Lambda with correlated matching");
+check(Math.round((BUDGET.lambdaLinear / BUDGET.lambdaExpt - 1) * 100) === BUDGET.overpredictPct, "budget overprediction");
+check(Math.round((BUDGET.lambdaLinear / BUDGET.lambdaExpt - 1) * 100) === P25.limits.budgetExcessPct, "overprediction against the main text");
+const SHARE = (names) => sum(BUDGET.rows.filter((r) => names.includes(r[0])).map((r) => r[4]));
+check(Math.abs(SHARE(["CZ gates", "CZ crosstalk", "CZ leakage"]) - BUDGET.czSharePct) <= 3, "CZ share of the budget");
+check(SHARE(["CZ crosstalk", "CZ leakage", "Leakage from heating"]) === P25.limits.budgetLeakageStrayPct, "leakage and stray share");
+check(sum(BUDGET.rows.map((r) => r[4])) === 100, "budget shares add to 100%");
+// Physical lifetimes in cycles, for the opening slide: median and best physical qubit over one cycle.
+const LIFE_CYCLES = [Math.round(LT.median[0] / RT.cycleTime), Math.round(LT.best[0] / RT.cycleTime)];
+check(LIFE_CYCLES[0] === 77 && LIFE_CYCLES[1] === 108, "lifetimes in cycles");
 
 // ---------------------------------------------------------------------------------------------
 // Number formats
@@ -186,7 +210,7 @@ function foot(...items) {
     const [id, detail] = it.split(/:\s*/);
     const r = BIB[ref(id) - 1];
     return `[${ref(id)}] ${r.short}${detail ? ", " + detail : ""}`;
-  }).join(" · ") + ". Independent talk, not affiliated with or endorsed by the cited groups.";
+  }).join(" · ") + ". Independent talk, not endorsed by the cited groups.";
 }
 const BIBLIO = BIB.map((r, i) => ({
   n: i + 1,
@@ -198,295 +222,9 @@ const BIBLIO = BIB.map((r, i) => ({
 }));
 
 // ---------------------------------------------------------------------------------------------
-// Palette, mirrored from the theme tokens in styles.css for drawings made as inline SVG.
+// Palette, mirrored from styles.css :root for the drawings figures.js makes as inline SVG.
 // ---------------------------------------------------------------------------------------------
 const INK = { text: "#1b1f24", muted: "#59626c", subtle: "#8c949c", border: "#dfe3e7", surface: "#f4f6f8",
-  primary: "#2a62b8", teal: "#0e9480", orange: "#d4652a", navy: "#1d2a3a", neutral: "#c9cfd5", background: "#ffffff" };
-
-// ---------------------------------------------------------------------------------------------
-// Chart geometry. Overlays (direct labels, the Lambda steps) are placed from the same plot-area
-// fractions and log bounds the chart uses, so they sit on the points in PowerPoint and the preview.
-// ---------------------------------------------------------------------------------------------
-function logChart(box, plot, cats, lo, hi) {
-  const px = box.x + box.w * plot.x, py = box.y + box.h * plot.y, pw = box.w * plot.w, ph = box.h * plot.h;
-  return {
-    box, plot, px, py, pw, ph, lo, hi,
-    x: (i) => px + pw * (i + 0.5) / cats,
-    y: (v) => py + ph * (1 - (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))),
-  };
-}
-// The decade bounds the chart picks for itself: 10^floor(log10 min) to 10^ceil(log10 max), error bars included.
-function decades(values, sigmas) {
-  const lo = Math.min(...values.map((v, i) => v - (sigmas ? sigmas[i] : 0)));
-  const hi = Math.max(...values.map((v, i) => v + (sigmas ? sigmas[i] : 0)));
-  return [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))];
-}
-const r1 = (v) => Math.round(v * 10) / 10;
-// Gridlines and 10^n labels drawn beside a chart whose value axis is hidden: PowerPoint and the preview
-// print log-axis labels as decimals or as 1E-07, so the deck sets them in its own notation. A chart that
-// spans at most two decades also gets lighter lines at 2 and 5 times each power of ten.
-function decadeGrid(g) {
-  const lines = [], e0 = Math.round(Math.log10(g.lo)), e1 = Math.round(Math.log10(g.hi));
-  for (let e = e0; e <= e1; e++) {
-    lines.push({ y: r1(g.y(10 ** e)), label: pow10(e), major: true });
-    if (e < e1 && e1 - e0 <= 2) [2, 5].forEach((k) => lines.push({ y: r1(g.y(k * 10 ** e)), label: `${k} × ${pow10(e)}`, major: false }));
-  }
-  return lines.map((l) => Object.assign(l, { x: r1(g.px), w: r1(g.pw), lx: r1(g.px - 66) }));
-}
-const list = (xs, d = 7) => xs.map((v) => +v.toPrecision(d)).join(", ");
-
-// ---------------------------------------------------------------------------------------------
-// Cover: the distance-7 patch from the Zenodo metadata. One tile per stabiliser: a square through the
-// four data qubits around each weight-4 measure qubit, a triangle for the weight-2 ones on the edge.
-// ---------------------------------------------------------------------------------------------
-const COVER = (() => {
-  const p = PATCHES.find((q) => q.distance === 7);
-  const key = (q) => q[0] + "," + q[1], data = new Set(p.data.map(key));
-  const qs = p.data.concat(p.measure), r0 = Math.min(...qs.map((q) => q[0])), c0 = Math.min(...qs.map((q) => q[1]));
-  const span = Math.max(Math.max(...qs.map((q) => q[0])) - r0, Math.max(...qs.map((q) => q[1])) - c0);
-  const at = (q) => `${q[1] - c0},${q[0] - r0}`;
-  let weight4 = 0, weight2 = 0;
-  const tiles = p.measure.map((m) => {
-    const around = [[m[0] - 1, m[1]], [m[0], m[1] + 1], [m[0] + 1, m[1]], [m[0], m[1] - 1]].filter((q) => data.has(key(q)));
-    if (around.length === 4) weight4++;
-    else if (around.length === 2) weight2++;
-    const pts = around.length === 4 ? around : around.concat([m]);
-    return `<polygon points="${pts.map(at).join(" ")}" fill="${INK.primary}" fill-opacity="${around.length === 4 ? 0.16 : 0.08}" stroke="${INK.background}" stroke-width="0.06"/>`;
-  }).join("");
-  check(weight4 === 36 && weight2 === 12, `distance-7 stabilisers: ${weight4} weight-4 and ${weight2} weight-2`);
-  const dot = (q, r, fill) => `<circle cx="${q[1] - c0}" cy="${q[0] - r0}" r="${r}" fill="${fill}"/>`;
-  return {
-    viewBox: `-0.6 -0.6 ${span + 1.2} ${span + 1.2}`, weight4, weight2,
-    svg: tiles + p.measure.map((q) => dot(q, 0.2, INK.teal)).join("") + p.data.map((q) => dot(q, 0.24, INK.navy)).join(""),
-  };
-})();
-
-// ---------------------------------------------------------------------------------------------
-// Slide: logical error per cycle against code distance
-// ---------------------------------------------------------------------------------------------
-const MAIN_BOX = { x: 40, y: 112, w: 470, h: 372 };
-const MAIN_PLOT = { x: 0.17, y: 0.04, w: 0.8, h: 0.8 };
-const MAIN = (() => {
-  const all = NN.eps.concat(D.map((d) => ZL[d].eps)), sig = NN.sigma.concat(D.map((d) => ZL[d].sigma));
-  const [lo, hi] = decades(all, sig);
-  const g = logChart(MAIN_BOX, MAIN_PLOT, 3, lo, hi);
-  // the factor between neighbouring neural-network points, placed between them
-  const steps = [0, 1].map((i) => ({
-    x: r1((g.x(i) + g.x(i + 1)) / 2 - 30), y: r1((g.y(NN.eps[i]) + g.y(NN.eps[i + 1])) / 2 + 6),
-    t: "÷ " + (NN.eps[i] / NN.eps[i + 1]).toFixed(2),
-  }));
-  const labels = D.map((d, i) => ({ x: r1(g.x(i) - 80), y: r1(g.y(NN.eps[i]) + 8), v: fx(NN.eps[i] * 1e3) }))
-    .concat(D.map((d, i) => ({ x: r1(g.x(i) + 8), y: r1(g.y(ZL[d].eps) - 24), v: fx(ZL[d].eps * 1e3), teal: true })));
-  return {
-    lo, hi, steps, labels, grid: decadeGrid(g), top: r1(g.py),
-    nn: list(NN.eps), nnErr: list(NN.sigma),
-    zl: list(D.map((d) => ZL[d].eps)), zlErr: list(D.map((d) => ZL[d].sigma)),
-    alt: `Line chart on a logarithmic axis of logical error per cycle against code distance 3, 5 and 7. Neural-network decoder: ` +
-      D.map((d, i) => `d = ${d}, ${pm(NN.eps[i], NN.sigma[i])}`).join("; ") + `. Libra recomputed from the Zenodo data: ` +
-      D.map((d) => `d = ${d}, ${pm(ZL[d].eps, ZL[d].sigma)}`).join("; ") + `. Error bars are one standard deviation.`,
-  };
-})();
-// Table rows beside the chart
-const MAIN_ROWS = D.map((d, i) => ({
-  d, q: qubits(d), patches: PATCHES.filter((p) => p.distance === d).length,
-  nn: pm(NN.eps[i], NN.sigma[i]), zl: pm(ZL[d].eps, ZL[d].sigma), lib: pm(E.libra.value[i], E.libra.sigma[i]),
-}));
-
-// Where the codes sit: every patch outlined on the distance-7 patch's qubits (Zenodo metadata.json).
-const ATLAS = (() => {
-  const all = PATCHES.find((p) => p.distance === 7);
-  const rs = all.data.concat(all.measure).map((q) => q[0]), cs = all.data.concat(all.measure).map((q) => q[1]);
-  const r0 = Math.min(...rs) - 1, c0 = Math.min(...cs) - 1, rows = Math.max(...rs) - r0 + 1, cols = Math.max(...cs) - c0 + 1;
-  const dot = (q, r, fill) => `<circle cx="${q[1] - c0}" cy="${q[0] - r0}" r="${r}" fill="${fill}"/>`;
-  const outline = (p) => {
-    const pts = [p.data.reduce((a, q) => (q[0] < a[0] ? q : a)), p.data.reduce((a, q) => (q[1] > a[1] ? q : a)),
-      p.data.reduce((a, q) => (q[0] > a[0] ? q : a)), p.data.reduce((a, q) => (q[1] < a[1] ? q : a))];
-    return `<polygon points="${pts.map((q) => `${q[1] - c0},${q[0] - r0}`).join(" ")}" fill="${INK.primary}" fill-opacity="0.07" stroke="${INK.primary}" stroke-width="0.12" stroke-linejoin="round"/>`;
-  };
-  return [3, 5, 7].map((d) => ({
-    d, rows, cols, n: PATCHES.filter((p) => p.distance === d).length,
-    svg: PATCHES.filter((p) => p.distance === d).map(outline).join("") +
-      all.measure.map((q) => dot(q, 0.2, INK.neutral)).join("") + all.data.map((q) => dot(q, 0.26, INK.navy)).join(""),
-  }));
-})();
-
-// ---------------------------------------------------------------------------------------------
-// Slide: the scaling law and its extrapolation
-// ---------------------------------------------------------------------------------------------
-const FAR_BOX = { x: 456, y: 104, w: 464, h: 308 };
-const FAR_PLOT = { x: 0.12, y: 0.06, w: 0.86, h: 0.78 };
-const FAR = (() => {
-  const fit = D_FAR.map((d) => FIT_NN.at(d));
-  const [lo, hi] = decades(fit.concat(NN.eps), null);
-  const g = logChart(FAR_BOX, FAR_PLOT, D_FAR.length, lo, hi);
-  const i7 = D_FAR.indexOf(7), iT = D_FAR.indexOf(D_TARGET);
-  return {
-    lo, hi, fit: list(fit, 5), cats: D_FAR.join(", "), grid: decadeGrid(g), top: r1(g.py),
-    // shade from halfway between d = 7 and d = 9 to the right edge of the plot
-    band: { x: r1((g.x(i7) + g.x(i7 + 1)) / 2), y: r1(g.py), w: r1(g.px + g.pw - (g.x(i7) + g.x(i7 + 1)) / 2), h: r1(g.ph) },
-    target: { x: r1(g.x(iT) - 118), y: r1(g.y(FIT_NN.at(D_TARGET)) + 6) },
-    alt: `Logical error per cycle against code distance on a logarithmic axis. Measured neural-network values at d = 3, 5 and 7, ` +
-      `and the fitted line extrapolated to d = 27, where it reaches ${sci(FIT_NN.at(D_TARGET))} per cycle, below the 10⁻⁶ line.`,
-  };
-})();
-const FAR_ROWS = [7, 11, 15, 19, 23, 27].map((d) => ({ d, q: grp(qubits(d)), e: sci(FIT_NN.at(d)), measured: d <= 7 }));
-
-// ---------------------------------------------------------------------------------------------
-// Slide: from raw shots to Lambda (logical fidelity decay, Zenodo, Libra)
-// ---------------------------------------------------------------------------------------------
-const ROUNDS = [...new Set(ZEN.rows.filter((r) => r.experiment === "2025").map((r) => r.rounds))].sort((a, b) => a - b);
-const DECAY = D.map((d) => {
-  const runs = ZEN.rows.filter((r) => r.experiment === "2025" && r.decoder === LIBRA && r.distance === d);
-  // F = 1 - 2 p_L, with p_L averaged over patches and bases at each number of cycles
-  const f = ROUNDS.map((t) => { const at = runs.filter((r) => r.rounds === t); return 1 - 2 * sum(at.map((r) => r.errors / r.shots)) / at.length; });
-  return { d, values: list(f, 5), last: f[f.length - 1] };
-});
-const DECAY_RANGE = decades(DECAY.map((s) => s.last).concat([1]), null);
-const DECAY_BOX = { x: 564, y: 102, w: 356, h: 200 }, DECAY_PLOT = { x: 0.12, y: 0.04, w: 0.76, h: 0.78 };
-const DECAY_LABELS = (() => {
-  const g = logChart(DECAY_BOX, DECAY_PLOT, ROUNDS.length, DECAY_RANGE[0], DECAY_RANGE[1]);
-  return DECAY.map((s) => ({ d: s.d, x: r1(g.x(ROUNDS.length - 1) + 6), y: r1(g.y(s.last) - 6) }));
-})();
-const SHOTS = sum(ZEN.rows.filter((r) => r.experiment === "2025" && r.decoder === LIBRA).map((r) => r.shots));
-const RUNS = ZEN.rows.filter((r) => r.experiment === "2025" && r.decoder === LIBRA).length;
-
-// ---------------------------------------------------------------------------------------------
-// Slide: 2023 against 2025
-// ---------------------------------------------------------------------------------------------
-const STEP_BOX = { x: 40, y: 112, w: 420, h: 344 };
-const STEP_PLOT = { x: 0.17, y: 0.05, w: 0.8, h: 0.78 };
-const STEP = (() => {
-  const v23 = [P23.eps3[0], P23.eps5[0]], s23 = [P23.eps3[1], P23.eps5[1]];
-  const [lo, hi] = decades(v23.concat(NN.eps), s23.concat(NN.sigma));
-  const g = logChart(STEP_BOX, STEP_PLOT, 3, lo, hi);
-  return {
-    lo, hi, v23: list(v23), s23: list(s23), grid: decadeGrid(g), top: r1(g.py),
-    l23: { x: r1(g.x(0.5) - 70), y: r1(g.y(v23[0]) - 30) }, l25: { x: r1(g.x(1) - 116), y: r1(g.y(NN.eps[1]) + 4) },
-    alt: `Logical error per cycle against code distance, logarithmic axis. 2023: d = 3 ${pct(v23[0])}, d = 5 ${pct(v23[1])}. ` +
-      `2025: d = 3 ${pct(NN.eps[0])}, d = 5 ${pct(NN.eps[1])}, d = 7 ${pct(NN.eps[2])}.`,
-  };
-})();
-// Bar charts list their first category at the bottom, so the logical qubit comes last to sit on top.
-const LIFE = { values: [LT.median[0], LT.best[0], LT.logical[0]].join(", "), errs: [LT.median[1], LT.best[1], LT.logical[1]].join(", ") };
-
-// ---------------------------------------------------------------------------------------------
-// Slide: decoders
-// ---------------------------------------------------------------------------------------------
-const DECODERS = [
-  { name: "Correlated matching (Zenodo)", v: FIT_ZM.lambda, s: FIT_ZM.sigma, how: "recomputed" },
-  { name: "Libra (Zenodo)", v: FIT_ZL.lambda, s: FIT_ZL.sigma, how: "recomputed" },
-  { name: "Libra (paper)", v: P25.lambda.libra.value, s: P25.lambda.libra.sigma, how: "published" },
-  { name: "Neural network (paper)", v: P25.lambda.nn.value, s: P25.lambda.nn.sigma, how: "published" },
-];
-// Horizontal bars: value labels sit past the end of each error bar, since a native data label would
-// sit on the error bar's cap. The first category is drawn at the bottom.
-function barLabels(box, plot, max, values, errs, text) {
-  const px = box.x + box.w * plot.x, py = box.y + box.h * plot.y, pw = box.w * plot.w, ph = box.h * plot.h, n = values.length;
-  const xAt = (v) => px + pw * v / max;
-  return {
-    xAt, px, py, pw, ph,
-    labels: values.map((v, i) => ({ x: r1(xAt(v + errs[i]) + 5), y: r1(py + ph * (1 - (i + 0.5) / n) - 6.5), t: text(v, errs[i], i) })),
-  };
-}
-const DEC_BOX = { x: 40, y: 106, w: 440, h: 214 }, DEC_PLOT = { x: 0.37, y: 0.08, w: 0.5, h: 0.79 };
-const DEC_BARS = barLabels(DEC_BOX, DEC_PLOT, 2.5, DECODERS.map((r) => r.v), DECODERS.map((r) => r.s),
-  (v, s) => `${v.toFixed(2)} ± ${s.toFixed(2)}`);
-const LIFE_BOX = { x: 484, y: 380, w: 436, h: 120 }, LIFE_PLOT = { x: 0.3, y: 0.04, w: 0.56, h: 0.78 };
-const LIFE_BARS = barLabels(LIFE_BOX, LIFE_PLOT, 350, [LT.median[0], LT.best[0], LT.logical[0]], [LT.median[1], LT.best[1], LT.logical[1]],
-  (v, s) => `${v} ± ${s} μs`);
-const RT = P25.realTime;
-// Throughput: the decoder must keep up with one cycle every 1.1 us.
-const THROUGHPUT = { need: RT.cycleTime, nn: RT.nnPerCycle, ratio: RT.nnPerCycle / RT.cycleTime };
-const MEASURE_PER_CYCLE = [5, 7, D_TARGET].map((d) => ({ d, n: d * d - 1 }));
-
-// ---------------------------------------------------------------------------------------------
-// Slide: qLDPC against surface code overhead. One square per physical qubit, both to the same scale.
-// ---------------------------------------------------------------------------------------------
-function squares(n, cols, cell, gap, fill) {
-  let d = "";
-  for (let i = 0; i < n; i++) {
-    const x = (i % cols) * (cell + gap), y = Math.floor(i / cols) * (cell + gap);
-    d += `M${r1(x)} ${r1(y)}h${cell}v${cell}h-${cell}z`;
-  }
-  const rows = Math.ceil(n / cols);
-  return { w: r1(cols * (cell + gap) - gap), h: r1(rows * (cell + gap) - gap), svg: `<path d="${d}" fill="${fill}"/>` };
-}
-const OVERHEAD = {
-  bb: squares(BB_TOTAL, 24, 4, 1.4, INK.teal),
-  sc: squares(SC_TOTAL, 72, 4, 1.4, INK.primary),
-};
-
-// ---------------------------------------------------------------------------------------------
-// Slide: the stabiliser circuits, in the description format of the shared circuit.js component.
-// Wires q0 to q3 are data qubits and q4 the measure qubit, the indices tools/stabilizer_qiskit.py
-// uses. Both circuits share one column grid, so the Z check leaves the Hadamard columns empty.
-// ---------------------------------------------------------------------------------------------
-const DATA_WIRES = [0, 1, 2, 3], ANCILLA = 4;
-function stabilizerSpec(basis) {
-  const x = basis === "X";
-  const h = x ? [{ gate: "H", on: ANCILLA }] : [];
-  return {
-    qubits: ["q_0", "q_1", "q_2", "q_3", "q_4"],
-    steps: [
-      [{ gate: "reset", on: ANCILLA, label: "|0⟩" }],
-      h,
-      ...DATA_WIRES.map((q) => [x ? { gate: "CNOT", control: ANCILLA, target: q } : { gate: "CNOT", control: q, target: ANCILLA }]),
-      h,
-      [{ gate: "M", on: ANCILLA }],
-    ],
-    groups: [{ from: 2, to: 5, label: x ? "q₄ controls, data targets" : "data controls, q₄ targets" }],
-  };
-}
-const Z_CHECK = stabilizerSpec("Z"), X_CHECK = stabilizerSpec("X");
-
-// The drawn circuits, simulated on real amplitudes (H and CNOT keep them real). qcircuit.gate() reads
-// each gate exactly as the drawing does. The ancilla must return the data parity: Z parity on all 16
-// basis states, X parity on all 16 products of |+> and |->, and 0 on (|0000> + |1111>)/sqrt(2).
-function ancillaOne(spec, prepare) {
-  const n = spec.qubits.length;
-  let psi = new Float64Array(1 << n);
-  psi[0] = 1;
-  const H = (s, q) => {
-    const o = new Float64Array(s.length), b = 1 << q;
-    for (let i = 0; i < s.length; i++) {
-      if (!s[i]) continue;
-      const a = s[i] * Math.SQRT1_2;
-      if (i & b) { o[i ^ b] += a; o[i] -= a; } else { o[i] += a; o[i | b] += a; }
-    }
-    return o;
-  };
-  const CX = (s, c, t) => { const o = new Float64Array(s.length); s.forEach((v, i) => { o[(i >> c) & 1 ? i ^ (1 << t) : i] += v; }); return o; };
-  const X = (s, q) => { const o = new Float64Array(s.length); s.forEach((v, i) => { o[i ^ (1 << q)] = v; }); return o; };
-  psi = prepare({ H, CX, X }, psi);
-  let p1 = null;
-  spec.steps.forEach((col, j) => col.forEach((g) => {
-    const x = qcircuit.gate(g, j, n);
-    if (x.kind === "cnot") x.controls.forEach((c) => { psi = CX(psi, c, x.target); });
-    else if (x.kind === "box" && x.label === "H") psi = H(psi, x.qubits[0]);
-    else if (x.kind === "box" && x.label === "|0⟩") check(psi.every((v, i) => !((i >> x.qubits[0]) & 1) || Math.abs(v) < 1e-12), "ancilla starts in |0>");
-    else if (x.kind === "measure") p1 = psi.reduce((s, v, i) => s + ((i >> x.qubits[0]) & 1 ? v * v : 0), 0);
-    else check(false, "unexpected gate " + g.gate);
-  }));
-  return p1;
-}
-for (let k = 0; k < 16; k++) {
-  const bits = DATA_WIRES.filter((q) => (k >> q) & 1), parity = bits.length % 2;
-  const z = ancillaOne(Z_CHECK, (op, s) => bits.reduce((t, q) => op.X(t, q), s));
-  const x = ancillaOne(X_CHECK, (op, s) => DATA_WIRES.reduce((t, q) => op.H(bits.includes(q) ? op.X(t, q) : t, q), s));
-  check(Math.abs(z - parity) < 1e-12 && Math.abs(x - parity) < 1e-12, `stabiliser parity for data ${k}`);
-}
-check(ancillaOne(Z_CHECK, (op, s) => [1, 2, 3].reduce((t, q) => op.CX(t, 0, q), op.H(s, 0))) < 1e-12, "code state passes the Z check");
-
-// One weight-4 plaquette of the rotated code, drawn with native shapes: data qubits on the corners,
-// the measure qubit in the middle, and the CNOT order of the circuits above.
-const PLAQ = (() => {
-  const x = 548, y = 352, s = 96, r = 9;
-  const corners = [[x, y], [x + s, y], [x, y + s], [x + s, y + s]];
-  const mid = [x + s / 2, y + s / 2];
-  return {
-    tile: { x, y, s }, r, mid,
-    data: corners.map(([cx, cy], q) => ({ q, cx, cy,
-      lx: cx + (cx < mid[0] ? -32 : 13), ly: cy - 7 })),
-    order: corners.map(([cx, cy], q) => ({ n: q + 1, x: (cx + mid[0]) / 2 + (cx < mid[0] ? -14 : 4), y: (cy + mid[1]) / 2 - 7 })),
-  };
-})();
+  primary: "#2a62b8", teal: "#0e9480", orange: "#d4652a", navy: "#1d2a3a", neutral: "#c9cfd5", background: "#ffffff",
+  purple: "#6a4cc2", zcheck: "#d5e1f2", xcheck: "#f2e3cc",
+  primaryWash: "#eef2f9" };   // primary at 8% on white, as a solid colour

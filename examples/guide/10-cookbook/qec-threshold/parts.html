@@ -1,0 +1,43 @@
+<!-- Shared figure parts. Each one sizes itself from the geometry figures.js computed; only what to
+     show comes from the slide. Every qubit and tile carries a morph-id named by its coordinates, so
+     Morph keeps a qubit in place from one slide to the next. -->
+
+<!-- A surface code patch: g = drawPatch(...), optionally through patchWith() so lit tiles show the
+     checks an error has flipped. -->
+<component name="code-patch">
+  <stack width="{{ props.g.size }}pt" height="{{ props.g.size }}pt" group>
+    <shape p-for="t in props.g.tiles" x="{{ t.x }}pt" y="{{ t.y }}pt" width="{{ t.w }}pt" height="{{ t.h }}pt"
+           freeform-geometry="{{ t.geom }}" fill="{{ t.lit ? 'lit' : t.fill }}" line="background" line-width="1.5pt"
+           morph-id="{{ t.name }}" decorative />
+    <shape p-for="q in props.g.measure" kind="ellipse" x="{{ q.x }}pt" y="{{ q.y }}pt" width="{{ q.s }}pt" height="{{ q.s }}pt"
+           fill="subtle" line="none" morph-id="{{ q.name }}" decorative />
+    <shape p-for="q in props.g.data" kind="ellipse" x="{{ q.x }}pt" y="{{ q.y }}pt" width="{{ q.s }}pt" height="{{ q.s }}pt"
+           fill="navy" line="none" morph-id="{{ q.name }}" decorative />
+  </stack>
+</component>
+
+<!-- Bars to one scale: rows = scaleBars(...) through build(), each { id, name, w, ew, bh, lx, label, cls, fill }.
+     A name column of lw points, then the bar, its error whisker and its value. -->
+<component name="scale-bars">
+  <col class="flush">
+    <row p-for="r in props.rows" class="mid flush {{ r.cls }}" group height="{{ props.rowh }}pt">
+      <p class="label" width="{{ props.lw }}pt">{{ r.name }}</p>
+      <stack width="{{ props.w }}pt" height="{{ r.bh + 8 }}pt">
+        <shape x="0pt" y="4pt" width="{{ r.w }}pt" height="{{ r.bh }}pt" fill="{{ r.fill || 'primary' }}" line="none" morph-id="bar-{{ r.id }}" decorative />
+        <shape p-if="r.ew" x="{{ r.w - r.ew }}pt" y="{{ 4 + r.bh / 2 - 0.75 }}pt" width="{{ 2 * r.ew }}pt" height="1.5pt" fill="text" line="none" decorative />
+        <p class="body" x="{{ r.lx }}pt" y="{{ r.bh / 2 - 7 }}pt" width="160pt" morph-id="val-{{ r.id }}">{{ r.label }}</p>
+      </stack>
+    </row>
+  </col>
+</component>
+
+
+<!-- The drawn 10^n grid of a log chart: lines and labels from decadeGrid(), placed in the chart's <stack>
+     before the chart so they sit behind it. -->
+<component name="log-grid">
+  <stack width="{{ props.w }}pt" height="{{ props.h }}pt" x="0pt" y="0pt">
+    <shape p-for="l in props.grid" x="{{ l.x }}pt" y="{{ l.y }}pt" width="{{ l.w }}pt" height="{{ l.major ? 1 : 0.75 }}pt"
+           fill="{{ l.major ? 'border' : 'surface' }}" line="none" decorative />
+    <p p-for="l in props.grid" p-if="l.major" class="tick r" x="{{ l.lx }}pt" y="{{ l.y - 8 }}pt" width="{{ l.lw }}pt">{{ l.label }}</p>
+  </stack>
+</component>

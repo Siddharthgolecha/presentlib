@@ -1,7 +1,7 @@
 # Usage: python3 -I tools/stabilizer_qiskit.py   (needs Qiskit 1.x or 2.x: pip install qiskit)
 #
 # Checks the stabiliser measurements shown on the circuit slide. stabilizer_circuit() is quoted verbatim in
-# deck.html; this script exits with an error if the two differ. Qubits 0 to 3 are data qubits and
+# the deck (slides/*.html); this script exits with an error if the two differ. Qubits 0 to 3 are data qubits and
 # qubit 4 is the ancilla (measure qubit). The ancilla's outcome is written to classical bit 0.
 #
 #   Z check (Z0 Z1 Z2 Z3): four CNOTs from the data qubits onto the ancilla. Outcome 1 = odd Z parity.
@@ -9,6 +9,7 @@
 #
 # Qiskit orders bitstrings little-endian (qubit 0 rightmost); the checks below index qubits explicitly.
 import inspect
+import glob
 import itertools
 import os
 import re
@@ -73,10 +74,12 @@ def main():
     assert Statevector(after).equiv(Statevector(before))
 
     # The deck quotes stabilizer_circuit() verbatim.
-    deck = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "deck.html"), encoding="utf-8").read()
-    block = re.search(r'<codeblock lang="python" title="tools/stabilizer_qiskit.py"[^>]*>\n(.*?)\n\s*</codeblock>', deck, re.S)
-    if not block or textwrap.dedent(block.group(1)).strip() != inspect.getsource(stabilizer_circuit).strip():
-        sys.exit("deck.html does not quote stabilizer_circuit() verbatim")
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+    deck = "".join(open(p, encoding="utf-8").read() for p in
+                   [os.path.join(root, "deck.html")] + sorted(glob.glob(os.path.join(root, "slides", "*.html"))))
+    blocks = re.findall(r'<codeblock lang="python" title="tools/stabilizer_qiskit.py"[^>]*>\n(.*?)\n\s*</codeblock>', deck, re.S)
+    if not any(textwrap.dedent(b).strip() == inspect.getsource(stabilizer_circuit).strip() for b in blocks):
+        sys.exit("the deck does not quote stabilizer_circuit() verbatim")
     import qiskit
     print(f"ok: Z and X weight-4 checks return the data parity (Qiskit {qiskit.__version__})")
     print(stabilizer_circuit("Z").draw(output="text"))

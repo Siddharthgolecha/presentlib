@@ -1,0 +1,80 @@
+<!-- Part 6 · Is there a cheaper code? The return: a bivariate bicycle code under circuit noise, then the
+     close, where the cover's patch returns with the answer. -->
+
+<!-- 40 · Divider -->
+<slide name="act-6" transition="fade">
+  <p class="divider-act fade t0">Part {{ ACTS[5].n }} of {{ ACTS.length }}</p>
+  <h1 class="divider-title fade t1">{{ ACTS[5].q }}</h1>
+  <p class="divider-beats fade t3">{{ ACTS[5].b }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The surface code is simple to wire but expensive: one logical qubit per patch, and the patch grows as d squared. Other codes pack more logical qubits into fewer physical ones.</p>
+  </notes>
+</slide>
+
+<!-- 41 · qLDPC overhead, to scale -->
+<slide name="overhead">
+  <h1 class="h fade t0">A bivariate bicycle code could hold {{ BB.code.k }} logical qubits in {{ BB.physical }} qubits, a tenth as many as the surface code</h1>
+  <row class="page band">
+    <col class="fig" width="{{ OVER.w }}pt">
+      <stack width="{{ OVER.w }}pt" height="{{ OVER.h + 22 }}pt">
+        <p class="label teal fade t1" x="0pt" y="0pt" width="{{ OVER.w }}pt">[[{{ BB.code.n }}, {{ BB.code.k }}, {{ BB.code.d }}]] bivariate bicycle: {{ BB_TOTAL }} qubits</p>
+        <svg viewBox="0 0 {{ OVER.w }} {{ OVER.h }}" x="0pt" y="22pt" width="{{ OVER.w }}pt" height="{{ OVER.h }}pt" class="fade t2"
+             alt="One small square per physical qubit: {{ BB_TOTAL }} teal squares for the bivariate bicycle code, and {{ grp(SC_TOTAL) }} blue squares for twelve distance-11 surface code patches, to the same scale.">{{ OVER.svg }}</svg>
+        <p class="label blue fade t4" x="0pt" y="{{ OVER.y2 + 4 }}pt" width="{{ OVER.w }}pt">{{ BB.code.k }} surface-code patches, distance {{ SC_D }}: {{ grp(SC_TOTAL) }} qubits</p>
+      </stack>
+    </col>
+    <col class="pane grow">
+      <row class="flush fade t6" group>
+        <p class="label muted" width="150pt"></p><p class="label teal grow">Bivariate bicycle</p><p class="label blue" width="140pt">Surface code</p>
+      </row>
+      <row p-for="(r, i) in BB_ROWS.filter((r) => r.k !== 'Evidence')" class="flush fade t{{ 7 + i }}" group style="border-top: 1pt solid border; padding: 3pt 0pt">
+        <p class="cap" width="150pt" style="color: text">{{ r.k }}</p><p class="cap grow" style="color: text">{{ r.bb }}</p><p class="cap" width="140pt" style="color: text">{{ r.sc }}</p>
+      </row>
+      <col class="block fade t13" group>
+        <p class="label">Net rate r: logical qubits per physical qubit, checks included</p>
+        <math size="18" text-align="left">r = \frac{k}{2n} = \frac{ {{ BB.code.k }} }{2 \cdot {{ BB.code.n }} } = \frac{1}{ {{ RATE.bbInv }} } \quad \text{against} \quad \frac{1}{2d^2 - 1} = \frac{1}{ {{ RATE.scInv }} }</math>
+        <scale-bars bind:rows="{{ build(PER_ROWS, 'wipe', 14, 1) }}" lw="170" w="330" rowh="30" />
+      </col>
+    </col>
+  </row>
+  <p class="src">One square per physical qubit, to the same scale. A comparison of codes under a circuit noise model, not of experiments. {{ foot("bravyi2024: abstract, Table 1, Fig. 3", "fowler2012") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>A bivariate bicycle code, from Bravyi and colleagues, stores twelve logical qubits in {{ BB_TOTAL }} physical ones. Twelve surface-code patches at comparable protection need {{ grp(SC_TOTAL) }}. That is a simulation under circuit noise at p = 10⁻³, not an experiment.</p>
+    <p>But the price is connectivity: each qubit talks to six others, some far away, on two wiring layers, with {{ BB.connectionsPerQubit }} connections including its control line. Therefore the surface code's simple nearest-neighbour grid is why it got to below threshold first.</p>
+  </notes>
+</slide>
+
+<!-- 42 · The close: the cover's patch returns with the answer -->
+<slide name="close" transition="fade">
+  <h1 class="h fade t0">Bigger is now better, and what is still open</h1>
+  <row class="page band">
+    <col class="fig mid" width="380pt">
+      <code-patch bind:g="{{ COVER }}" class="fade t1" />
+    </col>
+    <col class="pane grow spread">
+      <col class="block fade t2" group>
+        <p class="label muted">If you add qubits to protect a qubit, does it get better or worse?</p>
+        <p class="hero blue">Better: Λ = {{ P25.lambda.nn.value }}</p>
+        <p class="body">Each step of two in distance halves the logical error, and the distance-7 qubit outlives its best physical qubit {{ LT.factor[0] }} times over.</p>
+      </col>
+      <col class="block fade t4" group>
+        <p class="label teal">Reproduced from the open data</p>
+        <p class="body">Libra Λ = {{ FIT_ZL.lambda.toFixed(2) }} ± {{ FIT_ZL.sigma.toFixed(2) }} recomputed from {{ (SHOTS / 1e6).toFixed(1) }} million shots, matching the paper's {{ P25.lambda.libra.value }}.</p>
+      </col>
+      <col class="pane steps">
+        <p class="label fade t5">Still open</p>
+        <p class="body step fade t6">Real-time decoding at the best decoder's accuracy: {{ RT_RATIO }} × too slow today.</p>
+        <p class="body step fade t7">Rare bursts, and logical error that scales with only {{ P25.limits.powerLawFraction * 100 }}% of the ideal power of p.</p>
+        <p class="body step fade t8">A distance-{{ D_TARGET }} patch, or the wiring for a cheaper code.</p>
+      </col>
+    </col>
+  </row>
+  <p class="src">{{ foot("qec2025", "bravyi2024") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Back to the question from the start. On this processor, adding qubits now makes a logical qubit better: Λ = {{ P25.lambda.nn.value }}, reproduced from the open data, and a logical lifetime beyond breakeven.</p>
+    <p>But three things stand between this and a useful memory: decoding in real time at full accuracy, rare correlated bursts and weaker-than-ideal scaling, and the sheer size of a distance-{{ D_TARGET }} patch or the wiring of a cheaper code. The appendix has the full tables.</p>
+  </notes>
+</slide>

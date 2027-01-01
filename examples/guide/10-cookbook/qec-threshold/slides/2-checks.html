@@ -1,0 +1,425 @@
+<!-- Part 2 · How do you check a qubit without looking at it? Parity checks, first on three bits
+     (an exact illustration), then as circuits drawn by Qiskit, then on the surface code patch drawn
+     from the Zenodo coordinates. The patch slides Morph: every qubit and tile is named by its
+     coordinates, so a qubit stays in place as the patch grows. -->
+
+<!-- 7 · Divider -->
+<slide name="act-2" transition="fade">
+  <p class="divider-act fade t0">Part {{ ACTS[1].n }} of {{ ACTS.length }}</p>
+  <h1 class="divider-title fade t1">{{ ACTS[1].q }}</h1>
+  <p class="divider-beats fade t3">{{ ACTS[1].b }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>A qubit cannot be copied, and measuring it destroys a superposition. But we can measure something else: whether neighbouring qubits agree. Therefore error correction is built from parity checks.</p>
+  </notes>
+</slide>
+
+<!-- 8 · The three-bit repetition code: two parities locate any single flip -->
+<slide name="parity">
+  <h1 class="h bal fade t0">Measure parities, not bits: two checks locate any single flip of 000</h1>
+  <col class="page spread">
+  <row class="band">
+    <col class="fig" width="330pt">
+      <stack width="330pt" height="120pt" class="fade t1" group>
+        <shape p-for="i in [0, 1]" x="{{ 75 + 120 * i }}pt" y="16pt" width="60pt" height="34pt" fill="zcheck" line="none" decorative />
+        <p p-for="i in [0, 1]" class="label c" x="{{ 75 + 120 * i }}pt" y="23pt" width="60pt">Z{{ ['₁', '₂'][i] }}Z{{ ['₂', '₃'][i] }}</p>
+        <connector p-for="i in [0, 1, 2, 3]" x1="{{ [105, 105, 225, 225][i] }}pt" y1="50pt" x2="{{ [42, 162, 162, 282][i] }}pt" y2="70pt" arrow="none" line="subtle" line-width="1.5pt" />
+        <shape p-for="i in [0, 1, 2]" kind="ellipse" x="{{ 20 + 120 * i }}pt" y="70pt" width="44pt" height="44pt" fill="navy" line="none" decorative />
+        <p p-for="i in [0, 1, 2]" class="label c" x="{{ 20 + 120 * i }}pt" y="82pt" width="44pt" style="color: background">{{ i + 1 }}</p>
+      </stack>
+      <math size="20" text-align="left" class="fade t2">s_1 = b_1 \oplus b_2, \quad s_2 = b_2 \oplus b_3</math>
+      <p class="body fade t2">Each check compares two neighbours. It never reads a bit, so it cannot tell 000 from 111: the encoded bit is safe.</p>
+    </col>
+    <col class="pane grow">
+      <row class="flush fade t3" group>
+        <p class="label muted" width="110pt">Flip</p><p class="label muted" width="90pt">Bits</p>
+        <p class="label muted c" width="80pt">Z₁Z₂</p><p class="label muted c" width="80pt">Z₂Z₃</p><p class="label muted grow">Correction</p>
+      </row>
+      <row p-for="(r, i) in REP_TABLE" class="flush mid fade t{{ 4 + 2 * i }}" group style="padding: 12pt 0pt">
+        <p class="body" width="110pt">{{ r.flip }}</p><p class="body" width="90pt">{{ r.bits }}</p>
+        <p class="body c {{ r.s1 ? 'purple b' : '' }}" width="80pt">{{ r.s1 }}</p><p class="body c {{ r.s2 ? 'purple b' : '' }}" width="80pt">{{ r.s2 }}</p>
+        <p class="body grow">{{ r.fix }}</p>
+      </row>
+    </col>
+  </row>
+  <row class="band">
+    <col class="block fade t13" group width="330pt">
+      <p class="label purple">Two flips fool it</p>
+      <p class="body">110 gives the same syndrome as a flip of bit 3, so the vote “corrects” it to 111: a logical error. Three bits correct one flip, not two.</p>
+    </col>
+    <col class="block grow fade t15" group>
+      <p class="take">Four syndromes, four cases: the checks say where a flip is, never what the bits hold.</p>
+      <p class="cap">A quantum code needs the same trick for phase flips as well, which is where the surface code comes in.</p>
+    </col>
+  </row>
+  </col>
+  <p class="src">Illustration, computed at build time: the three-bit repetition code with perfect checks. {{ foot("fowler2012: section I") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Three copies of one bit, and two checks that each ask: do these two neighbours agree? With no flip both say 0. A flip on bit 1 trips only the first check, on bit 3 only the second, on bit 2 both. Four outcomes, four cases, so any single flip can be located and undone.</p>
+    <p>But the checks never read a bit: 000 and 111 give the same answers. That is the whole trick. Therefore we can check a quantum state without collapsing it, as long as we only ever measure parities.</p>
+  </notes>
+</slide>
+
+<!-- 9 · A longer repetition code helps only below threshold -->
+<slide name="repetition">
+  <h1 class="h bal fade t0">Does a longer repetition code help? Only while each bit flips less than half the time</h1>
+  <row class="page band">
+    <col class="fig" width="520pt">
+      <chart kind="scatter" class="chart series t1" width="520pt" height="340pt" alt="Logical error of a majority vote of n copies against the flip probability p of each copy, for n = 1, 3, 5 and 7. All curves cross at p = 0.5: below it a longer code has lower logical error, above it higher.">
+        <plot-area x="0.12" y="0.12" w="0.8" h="0.72" />
+        <legend pos="top" />
+        <series p-for="(s, i) in REP" name="n = {{ s.n }}" color="{{ ['subtle', 'primary-mid', 'primary', 'navy'][i] }}" x="{{ REP_X }}" values="{{ s.y }}" marker="none" smooth="true" />
+        <axis pos="bottom" title="Flip probability p of each copy" min="0" max="1" major-interval="0.25" />
+        <axis pos="left" title="Logical error of the vote" min="0" max="1" major-interval="0.25" />
+        <ref-line axis="bottom" value="0.5" color="orange" label="threshold ½" />
+      </chart>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t6" group>
+        <p class="label">Majority vote of n copies</p>
+        <math size="18" text-align="left">p_L = \sum_{k > n/2} \frac{n!}{k!\,(n-k)!}\, p^k (1-p)^{n-k}</math>
+      </col>
+      <col class="block fade t8" group>
+        <p class="label">Logical error at p = 0.1</p>
+        <row class="flush">
+          <col p-for="r in REP_AT" class="tight" width="75pt"><p class="cap">n = {{ r.n }}</p><p class="body b">{{ pct2(r.v) }}</p></col>
+        </row>
+      </col>
+      <p class="take fade t10">Below threshold, more qubits help. Above it, they hurt.</p>
+      <col class="block panel fade t12" group>
+        <p class="label">Why the curves cross at ½</p>
+        <p class="body">A vote is right when most copies are: likelier with each copy added if p &lt; ½, less likely if p &gt; ½.</p>
+      </col>
+    </col>
+  </row>
+  <p class="src">Illustration, computed exactly at build time: independent flips and perfect checks, so the threshold is ½. Real circuits have a far lower one. {{ foot("fowler2012") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Make the code longer and take a majority vote. If each copy flips with probability 0.1, three copies fail {{ pct2(REP_AT[1].v) }} of the time, seven copies {{ pct2(REP_AT[3].v) }}. But if each copy flips more than half the time, a longer vote is worse. Every curve crosses at one half: that crossing is the threshold.</p>
+    <p>This is the toy answer to the talk's question: more qubits help only below threshold. Therefore the real question is where the threshold sits for a real circuit, with phase flips, faulty checks and all, and whether the hardware is below it.</p>
+  </notes>
+</slide>
+
+<!-- 10 · Two kinds of error: bit flips and phase flips, and every error is a mix of them -->
+<slide name="pauli">
+  <h1 class="h bal fade t0">A qubit can flip its bit or its phase, and every error is a mix of the two</h1>
+  <row class="page band mid">
+    <col class="fig" width="400pt">
+      <stack width="400pt" height="200pt" class="fade t1" group>
+        <shape p-for="k in [0, 1]" kind="ellipse" x="{{ 200 * k + 20 }}pt" y="20pt" width="160pt" height="160pt" fill="none" line="border" line-width="1.5pt" decorative />
+        <connector x1="100pt" y1="20pt" x2="100pt" y2="180pt" arrow="none" line="border" line-width="1pt" dashed />
+        <connector x1="220pt" y1="100pt" x2="380pt" y2="100pt" arrow="none" line="border" line-width="1pt" dashed />
+        <shape kind="ellipse" x="91pt" y="11pt" width="18pt" height="18pt" fill="navy" line="none" decorative />
+        <shape kind="ellipse" x="91pt" y="171pt" width="18pt" height="18pt" fill="purple" line="none" decorative />
+        <connector x1="128pt" y1="40pt" x2="128pt" y2="160pt" arrow="end" line="purple" line-width="2.5pt" />
+        <p class="label purple" x="136pt" y="90pt" width="30pt">X</p>
+        <p class="body" x="114pt" y="-6pt" width="60pt"><m>\lvert 0\rangle</m></p>
+        <p class="body" x="114pt" y="170pt" width="60pt"><m>\lvert 1\rangle</m></p>
+        <shape kind="ellipse" x="371pt" y="91pt" width="18pt" height="18pt" fill="navy" line="none" decorative />
+        <shape kind="ellipse" x="211pt" y="91pt" width="18pt" height="18pt" fill="purple" line="none" decorative />
+        <connector x1="350pt" y1="128pt" x2="250pt" y2="128pt" arrow="end" line="purple" line-width="2.5pt" />
+        <p class="label purple c" x="285pt" y="134pt" width="30pt">Z</p>
+        <p class="body c" x="340pt" y="62pt" width="60pt"><m>\lvert +\rangle</m></p>
+        <p class="body c" x="200pt" y="62pt" width="60pt"><m>\lvert -\rangle</m></p>
+      </stack>
+      <row class="flush">
+        <math size="18" width="200pt" class="fade t2">X = \begin{pmatrix} 0 &amp; 1 \\ 1 &amp; 0 \end{pmatrix}</math>
+        <math size="18" width="200pt" class="fade t5">Z = \begin{pmatrix} 1 &amp; 0 \\ 0 &amp; -1 \end{pmatrix}</math>
+      </row>
+      <p class="cap fade t6">A slice through the Bloch sphere: X turns <m>\lvert 0\rangle</m> into <m>\lvert 1\rangle</m>, Z turns <m>\lvert +\rangle</m> into <m>\lvert -\rangle</m>.</p>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t7" group>
+        <p class="label">Bit flip and phase flip</p>
+        <math size="18" text-align="left">X\lvert 0\rangle = \lvert 1\rangle, \quad Z\lvert \pm\rangle = \lvert \mp\rangle, \quad \lvert \pm\rangle = \frac{\lvert 0\rangle \pm \lvert 1\rangle}{\sqrt{2}}</math>
+      </col>
+      <col class="block panel fade t9" group>
+        <p class="label">Any single-qubit error is a mix of four</p>
+        <math size="18" text-align="left">E = e_0 I + e_1 X + e_2 Y + e_3 Z, \quad Y = iXZ</math>
+        <p class="body">Measuring a check collapses the mix onto one term, so a code that corrects X and Z errors corrects every single-qubit error.</p>
+      </col>
+      <p class="take fade t11">Z checks catch bit flips (X); X checks catch phase flips (Z).</p>
+    </col>
+  </row>
+  <p class="src">Illustration. {{ foot("fowler2012: section I") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>A bit can only flip. A qubit can flip in two ways: X swaps zero and one, a bit flip; Z changes the sign between them, a phase flip, which turns plus into minus. A repetition code of bits sees only the first kind.</p>
+    <p>But a real error can be any small rotation, not just X or Z. Any such error is a sum of I, X, Y and Z, and measuring a check forces it to pick one term. Therefore two kinds of check are enough: Z checks for bit flips and X checks for phase flips. The next two slides build them.</p>
+  </notes>
+</slide>
+
+<!-- 11 · The Z check, drawn by Qiskit from stabilizer_circuit("Z") -->
+<slide name="z-check">
+  <h1 class="h bal fade t0">One measure qubit and four CNOTs read a Z parity without reading the data</h1>
+  <row class="page band mid">
+    <col class="fig" width="400pt">
+      <img src="assets/check-z.svg" width="400pt" height="{{ r1(400 * 302.4256 / 350.564) }}pt" class="fade t1"
+           alt="Qiskit drawing of the Z-type check on wires q0 to q4 and one classical bit: reset q4, CNOTs from q0, q1, q2 and q3 in turn onto q4, then measure q4 into the classical bit." />
+      <p class="cap fade t2">Drawn by Qiskit from <code>stabilizer_circuit("Z")</code>. q₀ to q₃ are data qubits, q₄ the measure qubit.</p>
+    </col>
+    <col class="pane grow steps">
+      <p class="body step fade t3">Reset q₄ to <m>\lvert 0\rangle</m>.</p>
+      <p class="body step fade t5">Each data qubit controls a CNOT onto q₄, which picks up Z₀Z₁Z₂Z₃.</p>
+      <p class="body step fade t7">Measure q₄: 0 for even parity, 1 for odd.</p>
+      <math size="18" text-align="left" class="fade t8">\lvert b_0 b_1 b_2 b_3\rangle \lvert 0\rangle \to \lvert b_0 b_1 b_2 b_3\rangle \lvert b_0 \oplus b_1 \oplus b_2 \oplus b_3\rangle</math>
+      <p class="take fade t9">The data are never measured: a code state with <m>Z_0Z_1Z_2Z_3\lvert\psi\rangle = +\lvert\psi\rangle</m> passes through unchanged.</p>
+      <col class="block panel fade t11" group>
+        <p class="label">What the check reports</p>
+        <p class="body">Repeated every cycle, a change in q₄'s result says an odd number of its four data qubits flipped since the last cycle.</p>
+      </col>
+    </col>
+  </row>
+  <p class="src">{{ foot("fowler2012: Fig. 1b") }} Drawing: Qiskit {{ '2.6.3' }}, tools/render_circuits.py.</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The quantum version of a parity check. A fifth qubit, the measure qubit, starts in zero. Each data qubit flips it once if that data qubit is one, so at the end it holds the parity of all four, and only it is measured.</p>
+    <p>But a bit flip is only half the story: a qubit can also suffer a phase flip, which a Z check cannot see. Therefore we need a second kind of check.</p>
+  </notes>
+</slide>
+
+<!-- 12 · The X check: same CNOTs, turned around by Hadamards -->
+<slide name="x-check" transition="fade">
+  <h1 class="h bal fade t0">Phase flips need X checks: Hadamards on the measure qubit turn the same CNOTs around</h1>
+  <row class="page band mid">
+    <col class="fig" width="500pt">
+      <img src="assets/check-x.svg" width="500pt" height="{{ r1(500 * 302.4256 / 443.272) }}pt" class="fade t1"
+           alt="Qiskit drawing of the X-type check on wires q0 to q4: reset q4, Hadamard on q4, CNOTs from q4 onto q0, q1, q2 and q3 in turn, Hadamard on q4, then measure q4." />
+      <p class="cap fade t2">Drawn by Qiskit from <code>stabilizer_circuit("X")</code></p>
+    </col>
+    <col class="pane grow steps">
+      <p class="body step fade t3">A Hadamard on q₄ before and after the CNOTs.</p>
+      <p class="body step fade t5">The CNOTs now run from q₄ onto the data.</p>
+      <p class="body step fade t7">q₄ reads X₀X₁X₂X₃, the phase parity.</p>
+      <math size="18" text-align="left" class="fade t8">HZH = X, \qquad H\lvert 0\rangle = \lvert +\rangle</math>
+      <col class="block panel fade t10" group>
+        <p class="label">Why both kinds can be measured</p>
+        <math size="18" text-align="left">(Z_aZ_b)(X_aX_b) = (-1)^2\,(X_aX_b)(Z_aZ_b)</math>
+        <p class="body">A Z and an X check share two qubits, a and b, and each shared qubit gives a minus sign: two signs cancel, so the checks commute.</p>
+      </col>
+    </col>
+  </row>
+  <p class="src">{{ foot("fowler2012: Fig. 1c", "bonilla2021") }} The 2025 device measures ZXXZ on every check, equivalent up to Hadamards on alternate data qubits.</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The X check is the Z check seen through Hadamards. Sandwich the measure qubit in Hadamards and reverse the CNOTs, and it reads the X parity of the four data qubits, which is what a phase flip changes.</p>
+    <p>A Z check and an X check on the surface code always share an even number of qubits, so they commute and can be measured together. Therefore one cycle measures both kinds, everywhere on the patch.</p>
+  </notes>
+</slide>
+
+<!-- 13 · The same circuits in code, with what the script checks -->
+<slide name="qiskit">
+  <h1 class="h fade t0">The same two checks in Qiskit, verified on every basis state</h1>
+  <row class="page band">
+    <codeblock lang="python" title="tools/stabilizer_qiskit.py" class="code12 fade t1" width="540pt" height="330pt">
+def stabilizer_circuit(basis="Z"):
+    qc = QuantumCircuit(5, 1)  # q0-q3 data, q4 ancilla
+    qc.reset(4)
+    if basis == "X":
+        qc.h(4)
+    for q in range(4):  # gate order sets how ancilla faults spread
+        if basis == "Z":
+            qc.cx(q, 4)  # data controls, ancilla target
+        else:
+            qc.cx(4, q)  # ancilla controls, data target
+    if basis == "X":
+        qc.h(4)
+    qc.measure(4, 0)
+    return qc
+    </codeblock>
+    <col class="pane grow">
+      <p class="label fade t3">What the script asserts</p>
+      <col class="pane steps">
+        <p class="body step fade t4">All 16 computational basis states: q₄ reads the Z parity of the bits.</p>
+        <p class="body step fade t6">All 16 products of <m>\lvert +\rangle</m> and <m>\lvert -\rangle</m>: q₄ reads the X parity.</p>
+        <p class="body step fade t8"><m>(\lvert 0000\rangle + \lvert 1111\rangle)/\sqrt{2}</m> reads 0 and is left unchanged.</p>
+        <p class="body step fade t10">The slide quotes the function verbatim, or the script fails.</p>
+      </col>
+      <p class="cap fade t12">The circuit drawings on the last two slides come from this same function.</p>
+    </col>
+  </row>
+  <p class="src">tools/stabilizer_qiskit.py, run with Qiskit 2.6.3. {{ foot("fowler2012: Figs. 1b and 1c") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Here is the function that drew both circuits. The script that ships with this talk runs it on every computational basis state and every X-basis product state and asserts that the measure qubit returns the right parity, then checks that a code state passes through untouched.</p>
+    <p>But one check is not a code. Therefore the next step is to tile these checks across a grid.</p>
+  </notes>
+</slide>
+
+<!-- 14 · One plaquette, at the centre of the distance-3 patch: the next slide Morphs out to the patch -->
+<slide name="plaquette" transition="fade">
+  <h1 class="h bal fade t0">On a grid, each plaquette is one check, and its measure qubit sits in the middle</h1>
+  <row class="page band mid">
+    <col class="fig" width="380pt">
+      <stack width="380pt" height="380pt" class="fade t1" group>
+        <shape p-for="t in PLAQ.p.tiles" x="{{ t.x }}pt" y="{{ t.y }}pt" width="{{ t.w }}pt" height="{{ t.h }}pt" freeform-geometry="{{ t.geom }}"
+               fill="{{ t.fill }}" line="background" line-width="1.5pt" morph-id="{{ t.name }}" decorative />
+        <connector p-for="s in PLAQ.spokes" x1="{{ s.x1 }}pt" y1="{{ s.y1 }}pt" x2="{{ s.x2 }}pt" y2="{{ s.y2 }}pt" arrow="none" line="subtle" line-width="2pt" />
+        <shape p-for="q in PLAQ.p.measure" kind="ellipse" x="{{ q.x }}pt" y="{{ q.y }}pt" width="{{ q.s }}pt" height="{{ q.s }}pt" fill="subtle" line="none" morph-id="{{ q.name }}" decorative />
+        <shape p-for="q in PLAQ.data" kind="ellipse" x="{{ q.x }}pt" y="{{ q.y }}pt" width="{{ q.s }}pt" height="{{ q.s }}pt" fill="navy" line="none" morph-id="{{ q.name }}" decorative />
+        <p p-for="s in PLAQ.spokes" class="label blue fade t{{ 3 + s.n }}" x="{{ s.nx }}pt" y="{{ s.ny }}pt" width="24pt">{{ s.n }}</p>
+        <p p-for="s in PLAQ.spokes" class="cap fade t3" x="{{ s.lx }}pt" y="{{ s.ly }}pt" width="40pt">q{{ ['₀', '₁', '₂', '₃'][s.q] }}</p>
+        <p class="cap fade t3" x="{{ PLAQ.mlabel.x }}pt" y="{{ PLAQ.mlabel.y }}pt" width="40pt">q₄</p>
+      </stack>
+    </col>
+    <col class="pane grow">
+      <p class="body fade t8">The four data qubits sit at the corners, the measure qubit in the centre.</p>
+      <p class="body fade t9">The blue numbers give the CNOT order of the circuit: data qubits 0 to 3, clockwise from the top.</p>
+      <p class="body fade t10">Neighbouring plaquettes share two data qubits and alternate between Z and X checks.</p>
+      <col class="block panel fade t12" group>
+        <p class="label">Why the order matters</p>
+        <p class="body">A fault on the measure qubit halfway through spreads to the data qubits still to come, a hook error. The device's two kinds of check apply their gates in different orders to manage this, so a hook does not line up along a logical operator.</p>
+      </col>
+      <p class="cap fade t13">Tint: blue for a Z check, sand for an X check, in the textbook convention.</p>
+    </col>
+  </row>
+  <p class="src">Illustration on the device's own qubit positions. {{ foot("fowler2012: Fig. 2", "qec2025: SI Fig. S21", "zenodo2025") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Put the qubits on a grid. Each tile is one check: a measure qubit in the middle, four data qubits at its corners, and the four CNOTs in a fixed order. The order matters: it decides how a fault on the measure qubit spreads to the data, the so-called hook errors.</p>
+    <p>Neighbouring tiles share two data qubits, and alternate between the two kinds of check, so the Z and X checks commute. Therefore tiling the grid gives a code. Next slide: zoom out.</p>
+  </notes>
+</slide>
+
+<!-- 15 · The distance-3 patch, and its shortest logical operator -->
+<slide name="distance-3" transition="morph">
+  <h1 class="h bal fade t0">A distance-3 patch: 9 data and 8 measure qubits, and distance is the shortest undetected error</h1>
+  <row class="page band mid">
+    <col class="fig" width="360pt">
+      <stack width="360pt" height="360pt">
+        <code-patch bind:g="{{ GROW.d3 }}" />
+        <shape p-for="(d, i) in LOGICAL.dots" kind="ellipse" x="{{ d.x - 6 }}pt" y="{{ d.y - 6 }}pt" width="{{ d.s + 12 }}pt" height="{{ d.s + 12 }}pt" fill="none" line="purple" line-width="3.5pt" class="zoom t{{ 3 + i }}" decorative />
+      </stack>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t1" group>
+        <p class="label">{{ P3.data.length }} data and {{ P3.measure.length }} measure qubits</p>
+        <p class="body">{{ GROW.d3.tiles.filter((t) => t.weight === 4).length }} checks on four data qubits inside, {{ GROW.d3.tiles.filter((t) => t.weight === 2).length }} on two at the edges. A check's <b>weight</b> is how many it reads.</p>
+      </col>
+      <col class="block fade t5" group>
+        <p class="label purple">A logical operator</p>
+        <p class="body">Flip the 3 ringed qubits, corner to corner: no check notices, yet the encoded state has changed.</p>
+      </col>
+      <p class="take fade t7">The code distance d is the fewest flips that no check sees: here 3.</p>
+      <col class="block panel fade t9" group>
+        <p class="label">What distance buys</p>
+        <math size="18" text-align="left">[[n, k, d]] = [[d^2, 1, d]] = [[9, 1, 3]], \quad t = \left\lfloor \tfrac{d-1}{2} \right\rfloor</math>
+        <p class="body">n data qubits hold k = 1 logical qubit, and a decoder can undo any t flips: one here, three at distance 7.</p>
+      </col>
+    </col>
+  </row>
+  <p class="src">Patch: one of the nine distance-3 patches, at its device coordinates. Checks in the textbook convention. {{ foot("zenodo2025", "fowler2012") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Zoom out and the plaquette is one of four inside a distance-3 patch, with four smaller weight-2 checks on the edges: 9 data qubits and 8 measure qubits, 17 in all. These are the real positions of one of the nine distance-3 patches the paper ran.</p>
+    <p>Three flips along the ringed line are invisible to every check yet change the encoded state. That is a logical error, and its length is the code distance. But the checks catch any one or two flips. Therefore a bigger patch needs more flips to fail.</p>
+  </notes>
+</slide>
+
+<!-- 16 · Grow to distance 7: the distance-3 qubits stay in place -->
+<slide name="grow" transition="morph">
+  <h1 class="h fade t0">A distance-d patch needs 2d² − 1 qubits: 17, 49 and 97</h1>
+  <row class="page band mid">
+    <col class="fig" width="360pt">
+      <code-patch bind:g="{{ GROW.d7 }}" />
+    </col>
+    <col class="pane grow">
+      <row class="flush fade t1" group>
+        <p class="label muted" width="70pt">d</p><p class="label muted r" width="90pt">data</p><p class="label muted r" width="100pt">measure</p><p class="label muted r" width="90pt">total</p>
+      </row>
+      <row p-for="(d, i) in D" class="flush fade t{{ 2 + 2 * i }}" group>
+        <p class="body" width="70pt">{{ d }}</p><p class="body r" width="90pt">{{ d * d }}</p><p class="body r" width="100pt">{{ d * d - 1 }}</p><p class="body b r" width="90pt">{{ qubits(d) }}</p>
+      </row>
+      <math size="20" text-align="left" class="fade t8">n = \underbrace{d^2}_{\text{data}} + \underbrace{d^2 - 1}_{\text{checks}} = 2d^2 - 1</math>
+      <p class="body fade t8">The distance-7 memory adds {{ Q7.leakageRemoval }} qubits for leakage removal, which pulls back a qubit that has escaped to a third level, <m>\lvert 2\rangle</m>: {{ Q7.total }} of the processor's {{ P25.processorQubits.large }}.</p>
+      <p class="take fade t10">Each +2 in distance: one more flip needed to fail, about 2d more qubits per side.</p>
+    </col>
+  </row>
+  <p class="src">Patch: the distance-7 patch at its device coordinates; the distance-3 qubits of the last slide keep their places. {{ foot("zenodo2025", "qec2025: main text") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Grow the code and the distance-3 qubits stay exactly where they were: the distance-7 patch is built around them. A distance-d patch has d² data qubits and d² − 1 measure qubits. At distance 7 that is 97, plus four qubits for removing leakage, 101 of the 105 on the chip.</p>
+    <p>But each step up costs about twice as many qubits again. Therefore the question is whether the extra qubits buy enough: that is Λ, in part 3.</p>
+  </notes>
+</slide>
+
+<!-- 17 · One error lights the Z checks beside it -->
+<slide name="detect" transition="morph">
+  <h1 class="h bal fade t0">Every {{ RT.cycleTime }} μs cycle measures all {{ Q7.measure }} checks, and an error shows up as checks that change</h1>
+  <row class="page band mid">
+    <col class="fig" width="360pt">
+      <stack width="360pt" height="360pt">
+        <code-patch bind:g="{{ DETECT }}" />
+        <shape kind="ellipse" x="{{ ERR1.dot.x - 5 }}pt" y="{{ ERR1.dot.y - 5 }}pt" width="{{ ERR1.dot.s + 10 }}pt" height="{{ ERR1.dot.s + 10 }}pt" fill="none" line="purple" line-width="3pt" class="zoom t2" decorative />
+      </stack>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t3" group>
+        <p class="label purple">One bit flip on a data qubit</p>
+        <p class="body">changes the two Z checks beside it. A check whose outcome differs from the last cycle is a detection event.</p>
+      </col>
+      <col class="block fade t5" group>
+        <p class="label">One check over eight cycles of {{ grp(COMP.cycleNs) }} ns, a flip before cycle 4</p>
+        <row class="flush mid">
+          <p class="cap" width="90pt">outcome m<sub>t</sub></p>
+          <stack width="{{ STRIP.w }}pt" height="{{ STRIP.cell }}pt">
+            <shape p-for="(v, i) in STRIP.m" x="{{ STRIP.x(i) }}pt" y="0pt" width="{{ STRIP.cell }}pt" height="{{ STRIP.cell }}pt" fill="{{ v ? 'zcheck' : 'surface' }}" line="none" decorative />
+            <p p-for="(v, i) in STRIP.m" class="body c" x="{{ STRIP.x(i) }}pt" y="6pt" width="{{ STRIP.cell }}pt">{{ v }}</p>
+          </stack>
+        </row>
+        <row class="flush mid">
+          <p class="cap" width="90pt">detection D<sub>t</sub></p>
+          <stack width="{{ STRIP.w }}pt" height="{{ STRIP.cell }}pt">
+            <shape p-for="(v, i) in STRIP.det" x="{{ STRIP.x(i) }}pt" y="0pt" width="{{ STRIP.cell }}pt" height="{{ STRIP.cell }}pt" fill="{{ v ? 'lit' : 'surface' }}" line="none" decorative />
+            <p p-for="(v, i) in STRIP.det" class="body c {{ v ? 'b' : '' }}" x="{{ STRIP.x(i) }}pt" y="6pt" width="{{ STRIP.cell }}pt">{{ v }}</p>
+          </stack>
+        </row>
+        <math size="18" text-align="left">D_t = m_t \oplus m_{t-1}</math>
+      </col>
+      <p class="cap fade t8">Phase flips light the X checks the same way. In 2025, each weight-4 check fires in {{ P25.pdet.value[0] }} to {{ P25.pdet.value[2] }}% of cycles: detections are common, logical errors rare.</p>
+    </col>
+  </row>
+  <p class="src">Illustration: an error placed at the patch centre. The device measures ZXXZ checks, equivalent up to Hadamards. {{ foot("qec2025: main text and SI", "bonilla2021") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Now run the code. Every cycle measures all 48 checks. A bit flip on a data qubit changes the two Z checks it touches, and the change from one cycle to the next is a detection event. Phase flips light the X checks the same way.</p>
+    <p>In the 2025 data a weight-4 check fires in about eight percent of cycles, so detection events are everywhere. But detections only say where something changed, not what happened. Therefore someone has to interpret them.</p>
+  </notes>
+</slide>
+
+<!-- 18 · The decoder pairs detections into a guess -->
+<slide name="decode" transition="morph">
+  <h1 class="h bal fade t0">A decoder must guess which errors caused the detections, and its guess sets the logical error</h1>
+  <row class="page band mid">
+    <col class="fig" width="360pt">
+      <stack width="360pt" height="360pt">
+        <code-patch bind:g="{{ DECODE }}" />
+        <shape p-for="d in ERR2.dots" kind="ellipse" x="{{ d.x - 5 }}pt" y="{{ d.y - 5 }}pt" width="{{ d.s + 10 }}pt" height="{{ d.s + 10 }}pt" fill="none" line="purple" line-width="3pt" class="zoom t2" decorative />
+      </stack>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t3" group>
+        <p class="label purple">Two flips in a row</p>
+        <p class="body">The check between them sees two changes and stays quiet. Only the two ends of the chain light up.</p>
+      </col>
+      <col class="block fade t6" group>
+        <p class="label">The decoder sees only the lit checks</p>
+        <p class="body">It picks the most likely chain C* that explains them: the one of least total weight.</p>
+        <math size="18" text-align="left">C^* = \arg\min_{C} \sum_{e \in C} w_e, \qquad w_e = \ln \frac{1 - p_e}{p_e}</math>
+        <p class="cap">Each edge e of the matching graph is one possible error with prior <m>p_e</m>; its log-likelihood weight <m>w_e</m> is small when the error is likely.</p>
+        <p class="body">If its guess and the real chain together cross the patch, the correction makes a logical error.</p>
+      </col>
+      <col class="block fade t9" group>
+        <p class="label">Three decoders in this talk</p>
+        <p class="body">Correlated matching<sup>{{ ref('fowler2013') }}</sup>, Libra, an ensemble of matchers<sup>{{ ref('jones2024') }}, {{ ref('shutty2024') }}</sup>, and a neural network<sup>{{ ref('bausch2024') }}</sup></p>
+      </col>
+    </col>
+  </row>
+  <p class="src">Illustration on the distance-7 patch. {{ foot("fowler2013", "jones2024", "shutty2024", "bausch2024") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Two flips next to each other: the check between them sees both and stays quiet, so only the ends of the chain light up. The decoder sees just those lit checks, over many cycles, and has to guess the chain. A short wrong guess is harmless; a guess that, together with the real errors, stretches across the patch flips the logical qubit.</p>
+    <p>So the logical error rate belongs to the hardware and the decoder together. This paper uses three: correlated matching, Libra, which ensembles matchers, and a neural network. Therefore, with a decoder, we can finally ask when a bigger patch helps.</p>
+  </notes>
+</slide>

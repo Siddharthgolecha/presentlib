@@ -1,0 +1,109 @@
+<!-- Cover, contents and the six quantities. The cover states the point; the distance-7 patch drawn from the Zenodo
+     coordinates is the talk's recurring figure and returns on the closing slide. -->
+
+<!-- 1 · Cover -->
+<slide name="cover">
+  <row class="page band" style="top: 40pt; height: 420pt">
+    <col class="pane spread" width="450pt">
+      <col class="block">
+        <h1 class="cover-title fade t0" style="position: static; width: 450pt">Surface-code memories now get better as they get bigger</h1>
+        <p class="lead muted fade t2">Presenting {{ BIB[0].authors }}, “{{ BIB[0].title }}”, <i>{{ BIB[0].journal }}</i> {{ BIB[0].volume }}, {{ BIB[0].pages }} ({{ BIB[0].year }}), with its key numbers recomputed from the open data<sup>{{ ref('qec2025') }}, {{ ref('zenodo2025') }}</sup></p>
+      </col>
+      <col class="block fade t6" group>
+        <p class="hero blue">Λ = {{ P25.lambda.nn.value }} ± {{ P25.lambda.nn.sigma }}</p>
+        <p class="body">Each step of two in code distance divides the logical error per cycle by Λ. Above 1, a bigger code is a better one.</p>
+      </col>
+    </col>
+    <col class="fig grow mid center">
+      <code-patch bind:g="{{ COVER }}" class="fade t3" />
+      <p class="cap c fade t5">The distance-7 patch: {{ Q7.data }} data qubits (dark), {{ Q7.measure }} measure qubits (grey), one tile per check</p>
+    </col>
+  </row>
+  <p class="src" style="top: 482pt">{{ foot("qec2025", "zenodo2025") }} {{ DISCLAIMER }}</p>
+  <notes>
+    <p>This talk presents one paper, the 2025 surface-code memory experiment from Google Quantum AI and collaborators, and recomputes its key numbers from the data the authors published on Zenodo. It is an independent talk, not affiliated with or endorsed by the authors.</p>
+    <p>The question to hold on to: if you add qubits to protect a qubit, does it get better or worse? For twenty years the answer on real hardware was "worse" or "about the same". This paper is the first clear "better": Λ = {{ P25.lambda.nn.value }}.</p>
+    <p>The drawing on the right comes back through the talk. It is the distance-7 patch the paper runs, placed from the qubit coordinates in the open data.</p>
+  </notes>
+</slide>
+
+<!-- 2 · Contents: the six questions, each a link to its divider -->
+<slide name="contents">
+  <h1 class="h fade t0">Six questions, in order</h1>
+  <row class="page band">
+    <col class="pane spread" width="600pt">
+      <row p-for="(a, i) in ACTS" class="flush fade t{{ i + 1 }}" group>
+        <p class="label muted" width="70pt" style="padding-top: 3pt">Part {{ a.n }}</p>
+        <col class="flush grow">
+          <p class="lead"><a href="#{{ a.slide }}">{{ a.q }}</a></p>
+          <p class="cap">{{ a.b }}</p>
+        </col>
+        <p class="cap r" width="40pt" style="padding-top: 3pt">{{ a.at }}</p>
+      </row>
+      <row class="flush fade t7" group>
+        <p class="label muted" width="70pt">Appendix</p>
+        <p class="body grow"><a href="#appendix-eps">Tables for questions, and the references</a></p>
+        <p class="cap r" width="40pt">{{ APPENDIX_AT }}</p>
+      </row>
+    </col>
+    <col class="pane panel grow fade t9" group style="align-self: start">
+      <p class="label">The question the talk carries</p>
+      <p class="lead">If you add qubits to protect a qubit, does it get better or worse?</p>
+      <p class="cap"><a href="#notation">Slide {{ slideNo("notation") }} defines</a> the six quantities the results are stated in.</p>
+      <p class="cap"><a href="#show:Short?return=true">Play the 20-minute cut</a>, saved as the custom show “Short”.</p>
+    </col>
+  </row>
+  <p class="src">Each question links to the divider that opens its part. Slide numbers are physical slide numbers.</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Six questions. The first two parts are background: why qubits need protecting, and how you check them without destroying them. Part 3 asks when a bigger code helps, and part 4 is the paper’s answer. Parts 5 and 6 are what stands in the way and whether a different code could be cheaper.</p>
+    <p>If you have seen surface codes before, skip to part 3. The appendix has the full tables for questions.</p>
+  </notes>
+</slide>
+
+<!-- 3 · The six quantities the paper states its results in, defined once before the parts use them -->
+<slide name="notation">
+  <h1 class="h bal fade t0">The results come in six quantities, and each has a precise meaning in this paper</h1>
+  <col class="page">
+    <row class="band grow">
+      <col class="block panel grow fade t1" group>
+        <p class="label">Code distance, d</p>
+        <math size="18" text-align="left">[[d^2, 1, d]], \quad n = 2d^2 - 1</math>
+        <p class="cap" style="color: text">The fewest physical errors that flip the logical qubit undetected. A distance-d patch has d² data and d² − 1 measure qubits and corrects any ⌊(d − 1)/2⌋ errors.</p>
+      </col>
+      <col class="block panel grow fade t3" group>
+        <p class="label blue">Logical error per cycle, ε<sub>d</sub></p>
+        <math size="18" text-align="left">1 - 2p_L(t) = (1 - 2\varepsilon_d)^{t}</math>
+        <p class="cap" style="color: text">The chance that one error-correction cycle flips the stored state. It is fitted from the decay of the logical fidelity 1 − 2p<sub>L</sub> over t cycles: per cycle, not per shot or per gate.</p>
+      </col>
+      <col class="block panel grow fade t5" group>
+        <p class="label blue">Suppression factor, Λ</p>
+        <math size="18" text-align="left">\Lambda = \varepsilon_d \,/\, \varepsilon_{d+2}</math>
+        <p class="cap" style="color: text">How much ε falls per step of two in distance, fitted over d = 3, 5 and 7. Λ &gt; 1 is below threshold: the bigger code is the better one.</p>
+      </col>
+    </row>
+    <row class="band grow">
+      <col class="block panel grow fade t7" group>
+        <p class="label purple">Detection event</p>
+        <math size="18" text-align="left">D_t = m_t \oplus m_{t-1}</math>
+        <p class="cap" style="color: text">A check whose outcome changed since the last cycle. The decoder sees only these. p<sub>det</sub>, the share of cycles in which a check fires, is the device's proxy for its physical error rate.</p>
+      </col>
+      <col class="block panel grow fade t9" group>
+        <p class="label">Threshold, p<sub>th</sub></p>
+        <math size="18" text-align="left">\varepsilon_d \approx A \left( p / p_{\mathrm{th}} \right)^{(d+1)/2}</math>
+        <p class="cap" style="color: text">The physical error rate at which Λ = 1, set by code, decoder and noise together; A is a fitted prefactor. Neither p nor p<sub>th</sub> is measured directly: Λ ≈ p<sub>th</sub>/p is.</p>
+      </col>
+      <col class="block panel grow fade t11" group>
+        <p class="label">Decoders, and the colours</p>
+        <p class="cap" style="color: text">ε<sub>d</sub> and Λ depend on the decoder that turns detections into a correction, so every number is quoted with its decoder.</p>
+        <p class="cap" style="color: text"><b class="blue">Blue</b>: the paper's neural-network results. <b class="teal">Teal</b>: recomputed here from the Zenodo data. <b class="orange">Orange</b>: the 2023 experiment.</p>
+      </col>
+    </row>
+  </col>
+  <p class="src">Definitions as used in the paper and its SI. {{ foot("qec2025: main text, eq. (1) and SI section VI", "fowler2012") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Six quantities carry every result in this talk. d is the code distance. ε is the logical error per cycle, fitted from how fast the logical fidelity decays, so it is per cycle, not per shot. Λ is the ratio of ε between neighbouring distances: above one, bigger is better.</p>
+    <p>A detection event is a check that changed since the last cycle, and the detection probability is the device's stand-in for its physical error rate. The threshold is where Λ crosses one; it is never measured directly. And every ε and Λ belongs to a decoder, which is why the colours follow the source: blue published, teal recomputed, orange 2023.</p>
+  </notes>
+</slide>

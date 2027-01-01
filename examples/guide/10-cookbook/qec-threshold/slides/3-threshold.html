@@ -1,0 +1,160 @@
+<!-- Part 3 · When does bigger help? The scaling law and Λ, then the trial: 2023, when Λ was 1.04,
+     and what changed on the way to 2025. -->
+
+<!-- 19 · Divider -->
+<slide name="act-3" transition="fade">
+  <p class="divider-act fade t0">Part {{ ACTS[2].n }} of {{ ACTS.length }}</p>
+  <h1 class="divider-title fade t1">{{ ACTS[2].q }}</h1>
+  <p class="divider-beats fade t3">{{ ACTS[2].b }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>We now have a code and a decoder. But every extra qubit is another thing that can fail. Therefore the question of the talk becomes precise: when does a bigger patch win?</p>
+  </notes>
+</slide>
+
+<!-- 20 · The scaling law, built term by term -->
+<slide name="scaling">
+  <h1 class="h fade t0">Below threshold, each step of two in distance divides the error by Λ ≈ p<sub>th</sub>/p</h1>
+  <row class="page band">
+    <col class="pane spread" width="460pt">
+      <col class="block fade t1" group>
+        <p class="label">A distance-d code fails when about (d + 1)/2 errors line up</p>
+        <math size="28" text-align="left">\varepsilon_d \approx A \left( p / p_{\mathrm{th}} \right)^{(d+1)/2}</math>
+        <p class="cap">ε<sub>d</sub>: logical error per cycle at distance d. p: the physical error rate. p<sub>th</sub>: the threshold. A: a constant set by the device.</p>
+      </col>
+      <col class="block fade t5" group>
+        <p class="label">Λ is the ratio between neighbouring distances</p>
+        <math size="28" text-align="left">\Lambda = \varepsilon_d / \varepsilon_{d+2} \approx p_{\mathrm{th}} / p</math>
+        <p class="cap">Two more in d add one more factor of p/p<sub>th</sub> to the power.</p>
+      </col>
+      <col class="block fade t9" group>
+        <p class="label">So ε falls on a straight line on a log scale</p>
+        <math size="28" text-align="left">\ln \varepsilon_d = \ln A - \tfrac{d+1}{2} \ln \Lambda</math>
+        <p class="cap">Against (d + 1)/2, a straight line of slope −ln Λ: the form the paper fits.</p>
+      </col>
+    </col>
+    <col class="pane grow">
+      <col class="panel block fade t12" group>
+        <p class="label blue">Λ &gt; 1: below threshold</p>
+        <p class="body">A bigger code is a better one. Λ = 2 halves the error per step.</p>
+      </col>
+      <col class="panel block fade t13" group>
+        <p class="label">Λ = 1: at threshold</p>
+        <p class="body">Size makes no difference: every extra qubit adds as much error as it removes.</p>
+      </col>
+      <col class="panel block fade t14" group>
+        <p class="label orange">Λ &lt; 1: above threshold</p>
+        <p class="body">A bigger code is worse, as the repetition code was above p = ½.</p>
+      </col>
+      <p class="cap fade t15">p<sub>th</sub> belongs to the code, decoder and noise together: for the surface code under circuit noise, about 1%.</p>
+    </col>
+  </row>
+  <p class="src">{{ foot("fowler2012: eq. (11) and Fig. 8", "qec2025: eq. (1)") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The surface-code version of the repetition-code curve. A distance-d code needs about (d + 1)/2 errors in the wrong places to fail, so its logical error goes as p over the threshold to that power. The ratio between neighbouring distances is Λ, roughly the threshold over the physical error rate.</p>
+    <p>Λ above one means bigger is better; below one, bigger is worse. And because the law is a power, the log of ε is a straight line in d. Therefore an experiment measures ε at a few distances and fits the slope. The first serious try was in 2023.</p>
+  </notes>
+</slide>
+
+<!-- 21 · What Λ means at scale: the same law for four values of Λ -->
+<slide name="lambda-fan" transition="fade">
+  <h1 class="h bal fade t0">From distance 3 to 15, Λ = 2 cuts the error {{ FAN.gain(2) }}-fold; Λ = 4 cuts it {{ grp(FAN.gain(4)) }}-fold</h1>
+  <row class="page band">
+    <col class="fig" width="{{ FAN.w }}pt">
+      <stack width="{{ FAN.w }}pt" height="{{ FAN.h }}pt">
+        <log-grid bind:grid="{{ FAN.grid }}" w="{{ FAN.w }}" h="{{ FAN.h }}" />
+        <chart kind="line" x="0pt" y="0pt" width="{{ FAN.w }}pt" height="{{ FAN.h }}pt" categories="{{ FAN.cats }}" show-legend="false" class="chart series t1" alt="{{ FAN.alt }}">
+          <plot-area x="{{ FAN.plot.x }}" y="{{ FAN.plot.y }}" w="{{ FAN.plot.w }}" h="{{ FAN.plot.h }}" />
+          <series p-for="s in FAN.series" name="Λ = {{ s.L }}" color="{{ s.color }}" values="{{ s.values }}" marker="circle" />
+          <axis pos="left" scale="log" min="{{ FAN.lo }}" max="{{ FAN.hi }}" visible="false" gridlines="false" />
+          <axis pos="bottom" title="Code distance d" />
+        </chart>
+        <p p-for="s in FAN.series" class="label {{ s.cls }} fade t6" x="{{ s.lx }}pt" y="{{ s.ly }}pt" width="70pt">Λ = {{ s.L }}</p>
+      </stack>
+      <p class="cap fade t7">Illustration: every curve starts at 1% per cycle at distance 3 and follows the scaling law exactly.</p>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t8" group>
+        <p class="label">Six steps of two, from d = 3 to d = 15</p>
+        <math size="20" text-align="left">\varepsilon_{15} = \varepsilon_3 \, \Lambda^{-(15 - 3)/2} = \varepsilon_3 \, \Lambda^{-6}</math>
+      </col>
+      <col class="block fade t10" group>
+        <row p-for="r in FAN.rows" class="flush mid" style="padding: 3pt 0pt">
+          <p class="body" width="90pt">Λ = {{ r.L }}</p><p class="body b r" width="150pt">{{ r.t }}</p>
+        </row>
+      </col>
+      <p class="take fade t12">Doubling Λ from 2 to 4 buys another factor of {{ FAN.gain(4) / FAN.gain(2) }} at distance 15.</p>
+      <p class="cap fade t13">Below Λ = 1 the curve rises: each added qubit brings more error than it removes.</p>
+    </col>
+  </row>
+  <p class="src">Illustration, computed at build time from the scaling law. {{ foot("qec2025: eq. (1)", "fowler2012") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The same law, drawn. Start every code at one percent per cycle at distance 3 and apply it. At Λ of one the line is flat; a little below one it rises. At Λ of two, six steps of two in distance take the error down sixty-four times; at Λ of four, four thousand times.</p>
+    <p>Because Λ compounds, a small gain in Λ is a large gain at scale. Therefore the question for the experiments is simple: what is Λ, and is it comfortably above one? The first serious measurement was in 2023.</p>
+  </notes>
+</slide>
+
+<!-- 22 · 2023, on the same scale as the 2025 result -->
+<slide name="step-2023">
+  <h1 class="h fade t0">In 2023, distance 5 beat distance 3 by only {{ P23.relativeReductionPct }}%: Λ = {{ L23.toFixed(2) }}</h1>
+  <row class="page band">
+    <col class="fig" width="{{ STEP23.w }}pt">
+      <stack width="{{ STEP23.w }}pt" height="{{ STEP23.h }}pt">
+        <log-grid bind:grid="{{ STEP23.grid }}" w="{{ STEP23.w }}" h="{{ STEP23.h }}" />
+        <chart kind="line" x="0pt" y="0pt" width="{{ STEP23.w }}pt" height="{{ STEP23.h }}pt" categories="3, 5, 7" show-legend="false" class="chart series t1"
+               alt="{{ STEP23.alt }}">
+          <plot-area x="{{ STEP23.plot.x }}" y="{{ STEP23.plot.y }}" w="{{ STEP23.plot.w }}" h="{{ STEP23.plot.h }}" />
+          <series name="2023, 72-qubit processor" color="orange" values="{{ STEP23.v23 }}" marker="square">
+            <error-bars type="custom" plus="{{ STEP23.s23 }}" minus="{{ STEP23.s23 }}" />
+          </series>
+          <axis pos="left" scale="log" min="{{ STEP23.g.lo }}" max="{{ STEP23.g.hi }}" visible="false" gridlines="false" />
+          <axis pos="bottom" title="Code distance d" />
+        </chart>
+        <p p-for="l in STEP23.labels" class="label orange fade t3" x="{{ l.x }}pt" y="{{ l.y }}pt" width="110pt">{{ l.v }}</p>
+        <p p-for="l in STEP23.zen" class="cap teal fade t5" x="{{ l.x }}pt" y="{{ l.y }}pt" width="150pt">{{ l.v }}</p>
+      </stack>
+    </col>
+    <col class="pane grow">
+      <col class="block fade t7" group>
+        <p class="label muted">Λ₃/₅ = ε₃ / ε₅</p>
+        <p class="hero orange">{{ L23.toFixed(2) }} ± {{ L23_SIGMA.toFixed(2) }}</p>
+      </col>
+      <p class="body fade t9">The authors read it as close to threshold, and estimated that components had to improve by at least {{ P23.improveNeededPct }}% to move below it.</p>
+      <col class="block fade t10" group>
+        <p class="label">The 2023 experiment</p>
+        <p class="body">{{ P23.processorQubits }}-qubit processor, distance 3 and 5 ({{ P23.d5Qubits.data + P23.d5Qubits.measure }} qubits), up to {{ P23.cycles }} cycles.</p>
+      </col>
+      <p class="cap fade t11">Teal: recomputed here from the 2023 Zenodo data with its tensor-network decoder, fitting from cycle {{ P23.fitFrom }}. Both agree with the paper within 1σ, or the build stops.</p>
+    </col>
+  </row>
+  <p class="src">Per-cycle error per distance, one standard deviation. Same vertical scale as the 2025 result. {{ foot("qec2023: main text", "zenodo2023") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>The trial. In 2023, on a 72-qubit processor, the distance-5 code beat the average distance-3 code, but only by about four percent: Λ of {{ L23.toFixed(2) }}. The authors called it close to threshold. Recomputed from their open data, the numbers hold.</p>
+    <p>So the answer to "does bigger help?" was "barely". Therefore the hardware had to get better before the code could. This is the same vertical scale as the 2025 result you will see in part 4.</p>
+  </notes>
+</slide>
+
+<!-- 23 · What changed between the two processors -->
+<slide name="improvements">
+  <h1 class="h bal fade t0">Between 2023 and 2025, coherence tripled and the detection probability more than halved</h1>
+  <col class="page">
+    <row class="flush fade t1" group>
+      <p class="label muted" width="330pt"></p><p class="label orange r" width="170pt">2023<sup>{{ ref('qec2023') }}</sup></p>
+      <p class="label blue r" width="170pt">2025<sup>{{ ref('qec2025') }}</sup></p><p class="label muted r grow">change</p>
+    </row>
+    <row p-for="(r, i) in IMPROVE" class="flush mid fade t{{ 2 + 2 * i }}" group style="border-top: 1pt solid border; padding: 3pt 0pt">
+      <p class="body" width="330pt">{{ r.name }}</p><p class="body r" width="170pt">{{ r.a }}</p>
+      <p class="body b r" width="170pt">{{ r.b }}</p><p class="body r grow muted">{{ r.c }}</p>
+    </row>
+    <p class="take fade t16">The 2023 paper asked for components {{ P23.improveNeededPct }}% better; coherence alone improved threefold.</p>
+  </col>
+  <p class="src">Mean coherence over each processor. Detection probability of the weight-4 checks of the largest code. {{ foot("qec2023: main text", "qec2025: main text") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>What changed in two years. Coherence times went up by about three times. The weight-4 checks fire less than half as often. Experiments ran ten times as many cycles, and leakage was removed from every data qubit in every cycle.</p>
+    <p>The authors had said components needed to improve by twenty percent. They improved by much more. Therefore the 2025 experiment could go one size bigger, to distance 7, and ask the question again.</p>
+  </notes>
+</slide>

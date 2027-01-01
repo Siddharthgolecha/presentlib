@@ -1,0 +1,85 @@
+<!-- Part 1 · Why can't a qubit just keep its state? The ordinary world: how long a physical qubit
+     lasts, and how far its component errors are from one error in a million cycles. -->
+
+<!-- 4 · Divider -->
+<slide name="act-1" transition="fade">
+  <p class="divider-act fade t0">Part {{ ACTS[0].n }} of {{ ACTS.length }}</p>
+  <h1 class="divider-title fade t1">{{ ACTS[0].q }}</h1>
+  <p class="divider-beats fade t3">{{ ACTS[0].b }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Start with the ordinary world: a single superconducting qubit on the paper's 105-qubit processor, with no error correction at all.</p>
+  </notes>
+</slide>
+
+<!-- 5 · Lifetimes to one scale; slide 30 (breakeven) brings the same bars back with the logical qubit added -->
+<slide name="lifetime">
+  <h1 class="h bal fade t0">A physical qubit here lasts {{ LT.median[0] }} to {{ LT.best[0] }} μs, only {{ LIFE_CYCLES[0] }} to {{ LIFE_CYCLES[1] }} error-correction cycles</h1>
+  <col class="page spread">
+    <col class="fig">
+      <scale-bars bind:rows="{{ build(LIFE.slice(0, 3), 'wipe', 2, 3) }}" lw="240" w="{{ LIFE_W + 140 }}" rowh="62" />
+      <row class="flush">
+        <spacer width="240pt" />
+        <stack width="{{ LIFE_W + 40 }}pt" height="34pt" class="fade t10" group>
+          <shape x="0pt" y="0pt" width="{{ LIFE_W }}pt" height="1pt" fill="border" line="none" decorative />
+          <p p-for="k in LIFE_TICKS" class="tick c" x="{{ k.x - 20 }}pt" y="6pt" width="40pt">{{ k.t }}</p>
+          <p class="tick" x="{{ LIFE_W + 18 }}pt" y="6pt" width="30pt">μs</p>
+        </stack>
+      </row>
+    </col>
+    <row class="band">
+      <col class="block fade t11" group width="275pt">
+        <p class="label">Coherence across the chip</p>
+        <p class="body">Mean T₁ {{ COMP.T1[0] }} ± {{ COMP.T1[1] }} μs, T<sub>2,CPMG</sub> {{ COMP.T2cpmg[0] }} ± {{ COMP.T2cpmg[1] }} μs over {{ P25.processorQubits.large }} qubits.</p>
+        <p class="cap">T<sub>2,CPMG</sub> is measured under a CPMG echo train, which refocuses slow noise.</p>
+      </col>
+      <col class="block fade t12" group width="275pt">
+        <p class="label">Cycles a median qubit lasts</p>
+        <math size="18" text-align="left">N = \frac{T}{t_{\mathrm{cycle}}} = \frac{ {{ LT.median[0] }}\ \mu\mathrm{s} }{ {{ RT.cycleTime }}\ \mu\mathrm{s} } \approx {{ LIFE_CYCLES[0] }}</math>
+        <p class="cap">Each {{ grp(COMP.cycleNs) }} ns cycle: gates, measure and reset, leakage removal.</p>
+      </col>
+      <col class="block fade t13" group width="274pt">
+        <p class="label blue">What a logical qubit must do</p>
+        <p class="body">Outlive the best physical bar, while paying {{ RT.cycleTime }} μs per cycle to check itself.</p>
+      </col>
+    </row>
+  </col>
+  <p class="src">Lifetimes of the qubits in the distance-7 patch, ± one standard deviation. {{ foot("qec2025: main text and SI Table S5") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>One error-correction cycle on this processor takes {{ RT.cycleTime }} microseconds. The median physical qubit in the distance-7 patch lasts {{ LT.median[0] }} microseconds, the best {{ LT.best[0] }}: {{ LIFE_CYCLES[0] }} to {{ LIFE_CYCLES[1] }} cycles before it is more likely than not to have lost its state.</p>
+    <p>But a useful computation needs millions of cycles. Therefore a single qubit, however good, is not enough. Keep these bars in mind: they come back in part 4 with one more bar added.</p>
+  </notes>
+</slide>
+
+<!-- 6 · Component errors, the logical error and the yardstick on one log axis -->
+<slide name="yardstick">
+  <h1 class="h bal fade t0">How far is one error in a million cycles from the errors of today's components?</h1>
+  <col class="page spread">
+    <stack width="880pt" height="{{ 30 + NUMLINE.rows.length * 34 }}pt">
+      <shape p-for="k in NUMLINE.ticks" x="{{ 280 + k.x }}pt" y="26pt" width="1pt" height="{{ NUMLINE.rows.length * 34 }}pt" fill="border" line="none" class="fade t1" decorative />
+      <p p-for="k in NUMLINE.ticks" class="tick c fade t1" x="{{ 280 + k.x - 24 }}pt" y="4pt" width="48pt">{{ k.t }}</p>
+      <p class="tick fade t1" x="0pt" y="4pt" width="260pt">Error per operation, or per cycle</p>
+      <row p-for="(r, i) in NUMLINE.rows" class="mid flush {{ r.kind === 'logical' ? 'reveal' : 'fade t' + (2 + 2 * i) }}" group
+           x="0pt" y="{{ 30 + i * 34 }}pt" width="880pt" height="34pt">
+        <p class="body {{ r.kind === 'logical' ? 'blue b' : '' }}" width="{{ 280 + r.x - 6 }}pt">{{ r.name }}</p>
+        <shape kind="ellipse" width="12pt" height="12pt" fill="{{ r.kind === 'logical' ? 'primary' : r.kind === 'target' ? 'background' : 'navy' }}"
+               line="{{ r.kind === 'target' ? 'text' : 'none' }}" line-width="1.5pt" decorative />
+        <p class="cap" width="110pt" style="margin-left: 8pt">{{ r.label }}</p>
+      </row>
+    </stack>
+    <row class="band">
+      <p class="take then" width="520pt">The logical qubit is already below most components, but three decades above the yardstick. More qubits must close that gap.</p>
+      <col class="block fade t16 grow" group>
+        <math size="16" text-align="left">\log_{10} \frac{\varepsilon_7}{10^{-6}} = \log_{10} \frac{ {{ fx(NN.eps[2] * 1e3) }} \times 10^{-3} }{10^{-6}} \approx {{ GAP }}</math>
+        <p class="cap">ε₇: the logical error per cycle at distance 7, a patch that runs {{ CZ_PER_CYCLE }} two-qubit gates and {{ Q7.measure }} measurements each cycle. Component errors are per operation.</p>
+      </col>
+    </row>
+  </col>
+  <p class="src">Components: mean error per operation over the 105-qubit processor; spreads in the table. Logical: neural-network decoder. {{ foot("qec2025: SI Tables S1 and S5, Outlook") }}</p>
+  <p class="pn"><slide-number /></p>
+  <notes>
+    <p>Every component on the processor fails somewhere between a few in ten thousand and about one in a hundred operations: single-qubit gates best, readout and idling during measurement worst.</p>
+    <p>But the paper's yardstick for useful algorithms is one error in a million cycles, the hollow dot. Click: the distance-7 logical qubit, at {{ sci(NN.eps[2], 2) }} per cycle, already sits below most components, but three decades above the yardstick. Therefore the rest of the talk is about closing that gap with more qubits, not only with better ones.</p>
+  </notes>
+</slide>

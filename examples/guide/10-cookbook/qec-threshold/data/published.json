@@ -50,6 +50,39 @@
       "nn": { "eps3": [5.9e-3, 0.1e-3], "eps5": [2.69e-3, 0.08e-3], "lambda": [2.18, 0.09] },
       "libra": { "eps3": [6.1e-3, 0.2e-3], "eps5": [2.70e-3, 0.08e-3] }
     },
+    "components": {
+      "where": "Supplementary Information, Table S5 (105-qubit processor; means, uncertainty one standard deviation of the spread across qubits)",
+      "rows": [
+        ["Single-qubit gates", 5.3e-4, 4.3e-4],
+        ["Reset", 2.3e-3, 1.6e-3],
+        ["CZ gates, total", 4.1e-3, 2.2e-3],
+        ["Readout", 0.8e-2, 0.2e-2],
+        ["Data qubit idle during measurement and reset", 0.8e-2, 0.3e-2]
+      ],
+      "columns": ["component", "mean error", "sd"],
+      "czCrosstalk": 3.3e-4, "czLeakage": 2.0e-4, "heatingLeakage": 2.8e-4,
+      "T1": [68, 13], "T2cpmg": [89, 28], "cycleNs": 1108
+    },
+    "budget": {
+      "where": "Supplementary Information, Table S6 and section 'Surface Code 1/Λ Error Budget' (72-qubit processor, correlated matching decoder)",
+      "rows": [
+        ["CZ gates", 2.8e-3, 65, 0.182, 41],
+        ["CZ crosstalk", 5.5e-4, 91, 0.05, 11],
+        ["CZ leakage", 2.0e-4, 108, 0.022, 5],
+        ["Data qubit idle", 0.9e-2, 10, 0.09, 20],
+        ["Readout", 0.8e-2, 6, 0.048, 11],
+        ["Reset", 1.5e-3, 6, 0.009, 2],
+        ["Single-qubit gates", 6.2e-4, 63, 0.039, 9],
+        ["Leakage from heating", 2.5e-4, 18, 0.005, 1]
+      ],
+      "columns": ["component", "error p", "weight w", "contribution to 1/Λ", "share %"],
+      "lambdaLinear": 2.25, "lambdaPauliPlus": 2.17, "lambdaExpt": 1.97, "overpredictPct": 14, "czSharePct": 60
+    },
+    "nonUniform": {
+      "where": "Supplementary Information, section 'Surface Code Performance at Large Code Distances' and Fig. S14 (bootstrapped non-uniform error models, simulation)",
+      "pairs": ["3/5", "5/7", "7/9", "9/11", "11/13"],
+      "lambda": [2.16, 2.2, 2.16, 2.12, 2.01]
+    },
     "limits": {
       "where": "Main text, 'Logical error sensitivity' and 'A repetition code memory in the ultralow-error regime'",
       "powerLawFraction": 0.8,
