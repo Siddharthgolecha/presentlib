@@ -12,8 +12,10 @@ The script packs the platform addon with its OS and CPU constraints and the wrap
 | Target | Qualification |
 | --- | --- |
 | Windows x64 | Node 18.20.8, 22.24.0, 24.24.0 and 26.15.1 all passed the installed release smoke and native transport tests |
-| Linux glibc x64 | SDK workflow candidate, minimum glibc pending runner inspection |
-| Linux glibc arm64, macOS arm64 and x64 | Optional package names reserved in the manifest, execution pending |
+| Linux glibc x64 | [Ubuntu 26.04 release](https://github.com/Siddharthgolecha/presentlib/actions/runs/53198006406/job/164738400417) on Node 24.24.0, plus installed conformance on 22 and 24. Minimum glibc remains unqualified. |
+| Linux glibc arm64 | [Ubuntu 24.04 ARM release](https://github.com/Siddharthgolecha/presentlib/actions/runs/53198006406/job/164738400365) on Node 24.24.0 |
+| macOS arm64 | [macOS 15 Apple Silicon release](https://github.com/Siddharthgolecha/presentlib/actions/runs/53198006406/job/164738400592) on Node 24.24.0 |
+| macOS x64 | [macOS 15 Intel release](https://github.com/Siddharthgolecha/presentlib/actions/runs/53198006406/job/164738400490) on Node 24.24.0 |
 | musl, Windows arm64 | Outside staging matrix |
 
 Node 18 remains the declared minimum. Confirm each supported Node version against the same matching native binary before release. Verify architecture, engine version, npm integrity, font licenses and the wrapper version in every manifest. Check that the wrapper contains declarations and excludes the local binary and tests. Keep the native package private during staging.
@@ -26,7 +28,7 @@ The wrapper and the host-specific archive must be in the same install transactio
 
 Yarn Classic 1.22.22 resolves foreign optional package names even when the application only needs one binary. For an offline smoke test use an empty staging directory and append --local-only to the staging command. That creates a private wrapper for one platform. Keep it separate from the release wrapper. Copy both archives into an empty project, reference the two relative file: tarballs in dependencies and set resolutions for the platform package to the same relative tarball. Run yarn install --offline --production --ignore-scripts --non-interactive --cache-folder ./cache with a fresh cache. The Windows test passed all three transport tests. The full multi-platform wrapper failed offline Yarn resolution because the other CPU packages were absent. Recheck it with every staged platform present before publishing.
 
-The release job in .github/workflows/sdk.yml packs on matching Windows, Linux and macOS runners. It runs the wrapper in a clean production directory with lifecycle scripts disabled. Collect prebuild hashes and the npm file list before evaluating any hosted archive. The hosted matrix needs independent execution.
+The release job in .github/workflows/sdk.yml packs on matching Windows, Linux and macOS runners. It runs the wrapper in a clean production directory with lifecycle scripts disabled. Collect prebuild hashes and the npm file list before evaluating any hosted archive. See [hosted qualification](phase-2-3-evidence.md#hosted-sdk-conformance) for the tested revision and job links.
 
 ### Inspect a release candidate
 
