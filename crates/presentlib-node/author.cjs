@@ -70,7 +70,7 @@ function list(input, max = 10000) {
 
 const length = value => typeof value === "number" ? numeric(value) + "pt" : value;
 const duration = value => typeof value === "number" ? numeric(value) + "ms" : value;
-const lengths = new Set(["width","height","gap","padding","left","top","radius","font-size","stroke-width","thickness"]);
+const lengths = new Set(["width","height","gap","padding","left","top","radius","font-size","stroke-width","thickness","label-size","gridline-width"]);
 const aliases = { size: "font-size", font: "font-family", weight: "font-weight" };
 const kebab = name => name.replace(/[A-Z]/g, c => "-" + c.toLowerCase());
 
@@ -130,11 +130,14 @@ function chart(input, options = {}, ...children) {
     const { values, ...rest } = descriptors(value);
     return { ...record(rest), values: list(values) };
   });
-  const {legend, dataLabels, ...opts} = record(options);
+  const {legend, dataLabels, axes = [], refLines = [], dataTable, ...opts} = record(options);
+  for (const axis of axes) children.push(element("axis", axis));
+  for (const line of refLines) children.push(element("ref-line", line));
+  if (dataTable !== undefined) children.push(element("data-table", {visible:dataTable}));
   if (typeof legend === "boolean") opts.showLegend = legend;
   else if (legend !== undefined) children.push(element("legend", {attrs: {pos: legend}}));
   if (typeof dataLabels === "boolean") opts.showValues = dataLabels;
-  else if (dataLabels !== undefined) throw new TypeError("Expected boolean dataLabels");
+  else if (dataLabels !== undefined) children.push(element("datalabels", record(dataLabels)));
   const node = element("chart", { kind: "column", ...opts }, children);
   if (!Array.isArray(categories) || !categories.length || categories.length > 10000 ||
       !Array.isArray(series) || !series.length || series.length > 256)
@@ -144,6 +147,15 @@ function chart(input, options = {}, ...children) {
     if (!Array.isArray(item.values) || item.values.length !== categories.length)
       throw new RangeError("Series length differs from categories");
     item.values.forEach(numeric);
+    if (typeof item.name !== "string" || !item.name.trim()) throw new TypeError("Expected series name");
+    for (const trend of item.trendlines || []) {
+      for (const [key, wire] of [["displayEq", "display_eq"], ["displayR2", "display_r2"]]) {
+        if (!Object.hasOwn(trend, key)) continue;
+        if (Object.hasOwn(trend, wire)) throw new TypeError("Duplicate " + wire);
+        trend[wire] = trend[key];
+        delete trend[key];
+      }
+    }
     for (const [key, wire] of [["showValues","show_values"],["errorBars","error_bars"]]) {
       if (Object.hasOwn(item, key)) {
         if (Object.hasOwn(item, wire)) throw new TypeError("Duplicate " + wire);

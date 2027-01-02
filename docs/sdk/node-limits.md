@@ -17,3 +17,7 @@ Run `node examples/typescript/node-stress.cjs` with the staged addon and `node -
 |4|7|13|59621376|61054976|2|
 
 These are sequential bursts in one process with a 5 ms sampler. Short peaks between samples can be missed. Job counts differ and caches warm across bursts.
+
+The native adapter additionally limits admitted request data to 64 MiB per Compiler across queued and active work. The accounting includes UTF-8 request JSON, virtual path names and binary slices. A candidate snapshot can exist transiently before the aggregate check. Queued cancellation releases the charge immediately. Active cancellation releases it after completion. Plain Uint8Array, Buffer and ArrayBuffer from the current realm are accepted. Shared memory, custom subclasses and accessor-backed assets are rejected. The host supplies trusted AbortSignal objects and options. Execute untrusted code in a separate process.
+
+The five native tests include aggregate saturation with seven queued 8 MiB snapshots, rejection of the eighth, release on queued cancellation, successful reuse, and hostile asset properties. A repeat stress run after adding aggregate admission completed 4, 5 and 7 jobs in 149, 65 and 55 ms respectively with sampled RSS highs of 70348800, 71118848 and 72028160 bytes. These short runs show timing variability.

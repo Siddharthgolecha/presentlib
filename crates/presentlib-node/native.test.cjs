@@ -81,3 +81,32 @@ test("sliced assets are snapshotted, isolated and checked by Rust", async () => 
     error.diagnostics.some(d => d.code === "missing-asset"));
   await assert.rejects(compileDeck({ ...request, assets: { "../test.svg": svg } }));
 });
+
+test("untrusted data properties never invoke application getters", async () => {
+  let accesses = 0;
+  const getter = { get file() { accesses++; return new Uint8Array(2); } };
+  const bytes = new Uint8Array(1);
+  Object.defineProperty(bytes, "byteLength", { get() { accesses++; return 0; } });
+  for (const assets of [getter, { file: bytes }, { file: new Uint8Array(new SharedArrayBuffer(8)) },
+    Object.fromEntries(Array.from({length:65}, (_,i)=>[String(i),new Uint8Array()]))]) {
+    await assert.rejects(compileDeck({ ...source(), assets }));
+  }
+  await assert.rejects(compileDeck({ ...source(), get assets() { accesses++; return {}; } }));
+  assert.equal(accesses, 0);
+  assert.equal((await compileDeck(source())).slideCount, 1);
+});
+
+test("aggregate admission and queued cancellation release bytes", async () => {
+  const pool = new Compiler({concurrency:1,maxQueued:16});
+  const controller = new AbortController();
+  const heavy = { ...source(), assets: { file: new Uint8Array(8 * 1024 * 1024) } };
+  const active = pool.compileRequest(source());
+  const pending = Array.from({length:7}, () => pool.compileRequest(heavy, {signal:controller.signal}));
+  const overflow = pool.compileRequest(heavy);
+  controller.abort();
+  await Promise.all([assert.rejects(overflow, {code:"busy"}),
+    ...pending.map(job => assert.rejects(job, {code:"aborted"}))]);
+  await active;
+  assert.equal((await pool.compileRequest(heavy)).slideCount, 1);
+  pool.close();
+});

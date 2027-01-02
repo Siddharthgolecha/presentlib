@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
+        os: [ubuntu-24.04, windows-latest, macos-15, macos-15-intel, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -41,6 +41,33 @@ jobs:
           npm install --offline --ignore-scripts --omit=dev --no-audit --no-fund ../prebuild/*.tgz
           node installed.mjs
           node resolution.mjs
+          mkdir -p shared
+          cp "$GITHUB_WORKSPACE"/examples/typescript/browser-app/{node-report.mjs,sales.js} shared/
+          echo '{"type":"module","private":true}' > shared/package.json
+          node shared/node-report.mjs
+          PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
+          case "$RUNNER_OS" in
+            Linux)
+              getconf GNU_LIBC_VERSION | tee ../prebuild/host.txt
+              readelf -W --version-info "$GITHUB_WORKSPACE/target/release/$addon" > ../prebuild/versions.txt
+              grep -Eo 'GLIBC_[0-9]+(\.[0-9]+)+' ../prebuild/versions.txt | sort -Vu | tail -1 | tee -a ../prebuild/host.txt
+              ;;
+            macOS)
+              sw_vers | tee ../prebuild/host.txt
+              otool -l "$GITHUB_WORKSPACE/target/release/$addon" | awk '/minos/ {print $0}' | tee -a ../prebuild/host.txt
+              ;;
+            Windows)
+              node -p 'process.platform + " " + process.arch + " " + require("os").release()' > ../prebuild/host.txt
+              ;;
+          esac
+      - name: Check minimum runtime against the same release archive
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "18.20.8"
+      - name: Execute installed addon on Node 18
+        run: |
+          cd "$RUNNER_TEMP/production"
+          node installed.mjs
           PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
       - name: Stage unpublished SDK packages
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -51,6 +78,39 @@ jobs:
           path: |
             ${{ runner.temp }}/prebuild/*.tgz
             ${{ runner.temp }}/prebuild/sha256.json
+            ${{ runner.temp }}/prebuild/*.txt
+
+  offline-managers:
+    needs: release-addon
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: playground/package-lock.json
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: native-release-*
+          path: ${{ runner.temp }}/hosts
+      - name: Resolve genuine offline archives with all optional targets
+        run: |
+          mkdir -p "$RUNNER_TEMP/binaries"
+          for build in "$RUNNER_TEMP"/hosts/*; do
+            (cd "$build" && node -e 'const fs=require("fs"),h=require("crypto");for(const [name,expected] of Object.entries(require("./sha256.json"))) if(h.createHash("sha256").update(fs.readFileSync(name)).digest("hex")!==expected) throw Error("Archive digest mismatch")')
+            cp "$build"/*.tgz "$RUNNER_TEMP/binaries/"
+          done
+          test "$(find "$RUNNER_TEMP/binaries" -name '*.tgz' | wc -l)" -eq 6
+          npm install --prefix "$RUNNER_TEMP/managers" --ignore-scripts --no-audit --no-fund yarn@1.22.22 pnpm@11.25.0
+          YARN_CLI="$RUNNER_TEMP/managers/node_modules/yarn/bin/yarn.js" \
+            PNPM_CLI="$RUNNER_TEMP/managers/node_modules/pnpm/bin/pnpm.cjs" \
+            node scripts/qualify-managers.cjs "$RUNNER_TEMP/binaries"
 
   installed:
     strategy:
@@ -114,6 +174,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/crates/presentlib-node/native.test.cjs" .
           PRESENTLIB_PACKAGE=@presentlib/native node --test native.test.cjs
           node --test "$GITHUB_WORKSPACE/crates/presentlib-node/author.test.cjs"
+          cp "$GITHUB_WORKSPACE/crates/presentlib-node/author.engine.test.cjs" .
+          PRESENTLIB_PACKAGE=@presentlib/native node --test author.engine.test.cjs
           cp "$GITHUB_WORKSPACE/examples/typescript/node-stress.cjs" .
           PRESENTLIB_PACKAGE=@presentlib/native node node-stress.cjs
           node author.cjs

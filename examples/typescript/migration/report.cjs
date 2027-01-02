@@ -11,6 +11,8 @@ const sdkImported = performance.now() - start;
 const legacy = engine === "baseline" ? require(resolve(process.env.BASELINE_DIR, "index.cjs")) : sdk;
 const imported = engine === "baseline" ? performance.now() - start - sdkImported : sdkImported;
 const brand = "173E43";
+const csvRows = process.env.REPORT_ROWS ? JSON.parse(process.env.REPORT_ROWS) : null;
+const pageSize = 5;
 const logo = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
 function report(i) {
@@ -18,6 +20,11 @@ function report(i) {
   const categories = Array.from({length: i % 2 ? 6 : 3}, (_, j) => ["Paris, France", "東京", "O'Brien", "Seoul", "Miami", "London"][j]);
   const series = ["Plan", "Actual"].map((name, k) => ({ name, values: categories.map((_, j) => 10 + j + k) }));
   const rows = [["City", ...series.map(s => s.name)], ...categories.map((city, j) => [city, ...series.map(s => String(s.values[j]))])];
+  if (scenario === "pagination") {
+    const all = csvRows || Array.from({length:12}, (_, j) => ["Region " + (j+1), String(j+10), String(j+11)]);
+    return {title, rows:[rows[0], ...all.slice(i*pageSize, (i+1)*pageSize)]};
+  }
+  if (scenario === "overflow") return {title:"Regional sales ".repeat(30), rows};
   return {title, categories, series, rows};
 }
 
@@ -34,7 +41,10 @@ function present() {
     });
     slide.add(h1(title, {size: 26}));
     if (scenario === "basic") {
+      slide.add(sdk.richText({}, sdk.run("Plan ", {bold:true}), sdk.run("versus actual", {italic:true})));
       slide.add(shape("rect", {width: 120, height: 30, fill: "#173e43"}), image("logo.png", {width: 36, height: 36}));
+    } else if (scenario === "pagination" || scenario === "overflow") {
+      slide.add(table(rows));
     } else if (scenario === "data" || scenario === "responsive") {
       slide.add(column({gap: 8}, chart({categories, series}, {kind: "column", height: 200}), table(rows)));
     } else if (scenario === "technical") {
@@ -61,8 +71,12 @@ function competitor() {
     slide.addNotes("Review assumptions");
     if (scenario !== "corporate") slide.addText(title, {x: .33, y: .33, w: 12, h: .6, color: brand, fontSize: 26});
     if (scenario === "basic") {
+      slide.addText([{text:"Plan ", options:{bold:true}}, {text:"versus actual", options:{italic:true}}],
+        {x:.33,y:2.2,w:8,h:.5});
       slide.addShape(deck.ShapeType.rect, {x: .33, y: 1, w: 120/72, h: 30/72, fill: {color: brand}});
       slide.addImage({data: "data:image/png;base64," + logo, x: .33, y: 1.6, w: .5, h: .5});
+    } else if (scenario === "pagination" || scenario === "overflow") {
+      slide.addTable(rows, {x:.33,y:1,w:12,fontSize:12,autoPage:false});
     } else if (scenario === "data" || scenario === "responsive") {
       slide.addChart(deck.ChartType.bar, series.map(s => ({name: s.name, labels: categories, values: s.values})),
         {barDir: "col", x: .33, y: 1, w: 12, h: 200/72});
@@ -93,7 +107,9 @@ async function trial(iteration) {
     if (!response.ok) throw Error(JSON.stringify(response.diagnostics));
     bytes = Buffer.from(response.pptxBase64, "base64");
   } else {
-    bytes = (await deck.compile({outputs: ["pptx"], assets})).pptx;
+    const result = await deck.compile({outputs: ["pptx"], assets});
+    if (scenario === "overflow") console.error(JSON.stringify(result.diagnostics));
+    bytes = result.pptx;
   }
   const compiled = performance.now();
   await writeFile([engine, scenario, count].join("-") + ".pptx", bytes);

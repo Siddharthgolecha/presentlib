@@ -77,3 +77,21 @@ The clean consumer exported both versions of all five reports at two slides. The
 The [browser report](../../examples/typescript/browser-app/README.md) passes identical categories and a title into two separately served clients. The locally installed PresentLib browser package used 11,347,516 raw bytes of visited JS and WASM (4,247,664 gzip), and PptxGenJS used 461,021 (158,332 gzip). Cold navigation to ready was 101.8 ms and 77.9 ms respectively. Three local generate and download observations were 166.0, 71.2 and 71.1 ms for PresentLib and 116.7, 74.2 and 75.0 ms for PptxGenJS. Export sizes were 9,512 and 67,617 bytes. For a bandwidth-sensitive page needing just one positioned chart, the smaller competitor runtime is attractive. Cold results are single samples and browser automation adds scheduling overhead.
 
 The second [installed app run](browser-results.json) recorded a cold start and three exports per library on the final font-license-complete archive. The local cache and CPU activity can affect these samples.
+
+## Matched authoring examples
+
+From a clean consumer with both packages installed, run `python ../../examples/typescript/migration/pairs.py` and `python ../../examples/typescript/migration/check.py --pairs` when the consumer is two levels under the repository. The first command produces fourteen presentations. The second inspects their Open XML. Both use the same CSV rows, including quoted commas and Unicode.
+
+|Intent|PresentLib|PptxGenJS|
+|---|---|---|
+|Branding|Repeat the heading with a stylesheet rule|Define a Report master and select it per slide|
+|Horizontal inset|24 points of slide padding|Approximately 0.33 inches from the left|
+|Image width|36 points|0.5 inches|
+|Chart height|200 points|200 / 72 inches|
+|Text size|26 points|26 points|
+|Mixed styles|richText containing two run objects|addText with two text and options objects|
+|Review process|SmartArt, Office Math, fade and click animation|Two labeled chevrons and Unicode formula text|
+
+The branded example creates new slides in both tools. PptxGenJS provides an explicit reusable master here. PresentLib repeats the authored heading and applies a shared style. The technical comparison checks the equation, diagram relationship and timing markup in PresentLib. The PptxGenJS approximation needs separate PowerPoint work for native equations or motion.
+
+The responsive pair varies category count from three to six with a longer title. The overflow pair repeats a title thirty times and prints the native diagnostic array to stderr. Inspect both slides for clipping. A successful file export alone cannot establish readability. The CSV pair uses Python's CSV parser and explicitly splits twelve records into groups of five, five and two with repeated headings. This policy assumes short single-line cells. PptxGenJS users who need automatic table splitting should evaluate its autoPage option separately. These runs exercise manual row budgeting and omit DOM table import. Package checks cover structure and content. Interactive playback and visual review require PowerPoint.

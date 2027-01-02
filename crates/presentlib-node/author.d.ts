@@ -129,7 +129,12 @@ export function shape(kind: string, options?: ElementOptions): AuthoredElement;
 export function image(src: string, options?: ElementOptions): AuthoredElement;
 export function connector(from: string, to: string, options?: ElementOptions): AuthoredElement;
 export function bullets(items: Iterable<string>, options?: ElementOptions): AuthoredElement;
-export type ChartSeries = Omit<ChartSeriesSpec, "values" | "show_values" | "error_bars"> & {
+export type Trendline = NonNullable<ChartSeriesSpec["trendlines"]>[number] & {
+  displayEq?: boolean;
+  displayR2?: boolean;
+};
+export type ChartSeries = Omit<ChartSeriesSpec, "values" | "show_values" | "error_bars" | "trendlines"> & {
+  trendlines?: readonly Trendline[];
   values: Iterable<number>;
   showValues?: boolean;
   errorBars?: ChartSeriesSpec["error_bars"];
@@ -145,10 +150,14 @@ export function extendedChart(kind: "waterfall" | "funnel" | "treemap" | "sunbur
   options?: ElementOptions): AuthoredElement;
 export interface ChartOptions extends ElementOptions {
   kind?: "column" | "bar" | "stacked-column" | "stacked-bar" | "stacked-column-100" | "stacked-bar-100" |
-    "line" | "area" | "stacked-area" | "pie" | "doughnut" | "radar" | "combo" |
-    "waterfall" | "funnel" | "treemap" | "sunburst" | "histogram" | "box-whisker" | "pareto";
+    "line" | "area" | "stacked-area" | "pie" | "doughnut" | "radar" | "combo";
   legend?: boolean | "left" | "right" | "top" | "bottom";
-  dataLabels?: boolean;
+  dataLabels?: boolean | {visible?: boolean; position?: string; showPercent?: boolean; color?: string; format?: string};
+  axes?: readonly {pos: "left" | "right" | "top" | "bottom"; title?:string; visible?:boolean; gridlines?:boolean;
+    min?:number; max?:number; scale?:string; logBase?:number; majorUnit?:number; minorUnit?:number;
+    gridlineColor?:string; gridlineWidth?:number; gridlineDash?:string; format?:string}[];
+  refLines?: readonly {value:number; axis?:string; label?:string; labelSize?:Length; color?:string; dashed?:boolean}[];
+  dataTable?: boolean;
   format?: string;
   yMin?: number;
   yMax?: number;

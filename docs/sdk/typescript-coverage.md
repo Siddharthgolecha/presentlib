@@ -2,6 +2,18 @@
 
 Both adapters use the v1 document model. Numeric dimensions are points. Durations are milliseconds. Pass a virtual template path in deck options and matching bytes in compile assets. Select a slide layout and set placeholder on individual elements. Template authoring starts a new presentation.
 
+## Native chart and media checks
+
+Run `node --test crates/presentlib-node/author.engine.test.cjs` with a built binding. Set PRESENTLIB_PACKAGE to an absolute installed native package directory to exercise that compiler against working-tree authoring. The tests inspect ZIP part names for the embedded workbook, chart, waterfall, funnel and PNG. They do not exercise editing in Office.
+
+Use `chart` for ordered categories and named numeric series. Pass `axes`, `refLines`, `dataTable`, `legend` and `dataLabels` in options. Series accept `trendlines` with `displayEq` and `displayR2` plus `errorBars`. Use `extendedChart` with ordered label/value items for waterfall and funnel. The other extended kinds expose engine options through `attrs` and need per-kind qualification. Never pass dates as numeric data. Convert them to ISO strings before record ingestion. For arbitrary precision integers, format as text or deliberately round to a safe finite number first.
+
+## Authored state and host boundaries
+
+Reusable elements are copied on insertion. Automatic IDs follow successful insertion order. Keep explicit IDs on objects used as connector targets. Removing a slide invalidates its handle. Slide move and remove operate on immediate children. Lookup and update also reach descendants. ID and shape checks occur during insertion, full validation occurs when the engine compiles. Deserialized snapshots carry document intent and exclude the virtual asset map. Supply binary assets again when compiling them.
+
+Typed workflows use virtual image assets, template bytes and static literal text. Use a static source project for features outside the v1 element vocabulary such as embedded video and 3D where the target compiler supports them. Script execution is separate. Host path ingestion requires explicit application reads. Interactive playback, font registration and source-only media remain host-specific.
+
 | Python family | Portable route | Verification |
 | --- | --- | --- |
 | Composition and identity | DeckBase, detached groups, slide edits and snapshots | author.test.cjs |

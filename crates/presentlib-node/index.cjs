@@ -122,6 +122,37 @@ class CompiledDeck {
   }
 }
 
+const { types } = require("node:util");
+
+// Check counts and asset types before portable conversion allocates copies.
+function checkAssets(input) {
+  if (types.isProxy(input)) throw new TypeError("Expected plain data");
+  const property = Object.getOwnPropertyDescriptor(input, "assets");
+  if (!property) return;
+  if (!("value" in property)) throw new TypeError("Expected asset data");
+  const assets = property.value;
+  if (assets === undefined) return;
+  if (types.isProxy(assets)) throw new TypeError("Expected a plain asset map");
+  const keys = Reflect.ownKeys(assets);
+  if (keys.length > 64) throw new CompileError("limit-exceeded", "Too many assets");
+  let pathBytes = 0;
+  for (const key of keys) {
+    if (typeof key !== "string" || (pathBytes += Buffer.byteLength(key)) > 2097152) {
+      throw new CompileError("limit-exceeded", "Invalid asset path budget");
+    }
+    const bytes = Object.getOwnPropertyDescriptor(assets, key).value;
+    if (types.isProxy(bytes) ||
+        !(types.isUint8Array(bytes) || types.isArrayBuffer(bytes)) ||
+        ![ArrayBuffer.prototype, Uint8Array.prototype, Buffer.prototype].includes(Object.getPrototypeOf(bytes)) ||
+        ["byteLength", "buffer", "byteOffset", "constructor"].some(name => Object.hasOwn(bytes, name))) {
+      throw new TypeError("Expected unmodified binary data");
+    }
+    if (types.isUint8Array(bytes) && types.isSharedArrayBuffer(bytes.buffer)) {
+      throw new TypeError("Shared memory is unsupported");
+    }
+  }
+}
+
 function snapshot({ request, assets }) {
   const json = JSON.stringify(request);
   const paths = Object.keys(assets);
@@ -135,7 +166,8 @@ function snapshot({ request, assets }) {
     if (total > 64 * 1024 * 1024) throw new CompileError("limit-exceeded", "Asset limit exceeded");
     return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   });
-  return { json, paths, buffers };
+  const size = total + Buffer.byteLength(json) + paths.reduce((sum, path) => sum + Buffer.byteLength(path), 0);
+  return { json, paths, buffers, size };
 }
 
 async function run({ json, paths, buffers }) {
@@ -157,6 +189,7 @@ async function run({ json, paths, buffers }) {
 }
 
 function signalOf(options) {
+  if (types.isProxy(options)) throw new TypeError("Expected plain options");
   const descriptor = Object.getOwnPropertyDescriptor(options, "signal");
   if (descriptor && (!("value" in descriptor) ||
       (descriptor.value !== undefined && !(descriptor.value instanceof AbortSignal)))) {
@@ -172,6 +205,7 @@ class Compiler {
   #closed = false;
   #concurrency;
   #capacity;
+  #bytes = 0;
 
   constructor({ concurrency = 2, maxQueued = 4 } = {}) {
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 4 ||
@@ -184,6 +218,7 @@ class Compiler {
 
   async compile(deck, options = {}) {
     return this.#submit(() => {
+      checkAssets(options);
       const authorOptions = {};
       for (const key of Reflect.ownKeys(options)) {
         if (key === "signal") continue;
@@ -194,12 +229,15 @@ class Compiler {
         if (!("value" in property)) throw new TypeError("Expected plain options");
         authorOptions[key] = property.value;
       }
-      return deck.toBinaryRequest(authorOptions);
+      return author.DeckBase.prototype.toBinaryRequest.call(deck, authorOptions);
     }, signalOf(options));
   }
 
   async compileRequest(request, options = {}) {
-    return this.#submit(() => author.binaryRequest(request), signalOf(options));
+    return this.#submit(() => {
+      checkAssets(request);
+      return author.binaryRequest(request);
+    }, signalOf(options));
   }
 
   async #submit(prepare, signal) {
@@ -209,14 +247,24 @@ class Compiler {
       throw new CompileError("busy", "Compile queue full");
     }
     const input = snapshot(prepare());
+    if (this.#closed) throw new CompileError("closed", "Compiler closed");
+    if (signal?.aborted) throw new CompileError("aborted", "Cancelled during snapshot");
+    if (this.#bytes + input.size > 64 * 1024 * 1024 ||
+        this.#running + this.#queue.length >= this.#capacity) {
+      throw new CompileError("busy", "Compiler capacity exhausted");
+    }
     return new Promise((resolve, reject) => {
       const job = { input, resolve, reject, signal };
       job.abort = () => {
         const index = this.#queue.indexOf(job);
-        if (index >= 0) this.#queue.splice(index, 1);
+        if (index >= 0) {
+          this.#queue.splice(index, 1);
+          this.#bytes -= input.size;
+        }
         reject(new CompileError("aborted", index >= 0 ? "Queued job cancelled" : "Native result abandoned"));
       };
       signal?.addEventListener("abort", job.abort, { once: true });
+      this.#bytes += input.size;
       this.#queue.push(job);
       this.#drain();
     });
@@ -229,6 +277,7 @@ class Compiler {
       const complete = (settle, value) => {
         job.signal?.removeEventListener("abort", job.abort);
         this.#running--;
+        this.#bytes -= job.input.size;
         this.#drain();
         settle(value);
       };
@@ -242,6 +291,7 @@ class Compiler {
   close() {
     this.#closed = true;
     for (const job of this.#queue.splice(0)) {
+      this.#bytes -= job.input.size;
       job.signal?.removeEventListener("abort", job.abort);
       job.reject(new CompileError("closed", "Compiler closed"));
     }

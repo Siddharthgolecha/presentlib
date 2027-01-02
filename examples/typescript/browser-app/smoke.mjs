@@ -45,6 +45,7 @@ try {
   }));
   const zip = unzipSync(bytes);
   assert(Object.keys(zip).some(path => path.startsWith("ppt/media/")));
+  assert.match(strFromU8(zip["ppt/slides/slide1.xml"]), /<a:tbl>/);
   assert.match(strFromU8(zip["ppt/slides/slide1.xml"]), /Regional sales/);
   assert.match(strFromU8(zip["ppt/charts/chart1.xml"]), /Paris, France/);
   assert(Object.keys(zip).some(path => path.endsWith(".xlsx")));
@@ -72,6 +73,11 @@ try {
         request.require = ["filesystem"];
         const rejected = await compiler.compile(request).catch(error => error);
         check(rejected.name === "CompileError", "Unexpected host capability");
+        const invalidPaths = ["../logo.png", "https://example.org/logo.png", "C:/private/logo.png"];
+        for (const path of invalidPaths) {
+          const rejectedAsset = await compiler.addAsset(path, new Uint8Array([0])).catch(error => error);
+          check(rejectedAsset instanceof Error, "Non-virtual asset accepted: " + path);
+        }
         const source = { entry: "deck.html", files: { "deck.html": "<deck><slide><h1>Offline</h1></slide></deck>" } };
         const [older, newer] = await Promise.all([compiler.preview(source), compiler.preview(source)]);
         check(older.kind === "stale" && newer.kind === "ok", "Preview ordering failed");
@@ -120,6 +126,11 @@ try {
       }
       const failure = await compiler.ready().catch(error => error);
       check(failure instanceof Error, "Use after disposal");
+      for (const options of [{ workerUrl: "https://example.org/sdk.js" }, { wasmUrl: "file:///tmp/compiler.wasm" }]) {
+        let blocked = false;
+        try { new BrowserCompiler(options).dispose(); } catch (error) { blocked = error instanceof TypeError; }
+        check(blocked, "Unsafe deployment URL accepted");
+      }
       const skewed = new BrowserCompiler({ workerUrl: "./sdk/runtime/skewed.js" });
       const skew = await skewed.ready().catch(error => error);
       check(skew.message?.includes("Incompatible"), "Worker version skew accepted");

@@ -43,13 +43,27 @@ function sourceSnapshot(request) {
   return source;
 }
 
+// Asset location is trusted deployment configuration. Reject cross-origin configuration
+// before any Worker is constructed or browser fetch can take place.
+function localUrl(value) {
+  if (value === undefined) return undefined;
+  const url = new URL(value, globalThis.location.href);
+  if (url.origin !== globalThis.location.origin || !["http:", "https:"].includes(url.protocol) ||
+      url.username || url.password) {
+    throw new TypeError("Expected a same-origin SDK resource");
+  }
+  return url.href;
+}
+
 export class BrowserCompiler {
   #client;
   constructor({ workerUrl, wasmUrl, timeoutMs } = {}) {
+    const moduleUrl = localUrl(workerUrl);
+    const binaryUrl = localUrl(wasmUrl);
     this.#client = new PresentlibClient({
       timeoutMs,
-      wasmUrl: wasmUrl && new URL(wasmUrl, globalThis.location.href).href,
-      workerFactory: workerUrl ? () => new Worker(workerUrl, { type: "module" }) : undefined,
+      wasmUrl: binaryUrl,
+      workerFactory: moduleUrl ? () => new Worker(moduleUrl, { type: "module" }) : undefined,
     });
   }
 

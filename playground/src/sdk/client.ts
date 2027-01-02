@@ -396,7 +396,10 @@ export class PresentlibClient {
         return data;
       })
       .catch((error: unknown) => {
-        if (!this.isDisposed && this.readyPromise === promise) this.setStatus("failed");
+        if (!this.isDisposed && this.readyPromise === promise) {
+          this.cleanupWorker();
+          this.setStatus("failed");
+        }
         throw error;
       });
     this.readyPayload = null;

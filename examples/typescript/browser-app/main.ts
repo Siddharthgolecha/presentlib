@@ -1,5 +1,5 @@
-import { categories, values } from "./sales.js";
-import { BrowserCompiler, CompileError, Deck, chart, h1, image } from "@presentlib/browser";
+import { regionalSales } from "./sales.js";
+import { BrowserCompiler, CompileError, Deck, chart, chartFromRecords, tableFromRecords, h1, image } from "@presentlib/browser";
 
 const button = document.querySelector("button")!;
 const preview = document.querySelector("img")!;
@@ -11,11 +11,6 @@ const compiler = new BrowserCompiler({
   workerUrl: new URL("sdk/runtime/worker.js", document.baseURI),
 });
 
-function salesChart(values: readonly number[]) {
-  return chart({ categories, series: [{ name: "Revenue", values: [...values] }] },
-    { id: "sales", height: 210 });
-}
-
 async function generate() {
   button.disabled = true;
   status.textContent = "Compiling...";
@@ -25,7 +20,7 @@ async function generate() {
   }
   try {
     const deck = new Deck("Report");
-    const slide = deck.addSlide("report").add(h1(heading.value, { id: "heading" }), salesChart(values));
+    const slide = deck.addSlide("report").add(h1(heading.value, { id: "heading" }), ...regionalSales({ chart, chartFromRecords, tableFromRecords }));
     const file = logo.files?.[0];
     const assets: Record<string, Uint8Array> = {};
     if (file) {
